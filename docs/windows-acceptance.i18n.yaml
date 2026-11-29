@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for windows-acceptance.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/windows-acceptance.md
+/windows-acceptance-unsigned-build:
+  en: 187a804323d690c3
+  zh: b48f709252c24bc7
+/windows-acceptance-unsigned-build/1-prerequisites:
+  en: 4e1650e1dfbdb112
+  zh: b615431a9e0316cf
+/windows-acceptance-unsigned-build/2-packaging:
+  en: 3a69fd64ddd68398
+  zh: f46a436a2f7c3453
+/windows-acceptance-unsigned-build/3-install-and-check-the-aumid:
+  en: 9822e603af4666b2
+  zh: 631cb29c76958a3a
+/windows-acceptance-unsigned-build/4-acceptance-checklist:
+  en: 301652ce75d00aa1
+  zh: ac0fe6b02f4bf622
+/windows-acceptance-unsigned-build/5-known-limitations:
+  en: c48641b6cda4a9f8
+  zh: 63b559e773929446
