@@ -17,6 +17,9 @@ import type { ResolvedUnloadConfig } from './types.ts'
 /** Stable prefix of a tool-result pointer; a second pass recognizes unloaded nodes by it. */
 export const UNLOAD_POINTER_PREFIX = '[unloaded tool result:'
 
+/** Longest excerpt of the original first line a pointer keeps, in Unicode code points. */
+export const UNLOAD_SUMMARY_CHARS = 160
+
 /** Tool-call identity recovered from the log for pointer ranges. */
 export interface IndexedToolCall {
   readonly seq: number
@@ -53,6 +56,7 @@ export const toolCallIndexProjectionDefinition = {
 export interface UnloadSelection {
   readonly seq: SessionSeq
   readonly callSeq: SessionSeq
+  readonly toolName: string
   readonly tokens: number
   readonly bytes: number
   readonly message: ToolResultMessage
@@ -77,10 +81,29 @@ export interface UnloadBatchResult {
 }
 
 /**
- * Render the pointer that replaces an unloaded result. It names the session
- * and the `callSeq-resultSeq` range in its log so a reader can reload the
- * original bytes, and it states the original content size in UTF-8 bytes.
+ * First non-empty text line of the original content, clipped to
+ * {@link UNLOAD_SUMMARY_CHARS}, so the pointer carries enough evidence for the
+ * model to recognize what it used to hold instead of treating it as unknown.
+ * @param content - the replaced content blocks.
+ * @returns the excerpt, or a non-text marker.
+ */
+export function unloadSummary(content: readonly ContentBlock[]): string {
+  for (const block of content) {
+    if (block.type !== 'text') continue
+    const line = block.text.split('\n').find(candidate => candidate.trim().length > 0)?.trim()
+    if (line === undefined || line.length === 0) continue
+    return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
+  }
+  return '(non-text content)'
+}
+
+/**
+ * Render the pointer that replaces an unloaded result: the tool name, an
+ * excerpt of the original first line, the session and `callSeq-resultSeq`
+ * range that locate the original bytes, and that content's UTF-8 byte length.
  * @param sessionId - owning session id.
+ * @param toolName - name of the tool that produced the result.
+ * @param content - the replaced content blocks, summarized into one line.
  * @param callSeq - seq of the `tool/call` that produced the result.
  * @param resultSeq - seq of the replaced `tool/result`.
  * @param bytes - UTF-8 byte length of the replaced content.
@@ -88,11 +111,14 @@ export interface UnloadBatchResult {
  */
 export function unloadPointer(
   sessionId: string,
+  toolName: string,
+  content: readonly ContentBlock[],
   callSeq: SessionSeq,
   resultSeq: SessionSeq,
   bytes: number,
 ): string {
-  return `${UNLOAD_POINTER_PREFIX} session=${sessionId} seq=${callSeq}-${resultSeq}; original length=${bytes} bytes]`
+  return `${UNLOAD_POINTER_PREFIX} ${toolName} "${unloadSummary(content)}" session=${sessionId} `
+    + `seq=${callSeq}-${resultSeq}; original length=${bytes} bytes]`
 }
 
 /** True when the content is already an unload pointer. */
@@ -134,6 +160,7 @@ export function selectUnloadBatch(
     candidates.push({
       seq,
       callSeq: SessionSeq(call.seq),
+      toolName: call.name,
       tokens: meter.estimateMessage(message),
       bytes: new TextEncoder().encode(JSON.stringify(message.content)).length,
       message,
@@ -149,7 +176,9 @@ export function selectUnloadBatch(
   let budget = 0
   let filled = false
   for (const candidate of candidates) {
-    if (filled || budget + candidate.tokens > policy.maxBatchTokens) {
+    // The first candidate is always admitted, even above the budget: otherwise a
+    // single result larger than the batch cap could never be unloaded.
+    if (filled || (budget + candidate.tokens > policy.maxBatchTokens && selections.length > 0)) {
       filled = true
       remaining += 1
       continue
@@ -183,7 +212,14 @@ export function applyUnloadBatch(
       ...selection.message,
       content: [{
         type: 'text',
-        text: unloadPointer(String(session.id), selection.callSeq, selection.seq, selection.bytes),
+        text: unloadPointer(
+          String(session.id),
+          selection.toolName,
+          selection.message.content,
+          selection.callSeq,
+          selection.seq,
+          selection.bytes,
+        ),
       }],
     })
     session.append('compaction/prune', {

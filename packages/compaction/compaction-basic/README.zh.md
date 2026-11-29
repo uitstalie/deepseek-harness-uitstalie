@@ -101,7 +101,7 @@ kind: "package-reference"
 <a id="unloading-old-tool-results"></a>
 ### 卸载旧工具结果
 
-`unload.toolResults` 默认关闭。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，原文仍可从会话日志恢复。两个边界会触发批量：turn 即将结束时（`agent/turn-stopping`，包含刚结束这一轮的结果），以及派发工具调用之后的步骤（`unload.dispatchTools`，此时保留当前轮次结果）。非 probe 结果不受影响；可卸载集合累计达到 `unload.minPendingTokens` 才执行，否则什么都不写；每批受 `unload.maxBatchTokens` 限制，超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
+`unload.toolResults` 默认关闭。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: <工具名> "<首行摘录，超长截断>" session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，模型仍能识别这是何种证据，原文仍可从会话日志恢复。两个边界会触发批量：turn 即将结束时（`agent/turn-stopping`，包含刚结束这一轮的结果），以及派发工具调用之后的步骤（`unload.dispatchTools`，此时保留当前轮次结果）。非 probe 结果不受影响；可卸载集合累计达到 `unload.minPendingTokens` 才执行，否则什么都不写；每批受 `unload.maxBatchTokens` 限制，但首个候选总是放行，因此单条超过上限的结果仍能卸载；超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
 
 ### 修剪超大工具输出
 

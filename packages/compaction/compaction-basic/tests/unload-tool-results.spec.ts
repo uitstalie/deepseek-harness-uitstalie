@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic'
 import { resolveConfig } from '@deepseek-ai/dsh-compaction-basic/src/config.ts'
-import { UNLOAD_POINTER_PREFIX } from '@deepseek-ai/dsh-compaction-basic/src/unload.ts'
+import { UNLOAD_POINTER_PREFIX, UNLOAD_SUMMARY_CHARS } from '@deepseek-ai/dsh-compaction-basic/src/unload.ts'
 import type { BasicCompactionConfig } from '@deepseek-ai/dsh-compaction-basic'
 import { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -141,12 +141,14 @@ describe('closed-turn tool-result unloading', () => {
     await turnStopping(ctx, agent(session), 3)
     const pointers = pointerTexts(session)
     expect(pointers).toHaveLength(2)
-    const bytes = new TextEncoder().encode(JSON.stringify([{ type: 'text', text: 'result '.repeat(400) }])).length
+    const content = 'result '.repeat(400)
+    const summary = `${content.slice(0, UNLOAD_SUMMARY_CHARS)}…`
+    const bytes = new TextEncoder().encode(JSON.stringify([{ type: 'text', text: content }])).length
     expect(pointers[0]).toBe(
-      `${UNLOAD_POINTER_PREFIX} session=${session.id} seq=${callSeqs[0]}-${resultSeqs[0]}; original length=${bytes} bytes]`,
+      `${UNLOAD_POINTER_PREFIX} read "${summary}" session=${session.id} seq=${callSeqs[0]}-${resultSeqs[0]}; original length=${bytes} bytes]`,
     )
     expect(pointers[1]).toBe(
-      `${UNLOAD_POINTER_PREFIX} session=${session.id} seq=${callSeqs[1]}-${resultSeqs[1]}; original length=${bytes} bytes]`,
+      `${UNLOAD_POINTER_PREFIX} read "${summary}" session=${session.id} seq=${callSeqs[1]}-${resultSeqs[1]}; original length=${bytes} bytes]`,
     )
     const prunes = session.snapshotEvents().filter(event => event.type === 'compaction/prune')
     expect(prunes).toHaveLength(2)
@@ -182,6 +184,50 @@ describe('closed-turn tool-result unloading', () => {
       (event): event is SessionEvent<'tool/result'> => event.type === 'tool/result' && event.data.turn === 3,
     )
     expect(openResult?.data.message.content).toEqual([{ type: 'text', text: 'result '.repeat(400) }])
+  })
+
+  it('summarizes the first line and clips it in the pointer', async () => {
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
+    const session = Session.create(brandString<SessionId>('summary'))
+    session.append('turn/start', { turn: 1 })
+    const callId = brandString<ToolCallId>('summary-call')
+    const long = `${'x'.repeat(UNLOAD_SUMMARY_CHARS + 50)} tail\nsecond line`
+    session.append('assistant/message', {
+      stream: [],
+      turn: 1,
+      step: 1,
+      message: createMessage({
+        role: 'assistant',
+        content: [{ type: 'tool-call', id: callId, name: 'bash', arguments: '{}' }],
+        source: { kind: 'model', provider: 'test', model: 'test' },
+      }),
+    }, { surfaceOp: 'append' })
+    session.append('tool/call', { turn: 1, step: 1, callId, name: 'bash', arguments: '{}' })
+    session.append('tool/result', {
+      turn: 1,
+      step: 1,
+      message: createToolResultMessage({
+        callId,
+        content: [{ type: 'text', text: long }],
+        isError: false,
+      }),
+    }, { surfaceOp: 'append' })
+    session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+    session.append('turn/start', { turn: 2 })
+    await turnStopping(ctx, agent(session), 2)
+    const pointers = pointerTexts(session)
+    expect(pointers).toHaveLength(1)
+    expect(pointers[0]).toContain(`bash "${'x'.repeat(UNLOAD_SUMMARY_CHARS)}…"`)
+    expect(pointers[0]).not.toContain('second line')
+  })
+
+  it('admits one candidate larger than the batch budget and defers the rest', async () => {
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0, maxBatchTokens: 1 } })
+    const session = toolSession(2)
+    await turnStopping(ctx, agent(session), 3)
+    expect(pointerTexts(session)).toHaveLength(1)
+    await turnStopping(ctx, agent(session), 3)
+    expect(pointerTexts(session)).toHaveLength(2)
   })
 
   it('splits batches at the token budget and finishes them on the next trigger', async () => {
