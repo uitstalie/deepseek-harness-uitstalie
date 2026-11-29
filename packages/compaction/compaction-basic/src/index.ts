@@ -239,7 +239,11 @@ export class BasicCompactionEngine extends CompactionEngine {
       )
     }
     ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
-      await unload(agent, turn, 'turn-end')
+      // The turn is ending here, so its own closed results are candidates too:
+      // passing `turn + 1` makes the just-finished turn eligible, matching the
+      // G1 boundary. Mid-step dispatch still passes the open turn, which keeps
+      // the current turn's results.
+      await unload(agent, turn + 1, 'turn-end')
     })
     ctx.on('agent/pre-step', async ({ agent, turn, signal }, next) => {
       const dispatched = !signal.aborted && lastAssistantDispatched(agent.session, this.config.unload.dispatchTools)

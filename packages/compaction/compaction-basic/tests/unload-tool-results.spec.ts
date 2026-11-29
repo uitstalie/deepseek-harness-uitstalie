@@ -157,10 +157,25 @@ describe('closed-turn tool-result unloading', () => {
     expect(prunes[0]?.data.shadowedTokenCount).toBeGreaterThan(0)
   })
 
-  it('keeps every result of the open turn', async () => {
+  it('unloads the turn that just ended when that turn stops', async () => {
     const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const session = toolSession(2, true)
+    const callSeq = session.snapshotEvents().findLast(event => (
+      event.type === 'tool/call' && event.data.turn === 3
+    ))!.seq
+    const resultSeq = session.snapshotEvents().findLast(
+      (event): event is SessionEvent<'tool/result'> => event.type === 'tool/result' && event.data.turn === 3,
+    )!.seq
     await turnStopping(ctx, agent(session), 3)
+    const pointers = pointerTexts(session)
+    expect(pointers).toHaveLength(3)
+    expect(pointers.some(pointer => pointer.includes(`seq=${callSeq}-${resultSeq};`))).toBe(true)
+  })
+
+  it('keeps the open turn\'s results at a mid-turn dispatch boundary', async () => {
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
+    const session = toolSession(2, true, 'workspace_sessions')
+    await preStep(ctx, agent(session), 3)
     const pointers = pointerTexts(session)
     expect(pointers).toHaveLength(2)
     const openResult = session.snapshotEvents().findLast(
