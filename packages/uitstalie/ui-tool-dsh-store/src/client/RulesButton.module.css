@@ -31,3 +31,31 @@
 .noticeAlert {
   color: var(--dsw-alias-state-error-primary);
 }
+
+/* Session context-menu entry: a full-width menu row with the shared icon size. */
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--dsw-alias-bg-secondary);
+}
+
+.ruleList {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  max-height: 50vh;
+  overflow: auto;
+}

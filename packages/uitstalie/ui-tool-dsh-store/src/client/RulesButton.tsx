@@ -48,18 +48,102 @@ export interface RulesButtonInjected {
 /** Row owner share plus the injected share. */
 export type RulesButtonProps = RulesButtonOwnerProps & RulesButtonInjected
 
-/** Session-row wrapper: resolves the Workspace that owns the row before rendering the button. */
-export type SessionRulesButtonProps = PropsRuntime<'sidebar.workspaces.session.row.action'> & RulesButtonInjected
+/** Session-menu wrapper: resolves the Workspace that owns the row before opening its rules. */
+export type SessionRulesMenuItemProps = PropsRuntime<'sidebar.workspaces.session.menu.item'> & RulesButtonInjected
 
 /**
- * Render the rules button for a Session row when that Session belongs to a Workspace.
- * @param props - Session row owner share, injected rules access, and the Workspace selector hook.
- * @returns the rules button, or null for an ungrouped Session.
+ * Render the rules menu entry for a Session row when that Session belongs to a Workspace.
+ * @param props - Session row owner share, injected rules access, menu dismiss hook, and Workspace selector.
+ * @returns the menu item, or null for an ungrouped Session.
  */
-export function SessionRulesButton({ sessionId, useWorkspaces, ...injected }: SessionRulesButtonProps) {
+export function SessionRulesMenuItem({ sessionId, displayTitle, useWorkspaces, useMenuOpenState, ...injected }: SessionRulesMenuItemProps) {
   const workspace = useWorkspaces(snapshot => snapshot.items.find(item => item.sessionIds.includes(sessionId as SessionId)))
   if (workspace === undefined) return null
-  return <RulesButton workspaceId={workspace.workspaceId} label={workspace.title} {...injected} />
+  const [, setMenuOpen] = useMenuOpenState()
+  return (
+    <WorkspaceRulesMenuItem
+      workspaceId={workspace.workspaceId}
+      label={workspace.title}
+      displayTitle={displayTitle}
+      dismiss={() => { setMenuOpen(false) }}
+      {...injected}
+    />
+  )
+}
+
+/** One open modal from the session menu: a rule list, a rule, or a notice. */
+type MenuModal =
+  | { kind: 'list'; title: string; entries: readonly { path: string; size: number }[] }
+  | RuleModal
+
+/** Session-menu rules entry: opens a modal list instead of anchoring a row menu. */
+function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, loadRules, loadRule }: RulesButtonProps & {
+  readonly displayTitle: string
+  readonly dismiss: () => void
+}) {
+  const [modal, setModal] = useState<MenuModal | null>(null)
+  const open = async (): Promise<void> => {
+    dismiss()
+    const result = await loadRules(workspaceId)
+    if (!result.ok) {
+      setModal({ kind: 'alert', title: t('title', { name: label }), body: t('loadFailed', { message: result.error.message }) })
+      return
+    }
+    if (result.value.entries.length === 0) {
+      setModal({ kind: 'notice', title: t('title', { name: label }), body: `${t('empty')} ${t('emptyHint')}` })
+      return
+    }
+    setModal({ kind: 'list', title: t('title', { name: label }), entries: result.value.entries })
+  }
+  const openRule = async (path: string): Promise<void> => {
+    setModal({ kind: 'notice', title: path, body: t('loading') })
+    const result = await loadRule(workspaceId, path)
+    setModal(result.ok
+      ? { kind: 'rule', title: path, body: result.value.text }
+      : { kind: 'alert', title: path, body: t('ruleFailed', { message: result.error.message }) })
+  }
+  return (
+    <>
+      <button
+        type="button"
+        role="menuitem"
+        className={css.menuItem}
+        aria-label={t('buttonAria', { name: displayTitle })}
+        onClick={() => { void open() }}
+      >
+        <IconChecklistOutlineRegular size={14} />
+        <span>{t('button')}</span>
+      </button>
+      {modal !== null && (
+        <Modal
+          open
+          onClose={() => { setModal(null) }}
+          closeLabel={t('close')}
+          title={modal.title}
+          footer={<Button variant="outline" onClick={() => { setModal(null) }}>{t('close')}</Button>}
+        >
+          {modal.kind === 'list'
+            ? (
+              <div className={css.ruleList}>
+                {modal.entries.map(entry => (
+                  <Button key={entry.path} variant="outline" onClick={() => { void openRule(entry.path) }}>{entry.path}</Button>
+                ))}
+              </div>
+            )
+            : modal.kind === 'rule'
+              ? <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
+              : (
+                <div
+                  className={modal.kind === 'alert' ? `${css.notice} ${css.noticeAlert}` : css.notice}
+                  {...modal.kind === 'alert' ? { role: 'alert' } : {}}
+                >
+                  {modal.body}
+                </div>
+              )}
+        </Modal>
+      )}
+    </>
+  )
 }
 
 /** The rule list while the menu is open; null keeps the menu closed. */

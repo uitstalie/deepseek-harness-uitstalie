@@ -53,14 +53,14 @@ describe('common-view overlay on the assembled web roster', () => {
 
   itMarker('activates and inserts its marker between the native archive and pin items', async ({ start }) => {
     const c = await start()
-    expect(idsIn(c)).toEqual(['archive', 'tool-dsh-store-rules', 'common-view-marker', 'pin'])
+    expect(idsIn(c)).toEqual(['archive', 'common-view-marker', 'pin'])
   }, BOOT_TIMEOUT_MS)
 
   itMarker('withdraws the marker and leaves the native items untouched', async ({ start }) => {
     const c = await start()
     await c.unload(SELF)
     await c.flush()
-    expect(idsIn(c)).toEqual(['archive', 'tool-dsh-store-rules', 'pin'])
+    expect(idsIn(c)).toEqual(['archive', 'pin'])
   }, BOOT_TIMEOUT_MS)
 
   describe('with the takeover enabled', () => {
@@ -71,7 +71,6 @@ describe('common-view overlay on the assembled web roster', () => {
       expect(cellIn(c)).toEqual([
         ['archive', -1],
         ['archive', 0],
-        ['tool-dsh-store-rules', 0],
         ['pin', 0],
       ])
     }, BOOT_TIMEOUT_MS)
@@ -82,7 +81,7 @@ describe('common-view overlay on the assembled web roster', () => {
 
     itIdle('contributes nothing, so the cell keeps exactly its native items', async ({ start }) => {
       const c = await start()
-      expect(idsIn(c)).toEqual(['archive', 'tool-dsh-store-rules', 'pin'])
+      expect(idsIn(c)).toEqual(['archive', 'pin'])
     }, BOOT_TIMEOUT_MS)
 
     itIdle('mounts no scaffold in the frame-wide floating layer', async ({ start }) => {
