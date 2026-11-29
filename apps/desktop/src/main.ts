@@ -43,6 +43,8 @@ import { DesktopBackendController } from './backend-controller.ts'
 import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
+import { createDesktopNotificationService } from './notifications/desktop.ts'
+import { createNotificationChannel } from './notifications/channel.ts'
 import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
@@ -451,6 +453,10 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 }
 
 async function main(): Promise<void> {
+  // Windows toast grouping needs the packaged AppUserModelID; it must match
+  // the installer identity (appId / desktopName). Real-device verification is
+  // left to the release checklist.
+  if (process.platform === 'win32') app.setAppUserModelId('deepseek-ai-dsh-desktop')
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
@@ -487,6 +493,7 @@ async function main(): Promise<void> {
   let workspaceRecovery: Promise<void> | undefined
   let mainWindow: BrowserWindow | undefined
   let welcomeWindow: BrowserWindow | undefined
+  const attentionRouter: { deliver: (event: unknown) => boolean } = { deliver: () => false }
   const installFileDrag = (): (() => Promise<void>) => installDesktopFileDrag(
     event => assertProductSender(event),
     (address, signal) => {
@@ -624,7 +631,7 @@ async function main(): Promise<void> {
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
-      channels: [textures.channel],
+      channels: [textures.channel, createNotificationChannel(event => attentionRouter.deliver(event))],
       onFailure(error) {
         void textures.dispose().catch((closeError: unknown) => { console.error('Shared texture cleanup failed', closeError) })
         onFailure(error)
@@ -990,6 +997,30 @@ async function main(): Promise<void> {
       || !event.senderFrame.url.startsWith('dsh-app://app/')) throw new Error('Rejected Platform command')
     return owner
   }
+  const notifications = createDesktopNotificationService({
+    userData: app.getPath('userData'),
+    window: () => mainWindow,
+    locale: currentDesktopLocale,
+    open: (target) => {
+      const owner = mainWindow
+      if (owner === undefined || owner.isDestroyed()) return
+      owner.webContents.send(DESKTOP_IPC.notificationsOpen, target)
+    },
+  })
+  attentionRouter.deliver = event => notifications.notify(event)
+  void notifications.refresh()
+  ipcMain.handle(DESKTOP_IPC.notificationsNotify, (event, payload: unknown) => {
+    assertMainApplication(event)
+    return notifications.notify(payload)
+  })
+  ipcMain.handle(DESKTOP_IPC.notificationsGet, (event) => {
+    assertMainApplication(event)
+    return notifications.settings()
+  })
+  ipcMain.handle(DESKTOP_IPC.notificationsSet, async (event, patch: unknown) => {
+    assertMainApplication(event)
+    return await notifications.update(patch)
+  })
   installFileActions(assertMainApplication, () => hostUrl)
   ipcMain.on(PLATFORM_IPC.bootstrap, (event) => {
     try { event.returnValue = platformView.bootstrap(event) }

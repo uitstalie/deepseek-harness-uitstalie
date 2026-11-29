@@ -17,6 +17,7 @@ import * as sharedTexture from './shared-texture.ts'
 import { installDesktopUpdateTaskControl } from './update-tasks.ts'
 import { installDesktopQuitInspection } from './quit-inspection.ts'
 import { installPlatformSessionPublisher } from './platform-session.ts'
+import { installDesktopAttention } from './attention.ts'
 import { installOperationDiagnostics } from './operation-diagnostics.ts'
 import { runStartupSelfCheck } from './startup-self-check.ts'
 import { DesktopAuthenticationEnd, receiveDesktopSecret } from './authentication.ts'
@@ -186,6 +187,9 @@ async function main(): Promise<void> {
   await ctx.plugin(sharedTexture)
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })
+  })
+  installDesktopAttention(ctx, (event) => {
+    if (process.connected) process.send?.({ type: 'notification', event })
   })
   await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
   if (!canPublish()) return

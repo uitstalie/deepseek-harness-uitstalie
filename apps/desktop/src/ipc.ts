@@ -48,6 +48,10 @@ export const DESKTOP_IPC = {
   sharedTexture: 'dsh-desktop:shared-texture',
   sharedTextureImported: 'dsh-desktop:shared-texture-imported',
   sharedTextureReleased: 'dsh-desktop:shared-texture-released',
+  notificationsNotify: 'dsh-desktop:notifications-notify',
+  notificationsGet: 'dsh-desktop:notifications-get',
+  notificationsSet: 'dsh-desktop:notifications-set',
+  notificationsOpen: 'dsh-desktop:notifications-open',
 } as const
 
 /** Desktop release update state rendered by desktop-owned UI. */
@@ -111,12 +115,51 @@ export interface DshDesktopProductApi {
    * forwarding consumes it for the document's whole life, so plugins use frame forwarding instead.
    */
   readonly textures: SharedTextureClientExport
+  /**
+   * Renderer-reported desktop notifications. The body carries identifiers only;
+   * the shell decides whether to show, suppress, or route each event.
+   */
+  readonly notifications?: {
+    notify(event: DesktopNotificationEvent): Promise<boolean>
+    get(): Promise<DesktopNotificationSettings>
+    set(patch: DesktopNotificationPatch): Promise<DesktopNotificationSettings>
+    onOpen(listener: (target: DesktopNotificationTarget) => void): () => void
+  }
   readonly updates?: {
     readonly channels: DesktopChannelBridge
     status(): Promise<DesktopUpdatePresentation>
     open(): Promise<void>
     subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void
   }
+}
+
+/** One classified notification category. */
+export type DesktopNotificationCategory = 'turnComplete' | 'needsInput' | 'crossSession' | 'failure'
+
+/** Effective notification switches; every field defaults to on. */
+export interface DesktopNotificationSettings {
+  readonly enabled: boolean
+  readonly turnComplete: boolean
+  readonly needsInput: boolean
+  readonly crossSession: boolean
+  readonly failure: boolean
+}
+
+/** Partial switch change accepted from the renderer. */
+export type DesktopNotificationPatch = { readonly [K in keyof DesktopNotificationSettings]?: boolean | undefined }
+
+/** One classified notification event reported by the renderer. */
+export interface DesktopNotificationEvent {
+  readonly category: DesktopNotificationCategory
+  readonly sessionId?: string
+  readonly taskId?: string
+  readonly decisionId?: string
+}
+
+/** Session or task a notification click should open. */
+export interface DesktopNotificationTarget {
+  readonly sessionId?: string
+  readonly taskId?: string
 }
 
 /** Scheme of Desktop-owned application documents. */

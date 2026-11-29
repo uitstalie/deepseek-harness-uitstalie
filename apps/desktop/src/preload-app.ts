@@ -35,6 +35,22 @@ function createProductApi(): DshDesktopProductApi {
         // Main-process shutdown also releases every prepared file.
       }) },
     },
+    notifications: {
+      notify: event => ipcRenderer.invoke(DESKTOP_IPC.notificationsNotify, event) as Promise<boolean>,
+      get: () => ipcRenderer.invoke(DESKTOP_IPC.notificationsGet) as Promise<
+        import('./notifications/settings.ts').NotificationSettings
+      >,
+      set: patch => ipcRenderer.invoke(DESKTOP_IPC.notificationsSet, patch) as Promise<
+        import('./notifications/settings.ts').NotificationSettings
+      >,
+      onOpen: (listener) => {
+        const handle = (_event: Electron.IpcRendererEvent, target: { sessionId?: string; taskId?: string }): void => {
+          listener(target)
+        }
+        ipcRenderer.on(DESKTOP_IPC.notificationsOpen, handle)
+        return () => { ipcRenderer.off(DESKTOP_IPC.notificationsOpen, handle) }
+      },
+    },
     deviceInfo: () => ipcRenderer.invoke(DESKTOP_IPC.deviceInfo) as Promise<string>,
     keyboard: {
       closeWindow: revision => ipcRenderer.invoke(DESKTOP_IPC.shortcutsCloseWindow, revision) as Promise<void>,
