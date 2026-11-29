@@ -1,7 +1,12 @@
 /** Resolve public release identifiers supplied by the packaging environment. */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 /** Environment variable that supplies the Electron application identifier. */
 export const DESKTOP_APP_ID_ENV = 'DSH_DESKTOP_APP_ID'
+
+/** Manifest default for the application identifier, used when the release environment omits it. */
+const PACKAGE_MANIFEST = fileURLToPath(new URL('../package.json', import.meta.url))
 
 /** Environment variable that supplies electron-builder's macOS certificate qualifier. */
 export const MACOS_SIGNING_IDENTITY_ENV = 'DSH_DESKTOP_MACOS_SIGNING_IDENTITY'
@@ -57,13 +62,29 @@ export function resolveNpmRegistry(env) {
 
 /**
  * Resolve and validate the application identifier shared by every platform target.
+ * The release environment may override it; otherwise the manifest's `desktop.appId`
+ * is the single default consumed by the packaged `dshDesktopAppId` metadata.
  * @param {NodeJS.ProcessEnv} env - Packaging environment.
  * @returns {string} Reverse-DNS application identifier.
  */
 export function resolveDesktopAppId(env) {
-  const appId = requireEnvironmentValue(env, DESKTOP_APP_ID_ENV)
+  const configured = env[DESKTOP_APP_ID_ENV]?.trim()
+  const appId = configured === undefined || configured === '' ? manifestAppId() : configured
   if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/u.test(appId)) {
     throw new Error(`desktop release environment: ${DESKTOP_APP_ID_ENV} must be a reverse-DNS identifier`)
+  }
+  return appId
+}
+
+/**
+ * Read the manifest-owned default application identifier.
+ * @returns the reverse-DNS id from `package.json`'s `desktop.appId`.
+ */
+function manifestAppId() {
+  const manifest = JSON.parse(readFileSync(PACKAGE_MANIFEST, 'utf8'))
+  const appId = manifest.desktop?.appId
+  if (typeof appId !== 'string' || appId.length === 0) {
+    throw new Error('desktop release environment: package.json must declare desktop.appId')
   }
   return appId
 }

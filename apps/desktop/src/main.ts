@@ -44,6 +44,7 @@ import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } fro
 import { readDeviceInfo } from './device-info.ts'
 import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLocale, resolveDesktopStartupLocale } from './locale.ts'
 import { createDesktopNotificationService } from './notifications/desktop.ts'
+import { readDesktopAppIdFile } from './app-identity.ts'
 import { createNotificationChannel } from './notifications/channel.ts'
 import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
@@ -453,10 +454,14 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 }
 
 async function main(): Promise<void> {
-  // Windows toast grouping needs the packaged AppUserModelID; it must match
-  // the installer identity (appId / desktopName). Real-device verification is
-  // left to the release checklist.
-  if (process.platform === 'win32') app.setAppUserModelId('deepseek-ai-dsh-desktop')
+  // Windows toast grouping needs the packaged AppUserModelID. The identifier
+  // comes from the app manifest (electron-builder's extraMetadata), so it
+  // always matches the installer identity; real-device verification is left to
+  // the release checklist.
+  if (process.platform === 'win32') {
+    const identity = readDesktopAppIdFile(join(app.getAppPath(), 'package.json'))
+    app.setAppUserModelId(identity)
+  }
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR

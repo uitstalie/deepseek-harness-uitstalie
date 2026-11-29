@@ -72,3 +72,28 @@ export interface DesktopChannelBridge {
    */
   subscribe(listener: (state: DesktopChannelState) => void): () => void
 }
+
+/** Desktop notification switches mirrored by the settings rows. */
+export interface DesktopNotificationSettings {
+  readonly enabled: boolean
+  readonly turnComplete: boolean
+  readonly needsInput: boolean
+  readonly crossSession: boolean
+  readonly failure: boolean
+}
+
+/** One settings switch backed by the Desktop preload. */
+export type DesktopNotificationField = keyof DesktopNotificationSettings
+
+/** Optional preload API for Desktop notification preferences. */
+export interface DesktopNotificationBridge {
+  get(): Promise<DesktopNotificationSettings>
+  set(patch: Partial<DesktopNotificationSettings>): Promise<DesktopNotificationSettings>
+}
+
+/** Observed notification preferences and the last write state. */
+export interface DesktopNotificationView {
+  readonly settings?: DesktopNotificationSettings
+  readonly failed: boolean
+  readonly busy: boolean
+}

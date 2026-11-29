@@ -36,7 +36,9 @@ import { compareGroupOrder } from './group-order.ts'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
-import type { DesktopUpdateBridge } from '../types.ts'
+import type { DesktopNotificationBridge, DesktopNotificationField, DesktopUpdateBridge } from '../types.ts'
+import { DesktopNotificationSource } from './desktop-notification-source.ts'
+import { DesktopNotificationRow } from './DesktopNotificationRow.tsx'
 import { DesktopChannelSource, type DesktopChannelSnapshot } from './desktop-channel-source.ts'
 import { DesktopChannelRow, DesktopChannelToast } from './DesktopChannelRow.tsx'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
@@ -119,7 +121,11 @@ export function apply(ctx: ClientContext): void {
   }, CurrentVersionRow))
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-general: dictionaries')
   const connection = ctx.get('connection') as ConnectionHandle
-  const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; updates?: DesktopUpdateBridge } }).dshDesktop
+  const carrier = (globalThis as typeof globalThis & { dshDesktop?: {
+    protocolVersion: number
+    updates?: DesktopUpdateBridge
+    notifications?: DesktopNotificationBridge
+  } }).dshDesktop
   const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
   ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
   const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
@@ -142,6 +148,23 @@ export function apply(ctx: ClientContext): void {
     name: 'sidebar.toggle.badge', locale: NS,
     inject: () => ({ hooks: { desktopUpdate: desktopUpdate.store, connectionState: connection.state } }),
   }, DesktopUpdateBadge))
+
+  const notificationsBridge = carrier?.protocolVersion === 1 ? carrier.notifications : undefined
+  if (notificationsBridge !== undefined) {
+    const notifications = new DesktopNotificationSource(notificationsBridge)
+    ctx.effect(() => () => { notifications.dispose() }, 'ui-settings-general: desktop notification source')
+    const fields: readonly DesktopNotificationField[] = ['enabled', 'turnComplete', 'needsInput', 'crossSession', 'failure']
+    for (const [index, field] of fields.entries()) {
+      ctx.slots.inject('settings.general.group.notifications.item', () => ctx.slots.register({
+        name: 'settings.general.group.notifications.item', id: `desktop-notification-${field}`, order: 10 + index, locale: NS,
+        inject: () => ({
+          hooks: { notifications: notifications.store },
+          field,
+          set: (target: DesktopNotificationField, value: boolean) => notifications.set(target, value),
+        }),
+      }, DesktopNotificationRow))
+    }
+  }
 
   // Copy freshness is framework-owned: components read the standard `t`
   // seat, and the nav label is a thunk the owner resolves per render — no
