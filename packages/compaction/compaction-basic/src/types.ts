@@ -66,6 +66,12 @@ export interface UnloadToolResultConfig {
   toolResults?: boolean
   /** Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. Defaults to `20000`. */
   maxBatchTokens?: number
+  /**
+   * Minimum heuristic tokens accumulated across eligible closed-turn probe
+   * results before any unload runs. Below it the pass emits no `compaction/prune`
+   * event at all. Defaults to `10000`; `0` unloads whenever a candidate exists.
+   */
+  minPendingTokens?: number
   /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
   probeTools?: string[]
   /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
@@ -76,6 +82,7 @@ export interface UnloadToolResultConfig {
 export interface ResolvedUnloadConfig {
   readonly toolResults: boolean
   readonly maxBatchTokens: number
+  readonly minPendingTokens: number
   readonly probeTools: ReadonlySet<string>
   readonly dispatchTools: ReadonlySet<string>
 }

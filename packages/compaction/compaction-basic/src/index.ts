@@ -25,6 +25,7 @@ import {
   DEFAULT_DISPATCH_TOOLS,
   DEFAULT_PROBE_TOOLS,
   DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
+  DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
   resolveCompactSpec,
   resolveConfig,
   resolveTargetPolicy,
@@ -181,6 +182,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     unload: z.object({
       toolResults: z.boolean(),
       maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
+      minPendingTokens: z.number().step(1).min(0).default(DEFAULT_UNLOAD_MIN_PENDING_TOKENS),
       probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),
       dispatchTools: z.array(z.string()).default([...DEFAULT_DISPATCH_TOOLS]),
     }),

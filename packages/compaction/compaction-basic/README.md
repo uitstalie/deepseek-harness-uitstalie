@@ -78,6 +78,7 @@ All settings are optional. With context window `W`, effective request output cap
 | `auto` | `true` | Enable automatic condensation and overflow recovery; set `false` for manual-only operation. |
 | `unload.toolResults` | `false` | Replace probe tool results from ended turns with log pointers; see [Unloading old tool results](#unloading-old-tool-results). |
 | `unload.maxBatchTokens` | `20000` | Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. |
+| `unload.minPendingTokens` | `10000` | Minimum accumulated heuristic tokens across eligible closed-turn results before a pass runs; below it no `compaction/prune` event is written. |
 | `unload.probeTools` | `read`, `grep`, `glob`, `bash`, `pwsh` | Tool names whose old results may be unloaded. |
 | `unload.dispatchTools` | `workspace_sessions`, `workspace_tasks`, `workspace_message`, `subagent` | Tool completions that count as a dispatch boundary. |
 
@@ -99,7 +100,7 @@ With `dsh-command-compact` mounted, type `/compact` in a chat UI to condense imm
 
 ### Unloading old tool results
 
-`unload.toolResults` is off by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the original stays recoverable from the session log. Two boundaries trigger a batch: before a turn closes (`agent/turn-stopping`) and at the step after a dispatch tool call (`unload.dispatchTools`). The open turn and non-probe results stay untouched, every batch is capped by `unload.maxBatchTokens`, and candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
+`unload.toolResults` is off by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the original stays recoverable from the session log. Two boundaries trigger a batch: before a turn closes (`agent/turn-stopping`) and at the step after a dispatch tool call (`unload.dispatchTools`). The open turn and non-probe results stay untouched. A pass runs only when the eligible set totals at least `unload.minPendingTokens`; otherwise nothing is written. Every batch is capped by `unload.maxBatchTokens`, and candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
 
 ### Trimming oversized tool outputs
 

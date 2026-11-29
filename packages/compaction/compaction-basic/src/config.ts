@@ -49,12 +49,16 @@ const BASIC_COMPACT_CONFIG_KEYS: ReadonlySet<string> = new Set([
 const UNLOAD_CONFIG_KEYS: ReadonlySet<string> = new Set([
   'toolResults',
   'maxBatchTokens',
+  'minPendingTokens',
   'probeTools',
   'dispatchTools',
 ])
 
 /** Default heuristic token budget for one unload batch. */
 export const DEFAULT_UNLOAD_MAX_BATCH_TOKENS = 20_000
+
+/** Default minimum pending tokens before any unload runs. */
+export const DEFAULT_UNLOAD_MIN_PENDING_TOKENS = 10_000
 
 /** Probe tools whose old results may be replaced by a pointer. */
 export const DEFAULT_PROBE_TOOLS = ['read', 'grep', 'glob', 'bash', 'pwsh'] as const
@@ -243,6 +247,7 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
     return deepFreeze({
       toolResults: false,
       maxBatchTokens: DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
+      minPendingTokens: DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
       probeTools: new Set(DEFAULT_PROBE_TOOLS),
       dispatchTools: new Set(DEFAULT_DISPATCH_TOOLS),
     })
@@ -254,9 +259,12 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
   }
   const maxBatchTokens = config.maxBatchTokens ?? DEFAULT_UNLOAD_MAX_BATCH_TOKENS
   assertPositiveInteger('BasicCompactionConfig.unload.maxBatchTokens', maxBatchTokens)
+  const minPendingTokens = config.minPendingTokens ?? DEFAULT_UNLOAD_MIN_PENDING_TOKENS
+  assertNonNegativeInteger('BasicCompactionConfig.unload.minPendingTokens', minPendingTokens)
   return deepFreeze({
     toolResults: config.toolResults ?? false,
     maxBatchTokens,
+    minPendingTokens,
     probeTools: resolveToolNames('BasicCompactionConfig.unload.probeTools', config.probeTools, DEFAULT_PROBE_TOOLS),
     dispatchTools: resolveToolNames('BasicCompactionConfig.unload.dispatchTools', config.dispatchTools, DEFAULT_DISPATCH_TOOLS),
   })

@@ -78,6 +78,7 @@ kind: "package-reference"
 | `auto` | `true` | 启用自动压缩与溢出恢复；设为 `false` 则仅手动执行。 |
 | `unload.toolResults` | `false` | 把已结束轮次的 probe 工具结果换成日志指针；见[卸载旧工具结果](#unloading-old-tool-results)。 |
 | `unload.maxBatchTokens` | `20000` | 单次卸载批量的启发式 token 预算；超出部分留到下一次触发。 |
+| `unload.minPendingTokens` | `10000` | 可卸载的已结束轮次结果累计启发式 token 达到该值才执行；低于它不写任何 `compaction/prune` 事件。 |
 | `unload.probeTools` | `read`、`grep`、`glob`、`bash`、`pwsh` | 允许卸载旧结果的工具名。 |
 | `unload.dispatchTools` | `workspace_sessions`、`workspace_tasks`、`workspace_message`、`subagent` | 计入派发边界的工具完成事件。 |
 
@@ -100,7 +101,7 @@ kind: "package-reference"
 <a id="unloading-old-tool-results"></a>
 ### 卸载旧工具结果
 
-`unload.toolResults` 默认关闭。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，原文仍可从会话日志恢复。两个边界会触发批量：turn 关闭前（`agent/turn-stopping`），以及派发工具调用之后的步骤（`unload.dispatchTools`）。当前轮次与非 probe 结果不受影响；每批受 `unload.maxBatchTokens` 限制，超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
+`unload.toolResults` 默认关闭。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，原文仍可从会话日志恢复。两个边界会触发批量：turn 关闭前（`agent/turn-stopping`），以及派发工具调用之后的步骤（`unload.dispatchTools`）。当前轮次与非 probe 结果不受影响；可卸载集合累计达到 `unload.minPendingTokens` 才执行，否则什么都不写；每批受 `unload.maxBatchTokens` 限制，超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
 
 ### 修剪超大工具输出
 

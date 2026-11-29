@@ -130,7 +130,7 @@ describe('closed-turn tool-result unloading', () => {
   })
 
   it('replaces closed-turn probe results with the exact pointer', async () => {
-    const ctx = await harness({ unload: { toolResults: true } })
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const session = toolSession(2)
     const callSeqs = session.snapshotEvents()
       .filter(event => event.type === 'tool/call')
@@ -158,7 +158,7 @@ describe('closed-turn tool-result unloading', () => {
   })
 
   it('keeps every result of the open turn', async () => {
-    const ctx = await harness({ unload: { toolResults: true } })
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const session = toolSession(2, true)
     await turnStopping(ctx, agent(session), 3)
     const pointers = pointerTexts(session)
@@ -177,7 +177,7 @@ describe('closed-turn tool-result unloading', () => {
     const firstTokens = ctx.tokenMeter.estimateMessage(message)
 
     const session = toolSession(2)
-    const sized = await harness({ unload: { toolResults: true, maxBatchTokens: firstTokens + 1 } })
+    const sized = await harness({ unload: { toolResults: true, minPendingTokens: 0, maxBatchTokens: firstTokens + 1 } })
     await turnStopping(sized, agent(session), 3)
     expect(pointerTexts(session)).toHaveLength(1)
     await turnStopping(sized, agent(session), 3)
@@ -185,7 +185,7 @@ describe('closed-turn tool-result unloading', () => {
   })
 
   it('unloads at the dispatch boundary that follows a dispatch tool call', async () => {
-    const ctx = await harness({ unload: { toolResults: true } })
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const session = toolSession(2, true, 'workspace_sessions')
     await preStep(ctx, agent(session), 3)
     // Closed turns unload; the open turn's dispatch result stays.
@@ -193,20 +193,42 @@ describe('closed-turn tool-result unloading', () => {
   })
 
   it('leaves the surface alone at a step that did not dispatch', async () => {
-    const ctx = await harness({ unload: { toolResults: true } })
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const session = toolSession(2, true)
     await preStep(ctx, agent(session), 3)
     expect(pruneEvents(session)).toBe(0)
     expect(pointerTexts(session)).toHaveLength(0)
   })
 
+  it('runs no pass below the pending threshold and runs at or above it', async () => {
+    const probe = await harness()
+    const sample = toolSession(2)
+    const total = sample.snapshotEvents()
+      .filter(event => event.type === 'tool/result')
+      .reduce((sum, event) => sum + probe.tokenMeter.estimateMessage(sample.deriveEventMessage(event)!), 0)
+    expect(total).toBeGreaterThan(0)
+
+    const run = async (minPendingTokens: number): Promise<number> => {
+      const ctx = await harness({ unload: { toolResults: true, minPendingTokens } })
+      const session = toolSession(2)
+      await turnStopping(ctx, agent(session), 3)
+      return pointerTexts(session).length
+    }
+    expect(await run(total + 1)).toBe(0)
+    expect(await run(total)).toBe(2)
+    expect(await run(total - 1)).toBe(2)
+    expect(await run(0)).toBe(2)
+  })
+
   it('rejects unknown and invalid unload configuration', () => {
+    expect(() => resolveConfig({ unload: { toolResults: true, minPendingTokens: -1 } }))
+      .toThrow('minPendingTokens (-1) must be a non-negative integer')
     expect(() => resolveConfig({ unload: { toolResults: true, stale: true } as never }))
       .toThrow('unknown key "stale"')
     expect(() => resolveConfig({ unload: { maxBatchTokens: 0 } }))
       .toThrow('maxBatchTokens (0) must be a positive integer')
     expect(() => resolveConfig({ unload: { toolResults: true, probeTools: [''] } }))
       .toThrow('probeTools[0] must be a non-empty string')
-    expect(resolveConfig().unload).toMatchObject({ toolResults: false, maxBatchTokens: 20_000 })
+    expect(resolveConfig().unload).toMatchObject({ toolResults: false, maxBatchTokens: 20_000, minPendingTokens: 10_000 })
   })
 })

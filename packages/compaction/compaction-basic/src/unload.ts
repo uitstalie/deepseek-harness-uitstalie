@@ -104,7 +104,9 @@ function isUnloadPointer(content: readonly ContentBlock[]): boolean {
 
 /**
  * Select one batch of closed-turn probe results, in surface order, within the
- * configured heuristic token budget. The current turn is never eligible.
+ * configured heuristic token budget. The current turn is never eligible. The
+ * whole eligible set must reach `minPendingTokens`; below it the pass selects
+ * nothing, so no `compaction/prune` event is written.
  * @param session - session whose surface is inspected.
  * @param index - call-id index from {@link toolCallIndexProjectionDefinition}.
  * @param policy - resolved unloading policy.
@@ -119,10 +121,7 @@ export function selectUnloadBatch(
   meter: TokenMeter,
   currentTurn: number,
 ): { readonly selections: readonly UnloadSelection[]; readonly remaining: number } {
-  const selections: UnloadSelection[] = []
-  let remaining = 0
-  let budget = 0
-  let filled = false
+  const candidates: UnloadSelection[] = []
   for (const seq of session.surface.nodes) {
     // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
     const event = session.eventAt(seq)
@@ -132,21 +131,31 @@ export function selectUnloadBatch(
     if (message.isError === true || isUnloadPointer(message.content)) continue
     const call = index.calls[String(message.toolCallId)]
     if (call === undefined || !policy.probeTools.has(call.name)) continue
-    const tokens = meter.estimateMessage(message)
-    if (filled || budget + tokens > policy.maxBatchTokens) {
-      filled = true
-      remaining += 1
-      continue
-    }
-    budget += tokens
-    selections.push({
+    candidates.push({
       seq,
       callSeq: SessionSeq(call.seq),
-      tokens,
+      tokens: meter.estimateMessage(message),
       bytes: new TextEncoder().encode(JSON.stringify(message.content)).length,
       message,
       event,
     })
+  }
+  let pending = 0
+  for (const candidate of candidates) pending += candidate.tokens
+  if (pending < policy.minPendingTokens) return { selections: [], remaining: 0 }
+
+  const selections: UnloadSelection[] = []
+  let remaining = 0
+  let budget = 0
+  let filled = false
+  for (const candidate of candidates) {
+    if (filled || budget + candidate.tokens > policy.maxBatchTokens) {
+      filled = true
+      remaining += 1
+      continue
+    }
+    budget += candidate.tokens
+    selections.push(candidate)
   }
   return { selections, remaining }
 }
