@@ -1,6 +1,6 @@
 /**
- * Sidebar rules button, browser half: mounts the store's read-only Remote
- * namespace and registers one occupant of the workspace-row action seat.
+ * Session context-menu rules entry, browser half: mounts the store's read-only
+ * Remote namespace and registers one occupant of the session menu item seat.
  *
  * The Remote entry is mounted here rather than declared in `inject`: the
  * namespace exists only after this apply's own `$mount`, so a module-level
@@ -10,7 +10,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-// Type-only: pulls the workspace-row seat declaration into this program.
+// Type-only: pulls the session menu item seat declaration into this program.
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 // Type-only: pulls the locale service and namespace map into this program.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -41,7 +41,7 @@ export const inject = ['slots', 'locale', 'remote']
 /** Locale namespace of this package's copy. */
 const NS = 'sidebar.tool-dsh-store'
 
-/** The workspace-row seat this plugin occupies. */
+/** The session menu item seat this plugin occupies. */
 const SEAT = 'sidebar.workspaces.session.menu.item'
 
 /**

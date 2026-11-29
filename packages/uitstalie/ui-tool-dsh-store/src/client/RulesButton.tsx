@@ -1,12 +1,12 @@
 /**
- * Workspace-row rules button: a read-only view of one workspace's `.dsh` rules,
- * opened from the sidebar row that owns it.
+ * Session context-menu rules entry: a read-only view of one workspace's `.dsh`
+ * rules, opened from the sidebar row's context menu.
  *
- * The rule list is the shared `Menu`, so its placement, portalling, keyboard
- * walk, and focus return are the same ones every other row menu uses; reading a
- * rule opens the shared `Modal`, which owns the surface material and Escape
- * handling. An empty or failed listing answers in the same modal instead of an
- * empty dropdown. Nothing in this package writes.
+ * The rule list opens in a modal, so its placement, keyboard walk, and focus
+ * return are the same ones every other dialog uses; reading a rule reuses the
+ * shared `Modal`, which owns the surface material and Escape handling. An empty
+ * or failed listing answers in the same modal instead of an empty menu. Nothing
+ * in this package writes.
  * @module @deepseek-ai/dsh-client-ui-tool-dsh-store/RulesButton
  */
 
@@ -27,11 +27,11 @@ import type {} from '@deepseek-ai/dsh-tool-dsh-store/types'
 import css from './RulesButton.module.css'
 import type { RulesKey } from './locales.ts'
 
-/** The workspace-row owner share this occupant receives. */
+/** The workspace owner share this rules view receives. */
 export interface RulesButtonOwnerProps {
-  /** Identity of the Workspace whose row renders this button. */
+  /** Identity of the Workspace whose rules this entry opens. */
   readonly workspaceId: string
-  /** Display label of that row, used in the accessible name. */
+  /** Display label of the Workspace, used in the accessible name. */
   readonly label: string
 }
 
