@@ -180,7 +180,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     modelPolicies: z.array(modelPolicy),
     auto: z.boolean(),
     unload: z.object({
-      toolResults: z.boolean(),
+      toolResults: z.boolean().default(true),
       maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
       minPendingTokens: z.number().step(1).min(0).default(DEFAULT_UNLOAD_MIN_PENDING_TOKENS),
       probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),

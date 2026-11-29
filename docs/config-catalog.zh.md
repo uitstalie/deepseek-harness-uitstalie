@@ -1028,9 +1028,9 @@ export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
  */
 export interface UnloadToolResultConfig {
   /**
-   * Master switch. `false` (the default) registers no listener and appends no
-   * event, so the surface and every request stay byte-identical to the
-   * behavior without this policy.
+   * Master switch. Enabled by default; `false` registers no listener and
+   * appends no event, so the surface and every request stay byte-identical to
+   * the behavior without this policy.
    */
   toolResults?: boolean
   /** Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. Defaults to `20000`. */

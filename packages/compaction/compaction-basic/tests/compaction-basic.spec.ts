@@ -327,7 +327,7 @@ describe('compact configuration and defaults', () => {
       modelPolicies: [],
       auto: true,
       unload: {
-        toolResults: false,
+        toolResults: true,
         maxBatchTokens: 20_000,
         minPendingTokens: 10_000,
         probeTools: new Set(['read', 'grep', 'glob', 'bash', 'pwsh']),

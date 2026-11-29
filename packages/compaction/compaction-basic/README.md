@@ -76,7 +76,7 @@ All settings are optional. With context window `W`, effective request output cap
 | `maxOverflowRetries` | `1` | Maximum retries after a confirmed context-window overflow; `0` disables recovery only. |
 | `modelPolicies` | `[]` | Exact `{ provider, model, ...partialPolicy }` overrides for individual model routes. |
 | `auto` | `true` | Enable automatic condensation and overflow recovery; set `false` for manual-only operation. |
-| `unload.toolResults` | `false` | Replace probe tool results from ended turns with log pointers; see [Unloading old tool results](#unloading-old-tool-results). |
+| `unload.toolResults` | `true` | Replace probe tool results from ended turns with log pointers; see [Unloading old tool results](#unloading-old-tool-results). |
 | `unload.maxBatchTokens` | `20000` | Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. |
 | `unload.minPendingTokens` | `10000` | Minimum accumulated heuristic tokens across eligible closed-turn results before a pass runs; below it no `compaction/prune` event is written. |
 | `unload.probeTools` | `read`, `grep`, `glob`, `bash`, `pwsh` | Tool names whose old results may be unloaded. |
@@ -100,7 +100,7 @@ With `dsh-command-compact` mounted, type `/compact` in a chat UI to condense imm
 
 ### Unloading old tool results
 
-`unload.toolResults` is off by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: <tool> "<first line, clipped>" session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the model still recognizes the evidence and the original stays recoverable from the session log. Two boundaries trigger a batch: when a turn stops (`agent/turn-stopping`), including the results of the turn that is ending, and at the step after a dispatch tool call (`unload.dispatchTools`), which keeps the open turn's results. Non-probe results stay untouched. A pass runs only when the eligible set totals at least `unload.minPendingTokens`; otherwise nothing is written. Every batch is capped by `unload.maxBatchTokens` except that the first candidate is always admitted, so a single result larger than the cap can still unload; candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
+`unload.toolResults` is on by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: <tool> "<first line, clipped>" session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the model still recognizes the evidence and the original stays recoverable from the session log. Two boundaries trigger a batch: when a turn stops (`agent/turn-stopping`), including the results of the turn that is ending, and at the step after a dispatch tool call (`unload.dispatchTools`), which keeps the open turn's results. Non-probe results stay untouched. A pass runs only when the eligible set totals at least `unload.minPendingTokens`; otherwise nothing is written. Every batch is capped by `unload.maxBatchTokens` except that the first candidate is always admitted, so a single result larger than the cap can still unload; candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
 
 ### Trimming oversized tool outputs
 

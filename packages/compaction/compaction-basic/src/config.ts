@@ -245,7 +245,7 @@ export function resolveCompactSpec(
 function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnloadConfig {
   if (config === undefined) {
     return deepFreeze({
-      toolResults: false,
+      toolResults: true,
       maxBatchTokens: DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
       minPendingTokens: DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
       probeTools: new Set(DEFAULT_PROBE_TOOLS),
@@ -262,7 +262,7 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
   const minPendingTokens = config.minPendingTokens ?? DEFAULT_UNLOAD_MIN_PENDING_TOKENS
   assertNonNegativeInteger('BasicCompactionConfig.unload.minPendingTokens', minPendingTokens)
   return deepFreeze({
-    toolResults: config.toolResults ?? false,
+    toolResults: config.toolResults ?? true,
     maxBatchTokens,
     minPendingTokens,
     probeTools: resolveToolNames('BasicCompactionConfig.unload.probeTools', config.probeTools, DEFAULT_PROBE_TOOLS),

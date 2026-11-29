@@ -99,6 +99,32 @@ function preStep(ctx: Context, owner: Agent, turn: number): Promise<unknown> {
   )
 }
 
+/** One closed turn whose single tool result carries `content`, then an open turn. */
+function resultSession(content: string, name = 'read'): Session {
+  const session = Session.create(brandString<SessionId>(`result-${content.length}`))
+  session.append('turn/start', { turn: 1 })
+  const callId = brandString<ToolCallId>('result-call')
+  session.append('assistant/message', {
+    stream: [],
+    turn: 1,
+    step: 1,
+    message: createMessage({
+      role: 'assistant',
+      content: [{ type: 'tool-call', id: callId, name, arguments: '{}' }],
+      source: { kind: 'model', provider: 'test', model: 'test' },
+    }),
+  }, { surfaceOp: 'append' })
+  session.append('tool/call', { turn: 1, step: 1, callId, name, arguments: '{}' })
+  session.append('tool/result', {
+    turn: 1,
+    step: 1,
+    message: createToolResultMessage({ callId, content: [{ type: 'text', text: content }], isError: false }),
+  }, { surfaceOp: 'append' })
+  session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+  session.append('turn/start', { turn: 2 })
+  return session
+}
+
 function pruneEvents(session: Session): number {
   return session.snapshotEvents().filter(event => event.type === 'compaction/prune').length
 }
@@ -116,13 +142,21 @@ function pointerTexts(session: Session): string[] {
 }
 
 describe('closed-turn tool-result unloading', () => {
-  it('stays off by default and appends nothing', async () => {
+  it('unloads by default once the pending total reaches the threshold', async () => {
     const ctx = await harness()
-    const session = toolSession(2)
+    const session = resultSession('x'.repeat(60_000))
+    await turnStopping(ctx, agent(session), 2)
+    expect(pruneEvents(session)).toBe(1)
+    expect(pointerTexts(session)).toHaveLength(1)
+  })
+
+  it('appends nothing when the master switch is explicitly false', async () => {
+    const ctx = await harness({ unload: { toolResults: false } })
+    const session = resultSession('x'.repeat(60_000))
     const messages = JSON.stringify(session.deriveMessages())
     const seq = session.seq
-    await turnStopping(ctx, agent(session), 3)
-    await preStep(ctx, agent(session), 3)
+    await turnStopping(ctx, agent(session), 2)
+    await preStep(ctx, agent(session), 2)
     expect(session.seq).toBe(seq)
     expect(pruneEvents(session)).toBe(0)
     expect(pointerTexts(session)).toHaveLength(0)
@@ -327,6 +361,6 @@ describe('closed-turn tool-result unloading', () => {
       .toThrow('maxBatchTokens (0) must be a positive integer')
     expect(() => resolveConfig({ unload: { toolResults: true, probeTools: [''] } }))
       .toThrow('probeTools[0] must be a non-empty string')
-    expect(resolveConfig().unload).toMatchObject({ toolResults: false, maxBatchTokens: 20_000, minPendingTokens: 10_000 })
+    expect(resolveConfig().unload).toMatchObject({ toolResults: true, maxBatchTokens: 20_000, minPendingTokens: 10_000 })
   })
 })
