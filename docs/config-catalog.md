@@ -958,6 +958,8 @@ export interface BasicCompactionConfig extends CompactionPolicyConfig {
   modelPolicies?: ModelCompactPolicyConfig[]
   /** Enable automatic step-boundary pressure and overflow-recovery listeners. Defaults to `true`. */
   auto?: boolean
+  /** Closed-turn tool-result unloading. Disabled by default; see {@link UnloadToolResultConfig}. */
+  unload?: UnloadToolResultConfig
 }
 
 /** Policy fields shared by the default policy and exact model overrides. */
@@ -988,6 +990,26 @@ export interface ModelCompactPolicyConfig extends CompactionPolicyConfig {
   provider: string
   /** Exact routed model id to match within `provider`. */
   model: string
+}
+
+/**
+ * Closed-turn tool-result unloading policy. When enabled, probe tool results
+ * from turns that already ended are replaced on the surface by a pointer to
+ * their log segment; the current turn and non-probe tools stay untouched.
+ */
+export interface UnloadToolResultConfig {
+  /**
+   * Master switch. `false` (the default) registers no listener and appends no
+   * event, so the surface and every request stay byte-identical to the
+   * behavior without this policy.
+   */
+  toolResults?: boolean
+  /** Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. Defaults to `20000`. */
+  maxBatchTokens?: number
+  /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
+  probeTools?: string[]
+  /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
+  dispatchTools?: string[]
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-compaction-basic -->

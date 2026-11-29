@@ -19,7 +19,12 @@ import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
+import { applyUnloadBatch, selectUnloadBatch, toolCallIndexProjectionDefinition } from './unload.ts'
+import type { ToolCallIndex } from './unload.ts'
 import {
+  DEFAULT_DISPATCH_TOOLS,
+  DEFAULT_PROBE_TOOLS,
+  DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
   resolveCompactSpec,
   resolveConfig,
   resolveTargetPolicy,
@@ -53,6 +58,30 @@ function completeRoute(route: { provider?: string; model?: string } | undefined)
   if (route?.provider === undefined || route.provider.length === 0
     || route.model === undefined || route.model.length === 0) return undefined
   return { provider: route.provider, model: route.model }
+}
+
+/**
+ * Whether the latest assistant message dispatched through one of the
+ * configured tools. Dispatch itself is a tool call, so the boundary is the
+ * next step after that result landed.
+ * @param session - agent session whose surface is inspected.
+ * @param dispatchTools - tool names that count as a dispatch boundary.
+ * @returns true when the latest assistant message contains a dispatch call.
+ */
+function lastAssistantDispatched(session: Session, dispatchTools: ReadonlySet<string>): boolean {
+  const nodes = session.surface.nodes
+  for (let index = nodes.length - 1; index >= 0; index -= 1) {
+    const node = nodes[index]
+    /* v8 ignore next -- the index is within the surface array. */
+    if (node === undefined) continue
+    // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
+    const event = session.eventAt(node)
+    if (event?.type !== 'assistant/message') continue
+    return event.data.message.content.some(block => (
+      block.type === 'tool-call' && dispatchTools.has(block.name)
+    ))
+  }
+  return false
 }
 
 /**
@@ -149,6 +178,12 @@ export class BasicCompactionEngine extends CompactionEngine {
     maxOverflowRetries: maxOverflowRetriesSchema,
     modelPolicies: z.array(modelPolicy),
     auto: z.boolean(),
+    unload: z.object({
+      toolResults: z.boolean(),
+      maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
+      probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),
+      dispatchTools: z.array(z.string()).default([...DEFAULT_DISPATCH_TOOLS]),
+    }),
   })
 
   /** Resolved and validated compaction configuration. */
@@ -165,11 +200,51 @@ export class BasicCompactionEngine extends CompactionEngine {
     this.config = resolveConfig(config)
     this.answeredRoute = this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)
     if (this.config.auto) this._registerAutomaticCompaction()
+    if (this.config.unload.toolResults) this.unloadCalls = this._registerUnload()
   }
 
-  /** Fail plugin activation when the answered-route projection cannot register. */
+  /** Fail plugin activation when a projection this engine reads cannot register. */
   protected async [Service.init](): Promise<void> {
     await this.answeredRoute
+    await this.unloadCalls
+  }
+
+  /** Registered at construction only when closed-turn tool-result unloading is enabled. */
+  private readonly unloadCalls: Promise<ProjectionHandle<ToolCallIndex>> | undefined
+
+  /**
+   * Register the two closed-turn unload boundaries: before a turn closes and at
+   * the dispatch step that follows a dispatch tool call. Both passes replace
+   * only results from turns that already ended, so the open turn stays intact.
+   */
+  private _registerUnload(): Promise<ProjectionHandle<ToolCallIndex>> {
+    const { ctx } = this
+    const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
+    const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
+      const handle = await calls
+      const { selections, remaining } = selectUnloadBatch(
+        agent.session,
+        handle.stateOf(agent.session),
+        this.config.unload,
+        ctx.tokenMeter,
+        turn,
+      )
+      if (selections.length === 0) return
+      const result = applyUnloadBatch(agent.session, selections, ctx.tokenMeter)
+      ctx.logger.info(
+        `tool-result unload (${trigger}): ${result.unloaded.length} node(s), `
+        + `~${result.tokensFreed} tokens${remaining === 0 ? '' : `, ${remaining} deferred`}`,
+      )
+    }
+    ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
+      await unload(agent, turn, 'turn-end')
+    })
+    ctx.on('agent/pre-step', async ({ agent, turn, signal }, next) => {
+      const dispatched = !signal.aborted && lastAssistantDispatched(agent.session, this.config.unload.dispatchTools)
+      if (dispatched) await unload(agent, turn, 'dispatch')
+      return next()
+    })
+    return calls
   }
 
   /**

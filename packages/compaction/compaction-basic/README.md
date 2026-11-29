@@ -76,8 +76,12 @@ All settings are optional. With context window `W`, effective request output cap
 | `maxOverflowRetries` | `1` | Maximum retries after a confirmed context-window overflow; `0` disables recovery only. |
 | `modelPolicies` | `[]` | Exact `{ provider, model, ...partialPolicy }` overrides for individual model routes. |
 | `auto` | `true` | Enable automatic condensation and overflow recovery; set `false` for manual-only operation. |
+| `unload.toolResults` | `false` | Replace probe tool results from ended turns with log pointers; see [Unloading old tool results](#unloading-old-tool-results). |
+| `unload.maxBatchTokens` | `20000` | Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. |
+| `unload.probeTools` | `read`, `grep`, `glob`, `bash`, `pwsh` | Tool names whose old results may be unloaded. |
+| `unload.dispatchTools` | `workspace_sessions`, `workspace_tasks`, `workspace_message`, `subagent` | Tool completions that count as a dispatch boundary. |
 
-Misconfiguration fails fast: unknown settings, duplicate per-model overrides, invalid token counts, both retention forms together, or a retention ratio at least as large as the threshold ratio reject the plugin at load. When the model is first used, `W − O − B` must be positive and the resolved retained budget must be below the trigger. Zero headroom requires an explicit positive `maxTokens`, globally or in that model policy. Small-window deployments must configure headroom that fits their capacity; lower `thresholdRatio` to compact earlier.
+Misconfiguration fails fast: unknown settings, duplicate per-model overrides, invalid token counts, both retention forms together, a retention ratio at least as large as the threshold ratio, or an invalid unload policy reject the plugin at load. When the model is first used, `W − O − B` must be positive and the resolved retained budget must be below the trigger. Zero headroom requires an explicit positive `maxTokens`, globally or in that model policy. Small-window deployments must configure headroom that fits their capacity; lower `thresholdRatio` to compact earlier.
 
 ### What happens when condensation runs
 
@@ -92,6 +96,10 @@ The destination must have a registered adapter, declared context capacity, and a
 ### On-demand condensation with /compact
 
 With `dsh-command-compact` mounted, type `/compact` in a chat UI to condense immediately, even below the pressure threshold. The command reports how many history items were condensed and the estimated tokens saved. While the agent is mid-turn or condensation is already running, `/compact` reports that condensation is unavailable; prompts you send while it runs are accepted and start after it finishes.
+
+### Unloading old tool results
+
+`unload.toolResults` is off by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the original stays recoverable from the session log. Two boundaries trigger a batch: before a turn closes (`agent/turn-stopping`) and at the step after a dispatch tool call (`unload.dispatchTools`). The open turn and non-probe results stay untouched, every batch is capped by `unload.maxBatchTokens`, and candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
 
 ### Trimming oversized tool outputs
 
@@ -194,6 +202,20 @@ Model-free pruning can avoid the auxiliary call entirely; otherwise it reduces t
 
 A checkpoint invalidates prefix reuse from the first replaced history token. The next model attempt also rebuilds the system head; changed instructions can therefore invalidate reuse before the selected range.
 
+### Unloaded tool result
+
+#### What the model sees
+
+Once unloading runs, the model sees the pointer line in place of the probe result's content. The tool call, call id, error flag, and metadata stay, and the pointer names the session and the `callSeq-resultSeq` range so a reader can reload the original. The current turn is never rewritten.
+
+#### Token effect
+
+The pointer is one short text block; the heuristic price of the removed content is recorded on the adjacent `compaction/prune` event and subtracted by pure consumers. The per-batch token budget caps one pass, so a long history unloads across several triggers instead of one large rewrite.
+
+#### KV Cache effect
+
+The replacement shadows an old surface node, so only requests after the rewrite see the pointer; earlier prefix entries for that span are no longer reusable. Batching at a turn or dispatch boundary keeps the rewrite to one breakpoint instead of a per-result edit.
+
 ### Auxiliary summarizer request
 
 #### What the model sees
@@ -262,6 +284,7 @@ These limits define when automatic condensation is a poor fit or needs special c
 - **`compactRegion` requires an open turn** — a manual call on a fully-closed session throws ("no open turn") rather than compacting.
 - **Summarization failure preserves the latest durable surface** — pre-step pressure logs a warning and continues; model-switch pressure rejects the destination request. Completed pruning and earlier checkpoints survive either failure. Summarization truncation at `maxTokens`, which hidden reasoning tokens can consume, follows the same rule.
 - **Cross-model image pricing can reject a useful summary** — switch range selection uses destination pricing, while shrink validation uses the committed route. Different image prices can make a summary fail shrink validation even when it would reduce destination pressure.
+- **The unload call index grows with the session, deferred** — closed-turn unloading folds one entry per `tool/call` for the session lifetime to recover pointer ranges; trimming that index is deferred.
 
 <a id="dev-note"></a>
 ### Dev Note

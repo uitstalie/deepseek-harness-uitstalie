@@ -48,7 +48,38 @@ export interface BasicCompactionConfig extends CompactionPolicyConfig {
   modelPolicies?: ModelCompactPolicyConfig[]
   /** Enable automatic step-boundary pressure and overflow-recovery listeners. Defaults to `true`. */
   auto?: boolean
+  /** Closed-turn tool-result unloading. Disabled by default; see {@link UnloadToolResultConfig}. */
+  unload?: UnloadToolResultConfig
 }
+
+/**
+ * Closed-turn tool-result unloading policy. When enabled, probe tool results
+ * from turns that already ended are replaced on the surface by a pointer to
+ * their log segment; the current turn and non-probe tools stay untouched.
+ */
+export interface UnloadToolResultConfig {
+  /**
+   * Master switch. `false` (the default) registers no listener and appends no
+   * event, so the surface and every request stay byte-identical to the
+   * behavior without this policy.
+   */
+  toolResults?: boolean
+  /** Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. Defaults to `20000`. */
+  maxBatchTokens?: number
+  /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
+  probeTools?: string[]
+  /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
+  dispatchTools?: string[]
+}
+
+/** Validated immutable closed-turn tool-result unloading policy. */
+export interface ResolvedUnloadConfig {
+  readonly toolResults: boolean
+  readonly maxBatchTokens: number
+  readonly probeTools: ReadonlySet<string>
+  readonly dispatchTools: ReadonlySet<string>
+}
+
 
 /** Exactly one validated retention form. */
 export type ResolvedRetention =
@@ -70,6 +101,7 @@ interface ResolvedPolicyFields {
 export type ResolvedConfig = ResolvedPolicyFields & ResolvedRetention & {
   readonly modelPolicies: readonly Readonly<ModelCompactPolicyConfig>[]
   readonly auto: boolean
+  readonly unload: ResolvedUnloadConfig
 }
 
 /** Fully merged policy for one routed conversation target, before capacity scaling. */

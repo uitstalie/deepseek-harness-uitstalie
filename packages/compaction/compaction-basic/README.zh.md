@@ -76,8 +76,12 @@ kind: "package-reference"
 | `maxOverflowRetries` | `1` | 已确认上下文窗口溢出后的最大重试次数；`0` 只禁用恢复。 |
 | `modelPolicies` | `[]` | 针对个别模型路由的精确 `{ provider, model, ...partialPolicy }` 覆盖。 |
 | `auto` | `true` | 启用自动压缩与溢出恢复；设为 `false` 则仅手动执行。 |
+| `unload.toolResults` | `false` | 把已结束轮次的 probe 工具结果换成日志指针；见[卸载旧工具结果](#unloading-old-tool-results)。 |
+| `unload.maxBatchTokens` | `20000` | 单次卸载批量的启发式 token 预算；超出部分留到下一次触发。 |
+| `unload.probeTools` | `read`、`grep`、`glob`、`bash`、`pwsh` | 允许卸载旧结果的工具名。 |
+| `unload.dispatchTools` | `workspace_sessions`、`workspace_tasks`、`workspace_message`、`subagent` | 计入派发边界的工具完成事件。 |
 
-配置错误会快速失败：未知设置、重复的按模型覆盖、无效 token 数、两种保留形式同时出现，或保留比例不小于阈值比例，都会在加载时拒绝插件。模型首次使用时，`W − O − B` 必须为正，且解析出的保留预算必须低于触发阈值。余量为零时，必须在全局或对应模型策略中显式设置正数 `maxTokens`。小窗口部署必须配置适合其容量的余量；降低 `thresholdRatio` 可以提早压缩。
+配置错误会快速失败：未知设置、重复的按模型覆盖、无效 token 数、两种保留形式同时出现、保留比例不小于阈值比例，或无效的卸载策略，都会在加载时拒绝插件。模型首次使用时，`W − O − B` 必须为正，且解析出的保留预算必须低于触发阈值。余量为零时，必须在全局或对应模型策略中显式设置正数 `maxTokens`。小窗口部署必须配置适合其容量的余量；降低 `thresholdRatio` 可以提早压缩。
 
 ### 压缩运行时会发生什么
 
@@ -92,6 +96,11 @@ kind: "package-reference"
 ### 通过 /compact 按需压缩
 
 挂载 `dsh-command-compact` 后，在聊天 UI 中输入 `/compact` 即可立即压缩，即使未达到压力阈值。命令会报告压缩了多少历史项以及估算节省的 token 数。当 agent 正在轮次中或压缩已在运行时，`/compact` 会报告压缩暂不可用；运行期间你发送的提示词会被接受，并在压缩结束后才开始。
+
+<a id="unloading-old-tool-results"></a>
+### 卸载旧工具结果
+
+`unload.toolResults` 默认关闭。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，原文仍可从会话日志恢复。两个边界会触发批量：turn 关闭前（`agent/turn-stopping`），以及派发工具调用之后的步骤（`unload.dispatchTools`）。当前轮次与非 probe 结果不受影响；每批受 `unload.maxBatchTokens` 限制，超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
 
 ### 修剪超大工具输出
 
@@ -194,6 +203,21 @@ This is an automatically generated checkpoint condensing an earlier span of the 
 
 检查点使从第一个已替换历史 token 起的前缀复用失效。下一次模型尝试还会重建系统头，因此指令变化也可能使选区之前的复用失效。
 
+<a id="unloaded-tool-result"></a>
+### 卸载后的工具结果
+
+#### 模型看到什么
+
+卸载运行后，模型看到的是指针行，而不是 probe 结果正文。工具调用、call id、错误标记与元数据保留；指针给出会话与 `callSeq-resultSeq` 范围，读者可据此重新装载原文。当前轮次不会被改写。
+
+#### Token 影响
+
+指针是一段短文本；被移除内容的启发式价格记录在相邻的 `compaction/prune` 事件上，由纯消费者扣减。单批 token 预算限制一次改写，长历史会跨多次触发分批卸载，而不是一次大改写。
+
+#### KV 缓存影响
+
+替换遮蔽的是旧 surface 节点，因此只有改写之后的请求才看到指针，之前该段的前缀缓存不再可复用。把改写批量放在 turn 或派发边界，等于只在一个断点重建前缀，而不是每个工具结果都改一次。
+
 ### 辅助摘要器请求
 
 #### 模型看到的内容
@@ -262,6 +286,7 @@ Rules:
 - **`compactRegion` 要求存在未结束的轮次**——在完全关闭的会话上手动调用会抛出异常（「no open turn」），而不是执行压缩。
 - **摘要失败会保留最新持久表层**——步前压力检查会记录警告并继续；模型切换压力检查会拒绝目标请求。两种失败都会保留已完成的剪枝与之前的检查点。因达到 `maxTokens` 而发生的摘要截断（隐藏推理 token 可能会耗尽该额度）遵循同一规则。
 - **跨模型图片定价可能拒绝有效摘要**——切换时按目标定价选择范围，但按已提交路由验证缩减。不同的图片价格可能使摘要未通过缩减验证，即使它能降低目标压力。
+- **卸载调用索引随会话增长，暂缓**：关闭轮次的卸载会为每个 `tool/call` 折叠一条记录以还原指针范围；裁剪该索引延后处理。
 
 <a id="dev-note"></a>
 ### 开发备注

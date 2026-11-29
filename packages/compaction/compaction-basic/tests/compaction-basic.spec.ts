@@ -326,6 +326,12 @@ describe('compact configuration and defaults', () => {
       maxOverflowRetries: 1,
       modelPolicies: [],
       auto: true,
+      unload: {
+        toolResults: false,
+        maxBatchTokens: 20_000,
+        probeTools: new Set(['read', 'grep', 'glob', 'bash', 'pwsh']),
+        dispatchTools: new Set(['workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent']),
+      },
     })
     expect(Object.isFrozen(resolved)).toBe(true)
   })

@@ -24,8 +24,8 @@
   en: 24b0cc6db9c9f080
   zh: 5adb5b585a45df95
 /deepseek-ai-dsh-compaction-basic/use-this-package/tuning-when-condensation-starts:
-  en: 0a4bf89e1c55fed7
-  zh: 34463d8492922e92
+  en: d29999352225f211
+  zh: 5992c422b6dede99
 /deepseek-ai-dsh-compaction-basic/use-this-package/what-happens-when-condensation-runs:
   en: c872a8ef069596f0
   zh: b3a48e309ae830d4
@@ -34,7 +34,10 @@
   zh: 5be0d1d75cd63c97
 /deepseek-ai-dsh-compaction-basic/use-this-package/on-demand-condensation-with-compact:
   en: 4c5067e4c57ca708
-  zh: 1c0e70319b9b2112
+  zh: 5bb26cbf650eb596
+/deepseek-ai-dsh-compaction-basic/use-this-package/unloading-old-tool-results:
+  en: db76ccc0ce437c2d
+  zh: ca5bb2d53757b098
 /deepseek-ai-dsh-compaction-basic/use-this-package/trimming-oversized-tool-outputs:
   en: 1d6a74c0dc874dc8
   zh: bcfa95549308c030
@@ -79,7 +82,19 @@
   zh: 7426d21e123bf74f
 /deepseek-ai-dsh-compaction-basic/model-experience/conversation-history/kv-cache-effect:
   en: deb2dbfea107d17e
-  zh: 018b694a1ae6f85e
+  zh: a42204c3d00cba05
+/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result:
+  en: 6c232e666f982ab1
+  zh: 4546bd92156ea9d3
+/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/what-the-model-sees:
+  en: f2f60e6ec27e8114
+  zh: 4ab21ee53ff9f750
+/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/token-effect:
+  en: a45582127f60189a
+  zh: b2fc79187db65803
+/deepseek-ai-dsh-compaction-basic/model-experience/unloaded-tool-result/kv-cache-effect:
+  en: 98b5453233a38469
+  zh: 6c4fe270b7c9a136
 /deepseek-ai-dsh-compaction-basic/model-experience/auxiliary-summarizer-request:
   en: 7169bd02a7a6c396
   zh: 7c62e3d4a97c73f7
@@ -96,8 +111,8 @@
   en: d31d3e3d46542c91
   zh: 5a42f873993e0c79
 /deepseek-ai-dsh-compaction-basic/known-limitations-and-deferred-work:
-  en: b2d1bc66ca1056d3
-  zh: d9ef8014cd193a35
+  en: 166bbf06dc3b937a
+  zh: f4524aa1de610b26
 /deepseek-ai-dsh-compaction-basic/known-limitations-and-deferred-work/dev-note:
   en: 1fec7b90c3b68c49
   zh: ad9ae54a598846d0

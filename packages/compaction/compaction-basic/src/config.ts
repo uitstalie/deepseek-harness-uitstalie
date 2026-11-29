@@ -14,6 +14,8 @@ import type {
   ResolvedConfig,
   ResolvedRetention,
   ResolvedTargetPolicy,
+  ResolvedUnloadConfig,
+  UnloadToolResultConfig,
 } from './types.ts'
 
 /** Default request-pressure fraction for every routed model. */
@@ -40,7 +42,25 @@ const BASIC_COMPACT_CONFIG_KEYS: ReadonlySet<string> = new Set([
   ...POLICY_CONFIG_KEYS,
   'modelPolicies',
   'auto',
+  'unload',
 ])
+
+/** Complete closed-turn tool-result unloading key set. */
+const UNLOAD_CONFIG_KEYS: ReadonlySet<string> = new Set([
+  'toolResults',
+  'maxBatchTokens',
+  'probeTools',
+  'dispatchTools',
+])
+
+/** Default heuristic token budget for one unload batch. */
+export const DEFAULT_UNLOAD_MAX_BATCH_TOKENS = 20_000
+
+/** Probe tools whose old results may be replaced by a pointer. */
+export const DEFAULT_PROBE_TOOLS = ['read', 'grep', 'glob', 'bash', 'pwsh'] as const
+
+/** Tool completions that count as a dispatch boundary. */
+export const DEFAULT_DISPATCH_TOOLS = ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent'] as const
 
 /** Complete exact-target override key set. */
 const MODEL_POLICY_KEYS: ReadonlySet<string> = new Set([
@@ -106,6 +126,7 @@ export function resolveConfig(config: BasicCompactionConfig = {}): ResolvedConfi
     maxOverflowRetries: config.maxOverflowRetries ?? 1,
     modelPolicies,
     auto: config.auto ?? true,
+    unload: resolveUnload(config.unload),
   })
 }
 
@@ -214,6 +235,47 @@ export function resolveCompactSpec(
     compactionRetries: policy.compactionRetries,
     maxOverflowRetries: policy.maxOverflowRetries,
   })
+}
+
+/** Validate and detach the closed-turn tool-result unloading policy. */
+function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnloadConfig {
+  if (config === undefined) {
+    return deepFreeze({
+      toolResults: false,
+      maxBatchTokens: DEFAULT_UNLOAD_MAX_BATCH_TOKENS,
+      probeTools: new Set(DEFAULT_PROBE_TOOLS),
+      dispatchTools: new Set(DEFAULT_DISPATCH_TOOLS),
+    })
+  }
+  if (!isUnknownRecord(config)) throw new Error('BasicCompactionConfig.unload must be an object')
+  validateKeys(config, UNLOAD_CONFIG_KEYS, 'BasicCompactionConfig.unload')
+  if (config.toolResults !== undefined && typeof config.toolResults !== 'boolean') {
+    throw new Error('BasicCompactionConfig.unload.toolResults must be a boolean')
+  }
+  const maxBatchTokens = config.maxBatchTokens ?? DEFAULT_UNLOAD_MAX_BATCH_TOKENS
+  assertPositiveInteger('BasicCompactionConfig.unload.maxBatchTokens', maxBatchTokens)
+  return deepFreeze({
+    toolResults: config.toolResults ?? false,
+    maxBatchTokens,
+    probeTools: resolveToolNames('BasicCompactionConfig.unload.probeTools', config.probeTools, DEFAULT_PROBE_TOOLS),
+    dispatchTools: resolveToolNames('BasicCompactionConfig.unload.dispatchTools', config.dispatchTools, DEFAULT_DISPATCH_TOOLS),
+  })
+}
+
+/** Validate one optional tool-name list and detach it as a set. */
+function resolveToolNames(
+  name: string,
+  configured: unknown,
+  fallback: readonly string[],
+): ReadonlySet<string> {
+  if (configured === undefined) return new Set(fallback)
+  if (!Array.isArray(configured)) throw new Error(`${name} must be an array of tool names`)
+  const names = new Set<string>()
+  for (const [index, value] of configured.entries()) {
+    assertNonEmptyString(`${name}[${index}]`, value)
+    names.add(value)
+  }
+  return names
 }
 
 /** Choose an explicit retention form or inherit the already-resolved fallback. */
