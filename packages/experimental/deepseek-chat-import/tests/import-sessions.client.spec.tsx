@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { allowAllAccess, contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { allowAllAccess, contextMenuHook, makeTranslate, responsiveHooks, themeHooks } from '@deepseek-ai/dsh-client-test-runtime'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { GlobalStandardProps, PropsRenderFactories } from '@deepseek-ai/dsh-client-ui-slots'
+import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { GlobalStandardProps, PropsRenderFactories } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspacePickerInput } from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { ImportSessionsAction } from '../src/client/ImportSessions.tsx'
@@ -23,8 +23,8 @@ function hook<T>(snapshot: T) {
   return function select<S>(selector: (state: T) => S): S { return selector(snapshot) }
 }
 
-const view = (id: string, title: string, sessionIds: SessionId[]): WorkspaceView => ({
-  workspaceId: id as WorkspaceId, title, path: `/home/a/${title}`, role: 'agent', sessionIds,
+const view = (id: string, title: string, sessionIds: SessionId[]) => ({
+  workspaceId: id as WorkspaceId, title, path: `/home/a/${title}`, sessionIds, role: 'agent' as const,
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 })
 const workspaces: WorkspaceSnapshot = {
@@ -58,7 +58,7 @@ function bench(options: { allowed?: boolean; wide?: boolean; current?: string; i
   const standard: GlobalStandardProps = {
     useSessions: hook(sessions(options.current ?? 's-current')),
     useSessionStatus: unused, useSessionRetainInfo: unused, usePanelInfo: unused, useResource: unused,
-    useContextMenu: contextMenuHook(), useWorkspaces: hook(workspaces),
+    useContextMenu: contextMenuHook(), ...responsiveHooks(), ...themeHooks(), useWorkspaces: hook(workspaces),
     ...allowAllAccess, useRemoteAccess,
   }
   const importArchive = options.importArchive ?? vi.fn<ImportArchive>()

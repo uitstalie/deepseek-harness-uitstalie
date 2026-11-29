@@ -30,7 +30,7 @@ import { en, zh, type ModelsDevKey } from './locales.ts'
 export type { ModelsDevSectionInjected, ModelsDevSectionProps } from './ModelsDevSection.tsx'
 export type { ModelsDevKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** models.dev catalog settings page copy. */
     'settings.models-dev': ModelsDevKey

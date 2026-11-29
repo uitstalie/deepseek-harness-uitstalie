@@ -1,6 +1,6 @@
 /** Real Loader composition: the soft policy denies a registered tool through the real executor. */
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +41,7 @@ describe('tool-policy real Loader composition', () => {
       ['@deepseek-ai/dsh-session', sessionPlugin],
       ['@deepseek-ai/dsh-system-prompt', systemPromptPlugin],
       ['@deepseek-ai/dsh-tools', toolsPlugin],
-      ['@deepseek-ai/dsh-tool-executor-native', NativeToolExecutor],
+      ['@deepseek-ai/dsh-tool-registry-native', NativeToolExecutor],
       ['@deepseek-ai/dsh-session-projection', sessionProjectionPlugin],
       ['@deepseek-ai/dsh-tool-policy', toolPolicyPlugin],
     ])

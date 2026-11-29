@@ -31,7 +31,7 @@ export type { MarkerButtonProps } from './views/session-row-action/MarkerButton.
 export type { TintedArchiveButtonProps } from './views/session-row-action/TintedArchiveButton.tsx'
 export type { AppScaffoldProps } from './views/scaffold/AppScaffold.tsx'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Overlay copy of the adopted views. */
     'common-view': CommonViewKey

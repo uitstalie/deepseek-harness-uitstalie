@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/MyRoutes
  */
 
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
 import { JsonField, TextField } from './fields.tsx'
 import { type ModelsDevKey } from './locales.ts'

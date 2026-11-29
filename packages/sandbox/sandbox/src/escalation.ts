@@ -1,7 +1,7 @@
 /**
  * The escalation vocabulary and choreography shared by every sandbox-enforcing
  * tool family (`@deepseek-ai/dsh-tool-bash`, `@deepseek-ai/dsh-tool-fs`): the
- * strictly-wider ladder, the argument-pairing validation, the model-facing
+ * widening ladder, the argument-pairing validation, the model-facing
  * denial/hint markers, and {@link approveEscalation} — the ordered fail-closed
  * sequence that resolves a `sandbox_permissions` request through a
  * user-approval channel BEFORE anything executes. One home keeps the two
@@ -19,23 +19,12 @@
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import { escalationDisplayReason } from './locales.ts'
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-import { HOME_WRITE_ENABLED, SandboxModeDisabledError } from './modes.ts'
 import type { SandboxMode } from './index.ts'
-
-// BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled
-/**
- * The wider targets contributed by the disabled mode. Empty while
- * {@link HOME_WRITE_ENABLED} is off, so neither the advertised enum nor the
- * strict-wider check can name it.
- */
-const HOME_WRITE_TARGETS: readonly SandboxMode[] = HOME_WRITE_ENABLED ? ['home-write'] : []
-// END uitstalie-deepseek-flash
 
 /**
  * Every {@link SandboxEscalationError} code:
  * - `SANDBOX_ESCALATION_INVALID_ARGUMENT` — the escalation fields are unpaired, the justification is blank, or the
- *   target is not strictly wider than the call's effective mode; the model corrects the request.
+ *   target or the call's effective mode is not a sandbox mode; the model corrects the request.
  * - `SANDBOX_ESCALATION_UNAVAILABLE` — the composition cannot ask for approval: no approval service, no calling Agent,
  *   or no approval channel.
  * - `SANDBOX_ESCALATION_REJECTED` — the user declined the escalation; the operation stays denied.
@@ -73,9 +62,8 @@ export class SandboxEscalationError extends HarnessError {
  * registry-global while the effective mode is per-call truth.
  */
 export const WIDER_MODES: Record<string, readonly SandboxMode[]> = {
-  'read-only': ['workspace-write', ...HOME_WRITE_TARGETS, 'danger-full-access'],
-  'workspace-write': [...HOME_WRITE_TARGETS, 'danger-full-access'],
-  'home-write': ['danger-full-access'],
+  'read-only': ['workspace-write', 'danger-full-access'],
+  'workspace-write': ['danger-full-access'],
 }
 
 /**
@@ -86,8 +74,7 @@ export const WIDER_MODES: Record<string, readonly SandboxMode[]> = {
  * mode sits below it (a `danger-full-access` default would advertise nothing
  * while a narrower-switched session stays confined with no lever).
  */
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the target enum omits it while the switch is off
-export const ESCALATION_TARGETS: readonly SandboxMode[] = ['workspace-write', ...HOME_WRITE_TARGETS, 'danger-full-access']
+export const ESCALATION_TARGETS: readonly SandboxMode[] = ['workspace-write', 'danger-full-access']
 
 /**
  * Validate the escalation argument pairing a tool schema cannot express:
@@ -143,15 +130,7 @@ export function escalationHintMarker(subject: string): string {
  * @returns the parameter description, exactly as the model sees it.
  */
 export function sandboxPermissionsDescription(subject: string): string {
-  // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the disabled mode is not advertised
-  const homeWrite = HOME_WRITE_ENABLED
-    ? '`home-write` (the user home and, on Windows, every non-system fixed drive, plus the session '
-      + 'workspace; configured excludePaths stay read-only), and '
-    : ''
-  return `The narrowest wider sandbox mode for a one-shot retry of the exact ${subject} the sandbox just denied; the retry asks the user for approval. `
-    + 'Modes, narrowest first: `workspace-write` (the workspace, its extra grants, and temp), '
-    + homeWrite
-    + '`danger-full-access` (unrestricted).'
+  return `The narrowest wider sandbox mode for a one-shot retry of the exact ${subject} the sandbox just denied; the retry asks the user for approval.`
 }
 
 /**
@@ -210,16 +189,17 @@ export interface EscalationRequest {
   requestedMode: string
   /** The model's one-sentence reason, shown verbatim to the user inside the audit reason. */
   justification: string
-  /** The call's effective mode (session override ?? composition default); repeating it needs no approval. */
+  /** The call's effective mode (session override ?? composition default); requesting it or a weaker mode needs no approval. */
   effectiveMode: SandboxMode
   /** The family's noun for the escalated action in user-facing texts (`command` for bash, `operation` for fs). */
   subject: string
 }
 
 /**
- * Resolve a sandbox permission request before execution. Repeating the call's
- * effective mode returns it without approval. A strictly wider mode requires
- * approval and applies only to this call. Narrower or unsupported targets,
+ * Resolve a sandbox permission request before execution. The sandbox never
+ * narrows a call: a target that is the call's effective mode or weaker is a
+ * no-op that returns the effective mode without approval. A strictly wider
+ * mode requires approval and applies only to this call. Unknown modes,
  * missing approval services or agents for widening, and non-grant outcomes
  * throw {@link SandboxEscalationError} before execution; a `cancelled`
  * outcome while `approval.signal` is aborted rethrows the signal's reason.
@@ -229,16 +209,13 @@ export interface EscalationRequest {
  */
 export async function approveEscalation<A, C>(request: EscalationRequest, approval: EscalationApproval<A, C>): Promise<SandboxMode> {
   const { requestedMode: mode, effectiveMode, justification, subject } = request
-  // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: refuse the target even when an old caller or a
-  // persisted effective mode still names it (before the repeat short-circuit below).
-  if (mode === 'home-write' && !HOME_WRITE_ENABLED) throw new SandboxModeDisabledError(mode)
-  if (mode === effectiveMode) return effectiveMode
-  // Strict widening is an EXECUTION check against the call's effective mode —
+  if (mode === effectiveMode || (WIDER_MODES[mode] ?? []).includes(effectiveMode)) return effectiveMode
+  // Widening is an EXECUTION check against the call's effective mode —
   // deliberately not a schema constraint (the enum is the closed target
   // vocabulary; the effective mode is per-call truth).
   if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode as SandboxMode)) {
     throw new SandboxEscalationError(
-      `sandbox escalation to "${mode}" is not strictly wider than this call's current "${effectiveMode}" mode`,
+      `unsupported sandbox escalation from "${effectiveMode}" to "${mode}"`,
       'SANDBOX_ESCALATION_INVALID_ARGUMENT',
     )
   }

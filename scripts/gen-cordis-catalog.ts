@@ -39,7 +39,7 @@ import { rewriteTranslationLinkLocales } from './translation-links.ts'
 const root = resolve(import.meta.dirname, '..')
 const SUBSYSTEMS_DIR = 'docs/subsystems'
 const OUT_INHERITED = 'docs/cordis-api/inherited.md'
-const OUT_RUNTIME_API = 'packages/extensions/tool-cordis/src/api-catalog.ts'
+const OUT_RUNTIME_API = 'packages/extensions/cordis-host-runner/src/api-catalog.ts'
 
 export { REGION_BEGIN, REGION_END }
 
@@ -55,6 +55,8 @@ export const SERVICE_PAGE: Record<string, string> = {
   cotTranslation: 'translation.md',
   speechToText: 'voice-input.md',
   speechController: 'voice-input.md',
+  textToSpeech: 'read-aloud.md',
+  readAloud: 'read-aloud.md',
   otel: 'otel.md',
   productTelemetry: 'product-telemetry.md',
   productAnalytics: 'product-telemetry.md',
@@ -67,6 +69,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   pluginMarket: 'boot.md',
   connectorAccounts: 'boot.md',
   cliAccounts: 'boot.md',
+  connectors: 'boot.md',
   pluginRegistryProbe: 'boot.md',
   configEditor: 'boot.md',
   profileContext: 'boot.md',
@@ -84,6 +87,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   attachments: 'attachment.md',
   shell: 'shell.md',
   shellEnv: 'shell.md',
+  sharedTexture: 'shared-texture.md',
   clientModules: 'client-modules.md',
   config: 'client-modules.md',
   ptcRuntime: 'ptc-runtime.md',
@@ -108,11 +112,12 @@ export const SERVICE_PAGE: Record<string, string> = {
   fs: 'filesystem.md',
   goals: 'goal.md',
   schedule: 'schedule.md',
+  im: 'im.md',
   inspector: 'extensions.md',
   webServer: 'web-server.md',
   webApp: 'web-server.md',
   llm: 'llm-streaming.md',
-  modelsDev: 'llm-streaming.md', // uitstalie-k3, 2026/09/30, task18, 分支自有的模型目录服务，归到 LLM 页
+  piAiProviders: 'llm-streaming.md',
   lsp: 'lsp.md',
   messageFeedback: 'feedback.md',
   sessionFeedback: 'feedback.md',
@@ -121,8 +126,6 @@ export const SERVICE_PAGE: Record<string, string> = {
   terminals: 'terminal.md',
   sandbox: 'sandbox.md',
   sandboxPolicy: 'sandbox.md',
-  // uitstalie-deepseek-flash, 2026/11/06, DH-905, the soft tool policy service lives on the same subsystem page
-  toolPolicy: 'sandbox.md',
   ssh: 'ssh.md',
   sessionPersistence: 'persistence.md',
   deepseekChatImport: 'persistence.md',
@@ -133,6 +136,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   sessionProjections: 'session-projection.md',
   workingDirectory: 'working-directory.md',
   worktrees: 'worktrees.md',
+  environments: 'environment.md',
   forge: 'forge.md',
   forgePanel: 'forge.md',
   forgeSession: 'forge.md',
@@ -177,16 +181,14 @@ export const SERVICE_PAGE: Record<string, string> = {
 }
 
 /**
- * Context keys declared in `interface Context` merges that either the rendering
- * projection cannot see or that are deliberately documented outside
- * `docs/subsystems` (branch-owned services), each with the reason and its
- * documentation owner. The scan that enforces this list reads EVERY
- * `declare module '@deepseek-ai/cordis'` Context merge under
- * `packages/x/x/src/**` — any depth, not only root `index.ts` files with a
- * same-named service class — so a new service can never silently join this
- * blind spot: it either enters {@link SERVICE_PAGE} or names itself here.
- * Client-face keys (the projection analyzes the host face only) name the
- * package README that owns their surface.
+ * Context keys declared in `interface Context` merges that the rendering
+ * projection cannot see, each with the reason and its documentation owner.
+ * The scan that enforces this list reads EVERY `declare module '@deepseek-ai/cordis'`
+ * Context merge under `packages/x/x/src/**` — any depth, not only root
+ * `index.ts` files with a same-named service class — so a new service can
+ * never silently join this blind spot: it either enters {@link SERVICE_PAGE}
+ * or names itself here. Client-face keys (the projection analyzes the host
+ * face only) name the package README that owns their surface.
  *
  * Three categories remain, and none is a projection gap a scanning rule could
  * close. An OPTIONAL key (`key?: X`) is a value the launcher or boot code
@@ -194,12 +196,13 @@ export const SERVICE_PAGE: Record<string, string> = {
  * plugin provides it and `inject` cannot reach it. A client-face key belongs to
  * the browser Context, which this host-face program never sees; the browser
  * surface has its own generated catalog (`scripts/gen-client-catalog.ts`, served
- * to a model as `cordis_runtime_inspect what:"client"`). A branch-owned rendered
- * service stays out of every page's generated region because its contract lives
- * in `goal/` or a package README; it remains in the model-facing runtime
- * catalog and its entry here names that owner.
+ * to a model as `cordis_runtime_inspect what:"client"`). An experimental
+ * service whose package README is its only documentation until it stabilizes
+ * declares its key outside the package's top-level modules, so neither a
+ * subsystems page nor the model-visible runtime catalog publishes it.
  */
 export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
+  desktopFrameReceiver: 'internal Desktop receiver for the experimental frame-forwarding plugin — packages/experimental/frame-forwarding/README.md owns its availability and lifecycle',
   timeline: 'experimental session data service internal to the bundle — packages/experimental/timeline/README.md owns its behavior',
   contextMenus: 'client-side interface-typed menu registry — packages/client/ui-context-menu/README.md owns the API',
   fileActions: 'client-side interface-typed file actions — packages/client/ui-file-actions/README.md owns the API',
@@ -214,17 +217,6 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   dshPath: 'not a service: boot-provided root accessor function (typeof dshPath | undefined) for Loader !!js config expressions — packages/boot/app-boot/README.md owns the boot contract',
   launchEnvironment: 'not a service: launcher-provided root accessor value (LaunchEnvironmentSnapshot | undefined) — packages/util/launch-environment/README.md owns this launcher contract',
   pluginPackages: 'profile-boot-owned package resolver service used by optional consumers — packages/boot/app-boot/README.md owns this internal API',
-  // Branch-owned services documented outside docs/subsystems.
-  agentContextSources: 'branch-owned agent-context source registry — goal/rules.md owns the rule-source contract',
-  dafeiyu: 'branch-owned capability organizer — goal/dafeiyu.md owns the provider and status contracts',
-  dafeiyuRemote: 'branch-owned capability-status Remote — goal/dafeiyu.md owns the status contract',
-  dshStore: 'branch-owned .dsh store service — packages/uitstalie/tool-dsh-store/README.md owns the store API',
-  workspaceGroups: 'client-side workspace section grouping registry — packages/client/ui-workspace/README.md owns the API',
-  // BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-313, personality 与 systemEnvironment 服务按分支文档归属登记豁免
-  systemEnvironment: 'branch-owned host environment facts service — packages/uitstalie/system-environment/README.md owns the API',
-  agentInstructionsApi: 'branch-owned instruction baseline API — packages/context/agent-instructions/README.md owns the API',
-  workspaceTasks: 'branch-owned dispatcher task service — packages/uitstalie/workspace-tools/README.md owns the API',
-  // END uitstalie-deepseek-flash
   fileUpload: 'client-side browser upload service — packages/client/file-upload/README.md owns the API',
   uiRenderer: 'client-side interface-typed browser service — packages/client/ui-renderer/README.md owns the API',
   uiSession: 'client-side Session source adapter — packages/client/ui-session/README.md owns the API',
@@ -234,6 +226,7 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   configForms: 'client-side shared entry forms — packages/client/ui-settings/README.md owns the API',
   chatFileMentions: 'client-side slot-contract accessor (ChatFileMentions) — packages/client/ui-chat/README.md owns the API',
   shortcuts: 'client-side interface-typed keyboard service — packages/client/shortcuts/README.md owns the API',
+  uiResponsive: 'client-side owner of the useMediaQuery and useMobile standard props — packages/client/ui-responsive/README.md owns the API',
   userQuestionPanels: 'client-side slot-contract accessor (UserQuestionPanels) — packages/client/ui-tool/README.md owns the API',
   commandUi: 'client-side interface-typed browser service — packages/client/ui-commands/README.md owns the API',
   fileDrag: 'client-side file preparation and transfer service — packages/client/ui-file-drag/README.md owns the API',
@@ -243,6 +236,7 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   layout: 'client-side interface-typed browser service — packages/client/ui-layout/README.md owns the API',
   pluginNavigation: 'client-side bundle navigation — packages/client/ui-plugin-manager/README.md owns the API',
   pluginChanges: 'client-side read-only management activity — packages/client/ui-plugin-manager/README.md owns the API',
+  accountSignIn: 'client-side account sign-in entry — packages/client/ui-settings-account/README.md owns the API',
   locale: 'client-side interface-typed browser service — packages/client/locale/README.md owns the API',
   modelDirectories: 'client-side interface-typed browser service — packages/client/ui-model-selection/README.md owns the API',
   modules: 'client-side interface-typed browser service — packages/client/modules/README.md owns the API',
@@ -258,6 +252,7 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   sidebarRightTabs: 'client-side right-Sidebar tab-type registry — packages/client/ui-sidebar-right/README.md owns the API',
   forgeChanges: 'client-side changes view face for other plugins — docs/subsystems/forge.md#extension-api owns the API',
   documentPreviews: 'client-side document renderer registry — docs/subsystems/sidebar-right.md owns the API',
+  frameForwarding: 'experimental Desktop service whose package README is its only documentation until it stabilizes — packages/experimental/frame-forwarding/README.md owns the API',
 }
 
 /**
@@ -285,9 +280,11 @@ export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'credentials': 'credentials.md',
   'deepseek-account': 'account.md',
   'domain': 'storage.md',
+  'environments': 'environment.md',
   'forge': 'forge.md',
   'fs': 'filesystem.md',
   'goal': 'goal.md',
+  'im': 'im.md',
   'schedule': 'schedule.md',
   'llm': 'llm-streaming.md',
   'llm-pi-ai': 'llm-streaming.md',
@@ -307,8 +304,6 @@ export const EVENT_SCOPE_PAGE: Record<string, string> = {
   'webserver': 'web-server.md',
   'workflow': 'workflow.md',
   'workspace': 'workspace.md',
-  // uitstalie-k3, 2026/09/30, task18, 分支自有的事件作用域，随其服务归到 LLM 页
-  'models-dev': 'llm-streaming.md',
   'working-directory': 'working-directory.md',
   'worktree': 'worktrees.md',
 }
@@ -352,6 +347,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   RemoteLoginId: 'web-server.md',
   RemoteLoginTicket: 'web-server.md',
   RemoteLoginState: 'web-server.md',
+  AutomationCandidate: 'schedule.md',
   AuthenticationProvider: '../../packages/client/connection/README.md#browser-authentication-and-request-trust',
   PeerId: 'typert.md',
   Principal: 'typert.md',
@@ -416,6 +412,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   OfficeConversionRequest: 'office-kit.md',
   OfficeRecalculationRequest: 'office-kit.md',
   OfficeFileResult: 'office-kit.md',
+  OfficeEditorRequest: 'office-kit.md',
   OfficeKitPriority: 'office-kit.md',
   OfficeKitGeneration: 'office-kit.md',
   AddShareSessionsRequest: 'liveshare.md',
@@ -435,6 +432,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ShareCapabilities: 'liveshare.md',
   ShareCapabilityOffers: 'liveshare.md',
   SharePermissions: 'liveshare.md',
+  ReconnectShareRequest: 'liveshare.md',
   StopShareRequest: 'liveshare.md',
   StopShareResult: 'liveshare.md',
   TestPublishRequest: 'liveshare.md',
@@ -453,6 +451,16 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ContentBlock: 'llm-streaming.md',
   CreateAgentOptions: 'core.md',
   CreateWorktreeRequest: 'worktrees.md',
+  EnvironmentHandle: 'environment.md',
+  EnvironmentInfo: 'environment.md',
+  EnvironmentContext: 'environment.md',
+  EnvironmentFunction: 'environment.md',
+  EnvironmentHostHandler: 'environment.md',
+  EnvironmentHandlers: 'environment.md',
+  EnvironmentDefineOptions: 'environment.md',
+  EnvironmentRunner: 'environment.md',
+  EnvironmentTransport: 'environment.md',
+  EnvironmentValue: 'environment.md',
   CreatedWorktree: 'worktrees.md',
   CreateWorktreePhase: 'worktrees.md',
   EnterWorktreeRequest: 'worktrees.md',
@@ -468,6 +476,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ChangeRequestRef: 'forge.md',
   ChangeRequestSnapshot: 'forge.md',
   ChangeRequestUpdate: 'forge.md',
+  ForgeRegistrationHandle: 'forge.md',
   ForgeActionFailure: 'forge.md',
   ForgeLineComment: 'forge.md',
   ForgeReviewRequest: 'forge.md',
@@ -494,6 +503,9 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ForgeViewerQuery: 'forge.md',
   ForgeViewerList: 'forge.md',
   ForgeViewerSource: 'forge.md',
+  AutoMergeRequest: 'forge.md',
+  ChangeRequestActivity: 'forge.md',
+  ChangeRequestActivityItem: 'forge.md',
   ChangeRequestDescription: 'forge.md',
   ForgeReviewChange: 'forge.md',
   ForgeLens: 'forge.md',
@@ -504,12 +516,15 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ForgeFileLayer: 'forge.md',
   ForgeChangeRequestStatesFrame: 'forge.md',
   ForgeReviewFrame: 'forge.md',
+  ForgeReviewRepository: 'forge.md',
   ForgeReviewCountFrame: 'forge.md',
   ForgeReviewChangeRequest: 'forge.md',
   ForgeFailure: 'forge.md',
   ForgeLocalCommits: 'forge.md',
   ForgeLocalDiff: 'forge.md',
   ForgeLocalScope: 'forge.md',
+  ForgeLocalWrite: 'forge.md',
+  ForgeLocalWriteResult: 'forge.md',
   ForgePanelState: 'forge.md',
   ForgeProvider: 'forge.md',
   ForgeReadiness: 'forge.md',
@@ -533,8 +548,13 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   DeepSeekLlmApiExtensionMap: 'llm-streaming.md',
   DeepSeekLlmApiExtensionProvider: 'llm-streaming.md',
   DeepSeekLlmApiExtensionRequest: 'llm-streaming.md',
+  DeepSeekLlmApiHeaderMap: 'llm-streaming.md',
+  DeepSeekLlmApiHeaderProvider: 'llm-streaming.md',
+  DeepSeekLlmApiHeaderRequest: 'llm-streaming.md',
   LlmCallConfig: 'llm-streaming.md',
   PiAiRequestHeaderContext: 'llm-streaming.md',
+  PiAiProviderProfile: 'llm-streaming.md',
+  PiAiProviderRegistration: 'llm-streaming.md',
   ConfigureCall: 'llm-streaming.md',
   LlmModelContext: 'llm-streaming.md',
   LlmModelReasoningInfo: 'llm-streaming.md',
@@ -671,6 +691,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ShellProcess: 'shell.md',
   ShellPromotionOffer: 'shell.md',
   ShellRunResult: 'shell.md',
+  SharedTextureClaim: 'shared-texture.md',
   DshEnvironment: 'subprocess.md',
   SubprocessHandle: 'subprocess.md',
   SubprocessOutcome: 'subprocess.md',
@@ -698,11 +719,11 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   FsInfo: 'filesystem.md',
   FsObservation: 'filesystem.md',
   FsPathInfo: 'filesystem.md',
-  FsRemoveOptions: 'filesystem.md', // uitstalie-k3, 2026/09/30, task18, remove 的选项类型
   FsObservationActor: 'filesystem.md',
   FsTarget: 'filesystem.md',
   FsVersion: 'filesystem.md',
   FsWriteIntent: 'filesystem.md',
+  FsWriteBytesOutcome: 'filesystem.md',
   FsWriteOutcome: 'filesystem.md',
   CreateGoalRequest: 'goal.md',
   EditGoalRequest: 'goal.md',
@@ -711,6 +732,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   GoalChanged: 'goal.md',
   GoalRef: 'goal.md',
   GoalView: 'goal.md',
+  ScheduleId: 'schedule.md',
   ScheduleCatalogEntry: 'schedule.md',
   ScheduleDeliveryReceipt: 'schedule.md',
   ScheduleDeliveryRecord: 'schedule.md',
@@ -720,6 +742,45 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ScheduleListRequest: 'schedule.md',
   ScheduleDeleteResult: 'schedule.md',
   ScheduleDeleteInactiveResult: 'schedule.md',
+  ImActivity: 'im.md',
+  ImActivityChange: 'im.md',
+  ImApi: 'im.md',
+  ImBinding: 'im.md',
+  ImButtonEvent: 'im.md',
+  ImChat: 'im.md',
+  ImChatKey: 'im.md',
+  ImCheckEvent: 'im.md',
+  ImCommand: 'im.md',
+  ImComposition: 'im.md',
+  ImConfig: 'im.md',
+  ImDelivery: 'im.md',
+  ImDeliveryMode: 'im.md',
+  ImDispatcherConfig: 'im.md',
+  ImEventDelivery: 'im.md',
+  ImFormatOptions: 'im.md',
+  ImHistory: 'im.md',
+  ImMessage: 'im.md',
+  ImMessageEvent: 'im.md',
+  ImMessageKey: 'im.md',
+  ImOutcome: 'im.md',
+  ImOutgoing: 'im.md',
+  ImOutputIO: 'im.md',
+  ImOutputRenderer: 'im.md',
+  ImOutputs: 'im.md',
+  ImReactionEvent: 'im.md',
+  ImSegment: 'im.md',
+  ImSelectEvent: 'im.md',
+  ImSendOptions: 'im.md',
+  ImSendResult: 'im.md',
+  ImService: 'im.md',
+  ImSessionFilter: 'im.md',
+  ImSessionRecord: 'im.md',
+  ImSessions: 'im.md',
+  ImSessionSpec: 'im.md',
+  ImSourceConfig: 'im.md',
+  ImSourceId: 'im.md',
+  ImStatus: 'im.md',
+  ImTurnOutput: 'im.md',
   ScheduleRecord: 'schedule.md',
   ScheduleEditResult: 'schedule.md',
   ScheduleListResult: 'schedule.md',
@@ -784,10 +845,6 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   TerminalSpawnRequest: 'terminal.md',
   TerminalSpawnResult: 'terminal.md',
   SandboxPolicyRequest: 'sandbox.md',
-  // uitstalie-deepseek-flash, 2026/11/06, DH-905, types referenced by the ctx.toolPolicy methods
-  PreparedProfile: 'sandbox.md',
-  FileAccessOperation: 'sandbox.md',
-  PathDenial: 'sandbox.md',
   SshConnection: 'ssh.md',
   SshStreamEndpoint: 'ssh.md',
   ScopeKey: 'scope.md',
@@ -856,6 +913,8 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   SubagentMemberNames: 'subagent.md',
   SubagentPromptReceipt: 'subagent.md',
   SubagentPromptRequest: 'subagent.md',
+  SubagentSelectModelRequest: 'subagent.md',
+  SubagentSelectModelReceipt: 'subagent.md',
   SubagentProvider: 'subagent.md',
   SubagentRun: 'subagent.md',
   SubagentRuntime: 'subagent.md',
@@ -919,6 +978,18 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   Transcript: 'voice-input.md',
   SpeechCatalog: 'voice-input.md',
   TranscriptionRequest: 'voice-input.md',
+  SynthesisProvider: 'read-aloud.md',
+  SynthesisRequest: 'read-aloud.md',
+  SynthesisSelectionPatch: 'read-aloud.md',
+  SynthesisSnapshot: 'read-aloud.md',
+  SynthesisSpec: 'read-aloud.md',
+  AudioFrame: 'read-aloud.md',
+  ReadAloudStatus: 'read-aloud.md',
+  ReadingPlan: 'read-aloud.md',
+  ReadingTarget: 'read-aloud.md',
+  SampleRequest: 'read-aloud.md',
+  SegmentRequest: 'read-aloud.md',
+  VoiceSelection: 'read-aloud.md',
   CreateTeamTaskRequest: 'agent-team.md',
   TeamId: 'agent-team.md',
   TeamTaskId: 'agent-team.md',
@@ -943,16 +1014,16 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   ToolGuardDenial: 'tools.md',
   ToolRuntime: 'tools.md',
   ToolsService: 'tools.md',
-  ToolExecutor: 'tools.md',
-  ToolModelInput: 'tools.md',
-  ToolPromptSection: 'tools.md',
+  ToolRegistry: 'tools.md',
+  ToolStep: 'tools.md',
+  AgentToolRegistry: 'tools.md',
+  NativeToolRegistry: 'tools.md',
+  ToolCompositionError: 'tools.md',
+  ToolRegistryUnavailableError: 'tools.md',
   ToolBatchInput: 'tools.md',
   ToolCallResult: 'tools.md',
   ToolBatchResult: 'tools.md',
   ToolRestriction: 'tools.md',
-  ToolActivationContext: 'tools.md',
-  ToolRegistrationOptions: 'tools.md',
-  ResolvedToolSet: 'tools.md',
   ToolSchema: 'tools.md',
   SettingsNamespace: 'settings.md',
   SettingsDescriptor: 'settings.md',
@@ -1108,6 +1179,7 @@ export const FOUNDATION_TYPE_NAMES: ReadonlySet<string> = new Set([
   'Extract',
   'Map',
   'NonNullable',
+  'NoInfer',
   'Omit',
   'Partial',
   'Pick',
@@ -1128,11 +1200,6 @@ export const FOUNDATION_TYPE_NAMES: ReadonlySet<string> = new Set([
 
 /** Project types deliberately documented outside the subsystems catalog. */
 export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
-  AgentRole: 'the branch role type is owned by packages/core/agent/README.md',
-  RulesScan: 'the rules scan result is owned by packages/uitstalie/store-atom/src/service.ts',
-  DispatchTaskInput: 'the dispatcher task input is owned by packages/uitstalie/workspace-tools/src/tasks.ts',
-  DispatchTaskIdentity: 'the dispatcher task identity is owned by packages/uitstalie/workspace-tools/src/tasks.ts',
-  CancelDispatchTaskInput: 'the dispatch cancellation input is owned by packages/uitstalie/workspace-tools/src/service.ts',
   AnyConnectorAccountView: 'generic connector account view is owned by packages/client/ui-connector-account/README.md',
   ConnectorAccountRegistration: 'Plugins page account registration is owned by packages/client/ui-connector-account/README.md',
   ConnectorAccountsView: 'registered account stream item is owned by packages/client/ui-connector-account/README.md',
@@ -1160,21 +1227,28 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   RemoteAccessFrame: 'access snapshot frames are owned by packages/api/remote-access/README.md',
   RemoteAccessBaseline: 'access snapshot frames are owned by packages/api/remote-access/README.md',
   Profile: 'resolved profile layers are owned by packages/boot/app-boot/README.md',
-  FsWritableRootsProvider: 'the fs-only writable-roots provider contract is owned by packages/sandbox/sandbox-policy/README.md',
   PatchOptions: 'Include patch entries are owned by vendor/include (vendored upstream)',
+  Bot: 'Satori v4 bot contract is owned by vendor/im/core (vendored upstream fork)',
+  Capabilities: 'Satori v4 capability view is owned by vendor/im/core (vendored upstream fork)',
+  Fragment: 'Satori v4 element fragment is owned by vendor/im/core and vendor/im/element (vendored upstream fork)',
+  MembersPage: 'Satori v4 member page is owned by vendor/im/core (vendored upstream fork)',
+  MessageStream: 'Satori v4 message stream is owned by vendor/im/core (vendored upstream fork)',
+  StreamOptions: 'Satori v4 stream options are owned by vendor/im/core (vendored upstream fork)',
   McpResourceProvider: 'scoped resource provider is owned by packages/mcp/mcp-resources/README.md',
   McpAccountRegistration: 'Plugins page account registration is owned by packages/mcp/mcp-account/README.md',
+  CustomServersList: 'custom MCP server list is owned by packages/experimental/client-ui-connectors/README.md',
+  ServerDraft: 'custom MCP server form draft is owned by packages/experimental/client-ui-connectors/README.md',
   'z.ZodType': 'Zod response validation API is owned by https://zod.dev/packages/zod',
   Socket: 'Node.js byte stream API is owned by https://nodejs.org/api/net.html#class-netsocket',
   z: 'schemastery schema constructor is owned by vendor/schemastery (vendored upstream)',
   BeginCommandRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
-  TurnStoppingDecision: 'the turn-stopping decision is owned by packages/core/agent/src/runtime-types.ts',
   InsertReferenceRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
   ConsumeTokenRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
   InsertTextRequest: 'event-local request contract is owned by packages/client/ui-input-trigger/src/types.ts',
   AgentHandle: 'agent ownership handle is owned by packages/core/agent/README.md',
   McpManagedServerStatus: 'managed-server status union is owned by packages/mcp/mcp-manager/README.md',
   McpManagedServerView: 'managed-server list view is owned by packages/mcp/mcp-manager/README.md',
+  TimelineInstallation: 'event-local installation record is owned by packages/experimental/timeline/src/delegation.ts',
   McpServerRegistration: 'plugin-registered server entry is owned by packages/mcp/mcp-manager/README.md',
   McpProbeOptions: 'probe options are owned by packages/mcp/mcp-client/README.md',
   McpProbeResult: 'probe outcome union is owned by packages/mcp/mcp-client/README.md',
@@ -1189,6 +1263,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   AgentPreset: 'discovered preset record is owned by packages/preset/agent-preset-registry/README.md',
   AgentPresetRoster: 'path-free preset roster is owned by packages/preset/agent-preset-registry/README.md',
   PresetDefinition: 'declarative configuration is owned by packages/preset/agent-preset/README.md',
+  Disposable: 'one-shot effect disposer function is owned by vendor/cordis/src/fiber.ts',
   AsyncDisposable: 'TypeScript explicit resource management interface',
   AgentPresetDocument: 'preset composition view is owned by packages/preset/agent-preset-registry/README.md',
   AgentPresetComposition: 'flattened composition rows are owned by packages/preset/agent-preset-registry/README.md',
@@ -1238,6 +1313,8 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   CommandExecution: 'executor return contract is owned by packages/interaction/commands/src/index.ts',
   'z.core.JSONSchema.BaseSchema': 'zod projection output is owned by the zod v4 API',
   'z.core.ToJSONSchemaParams': 'zod projection parameters are owned by the zod v4 API',
+  RuntimeInfo: 'Kit runtime metadata is owned by the @deepseek-ai/libreoffice-kit API',
+  EditorDocument: 'interactive native editor handle is owned by the @deepseek-ai/libreoffice-kit/editor API',
   TypertDisposer: 'Typert lifecycle contract is owned by packages/typert/protocol/README.md',
   InvokeRemoteRequest: 'gateway invocation contract is owned by packages/api/gateway/README.md',
   LocaleDict: 'service-local dictionary fields are owned by packages/client/i18n/src/index.ts',
@@ -1277,37 +1354,6 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   TerminalFrame: 'Browser terminal stream frames are owned by packages/api/terminal-controller/README.md',
   TerminalRetentionFrame: 'Browser terminal window holds are owned by packages/api/terminal-controller/README.md',
   WebTerminalId: 'Browser terminal identity is owned by packages/api/terminal-controller/README.md',
-  // BEGIN uitstalie-k3, 2026/09/30, task18, models-dev 的事件与契约类型属本分支自有，不在子系统文档目录内
-  CatalogOrigin: 'models-dev catalog origin field is owned by packages/uitstalie/models-dev/src/index.ts',
-  ModelsDevCatalog: 'models-dev catalog service contract is owned by packages/uitstalie/models-dev/src/index.ts',
-  CatalogProviderSummary: 'models-dev provider summary is owned by packages/uitstalie/models-dev/src/types.ts',
-  CatalogModelSummary: 'models-dev model summary is owned by packages/uitstalie/models-dev/src/types.ts',
-  ModelsDevProvider: 'models.dev provider record is owned by packages/uitstalie/models-dev/src/catalog.ts',
-  ModelsDevModel: 'models.dev model record is owned by packages/uitstalie/models-dev/src/catalog.ts',
-  ModelDefaults: 'harness-shaped model defaults are owned by packages/uitstalie/models-dev/src/catalog.ts',
-  ExtraParams: 'extra request params are owned by packages/uitstalie/models-dev/src/catalog.ts',
-  // END uitstalie-k3
-  // BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-311, 分支自有能力/存储/台账服务的类型分类（原标记键缺 issue，追溯登记）
-  // dafeiyu capability contracts (goal/dafeiyu.md)
-  CapabilityProvider: 'capability provider registration contract is owned by goal/dafeiyu.md',
-  CapabilityStatus: 'capability status snapshot is owned by goal/dafeiyu.md',
-  // rules instruction sources (goal/rules.md)
-  AgentContextSource: 'workspace-rules source registration is owned by goal/rules.md',
-  // .dsh store service (packages/uitstalie/tool-dsh-store/README.md)
-  StoreCallOptions: 'store operation cancellation options are owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreCreateResult: 'store create result is owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreQueryResult: 'store query result is owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreReadResult: 'store file read result is owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreRemoveOptions: 'recursive store removal options are owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreRemoveResult: 'store removal result is owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreWriteOptions: 'version-guarded store write options are owned by packages/uitstalie/tool-dsh-store/README.md',
-  StoreWriteResult: 'versioned store write result is owned by packages/uitstalie/tool-dsh-store/README.md',
-  // jira ledger atoms (packages/jira/jira-core/README.md)
-  // jira service API (packages/jira/jira-service/README.md)
-  // END uitstalie-deepseek-flash
-  // BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-313, jira-service 与 store-atom 服务方法引用的分支类型补齐分类
-  StoreScope: 'store scope selector is owned by packages/uitstalie/store-atom/README.md',
-  // END uitstalie-deepseek-flash
   AgentTerminal: 'Agent terminal handles are owned by packages/api/terminal-controller/README.md',
   AgentTerminalRequest: 'Agent terminal allocation fields are owned by packages/api/terminal-controller/README.md',
   TerminalScreenRequest: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
@@ -1448,14 +1494,12 @@ export function localizePageRegion(region: string, pageRel: string, scanRoot: st
 /**
  * Judge the rendered API and the independent AST scan against the curated
  * partition maps, fail-closed in both directions for services AND events: a
- * rendered service must be mapped to a page unless it carries a named walk
- * exemption (a branch-owned service documented outside the folder), a rendered
- * event scope must be mapped to a page, a mapped key/scope must still render,
- * and — the backstop — a DECLARED key/event the projection cannot see must
- * carry a named walk exemption. A final direction guards the scan itself:
- * everything rendered must also be declared to the scan, so a scan blind spot
- * cannot decay silently. Pure so the acceptance paths are provable without
- * running the projection.
+ * rendered key/scope must be mapped to a page, a mapped key/scope must still
+ * render, and — the backstop — a DECLARED key/event the projection cannot see
+ * must carry a named walk exemption (a rendered one must not). A third
+ * direction guards the scan itself: everything rendered must also be declared
+ * to the scan, so a scan blind spot cannot decay silently. Pure so the
+ * acceptance paths are provable without running the projection.
  * @param input - rendered API plus the declared-key/event scans.
  * @param maps - the curated page maps and walk exemptions.
  * @returns one message per violation, empty when the partition holds.
@@ -1463,8 +1507,7 @@ export function localizePageRegion(region: string, pageRel: string, scanRoot: st
 export function walkPartitionProblems(input: WalkPartitionInput, maps: WalkPartitionMaps): string[] {
   const problems: string[] = []
   for (const [key, source] of input.renderedKeys) {
-    if (Object.hasOwn(maps.serviceWalkExemptions, key)) continue
-    if (!Object.hasOwn(maps.servicePage, key)) problems.push(`service ctx.${key} (${source}) has no SERVICE_PAGE entry; every service maps to exactly one subsystems page or names its owner in SERVICE_WALK_EXEMPTIONS.`)
+    if (!Object.hasOwn(maps.servicePage, key)) problems.push(`service ctx.${key} (${source}) has no SERVICE_PAGE entry; every service maps to exactly one subsystems page.`)
   }
   for (const scope of [...input.renderedScopes].sort()) {
     if (!Object.hasOwn(maps.eventScopePage, scope)) problems.push(`event scope '${scope}/*' has no EVENT_SCOPE_PAGE entry; every event scope maps to exactly one subsystems page.`)
@@ -1476,18 +1519,16 @@ export function walkPartitionProblems(input: WalkPartitionInput, maps: WalkParti
     if (!input.renderedScopes.has(scope)) problems.push(`EVENT_SCOPE_PAGE maps '${scope}/*' but the projection discovers no such scope; remove the stale entry.`)
   }
   // The rendering projection only sees a Context key it can resolve to a
-  // documented service class. The independent scan reads EVERY Context merge,
+  // documented service class. The independent scan reads EVERY Context merge
   // so a key the projection cannot render must either be rendered (mapped) or
-  // carry a named SERVICE_WALK_EXEMPTIONS reason — never vanish silently. A
-  // rendered branch-owned service may also be exempted when its contract lives
-  // outside docs/subsystems; then it stays out of every page's generated region
-  // but remains in the model-facing runtime catalog.
+  // carry a named SERVICE_WALK_EXEMPTIONS reason — never vanish silently.
   for (const [key, rel] of input.declaredKeys) {
     const rendered = input.renderedKeys.has(key)
     const exempt = Object.hasOwn(maps.serviceWalkExemptions, key)
     if (!rendered && !exempt) {
       problems.push(`ctx.${key} (${rel}) is declared in a Context merge but invisible to the rendering projection; map it in SERVICE_PAGE (after making it renderable) or name it in SERVICE_WALK_EXEMPTIONS with its documentation owner.`)
     }
+    if (rendered && exempt) problems.push(`ctx.${key} is rendered by the projection but still listed in SERVICE_WALK_EXEMPTIONS; remove the stale exemption.`)
   }
   for (const key of Object.keys(maps.serviceWalkExemptions)) {
     if (!input.declaredKeys.has(key)) problems.push(`SERVICE_WALK_EXEMPTIONS names 'ctx.${key}' but no Context merge declares it; remove the stale exemption.`)

@@ -42,13 +42,6 @@ const NO_MODEL_EXPERIENCE_SECTION: Readonly<Record<string, string>> = {
   'packages/util/values': 'The package only validates, snapshots, compares, freezes, or rejects caller-owned values; consumers own every model-facing use.',
   'packages/util/official-bundles': 'The package only lists bundle package names and their display metadata; the loaded plugin tree owns model context.',
   'packages/util/code-language': 'The package only maps a filename suffix to a syntax-highlighting language id; the read consumer owns the persisted hint.',
-  'packages/uitstalie/home-backup': 'The plugin copies harness files on host-owned timers and contributes no model context, tool, or Session event.',
-  // BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-12, 存储原子没有模型面
-  'packages/uitstalie/store-atom': 'The atom only provides the store service that other plugins drive; it registers no tools, prompt sections, or Session events of its own.',
-  // END uitstalie-deepseek-flash
-  // BEGIN uitstalie-deepseek-flash, 2026/10/27, DH-309, 宿主环境原子没有模型面
-  'packages/uitstalie/system-environment': 'The atom only answers host environment facts to other branch plugins; it registers no tools, prompt sections, or Session events of its own.',
-  // END uitstalie-deepseek-flash
 }
 
 /**
@@ -57,23 +50,40 @@ const NO_MODEL_EXPERIENCE_SECTION: Readonly<Record<string, string>> = {
  * blocks. A package moves on or off this list with its context behavior.
  */
 const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
+  'packages/experimental/im-bundle': { kind: 'indirect', reason: 'The application bundle delegates message context and tools to the IM packages.' },
+  'packages/experimental/llm-mock': { kind: 'none', reason: 'The mock route answers every call with fixed text and sends no model request.' },
+  'packages/shared-texture/shared-texture': { kind: 'none', reason: 'Shared-texture service definitions and renderer bridge types add no model input.' },
   'packages/client/config': { kind: 'none', reason: 'Browser configuration types register nothing and add no model input.' },
   'packages/client/script-realm': { kind: 'none', reason: 'Optional browser execution-provider registration contributes no model input.' },
   'packages/client/script-realm-iframe': { kind: 'none', reason: 'Same-origin browser script environments contribute no model input.' },
   'packages/client/ui-context-menu': { kind: 'none', reason: 'Client menu presentation and contributed callbacks add no model input.' },
   'packages/client/ui-file-actions': { kind: 'none', reason: 'Explicit user file saves and clipboard operations add no model input.' },
+  'packages/experimental/office-frame-forwarding-bundle': { kind: 'none', reason: 'Desktop preview composition adds no model inputs or Session events.' },
   'packages/client/ui-entry-customization': { kind: 'none', reason: 'Controls browser launchers and prepares a reviewable Creator draft without submitting model input.' },
   'packages/experimental/client-ui-cot-translation': { kind: 'indirect', reason: 'The translator owns optional paid queries; normal Session activation delegates startup context to the preset.' },
+  'packages/experimental/frame-forwarding': { kind: 'none', reason: 'Native frame transport between Host plugins and the Desktop renderer; it contributes no model context or Session events.' },
+  'packages/experimental/client-ui-office-frame-forwarding': { kind: 'none', reason: 'Office document interaction remains in Desktop UI and does not contribute model context or Session events.' },
   'packages/experimental/cot-translation-bundle': { kind: 'indirect', reason: 'The GUI consumer delegates paid query prompts to the translator and normal activation context to the Session preset.' },
   'packages/client/product-analytics': { kind: 'none', reason: 'Desktop analytics observes selected interactions without contributing model context or Session events.' },
   'packages/experimental/speech-to-text': { kind: 'none', reason: 'Routes transient recognition without adding model requests or Session events.' },
   'packages/experimental/api-speech-to-text': { kind: 'none', reason: 'Transports audio and preparation state; ordinary user submission owns model-visible text.' },
   'packages/experimental/speech-to-text-sensevoice': { kind: 'none', reason: 'Local recognition returns transient text without modifying model context.' },
+  'packages/experimental/speech-to-text-deepseek': { kind: 'none', reason: 'Cloud recognition returns transient text without modifying model context.' },
+  'packages/experimental/text-to-speech': { kind: 'none', reason: 'The synthesis registry routes text to a provider without modifying model context.' },
+  'packages/experimental/text-to-speech-deepseek': { kind: 'none', reason: 'Cloud synthesis returns transient audio without modifying model context.' },
+  'packages/experimental/read-aloud': { kind: 'none', reason: 'Read-aloud reads stored replies and returns transient audio without modifying model context.' },
+  'packages/experimental/client-ui-read-aloud': { kind: 'none', reason: 'The read-aloud action plays transient audio in the browser without modifying model context.' },
+  'packages/experimental/read-aloud-bundle': { kind: 'none', reason: 'The bundle composes read-aloud plugins that leave model context unchanged.' },
   'packages/experimental/client-ui-voice-input': { kind: 'none', reason: 'Inserts reviewable text into the unsent draft without submitting to the Agent.' },
+  'packages/experimental/environment-local': { kind: 'indirect', reason: 'Carries local execution for tools; those tools own model input and results.' },
+  'packages/experimental/environment-ssh-config': { kind: 'indirect', reason: 'Discovers SSH environments for tools; those tools own model input and results.' },
+  'packages/experimental/environment-ssh': { kind: 'indirect', reason: 'Carries execution environment runs for the tools that call them; it adds no model input.' },
+  'packages/experimental/environment': { kind: 'indirect', reason: 'Runs code for the tools that call it; those tools own every schema and rendered result the model sees.' },
   'packages/experimental/liveshare': { kind: 'indirect', reason: 'The host drives viewer prompts into the shared Session, so model requests follow the viewer input the host forwards.' },
   'packages/experimental/plugin-market-bundle': { kind: 'indirect', reason: 'Mounts the pluginMarket service, which lets the Creator preset register the plugin_market tool documented in packages/boot/plugin-market.' },
   'packages/client/ui-action-cards': { kind: 'indirect', reason: 'Card actions go to the Host card service, which owns the logged tool, decisions and status notice.' },
   'packages/client/ui-creation-recommendations': { kind: 'indirect', reason: 'The page card body starts a Creator through the Host page kind; the Host owns its logged task.' },
+  'packages/experimental/client-ui-connectors': { kind: 'indirect', reason: 'The tab installs connector bundles through the Plugins page and saves custom MCP servers; each installed connector and the MCP manager own their model-facing contributions.' },
   'packages/client/ui-plugin-recommendations': { kind: 'indirect', reason: 'The plugin card body enables through the Host plugin kind; the Host card service owns the logged tool, decisions and status notice.' },
   'packages/experimental/voice-input-bundle': { kind: 'none', reason: 'Composes dictation and preparation plugins without adding any model-facing contribution.' },
   'packages/telemetry/otel': { kind: 'none', reason: 'The service delivers caller-selected records without changing model context.' },
@@ -89,6 +99,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/client-ui-forge': { kind: 'indirect', reason: 'Switching a Session directory from the panel reaches the model through the working-directory notice; inspection and status stay on the host.' },
   'packages/experimental/forge-bundle': { kind: 'indirect', reason: 'The worktree tool and panel own the model-visible schemas, results, and directory notices selected by the bundle.' },
   'packages/experimental/forge-session': { kind: 'none', reason: 'Bindings, discovery records, and polled status stay on the host; binding records never enter model requests.' },
+  'packages/experimental/sandbox-policy-git': { kind: 'indirect', reason: 'The sandbox policy renders registered directories in its policy context; this package only registers one.' },
   'packages/experimental/worktree': { kind: 'indirect', reason: 'The worktree tool renders creation results; the working-directory service owns model-visible directory context.' },
   'packages/experimental/client-ui-stats': { kind: 'none', reason: 'The panel reads Session events and renders them in the browser; it registers no tool, prompt section, or model input.' },
   'packages/ssh/ssh': { kind: 'none', reason: 'The connection owner transports private provider operations; consumers own all model-facing content.' },
@@ -144,6 +155,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/inspector': { kind: 'none', reason: 'Developer diagnostics transport; it observes runtime activity without changing model requests.' },
   'packages/experimental/inspector-profile': { kind: 'none', reason: 'The bundle mounts developer inspection plugins without contributing model context.' },
   'packages/experimental/session-inspector': { kind: 'none', reason: 'The conversation view entries add no model-facing input.' },
+  'packages/experimental/client-ui-sidechat': { kind: 'none', reason: 'The side conversation is an ordinary Session fork opened in the Sidebar; the plugin adds no model-facing input.' },
   'packages/client/ui-slots': { kind: 'none', reason: 'Browser-side UI plugin layer; registers nothing model-facing.' },
   'packages/client/ui-file-drag': { kind: 'none', reason: 'Browser-side file transfers and transient feedback; registers nothing model-facing.' },
   'packages/client/ui-attachment': { kind: 'none', reason: 'Browser-side UI plugin layer; registers nothing model-facing.' },
@@ -162,6 +174,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/client/shortcuts': { kind: 'none', reason: 'Browser keyboard routing; registers nothing model-facing.' },
   'packages/client/ui-shortcuts': { kind: 'none', reason: 'Read-only browser reference; registers nothing model-facing.' },
   'packages/client/ui-layout': { kind: 'none', reason: 'Browser-side UI plugin layer; registers nothing model-facing.' },
+  'packages/client/ui-responsive': { kind: 'none', reason: 'Browser media-query and device answers for UI components; registers nothing model-facing.' },
   'packages/client/ui-dockkit': { kind: 'none', reason: 'Browser-side docking layout engine and components; registers nothing model-facing.' },
   'packages/client/ui-sidebar-right': { kind: 'none', reason: 'Browser-side UI plugin layer; registers nothing model-facing.' },
   'packages/client/ui-sidebar': { kind: 'none', reason: 'Browser-side UI plugin layer; registers nothing model-facing.' },
@@ -284,16 +297,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/web/web': { kind: 'indirect', reason: 'The provider registry delegates model rendering to dsh-tool-web.' },
   'packages/web/web-fetch-http': { kind: 'indirect', reason: 'The provider backend delegates model rendering to dsh-tool-web.' },
   'packages/workflow/workflow': { kind: 'indirect', reason: 'The service delegates parent and child model rendering to its consumer and engine.' },
-  // BEGIN uitstalie-k3, 2026/09/30, task20, 分支自有包的单句模型体验登记（审计结论即表内理由）
-  'packages/uitstalie/models-dev': { kind: 'indirect', reason: 'The catalog service resolves routes, model defaults, and extra request parameters that the LLM consumers render into requests.' },
-  'packages/uitstalie/llm-plus': { kind: 'indirect', reason: 'The adapter registers provider routes and request fields with dsh-llm, which owns request assembly.' },
-  'packages/uitstalie/ui-models-dev': { kind: 'none', reason: 'Browser-side settings section over the catalog service; the host services that register and serve the routes it edits own every model-visible effect.' },
-  'packages/uitstalie/ui-tool-dsh-store': { kind: 'none', reason: 'Browser-side sidebar panel that only reads rules through the store Remote namespace; it contributes no request content and writes nothing.' },
-  'packages/uitstalie/common-view': { kind: 'none', reason: 'Browser-side overlay framework: it registers view contributions through slots and custom properties and contributes no request content.' },
-  // END uitstalie-k3
-  // BEGIN uitstalie-deepseek-flash, 2026/10/27, DH-310, memory 设置页没有模型面（审计结论即表内理由）
-  'packages/uitstalie/ui-memory': { kind: 'none', reason: 'Browser-side settings section over the memory row configuration; the provider owns every prompt section, tool schema and memory write it edits.' },
-  // END uitstalie-deepseek-flash
+  'packages/experimental/im-session-commands': { kind: 'indirect', reason: 'Built-in commands answer in chat without calling a model; passthrough commands (default /compact) delegate through ctx.commands to the owning plugin.' },
 }
 
 interface Failure {

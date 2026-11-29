@@ -25,7 +25,7 @@ export type { MemorySectionInjected, MemorySectionProps } from './MemorySection.
 export type { MemorySettingsState } from './settings.ts'
 export type { MemoryKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Memory settings page copy. */
     'settings.memory': MemoryKey

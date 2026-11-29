@@ -48,7 +48,7 @@
     "@deepseek-ai/dsh-dafeiyu": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",
     "@testing-library/react": "^16.1.0",
-    "react": "^18.2.0"
+    "react": "^19.3.1"
   },
   "files": [
     "locale/*.json",

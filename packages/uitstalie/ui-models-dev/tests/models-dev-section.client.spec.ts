@@ -71,7 +71,7 @@ describe('models.dev section house pattern', () => {
     const panel = readFileSync('packages/uitstalie/ui-models-dev/src/client/OAuthPanel.tsx', 'utf8')
     const routes = readFileSync('packages/uitstalie/ui-models-dev/src/client/MyRoutes.tsx', 'utf8')
     for (const source of [section, panel, routes]) {
-      expect(source).toContain("from '@deepseek-ai/dsh-client-ui-primitives'")
+      expect(source).toContain("from '@deepseek-ai/dsh-client-ui-primitives/client'")
       expect(source).not.toContain('<button')
       expect(source).not.toContain('styles.submitButton')
     }

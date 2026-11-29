@@ -8,8 +8,8 @@
  */
 
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { type MemoryKey } from './locales.ts'
 import { MEMORY_SETTINGS_FIELDS, type MemorySettingsField, type MemorySettingsState } from './settings.ts'
 import styles from './MemorySection.module.css'

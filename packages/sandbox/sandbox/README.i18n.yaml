@@ -9,8 +9,8 @@
   en: 3d3312b2261f0a60
   zh: 47741e2a3d90da70
 /deepseek-ai-dsh-sandbox/summary:
-  en: af7b5713557d8290
-  zh: 96d7d4707ea85384
+  en: be0473ca1d2dbb6c
+  zh: 8c6b097438d2c2af
 /deepseek-ai-dsh-sandbox/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -24,11 +24,11 @@
   en: c5540889017b6a7f
   zh: 679bfbd5254bf92d
 /deepseek-ai-dsh-sandbox/use-this-package/modes-and-enforcement:
-  en: 184d5ddee4fd4f1c
-  zh: 97966ad45e38c7ab
+  en: d3c906ddb4c47cbc
+  zh: d264b9103e3566d6
 /deepseek-ai-dsh-sandbox/use-this-package/denied-calls-and-escalation:
-  en: b6395016e2e7818c
-  zh: 3c98116a71940745
+  en: b08c8a5a2fc9bc7a
+  zh: 632c01470f34c801
 /deepseek-ai-dsh-sandbox/use-this-package/fail-closed-behavior:
   en: b3d36b28566cadd4
   zh: 22cf905bf574865a
@@ -36,14 +36,14 @@
   en: 7e13d669ecc96d59
   zh: b5fe7ae65812d926
 /deepseek-ai-dsh-sandbox/understand-the-implementation/design-philosophy:
-  en: 0fc96495c192b513
-  zh: 38b51b9b3c208012
+  en: 59658f180341b2e0
+  zh: 178bd531d9ccb1d7
 /deepseek-ai-dsh-sandbox/understand-the-implementation/source-map:
-  en: cb46e4f4223864cb
-  zh: 47f0a512e5ca9339
+  en: fd0d9eb8c4d027ff
+  zh: c6a43210dac01447
 /deepseek-ai-dsh-sandbox/understand-the-implementation/escalation-choreography:
-  en: 015d4200614bb68e
-  zh: 62b289cdd6f4d272
+  en: 1bc14e500b1af5ec
+  zh: e3d589dd9cd37eb9
 /deepseek-ai-dsh-sandbox/understand-the-implementation/writable-roots:
   en: 6be9f7d4c65761d6
   zh: f00d9970ed58e3e0

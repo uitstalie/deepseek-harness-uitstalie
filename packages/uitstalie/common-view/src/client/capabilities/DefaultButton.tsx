@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-client-common-view/DefaultButton
  */
 import { forwardRef } from 'react'
-import { Button as SharedButton } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button as SharedButton } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { resolveButton, type ButtonBindings, type ButtonOverride, type ButtonSpec } from './button-capability.ts'
 
 export type { ButtonBindings, ButtonOverride, ButtonSpec, ResolvedButton } from './button-capability.ts'

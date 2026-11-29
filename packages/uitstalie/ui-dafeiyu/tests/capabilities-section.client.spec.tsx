@@ -12,7 +12,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { resolveSlotLabel, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+import { resolveSlotLabel, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import type { CapabilityStatus } from '@deepseek-ai/dsh-dafeiyu/types'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'

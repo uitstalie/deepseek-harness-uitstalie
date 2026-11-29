@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-使用 `dsh-sandbox`，可以让子进程及其派生进程遵循逐调用文件访问策略。各模式分别禁止写入（`read-only`）、仅写工作区（`workspace-write`）、写入用户主目录与非系统固定盘并保留未排除的工作区（`home-write`），或不限制执行（`danger-full-access`）。无法强制执行的模式以 `SANDBOX_UNAVAILABLE` 失败，不会不受限制地运行。调用被拒绝后，模型可以请求一个严格更宽的模式，交由人类批准。进程仍共享宿主内核和文件系统；需要隔离整个环境时，请使用容器、microVM 或远程执行器。
+使用 `dsh-sandbox`，可以让子进程及其派生的所有进程在逐调用文件访问策略下运行。命令可以禁止写入（`read-only`）、只写入工作区（`workspace-write`），或不受限制地运行（`danger-full-access`）。无法强制执行所请求的模式时，调用以 `SANDBOX_UNAVAILABLE` 失败，绝不会不受限制地运行。调用被拒绝后，模型可以请求一个严格更宽的模式，交由人类批准一次。这种限制只适用于与宿主共享内核和文件系统的进程；需要隔离整个环境时，请使用容器、microVM 或远程执行器。
 
 ## 目录
 
@@ -57,18 +57,13 @@ kind: "package-reference"
 |---|---|
 | `read-only` | 拒绝写入，必需 sink（如 `/dev/null`）除外 |
 | `workspace-write` | 允许写入工作区根目录、受支持的额外根目录及后端定义的临时区域 |
-| `home-write` | 允许写入用户主目录、Windows 上除系统盘外的每个固定盘、会话工作区及配置的临时例外。`excludePaths`（默认为空）把命中的已存在目录强制为只读，即使位于可写根目录内；条目展开 `~`，且只接受结尾的 `/*` 或 `/**`。C: 上用户主目录之外的路径保持只读，除非任务显式配置根目录 |
 | `danger-full-access` | 绕过隔离；消费方直接 spawn 原始 argv |
 
-`home-write` 的 Windows 盘符授权需要登录用户对盘符根目录持有「修改」加「更改权限」（Low 完整性标签是一次 SACL 编辑），否则该档位带着一次性 `icacls` 指引失败关闭。强制执行逐调用报告：`full` 表示后端管辖模式承诺的每个文件操作，`partial` 表示活动后端或较旧的内核 ABI 只管辖子集——Windows ACL 档与较旧的 Landlock ABI 是当前的部分强制执行情形，需要绝对边界的消费方可以拒绝或向上暴露它们。
+强制执行逐调用报告：`full` 表示后端管辖模式承诺的每个文件操作，`partial` 表示活动后端或较旧的内核 ABI 只管辖子集——Windows ACL 档与较旧的 Landlock ABI 是当前的部分强制执行情形，需要绝对边界的消费方可以拒绝或向上暴露它们。
 
 ### 被拒绝的调用与升权
 
-受限调用被拒绝时，操作会报告指明模式的拒绝标记——`[sandbox: file access denied under <mode> mode]`——组合声明升权能力时还会给出升权提示。模型可以用 `sandbox_permissions`（足以放行的最窄更宽模式）加 `justification` 重试一次完全相同的调用；审批服务为操作取得同意。请求保留审计原因，同时从 `src/locales.ts` 提供英文、中文和日文展示文案，模型给出的理由保持原样。缺失的译文遵循语言服务的回退链，最终回退到英文；请求方负责自己的展示译文。更宽的模式需要审批，且只作用于该次调用。重复指定调用的生效模式无需审批即可成功；更窄的目标仍然无效。未取得授权的升权会在任何命令运行前抛出 `SandboxEscalationError`：字段未配对、理由为空或目标并非严格更宽时为 `SANDBOX_ESCALATION_INVALID_ARGUMENT`；组合中没有审批服务、调用方 Agent 或审批通道时为 `SANDBOX_ESCALATION_UNAVAILABLE`；用户拒绝时为 `SANDBOX_ESCALATION_REJECTED`；审批请求未作决定即结束时为 `SANDBOX_ESCALATION_CANCELLED`。若调用本身已被取消，则改为传播该调用的取消。
-
-<!-- BEGIN uitstalie-k3, 2026/10/12, task26, 追溯补标记：原 task12 增补“短语之外还需路径证据”的判定段落 -->
-拒绝是从受限子进程自身的 stderr 推断的，仅命中短语并不足够：`classifyDenial` 还要求该行指出一个不被本次调用可写根目录覆盖的绝对路径。这些短语也是无关工具会打印的普通文件系统消息，而任何受限模式都不可能拒绝它自己已授予的路径，因此缺少这项证据时，无关的失败——工具无权使用的密钥、工作区内文件自身的权限——都会被当作沙盒拒绝送达模型，并附带升权邀请。`read-only` 下没有任何路径与短语相矛盾，因此该模式仍由短语单独判定。
-<!-- END uitstalie-k3 -->
+受限调用被拒绝时，操作会报告指明模式的拒绝标记——`[sandbox: file access denied under <mode> mode]`——组合声明升权能力时还会给出升权提示。模型可以用 `sandbox_permissions`（足以放行的最窄更宽模式）加 `justification` 重试一次完全相同的调用；审批服务为操作取得同意。请求保留审计原因，同时从 `src/locales.ts` 提供英文、中文和日文展示文案，模型给出的理由保持原样。缺失的译文遵循语言服务的回退链，最终回退到英文；请求方负责自己的展示译文。更宽的模式需要审批，且只作用于该次调用。沙箱永远不会收窄一次调用：请求调用的生效模式或更弱的模式是空操作，调用无需审批即以生效模式运行。未取得授权的升权会在任何命令运行前抛出 `SandboxEscalationError`：字段未配对、理由为空，或目标或生效模式不是沙箱模式时为 `SANDBOX_ESCALATION_INVALID_ARGUMENT`；组合中没有审批服务、调用方 Agent 或审批通道时为 `SANDBOX_ESCALATION_UNAVAILABLE`；用户拒绝时为 `SANDBOX_ESCALATION_REJECTED`；审批请求未作决定即结束时为 `SANDBOX_ESCALATION_CANCELLED`。若调用本身已被取消，则改为传播该调用的取消。
 
 ### 故障关闭行为
 
@@ -89,7 +84,7 @@ kind: "package-reference"
 - **同一执行环境。** 文件系统、子进程与沙箱提供方使用同一文件系统和内核。远端组合替换这三个提供方，并在该环境中异步解析限制。
 - **策略随调用传递。** `SandboxPolicy` 逐调用携带，绝不在提供方上固定：两个消费方可以同时按不同策略隔离，获批的升权重试只是用更宽策略发起的新调用。默认与解析是消费方显式步骤。
 - **故障关闭。** `confine()` 异步返回用于强制执行限制的 argv，或以 `SandboxUnavailableError` 拒绝；绝不允许静默无限制放行，功能探测用于仲裁多 runner 链。
-- **统一的拒绝与升权词汇。** 标记与提示文本以及严格更宽阶梯都放在这里，使 bash 与 fs 家族不会漂移。
+- **统一的拒绝与升权词汇。** 标记与提示文本以及升权阶梯都放在这里，使 bash 与 fs 家族不会漂移。
 
 ### 源码地图
 
@@ -98,11 +93,10 @@ kind: "package-reference"
 | [`src/index.ts`](src/index.ts) | 插件入口：`SandboxProvider` 服务、模式/强制执行/策略类型、故障关闭错误 |
 | [`src/escalation.ts`](src/escalation.ts) | 升权词汇：更宽模式阶梯、参数校验、拒绝与提示标记、审批编排 |
 | [`src/roots.ts`](src/roots.ts) | 共享的工作区和额外根目录验证，以及后端特定的临时区域推导 |
-| [`src/diagnostics.ts`](src/diagnostics.ts) | 共享 stderr 分类：runner 失败规则、拒绝签名及判定拒绝所需的路径证据 | <!-- uitstalie-k3, 2026/10/12, task26, 追溯补标记：原 task12 -->
 
 ### 升权编排
 
-阶梯是封闭表——`read-only` 可升权到 `workspace-write` 或 `danger-full-access`，`workspace-write` 只能升权到 `danger-full-access`——在执行时检查，绝不写入工具 schema，schema 的枚举保持封闭的目标词汇。[`approveEscalation`](src/escalation.ts) 在请求重复当前模式时无需审批就返回该模式，拒绝更窄或不支持的目标，并为更宽模式请求审批。调用方先校验 `sandbox_permissions`/`justification` 配对。
+阶梯是封闭表——`read-only` 可升权到 `workspace-write` 或 `danger-full-access`，`workspace-write` 只能升权到 `danger-full-access`——在执行时检查，绝不写入工具 schema，schema 的枚举保持封闭的目标词汇。[`approveEscalation`](src/escalation.ts) 在目标为当前模式或更弱模式时无需审批就返回当前模式，拒绝未知模式，并为更宽模式请求审批。调用方先校验 `sandbox_permissions`/`justification` 配对。
 
 ### 可写根目录
 
@@ -137,7 +131,7 @@ kind: "package-reference"
 ##### 精确错误
 
 ```markdown
-sandbox mode "<mode>" is requested but no sandbox backend is usable on this host; refusing to run the command unconfined. Install bubblewrap or run a Landlock-enforcing kernel (Linux), ensure sandbox-exec is usable (macOS), or configure an isolated runner (Windows) — otherwise switch the consumer to danger-full-access.
+sandbox mode "<mode>" is requested but no sandbox backend is usable on this host; refusing to run the command unconfined. Install bubblewrap or run a Landlock-enforcing kernel (Linux), ensure sandbox-exec is usable (macOS), or ensure the ACL restricted-token runner can start (Windows) — otherwise switch the consumer to danger-full-access.
 ```
 
 #### Token 影响

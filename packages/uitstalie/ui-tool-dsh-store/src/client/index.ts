@@ -20,14 +20,14 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: pulls the store's Remote boundary and error-code declarations.
 import type {} from '@deepseek-ai/dsh-tool-dsh-store/types'
 import storeRemote from '@deepseek-ai/dsh-tool-dsh-store/remote'
-import { RulesButton } from './RulesButton.tsx'
+import { SessionRulesButton } from './RulesButton.tsx'
 import type { RulesButtonInjected } from './RulesButton.tsx'
 import { en, zh, type RulesKey } from './locales.ts'
 
 export type { RulesButtonInjected, RulesButtonProps } from './RulesButton.tsx'
 export type { RulesKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Sidebar rules button copy. */
     'sidebar.tool-dsh-store': RulesKey
@@ -42,7 +42,7 @@ export const inject = ['slots', 'locale', 'remote']
 const NS = 'sidebar.tool-dsh-store'
 
 /** The workspace-row seat this plugin occupies. */
-const SEAT = 'sidebar.workspaces.row.action'
+const SEAT = 'sidebar.workspaces.session.row.action'
 
 /**
  * Mount the rules Remote namespace and register the row button.
@@ -66,6 +66,6 @@ export async function apply(ctx: Context): Promise<void> {
         loadRules: workspaceId => scoped.remote.dshStore.listRules(workspaceId),
         loadRule: (workspaceId, path) => scoped.remote.dshStore.readRule(workspaceId, path),
       }),
-    }, RulesButton))
+    }, SessionRulesButton))
   })
 }

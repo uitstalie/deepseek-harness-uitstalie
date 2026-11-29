@@ -10,8 +10,8 @@
  * Loader fixtures resolve from their package manifest.
  */
 
-import { globSync, readFileSync, statSync } from 'node:fs' // uitstalie-deepseek-flash, 2026/11/01, DH-507, 物化软链解析需要 statSync
-import { dirname, isAbsolute, relative, resolve } from 'node:path' // uitstalie-deepseek-flash, 2026/11/01, DH-507, 新增 isAbsolute
+import { globSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { Script } from 'node:vm'
 import ts from 'typescript'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
@@ -63,10 +63,7 @@ if (import.meta.main) {
   const files = cordisConfigFiles(root)
 
   for (const file of files) {
-    // BEGIN uitstalie-deepseek-flash, 2026/11/01, DH-507, 无软链检出（core.symlinks=false）时档案是内容为目标的普通文件，按目标读
-    // const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
-    const document = readCordisDocument(root, file)
-    // END uitstalie-deepseek-flash
+    const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
     if (!isUnknownArray(document)) {
       errors.push(`${file}: root must be a Loader entry array`)
       continue
@@ -123,7 +120,7 @@ function validateClientHalvesDeclared(): string[] {
 
 /**
  * No shipped agent preset may repeat an unscoped row the host composition still runs.
- * Tool executors select through the mounting scope and may appear on both planes.
+ * Root tool registries select through the mounting scope and may appear on both planes.
  *
  * A preset contributes what ONE session adds to the host's registries. A row
  * active on both planes is therefore mounted twice — once per process and once
@@ -169,45 +166,6 @@ function validatePresetPlaneSeparation(): string[] {
   return problems
 }
 
-// BEGIN uitstalie-deepseek-flash, 2026/11/01, DH-507, 物化软链档案解析（Windows 检出无软链时档案是文本目标）
-/**
- * Read one Loader config file as its parsed document.
- *
- * A tracked symlink checked out without symlink support (git `core.symlinks`
- * false, the Windows default outside Developer Mode) lands as a regular file
- * whose entire content is the link target. Such a config is read through the
- * file the symlink names, so a fixture that reaches its snapshot this way is
- * validated exactly where a symlink-capable checkout validates it.
- * @param repoRoot - Repository root.
- * @param file - Repository-relative config path.
- * @returns The parsed document; a lone scalar stays data unless it names an existing file in the repository.
- */
-export function readCordisDocument(repoRoot: string, file: string): unknown {
-  const absolute = resolve(repoRoot, file)
-  const source = readFileSync(absolute, 'utf8')
-  const document = loadCordisYaml(source)
-  if (isUnknownArray(document)) return document
-  const target = materializedSymlinkTarget(repoRoot, absolute, source)
-  return target === undefined ? document : loadCordisYaml(readFileSync(target, 'utf8'))
-}
-
-/**
- * Resolve the target a materialized symlink stores as its file content.
- * @param repoRoot - Repository root; targets outside it are not followed.
- * @param absolute - Absolute path of the candidate config.
- * @param source - The config file's text.
- * @returns The absolute target path, or `undefined` when the text is not one in-repository file path.
- */
-function materializedSymlinkTarget(repoRoot: string, absolute: string, source: string): string | undefined {
-  const line = source.trim()
-  if (line.length === 0 || /[\r\n]/.test(line)) return undefined
-  const target = resolve(dirname(absolute), line)
-  const targetFromRoot = relative(repoRoot, target)
-  if (targetFromRoot === '' || targetFromRoot.startsWith('..') || isAbsolute(targetFromRoot)) return undefined
-  return statSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : undefined
-}
-// END uitstalie-deepseek-flash
-
 /** Every entry of one config file, or an empty list when it is not an entry array. */
 function loadEntries(file: string): unknown[] {
   const document = loadCordisYaml(readFileSync(resolve(root, file), 'utf8'))
@@ -238,8 +196,8 @@ export function exclusivePlaneRowIds(rows: unknown): Set<string> {
     }
     if (!isRecord(value)) return
     if (typeof value.id === 'string' && typeof value.name === 'string'
-      && value.name !== '@deepseek-ai/dsh-tool-executor-native'
-      && value.name !== '@deepseek-ai/dsh-tool-executor-ptc') ids.add(value.id)
+      && value.name !== '@deepseek-ai/dsh-tool-registry-native'
+      && value.name !== '@deepseek-ai/dsh-tool-registry-ptc') ids.add(value.id)
     walk(value.insert)
     if (isCordisGroupEntry(value)) walk(value.config)
   }
@@ -452,13 +410,30 @@ export function bundlePluginDependencyErrors(
 }
 
 /**
+ * Decide whether one resolved configured specifier stays in the source plane.
+ * @param packageDirectory - Absolute directory of the workspace package the specifier names.
+ * @param resolvedFileName - File the tsconfig `paths` facade resolved the specifier to, or undefined when it did not resolve.
+ * @returns Whether the file is a `.ts`/`.tsx` source of that package or any file under its `src/`, such as the
+ *   hand-written `src/index.js` Host entry that tsx loads for a package root mapped to `src`; a declaration or
+ *   JavaScript file under built `lib/`, or a file of another package, is the artifact-plane fallback.
+ */
+export function resolvesToPackageSource(packageDirectory: string, resolvedFileName: string | undefined): boolean {
+  if (resolvedFileName === undefined) return false
+  const inside = (directory: string): boolean => {
+    const path = relative(directory, resolvedFileName)
+    return path !== '' && !path.startsWith('..') && !isAbsolute(path)
+  }
+  if (!inside(packageDirectory)) return false
+  return inside(join(packageDirectory, 'src')) || (/\.tsx?$/u.test(resolvedFileName) && !resolvedFileName.endsWith('.d.ts'))
+}
+
+/**
  * Every configured specifier of a local workspace package must resolve through
- * the tsconfig `paths` facade to a `.ts`/`.tsx` source file. The `dsh` source
+ * the tsconfig `paths` facade into that package's `src/`. The `dsh` source
  * launch (tsx) and vitest resolve in the source plane; without a `paths` match
  * they fall back to package `exports`, which reach built `lib/` — present on a
  * built dev tree, absent on a clean one — so a missing mapping boots locally
- * yet breaks every clean checkout. Anything but a `.ts`/`.tsx` hit (a `.d.ts`
- * or `.js` under built `lib/`) is that artifact-plane fallback, not source.
+ * yet breaks every clean checkout.
  */
 function validateSourcePlaneResolution(): string[] {
   const violations: string[] = []
@@ -484,19 +459,19 @@ function validateSourcePlaneResolution(): string[] {
     directoryExists: path => ts.sys.directoryExists(path),
     getCurrentDirectory: () => root,
   }
-  const sourceExtensions = new Set<string>([ts.Extension.Ts, ts.Extension.Tsx])
   const containingFile = resolve(root, 'scripts/verify-cordis-config.ts')
-  const locationsBySpecifier = new Map<string, Set<string>>()
+  const locationsBySpecifier = new Map<string, { readonly directory: string; readonly files: Set<string> }>()
   for (const reference of pluginReferences) {
     const packageName = packageNameFromSpecifier(reference.name)
-    if (packageName === undefined || !localPackages.has(packageName)) continue
-    const locations = locationsBySpecifier.get(reference.name) ?? new Set<string>()
-    locations.add(reference.file)
+    const directory = packageName === undefined ? undefined : localPackages.get(packageName)
+    if (directory === undefined) continue
+    const locations = locationsBySpecifier.get(reference.name) ?? { directory, files: new Set<string>() }
+    locations.files.add(reference.file)
     locationsBySpecifier.set(reference.name, locations)
   }
-  for (const [specifier, locations] of locationsBySpecifier) {
+  for (const [specifier, { directory, files: locations }] of locationsBySpecifier) {
     const resolved = ts.resolveModuleName(specifier, containingFile, options, host).resolvedModule
-    if (resolved !== undefined && sourceExtensions.has(resolved.extension)) continue
+    if (resolvesToPackageSource(directory, resolved?.resolvedFileName)) continue
     violations.push(`${[...locations].join(', ')}: ${specifier} does not resolve to workspace source through tsconfig.base.json paths (add a mapping so the tsx source launch does not depend on built lib/)`)
   }
   return violations
@@ -531,7 +506,7 @@ function readManifest(path: string, repoRoot: string = root): PackageManifest {
 }
 
 function localPackageDirectories(): Map<string, string> {
-  const manifests = globSync(['packages/*/*/package.json', 'vendor/*/package.json'], { cwd: root })
+  const manifests = globSync(['packages/*/*/package.json', 'vendor/*/package.json', 'vendor/im/*/package.json'], { cwd: root })
   const packages = new Map<string, string>()
   for (const manifestPath of manifests) {
     const manifest = readManifest(manifestPath)

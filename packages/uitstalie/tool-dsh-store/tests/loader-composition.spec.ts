@@ -21,7 +21,7 @@ import * as SessionPlugin from '@deepseek-ai/dsh-session'
 import * as SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
 import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
-import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-executor-native'
+import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native'
 import * as AgentLoopPlugin from '@deepseek-ai/dsh-agent-loop'
 import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
 import * as StorePlugin from '../src/api.ts'
@@ -54,7 +54,7 @@ async function boot(project: string): Promise<Context> {
     ['@deepseek-ai/dsh-session-projection', SessionProjectionPlugin],
     ['@deepseek-ai/dsh-system-prompt', SystemPromptPlugin],
     ['@deepseek-ai/dsh-tools', ToolsPlugin],
-    ['@deepseek-ai/dsh-tool-executor-native', ToolExecutorNativePlugin],
+    ['@deepseek-ai/dsh-tool-registry-native', ToolExecutorNativePlugin],
     ['@deepseek-ai/dsh-fs-local', FsLocalPlugin],
     ['@deepseek-ai/dsh-agent', AgentPlugin],
     ['@deepseek-ai/dsh-agent-loop', AgentLoopPlugin],

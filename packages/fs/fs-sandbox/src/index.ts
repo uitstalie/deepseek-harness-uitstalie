@@ -4,7 +4,7 @@
  * text-storage mechanics — resolve, stat, read/stream, list, the atomic
  * write and the read-match-write edit critical section — are the local
  * implementation's, verbatim; this package adds only the per-call POLICY fence
- * on all five mutations. Reads pass through untouched: every mode permits
+ * on all six mutations. Reads pass through untouched: every mode permits
  * reading.
  *
  * The fence is a policy check in TRUSTED code over a MODEL-CONTROLLED path,
@@ -20,8 +20,7 @@
  * Per-call policy: `read-only` denies every mutation; `workspace-write` allows
  * a mutation only when the target canonicalizes under the policy's workspace
  * root, an explicit additional writable root, or a platform temp area from the
- * shared `fsWritableRoots` policy (the workspace, explicit extras, and the filesystem-only
- * grants); `danger-full-access` delegates unfenced. A
+ * shared `writableRoots` policy; `danger-full-access` delegates unfenced. A
  * denial throws the structured `FS_SANDBOX_DENIED`.
  *
  * @module @deepseek-ai/dsh-fs-sandbox
@@ -31,8 +30,8 @@ import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import type { Config as LocalConfig } from '@deepseek-ai/dsh-fs-local'
 import { FsError } from '@deepseek-ai/dsh-fs'
-import type { FsDeleteOutcome, FsMoveOutcome, FsEditOutcome, FsEditRequest, FsRemoveOptions, FsTarget, FsVersion, FsWriteIntent, FsWriteOutcome } from '@deepseek-ai/dsh-fs'
-import { fsWritableRoots, isHomeWriteAllowed, matchingExclude, resolvedExcludePaths } from '@deepseek-ai/dsh-sandbox'
+import type { FsDeleteOutcome, FsMoveOutcome, FsEditOutcome, FsEditRequest, FsTarget, FsVersion, FsWriteIntent, FsWriteBytesOutcome, FsWriteOutcome } from '@deepseek-ai/dsh-fs'
+import { writableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import { isPathUnder } from './containment.ts'
@@ -89,6 +88,27 @@ export class SandboxedFileSystem extends LocalFileSystem {
   }
 
   /**
+   * Fence the byte write by the per-call policy, then delegate to the inherited
+   * atomic write. See {@link checkedTarget}.
+   * @param target - the resolved target to write.
+   * @param data - the exact bytes to store.
+   * @param expected - the write intent guarding the write; omit for unconditional.
+   * @param signal - aborts before atomic publication takes effect.
+   * @param sandboxPolicy - the per-call mode and workspace root; omit to use
+   *   the deployment fallback.
+   * @returns the write outcome from the inherited backend.
+   */
+  override async writeBytes(
+    target: FsTarget,
+    data: Uint8Array,
+    expected?: FsWriteIntent,
+    signal?: AbortSignal,
+    sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsWriteBytesOutcome> {
+    return super.writeBytes(await this.checkedTarget(target, sandboxPolicy), data, expected, signal)
+  }
+
+  /**
    * Fence the edit by the per-call policy, then delegate to the inherited
    * atomic edit. See {@link checkedTarget}.
    * @param target - the resolved target to edit.
@@ -108,36 +128,6 @@ export class SandboxedFileSystem extends LocalFileSystem {
   ): Promise<FsEditOutcome> {
     return super.editText(await this.checkedTarget(target, sandboxPolicy), edit, expected, signal)
   }
-
-  // BEGIN uitstalie-k3, 2026/09/30, task14, 建目录与删除同样要过策略围栏
-  /**
-   * Fence directory creation by the per-call policy, then delegate. See {@link checkedTarget}.
-   * @param target - the resolved directory to create.
-   * @param signal - aborts before the directory is created.
-   * @param sandboxPolicy - the per-call mode and workspace root; omit to use the deployment fallback.
-   * @returns a promise that settles once the directory exists.
-   */
-  override async mkdir(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<void> {
-    return super.mkdir(await this.checkedTarget(target, sandboxPolicy), signal)
-  }
-
-  /**
-   * Fence removal by the per-call policy, then delegate. See {@link checkedTarget}.
-   * @param target - the resolved target to remove.
-   * @param options - `recursive: true` removes a directory with its entries.
-   * @param signal - aborts before the removal starts.
-   * @param sandboxPolicy - the per-call mode and workspace root; omit to use the deployment fallback.
-   * @returns a promise that settles once the target is gone.
-   */
-  override async remove(
-    target: FsTarget,
-    options: FsRemoveOptions = {},
-    signal?: AbortSignal,
-    sandboxPolicy?: SandboxExecutionPolicy,
-  ): Promise<void> {
-    return super.remove(await this.checkedTarget(target, sandboxPolicy), options, signal)
-  }
-  // END uitstalie-k3
 
   /**
    * Fence the mutation before delegating to the local provider.
@@ -191,25 +181,12 @@ export class SandboxedFileSystem extends LocalFileSystem {
     if (mode === 'read-only') {
       throw new FsError(`cannot write "${target.displayPath}": file access denied under read-only mode`, 'FS_SANDBOX_DENIED')
     }
-    // workspace-write and home-write: re-canonicalize NOW (catches a symlink
-    // ancestor swapped since the tool resolved this target) and delegate with
-    // THIS fresh target. home-write checks force-read-only first, then home/temp.
+    // workspace-write: containment on the FRESH canonical path (catches a
+    // symlink ancestor swapped since the tool resolved this target), and the
+    // mutation delegates with THIS fresh target — never the stale one.
     const fresh = await this.resolve(target.displayPath)
-    if (mode === 'home-write') {
-      const excluded = matchingExclude(fresh.targetKey, resolvedExcludePaths(policy))
-      if (excluded !== undefined) {
-        throw new FsError(
-          `cannot write "${target.displayPath}": it is under the excluded path ${JSON.stringify(excluded)}, which is forced read-only under home-write mode`,
-          'FS_SANDBOX_DENIED',
-        )
-      }
-      if (!isHomeWriteAllowed(policy, fresh.targetKey)) {
-        throw new FsError(`cannot write "${target.displayPath}": file access denied under home-write mode`, 'FS_SANDBOX_DENIED')
-      }
-      return fresh
-    }
     let contained = false
-    for (const root of fsWritableRoots(policy)) {
+    for (const root of writableRoots(policy)) {
       if (await isPathUnder(fresh.targetKey, root)) {
         contained = true
         break

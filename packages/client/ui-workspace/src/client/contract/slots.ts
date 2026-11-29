@@ -37,11 +37,11 @@
  * the row's Session identity; a Session binding would activate and retain
  * every listed Session.
  */
-import type { ContextMenuTarget } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type {
   FactoryComponentPropsOf, HostObservable, InjectFace, PropsHooks, PropsLocale, PropsRenderFactories, PropsRenderSlots,
   PropsRuntime, PropsStore, SlotHookFactory,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pull the owner SlotMap merges into programs that resolve the
 // runtime shares below.
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -141,33 +141,12 @@ export interface SessionRowTrailingOwnerProps {
   readonly sessionId: SessionId
 }
 
-// BEGIN uitstalie-k3, 2026/09/30, task14, 工作区行 action seat 的 owner 份额
-/**
- * Owner share of the workspace-row action seat: the row passes the Workspace it
- * shows, so an occupant addresses that workspace's own data by identity.
- */
-export interface WorkspaceRowOwnerProps {
-  /** Identity of the Workspace this row shows. */
-  readonly workspaceId: WorkspaceId
-  /** Display label of the row, for occupant copy such as an accessible name. */
-  readonly label: string
-}
-// END uitstalie-k3
-
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /** Directory-flow hole under the conversation empty-state picker (declared by the WorkspacePicker entry). */
     'conversation.hero.workspace.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
     /** Directory-flow hole under the sidebar browsing region (declared by the WorkspaceBrowser entry). */
     'sidebar.workspaces.directoryFlow': { kind: 'single'; scope: 'root'; owner: DirectoryFlowOwnerProps }
-    // BEGIN uitstalie-k3, 2026/09/30, task14, 声明逐工作区行动作 seat
-    /**
-     * Trailing action seat of one Workspace row, rendered inside the row's action
-     * group directly after its new-session button. The ungrouped bucket shows no
-     * Workspace, so it renders no occupant.
-     */
-    'sidebar.workspaces.row.action': { kind: 'list'; scope: 'root'; owner: WorkspaceRowOwnerProps }
-    // END uitstalie-k3
     /**
      * Directory-flow hole under every `workspace.picker` Factory occurrence
      * (declared by the Factory definition). A directory-picker package
@@ -302,7 +281,8 @@ export type WorkspaceBrowserInjected = {
   settleWorkspaceAction: () => void
   hooks: DirectoryPickingInjected['hooks'] & {
     workspaceActionRequest: HostObservable<WorkspaceActionRequest | null>
-    contextMenuTarget: HostObservable<ContextMenuTarget | null>
+    /** Instance id of the element that opened the shared context menu. */
+    contextMenuOpener: HostObservable<string | null>
     /**
      * Fixed Host facts, reached through a hook rather than injected as values:
      * the renderer memoizes an entry's inject result for the registration's
@@ -321,16 +301,6 @@ export type WorkspaceBrowserInjected = {
   closeAddWorkspace: () => void
   /** Publish directory interaction occupancy for command availability. */
   setDirectoryBusy: (busy: boolean) => void
-  /**
-   * Special Workspaces that render in their own labelled section above the ordinary list.
-   * Read through a subscription rather than a frozen value: another plugin registers the group
-   * after this entry mounted (and may replace it when the person changes the location).
-   * Optional so a composition (and a test fixture) without the browser can still render the list.
-   */
-  workspaceGroups?: {
-    readonly list: () => readonly import('../workspace-groups.ts').WorkspaceGroupSpec[]
-    readonly subscribe: (listener: () => void) => () => void
-  }
   /**
    * Create a fresh Session, or preserve a reusable blank with explicit draft options.
    * Without an explicit Workspace, inherit the current Session Workspace,
@@ -565,8 +535,6 @@ export type WorkspaceBrowserProps =
   & PropsRenderFactories
   & PropsRenderSlots<
     | 'sidebar.workspaces.directoryFlow'
-    // uitstalie-k3, 2026/09/30, task14, 浏览器入口多渲染一个 seat
-    | 'sidebar.workspaces.row.action'
     | 'sidebar.workspaces.session.row.action'
     | 'sidebar.session.row.trailing'
     | 'sidebar.session.row.leading'

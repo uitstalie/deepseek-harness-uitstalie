@@ -6,7 +6,7 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path' // uitstalie-deepseek-flash, 2026/11/01, DH-507, 新增 relative
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   bundleManifestPaths,
@@ -15,8 +15,33 @@ import {
   metadataExpressionErrors,
   packageTestFixtureDependencyErrors,
   packageTestPluginDependencyErrors,
-  readCordisDocument, // uitstalie-deepseek-flash, 2026/11/01, DH-507
+  resolvesToPackageSource,
 } from './verify-cordis-config.ts'
+
+describe('source-plane resolution of configured packages', () => {
+  const pkg = join(tmpdir(), 'packages', 'client', 'ui-slots')
+
+  it.each([
+    ['a TypeScript source under src', 'src/index.ts'],
+    ['the host runtime under src', 'src/index.js'],
+    ['a TypeScript source outside src', 'examples/demo/index.ts'],
+  ])('accepts %s', (_label, path) => {
+    expect(resolvesToPackageSource(pkg, join(pkg, path))).toBe(true)
+  })
+
+  it.each([
+    ['built declarations', 'lib/types/index.d.ts'],
+    ['a built runtime entry', 'lib/index.js'],
+    ['a declaration file outside src', 'types/index.d.ts'],
+  ])('rejects %s', (_label, path) => {
+    expect(resolvesToPackageSource(pkg, join(pkg, path))).toBe(false)
+  })
+
+  it('rejects another package and an unresolved specifier', () => {
+    expect(resolvesToPackageSource(pkg, join(tmpdir(), 'packages', 'client', 'other', 'src', 'index.ts'))).toBe(false)
+    expect(resolvesToPackageSource(pkg, undefined)).toBe(false)
+  })
+})
 
 describe('verify-cordis-config metadata expressions', () => {
   it('accepts a disabled !!js expression', () => {
@@ -49,62 +74,16 @@ describe('verify-cordis-config metadata expressions', () => {
   })
 })
 
-// BEGIN uitstalie-deepseek-flash, 2026/11/01, DH-507, 物化软链档案按目标解析的回归用例
-describe('materialized symlink Loader configs', () => {
-  it('reads a tracked symlink checked out as a file through its target', () => {
-    const fixture = mkdtempSync(join(tmpdir(), 'dsh-materialized-symlink-'))
-    try {
-      mkdirSync(join(fixture, 'snapshots'), { recursive: true })
-      mkdirSync(join(fixture, 'profiles'), { recursive: true })
-      writeFileSync(join(fixture, 'snapshots/cordis.yml'), '- id: web\n  name: pkg\n')
-      writeFileSync(join(fixture, 'profiles/cordis.yml'), '../snapshots/cordis.yml\n')
-
-      expect(readCordisDocument(fixture, 'profiles/cordis.yml')).toEqual([{ id: 'web', name: 'pkg' }])
-    } finally {
-      rmSync(fixture, { recursive: true, force: true })
-    }
-  })
-
-  it('keeps a lone scalar that names no repository file as data', () => {
-    const fixture = mkdtempSync(join(tmpdir(), 'dsh-lone-scalar-'))
-    try {
-      mkdirSync(join(fixture, 'profiles'), { recursive: true })
-      writeFileSync(join(fixture, 'profiles/cordis.yml'), 'not a file path\n')
-
-      expect(readCordisDocument(fixture, 'profiles/cordis.yml')).toBe('not a file path')
-    } finally {
-      rmSync(fixture, { recursive: true, force: true })
-    }
-  })
-
-  it('does not follow a target outside the repository', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'dsh-symlink-outside-'))
-    const fixture = mkdtempSync(join(tmpdir(), 'dsh-symlink-root-'))
-    try {
-      writeFileSync(join(outside, 'cordis.yml'), '- id: outside\n  name: pkg\n')
-      mkdirSync(join(fixture, 'profiles'), { recursive: true })
-      const link = relative(join(fixture, 'profiles'), join(outside, 'cordis.yml'))
-      writeFileSync(join(fixture, 'profiles/cordis.yml'), link)
-
-      expect(readCordisDocument(fixture, 'profiles/cordis.yml')).toBe(link)
-    } finally {
-      rmSync(outside, { recursive: true, force: true })
-      rmSync(fixture, { recursive: true, force: true })
-    }
-  })
-})
-// END uitstalie-deepseek-flash
-
 describe('workspace Bundle discovery and product dependency closures', () => {
   it('allows scoped executors on both planes while retaining other plugin rows', () => {
     expect([...exclusivePlaneRowIds([{ insert: [
-      { id: 'native', name: '@deepseek-ai/dsh-tool-executor-native' },
-      { id: 'ptc', name: '@deepseek-ai/dsh-tool-executor-ptc' },
+      { id: 'native', name: '@deepseek-ai/dsh-tool-registry-native' },
+      { id: 'ptc', name: '@deepseek-ai/dsh-tool-registry-ptc' },
       { id: 'tools', name: '@deepseek-ai/dsh-tools' },
       { id: 'group', name: 'cordis:group', group: true, config: [
-        { id: 'tool-executor-ptc', name: '@deepseek-ai/dsh-tool-fs' },
+        { id: 'tool-registry-ptc', name: '@deepseek-ai/dsh-tool-fs' },
       ] },
-    ] }])]).toEqual(['tools', 'group', 'tool-executor-ptc'])
+    ] }])]).toEqual(['tools', 'group', 'tool-registry-ptc'])
   })
 
   it('discovers a Bundle outside packages/bundle from its manifest declaration', () => {

@@ -33,7 +33,7 @@ export type { CapabilitiesSectionInjected, CapabilitiesSectionProps } from './Ca
 export type { CapabilityKey } from './locales.ts'
 export type { CapabilitiesState, CapabilityGate, CapabilityGateValue, CapabilityWire } from './store.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Capability list copy. */
     'settings.capabilities': CapabilityKey

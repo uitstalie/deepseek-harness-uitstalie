@@ -30,7 +30,7 @@ import * as SessionQueryPlugin from '@deepseek-ai/dsh-session-query'
 import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
 import * as ToolDshStorePlugin from '@deepseek-ai/dsh-tool-dsh-store'
-import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-executor-native'
+import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native'
 import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
 import * as DafeiyuPlugin from '../src/api.ts'
 
@@ -81,7 +81,7 @@ async function boot(project: string, rows: ReadonlyMap<string, string>): Promise
     "- name: '@deepseek-ai/dsh-jobs-local'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     "- name: '@deepseek-ai/dsh-fs-local'",
     '  config:',
     `    cwd: '${project.replaceAll('\\', '/')}'`,
@@ -107,7 +107,7 @@ async function boot(project: string, rows: ReadonlyMap<string, string>): Promise
     ['@deepseek-ai/dsh-jobs-local', JobsLocalPlugin],
     ['@deepseek-ai/dsh-system-prompt', SystemPromptPlugin],
     ['@deepseek-ai/dsh-tools', ToolsPlugin],
-    ['@deepseek-ai/dsh-tool-executor-native', ToolExecutorNativePlugin],
+    ['@deepseek-ai/dsh-tool-registry-native', ToolExecutorNativePlugin],
     ['@deepseek-ai/dsh-fs-local', FsLocalPlugin],
     ['@deepseek-ai/dsh-agent', AgentPlugin],
     ['@deepseek-ai/dsh-agent-loop', AgentLoopPlugin],

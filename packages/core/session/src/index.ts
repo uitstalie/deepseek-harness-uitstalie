@@ -1133,6 +1133,11 @@ export class SessionStore extends Service {
     return [...this.store.values()].map(entry => entry.session)
   }
 
+  /** Compatibility alias for branch-local callers that listed live sessions as `list()`. */
+  list(): Session[] {
+    return this.listSessions()
+  }
+
   /**
    * Create an independent live session from an exact prefix of a live source.
    * `boundary` is an inclusive source event seq; omitted means the source's

@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-client-common-view/MarkerButton
  */
 import type { CSSProperties } from 'react'
-import { Button, IconFlatListOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconFlatListOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: pulls the workspace's SlotMap entries into this program.
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'

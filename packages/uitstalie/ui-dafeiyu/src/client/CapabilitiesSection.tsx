@@ -12,7 +12,7 @@
 import { useEffect } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { CapabilityStatus } from '@deepseek-ai/dsh-dafeiyu/types'
-import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SettingsSectionOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { fill, type CapabilityKey } from './locales.ts'
 import type { CapabilitiesState } from './store.ts'

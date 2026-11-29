@@ -6,7 +6,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/OAuthPanel
  */
 
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AttemptPromptView, AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
 import type { ModelsDevKey } from './locales.ts'
 import styles from './ModelsDevSection.module.css'

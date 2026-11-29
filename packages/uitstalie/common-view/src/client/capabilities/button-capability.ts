@@ -13,7 +13,7 @@
  * @module @deepseek-ai/dsh-client-common-view/button-capability
  */
 import type { ReactNode } from 'react'
-import type { ButtonVariant } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { ButtonVariant } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
 /** How a button looks, as data. */
 export interface ButtonSpec {

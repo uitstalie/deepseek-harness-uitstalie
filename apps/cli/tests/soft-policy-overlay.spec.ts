@@ -23,7 +23,7 @@ import { boot, composeEntries, loadOverlayPatches } from '@deepseek-ai/dsh-app-b
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import LocalBashExecutor from '@deepseek-ai/dsh-bash-local'
 import LocalPwshExecutor from '@deepseek-ai/dsh-pwsh-local'
@@ -114,7 +114,7 @@ describe('soft-policy overlay composition', () => {
 const BOOT_ROWS = new Map<string, unknown>([
   ['session-projection', SessionProjectionRegistry],
   ['tools', ToolRuntime],
-  ['tool-executor-native', NativeToolExecutor],
+  ['tool-registry-native', NativeToolExecutor],
   ['system-prompt', SystemPrompt],
   ['working-directory', WorkingDirectory],
   ['subprocess', LocalSubprocessRuntime],

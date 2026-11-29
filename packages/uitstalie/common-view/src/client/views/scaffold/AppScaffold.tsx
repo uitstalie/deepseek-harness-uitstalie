@@ -16,7 +16,7 @@ import {
   IconPanelLeftOutlineRegular,
   IconSlidersTwoOutlineRegular,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { Column } from '../../units/Column.tsx'
 import { Divider } from '../../units/Divider.tsx'
 import { Row } from '../../units/Row.tsx'

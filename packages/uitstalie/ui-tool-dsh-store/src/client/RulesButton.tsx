@@ -18,8 +18,10 @@ import {
   Menu,
   Modal,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ClientRemote } from '@deepseek-ai/dsh-api-remotes/client'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: pulls the store's Remote error-code declarations into this program.
 import type {} from '@deepseek-ai/dsh-tool-dsh-store/types'
 import css from './RulesButton.module.css'
@@ -45,6 +47,20 @@ export interface RulesButtonInjected {
 
 /** Row owner share plus the injected share. */
 export type RulesButtonProps = RulesButtonOwnerProps & RulesButtonInjected
+
+/** Session-row wrapper: resolves the Workspace that owns the row before rendering the button. */
+export type SessionRulesButtonProps = PropsRuntime<'sidebar.workspaces.session.row.action'> & RulesButtonInjected
+
+/**
+ * Render the rules button for a Session row when that Session belongs to a Workspace.
+ * @param props - Session row owner share, injected rules access, and the Workspace selector hook.
+ * @returns the rules button, or null for an ungrouped Session.
+ */
+export function SessionRulesButton({ sessionId, useWorkspaces, ...injected }: SessionRulesButtonProps) {
+  const workspace = useWorkspaces(snapshot => snapshot.items.find(item => item.sessionIds.includes(sessionId as SessionId)))
+  if (workspace === undefined) return null
+  return <RulesButton workspaceId={workspace.workspaceId} label={workspace.title} {...injected} />
+}
 
 /** The rule list while the menu is open; null keeps the menu closed. */
 type RuleMenu = readonly { path: string; size: number }[] | null

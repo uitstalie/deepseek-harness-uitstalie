@@ -14,14 +14,13 @@
  * mounted-but-deciding step paints nothing here.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconPersonalizationOutlineMedium, IconRemoteConnectionOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
 import css from './SettingsRoot.module.css'
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator.tsx'
@@ -49,22 +48,15 @@ type PanelProps = {
   activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
-  // BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-14, 设置段可跳到兄弟段
-  /** Open another registered section from inside one section. */
-  onOpenSection: (id: string) => void
-  // END uitstalie-deepseek-flash
 }
 
 /**
- * Body-portaled modal layer: full-viewport mask + centered panel. Close paths: the
- * header button, a mask click, and document-level Escape (mounted only while
- * open, so the listener lifetime is the panel's).
+ * Modal layer the root places in the application document's body: full-viewport
+ * mask + centered panel. Close paths: the header button, a mask click, and
+ * document-level Escape (mounted only while open, so the listener lifetime is
+ * the panel's).
  */
-// BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-14, 设置段可跳到兄弟段
-function SettingsPanel({
-  rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose, onOpenSection,
-}: PanelProps) {
-// END uitstalie-deepseek-flash
+function SettingsPanel({ rows, renderSlot, renderFactorySlot, activeId, onSelect, onClose }: PanelProps) {
   // Entries can unmount underneath the requested id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
@@ -76,8 +68,7 @@ function SettingsPanel({
   // Portalled beside #root like the Modal primitive: a covering surface mounted
   // inside the root would precede the columns' chrome in document order, so a
   // chrome row that declares window drag after it would override its subtraction.
-  // Beside the root, base.css's `body > :not(#root)` rule subtracts it instead.
-  return createPortal((
+  return (
     <div className={css.overlay} role="presentation">
       <div className={css.mask} aria-hidden="true" onClick={onClose} />
       <div ref={panel} tabIndex={-1} data-shortcut-modal="settings" className={css.panel} role="dialog" aria-modal="true" aria-labelledby={titleId}>
@@ -116,16 +107,11 @@ function SettingsPanel({
           </button>
         </div>
         <div className={css.options}>
-          {/* BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-14, 设置段可跳到兄弟段 */}
-          {active !== undefined && renderFactorySlot(
-            'settings.section.view',
-            { id: active, close: onClose, openSection: onOpenSection },
-          )}
-          {/* END uitstalie-deepseek-flash */}
+          {active !== undefined && renderFactorySlot('settings.section.view', { id: active, close: onClose })}
         </div>
       </div>
     </div>
-  ), document.body)
+  )
 }
 
 /**
@@ -136,8 +122,9 @@ function SettingsPanel({
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
     wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, renderFactorySlot, t,
-    useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts,
+    useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts, useDocumentPortal,
   } = props
+  const Portal = useDocumentPortal()
   const { open, activeId } = useStore(state => state)
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'settings.open'))
   const { close, openSection } = actions
@@ -274,17 +261,16 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
       </div>
       {open && (
-        // BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-14, 设置段可跳到兄弟段
-        <SettingsPanel
-          rows={rows}
-          renderSlot={renderSlot}
-          renderFactorySlot={renderFactorySlot}
-          activeId={activeId}
-          onSelect={actions.select}
-          onClose={close}
-          onOpenSection={openSection}
-        />
-        // END uitstalie-deepseek-flash
+        <Portal>
+          <SettingsPanel
+            rows={rows}
+            renderSlot={renderSlot}
+            renderFactorySlot={renderFactorySlot}
+            activeId={activeId}
+            onSelect={actions.select}
+            onClose={close}
+          />
+        </Portal>
       )}
       {/* Dialog chrome and `#root` inert ownership live inside each step's
           visible branch. A step still deciding (private facts loading)

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-sandbox` to run a subprocess and its descendants under a per-call file-access policy. Modes allow no writes (`read-only`), workspace-only writes (`workspace-write`), user-home and non-system fixed-drive writes plus the workspace unless excluded (`home-write`), or unrestricted execution (`danger-full-access`). Unenforceable modes fail with `SANDBOX_UNAVAILABLE` rather than run unconfined. After a denial, the model can request one strictly wider mode for human approval. Processes still share the host kernel and filesystem; use a container, microVM, or remote executor to isolate the whole environment.
+Use `dsh-sandbox` to run a subprocess and everything it spawns under a per-call file-access policy. A command can run without writes (`read-only`), write only inside its workspace (`workspace-write`), or run unrestricted (`danger-full-access`). If the requested mode cannot be enforced, the call fails with `SANDBOX_UNAVAILABLE` instead of running unconfined. After a denied call, the model can request one strictly wider mode for human approval. This is same-world confinement: the process still shares the host kernel and filesystem; use a container, microVM, or remote executor when the whole environment must be isolated.
 
 ## Table of Contents
 
@@ -57,18 +57,13 @@ The mode names the file effects a command may perform; enforcement completeness 
 |---|---|
 | `read-only` | Denies writes except required sinks such as `/dev/null` |
 | `workspace-write` | Allows writes under the workspace root, additional roots where supported, and a backend-defined temp area |
-| `home-write` | Allows writes under the user home, every non-system fixed drive on Windows, the session workspace, and configured temp exceptions. `excludePaths` (default empty) forces matching existing directories read-only even inside a granted root; entries expand `~` and accept only a trailing `/*` or `/**`. C: outside the user home stays read-only unless a task names a configured root |
 | `danger-full-access` | Bypasses confinement; the consumer spawns its original argv |
 
 Enforcement is reported per call: `full` means the backend governs every promised file effect, while `partial` means an active backend or older kernel ABI governs only a subset — the Windows ACL rung and older Landlock ABIs are the current partial cases, so a consumer that requires the absolute boundary can reject or surface them.
 
 ### Denied calls and escalation
 
-When a confined call is denied, the operation reports a denial marker naming the mode — `[sandbox: file access denied under <mode> mode]` — and, when the composition advertises escalation, an escalation hint. The model may retry the exact call once with `sandbox_permissions` (the narrowest wider mode that suffices) plus a `justification`; the approval service obtains consent for the operation. The request retains its audit reason and supplies English, Chinese, and Japanese presentation copy from `src/locales.ts`, with the model's justification unchanged. Missing translations follow the locale service's fallback chain, ultimately English; requesters own their translated presentation text. A wider mode requires approval and applies to that one call only. Repeating the call's effective mode succeeds without approval; narrower targets remain invalid. An escalation that yields no grant throws `SandboxEscalationError` before anything runs: `SANDBOX_ESCALATION_INVALID_ARGUMENT` for unpaired fields, a blank justification, or a target that is not strictly wider; `SANDBOX_ESCALATION_UNAVAILABLE` when the composition has no approval service, calling Agent, or approval channel; `SANDBOX_ESCALATION_REJECTED` when the user declines; and `SANDBOX_ESCALATION_CANCELLED` when the approval request ends without a decision. If the call itself was cancelled, the call's cancellation propagates instead.
-
-<!-- BEGIN uitstalie-k3, 2026/10/12, task26, 追溯补标记：原 task12 增补“短语之外还需路径证据”的判定段落 -->
-A denial is inferred from the confined process's own stderr, and a matching phrase is not by itself enough: `classifyDenial` also requires the line to name an absolute path the call's writable roots do not cover. Those phrases are ordinary filesystem messages that unrelated tools print, and no confined mode can refuse a path it granted, so without that evidence an unrelated failure — a key the tool may not use, an in-workspace file's own permissions — would reach the model as a sandbox denial plus an invitation to escalate. Under `read-only` no path can contradict a phrase, so the phrase alone decides there.
-<!-- END uitstalie-k3 -->
+When a confined call is denied, the operation reports a denial marker naming the mode — `[sandbox: file access denied under <mode> mode]` — and, when the composition advertises escalation, an escalation hint. The model may retry the exact call once with `sandbox_permissions` (the narrowest wider mode that suffices) plus a `justification`; the approval service obtains consent for the operation. The request retains its audit reason and supplies English, Chinese, and Japanese presentation copy from `src/locales.ts`, with the model's justification unchanged. Missing translations follow the locale service's fallback chain, ultimately English; requesters own their translated presentation text. A wider mode requires approval and applies to that one call only. The sandbox never narrows a call: requesting the call's effective mode or a weaker mode is a no-op that runs at the effective mode without approval. An escalation that yields no grant throws `SandboxEscalationError` before anything runs: `SANDBOX_ESCALATION_INVALID_ARGUMENT` for unpaired fields, a blank justification, or a target or effective mode that is not a sandbox mode; `SANDBOX_ESCALATION_UNAVAILABLE` when the composition has no approval service, calling Agent, or approval channel; `SANDBOX_ESCALATION_REJECTED` when the user declines; and `SANDBOX_ESCALATION_CANCELLED` when the approval request ends without a decision. If the call itself was cancelled, the call's cancellation propagates instead.
 
 ### Fail-closed behavior
 
@@ -89,7 +84,7 @@ This section explains the design decisions behind the contract and points at the
 - **One execution world.** The filesystem, subprocess and sandbox providers operate on the same filesystem and kernel. Remote compositions replace all three providers; confinement resolves asynchronously in that world.
 - **Policy rides the call.** `SandboxPolicy` is carried per call, never fixed on the provider: two consumers may confine under different policies at the same instant, and an escalated retry is a new call with a wider policy. Defaulting and resolution are explicit consumer steps.
 - **Fail closed.** `confine()` resolves to enforcing argv or rejects with `SandboxUnavailableError`; silent unconfined passthrough is forbidden, and functional probes arbitrate multi-runner chains.
-- **One vocabulary for denial and escalation.** The marker and hint texts and the strictly-wider ladder live here so the bash and fs families cannot drift apart.
+- **One vocabulary for denial and escalation.** The marker and hint texts and the widening ladder live here so the bash and fs families cannot drift apart.
 
 ### Source map
 
@@ -98,11 +93,10 @@ This section explains the design decisions behind the contract and points at the
 | [`src/index.ts`](src/index.ts) | Plugin entry: `SandboxProvider` service, mode/enforcement/policy types, fail-closed error |
 | [`src/escalation.ts`](src/escalation.ts) | Escalation vocabulary: wider-mode ladder, argument validation, denial and hint markers, approval choreography |
 | [`src/roots.ts`](src/roots.ts) | Shared workspace/extra-root validation and backend-specific temporary-area derivation |
-| [`src/diagnostics.ts`](src/diagnostics.ts) | Shared stderr classification: runner-failure rules, denial signatures with the path evidence a denial requires | <!-- uitstalie-k3, 2026/10/12, task26, 追溯补标记：原 task12 -->
 
 ### Escalation choreography
 
-The ladder is a closed table — `read-only` may escalate to `workspace-write`, `home-write` or `danger-full-access`; `workspace-write` may escalate to `home-write` (it keeps the workspace grant) or `danger-full-access`; `home-write` only to `danger-full-access` — checked at execution, never baked into a tool schema, whose enum stays the closed target vocabulary. [`approveEscalation`](src/escalation.ts) returns the current mode without approval when it is repeated, rejects narrower or unsupported targets, and requests approval for wider modes. Callers validate the `sandbox_permissions`/`justification` pairing first.
+The ladder is a closed table — `read-only` may escalate to `workspace-write` or `danger-full-access`, `workspace-write` only to `danger-full-access` — checked at execution, never baked into a tool schema, whose enum stays the closed target vocabulary. [`approveEscalation`](src/escalation.ts) returns the current mode without approval when the target is the current mode or weaker, rejects unknown modes, and requests approval for wider modes. Callers validate the `sandbox_permissions`/`justification` pairing first.
 
 ### Writable roots
 
@@ -137,7 +131,7 @@ Through [`dsh-bash-sandbox`](../../shell/bash-sandbox/README.md) and [`dsh-tool-
 ##### Exact error
 
 ```markdown
-sandbox mode "<mode>" is requested but no sandbox backend is usable on this host; refusing to run the command unconfined. Install bubblewrap or run a Landlock-enforcing kernel (Linux), ensure sandbox-exec is usable (macOS), or configure an isolated runner (Windows) — otherwise switch the consumer to danger-full-access.
+sandbox mode "<mode>" is requested but no sandbox backend is usable on this host; refusing to run the command unconfined. Install bubblewrap or run a Landlock-enforcing kernel (Linux), ensure sandbox-exec is usable (macOS), or ensure the ACL restricted-token runner can start (Windows) — otherwise switch the consumer to danger-full-access.
 ```
 
 #### Token effect
