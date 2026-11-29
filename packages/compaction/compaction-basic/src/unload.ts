@@ -80,21 +80,45 @@ export interface UnloadBatchResult {
   readonly shadowedSeqs: readonly SessionSeq[]
 }
 
+/** Tool-result wrapper lines that carry framing, not content. */
+const WRAPPER_TAGS = new Set(['path', 'type', 'content', 'error', 'stdout', 'stderr', 'result', 'output'])
+
 /**
- * First non-empty text line of the original content, clipped to
+ * True when a trimmed line contains only tool-wrapper tags and no content.
+ * Both a single tag line and the read tool's one-line `<path>…</path>` pair
+ * qualify; a real line with other text does not.
+ */
+function isWrapperLine(line: string): boolean {
+  const opening = /^<([a-z][a-z0-9-]*)(?:\s[^>]*)?>/u.exec(line)
+  if (opening !== null) return WRAPPER_TAGS.has(opening[1] ?? '')
+  return /^<\/[a-z][a-z0-9-]*>$/u.test(line)
+}
+
+/**
+ * First real content line of the original content, clipped to
  * {@link UNLOAD_SUMMARY_CHARS}, so the pointer carries enough evidence for the
  * model to recognize what it used to hold instead of treating it as unknown.
+ * Tool wrappers (`<path>`, `<type>`, `<content>`, …) are skipped; an empty body
+ * falls back to the tool name and byte count.
+ * @param toolName - tool that produced the result.
  * @param content - the replaced content blocks.
- * @returns the excerpt, or a non-text marker.
+ * @param bytes - UTF-8 byte length of the replaced content.
+ * @returns the excerpt, or the tool/byte fallback.
  */
-export function unloadSummary(content: readonly ContentBlock[]): string {
+export function unloadSummary(
+  toolName: string,
+  content: readonly ContentBlock[],
+  bytes: number,
+): string {
   for (const block of content) {
     if (block.type !== 'text') continue
-    const line = block.text.split('\n').find(candidate => candidate.trim().length > 0)?.trim()
-    if (line === undefined || line.length === 0) continue
-    return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
+    for (const raw of block.text.split('\n')) {
+      const line = raw.trim()
+      if (line.length === 0 || isWrapperLine(line)) continue
+      return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
+    }
   }
-  return '(non-text content)'
+  return `${toolName} result (${bytes} bytes)`
 }
 
 /**
@@ -117,8 +141,8 @@ export function unloadPointer(
   resultSeq: SessionSeq,
   bytes: number,
 ): string {
-  return `${UNLOAD_POINTER_PREFIX} ${toolName} "${unloadSummary(content)}" session=${sessionId} `
-    + `seq=${callSeq}-${resultSeq}; original length=${bytes} bytes]`
+  return `${UNLOAD_POINTER_PREFIX} ${toolName} "${unloadSummary(toolName, content, bytes)}" `
+    + `session=${sessionId} seq=${callSeq}-${resultSeq}; original length=${bytes} bytes]`
 }
 
 /** True when the content is already an unload pointer. */

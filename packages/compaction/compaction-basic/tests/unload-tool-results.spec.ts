@@ -221,6 +221,43 @@ describe('closed-turn tool-result unloading', () => {
     expect(pointers[0]).not.toContain('second line')
   })
 
+  it('skips wrapper lines, falls back for empty bodies, and clips the excerpt', async () => {
+    const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
+    const build = (content: string): Session => {
+      const session = Session.create(brandString<SessionId>(`wrapped-${content.length}`))
+      session.append('turn/start', { turn: 1 })
+      const callId = brandString<ToolCallId>('wrapped-call')
+      session.append('assistant/message', {
+        stream: [],
+        turn: 1,
+        step: 1,
+        message: createMessage({
+          role: 'assistant',
+          content: [{ type: 'tool-call', id: callId, name: 'bash', arguments: '{}' }],
+          source: { kind: 'model', provider: 'test', model: 'test' },
+        }),
+      }, { surfaceOp: 'append' })
+      session.append('tool/call', { turn: 1, step: 1, callId, name: 'bash', arguments: '{}' })
+      session.append('tool/result', {
+        turn: 1,
+        step: 1,
+        message: createToolResultMessage({ callId, content: [{ type: 'text', text: content }], isError: false }),
+      }, { surfaceOp: 'append' })
+      session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+      session.append('turn/start', { turn: 2 })
+      return session
+    }
+    const wrapped = build('<path>/tmp/x</path>\n<type>file</type>\n<content>\nlorem ipsum dolor\nsecond line\n</content>')
+    await turnStopping(ctx, agent(wrapped), 2)
+    expect(pointerTexts(wrapped)[0]).toContain('bash "lorem ipsum dolor"')
+    const empty = build('<path>/tmp/x</path>\n<content>\n</content>')
+    await turnStopping(ctx, agent(empty), 2)
+    expect(pointerTexts(empty)[0]).toMatch(/^\[unloaded tool result: bash "bash result \(\d+ bytes\)"/u)
+    const long = build('y'.repeat(400))
+    await turnStopping(ctx, agent(long), 2)
+    expect(pointerTexts(long)[0]).toContain(`"${'y'.repeat(UNLOAD_SUMMARY_CHARS)}…"`)
+  })
+
   it('admits one candidate larger than the batch budget and defers the rest', async () => {
     const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0, maxBatchTokens: 1 } })
     const session = toolSession(2)
