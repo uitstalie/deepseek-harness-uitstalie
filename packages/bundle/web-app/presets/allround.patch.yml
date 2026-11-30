@@ -1,26 +1,25 @@
 # Agent preset allround: Creator mode completed for use as a general base.
 #
-# Derives from cordis and appends the two rows Standard and PTC carry beyond
-# Creator: the Office tools and the programmatic tool registry. The skill
-# exclusions stay as the base declares them: `excludedSkills` is an upstream
-# decision (recommendation cards belong to the main conversation, not to a
-# mode whose job is customizing DSH itself).
+# Derives from cordis and appends the missing row Standard and PTC carry:
+# the Office tools. The skill exclusions stay as the base declares them:
+# `excludedSkills` is an upstream decision (recommendation cards belong to
+# the main conversation, not to a mode whose job is customizing DSH itself).
 #
-# `tool-registry-ptc` installs a PTC root in the preset scope, so `run_code`
-# becomes the only directly callable tool and every other schema moves into
-# the generated SDK. That is the PTC calling convention, measured as 1 direct
-# tool / 922 tokens; `cordis_inspect` stays reachable inside a program.
+# `tool-registry-ptc` is deliberately not appended. It installs a PTC root in
+# the preset scope, which replaces the direct face: `run_code` becomes the
+# only directly callable tool and every other schema moves into the generated
+# SDK (measured 1 tool / 922 tokens). "Allround" is a superset only within
+# the direct-call calling convention; the PTC calling convention is the
+# `ptc` preset's own mode.
 - insert:
     - id: preset-allround
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: allround
         name: 全能
-        description: Creator mode plus the Office tools and the programmatic tool registry.
+        description: Creator mode plus the Office tools.
         order: 7
         extends: cordis
         add:
           - id: tool-document
             name: '@deepseek-ai/dsh-tool-document'
-          - id: tool-registry-ptc
-            name: '@deepseek-ai/dsh-tool-registry-ptc'
