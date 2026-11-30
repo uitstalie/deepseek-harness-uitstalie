@@ -359,7 +359,7 @@ test('a compaction that cannot shrink the history points at a new Session with a
   const body = textOf(refused)
   expect(body).toContain('WORKSPACE_SESSION_COMPACT_NO_REDUCTION')
   expect(body).toContain('"new_session":true')
-  expect(body).toContain('handover')
+  expect(body).toContain('replace with: what was done; current state; key file paths; next step')
   expect(controller.prompts).toHaveLength(0)
 })
 

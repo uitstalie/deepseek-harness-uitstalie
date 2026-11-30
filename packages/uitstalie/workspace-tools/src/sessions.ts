@@ -1757,7 +1757,7 @@ function enforceDispatchContextGate(
   const handover = JSON.stringify({
     action: 'run',
     new_session: true,
-    text: 'handover: what was done; current state; key file paths; next step',
+    text: 'replace with: what was done; current state; key file paths; next step',
   })
   const retry = action === 'abort'
     ? 'deliver the text with `append` instead of retrying `abort`'
