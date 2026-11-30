@@ -11,6 +11,7 @@
  * under `$DSH_HOME` stay refused.
  */
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -233,11 +234,27 @@ describe('workspace toolset writes under workspace-write', () => {
     }
     // The store wrote the same directory above; only the store call carries the
     // store-root grant, so the generic file tool still cannot reach it.
-    await expect(mounted.ctx.fs.mkdir(
-      await mounted.ctx.fs.resolve(join(scratch, 'home', 'outside')),
+    await expect(mounted.ctx.fs.writeText(
+      await mounted.ctx.fs.resolve(join(scratch, 'home', 'outside.json')),
+      '{}',
+      undefined,
       undefined,
       policy,
     )).rejects.toBeInstanceOf(FsError)
+  })
+
+  it('lists the workspace Sessions while the roster still lacks their entries', async () => {
+    const mounted = mountedComposition()
+    const sessionId = String(mounted.agent.session.id)
+    // A Session the person created in the UI has no roster entry yet; listing
+    // reconciles it by writing one, which the store's global grant must allow.
+    const rosterFile = join(scratch, 'home', 'workspaces', String(mounted.workspace.id), 'sessions', `${sessionId}.json`)
+    await rm(rosterFile, { force: true })
+    expect(existsSync(rosterFile)).toBe(false)
+    const listed = valueOf(await callTool(mounted.agent, 'workspace_sessions', { action: 'list', limit: 10 }))
+    expect(JSON.stringify(listed)).toContain(sessionId)
+    const entry = JSON.parse(await readFile(rosterFile, 'utf8')) as { sessionId: string; workspaceId: string; createdBy: string }
+    expect(entry).toMatchObject({ sessionId, workspaceId: String(mounted.workspace.id), createdBy: 'user' })
   })
 
   it('applies a session mode switch to the next store write, without a new session', async () => {
