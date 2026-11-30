@@ -39,6 +39,8 @@
     "presets/ptc.patch.yml",
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
+    "presets/reviewer.patch.yml",
+    "presets/commander.patch.yml",
     "cordis.patch.uitstalie.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
@@ -55,7 +57,9 @@
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
-        "./cordis.patch.uitstalie.yml"
+        "./cordis.patch.uitstalie.yml",
+        "./presets/reviewer.patch.yml",
+        "./presets/commander.patch.yml"
       ]
     }
   },
@@ -267,6 +271,8 @@
     "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/dsh-typert-registry": "workspace:*",
     "@deepseek-ai/libreoffice-kit": "0.2.4",
+    "@types/js-yaml": "^4.0.9",
+    "js-yaml": "^4.3.2",
     "@deepseek-ai/dsh-otel": "workspace:*"
   }
 }

@@ -6111,6 +6111,8 @@ export interface PresetSelectionConfig {
 export interface Config {
   /** Register `interrupt_agent`. Defaults to true; false leaves the service API available. */
   interrupt?: boolean
+  /** Register `wait_agent`. Defaults to true; false leaves the service API available. */
+  wait?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-subagent-control -->
@@ -6606,7 +6608,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-workspace-tools`
 
-- `inject`: `dafeiyu` · `dshStore` · `sessionQuery` · `workspaceRegistry` · `fs`
+- `inject`: `tools` · `dafeiyu` · `dshStore` · `sessionQuery` · `workspaceRegistry` · `fs`
 - `source`: [`packages/uitstalie/workspace-tools/src/api.ts:66`](../packages/uitstalie/workspace-tools/src/api.ts)
 
 ```ts config-catalog

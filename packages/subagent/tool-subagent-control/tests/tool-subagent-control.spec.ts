@@ -490,7 +490,7 @@ describe('dsh-tool-subagent-control', () => {
     expect(result.error?.info).toEqual({ name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE' })
   })
 
-  it.each([{}, { interrupt: true }, { interrupt: false }])('unregisters and reloads with config %j (HMR safety)', async (config) => {
+  it.each([{}, { interrupt: true }, { interrupt: false }, { wait: false }])('unregisters and reloads with config %j (HMR safety)', async (config) => {
     const ctx = new Context()
     contexts.push(ctx)
     await mountAgentLoopTestDependencies(ctx)
@@ -506,10 +506,12 @@ describe('dsh-tool-subagent-control', () => {
     })
     const communication = async () => renderContextSnapshot(await ctx.systemPrompt.assemble({ agent: child, scope: child }))
     expect(await communication()).toContain('You are a subagent delegated by agent')
-    const names = ['send_message', 'list_agents', 'wait_agent']
+    const names = ['send_message', 'list_agents']
+    if (config.wait !== false) names.push('wait_agent')
     if (config.interrupt !== false) names.push('interrupt_agent')
     for (const name of names) expect(ctx.tools.getAll().filter(schema => schema.name === name)).toHaveLength(1)
     expect(ctx.tools.get('list_agents')?.description).not.toContain('interrupt')
+    if (config.wait === false) expect(ctx.tools.get('wait_agent')).toBeUndefined()
     if (config.interrupt === false) {
       expect(ctx.tools.get('interrupt_agent')).toBeUndefined()
       expect(typeof ctx.subagents.interrupt).toBe('function')
@@ -527,8 +529,9 @@ describe('dsh-tool-subagent-control', () => {
   })
 
   it('defaults interruption on and rejects non-boolean configuration', () => {
-    expect(tool.Config({})).toEqual({ interrupt: true })
-    expect(tool.Config({ interrupt: false })).toEqual({ interrupt: false })
+    expect(tool.Config({})).toEqual({ interrupt: true, wait: true })
+    expect(tool.Config({ interrupt: false })).toEqual({ interrupt: false, wait: true })
+    expect(tool.Config({ wait: false })).toEqual({ interrupt: true, wait: false })
     expect(() => tool.Config({ interrupt: 'false' } as never)).toThrow()
   })
 

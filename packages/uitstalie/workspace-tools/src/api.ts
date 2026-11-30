@@ -48,7 +48,7 @@ import type { CompletionNoticeMode } from './completion.ts'
 export const name = 'workspace-tools'
 
 /** Services the toolset reads: the organizer, workspace state, sessions, files, and registry. */
-export const inject = ['dafeiyu', 'dshStore', 'sessionQuery', 'workspaceRegistry', 'fs']
+export const inject = ['tools', 'dafeiyu', 'dshStore', 'sessionQuery', 'workspaceRegistry', 'fs']
 
 /** Stable capability id this provider registers with the organizer. */
 export const WORKSPACE_TOOLSET_CAPABILITY_ID = 'workspace-tools'
@@ -127,19 +127,25 @@ export function apply(ctx: Context, config: Config = {}): void {
     label: WORKSPACE_TOOLSET_LABEL,
     description: WORKSPACE_TOOLSET_DESCRIPTION,
     config: {},
-    create: (_runtime: CapabilityRuntime): CapabilityContribution => ({
-      scope: 'all',
-      tools: () => workspaceTools(ctx),
-      promptSections: () => [{
-        name: WORKSPACE_DIRECTORY_SECTION_NAME,
-        order: WORKSPACE_DIRECTORY_SECTION_ORDER,
-        text: () => workspaceDirectoryText(ctx),
-      }, {
-        name: WORKSPACE_ROUTING_SECTION_NAME,
-        order: WORKSPACE_ROUTING_SECTION_ORDER,
-        text: () => workspaceRoutingText(),
-      }],
-    }),
+    create: (_runtime: CapabilityRuntime): CapabilityContribution => {
+      // Host-plane tools: presets must be able to restrict them, and a restricted
+      // Agent scope cannot hide a tool its own scope registered. The disposers
+      // keep the capability gate: disabling it removes the tools again.
+      const disposeTools = workspaceTools(ctx).map(tool => ctx.tools.register(tool))
+      return {
+        scope: 'all',
+        dispose: () => { for (const dispose of disposeTools) dispose() },
+        promptSections: () => [{
+          name: WORKSPACE_DIRECTORY_SECTION_NAME,
+          order: WORKSPACE_DIRECTORY_SECTION_ORDER,
+          text: () => workspaceDirectoryText(ctx),
+        }, {
+          name: WORKSPACE_ROUTING_SECTION_NAME,
+          order: WORKSPACE_ROUTING_SECTION_ORDER,
+          text: () => workspaceRoutingText(),
+        }],
+      }
+    },
   })
   ctx.effect(() => registration, 'workspace-tools.register()')
 }
