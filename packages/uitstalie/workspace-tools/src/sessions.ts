@@ -21,6 +21,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { DecisionJudgment } from './records.ts'
 import { recordDispatchDecision } from './ledger.ts'
+import { readCaseVersion, writeCaseState } from './state.ts'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -28,7 +29,7 @@ import type { Page } from './paging.ts'
 import { pageOf } from './paging.ts'
 import { WorkspaceRecordError, WorkspaceSessionError } from './errors.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
-import { listArtifacts, listMessages, listTasks } from './store.ts'
+import { listArtifacts, listMessages, listTasks, readTask, writeTask } from './store.ts'
 import type { SessionRosterEntry, TaskRecord } from './records.ts'
 import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileRoster } from './roster.ts'
 import { noteDispatch } from './dispatch.ts'
@@ -300,6 +301,8 @@ export interface WorkspaceSessionsValue {
   readonly deleted?: DeletedSession
   /** Decision row the dispatch appended to the workspace ledger. */
   readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
+  /** Whether the dispatch found the task's state card newer than the task record. */
+  readonly stale?: boolean
 }
 
 /** One Session row as the host Session controller reports it. */
@@ -589,7 +592,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
       + 'nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the '
-      + 'workspace ledger; `taskId` links that row to the task it dispatches. `start` forces a new Session with a first '
+      + 'workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds '
+      + 'the task\'s state version behind the card reports `stale`. `start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
       + 'cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches '
@@ -748,6 +752,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
               judgment: { type: 'string', required: true, enum: ['approved', 'rejected'] },
             },
           },
+          stale: { type: 'boolean' },
           started: {
             type: 'object',
             additionalProperties: false,
@@ -1429,6 +1434,8 @@ async function noteSessionDispatch(
 interface DispatchRecord {
   /** Appended decision, when the ledger accepted the row. */
   readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
+  /** Whether the task's state version lagged the current case card. */
+  readonly stale?: boolean
 }
 
 /**
@@ -1452,17 +1459,18 @@ async function lastSeqOf(ctx: Context, sessionId: string): Promise<number | unde
 }
 
 /**
- * Record one dispatch in the workspace decision ledger.
+ * Record one dispatch in the workspace decision ledger and, when the dispatch
+ * names a task, refresh that task's case card and state version.
  *
- * The dispatching Session writes the row, so the record never depends on the
+ * The dispatching Session writes both, so the record never depends on the
  * executor's cooperation. A failure is logged and the dispatch keeps its result:
- * the decision row records the dispatch instead of gating it.
+ * the decision row is a record of the dispatch, not a precondition for it.
  * @param ctx - context carrying the store and registry.
  * @param workspace - workspace the dispatch went into.
  * @param caller - Session that dispatched.
  * @param input - the request, target Session, and optional task.
  * @param signal - cancellation for the store reads and writes.
- * @returns the decision the ledger appended.
+ * @returns the decision the ledger appended and the stale marker.
  */
 async function noteDispatchDecision(
   ctx: Context,
@@ -1485,7 +1493,37 @@ async function noteDispatchDecision(
       ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
       ...input.seqTo === undefined ? {} : { seqTo: input.seqTo },
     }, { session: caller, ...signal === undefined ? {} : { signal } })
-    return { decision: { id: decision.id, judgment: decision.judgment } }
+    const record: DispatchRecord = { decision: { id: decision.id, judgment: decision.judgment } }
+    if (input.taskId === undefined) return record
+    const stored = await readTask(ctx, workspace.id, input.taskId, signal)
+    if (stored === undefined) return record
+    const current = await readCaseVersion(ctx, String(workspace.id), input.taskId, signal)
+    const stale = stored.task.stateVersion !== undefined
+      && current !== undefined
+      && stored.task.stateVersion.version !== current.version
+    const decisions = [...new Set([...(stored.task.decisions ?? []), decision.id])]
+    const version = await writeCaseState(ctx, workspace, {
+      taskId: input.taskId,
+      request: stored.task.goal,
+      judgment: decision.judgment,
+      target: input.targetSessionId,
+      status: stored.task.status,
+      next: stored.task.note ?? 'execute the dispatched task',
+      decisions,
+      updatedAt: decision.at,
+    }, { session: caller, ...signal === undefined ? {} : { signal } })
+    const next: TaskRecord = {
+      ...stored.task,
+      decisions,
+      stateVersion: version,
+      stateStale: stale,
+      updatedAt: decision.at,
+    }
+    await writeTask(ctx, workspace.id, next, {
+      ...stored.version === undefined ? {} : { expected: stored.version },
+      session: caller,
+    })
+    return stale ? { ...record, stale: true } : record
   } catch (error: unknown) {
     ctx.logger.warn(
       'workspace-tools: decision record for workspace %s failed: %s',

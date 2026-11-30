@@ -78,6 +78,18 @@ export interface TaskReceipt {
   readonly requestId?: string | undefined
   /** Post-execution alignment checked against the task's card version. */
   readonly alignment?: TaskAlignment | undefined
+  /** State-card version the executor reported it worked from. */
+  readonly stateVersion?: StateVersion | undefined
+  /** Whether the reported state version no longer matched the current state card. */
+  readonly stale?: boolean | undefined
+}
+
+/** Version stamp of one state-card write: a monotonic integer plus the content hash. */
+export interface StateVersion {
+  /** Monotonic version, starting at 1. */
+  readonly version: number
+  /** First 12 hex digits of the SHA-256 of the card body. */
+  readonly hash: string
 }
 
 /** One dispatcher judgment in the append-only workspace decision ledger. */
@@ -181,6 +193,10 @@ export interface TaskRecord {
   readonly artifactIds: string[]
   /** Decision ids the dispatcher linked to this task; absent on tasks written before the ledger existed. */
   readonly decisions?: string[] | undefined
+  /** Latest state-card version written for this task. */
+  readonly stateVersion?: StateVersion | undefined
+  /** Whether the latest state write detected a stale reference. */
+  readonly stateStale?: boolean | undefined
 }
 
 /** How one intent item was sourced. */

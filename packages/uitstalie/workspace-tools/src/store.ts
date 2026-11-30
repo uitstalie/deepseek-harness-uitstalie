@@ -23,6 +23,7 @@ import type {
   DispatchReplyState,
   MessageRecord,
   SessionRosterEntry,
+  StateVersion,
   TaskRecord,
 } from './records.ts'
 import { MESSAGE_DELIVERY_STATUSES } from './records.ts'
@@ -30,6 +31,12 @@ import { WorkspaceRecordError } from './errors.ts'
 
 /** Directory, under `$DSH_HOME`, that owns every workspace's toolset state. */
 export const WORKSPACE_STATE_ROOT = 'workspaces'
+
+/** Durable state-card version schema. */
+export const stateVersionSchema = z.strictObject({
+  version: z.number().int().positive(),
+  hash: z.string().min(1),
+}) satisfies z.ZodType<StateVersion>
 
 /** Durable decision-ledger row schema. */
 const decisionSchema = z.strictObject({
@@ -104,9 +111,13 @@ const taskSchema = z.strictObject({
         evidence: z.string().min(1),
       })),
     }).optional(),
+    stateVersion: stateVersionSchema.optional(),
+    stale: z.boolean().optional(),
   })),
   artifactIds: z.array(z.string()),
   decisions: z.array(z.string()).optional(),
+  stateVersion: stateVersionSchema.optional(),
+  stateStale: z.boolean().optional(),
 }) satisfies z.ZodType<TaskRecord>
 
 /** Durable citation schema. */
@@ -302,6 +313,26 @@ export function decisionLogPath(workspaceId: WorkspaceId | string): string {
   return `${decisionsDirectory(workspaceId)}/log.jsonl`
 }
 
+/** Relative directory of one workspace's two-level state card. */
+export function stateDirectory(workspaceId: WorkspaceId | string): string {
+  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/state`
+}
+
+/** Relative path of the workspace-level case index. */
+export function workspaceStatePath(workspaceId: WorkspaceId | string): string {
+  return `${stateDirectory(workspaceId)}/workspace.md`
+}
+
+/** Relative directory of the per-case state cards. */
+export function casesDirectory(workspaceId: WorkspaceId | string): string {
+  return `${stateDirectory(workspaceId)}/cases`
+}
+
+/** Relative path of one case state card. */
+export function caseStatePath(workspaceId: WorkspaceId | string, taskId: string): string {
+  return `${casesDirectory(workspaceId)}/${safeSegment(taskId)}.md`
+}
+
 /**
  * Read one decision ledger, in append order.
  *
@@ -393,6 +424,75 @@ export async function appendDecision(
  */
 function isStaleVersion(error: unknown): boolean {
   return error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION'
+}
+
+/**
+ * Read one state card body.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param path - store-relative path of the markdown card.
+ * @param signal - cancellation for the store read.
+ * @returns the text and store version, or undefined when the file is absent.
+ */
+export async function readStateText(
+  ctx: Context,
+  path: string,
+  signal?: AbortSignal,
+): Promise<{ readonly text: string; readonly version?: string } | undefined> {
+  const read = await ctx.dshStore.readFile(undefined, path, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  return read.text === undefined
+    ? undefined
+    : { text: read.text, ...read.version === undefined ? {} : { version: read.version } }
+}
+
+/**
+ * Write one state card under an optional version guard.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param path - store-relative path of the markdown card.
+ * @param text - complete card text.
+ * @param options - Session supplying the store mode, an expected store version, and cancellation.
+ * @returns the store version after the write.
+ */
+export async function writeStateText(
+  ctx: Context,
+  path: string,
+  text: string,
+  options: { readonly session?: Session; readonly expected?: string; readonly signal?: AbortSignal } = {},
+): Promise<{ readonly version?: string }> {
+  const written = await ctx.dshStore.writeFile(options.session, path, text, {
+    scope: 'global',
+    ...options.expected === undefined ? {} : { expected: options.expected },
+    ...options.signal === undefined ? {} : { signal: options.signal },
+  })
+  return written.version === undefined ? {} : { version: written.version }
+}
+
+/**
+ * List the case-card paths of one workspace.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspaceId - workspace whose case cards are listed.
+ * @param signal - cancellation for the store query.
+ * @returns the store-relative paths, in store order.
+ */
+export async function listCaseStatePaths(
+  ctx: Context,
+  workspaceId: WorkspaceId | string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const directory = casesDirectory(workspaceId)
+  const query = await ctx.dshStore.query(undefined, directory, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  if (query.kind === 'missing') return []
+  if (query.kind !== 'directory') {
+    throw new WorkspaceRecordError(`${directory} is not a directory`, 'WORKSPACE_RECORD_CORRUPT')
+  }
+  const prefix = `${directory}/`
+  return query.entries
+    .flatMap(entry => entry.kind === 'file' && entry.path.startsWith(prefix) && entry.path.endsWith('.md') ? [entry.path] : [])
 }
 
 /**

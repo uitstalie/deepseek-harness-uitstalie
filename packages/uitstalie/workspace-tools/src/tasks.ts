@@ -17,7 +17,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session } from '@deepseek-ai/dsh-session'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -50,6 +50,7 @@ import type {
 import { TASK_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
+import { readCaseVersion, writeCaseState } from './state.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
 
 /** One reported outcome as the tool returns it. */
@@ -66,6 +67,10 @@ export interface TaskReceiptView {
   readonly requestId?: string
   /** Post-execution alignment recorded with the receipt. */
   readonly alignment?: TaskAlignment
+  /** State-card version the executor reported it worked from. */
+  readonly stateVersion?: { readonly version: number; readonly hash: string }
+  /** Whether that version no longer matched the current case card. */
+  readonly stale?: boolean
 }
 
 /** One dispatch task as the `get` action returns it. */
@@ -114,6 +119,12 @@ export interface TaskView {
   readonly receipts: TaskReceiptView[]
   /** Artifact ids published for this task. */
   readonly artifactIds: string[]
+  /** Decision ids the dispatcher linked to this task. */
+  readonly decisions?: string[]
+  /** Latest state-card version written for this task. */
+  readonly stateVersion?: { readonly version: number; readonly hash: string }
+  /** Whether the latest state write detected a stale reference. */
+  readonly stateStale?: boolean
 }
 
 /** One task summary as the list action returns it. */
@@ -183,8 +194,10 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       + 'proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. '
       + '`update` moves the task state and `receipt` appends the executor\'s alignment against the referenced card '
       + 'version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
-      + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. Reads are open to every '
-      + 'agent. Mutations are open to an agent in the task\'s workspace; a cross-workspace mutation requires the '
+      + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. A receipt may report the '
+      + 'state-card `stateVersion` it worked from: the receipt records it and marks itself `stale` when the card has '
+      + 'moved on, and the marker never blocks the transition. Reads are open to every agent. Mutations are open to an '
+      + 'agent in the task\'s workspace; a cross-workspace mutation requires the '
       + 'super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound '
       + 'cross-workspace return from the target session to that dispatcher is the only cross-workspace message a '
       + 'task authorizes.',
@@ -326,6 +339,16 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
         type: 'string',
         description: 'Optional one-line note.',
       },
+      stateVersion: {
+        type: 'object',
+        additionalProperties: false,
+        description: '`receipt`: the state-card version the executor worked from. The receipt records it and marks '
+          + 'itself `stale` when the card has moved on; the marker never blocks the receipt.',
+        properties: {
+          version: { type: 'integer', required: true },
+          hash: { type: 'string', required: true },
+        },
+      },
       requestId: {
         type: 'string',
         description: 'Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result.',
@@ -388,6 +411,9 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
               note: { type: 'string' },
               receipts: { type: 'array', required: true, items: receiptSchema },
               artifactIds: { type: 'array', required: true, items: { type: 'string' } },
+              decisions: { type: 'array', items: { type: 'string' } },
+              stateVersion: stateVersionSchema,
+              stateStale: { type: 'boolean' },
             },
           },
           taskId: { type: 'string' },
@@ -531,6 +557,16 @@ const alignmentSchema = {
 } as const satisfies ObjectValueSchemaSpec
 
 /** Output schema of one receipt. */
+/** Output schema of one state-card version. */
+const stateVersionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    version: { type: 'integer', required: true },
+    hash: { type: 'string', required: true },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
 const receiptSchema = {
   type: 'object',
   additionalProperties: false,
@@ -541,6 +577,8 @@ const receiptSchema = {
     note: { type: 'string' },
     requestId: { type: 'string' },
     alignment: alignmentSchema,
+    stateVersion: stateVersionSchema,
+    stale: { type: 'boolean' },
   },
 } as const satisfies ObjectValueSchemaSpec
 
@@ -641,6 +679,7 @@ interface ReceiptInput {
   readonly status?: TaskStatus
   readonly note?: string
   readonly alignment?: AlignmentInput
+  readonly stateVersion?: { readonly version: number; readonly hash: string }
   readonly requestId?: string
 }
 
@@ -1084,6 +1123,12 @@ async function appendReceipt(
     assertTransition(stored.task.status, status)
   }
   const now = new Date().toISOString()
+  if (args.stateVersion !== undefined && (!Number.isInteger(args.stateVersion.version) || args.stateVersion.version < 1)) {
+    throw new ToolArgsError(['stateVersion.version must be a positive integer'])
+  }
+  const currentState = await readCaseVersion(ctx, String(workspace.id), taskId, signal)
+  const stale = args.stateVersion !== undefined
+    && (currentState === undefined || currentState.version !== args.stateVersion.version)
   const receipt = {
     receiptId: receiptIdFor(taskId, requestId),
     at: now,
@@ -1091,12 +1136,26 @@ async function appendReceipt(
     ...args.note === undefined ? {} : { note: args.note },
     requestId,
     ...alignment === undefined ? {} : { alignment },
+    ...args.stateVersion === undefined ? {} : { stateVersion: args.stateVersion },
+    ...args.stateVersion === undefined || !stale ? {} : { stale: true },
   }
+  const stateVersion = await writeCaseState(ctx, workspace, {
+    taskId,
+    request: stored.task.goal,
+    judgment: 'approved',
+    target: stored.task.targetSessionId ?? 'new',
+    status: effective,
+    next: args.note ?? '-',
+    decisions: stored.task.decisions ?? [],
+    updatedAt: now,
+  }, { ...agent?.session === undefined ? {} : { session: agent.session }, ...signal === undefined ? {} : { signal } })
   const next: TaskRecord = {
     ...stored.task,
     status: effective,
     updatedAt: now,
     receipts: [...stored.task.receipts, receipt],
+    stateVersion,
+    stateStale: stale,
   }
   await writeTask(ctx, workspace.id, next, {
     ...stored.version === undefined ? {} : { expected: stored.version },
@@ -1434,6 +1493,9 @@ function taskView(task: TaskRecord): TaskView {
     ...task.note === undefined ? {} : { note: task.note },
     receipts: task.receipts.map(receiptView),
     artifactIds: [...task.artifactIds],
+    ...task.decisions === undefined ? {} : { decisions: [...task.decisions] },
+    ...task.stateVersion === undefined ? {} : { stateVersion: { version: task.stateVersion.version, hash: task.stateVersion.hash } },
+    ...task.stateStale === undefined ? {} : { stateStale: task.stateStale },
   }
 }
 
@@ -1449,6 +1511,8 @@ function receiptView(receipt: {
   readonly note?: string | undefined
   readonly requestId?: string | undefined
   readonly alignment?: TaskAlignment | undefined
+  readonly stateVersion?: { readonly version: number; readonly hash: string } | undefined
+  readonly stale?: boolean | undefined
 }): TaskReceiptView {
   return {
     receiptId: receipt.receiptId,
@@ -1457,6 +1521,8 @@ function receiptView(receipt: {
     ...receipt.note === undefined ? {} : { note: receipt.note },
     ...receipt.requestId === undefined ? {} : { requestId: receipt.requestId },
     ...receipt.alignment === undefined ? {} : { alignment: receipt.alignment },
+    ...receipt.stateVersion === undefined ? {} : { stateVersion: receipt.stateVersion },
+    ...receipt.stale === undefined ? {} : { stale: receipt.stale },
   }
 }
 
@@ -1585,7 +1651,8 @@ function renderTaskReceipt(receipt: TaskReceiptView): string {
   const alignment = receipt.alignment === undefined
     ? ''
     : ` [alignment ${String(receipt.alignment.acceptance.length + receipt.alignment.boundaries.length + receipt.alignment.outputForm.length)} points]`
-  return `${receipt.at} ${receipt.status}${note}${alignment}`
+  const stale = receipt.stale === true ? ' [stale state card]' : ''
+  return `${receipt.at} ${receipt.status}${note}${alignment}${stale}`
 }
 
 /**
