@@ -22,6 +22,10 @@
       "types": "./lib/types/tool-face.d.ts",
       "default": "./lib/tool-face.js"
     },
+    "./tool-defer": {
+      "types": "./lib/types/tool-defer.d.ts",
+      "default": "./lib/tool-defer.js"
+    },
     "./src/*": "./src/*",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
@@ -30,6 +34,7 @@
     "locale/*.json",
     "lib/index.js",
     "lib/tool-face.js",
+    "lib/tool-defer.js",
     "skills",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { ToolCallId } from '@deepseek-ai/dsh-llm'
+import type { ToolCallId, ToolSchema } from '@deepseek-ai/dsh-llm'
 import { bindScopeParent, createScope, type Scope } from '@deepseek-ai/dsh-scope'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import SystemPrompt, { TOOL_ORDER_REST } from '@deepseek-ai/dsh-system-prompt'
@@ -700,6 +700,75 @@ describe('include()', () => {
     expect(() => first.include(asRegistry(third))).toThrow('tool "x" has several definitions')
     expect(() => third.include(asRegistry(second))).toThrow('tool "x" has several definitions')
     expect(first.get('x')?.name).toBe('x')
+  })
+})
+
+describe('defer()', () => {
+  it('marks only the deferring scope and leaves dispatch unchanged', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    ctx.tools.register(tool('schedule_create'))
+    const { scope, agent } = await agentScope(ctx, 'cordis')
+    scope.ctx.tools.defer(['schedule_create'])
+    const schemaOf = (schemas: readonly ToolSchema[], name: string) => schemas.find(schema => schema.name === name)
+    expect(schemaOf(ctx.tools.schemas(agent), 'schedule_create')?.deferLoading).toBe(true)
+    expect(schemaOf(ctx.tools.schemas(agent), 'read')?.deferLoading).toBeUndefined()
+    // The unscoped and sibling views stay immediate.
+    expect(ctx.tools.schemas().some(schema => schema.deferLoading === true)).toBe(false)
+    const sibling = await agentScope(ctx, 'sibling')
+    expect(ctx.tools.schemas(sibling.agent).some(schema => schema.deferLoading === true)).toBe(false)
+    expect(text(await call(ctx, 'schedule_create', agent))).toBe('ran:schedule_create')
+  })
+
+  it('reaches the assembled model request', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    ctx.tools.register(tool('plugin_manager'))
+    const { scope, agent } = await agentScope(ctx, 'cordis')
+    scope.ctx.tools.defer(['plugin_manager'])
+    const assembly = await ctx.systemPrompt.assemble({ scope: agent })
+    expect(assembly.tools.find(schema => schema.name === 'plugin_manager')?.deferLoading).toBe(true)
+    expect(assembly.tools.find(schema => schema.name === 'read')?.deferLoading).toBeUndefined()
+  })
+
+  it('adds deferrals across the scope chain and lifts one when disposed', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('a'))
+    ctx.tools.register(tool('b'))
+    const parent = await presetScope(ctx)
+    const { scope, agent } = await agentScope(ctx, 'child', parent.key)
+    const liftParent = parent.scope.ctx.tools.defer(['a'])
+    scope.ctx.tools.defer(['b'])
+    const deferred = ctx.tools.schemas(agent).filter(schema => schema.deferLoading === true).map(schema => schema.name)
+    expect(deferred.sort()).toEqual(['a', 'b'])
+    liftParent()
+    const remaining = ctx.tools.schemas(agent).filter(schema => schema.deferLoading === true).map(schema => schema.name)
+    expect(remaining).toEqual(['b'])
+  })
+
+  it('accepts a name nothing offers and keeps the visible definitions immediate', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const { scope, agent } = await agentScope(ctx, 'cordis')
+    scope.ctx.tools.defer(['count_tokens'])
+    expect(ctx.tools.schemas(agent)).toEqual([
+      { name: 'read', description: 'tool read', parameters: { type: 'object', properties: {} } },
+    ])
+  })
+
+  it.each([
+    { names: [], message: 'tools.defer([]) is a no-op' },
+    { names: ['read', 'read'], message: 'contains duplicate tool names' },
+    { names: [RUN_CODE_NAME], message: 'cannot name reserved PTC program entry' },
+  ])('rejects an invalid deferral %j', async ({ names: deferNames, message }) => {
+    const ctx = await mount()
+    const { scope } = await agentScope(ctx, 'cordis')
+    expect(() => scope.ctx.tools.defer(deferNames)).toThrow(message)
+  })
+
+  it('rejects a context-global deferral', async () => {
+    const ctx = await mount()
+    expect(() => ctx.tools.defer(['read'])).toThrow('requires a scoped context')
   })
 })
 

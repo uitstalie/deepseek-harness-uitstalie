@@ -49,8 +49,8 @@ Load the subagent service, an in-process or remote backend, and this tool; then 
 | `modelSelection` | `false` | Expose optional child route fields; requires provider `agentOptions` support |
 | `modelDiscovery` | `false` | Register `list_subagent_models`; enable on one instance per tool scope |
 | `agentOptions` | — | Configured child `provider`, `model`, adapter-owned `reasoningEffort`, and positive `maxTokens` defaults; requires provider `agentOptions` support and overlays any provider-owned route defaults |
-| `agentPreset` | — | Default independent child preset id; requires in-process spawn |
-| `allowedAgentPresets` | — | Non-empty preset-id allowlist exposed as the model's optional `agent_preset` enum; must include `agentPreset` when both are set |
+| `agentPreset` | — | Default independent child preset id; omission selects `subagent-slim` for a fresh-spawn tool once preset selection is configured, and inherits otherwise; requires in-process spawn |
+| `allowedAgentPresets` | — | Preset-id allowlist exposed as the model's optional `agent_preset` enum; an empty list enables the default without offering the model a choice; a non-empty list must include `agentPreset` when both are set |
 | `maxDepth` | Host setting (`1`) | Absolute delegation-depth cap (`0` forbids delegation); `'provider-managed'` sends no cap to an out-of-process provider |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-tool-subagent) is the exhaustive source for every accepted field and its JSDoc.
@@ -66,9 +66,9 @@ For every backend, the runtime automatically delivers the completion notice if t
 <a id="selecting-a-child-preset"></a>
 ### Selecting a child preset
 
-Set `agentPreset` to give every child an independent preset by default. Set `allowedAgentPresets` to let the model choose an id through `agent_preset`; without this allowlist, the model cannot override the configured choice. Only in-process spawn supports these options; fork and external backends reject them.
+Set `agentPreset` to give every child an independent preset by default. Set `allowedAgentPresets` to let the model choose an id through `agent_preset`; without this allowlist, the model cannot override the configured choice. An empty allowlist keeps `agent_preset` out of the schema while enabling the deployment default. Only in-process spawn supports these options; fork and external backends reject them.
 
-Duplicate or empty preset ids fail at load. The selected preset is resolved when a call starts the child; an unknown or unloadable preset returns an errored tool result without starting a child. Creating a parent Agent or switching its preset does not resolve child references. Without either selection field, the tool does not require the preset service. An omitted model choice uses the configured `agentPreset`, or joins the parent's current preset revision when no default is configured. Any explicit id mounts the currently available revision, even when it matches the parent's id.
+Duplicate or empty preset ids fail at load. The selected preset is resolved when a call starts the child; an unknown or unloadable preset returns an errored tool result without starting a child. Creating a parent Agent or switching its preset does not resolve child references. Without either selection field, the tool does not require the preset service and children join the parent's current preset revision. With preset selection configured and no `agentPreset`, a fresh-spawn child starts on `subagent-slim`; an explicit `agentPreset` overrides that default. An omitted model choice uses the resulting default, and an explicit id mounts the currently available revision, even when it matches the parent's id. A model-supplied `agent_preset` outside a non-empty allowlist returns `PRESET_NOT_ALLOWED`; an empty allowlist rejects every explicit id with `PRESET_SELECTION_DISABLED`.
 
 Compose persona and tools in the [preset plugin list](../../preset/agent-preset-registry/README.md). Tool configuration containing `persona` or `toolFilter` fails at load with a migration error. Local children use the shared [preset restoration rules](../subagent/README.md#restoring-child-composition).
 
@@ -141,11 +141,11 @@ Read these pages when the package-level contract is not enough; they move from t
 
 #### What the model sees
 
-The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default or inherited selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets’ declaration order.
+The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. A non-empty `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets' declaration order.
 
 #### Token effect
 
-Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while preset selection adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
+Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while a non-empty preset allowlist adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
 
 #### KV Cache effect
 

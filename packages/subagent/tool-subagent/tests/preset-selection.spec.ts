@@ -50,7 +50,7 @@ async function setup(config: Omit<tool.Config, 'provider'>, providerConfig: Part
   await ctx.plugin(AgentLoop, { agents: [] })
   await ctx.plugin(AgentPresets, { default: 'writer' })
   const presets = new Map<string, () => Promise<void>>()
-  for (const id of ['writer', 'reviewer']) {
+  for (const id of ['writer', 'reviewer', 'subagent-slim']) {
     presets.set(id, await ctx.agentPresets.register({ id, description: `${id} persona`, plugins: [] }))
   }
   await mountWorkingDirectoryFixture(ctx)
@@ -104,10 +104,16 @@ describe('spawn preset selection', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
-  it.each([{}, { allowedAgentPresets: ['writer', 'reviewer'] }])('preserves inheritance when no default or argument is supplied: %j', async (config) => {
-    const { ctx, onStart } = await setup(config)
+  it('preserves inheritance when neither a default nor an allowlist is configured', async () => {
+    const { ctx, onStart } = await setup({})
     await callSubagent(ctx, args)
     expect(onStart.mock.calls[0]?.[0]).not.toHaveProperty('agentPreset')
+  })
+
+  it('starts a fresh spawn on the default preset when an allowlist omits the default', async () => {
+    const { ctx, onStart } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] })
+    await callSubagent(ctx, args)
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'subagent-slim' }))
   })
 
   it('uses the default when a selectable argument is omitted and rejects unlisted ids', async () => {
@@ -119,13 +125,24 @@ describe('spawn preset selection', () => {
   })
 
   it.each([
-    { allowedAgentPresets: [] },
     { allowedAgentPresets: ['writer', 'writer'] },
     { allowedAgentPresets: [''] },
     { agentPreset: 'writer', allowedAgentPresets: ['reviewer'] },
     { agentPreset: '' },
   ])('rejects invalid deployment choices before registration: %j', async (config) => {
     await expect(setup(config)).rejects.toThrow()
+  })
+
+  it('keeps agent_preset out of the schema and applies the default with an empty allowlist', async () => {
+    const { ctx, onStart } = await setup({ allowedAgentPresets: [] })
+    const schema = ctx.tools.getAll().find(entry => entry.name === 'subagent')
+    expect(JSON.stringify(projectToolSchema(schema!, true))).not.toContain('agent_preset')
+    expect((await callSubagent(ctx, args)).isError).not.toBe(true)
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'subagent-slim' }))
+    const forced = await callSubagent(ctx, { ...args, agent_preset: 'actor' })
+    expect(forced.isError).toBe(true)
+    expect(forced.error?.info).toEqual({ name: 'SubagentError', code: 'PRESET_SELECTION_DISABLED' })
+    expect(onStart).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -138,7 +155,7 @@ describe('spawn preset selection', () => {
   it('rejects forced selection at the model JSON resolver', () => {
     const selection = new SubagentPresetSelection({ allowedAgentPresets: ['writer'] })
     for (const agent_preset of ['unlisted', 1]) {
-      expect(() => selection.resolve({ agent_preset })).toThrow(expect.objectContaining({
+      expect(() => selection.resolve({ agent_preset }, true)).toThrow(expect.objectContaining({
         name: 'SubagentError',
         code: 'PRESET_NOT_ALLOWED',
         message: 'agent_preset must be one of: writer',

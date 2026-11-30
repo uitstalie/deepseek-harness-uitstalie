@@ -2,11 +2,25 @@
 import { SubagentError } from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
 
+/**
+ * Separate child preset a spawn starts when the deployment selects none. A
+ * provider that inherits the parent conversation keeps inheriting instead, and
+ * a deployment that configures no preset selection keeps inheriting too.
+ */
+export const DEFAULT_AGENT_PRESET = 'subagent-slim'
+
 /** Optional default and model-selectable preset ids for a spawn tool. */
 export interface PresetSelectionConfig {
-  /** Default independent preset; omission inherits the parent when the model makes no selection. */
+  /**
+   * Default independent preset for a fresh child. Omission selects
+   * {@link DEFAULT_AGENT_PRESET} once the deployment configures an allowlist.
+   */
   agentPreset?: string
-  /** Non-empty allowlist exposing agent_preset to the model; omission disables model selection. */
+  /**
+   * Preset ids the model may choose through `agent_preset`. Omission disables
+   * the parameter; an empty list enables the deployment default while offering
+   * the model no expert choice.
+   */
   allowedAgentPresets?: string[] | undefined
 }
 
@@ -23,8 +37,8 @@ export class SubagentPresetSelection {
     if (new Set(allowedAgentPresets).size !== allowedAgentPresets.length) {
       throw new Error('tool-subagent: allowedAgentPresets contains duplicate preset ids')
     }
-    if (agentPreset !== undefined && !allowedAgentPresets.includes(agentPreset)) {
-      throw new Error('tool-subagent: agentPreset must be included in allowedAgentPresets')
+    if (agentPreset !== undefined && allowedAgentPresets.length > 0 && !allowedAgentPresets.includes(agentPreset)) {
+      throw new Error('tool-subagent: agentPreset must be included in a non-empty allowedAgentPresets')
     }
   }
 
@@ -33,16 +47,16 @@ export class SubagentPresetSelection {
     return this.config.agentPreset !== undefined || this.config.allowedAgentPresets !== undefined
   }
 
-  /** Preset ids advertised in the model parameter. */
+  /** Preset ids advertised in the model parameter; empty keeps the parameter out of the schema. */
   get choices(): readonly string[] | undefined {
-    return this.config.allowedAgentPresets
+    return this.config.allowedAgentPresets === undefined || this.config.allowedAgentPresets.length === 0
+      ? undefined
+      : this.config.allowedAgentPresets
   }
 
   /** Model-visible selection and default guidance. */
   get description(): string {
-    const fallback = this.config.agentPreset === undefined
-      ? 'Omit to inherit the parent agent\'s current preset.'
-      : `Omit to use ${this.config.agentPreset}.`
+    const fallback = `Omit to use ${this.config.agentPreset ?? DEFAULT_AGENT_PRESET}.`
     return `Agent preset for this child. ${fallback}`
   }
 
@@ -59,13 +73,19 @@ export class SubagentPresetSelection {
   /**
    * Validate model input and apply the deployment default.
    * @param request - Model-supplied tool arguments.
+   * @param independent - Whether the provider starts a fresh conversation and
+   *   supports an independent preset; a provider that inherits the parent
+   *   conversation keeps inheriting when no preset is configured.
    * @returns Selected preset id, or omission to inherit the parent.
    * @throws {SubagentError} `PRESET_SELECTION_DISABLED` when this tool exposes no
    *   preset choice, or `PRESET_NOT_ALLOWED` when the id is outside the allowlist.
    */
-  resolve(request: PresetSelectionRequest): string | undefined {
+  resolve(request: PresetSelectionRequest, independent: boolean): string | undefined {
     const id = request.agent_preset
-    if (id === undefined) return this.config.agentPreset
+    if (id === undefined) {
+      if (this.config.agentPreset !== undefined) return this.config.agentPreset
+      return independent && this.config.allowedAgentPresets !== undefined ? DEFAULT_AGENT_PRESET : undefined
+    }
     if (this.choices === undefined) {
       throw new SubagentError('agent_preset selection is disabled for this tool instance', 'PRESET_SELECTION_DISABLED')
     }

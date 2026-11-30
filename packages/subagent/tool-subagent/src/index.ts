@@ -101,7 +101,7 @@ export const Config: z<Config> = z.object({
     maxTokens: number
   }),
   agentPreset: z.string().min(1),
-  allowedAgentPresets: (z.array(z.string().min(1)).min(1) as z<string[] | undefined>).default(undefined),
+  allowedAgentPresets: (z.array(z.string().min(1)) as z<string[] | undefined>).default(undefined),
   maxDepth: z.union([z.natural().max(Number.MAX_SAFE_INTEGER), z.const('provider-managed' as const)]),
 })
 
@@ -291,7 +291,10 @@ export function apply(ctx: Context, config: Config): void {
           throw new ToolContextUnavailableError('subagent tool requires a calling agent (exec.agent was undefined)')
         }
 
-        const agentPreset = presets.resolve(args as PresetSelectionRequest)
+        const agentPreset = presets.resolve(
+          args as PresetSelectionRequest,
+          subagentProvider.capabilities.agentPreset && !subagentProvider.inheritsParentContext,
+        )
         const modelRequest = delegationModelRequest(args as DelegationModelRequest)
         const settingsRoute = hasDelegationModelRequest(modelRequest) ? undefined : settingsDefaultRoute(subagentProvider)
         const routes = modelSelectionEnabled && hasDelegationModelRequest(modelRequest)

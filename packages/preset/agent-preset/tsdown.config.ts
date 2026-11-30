@@ -11,8 +11,9 @@ const entry = (path: string) => ({
   clean: false,
 })
 
-/** Build the declaration plugin and its tool-face preset helper. */
+/** Build the declaration plugin and its tool-face and tool-defer preset helpers. */
 export default defineConfig([
   entry('lib/types/index.js'),
   entry('lib/types/tool-face.js'),
+  entry('lib/types/tool-defer.js'),
 ])

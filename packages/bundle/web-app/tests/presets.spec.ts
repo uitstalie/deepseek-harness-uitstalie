@@ -1,12 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { load } from 'js-yaml'
+import { DEFAULT_SCHEMA, load, Type } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 
 interface PresetRow {
   readonly id?: string
   readonly name: string
-  readonly config?: Record<string, unknown>
+  readonly config?: Record<string, unknown> | readonly PresetRow[]
 }
 
 interface PresetDeclaration {
@@ -21,21 +21,79 @@ interface PresetDeclaration {
   }
 }
 
+/** Root YAML schema plus the Loader's `!!js` scalar the shipped patches use. */
+const patchSchema = DEFAULT_SCHEMA.extend([
+  new Type('tag:yaml.org,2002:js', {
+    kind: 'scalar',
+    construct: (data: string): string => data,
+  }),
+])
+
 /** Read the one `@deepseek-ai/dsh-agent-preset` declaration a preset patch inserts. */
 function readPreset(file: string): PresetDeclaration {
-  const rows = load(fs.readFileSync(path.join(import.meta.dirname, '..', 'presets', file), 'utf8')) as
+  const rows = load(fs.readFileSync(path.join(import.meta.dirname, '..', 'presets', file), 'utf8'), { schema: patchSchema }) as
     { insert: PresetDeclaration[] }[]
   const declaration = rows.flatMap(row => row.insert).find(row => row.name === '@deepseek-ai/dsh-agent-preset')
   if (declaration === undefined) throw new Error(`${file} declares no agent preset`)
   return declaration
 }
 
+/** Whether a row config is a `cordis:group` child-row list rather than options. */
+function isRowList(config: PresetRow['config']): config is readonly PresetRow[] {
+  return Array.isArray(config)
+}
+
+/** The object config of one plugin row; group rows carry child rows instead. */
+function rowConfig(row: PresetRow | undefined): Record<string, unknown> | undefined {
+  const config = row?.config
+  return config === undefined || isRowList(config) ? undefined : config
+}
+
 /** The allow list the added tool-face row declares. */
 function allowList(preset: PresetDeclaration): string[] {
   const face = (preset.config.add ?? []).find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
   if (face === undefined) throw new Error(`${preset.config.id} adds no tool-face row`)
-  return (face.config?.allow as string[] | undefined) ?? []
+  return (rowConfig(face)?.allow as string[] | undefined) ?? []
 }
+
+/** Every plugin row of a preset, descending into `cordis:group` config rows. */
+function pluginRows(rows: readonly PresetRow[]): PresetRow[] {
+  return rows.flatMap(row => [row, ...isRowList(row.config) ? pluginRows(row.config) : []])
+}
+
+describe('cordis agent preset', () => {
+  const preset = readPreset('cordis.patch.yml')
+  const rows = pluginRows(preset.config.plugins ?? [])
+  const spawn = rows.find(row => row.id === 'tool-subagent' && rowConfig(row)?.provider === 'spawn')
+  const defer = rows.find(row => row.id === 'tool-defer')
+  const deferred = (rowConfig(defer)?.defer as string[] | undefined) ?? []
+
+  it('keeps the model-facing expert preset allowlist empty on the spawn tool', () => {
+    expect(spawn).toBeDefined()
+    expect(rowConfig(spawn)?.allowedAgentPresets).toEqual([])
+  })
+
+  it('defers the low-frequency governance and measurement rows last', () => {
+    expect(defer?.name).toBe('@deepseek-ai/dsh-agent-preset/tool-defer')
+    expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
+    expect([...deferred].sort()).toEqual([
+      'ask_user_question_plus', 'cordis_inspect', 'count_tokens', 'create_goal', 'get_goal',
+      'load_workspace_dependencies', 'memory_forget', 'memory_search', 'memory_write',
+      'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
+      'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view', 'tool-dsh-store',
+      'update_goal', 'workspace_intents',
+    ])
+    expect(new Set(deferred).size).toBe(deferred.length)
+  })
+
+  it('keeps the high-frequency file, shell, web, skill, todo, present, and dispatch tools immediate', () => {
+    for (const name of ['read', 'write', 'edit', 'bash', 'pwsh', 'glob', 'grep', 'todo_write', 'present',
+      'skill', 'web_search', 'web_fetch', 'subagent', 'subagent_fork', 'send_message', 'workspace_tasks',
+      'workspace_sessions', 'workspace_message', 'workspace_artifacts', 'ask_user_question']) {
+      expect(deferred).not.toContain(name)
+    }
+  })
+})
 
 describe('reviewer agent preset', () => {
   const preset = readPreset('reviewer.patch.yml')
@@ -102,6 +160,10 @@ describe('commander agent preset', () => {
       'send_message', 'subagent', 'subagent_fork', 'todo_write', 'workspace_message', 'workspace_sessions',
       'workspace_tasks', 'write',
     ])
+  })
+
+  it('inherits the empty expert allowlist and the deferral row from cordis', () => {
+    for (const kept of ['delegation', 'tool-subagent', 'tool-defer']) expect(removed).not.toContain(kept)
   })
 
   it('does not allow execution, scheduling, governance, memory, personality, workflow, or skills', () => {

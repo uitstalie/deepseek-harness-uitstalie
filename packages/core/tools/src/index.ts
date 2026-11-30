@@ -56,6 +56,7 @@ class ToolLayer implements ScopeLayer {
   readonly tools: NamedEntries<ToolDefinition>
   readonly includes = new AnonymousEntries<ToolSource>()
   readonly restrictions = new AnonymousEntries<CompiledToolRestriction>()
+  readonly deferrals = new AnonymousEntries<ReadonlySet<string>>()
 
   constructor(scope: ScopeKey | undefined) {
     this.tools = new NamedEntries(name => new Error(scope === undefined
@@ -65,7 +66,7 @@ class ToolLayer implements ScopeLayer {
 
   /** Whether every contribution table in this layer is empty. */
   isEmpty(): boolean {
-    return this.tools.isEmpty() && this.includes.isEmpty() && this.restrictions.isEmpty()
+    return this.tools.isEmpty() && this.includes.isEmpty() && this.restrictions.isEmpty() && this.deferrals.isEmpty()
   }
 
   /** Whether every compiled restriction in this layer admits an inherited tool name. */
@@ -144,8 +145,9 @@ export class ToolsService extends Service implements ToolRegistry {
       const declared = toolStep !== undefined && toolStep.agent === scope
         ? toolStep.declarations
         : this.getAll(scope)
+      const deferred = this.deferredNames(scope)
       return {
-        schemas: declared.map(definition => projectToolSchema(definition, false)),
+        schemas: declared.map(definition => projectToolSchema(definition, false, deferred.has(definition.name))),
         knownNames: [...new Set([...declared.map(definition => definition.name), ...this.names(scope).known])],
       }
     })
@@ -294,6 +296,49 @@ export class ToolsService extends Service implements ToolRegistry {
   }
 
   /**
+   * Mark tools for deferred definition loading in the calling scope. The marker
+   * reaches the model-facing schema projection of `ctx.systemPrompt` and
+   * `ctx.tools.schemas()`; it does not change visibility, dispatch, permission,
+   * or the registered definition. Deferral is additive along the scope chain,
+   * so a nearer scope cannot make an ancestor's deferred tool immediate.
+   * @param names - tool names to defer; a name nothing offers is accepted so a
+   *   preset can defer a tool another deployment's host face supplies.
+   * @returns the exact disposer that lifts this deferral.
+   * @throws Error when the context is unscoped, the list is empty, a name is
+   *   repeated, or a name is `run_code`.
+   */
+  defer(names: readonly string[]): () => void {
+    const scope = scopeOf(this.ctx)
+    if (scope === undefined) {
+      throw new Error('tools.defer() requires a scoped context (agent.ctx): a context-global deferral would apply to every agent — defer the tool for the intended agent instead')
+    }
+    if (names.length === 0) {
+      throw new Error('tools.defer([]) is a no-op: name at least one tool to defer (an empty list is almost always a materialized-empty-config bug)')
+    }
+    const unique = new Set(names)
+    if (unique.size !== names.length) {
+      throw new Error('tools.defer() contains duplicate tool names')
+    }
+    if (unique.has(RUN_CODE_NAME)) {
+      throw new Error(`tools.defer() cannot name reserved PTC program entry "${RUN_CODE_NAME}"; defer the tools that programs call instead`)
+    }
+    return this.layers.effect(this.ctx, layer => layer.deferrals.append(unique), { label: 'tools.defer()' })
+  }
+
+  /**
+   * Collect the deferred names of the scope chain.
+   * @param scope - the viewing scope, or undefined for the unscoped view.
+   * @returns deferred tool names across the global layer and the scope chain.
+   */
+  private deferredNames(scope: ScopeKey | undefined): ReadonlySet<string> {
+    const names = new Set<string>()
+    for (const layer of [this.layers.global, ...this.layers.chainLayers(scope)]) {
+      for (const deferred of layer.deferrals.values()) for (const name of deferred) names.add(name)
+    }
+    return names
+  }
+
+  /**
    * Resolve the deciding candidates a scope sees. Restrictions across the scope
    * chain intersect over inherited tools; the viewing scope's own contributions
    * remain exempt. The nearest place offering a name decides it.
@@ -388,7 +433,8 @@ export class ToolsService extends Service implements ToolRegistry {
 
   /** Compatibility projection of the visible tool schemas for one scope. */
   schemas(scope?: ScopeKey): readonly import('@deepseek-ai/dsh-llm').ToolSchema[] {
-    return this.getAll(scope).map(definition => projectToolSchema(definition, false))
+    const deferred = this.deferredNames(scope)
+    return this.getAll(scope).map(definition => projectToolSchema(definition, false, deferred.has(definition.name)))
   }
 
   /** Compatibility step view for branch-local callers that pinned definitions mid-turn. */

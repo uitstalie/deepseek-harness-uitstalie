@@ -2221,7 +2221,7 @@ export interface Config {
 
 - `inject`: `sandboxPolicy`
 - `refs`: [`LocalConfig`](#deepseek-aidsh-fs-local)
-- `source`: [`packages/fs/fs-sandbox/src/index.ts:45`](../packages/fs/fs-sandbox/src/index.ts)
+- `source`: [`packages/fs/fs-sandbox/src/index.ts:46`](../packages/fs/fs-sandbox/src/index.ts)
 
 ```ts config-catalog
 /**
@@ -6088,9 +6088,16 @@ export interface Config extends PresetSelectionConfig {
 
 /** Optional default and model-selectable preset ids for a spawn tool. */
 export interface PresetSelectionConfig {
-  /** Default independent preset; omission inherits the parent when the model makes no selection. */
+  /**
+   * Default independent preset for a fresh child. Omission selects
+   * {@link DEFAULT_AGENT_PRESET} once the deployment configures an allowlist.
+   */
   agentPreset?: string
-  /** Non-empty allowlist exposing agent_preset to the model; omission disables model selection. */
+  /**
+   * Preset ids the model may choose through `agent_preset`. Omission disables
+   * the parameter; an empty list enables the deployment default while offering
+   * the model no expert choice.
+   */
   allowedAgentPresets?: string[] | undefined
 }
 ```

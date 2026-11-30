@@ -721,6 +721,20 @@ include(registry: Pick<ToolRegistry, 'get' | 'getAll'>): () => void
 restrict(filter: ToolRestriction): () => void
 
 /**
+ * Mark tools for deferred definition loading in the calling scope. The marker
+ * reaches the model-facing schema projection of `ctx.systemPrompt` and
+ * `ctx.tools.schemas()`; it does not change visibility, dispatch, permission,
+ * or the registered definition. Deferral is additive along the scope chain,
+ * so a nearer scope cannot make an ancestor's deferred tool immediate.
+ * @param names - tool names to defer; a name nothing offers is accepted so a
+ *   preset can defer a tool another deployment's host face supplies.
+ * @returns the exact disposer that lifts this deferral.
+ * @throws Error when the context is unscoped, the list is empty, a name is
+ *   repeated, or a name is `run_code`.
+ */
+defer(names: readonly string[]): () => void
+
+/**
  * Resolve one entry of the root a scope selects: a native root resolves the
  * scope's registrations, a PTC root only its program entry.
  * @param name - entry name.

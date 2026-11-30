@@ -93,6 +93,11 @@
                   toolName: subagent
                   modelSelection: true
                   modelDiscovery: true
+                  # No expert preset is model-selectable. An empty allowlist
+                  # keeps the agent_preset parameter out of the schema; spawn
+                  # starts on the default subagent-slim face and a deployment
+                  # that wants experts lists them here.
+                  allowedAgentPresets: []
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -134,3 +139,33 @@
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
+          # Defer the low-frequency governance, measurement, and decision rows
+          # so the first request does not load their schemas. Only the
+          # model-facing projection changes: every listed tool stays
+          # registered, visible, and callable. The high-frequency file, shell,
+          # web, skill, todo, present, dispatch, and human-question rows stay
+          # immediate.
+          - id: tool-defer
+            name: '@deepseek-ai/dsh-agent-preset/tool-defer'
+            config:
+              defer:
+                - plugin_manager
+                - cordis_inspect
+                - tool-dsh-store
+                - memory_search
+                - memory_write
+                - memory_forget
+                - personality_analyze
+                - personality_apply
+                - persona_state
+                - create_goal
+                - update_goal
+                - get_goal
+                - schedule_create
+                - schedule_edit
+                - schedule_list
+                - schedule_view
+                - count_tokens
+                - load_workspace_dependencies
+                - workspace_intents
+                - ask_user_question_plus
