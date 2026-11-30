@@ -580,7 +580,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'and `get` reports a snapshot rather than waiting. A delivery into a Session at or above '
       + `${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% context occupancy is refused before anything is `
       + 'admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its '
-      + 'turn is running); a target the host cannot measure is delivered and marked `unmeasured`. After '
+      + 'turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` cannot '
+      + 'shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; '
+      + 'a target the host cannot measure is delivered and marked `unmeasured`. After '
       + 'dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.',
     parameters: {
       action: {
@@ -868,7 +870,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           return { workspace: String(workspace.id), started }
         }
         const sessionId = String(target.sessionId)
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
@@ -883,7 +885,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         const text = requiredText(args.text, 'text', action)
         const target = await appendTargetOf(controller, workspace, args.sessionId, signal)
         const sessionId = String(target.sessionId)
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         const model = modelChoiceOf(args)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
@@ -899,7 +901,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         const text = requiredText(args.text, 'text', action)
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         const model = modelChoiceOf(args)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
@@ -937,7 +939,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             'WORKSPACE_SESSION_INVALID',
           )
         }
-        const measured = enforceDispatchContextGate(ctx, sessionId, true)
+        const measured = enforceDispatchContextGate(ctx, sessionId, true, action)
         await cancelSession(controller, sessionId, 'abort')
         const delivery = decideDelivery('queue', false)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
@@ -1727,22 +1729,48 @@ function sessionContextUsageOf(
  * `unmeasured` on the delivery. The refusal names the exact next calls as
  * copyable JSON, because an agent cannot infer the stop-compact-retry order
  * from an occupancy percentage alone.
+ *
+ * Compaction may itself refuse: `code=summary` means no smaller summary is
+ * possible, so the remedy switches to a new Session with a handover task
+ * instead of a retry loop; `code=busy` means the turn still runs or another
+ * compaction holds the lock.
  * @param ctx - context carrying the Agent registry and the token meter.
  * @param sessionId - resolved target Session.
  * @param running - whether the target's turn is running at the call.
+ * @param action - delivery action the gate refused, so an abort is not told to retry a now-idle abort.
  * @returns whether the target was measured; false when the gate could not apply.
  * @throws WorkspaceSessionError when the measured occupancy is at or above the gate.
  */
-function enforceDispatchContextGate(ctx: Context, sessionId: string, running: boolean): boolean {
+function enforceDispatchContextGate(
+  ctx: Context,
+  sessionId: string,
+  running: boolean,
+  action: WorkspaceSessionAction,
+): boolean {
   const usage = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))
   if (usage === undefined) return false
   const percent = usage.percent
   if (percent < WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT) return true
   const compact = JSON.stringify({ action: 'compact', sessionId })
   const stop = JSON.stringify({ action: 'stop', sessionId })
+  const handover = JSON.stringify({
+    action: 'run',
+    new_session: true,
+    text: 'handover: what was done; current state; key file paths; next step',
+  })
+  const retry = action === 'abort'
+    ? 'deliver the text with `append` instead of retrying `abort`'
+    : 'retry this call'
+  const cannotShrink = 'rejected with code=summary (manual compaction could not produce a smaller summary) '
+    + 'or reports compacted=false'
   const remedy = running
-    ? `call workspace_sessions with ${stop} to end the running turn, then with ${compact}, then retry this call`
-    : `call workspace_sessions with ${compact}, wait for the compaction to finish, then retry this call`
+    ? `call workspace_sessions with ${stop} to end the running turn, then with ${compact}, then ${retry}. `
+      + `If that compaction is ${cannotShrink}, do not retry it: start a new Session with ${handover} and `
+      + 'continue there. A compaction rejected with code=busy means the turn is still running or another '
+      + 'compaction holds the lock: wait or stop it, then compact again.'
+    : `call workspace_sessions with ${compact}, then ${retry}. `
+      + `If that compaction is ${cannotShrink}, do not retry it: start a new Session with ${handover} and `
+      + 'continue there.'
   throw new WorkspaceSessionError(
     `the delivery to Session ${sessionId} was refused before admission: sessionId=${sessionId}, `
     + `percent=${String(percent)}, tokens=${String(usage.tokens)}, window=${String(usage.window)}, `
@@ -1750,6 +1778,27 @@ function enforceDispatchContextGate(ctx: Context, sessionId: string, running: bo
     + `remedy: ${remedy}.`,
     'WORKSPACE_SESSION_INVALID',
   )
+}
+
+/**
+ * Read the compaction engine's stable failure class off a rejected request.
+ *
+ * The host engine rejects with a `ManualCompactionError` carrying a `code`:
+ * `summary` means the chosen range produced no smaller summary, while `busy`
+ * means the Session was not idle or another compaction holds the lock. The
+ * code is what distinguishes "nothing to shrink" from "try again later", so it
+ * is preserved in the tool's readable failure instead of being folded into the
+ * message alone. A duck-typed host that rejects with an unclassified value is
+ * reported as `unclassified` rather than pretending a code.
+ * @param error - whatever the host compaction engine threw.
+ * @returns the engine's failure class, or `unclassified`.
+ */
+function compactionCodeOf(error: unknown): string {
+  /* v8 ignore next -- a duck-typed host may reject with a primitive, which carries no code. */
+  if (typeof error !== 'object' || error === null) return 'unclassified'
+  const code = (error as { readonly code?: unknown }).code
+  /* v8 ignore next -- a classified ManualCompactionError always carries a string code. */
+  return typeof code === 'string' ? code : 'unclassified'
 }
 
 /**
@@ -1815,7 +1864,11 @@ async function compactWorkspaceSession(
       shadowedTokens: result?.shadowedTokenCount ?? 0,
     }
   } catch (error: unknown) {
-    throw new WorkspaceSessionError(`the Session was not compacted: ${messageOf(error)}`, 'WORKSPACE_SESSION_INVALID')
+    const code = compactionCodeOf(error)
+    throw new WorkspaceSessionError(
+      `the Session was not compacted (code=${code}): ${messageOf(error)}`,
+      'WORKSPACE_SESSION_INVALID',
+    )
   }
 }
 

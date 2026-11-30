@@ -109,6 +109,11 @@ class GateController {
     return { accepted: true }
   }
 
+  /** Resolve a structural Agent so a compaction attempt reaches its seam. */
+  async resolveAgent(sessionId: string): Promise<{ readonly agent: unknown }> {
+    return { agent: { session: { id: SessionId(sessionId) }, ctx: {} } }
+  }
+
   /** Branch one Session into a new row. */
   async fork(request: { readonly sessionId: string; readonly atSeq?: number }): Promise<{ readonly sessionId: string }> {
     this.forked.push(request)
@@ -131,6 +136,7 @@ function installController(mounted: WorkspaceToolsHarness): GateController {
     list: controller.list.bind(controller),
     cancel: controller.cancel.bind(controller),
     fork: controller.fork.bind(controller),
+    resolveAgent: controller.resolveAgent.bind(controller),
   } as never)
   return controller
 }
@@ -308,6 +314,36 @@ test('workspace_message.send is exempt from the gate', async () => {
   expect((valueOf(sent) as { sent: { status: string } }).sent.status).toBe('delivered')
   expect(controller.prompts).toHaveLength(1)
   expect(controller.prompts[0]?.sessionId).toBe('gate-message-target')
+})
+
+test('a compaction that cannot shrink the history points at a new Session with a handover', async () => {
+  await targetAgent('gate-no-shrink', false)
+  installMeter(mounted, 310, 1000)
+  mounted.ctx.provide('compaction' as never, {
+    compactNow: async () => {
+      throw Object.assign(new Error('manual compaction could not produce a smaller summary'), {
+        name: 'ManualCompactionError',
+        code: 'summary',
+      })
+    },
+  } as never)
+
+  const compacted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'compact', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink',
+  })
+  expect(compacted.isError).toBe(true)
+  expect(textOf(compacted)).toContain('code=summary')
+  expect(textOf(compacted)).toContain('could not produce a smaller summary')
+
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink', text: 'do the task',
+  })
+  expect(refused.isError).toBe(true)
+  const body = textOf(refused)
+  expect(body).toContain('code=summary')
+  expect(body).toContain('"new_session":true')
+  expect(body).toContain('handover')
+  expect(controller.prompts).toHaveLength(0)
 })
 
 test('the gate exempts start, new_session, fork, and a workspace with no Session to continue', async () => {
