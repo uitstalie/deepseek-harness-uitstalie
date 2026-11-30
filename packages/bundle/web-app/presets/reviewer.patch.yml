@@ -1,33 +1,15 @@
-# Agent preset reviewer: read-only inspection.
+# Agent preset reviewer: derived from the ptc preset.
 #
-# Mounts only `read`, `read_image`, `glob`, and `grep`; the tool-face row hides
-# every inherited tool, so writes, execution, dispatch, messaging, and the skill
-# catalog are absent. The model reports its findings in its final answer; it
-# cannot publish files or call tools outside this face.
+# Inheritance is the whole declaration: a derived preset composes its base's
+# row list unchanged and declares no rows of its own. This version therefore
+# carries the PTC tool face, shell included; row removal and per-row config
+# overrides are not implemented yet.
 - insert:
     - id: preset-reviewer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: reviewer
         name: Reviewer
-        description: Read-only inspection with file and search tools.
+        description: Derived from the ptc preset; inherits its composition unchanged.
         order: 5
-        plugins:
-          - id: tool-fs
-            name: '@deepseek-ai/dsh-tool-fs'
-            config:
-              write: false
-              edit: false
-              applyPatch: false
-          - id: tool-fs-search
-            name: '@deepseek-ai/dsh-tool-fs-search'
-            config:
-              sampleOverCapGlobResults: false
-          - id: tool-face
-            name: '@deepseek-ai/dsh-agent-preset/tool-face'
-            config:
-              allow:
-                - read
-                - read_image
-                - glob
-                - grep
+        extends: ptc
