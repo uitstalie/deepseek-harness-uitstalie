@@ -54,6 +54,8 @@ kind: "package-reference"
 
 `list` 动作用不透明 cursor 分页，默认 20 条、上限 100 条。摘要会限制文本长度；原始 turn 仍由 `session_event_read` 读取，文件正文仍由 `read` 读取。
 
+**决策账与状态卡。** 每次派发向 `<home>/workspaces/<id>/decisions/log.jsonl` 追加一行：`{ id, at, request, judgment, target, result, pointer: { sessionId, seqFrom, seqTo, taskId } }`。由派发方（`workspace_sessions.run` 与 `start`）写入，不依赖 executor；写失败只记日志，不阻断派发。task 只存决策 id（`decisions`）与最新状态卡版本（`stateVersion`），因此任务到决策的索引可由账本与 task 记录重建。状态卡是两个文件：`state/workspace.md`（开放案件索引，每案一行）与 `state/cases/<task-id>.md`（诉求、判断、目标、状态、下一步、decision ids）。每次写入生成 `{ version, hash }`——整数版本加正文 SHA-256 的前 12 位。`workspace_tasks.receipt` 可带上开工时读到的 `stateVersion`；与当前卡不一致时该回执标记为 `stale`（回执照常落盘），task 记 `stateStale`；`run`/`start` 发现 task 记录的版本落后于案件卡时也在结果里回 `stale`。`workspace_tasks.get` 返回这两个字段，不新增只读工具。
+
 `start`，以及 `run` 新开会话时，会把派发者的权限策略以 `source: 'delegation'` 事件写进新会话的日志：`auto` 或 `danger-full-access` 预设、派发者的有效 sandbox 模式，以及固定的 `never` 审批策略（被派发的会话不直接询问用户，而由派发者转达问题）。组合里没有预设、sandbox 策略或审批服务时，对应事件省略，派发照常进行。
 
 任务绑定的完成通知是一条独立、只负责通知的路径。`completionNotice: task-bound`（默认 `off`）打开后，一个在被任务记为 `targetSessionId` 的会话里结束的 turn，会向该任务的 `dispatcherSessionId` 发一条排队的用户消息，首行以 `[workspace-task-settled]` 开头；空闲的派发方会被唤醒开新 turn，运行中的派发方则在当前 turn 结束后处理。该 turn 已经发过带任务的消息时不再通知，由通知开启的 turn 也不产生通知，因此不会成链。`done` 与 `cancelled` 任务停止通知；一个任务在 `noticeTtlMs`（默认一天）内最多收到 `noticeMaxPerTask` 条（默认 32）。投递失败、没有控制器或派发方已归档时只记日志，绝不让执行方的 turn 失败。在 `workspace-tools` 行上配置 `completionNotice: task-bound` 即可启用。
