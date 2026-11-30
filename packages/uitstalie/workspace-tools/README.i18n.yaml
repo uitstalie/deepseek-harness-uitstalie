@@ -18,10 +18,10 @@
   en: 24b44e6c44205a45
   zh: e30e027f004c712f
 /deepseek-ai-dsh-workspace-tools/tools:
-  en: ddf92402cf462253
-  zh: 33b09c357ca2ae32
+  en: 4f54294c24cdcc79
+  zh: 9d1e80bd781c633a
 /deepseek-ai-dsh-workspace-tools/write-lease:
-  en: a989f774f0b6156c
+  en: be543a03a30005ea
   zh: 0e24d83e41885cd5
 /deepseek-ai-dsh-workspace-tools/scope:
   en: 1ede5d18f825373f
@@ -36,11 +36,11 @@
   en: 760826e4b97b24a0
   zh: 238c89535cdba88a
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/what-the-model-sees:
-  en: 534fbca873706406
-  zh: aea9c00968d082df
+  en: 69385c0773548bdb
+  zh: 485fc8376305a353
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/token-effect:
-  en: f795ed427487a090
-  zh: 573553166de8aa42
+  en: 7b5ecdd9102fcfe5
+  zh: a7d87f2b4feaede5
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/kv-cache-effect:
   en: d939f14b34513625
   zh: 3799bbd3b7a63966
