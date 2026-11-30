@@ -5,6 +5,12 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
+import SessionStore from '@deepseek-ai/dsh-session'
+import SessionProjection from '@deepseek-ai/dsh-session-projection'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import Tools from '@deepseek-ai/dsh-tools'
 import Dafeiyu from '../src/api.ts'
 import type {
   CapabilityContribution,
@@ -293,6 +299,35 @@ test('unloading the service disposes registered contributions', async () => {
   expect(dispose).toHaveBeenCalledTimes(1)
   expect(() => ctx.dafeiyu.register(provider({ id: 'memory' }))).toThrow()
   off()
+})
+
+test('a capability that activates before the tool registry publishes once it mounts', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjection)
+  await ctx.plugin(SystemPrompt)
+  await ctx.plugin(Dafeiyu, {})
+  ctx.dafeiyu.register(provider({
+    create: () => ({
+      tools: () => [defineContentToolFixture({
+        name: 'memory_probe',
+        description: 'Probe the memory capability.',
+        parameters: {},
+        execute: async () => [{ type: 'text', text: 'ok' }],
+      })],
+    }),
+  }))
+
+  // The live window: the contribution is active while the tool service is still
+  // missing, so its host tools are not in any Agent's face yet.
+  await settle()
+  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({ id: 'memory', state: 'active' }))
+  expect(ctx.get('tools')).toBeUndefined()
+
+  await ctx.plugin(Tools)
+  await ctx.plugin(NativeToolRegistry)
+  await vi.waitFor(() => { expect(ctx.tools.get('memory_probe')).toBeDefined() })
 })
 
 test('configured ids without a provider report missing', async () => {
