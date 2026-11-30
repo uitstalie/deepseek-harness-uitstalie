@@ -257,6 +257,22 @@ describe('workspace toolset writes under workspace-write', () => {
     expect(entry).toMatchObject({ sessionId, workspaceId: String(mounted.workspace.id), createdBy: 'user' })
   })
 
+  it('writes a global store record from a call without a Session', async () => {
+    const mounted = mountedComposition()
+    // Roster reconciliation and dispatch records both write this way: a global
+    // record naming no calling Session, so the store root has to be granted on
+    // its own rather than through the caller's workspace.
+    const written = await mounted.ctx.dshStore.writeFile(
+      undefined,
+      'workspaces/probe/dispatch-probe.json',
+      '{}\n',
+      { scope: 'global' },
+    )
+    expect(written.path).toBe('workspaces/probe/dispatch-probe.json')
+    expect(JSON.parse(await readFile(join(scratch, 'home', 'workspaces', 'probe', 'dispatch-probe.json'), 'utf8')))
+      .toEqual({})
+  })
+
   it('applies a session mode switch to the next store write, without a new session', async () => {
     const mounted = mountedComposition()
     setSandboxMode(mounted.agent.session, 'danger-full-access')
