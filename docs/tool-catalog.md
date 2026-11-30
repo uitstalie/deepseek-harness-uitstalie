@@ -4034,7 +4034,7 @@ Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitsta
 
 ### `workspace_message`
 
-Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters: conclusion, evidence, next step); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.
+Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.
 
 ```json
 {
@@ -4064,7 +4064,7 @@ Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to 
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; conclusion, evidence, next step, at most 600 characters."
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4216,7 +4216,7 @@ Send one message to a session.
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; conclusion, evidence, next step, at most 600 characters."
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4311,7 +4311,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it delivers `text` to the target Session (`sessionId` for an explicit one, otherwise the most recently updated Session) and starts a new Session only when the workspace has none; pass `new_session: true` to force a fresh Session even when one exists, when the person asked for a new or isolated conversation. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -4342,7 +4342,7 @@ Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspac
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "task": {
       "type": "string",
@@ -4374,7 +4374,7 @@ Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspac
     },
     "new_session": {
       "type": "boolean",
-      "description": "`run`: true starts a new Session even when the workspace already has one. Use it when the person explicitly asks for a new or isolated conversation; omit sessionId and session with it."
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
     },
     "provider": {
       "type": "string",
@@ -4429,7 +4429,7 @@ Stop the running turn of a session, then deliver text.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4455,7 +4455,7 @@ Continue an existing session with new text.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4501,7 +4501,7 @@ Archive a stored session.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4523,7 +4523,7 @@ Compact a session history.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4545,7 +4545,7 @@ Delete a stored session when the host exposes deletion.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "confirm": {
       "type": "string",
@@ -4571,7 +4571,7 @@ Fork a session at a recorded event sequence.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "atSeq": {
       "type": "integer",
@@ -4597,7 +4597,7 @@ Read one workspace session: status, composition, and recent progress.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4668,7 +4668,7 @@ Send text to an explicit session.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4702,7 +4702,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_run`
 
-Deliver text to a workspace session, starting one when the workspace has none.
+Start a new session by default, or reuse the session named by sessionId.
 
 ```json
 {
@@ -4714,7 +4714,7 @@ Deliver text to a workspace session, starting one when the workspace has none.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "task": {
       "type": "string",
@@ -4738,7 +4738,7 @@ Deliver text to a workspace session, starting one when the workspace has none.
     },
     "new_session": {
       "type": "boolean",
-      "description": "`run`: true starts a new Session even when the workspace already has one. Use it when the person explicitly asks for a new or isolated conversation; omit sessionId and session with it."
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
     },
     "provider": {
       "type": "string",
@@ -4810,7 +4810,7 @@ Stop the running turn of a session without admitting new input.
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }

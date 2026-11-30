@@ -189,7 +189,7 @@ super 工作区是 super 角色的来源。工作区注册表为每个工作区�
 
 `run`、`start`、`append`、`prompt` 或 `abort` 向另一个 Session 投递时，文本以 `[workspace_session]` 头开始，写明发送方角色、Session、工作区，以及回哪条 Session，执行方不需要从任务正文里猜派发方。
 
-- `run` 是一次调用完成交付：把 `text` 投给目标会话——给 `sessionId` 就投给指定会话，不给就继续最近更新的会话——只有工作区里没有会话时才新开。给 `new_session: true` 则无论是否已有会话都强制新开；人明确要求新会话或独立对话时用它，同时给 `sessionId` 会被拒绝，因为新会话还没有目标。新开时 `task` 可选（缺省用 `text`），`title` 也可选（缺省从首个任务派生）。派发方优先用这个动作；`start`、`append`、`prompt` 仍保留给需要强制指定生命周期的调用方。
+- `run` 是一次调用完成交付：不传 `sessionId` 就新开会话，显式传 `sessionId` 才复用该会话并投递 `text`。给 `new_session: true` 与默认新建等价，同时给 `sessionId` 会被拒绝，因为新会话还没有目标。新开时 `task` 可选（缺省用 `text`），`title` 也可选（缺省从首个任务派生）。派发方优先用这个动作；`start`、`append`、`prompt` 仍保留给需要强制指定生命周期的调用方。
 - `start` 在指定的已注册工作区新开一个 Session，接收首个任务文本与可选标题（缺省时派生）；它不检查意图卡，需要正式任务记录时卡校验在 `workspace_tasks.create`（6.5 节）。普通请求不需要先建任务。
 - `append` 继续 `sessionId`，不给就继续最近更新的会话；`prompt` 只面向明确的 Session id；`delivery` 取 `queue` 或 `interrupt`。
 - `stop` 切断运行中的 turn 且不投递文本；`abort` 切断后再投递后续文本；`fork`、`archive`、`compact` 与 `delete` 保留 Host 生命周期语义，`delete` 要求精确重复 Session id。`delete` 目前空转：宿主 `SessionController` 没有删除方法时直接拒绝并说明原因，等上游提供删除 API 后再接。
@@ -392,7 +392,7 @@ ArtifactRef = { artifactId, workspaceId, path, sha256, size, version,
 
 工作区工具集没有回合结束投递路径。它的每条出站消息都是显式的 `workspace_message.send`；一个 turn 不发就什么都不投递。JIRA 的回合结束投递已随 JIRA 退场删除，不存在任何角色、任何部署配置下的隐式出站路径。`requestId` 仍然去重重试；同一内容不可能通过它投两次，“新问题”也不会被误当成“旧问题”。
 
-工作区请求是通用能力，不是某个角色的专属流程。任意 agent 都可以经 `workspace_message`（`send`/`read`/`status`/`retry`）向同一工作区的其他 agent/session 发起请求，也可以经 `workspace_sessions` 的 `run`/`start`/`append`/`prompt` 启动或继续会话。意图卡与 `workspace_tasks` 只在需要正式任务记录、需要规范 session 信息沟通与管理时使用；简单的或明确的动作直接执行或直接发请求，不需要单独发卡，也不存在所有动作都必须经过的固定顺序。`run`、`append`、`prompt` 与 `abort` 继续已有会话，不创建第二条任务。不确定的范围先向人确认（全局人设提示词规则）。
+工作区请求是通用能力，不是某个角色的专属流程。任意 agent 都可以经 `workspace_message`（`send`/`read`/`status`/`retry`）向同一工作区的其他 agent/session 发起请求，也可以经 `workspace_sessions` 的 `run`/`start`/`append`/`prompt` 启动或继续会话。意图卡与 `workspace_tasks` 只在需要正式任务记录、需要规范 session 信息沟通与管理时使用；简单的或明确的动作直接执行或直接发请求，不需要单独发卡，也不存在所有动作都必须经过的固定顺序。`append`、`prompt` 与 `abort` 继续已有会话，不创建第二条任务。不确定的范围先向人确认（全局人设提示词规则）。
 
 两条路径并存。超级工作区（派发方）用同一套工具调用派发：super agent 用 `workspace_tasks.create` 建正式任务，用 `workspace_sessions.start`/`prompt` 启动或继续执行会话，用 `workspace_message.read`/`status` 读取执行方回传；跨工作区回传由任务绑定或投递本身记录的派发关系放行。这不收窄通用能力：任何 agent 仍可经 `workspace_message` 发同工作区请求、经 `workspace_sessions` 启动或继续会话。
 
@@ -400,7 +400,7 @@ ArtifactRef = { artifactId, workspaceId, path, sha256, size, version,
 
 回传契约（已实现）：`workspace_tasks.create` 把调用者会话 id 记入任务的 `dispatcherSessionId`；执行者用 `workspace_message.send` 带 `taskId` 回传给发起该任务的会话，消息记录保存 `taskId`、`requestId` 与产物引用，`requestId` 幂等，重复调用返回第一次的结果。跨工作区发送由任务绑定（任务在调用者工作区，`targetSessionId` 是调用者，`dispatcherSessionId` 是发送目标）、super agent 或来自目标的已记录投递放行；给出 `taskId` 时按它定位任务，未给出时按 caller=`targetSessionId` 查找绑定任务。同工作区发送不受此限制。`status` 报告投递状态、失败原因与尝试次数；`retry` 用同一身份重发 `failed` 消息，跨工作区 `retry` 与 `send` 使用同一授权；任务状态只经 `workspace_tasks` 的 `update` 与 `receipt`，消息投递不改变任务状态。
 
-派发先复用再新开（已实现）。`run` 是一次调用完成派发：继续目标会话（`sessionId`，不给就继续最近更新的那条），只有工作区里没有会话时才新开；`run` 加 `new_session: true` 会强制新开，`start` 也能在给首个任务时强制新开。派发前，派发方读 `workspace_sessions.get`，它的名册字段在 live 目标上带 `contextUsage: { tokens, window, percent }`，其中 `percent` 是下一条请求的预计占用；`percent` 达到 30 及以上的目标要先压缩：调 `compact`，等压缩完成再投递。目标正在跑 turn 时不打断，等该 turn 结束，让执行方带着余量接活。
+派发默认新建、显式复用（已实现）。`run` 是一次调用完成派发：不传 `sessionId` 就新开会话；显式传 `sessionId` 才复用该会话并投递。`run` 加 `new_session: true` 与默认新建等价，且不接受 `sessionId`；`start` 也能在给首个任务时新开会话。复用已有会话前，派发方读 `workspace_sessions.get`，它的名册字段在 live 目标上带 `contextUsage: { tokens, window, percent }`，其中 `percent` 是下一条请求的预计占用；`percent` 达到 30 及以上的目标要先压缩：调 `compact`，等压缩完成再投递。目标正在跑 turn 时不打断，等该 turn 结束，让执行方带着余量接活。
 
 agent 间请求不形成循环（已实现）。执行方对一条请求最多回一条消息；当它需要人的决定——提问或批准——就用 `workspace_message.send` 把请求发给 super agent，而不是调 `ask_user_question`。super agent 是唯一对人说话的一方，所以被派发的会话不直接问用户，也不为了回复而把线程来回拉长。派发方是任务的 `dispatcherSessionId`；没有任务时，投递的请求在来源头里带上派发会话 id，执行方据此把问题送回去。`ask_user_question_plus` 检查当前 turn 的最后一条用户消息是否带这个头：非 super 的会话由 `workspace_message` 或 `workspace_sessions` 发起的 turn 被拒绝并给出派发会话，人自己发起的 turn 与 super agent 的 turn 都原样转给宿主 `userQuestions` 服务。super agent 的例外是必要的：它收到的执行方提问同样带着头，但它仍必须去问人。
 

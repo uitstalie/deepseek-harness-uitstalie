@@ -423,8 +423,8 @@
   en: caec833379880373
   zh: 61d41ece6baf303e
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
-  en: 75350e0e3ea88467
-  zh: c704669ebdcb6f17
+  en: 3fe69cfb4055e946
+  zh: 18917d35991ae192
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-read:
   en: c7de7ae97db2f45d
   zh: b24c729abdf81683
@@ -438,8 +438,8 @@
   en: 6f9a821b34cd2697
   zh: 4b3772efde5f3008
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 2c81cb9a4f3358ca
-  zh: 85a193a1813d933d
+  en: 681d76eac9a522dd
+  zh: c424b9adb8661f3f
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
   zh: 2c7d420fe00380dc
@@ -471,8 +471,8 @@
   en: 23f6a9314cea64f4
   zh: 81faec3701052339
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-run:
-  en: 1b4d0d23b2f64e2a
-  zh: c77ac56b00e9b753
+  en: a9457afb9bec3657
+  zh: 28dcd6302923f677
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-start:
   en: 13f04ab82bbfdcc0
   zh: 8d1b44c50bb5ffc1

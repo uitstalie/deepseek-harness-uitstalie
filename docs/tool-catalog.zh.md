@@ -4042,7 +4042,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
 
 ### `workspace_message`
 
-已弃用的别名；请改用 `<name>_<action>`。向单个 Session 发送消息或追问、重投一次失败的投递、查看某条消息的投递状态，或读取工作区递送的消息及其回执。`send` 需要 `targetSessionId` 和 `text`（最多 600 个字符：结论、证据、下一步）；`requestId` 可选，省略它即发送一条新消息，提供它则让重试返回首次结果。普通消息在目标的下一个轮次边界被接纳，因此接收方会在其当前轮次结束后看到它。发出请求或问题后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。允许同工作区发送，且仅凭 `targetSessionId` 即可跨工作区回复。当任务绑定了跨工作区发送时（调用方是任务的 `targetSessionId`，目标是任务的 `dispatcherSessionId`，且任务位于调用方的工作区）、调用方是 super agent 时，或作为回复时，允许跨工作区发送：每次跨工作区投递都会被记录，因此收到过投递的 Session 无需任务即可回复其发送方。`retry` 遵循同样的规则。宿主拒绝的投递会以 `failed` 记录其原因与尝试次数，而不会丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回一条消息，附带投递状态、失败原因、尝试次数、回执和引用。`retry` 以原始身份重投一条 `failed` 消息；重试一条并非失败的消息只会返回其当前状态，不会再次投递。`priority: "urgent"` 仅可与 urgentReason 搭配使用：正在被执行的错误结论、对危险操作的下令停止，或用户指令变更。用 `references`（产物 id）附加文件，绝不粘贴内容。已投递的消息以 `[workspace_message]` 头部开头，注明发送方角色、Session、工作区和任务，因此接收方用 `workspace_message.send` 回复该 Session；被派发的 Session 绝不直接询问用户。若声明无需回复，请在正文开头写一行 `reply-required: no`。`read` 按 id 返回一条消息，或按目标会话筛选返回一页消息。默认作用域是调用方的工作区。
+已弃用的别名；请改用 `<name>_<action>`。向单个 Session 发送消息或追问、重投一次失败的投递、查看某条消息的投递状态，或读取工作区递送的消息及其回执。`send` 需要 `targetSessionId` 和 `text`（最多 600 个字符；建议包含结论、证据与下一步）；`requestId` 可选，省略它即发送一条新消息，提供它则让重试返回首次结果。普通消息在目标的下一个轮次边界被接纳，因此接收方会在其当前轮次结束后看到它。发出请求或问题后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。允许同工作区发送，且仅凭 `targetSessionId` 即可跨工作区回复。当任务绑定了跨工作区发送时（调用方是任务的 `targetSessionId`，目标是任务的 `dispatcherSessionId`，且任务位于调用方的工作区）、调用方是 super agent 时，或作为回复时，允许跨工作区发送：每次跨工作区投递都会被记录，因此收到过投递的 Session 无需任务即可回复其发送方。`retry` 遵循同样的规则。宿主拒绝的投递会以 `failed` 记录其原因与尝试次数，而不会丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回一条消息，附带投递状态、失败原因、尝试次数、回执和引用。`retry` 以原始身份重投一条 `failed` 消息；重试一条并非失败的消息只会返回其当前状态，不会再次投递。`priority: "urgent"` 仅可与 urgentReason 搭配使用：正在被执行的错误结论、对危险操作的下令停止，或用户指令变更。用 `references`（产物 id）附加文件，绝不粘贴内容。已投递的消息以 `[workspace_message]` 头部开头，注明发送方角色、Session、工作区和任务，因此接收方用 `workspace_message.send` 回复该 Session；被派发的 Session 绝不直接询问用户。若声明无需回复，请在正文开头写一行 `reply-required: no`。`read` 按 id 返回一条消息，或按目标会话筛选返回一页消息。默认作用域是调用方的工作区。
 
 ```json
 {
@@ -4072,7 +4072,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; conclusion, evidence, next step, at most 600 characters."
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4224,7 +4224,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; conclusion, evidence, next step, at most 600 characters."
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4319,7 +4319,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
 
 ### `workspace_sessions`
 
-已弃用的别名；请改用 `<name>_<action>`。列出某个工作区的会话并说明各自在做什么、读取单个会话，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放，默认返回调用方的工作区；跨工作区读取需要提供已注册的工作区 id。生命周期操作对 Session 所在工作区内的 agent 开放，跨工作区操作需要 super agent。`run` 是一步到位的派发：它把 `text` 投递给目标 Session（显式指定时用 `sessionId`，否则用最近更新的 Session），并且仅当工作区中没有任何会话时才启动新 Session；当用户要求新的或隔离的对话时，传入 `new_session: true` 强制新建 Session，即使已有会话也如此。`task` 与 `title` 对新建 Session 是可选的，省略时标题由任务推导。在此启动的 Session 会通过自身日志上的委派事件继承派发方的权限策略：Auto 或 Full-access preset、实际生效的沙箱模式，以及 `never` 审批策略（被派发的 Session 不直接向用户提问，由派发方转达问题）。`start` 用首个 `task` 和可选 `title` 强制新建 Session（不涉及意图卡）；`append` 续接 `sessionId`，省略时为最新 Session；`prompt` 向显式指定的 sessionId 发送文本；`stop` 中断正在运行的轮次且不接纳任何输入；`abort` 先中断再发送 `text`；`fork` 在可选的 `atSeq` 处分叉一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；仅当宿主提供真正的删除 API 时 `delete` 才会抹除已存储的 Session，否则它会拒绝，因为归档不等于删除。对 `run`、`append` 和 `prompt` 而言，`delivery` 取 queue（默认）或 interrupt；在向某个 Session 发送之前先用 `get` 确认状态。普通投递在目标的下一个轮次边界被接纳，而 `get` 只报告快照，不会等待。向上下文占用达到或超过 30% 的 Session 投递，会在接纳任何内容之前被拒绝，该拒绝附带可复制的 `remedy` 调用（压缩目标，或在目标轮次仍在运行时先将其停止）；若压缩报告 `compacted: false`，或因 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒绝，说明无法缩小目标，此时补救办法是用 `new_session: true` 新建 Session 并指派交接任务；宿主无法测量的目标仍会收到投递，并被标记为 `unmeasured`。派发之后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。
+已弃用的别名；请改用 `<name>_<action>`。列出某个工作区的会话并说明各自在做什么、读取单个会话，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放，默认返回调用方的工作区；跨工作区读取需要提供已注册的工作区 id。生命周期操作对 Session 所在工作区内的 agent 开放，跨工作区操作需要 super agent。`run` 是一步到位的派发：默认新建 Session；显式传入 `sessionId` 时改为复用该 Session（`new_session: true` 只是显式声明这个默认行为）。`task` 与 `title` 对新建 Session 是可选的，省略时标题由任务推导。在此启动的 Session 会通过自身日志上的委派事件继承派发方的权限策略：Auto 或 Full-access preset、实际生效的沙箱模式，以及 `never` 审批策略（被派发的 Session 不直接向用户提问，由派发方转达问题）。`start` 用首个 `task` 和可选 `title` 强制新建 Session（不涉及意图卡）；`append` 续接 `sessionId`，省略时为最新 Session；`prompt` 向显式指定的 sessionId 发送文本；`stop` 中断正在运行的轮次且不接纳任何输入；`abort` 先中断再发送 `text`；`fork` 在可选的 `atSeq` 处分叉一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；仅当宿主提供真正的删除 API 时 `delete` 才会抹除已存储的 Session，否则它会拒绝，因为归档不等于删除。对 `run`、`append` 和 `prompt` 而言，`delivery` 取 queue（默认）或 interrupt；在向某个 Session 发送之前先用 `get` 确认状态。普通投递在目标的下一个轮次边界被接纳，而 `get` 只报告快照，不会等待。向上下文占用达到或超过 30% 的 Session 投递，会在接纳任何内容之前被拒绝，该拒绝附带可复制的 `remedy` 调用（压缩目标，或在目标轮次仍在运行时先将其停止）；若压缩报告 `compacted: false`，或因 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒绝，说明无法缩小目标，此时补救办法是用 `new_session: true` 新建 Session 并指派交接任务；宿主无法测量的目标仍会收到投递，并被标记为 `unmeasured`。派发之后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。
 
 ```json
 {
@@ -4350,7 +4350,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "task": {
       "type": "string",
@@ -4382,7 +4382,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "new_session": {
       "type": "boolean",
-      "description": "`run`: true starts a new Session even when the workspace already has one. Use it when the person explicitly asks for a new or isolated conversation; omit sessionId and session with it."
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
     },
     "provider": {
       "type": "string",
@@ -4437,7 +4437,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4463,7 +4463,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4509,7 +4509,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4531,7 +4531,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4553,7 +4553,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "confirm": {
       "type": "string",
@@ -4579,7 +4579,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "atSeq": {
       "type": "integer",
@@ -4605,7 +4605,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
@@ -4676,7 +4676,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "text": {
       "type": "string",
@@ -4710,7 +4710,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
 
 ### `workspace_sessions_run`
 
-把文本投递给工作区中的会话，工作区没有会话时先启动一个。
+默认新开会话；显式传 `sessionId` 时复用该会话。
 
 ```json
 {
@@ -4722,7 +4722,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     },
     "task": {
       "type": "string",
@@ -4746,7 +4746,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "new_session": {
       "type": "boolean",
-      "description": "`run`: true starts a new Session even when the workspace already has one. Use it when the person explicitly asks for a new or isolated conversation; omit sessionId and session with it."
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
     },
     "provider": {
       "type": "string",
@@ -4818,7 +4818,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
     },
     "sessionId": {
       "type": "string",
-      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
     }
   }
 }
