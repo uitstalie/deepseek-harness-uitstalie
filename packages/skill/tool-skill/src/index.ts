@@ -54,11 +54,10 @@ declare module '@deepseek-ai/dsh-llm' {
 function catalogSourceEntries(
   skills: SkillSummary[],
   descriptionMaxLength: number,
-  descriptionWords: number | undefined,
 ): SkillCatalogSource['entries'] {
   return skills.map(skill => ({
     name: skill.name,
-    description: catalogDescription(skill.description, descriptionMaxLength, descriptionWords),
+    description: catalogDescription(skill.description, descriptionMaxLength),
   }))
 }
 
@@ -66,8 +65,6 @@ function catalogSourceEntries(
 export interface Config {
   /** Maximum normalized description length rendered in the session catalog; minimum 3. */
   catalogDescriptionMaxLength?: number
-  /** Maximum words of each description rendered in the session catalog; omit to keep the full description. */
-  catalogDescriptionWords?: number
   /** Exact skill names omitted from this tool's catalog, named loads and user invocations. */
   excludedSkills?: string[]
 }
@@ -75,7 +72,6 @@ export interface Config {
 /** Validate and default the model-facing skill catalog configuration. */
 export const Config: z<Config> = z.object({
   catalogDescriptionMaxLength: z.number().default(DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH),
-  catalogDescriptionWords: z.number(),
   excludedSkills: z.array(z.string()).default([]),
 })
 
@@ -88,8 +84,6 @@ export const Config: z<Config> = z.object({
 export function apply(ctx: Context, config: Config = {}): void {
   const catalogDescriptionMaxLength = config.catalogDescriptionMaxLength ?? DEFAULT_CATALOG_DESCRIPTION_MAX_LENGTH
   assertPositiveInteger('catalogDescriptionMaxLength', catalogDescriptionMaxLength, 3)
-  const catalogDescriptionWords = config.catalogDescriptionWords
-  if (catalogDescriptionWords !== undefined) assertPositiveInteger('catalogDescriptionWords', catalogDescriptionWords, 1)
 
   const excludedSkills = new Set(config.excludedSkills)
   for (const name of excludedSkills) {
@@ -235,7 +229,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const snapshot = await ctx.skills.snapshot({ cwd: await ctx.workingDirectory.ensure(agent, signal), signal, scope: agent })
     signal.throwIfAborted()
     const skills = snapshot.skills.filter(skill => isModelInvocable(skill) && !excludedSkills.has(skill.name))
-    const entries = catalogSourceEntries(skills, catalogDescriptionMaxLength, catalogDescriptionWords)
+    const entries = catalogSourceEntries(skills, catalogDescriptionMaxLength)
     const incomplete = !snapshot.complete
     const digest = digestCatalogEntries(entries, incomplete)
     const history = catalogHistory(agent)
@@ -416,11 +410,9 @@ function catalogMessage(
   return undefined
 }
 
-function catalogDescription(value: string, maxLength: number, maxWords?: number): string {
+function catalogDescription(value: string, maxLength: number): string {
   const normalized = value.replaceAll(/\s+/g, ' ').trim()
-  const words = maxWords === undefined ? normalized.split(' ') : normalized.split(' ').slice(0, maxWords)
-  const truncated = words.length < normalized.split(' ').length ? `${words.join(' ')}…` : normalized
-  return truncated.length <= maxLength ? truncated : `${truncated.slice(0, maxLength - 3)}...`
+  return normalized.length <= maxLength ? normalized : `${normalized.slice(0, maxLength - 3)}...`
 }
 
 function assertPositiveInteger(name: string, value: number, minimum = 1): void {
