@@ -22,6 +22,7 @@ import {
   valueOf,
 } from './harness.ts'
 import type { WorkspaceToolsHarness } from './harness.ts'
+import { workspaceTools } from '../src/tools.ts'
 
 let projectA: string
 let projectB: string
@@ -47,6 +48,19 @@ afterEach(async () => {
   await rm(projectA, { recursive: true, force: true })
   await rm(projectB, { recursive: true, force: true })
   await rm(home, { recursive: true, force: true })
+})
+
+test('an agent without a preset sees the same workspace toolset the plugin declares', async () => {
+  const agent = await createRoot(mounted, 'session-face', projectA)
+  const declared = workspaceTools(mounted.ctx)
+  const visible = mounted.ctx.tools.getAll(agent).filter(tool => declared.some(entry => entry.name === tool.name))
+  expect(visible.map(tool => tool.name).sort()).toEqual(declared.map(tool => tool.name).sort())
+  expect(new Set(visible.map(tool => tool.name)).size).toBe(visible.length)
+  for (const expected of declared) {
+    const actual = visible.find(tool => tool.name === expected.name)
+    expect(actual?.description).toBe(expected.description)
+    expect(actual?.parameters).toEqual(expected.parameters)
+  }
 })
 
 test('a session sees only its own workspace; a cross-workspace read needs the explicit id', async () => {
