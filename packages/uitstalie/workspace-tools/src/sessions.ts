@@ -19,6 +19,8 @@ import type { Agent, AgentRole } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import type { DecisionJudgment } from './records.ts'
+import { recordDispatchDecision } from './ledger.ts'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -296,6 +298,8 @@ export interface WorkspaceSessionsValue {
   readonly compacted?: CompactedSession
   /** Result of `delete`. */
   readonly deleted?: DeletedSession
+  /** Decision row the dispatch appended to the workspace ledger. */
+  readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
 }
 
 /** One Session row as the host Session controller reports it. */
@@ -429,6 +433,8 @@ interface LifecycleArguments {
   readonly model?: string
   /** Optional reasoning effort. */
   readonly reasoning_effort?: string
+  /** Workspace task this dispatch fulfills. */
+  readonly taskId?: string
 }
 
 /** The slice of the host token meter lifecycle results read. */
@@ -582,7 +588,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'are optional for that new Session, and the title is derived from the task when omitted. A Session started '
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
-      + 'nothing directly; the dispatcher relays questions). `start` forces a new Session with a first '
+      + 'nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the '
+      + 'workspace ledger; `taskId` links that row to the task it dispatches. `start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
       + 'cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches '
@@ -650,6 +657,12 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         type: 'boolean',
         description: '`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit '
           + '`sessionId` with it. It states the new-Session default explicitly.',
+      },
+      taskId: {
+        type: 'string',
+        description: '`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed '
+          + 'state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task '
+          + 'record lagged the state card.',
       },
       provider: {
         type: 'string',
@@ -727,6 +740,14 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             },
           },
           nextCursor: { type: 'string' },
+          decision: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              id: { type: 'string', required: true },
+              judgment: { type: 'string', required: true, enum: ['approved', 'rejected'] },
+            },
+          },
           started: {
             type: 'object',
             additionalProperties: false,
@@ -883,7 +904,12 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           signal,
         })
         if (started.admitted) await noteSessionDispatch(ctx, workspace, session, started.sessionId, exec.agent?.role, action)
-        return { workspace: String(workspace.id), started }
+        const recorded = await noteDispatchDecision(ctx, workspace, session, {
+          request: args.task?.trim() ?? '',
+          targetSessionId: started.sessionId,
+          ...args.taskId === undefined ? {} : { taskId: args.taskId },
+        }, signal)
+        return { workspace: String(workspace.id), started, ...recorded }
       }
 
       if (action === 'run') {
@@ -904,17 +930,32 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             signal,
           })
           if (started.admitted) await noteSessionDispatch(ctx, workspace, session, started.sessionId, exec.agent?.role, action)
-          return { workspace: String(workspace.id), started }
+          const recorded = await noteDispatchDecision(ctx, workspace, session, {
+            request: text,
+            targetSessionId: started.sessionId,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          }, signal)
+          return { workspace: String(workspace.id), started, ...recorded }
         }
         const sessionId = String(target.sessionId)
         const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
+        const seqFrom = await lastSeqOf(ctx, sessionId)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
+        const seqTo = await lastSeqOf(ctx, sessionId)
         if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
+        const recorded = await noteDispatchDecision(ctx, workspace, session, {
+          request: text,
+          targetSessionId: sessionId,
+          ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          ...seqFrom === undefined ? {} : { seqFrom },
+          ...seqTo === undefined ? {} : { seqTo },
+        }, signal)
         return {
           workspace: String(workspace.id),
           delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
+          ...recorded,
         }
       }
 
@@ -1177,6 +1218,9 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
   if (args.new_session !== undefined && action !== 'run') {
     violations.push('new_session is accepted only by run')
   }
+  if (args.taskId !== undefined && action !== 'run' && action !== 'start') {
+    violations.push('taskId is accepted only by run and start')
+  }
   if (action === 'run' && args.new_session === true && (args.sessionId?.trim() ?? '') !== '') {
     violations.push('run with new_session: true starts a fresh Session; omit sessionId')
   }
@@ -1379,6 +1423,77 @@ async function noteSessionDispatch(
     action,
     ...role === undefined ? {} : { sourceRole: role },
   })
+}
+
+/** What one dispatch wrote to the decision ledger and the case card. */
+interface DispatchRecord {
+  /** Appended decision, when the ledger accepted the row. */
+  readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
+}
+
+/**
+ * Last event seq one Session log reached.
+ * @param ctx - context carrying session-query.
+ * @param sessionId - Session whose log is read.
+ * @returns the seq, or undefined when the log cannot be observed.
+ */
+async function lastSeqOf(ctx: Context, sessionId: string): Promise<number | undefined> {
+  try {
+    using observation = await ctx.sessionQuery.observeSession(SessionId(sessionId), { projectionMode: 'none' })
+    return observation.events.at(-1)?.seq
+  } catch (error: unknown) {
+    ctx.logger.debug(
+      'workspace-tools: could not observe %s for the decision pointer: %s',
+      sessionId,
+      error instanceof Error ? error.message : String(error),
+    )
+    return undefined
+  }
+}
+
+/**
+ * Record one dispatch in the workspace decision ledger.
+ *
+ * The dispatching Session writes the row, so the record never depends on the
+ * executor's cooperation. A failure is logged and the dispatch keeps its result:
+ * the decision row records the dispatch instead of gating it.
+ * @param ctx - context carrying the store and registry.
+ * @param workspace - workspace the dispatch went into.
+ * @param caller - Session that dispatched.
+ * @param input - the request, target Session, and optional task.
+ * @param signal - cancellation for the store reads and writes.
+ * @returns the decision the ledger appended.
+ */
+async function noteDispatchDecision(
+  ctx: Context,
+  workspace: Workspace,
+  caller: Session,
+  input: {
+    readonly request: string
+    readonly targetSessionId: string
+    readonly taskId?: string | undefined
+    readonly seqFrom?: number | undefined
+    readonly seqTo?: number | undefined
+  },
+  signal: AbortSignal | undefined,
+): Promise<DispatchRecord> {
+  try {
+    const decision = await recordDispatchDecision(ctx, workspace, {
+      request: input.request,
+      targetSessionId: input.targetSessionId,
+      ...input.taskId === undefined ? {} : { taskId: input.taskId },
+      ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+      ...input.seqTo === undefined ? {} : { seqTo: input.seqTo },
+    }, { session: caller, ...signal === undefined ? {} : { signal } })
+    return { decision: { id: decision.id, judgment: decision.judgment } }
+  } catch (error: unknown) {
+    ctx.logger.warn(
+      'workspace-tools: decision record for workspace %s failed: %s',
+      String(workspace.id),
+      error instanceof Error ? error.message : String(error),
+    )
+    return {}
+  }
 }
 
 /**

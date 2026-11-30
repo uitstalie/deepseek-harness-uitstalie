@@ -80,6 +80,39 @@ export interface TaskReceipt {
   readonly alignment?: TaskAlignment | undefined
 }
 
+/** One dispatcher judgment in the append-only workspace decision ledger. */
+export type DecisionJudgment = 'approved' | 'rejected'
+
+/** Where a decision points: the dispatch target Session, its log range, and the task. */
+export interface DecisionPointer {
+  /** Session the decision points into. */
+  readonly sessionId: string
+  /** First event seq the decision cites, when one was observed. */
+  readonly seqFrom?: number | undefined
+  /** Last event seq the decision cites, when one was observed. */
+  readonly seqTo?: number | undefined
+  /** Task the decision dispatched, when the dispatch named one. */
+  readonly taskId?: string | undefined
+}
+
+/** One append-only decision row in `<workspace>/decisions/log.jsonl`. */
+export interface DecisionRecord {
+  /** Stable decision id. */
+  readonly id: string
+  /** ISO-8601 instant the dispatcher recorded the decision. */
+  readonly at: string
+  /** The request the decision answers, bounded to one line. */
+  readonly request: string
+  /** What the dispatcher decided; `rejected` records a refusal. */
+  readonly judgment: DecisionJudgment
+  /** Workspace the decision dispatched into. */
+  readonly target: string
+  /** Outcome placeholder; a later dispatch or closure supplies the final value. */
+  readonly result: string
+  /** Pointer into the target Session log and the task the dispatch serves. */
+  readonly pointer: DecisionPointer
+}
+
 /** One card point mapped to the task-brief item that covers it. */
 export interface TaskCoverage {
   /** Card point, such as `acceptance[0]`. */
@@ -146,6 +179,8 @@ export interface TaskRecord {
   readonly receipts: TaskReceipt[]
   /** Artifact ids published for this task. */
   readonly artifactIds: string[]
+  /** Decision ids the dispatcher linked to this task; absent on tasks written before the ledger existed. */
+  readonly decisions?: string[] | undefined
 }
 
 /** How one intent item was sourced. */

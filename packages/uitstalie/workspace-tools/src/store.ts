@@ -18,6 +18,7 @@ import type {
   ArtifactGrant,
   ArtifactRecord,
   ArtifactReference,
+  DecisionRecord,
   DispatchRelation,
   DispatchReplyState,
   MessageRecord,
@@ -29,6 +30,22 @@ import { WorkspaceRecordError } from './errors.ts'
 
 /** Directory, under `$DSH_HOME`, that owns every workspace's toolset state. */
 export const WORKSPACE_STATE_ROOT = 'workspaces'
+
+/** Durable decision-ledger row schema. */
+const decisionSchema = z.strictObject({
+  id: z.string().min(1),
+  at: z.string(),
+  request: z.string(),
+  judgment: z.enum(['approved', 'rejected']),
+  target: z.string().min(1),
+  result: z.string(),
+  pointer: z.strictObject({
+    sessionId: z.string().min(1),
+    seqFrom: z.number().int().nonnegative().optional(),
+    seqTo: z.number().int().nonnegative().optional(),
+    taskId: z.string().min(1).optional(),
+  }),
+}) satisfies z.ZodType<DecisionRecord>
 
 /** Durable task schema. */
 const taskSchema = z.strictObject({
@@ -89,6 +106,7 @@ const taskSchema = z.strictObject({
     }).optional(),
   })),
   artifactIds: z.array(z.string()),
+  decisions: z.array(z.string()).optional(),
 }) satisfies z.ZodType<TaskRecord>
 
 /** Durable citation schema. */
@@ -272,6 +290,109 @@ export function requestPath(workspaceId: WorkspaceId | string, requestId: string
 /** Relative path of one dispatch relation. */
 export function dispatchPath(workspaceId: WorkspaceId | string, sourceSessionId: string, targetSessionId: string): string {
   return `${dispatchesDirectory(workspaceId)}/${safeSegment(`${sourceSessionId}~${targetSessionId}`)}.json`
+}
+
+/** Relative directory of one workspace's append-only decision ledger. */
+export function decisionsDirectory(workspaceId: WorkspaceId | string): string {
+  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/decisions`
+}
+
+/** Relative path of one workspace's decision ledger. */
+export function decisionLogPath(workspaceId: WorkspaceId | string): string {
+  return `${decisionsDirectory(workspaceId)}/log.jsonl`
+}
+
+/**
+ * Read one decision ledger, in append order.
+ *
+ * A line that is not a valid decision row is skipped: a torn append must not
+ * make every later decision unreadable.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspaceId - workspace whose ledger is read.
+ * @param signal - cancellation for the store read.
+ * @returns the parsed rows, the raw text, and the store version.
+ */
+export async function readDecisionLog(
+  ctx: Context,
+  workspaceId: WorkspaceId | string,
+  signal?: AbortSignal,
+): Promise<{ readonly records: DecisionRecord[]; readonly text: string; readonly version?: string }> {
+  const read = await ctx.dshStore.readFile(undefined, decisionLogPath(workspaceId), {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  const text = read.text ?? ''
+  const records: DecisionRecord[] = []
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    let raw: unknown
+    try {
+      raw = JSON.parse(line)
+    } catch (error: unknown) {
+      ctx.logger.debug(
+        'workspace-tools: skipping an unreadable decision line in %s: %s',
+        decisionLogPath(workspaceId),
+        error instanceof Error ? error.message : String(error),
+      )
+      continue
+    }
+    const parsed = decisionSchema.safeParse(raw)
+    if (parsed.success) records.push(parsed.data)
+  }
+  return { records, text, ...read.version === undefined ? {} : { version: read.version } }
+}
+
+/** Attempts one ledger append makes when a concurrent writer moved the file. */
+const DECISION_APPEND_ATTEMPTS = 3
+
+/**
+ * Append one decision row under a version guard.
+ *
+ * The ledger is append-only: the previous text is kept byte-for-byte and the row
+ * is added after it. A concurrent append surfaces as a stale version, so the
+ * write is retried against the new tail instead of dropping the row.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspaceId - workspace whose ledger is appended.
+ * @param decision - complete row to append.
+ * @param options - Session supplying the store mode, and cancellation.
+ * @returns the appended row and the store version after the write.
+ * @throws Error when the ledger keeps changing or the write itself fails.
+ */
+export async function appendDecision(
+  ctx: Context,
+  workspaceId: WorkspaceId | string,
+  decision: DecisionRecord,
+  options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
+): Promise<{ readonly record: DecisionRecord; readonly version?: string }> {
+  const path = decisionLogPath(workspaceId)
+  for (let attempt = 0; attempt < DECISION_APPEND_ATTEMPTS; attempt += 1) {
+    const current = await readDecisionLog(ctx, workspaceId, options.signal)
+    const separator = current.text === '' || current.text.endsWith('\n') ? '' : '\n'
+    const text = `${current.text}${separator}${JSON.stringify(decision)}\n`
+    try {
+      const written = await ctx.dshStore.writeFile(options.session, path, text, {
+        scope: 'global',
+        ...current.version === undefined ? {} : { expected: current.version },
+        ...options.signal === undefined ? {} : { signal: options.signal },
+      })
+      return { record: decision, ...written.version === undefined ? {} : { version: written.version } }
+    } catch (error: unknown) {
+      if (!isStaleVersion(error) || attempt === DECISION_APPEND_ATTEMPTS - 1) throw error
+    }
+  }
+  throw new WorkspaceRecordError(
+    `${path} kept changing while a decision was appended; re-read the ledger and retry`,
+    'WORKSPACE_RECORD_CORRUPT',
+  )
+}
+
+/**
+ * Whether one failure is the store's stale-version refusal.
+ * @param error - thrown value from a guarded write.
+ * @returns whether the write lost the version race.
+ */
+function isStaleVersion(error: unknown): boolean {
+  return error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION'
 }
 
 /**
