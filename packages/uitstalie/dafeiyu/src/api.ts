@@ -1,8 +1,8 @@
 /**
  * dafeiyu: the host-side capability organizer. It owns the capability
- * registry, the enable gate, per-agent contribution wiring, turn-end
- * dispatch, failure isolation, and disposal; providers only declare what they
- * contribute.
+ * registry, the enable gate, host tool registration, per-agent prompt wiring,
+ * turn-end dispatch, failure isolation, and disposal; providers only declare
+ * what they contribute.
  *
  * The organizer is a composition-level service: it provides `ctx.dafeiyu`,
  * mounts the read-only `remote.dafeiyu` status face, and has no model surface
@@ -22,7 +22,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
-import type {} from '@deepseek-ai/dsh-tools'
+import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import z from '@deepseek-ai/schemastery'
@@ -88,8 +88,15 @@ interface Registration {
   state: RegistrationState
   failure: string | undefined
   lastTurnAt: number | undefined
-  /** Per-agent disposers for the tools and prompt sections this registration added. */
+  /** Per-agent disposers for the prompt sections and tool denies this registration added. */
   readonly registrations: Map<Agent, readonly (() => void)[]>
+  /** Disposers for the tools this registration added to the host tool registry. */
+  readonly hostTools: (() => void)[]
+  /**
+   * Serialized host-tool face: registration and withdrawal wait for running agents
+   * so replacing a definition never invalidates a step that already admitted it.
+   */
+  hostFace: Promise<void>
   /** Set when the registration was removed or the organizer is unloading. */
   retired: boolean
   /**
@@ -210,6 +217,8 @@ export class Dafeiyu extends Service {
       failure: undefined,
       lastTurnAt: undefined,
       registrations: new Map(),
+      hostTools: [],
+      hostFace: Promise.resolve(),
       retired: false,
       generation: 0,
       admitted: new Set(),
@@ -273,6 +282,7 @@ export class Dafeiyu extends Service {
       }
       registration.contribution = contribution
       registration.state = 'active'
+      this.publishHostTools(registration, generation)
     } catch (error: unknown) {
       // An aborted or superseded create must not mark the current generation failed.
       if (!this.isCurrent(registration, generation) || controller.signal.aborted) return
@@ -292,11 +302,128 @@ export class Dafeiyu extends Service {
     await Promise.allSettled([...registration.admitted])
   }
 
-  /** Wire one capability onto one agent; a provider failure rolls back this capability's additions. */
-  private wire(registration: Registration, agent: Agent, contribution: CapabilityContribution): void {
+  /**
+   * Wait until no live Agent is mid-turn.
+   *
+   * A step admits its tool definitions at dispatch; replacing a host registration
+   * while that step runs would make its next call fail as `UNKNOWN_TOOL`.
+   */
+  private async waitForAgentsIdle(): Promise<void> {
+    const agents = this.ctx.get('agents')
+    if (agents === undefined) return
+    const running = agents.list().filter(agent => Dafeiyu.busy(agent))
+    await Promise.allSettled(running.map(agent => agent.whenIdle()))
+  }
+
+  /**
+   * Host tool face: tools are registered on the host tool registry once per
+   * active contribution, so a preset's `tool-face` can hide them. A scope's own
+   * registrations are exempt from its restrictions, which is why per-agent
+   * registration could never be stripped.
+   */
+  private publishHostTools(registration: Registration, generation: number): void {
+    registration.hostFace = registration.hostFace
+      .then(async () => {
+        await this.waitForAgentsIdle()
+        if (!this.isCurrent(registration, generation) || registration.state !== 'active') return
+        const contribution = registration.contribution
+        if (contribution === undefined) return
+        const tools = contribution.tools?.() ?? []
+        if (tools.length === 0) return
+        const registry = this.ctx.get('tools')
+        if (registry !== undefined) {
+          this.applyHostTools(registration, tools, registry)
+          return
+        }
+        // The tool registry can still be settling while this capability activates
+        // (a Loader row ahead of it owns the service). Publish once it appears.
+        this.ctx.inject(['tools'], (child) => {
+          if (!this.isCurrent(registration, generation) || registration.state !== 'active') return
+          const pending = registration.contribution?.tools?.() ?? []
+          if (pending.length === 0) return
+          this.applyHostTools(registration, pending, child.tools)
+        })
+      })
+      .catch((error: unknown) => {
+        this.ctx.logger.warn(
+          'dafeiyu: capability "%s" host tool publish failed: %s',
+          registration.provider.id,
+          errorSummary(error),
+        )
+      })
+  }
+
+  /** Replace the registered host face with one contribution's tools. */
+  private applyHostTools(
+    registration: Registration,
+    tools: readonly ToolDefinition[],
+    registry: Context['tools'],
+  ): void {
+    this.releaseHostTools(registration)
+    try {
+      for (const tool of tools) registration.hostTools.push(registry.register(tool))
+    } catch (error: unknown) {
+      this.releaseHostTools(registration)
+      this.fail(registration, 'tool registration', error)
+    }
+  }
+
+  /** Release the host tool registrations this capability added. */
+  private releaseHostTools(registration: Registration): void {
+    for (const disposer of registration.hostTools.toReversed()) {
+      this.contain(`capability "${registration.provider.id}" host tool disposer`, disposer)
+    }
+    registration.hostTools.length = 0
+  }
+
+  /**
+   * Withdraw this capability's host tools once the agents that admitted them are idle.
+   *
+   * The withdrawal shares {@link publishHostTools}' chain, so a re-enable that
+   * follows cannot interleave with it.
+   * @param registration - the capability whose tools are released.
+   */
+  private withdrawHostTools(registration: Registration): void {
+    if (registration.hostTools.length === 0) return
+    registration.hostFace = registration.hostFace
+      .then(async () => {
+        await this.waitForAgentsIdle()
+        this.releaseHostTools(registration)
+      })
+      .catch((error: unknown) => {
+        this.ctx.logger.warn(
+          'dafeiyu: capability "%s" host tool withdrawal failed: %s',
+          registration.provider.id,
+          errorSummary(error),
+        )
+      })
+  }
+
+  /**
+   * Wire one contribution's prompt sections and agent hooks onto one agent.
+   *
+   * Tools are host-registered by {@link publishHostTools}: a scope's own
+   * registrations are exempt from its tool restrictions, so only a host
+   * registration can be stripped by a preset's `tool-face`. A root-scoped
+   * contribution denies its host tools on child agents instead.
+   * @param registration - the capability owning the contribution.
+   * @param agent - the agent being wired.
+   * @param contribution - the active contribution.
+   * @param isRoot - whether the agent is a root agent.
+   */
+  private wire(
+    registration: Registration,
+    agent: Agent,
+    contribution: CapabilityContribution,
+    isRoot: boolean,
+  ): void {
+    if (contribution.scope === 'root' && !isRoot) {
+      const names = (contribution.tools?.() ?? []).map(tool => tool.name)
+      if (names.length > 0) registration.registrations.set(agent, [agent.ctx.tools.restrict({ deny: names })])
+      return
+    }
     const disposers: (() => void)[] = []
     try {
-      for (const tool of contribution.tools?.(agent) ?? []) disposers.push(agent.ctx.tools.register(tool))
       for (const section of contribution.promptSections?.(agent) ?? []) {
         disposers.push(agent.ctx.systemPrompt.section(section))
       }
@@ -322,8 +449,7 @@ export class Dafeiyu extends Service {
       if (!isContributing(registration)) continue
       const contribution = registration.contribution
       if (contribution === undefined) continue
-      if (contribution.scope === 'root' && !isRoot) continue
-      this.wire(registration, agent, contribution)
+      this.wire(registration, agent, contribution, isRoot)
     }
     this.warnMissingCapabilities()
   }
@@ -444,7 +570,10 @@ export class Dafeiyu extends Service {
     ])
     await Promise.allSettled(registrations.map(registration => this.waitForAdmitted(registration)))
     await Promise.allSettled(registrations.map(registration => this.disposeContribution(registration, registration.contribution)))
-    for (const registration of registrations) this.disposeRegistrations(registration)
+    for (const registration of registrations) {
+      this.releaseHostTools(registration)
+      this.disposeRegistrations(registration)
+    }
     this.turnChains.clear()
   }
 
@@ -523,13 +652,13 @@ export class Dafeiyu extends Service {
     }
     void whenIdle.call(agent).then(() => {
       if (this.disposed || registration.retired) return
-      const agents = this.ctx.get('agents')
+      const agents: AgentRegistry | undefined = this.ctx.get('agents')
       if (agents?.get(agent.session.id) !== agent) return
       this.disposeAgentRegistrations(registration, agent)
       if (registration.state !== 'active') return
       const contribution = registration.contribution
       if (contribution === undefined) return
-      this.wire(registration, agent, contribution)
+      this.wire(registration, agent, contribution, isRootOrNoRegistry(agents, agent))
     }).catch((error: unknown) => {
       this.ctx.logger.warn(
         'dafeiyu: re-wiring capability "%s" after idle failed: %s',
@@ -568,6 +697,7 @@ export class Dafeiyu extends Service {
     const summary = errorSummary(error)
     registration.state = 'failed'
     registration.failure = summary
+    this.withdrawHostTools(registration)
     this.ctx.logger.warn(
       'dafeiyu: capability "%s" %s failed: %s',
       registration.provider.id,
@@ -634,6 +764,7 @@ export class Dafeiyu extends Service {
     await this.waitForAdmitted(registration)
     await this.disposeContribution(registration, registration.contribution)
     registration.contribution = undefined
+    this.withdrawHostTools(registration)
     this.disposeRegistrations(registration)
   }
 
@@ -648,6 +779,7 @@ export class Dafeiyu extends Service {
     const enabled = this.gateFor(registration.provider)
     registration.enabled = enabled
     if (!enabled) {
+      this.withdrawHostTools(registration)
       this.disposeRegistrations(registration)
       registration.state = 'disabled'
       return
@@ -681,7 +813,7 @@ export class Dafeiyu extends Service {
    */
   private async reloadOnce(): Promise<void> {
     if (this.disposed) return
-    const agents = this.ctx.get('agents')
+    const agents: AgentRegistry | undefined = this.ctx.get('agents')
     const rebuilds: Promise<void>[] = []
     for (const registration of this.registrations.values()) {
       const wired = [...registration.registrations.keys()]
@@ -699,7 +831,7 @@ export class Dafeiyu extends Service {
             continue
           }
           this.disposeAgentRegistrations(registration, agent)
-          this.wire(registration, agent, contribution)
+          this.wire(registration, agent, contribution, isRootOrNoRegistry(agents, agent))
         }
       }))
     }
@@ -781,6 +913,11 @@ function isRootAgent(agents: AgentRegistry, agent: Agent): boolean {
     && header.origin !== 'subagent'
     && header.parentSession === undefined
     && (header.delegationDepth ?? 0) === 0
+}
+
+/** Whether the agent is a root agent; a composition without an agent registry treats every agent as root. */
+function isRootOrNoRegistry(agents: AgentRegistry | undefined, agent: Agent): boolean {
+  return agents === undefined || isRootAgent(agents, agent)
 }
 
 /** Whether one registration's turn hook should run for this agent scope. */

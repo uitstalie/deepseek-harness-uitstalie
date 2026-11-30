@@ -67,14 +67,18 @@ export interface CapabilityRuntime {
 
 /** What one enabled capability contributes to the composed agents. */
 export interface CapabilityContribution {
-  /** Which agents receive the contribution; `root` skips child agents. Defaults to `all`. */
+  /**
+   * Which agents receive the prompt sections and agent hooks; `root` skips
+   * child agents, which also get these tools denied. Defaults to `all`.
+   */
   readonly scope?: 'root' | 'all'
   /**
-   * Tools to register on one agent's context.
-   * @param agent - the agent being wired.
+   * Tools this capability registers once on the host tool registry while the
+   * registration is active. Every Agent inherits them, so a preset's
+   * `tool-face` can hide them; a tool registered on an Agent's own scope could not.
    * @returns the tools to register; registration errors fail this capability only.
    */
-  tools?(agent: Agent): readonly ToolDefinition[]
+  tools?(): readonly ToolDefinition[]
   /**
    * Prompt sections to register on one agent's context.
    * @param agent - the agent being wired.

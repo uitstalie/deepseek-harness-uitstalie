@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dafeiyu` is the host-side organizer for optional capabilities such as memory, personality, and jira. It owns the capability registry, the live enable gate, per-agent wiring, completed-turn dispatch, failure isolation, disposal, and the read-only `remote.dafeiyu` status face, so a provider only declares what it contributes. Providers do not subscribe to lifecycle events, register tools, or edit the system prompt themselves; the organizer performs those steps at one place with one decision for child agents and cancelled turns.
+`dafeiyu` is the host-side organizer for optional capabilities such as memory, personality, and jira. It owns the capability registry, the live enable gate, host tool registration, per-agent prompt wiring, completed-turn dispatch, failure isolation, disposal, and the read-only `remote.dafeiyu` status face, so a provider only declares what it contributes. Providers do not subscribe to lifecycle events, register tools, or edit the system prompt themselves; the organizer performs those steps at one place with one decision for child agents and cancelled turns.
 
 It provides `ctx.dafeiyu` and has no model surface. The branch composition mounts it in the `web-app` layer before provider rows; providers declare `inject: ['dafeiyu']`.
 
@@ -53,7 +53,7 @@ const off = ctx.dafeiyu.register({
   async create(runtime) {
     return {
       scope: 'root',
-      tools: agent => memoryTools(runtime.ctx, agent),
+      tools: () => memoryTools(runtime.ctx),
       promptSections: () => [MEMORY_PROMPT_SECTION],
       onTurnEnd: input => queueMemoryJob(runtime.ctx, input),
       dispose: () => releaseProviderResources(),
@@ -82,19 +82,19 @@ const statuses = await ctx.remote.dafeiyu.status()
 
 ## Understand the implementation
 
-`src/index.ts` is the `Dafeiyu` service, `src/types.ts` holds the provider, contribution, turn, and status types, and `src/remote.ts` is the read-only Remote face. The service retains one registration record per provider, containing the provider declaration, the resolved gate, an `AbortController`, the cached contribution, the last failure summary, the last turn timestamp, and the per-agent disposers.
+`src/index.ts` is the `Dafeiyu` service, `src/types.ts` holds the provider, contribution, turn, and status types, and `src/remote.ts` is the read-only Remote face. The service retains one registration record per provider, containing the provider declaration, the resolved gate, an `AbortController`, the cached contribution, the last failure summary, the last turn timestamp, and the disposers for its host tools and its per-agent prompt sections.
 
 The registry validates and stores providers in registration order. `create()` runs once for an enabled registration as soon as `register()` is called; while a returned promise is unsettled, the registration has no contribution, `agent/created` waits for it, and `status()` reports `disabled`. When `create()` resolves, the registration becomes `active`; when it rejects, the record keeps a one-line failure summary and becomes `failed` with no automatic retry.
 
-On `loader/volatile-update` the organizer re-reads the gate for every registration and reconciles only the ids whose value changed: closing a gate stops admission synchronously (state, generation bump, abort, ready settlement), waits for the turn hook it already admitted, then disposes its contribution and revokes the tools and prompt sections it had added to agents; opening it installs a fresh controller and calls `create()` again. Other capabilities keep their contributions and their agents. Enabling a capability after agents exist does not retroactively wire those agents — only agents created afterwards receive the contribution.
+On `loader/volatile-update` the organizer re-reads the gate for every registration and reconciles only the ids whose value changed: closing a gate stops admission synchronously (state, generation bump, abort, ready settlement), waits for the turn hook it already admitted, then disposes its contribution and revokes its host tools and prompt sections; opening it installs a fresh controller and calls `create()` again. Other capabilities keep their contributions and their agents. Enabling a capability after agents exist does not retroactively wire those agents — only agents created afterwards receive the contribution.
 
 Every activation owns a generation, its controller and its ready resolver. A `create()` that settles under an older generation only disposes the contribution it created: it cannot publish over the newer activation, and its rejection cannot mark the newer generation failed. Gate toggles, reloads and retirement are serialized per registration, so two lifecycle steps cannot interleave.
 
-On `agent/created`, the organizer awaits every registration that is still settling and then wires each active capability whose scope matches the agent. `scope: 'root'` skips a child agent, detected through the live agent registry (`ctx.agents.roots()`) because the runtime `Agent` handle does not expose a parent field. Tools are registered with `agent.ctx.tools.register`, prompt sections with `agent.ctx.systemPrompt.section`, and their disposers are retained; `onAgentCreated` runs last. A provider failure during wiring rolls back that capability's additions for this agent and marks the capability failed without touching other capabilities.
+On `agent/created`, the organizer awaits every registration that is still settling and then wires each active capability whose scope matches the agent. Tools are registered on the host tool registry, not on the agent: a scope's own registrations are exempt from its tool restrictions, so a per-agent capability tool could never be stripped by an agent preset's `tool-face`. Registration waits for any agent that admitted the previous face to go idle, because replacing a definition under a running step would fail its next call as `UNKNOWN_TOOL`; when the tool registry has not settled yet, the organizer registers the tools as soon as the service appears. `scope: 'root'` denies those host tools on child agents, detected through the live agent registry (`ctx.agents.roots()`) because the runtime `Agent` handle does not expose a parent field. Prompt sections are registered with `agent.ctx.systemPrompt.section`, their disposers are retained, and `onAgentCreated` runs last. A provider failure during wiring rolls back that capability's additions for this agent and marks the capability failed without touching other capabilities.
 
 On `session/event` of `turn/end` — for every ending, including aborted, errored, blocked, max-token, interrupted and fork-closing turns — the organizer resolves the live agent with `ctx.agents.get(session.id)`, applies the same scope filter, and calls each `onTurnEnd` serially within the session; different sessions dispatch in parallel. A provider that only summarizes successful work checks `input.event.data.reason.kind` itself. Every hook failure is caught, summarized, and recorded as `failed`, and later capabilities still run.
 
-Disposal aborts every registration, waits for its admitted turn hooks and settling `create()` calls, then awaits each contribution's `dispose()`, runs the retained agent-level disposers, and clears the registry. `register()`'s disposer follows the same path for one registration. A reload aborts and drains the old generation, awaits the old contribution's disposal before calling `create()` again, then re-wires the agents that were already wired.
+Disposal aborts every registration, waits for its admitted turn hooks and settling `create()` calls, then awaits each contribution's `dispose()`, runs the retained host-tool and agent-level disposers, and clears the registry. `register()`'s disposer follows the same path for one registration. A reload aborts and drains the old generation, awaits the old contribution's disposal before calling `create()` again, then re-wires the agents that were already wired and republishes the host tool face once they are idle.
 
 The Remote face mounts beside the service in the same row as `remote.dafeiyu`, publishes exactly one method (`status`), and never writes: the gate is the organizer's own profile configuration, written through the settings namespace of the `dafeiyu` row, not through this face.
 

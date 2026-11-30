@@ -17,6 +17,9 @@ import Include from '@deepseek-ai/cordis-plugin-include'
 import { assembleContextFor, type Agent } from '@deepseek-ai/dsh-agent'
 import * as AgentPlugin from '@deepseek-ai/dsh-agent'
 import * as AgentLoopPlugin from '@deepseek-ai/dsh-agent-loop'
+import * as AgentPresetPlugin from '@deepseek-ai/dsh-agent-preset'
+import * as AgentPresetRegistryPlugin from '@deepseek-ai/dsh-agent-preset-registry'
+import * as ToolFacePlugin from '../../../preset/agent-preset/src/tool-face.ts'
 import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
 import * as JobsPlugin from '@deepseek-ai/dsh-jobs'
 import * as JobsLocalPlugin from '@deepseek-ai/dsh-jobs-local'
@@ -71,7 +74,7 @@ async function capabilityRows(): Promise<ReadonlyMap<string, string>> {
 }
 
 /** Boot the support rows plus the real capability rows through the real Loader. */
-async function boot(project: string, rows: ReadonlyMap<string, string>): Promise<Context> {
+async function boot(project: string, rows: ReadonlyMap<string, string>, extra: readonly string[] = []): Promise<Context> {
   const support = [
     "- name: '@deepseek-ai/dsh-llm'",
     "- name: '@deepseek-ai/dsh-session'",
@@ -92,7 +95,7 @@ async function boot(project: string, rows: ReadonlyMap<string, string>): Promise
   ]
   const capabilities = CAPABILITY_ROWS.map(id => `- name: '${rows.get(id) ?? ''}'`)
   const configPath = join(project, 'cordis.yml')
-  await writeFile(configPath, [...support, ...capabilities].join('\n'))
+  await writeFile(configPath, [...support, ...capabilities, ...extra].join('\n'))
   const ctx = new Context()
   context = ctx
   ctx.baseUrl = pathToFileURL(project).href + '/'
@@ -116,6 +119,9 @@ async function boot(project: string, rows: ReadonlyMap<string, string>): Promise
     ['@deepseek-ai/dsh-personality', PersonalityPlugin],
     ['@deepseek-ai/dsh-store-atom', StoreAtomPlugin],
     ['@deepseek-ai/dsh-tool-dsh-store', ToolDshStorePlugin],
+    ['@deepseek-ai/dsh-agent-preset', AgentPresetPlugin],
+    ['@deepseek-ai/dsh-agent-preset-registry', AgentPresetRegistryPlugin],
+    ['@deepseek-ai/dsh-agent-preset/tool-face', ToolFacePlugin],
   ])
   ctx.loader.internal = {
     version: 'v2',
@@ -161,4 +167,50 @@ test('the branch layer wires the capability providers onto a production agent', 
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeDefined()
   const assembly = await ctx.systemPrompt.assemble(assembleContextFor(agent))
   expect(assembly.sections.map(section => section.name)).toEqual(expect.arrayContaining(['memory', 'personality']))
+})
+
+
+/**
+ * Host-registered capability tools are inherited, so a preset's `tool-face` can strip
+ * them. Per-agent registration left them exempt from the preset's own restriction;
+ * one tool outside the declared allow list must fail this test.
+ */
+test('a restricted preset sees exactly its declared tools, not the capability tools', async () => {
+  root = await mkdtemp(join(tmpdir(), 'dafeiyu-preset-face-'))
+  const project = root
+  await mkdir(join(project, '.git'), { recursive: true })
+  const rows = await capabilityRows()
+  const ctx = await boot(project, rows, [
+    "- name: '@deepseek-ai/dsh-agent-preset-registry'",
+    '  config:',
+    '    default: restricted',
+    "- name: '@deepseek-ai/dsh-agent-preset'",
+    '  config:',
+    '    id: restricted',
+    '    order: 1',
+    '    plugins:',
+    '      - id: tool-face',
+    "        name: '@deepseek-ai/dsh-agent-preset/tool-face'",
+    '        config:',
+    '          allow:',
+    '            - memory_search',
+  ])
+  await vi.waitFor(() => {
+    expect(ctx.dafeiyu.status().map(entry => entry.state)).toEqual(['active', 'active', 'active'])
+  })
+
+  const full = await ctx.agents.create({ sessionId: SessionId('preset-face-full') })
+  const fullNames = ctx.tools.schemas(full.agent).map(schema => schema.name)
+  expect(fullNames).toEqual(expect.arrayContaining(['memory_search', 'memory_write', 'personality_apply', 'tool-dsh-store']))
+
+  const restricted = await ctx.agents.create({
+    sessionId: SessionId('preset-face-restricted'),
+    setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'restricted') },
+  })
+  // Exactly the declared allow list: one extra tool means a capability tool escaped
+  // host registration or the preset mounted a tool it did not declare.
+  expect(ctx.tools.schemas(restricted.agent).map(schema => schema.name)).toEqual(['memory_search'])
+
+  await restricted.dispose()
+  await full.dispose()
 })

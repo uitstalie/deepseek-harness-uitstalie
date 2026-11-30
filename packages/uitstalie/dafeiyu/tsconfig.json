@@ -33,6 +33,12 @@
       "path": "../../core/tools"
     },
     {
+      "path": "../../preset/agent-preset"
+    },
+    {
+      "path": "../../preset/agent-preset-registry"
+    },
+    {
       "path": "../../typert/protocol"
     },
     {
