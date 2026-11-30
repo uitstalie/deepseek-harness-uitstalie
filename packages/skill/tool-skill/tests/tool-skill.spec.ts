@@ -364,7 +364,8 @@ describe('dsh-tool-skill', () => {
 
     const prefix = await composePrefix(ctx, '/workspace')
     const catalog = prefix.find(message => message.source?.kind === 'skill-catalog')
-    expect(catalog?.source.entries).toEqual([
+    if (catalog?.source.kind !== 'skill-catalog') throw new Error('catalog message missing')
+    expect(catalog.source.entries).toEqual([
       { name: 'long-skill', description: 'Use when alpha beta gamma delta…' },
       { name: 'short-skill', description: 'Short skill tag.' },
     ])
