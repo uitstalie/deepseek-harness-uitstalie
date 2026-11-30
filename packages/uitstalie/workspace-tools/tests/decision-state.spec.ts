@@ -392,6 +392,41 @@ test('a failed delivery appends a failed row and keeps the pending row', async (
   expect(await ledgerRows()).toHaveLength(3)
 })
 
+test('done without a receipt is refused until one is appended', async () => {
+  const taskId = await createTask('done gate')
+  const started = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'in_progress',
+  })
+  expect(started.isError, textOf(started)).toBe(false)
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'done',
+  })
+  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_TASK_NO_RECEIPT' } } })
+
+  const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt', workspace: String(workspace.id), taskId, status: 'in_progress', note: 'work recorded',
+  })
+  expect(receipt.isError, textOf(receipt)).toBe(false)
+  const done = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'done',
+  })
+  expect(done.isError, textOf(done)).toBe(false)
+  expect((valueOf(done) as { readonly status: string }).status).toBe('done')
+
+  // A receipt can also carry the closing status itself; the gate admits it
+  // because that call is the receipt.
+  const receiptTask = await createTask('closing receipt')
+  const open = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId: receiptTask, status: 'in_progress',
+  })
+  expect(open.isError, textOf(open)).toBe(false)
+  const closing = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt', workspace: String(workspace.id), taskId: receiptTask, status: 'done', note: 'finished',
+  })
+  expect(closing.isError, textOf(closing)).toBe(false)
+  expect((valueOf(closing) as { readonly status: string }).status).toBe('done')
+})
+
 test('run with an unknown sessionId starts nothing and writes no decision', async () => {
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'reuse a ghost',

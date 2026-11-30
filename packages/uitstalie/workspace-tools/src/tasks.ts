@@ -1107,7 +1107,7 @@ async function appendReceipt(
   let effective = status
   let deviations: string[] | undefined
   if (status === 'done') {
-    const gate = await doneGate(ctx, workspace, stored.task, alignment, signal)
+    const gate = await doneGate(ctx, workspace, stored.task, alignment, signal, { withReceipt: true })
     if (!gate.ok) {
       if (gate.code === 'INTENT_ALIGNMENT_UNSATISFIED') {
         effective = gate.effectiveStatus
@@ -1195,13 +1195,13 @@ async function requireDoneGate(
 type DoneGateRefusal =
   | {
     readonly ok: false
-    readonly code: 'INTENT_ALIGNMENT_MISSING' | 'INTENT_ALIGNMENT_INCOMPLETE' | 'INTENT_INVALID' | 'INTENT_INCOMPLETE'
-    readonly error: WorkspaceIntentError
+    readonly code: 'NO_RECEIPT' | 'INTENT_ALIGNMENT_MISSING' | 'INTENT_ALIGNMENT_INCOMPLETE' | 'INTENT_INVALID' | 'INTENT_INCOMPLETE'
+    readonly error: WorkspaceIntentError | WorkspaceTaskError
   }
   | {
     readonly ok: false
     readonly code: 'INTENT_ALIGNMENT_UNSATISFIED'
-    readonly error: WorkspaceIntentError
+    readonly error: WorkspaceIntentError | WorkspaceTaskError
     readonly effectiveStatus: 'waiting_review' | 'blocked'
     readonly deviations: string[]
   }
@@ -1216,6 +1216,7 @@ type DoneGate = { readonly ok: true } | DoneGateRefusal
  * @param task - task about to move to `done`.
  * @param alignment - alignment supplied by this call, when it supplied one.
  * @param signal - cancellation for the store reads.
+ * @param options - whether the call appends the receipt that closes the task.
  * @returns the gate outcome.
  */
 async function doneGate(
@@ -1224,7 +1225,19 @@ async function doneGate(
   task: TaskRecord,
   alignment: TaskAlignment | undefined,
   signal: AbortSignal | undefined,
+  options: { readonly withReceipt?: boolean } = {},
 ): Promise<DoneGate> {
+  if (options.withReceipt !== true && task.receipts.length === 0) {
+    return {
+      ok: false,
+      code: 'NO_RECEIPT',
+      error: new WorkspaceTaskError(
+        `task ${task.taskId} cannot move to done without a receipt; append one with `
+        + 'workspace_tasks receipt (status done) or record the work it did first',
+        'WORKSPACE_TASK_NO_RECEIPT',
+      ),
+    }
+  }
   if (task.intentId === undefined || task.intentVersion === undefined) return { ok: true }
   const effective = alignment ?? latestAlignment(task)
   if (effective === undefined) {

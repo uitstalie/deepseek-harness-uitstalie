@@ -252,6 +252,7 @@ test('done and cancelled tasks stop notifying', async () => {
   const done = await createTask(String(executor.session.id))
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: cancelled, status: 'cancelled' })
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: done, status: 'in_progress' })
+  await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'receipt', taskId: done, status: 'in_progress' })
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: done, status: 'done' })
 
   await finishTurn()

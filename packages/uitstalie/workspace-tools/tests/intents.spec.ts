@@ -483,6 +483,11 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
   const taskId = taskOf(created).taskId
   await startTask(workspaceA, taskId)
 
+  // A done transition needs some receipt on the task before the alignment gate
+  // is reached; this receipt records the start of the work.
+  await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt', workspace: String(workspaceA.id), taskId, status: 'in_progress',
+  })
   const noAlignment = await updateTask(workspaceA, taskId, 'done', 'done-no-alignment')
   expectCode(noAlignment, 'INTENT_ALIGNMENT_MISSING')
 
