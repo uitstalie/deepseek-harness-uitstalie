@@ -39,7 +39,7 @@ export type WorkspaceSessionStatus = 'running' | 'idle' | 'blocked' | 'done'
 export const WORKSPACE_SESSION_STATUSES: readonly WorkspaceSessionStatus[] = ['running', 'idle', 'blocked', 'done']
 
 /** Actions that only read a workspace. */
-export const WORKSPACE_SESSION_READ_ACTIONS = ['list', 'get'] as const
+export const WORKSPACE_SESSION_READ_ACTIONS = ['list', 'list_workspaces', 'get'] as const
 
 /** Actions that create or change a real Session; a cross-workspace write requires the super agent. */
 export const WORKSPACE_SESSION_LIFECYCLE_ACTIONS = [
@@ -253,9 +253,23 @@ export interface DeletedSession {
 }
 
 /** One `workspace_sessions` result value. */
+/** One registered workspace as `list_workspaces` returns it. */
+export interface WorkspaceIndexEntry {
+  /** Registry identity. */
+  readonly id: string
+  /** Display title. */
+  readonly title: string
+  /** Workspace role resolved from the durable record. */
+  readonly role: 'agent' | 'super'
+  /** Number of sessions the registry accounts to this workspace. */
+  readonly sessions: number
+}
+
 export interface WorkspaceSessionsValue {
-  /** Workspace the result belongs to. */
-  readonly workspace: string
+  /** Workspace the result belongs to; absent for `list_workspaces`. */
+  readonly workspace?: string
+  /** Registry index returned by `list_workspaces`. */
+  readonly workspaces?: readonly WorkspaceIndexEntry[]
   /** Paged session summaries. */
   readonly items?: SessionSummary[]
   /** Detailed view returned by `get`. */
@@ -590,7 +604,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         type: 'string',
         required: true,
         enum: [...WORKSPACE_SESSION_ACTIONS],
-        description: '`list`/`get` read a workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, '
+        description: '`list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, '
           + '`archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the '
           + 'super agent.',
       },
@@ -669,7 +683,20 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         type: 'object',
         additionalProperties: false,
         properties: {
-          workspace: { type: 'string', required: true },
+          workspace: { type: 'string' },
+          workspaces: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string', required: true },
+                title: { type: 'string', required: true },
+                role: { type: 'string', required: true, enum: ['agent', 'super'] },
+                sessions: { type: 'integer', required: true },
+              },
+            },
+          },
           items: {
             type: 'array',
             items: {
@@ -804,6 +831,20 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
     async execute(args, exec) {
       const session = requireCallerSession(exec.agent?.session, 'workspace_sessions')
       const action = args.action as WorkspaceSessionAction
+      if (action === 'list_workspaces') {
+        if (args.workspace !== undefined && args.workspace.trim() !== '') {
+          throw new ToolArgsError(['workspace_sessions with action "list_workspaces" takes no workspace; it reads the registry index'])
+        }
+        const workspaces = [...workspaceDirectory(ctx).list()]
+          .sort((left, right) => String(left.id) < String(right.id) ? -1 : String(left.id) > String(right.id) ? 1 : 0)
+          .map(workspace => ({
+            id: String(workspace.id),
+            title: workspace.title,
+            role: workspace.role,
+            sessions: workspace.sessionIds.length,
+          }))
+        return { workspaces }
+      }
       if (action === 'get') {
         if (args.sessionId === undefined || args.sessionId.trim() === '') {
           throw new ToolArgsError(['workspace_sessions with action "get" requires sessionId'])
@@ -2208,6 +2249,12 @@ function activeTaskBySession(tasks: readonly TaskRecord[]): ReadonlyMap<string, 
  * @returns the model-facing text.
  */
 function renderSessions(value: WorkspaceSessionsValue): string {
+  const index = value.workspaces
+  if (index !== undefined) {
+    if (index.length === 0) return 'No workspaces are registered.'
+    return index.map(workspace =>
+      `- ${workspace.title} (${workspace.id}) · ${workspace.role} · ${String(workspace.sessions)} session${workspace.sessions === 1 ? '' : 's'}`).join('\n')
+  }
   const lifecycle = renderLifecycle(value)
   if (lifecycle !== undefined) return lifecycle
   const details = value.session

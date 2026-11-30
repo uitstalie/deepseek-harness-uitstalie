@@ -18,8 +18,8 @@
   en: 24b44e6c44205a45
   zh: e30e027f004c712f
 /deepseek-ai-dsh-workspace-tools/tools:
-  en: cef15b2409d6fa8d
-  zh: 62231429927256f9
+  en: ddf92402cf462253
+  zh: 33b09c357ca2ae32
 /deepseek-ai-dsh-workspace-tools/write-lease:
   en: a989f774f0b6156c
   zh: 0e24d83e41885cd5
@@ -36,11 +36,11 @@
   en: 760826e4b97b24a0
   zh: 238c89535cdba88a
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/what-the-model-sees:
-  en: dbd684751bebe67b
-  zh: 15963c0bf7bf320b
+  en: 534fbca873706406
+  zh: aea9c00968d082df
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/token-effect:
-  en: 739773c3eaec5cfb
-  zh: 5d5631b5ca6eb58e
+  en: f795ed427487a090
+  zh: 573553166de8aa42
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/kv-cache-effect:
   en: d939f14b34513625
   zh: 3799bbd3b7a63966
@@ -48,5 +48,5 @@
   en: 8f3fe33bacfa05ed
   zh: 2db064e4df3f144c
 /deepseek-ai-dsh-workspace-tools/known-limitations-and-deferred-work/dev-note:
-  en: 81aa8317b87acb3d
-  zh: d064e77cb7b43173
+  en: e4c506e5a95da9e6
+  zh: 17a7d27675632739

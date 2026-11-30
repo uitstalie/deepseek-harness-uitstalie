@@ -107,6 +107,37 @@ test('a session sees only its own workspace; a cross-workspace read needs the ex
   expect(textOf(subdirectory)).toContain('is not registered')
 })
 
+test('list_workspaces returns the registry index and takes no workspace', async () => {
+  const a = await registerWorkspace(mounted.registry, projectA, 'index-a')
+  const b = await registerWorkspace(mounted.registry, projectB, 'index-b')
+  const agent = await createRoot(mounted, 'index-reader', projectA)
+  await a.attachSession(agent.session.id)
+
+  const index = await callTool(mounted.ctx, agent, 'workspace_sessions', { action: 'list_workspaces' })
+  expect(index.isError).toBe(false)
+  const rows = (valueOf(index) as { workspaces: { id: string; title: string; role: string; sessions: number }[] }).workspaces
+  expect(rows.map(row => row.id)).toEqual([String(a.id), String(b.id)].sort())
+  expect(rows.find(row => row.id === String(a.id))).toEqual({
+    id: String(a.id),
+    title: 'index-a',
+    role: 'agent',
+    sessions: 1,
+  })
+  expect(rows.find(row => row.id === String(b.id))).toEqual({
+    id: String(b.id),
+    title: 'index-b',
+    role: 'agent',
+    sessions: 0,
+  })
+
+  const named = await callTool(mounted.ctx, agent, 'workspace_sessions', {
+    action: 'list_workspaces',
+    workspace: String(a.id),
+  })
+  expect(named.isError).toBe(true)
+  expect(textOf(named)).toContain('takes no workspace')
+})
+
 test('every session gets the same static workspace directory section', async () => {
   const a = await registerWorkspace(mounted.registry, projectA, 'a')
   const b = await registerWorkspace(mounted.registry, projectB, 'b')
@@ -121,8 +152,11 @@ test('every session gets the same static workspace directory section', async () 
   const superSection = superAssembly.sections.find(section => section.name === 'workspace-directory')
   expect(ordinarySection).toBeDefined()
   expect(ordinarySection?.text).toBe(superSection?.text)
-  expect(ordinarySection?.text).toContain(`- a (${String(a.id)}) · ${a.path}`)
-  expect(ordinarySection?.text).toContain(`- b (${String(b.id)}) · ${b.path}`)
+  expect(ordinarySection?.text).toContain('registered workspace')
+  expect(ordinarySection?.text).toContain('list_workspaces')
+  // A pointer, not the registry list: identity comes from the on-demand action.
+  expect(ordinarySection?.text).not.toContain(`(${String(a.id)})`)
+  expect(ordinarySection?.text).not.toContain(a.path)
   // Identity only: no status, no task, and no memory content in the static list.
   expect(ordinarySection?.text).not.toContain('running')
   expect(ordinarySection?.text).not.toContain('task-')
