@@ -105,6 +105,8 @@ export type WorkspaceSessionCode =
   | 'WORKSPACE_SESSION_FORBIDDEN'
   | 'WORKSPACE_SESSION_UNAVAILABLE'
   | 'WORKSPACE_SESSION_INVALID'
+  | 'WORKSPACE_SESSION_CONTEXT_GATE'
+  | 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION'
 
 /** A Session lifecycle action was refused by the role rule, a missing host service, or an unusable target. */
 export class WorkspaceSessionError extends HarnessError {

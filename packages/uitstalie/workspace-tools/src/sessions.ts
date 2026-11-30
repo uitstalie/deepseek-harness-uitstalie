@@ -580,7 +580,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'and `get` reports a snapshot rather than waiting. A delivery into a Session at or above '
       + `${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% context occupancy is refused before anything is `
       + 'admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its '
-      + 'turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` cannot '
+      + 'turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` '
+      + '(`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot '
       + 'shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; '
       + 'a target the host cannot measure is delivered and marked `unmeasured`. After '
       + 'dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.',
@@ -1761,7 +1762,7 @@ function enforceDispatchContextGate(
   const retry = action === 'abort'
     ? 'deliver the text with `append` instead of retrying `abort`'
     : 'retry this call'
-  const cannotShrink = 'rejected with code=summary (manual compaction could not produce a smaller summary) '
+  const cannotShrink = 'rejected with code=summary (WORKSPACE_SESSION_COMPACT_NO_REDUCTION) '
     + 'or reports compacted=false'
   const remedy = running
     ? `call workspace_sessions with ${stop} to end the running turn, then with ${compact}, then ${retry}. `
@@ -1776,7 +1777,7 @@ function enforceDispatchContextGate(
     + `percent=${String(percent)}, tokens=${String(usage.tokens)}, window=${String(usage.window)}, `
     + `threshold=${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}. Nothing was delivered. `
     + `remedy: ${remedy}.`,
-    'WORKSPACE_SESSION_INVALID',
+    'WORKSPACE_SESSION_CONTEXT_GATE',
   )
 }
 
@@ -1864,10 +1865,12 @@ async function compactWorkspaceSession(
       shadowedTokens: result?.shadowedTokenCount ?? 0,
     }
   } catch (error: unknown) {
-    const code = compactionCodeOf(error)
+    const engineCode = compactionCodeOf(error)
     throw new WorkspaceSessionError(
-      `the Session was not compacted (code=${code}): ${messageOf(error)}`,
-      'WORKSPACE_SESSION_INVALID',
+      `the Session was not compacted (code=${engineCode}): ${messageOf(error)}`,
+      engineCode === 'summary'
+        ? 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION'
+        : 'WORKSPACE_SESSION_INVALID',
     )
   }
 }

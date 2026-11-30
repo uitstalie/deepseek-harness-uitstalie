@@ -229,6 +229,7 @@ test('a 31% idle target is refused before admission with a compact remedy', asyn
   for (const [action, args] of Object.entries(attempts)) {
     const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', args)
     expect(refused.isError, `${action} must be refused at 31%`).toBe(true)
+    expect(refused).toMatchObject({ error: { info: { code: 'WORKSPACE_SESSION_CONTEXT_GATE' } } })
     const body = textOf(refused)
     expect(body).toContain('sessionId=gate-idle')
     expect(body).toContain('percent=31')
@@ -319,28 +320,44 @@ test('workspace_message.send is exempt from the gate', async () => {
 test('a compaction that cannot shrink the history points at a new Session with a handover', async () => {
   await targetAgent('gate-no-shrink', false)
   installMeter(mounted, 310, 1000)
+  let failure: unknown = Object.assign(new Error('manual compaction could not produce a smaller summary'), {
+    name: 'ManualCompactionError',
+    code: 'summary',
+  })
   mounted.ctx.provide('compaction' as never, {
     compactNow: async () => {
-      throw Object.assign(new Error('manual compaction could not produce a smaller summary'), {
-        name: 'ManualCompactionError',
-        code: 'summary',
-      })
+      throw failure
     },
   } as never)
 
   const compacted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'compact', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink',
   })
-  expect(compacted.isError).toBe(true)
+  expect(compacted).toMatchObject({
+    isError: true,
+    error: { info: { code: 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION' } },
+  })
   expect(textOf(compacted)).toContain('code=summary')
   expect(textOf(compacted)).toContain('could not produce a smaller summary')
+
+  // A running-turn refusal keeps the plain invalid code: only the
+  // no-smaller-summary refusal is what the new-Session remedy follows.
+  failure = Object.assign(new Error('manual compaction: the session already has an open turn'), {
+    name: 'ManualCompactionError',
+    code: 'busy',
+  })
+  const busy = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'compact', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink',
+  })
+  expect(busy).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_SESSION_INVALID' } } })
+  expect(textOf(busy)).toContain('code=busy')
 
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink', text: 'do the task',
   })
   expect(refused.isError).toBe(true)
   const body = textOf(refused)
-  expect(body).toContain('code=summary')
+  expect(body).toContain('WORKSPACE_SESSION_COMPACT_NO_REDUCTION')
   expect(body).toContain('"new_session":true')
   expect(body).toContain('handover')
   expect(controller.prompts).toHaveLength(0)
