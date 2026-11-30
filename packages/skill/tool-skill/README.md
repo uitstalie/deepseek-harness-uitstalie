@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Agents can discover and load skills during a session. For every Agent in the scope where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request. The tool loads full instructions; users can invoke user-invocable skills with `/name`. Entry, model-invocability, and completeness changes append a replacement catalog. Incomplete discovery publishes confirmed skills with a warning, including when none are confirmed. Configure `catalogDescriptionMaxLength` to cap descriptions.
+Agents can discover and load skills during a session. For every Agent in the scope where the `skill` tool is registered, model-invocable skills or incomplete discovery produce a durable catalog before the first request. The tool loads full instructions; users can invoke user-invocable skills with `/name`. Entry, model-invocability, and completeness changes append a replacement catalog. Incomplete discovery publishes confirmed skills with a warning, including when none are confirmed. Configure `catalogDescriptionMaxLength` to cap description bytes and `catalogDescriptionWords` to cap description words.
 
 ## Table of Contents
 
@@ -35,7 +35,7 @@ Use it when agents should discover and load skills during a session. Skip it whe
 
 ### Mount and configure
 
-Load the plugin together with the skill registry and at least one provider. The only configuration caps the normalized description length rendered in the catalog.
+Load the plugin together with the skill registry and at least one provider. Configuration caps the normalized description rendered in the catalog, by length and by word count.
 
 ```yaml
 - name: '@deepseek-ai/dsh-skill'
@@ -46,6 +46,7 @@ Load the plugin together with the skill registry and at least one provider. The 
 | Field | Default | Meaning |
 |---|---|---|
 | `catalogDescriptionMaxLength` | `500` | Maximum normalized description length rendered in the session catalog; minimum 3 |
+| `catalogDescriptionWords` | unset | Maximum words of each description rendered in the session catalog; omit to render the full length-capped description; minimum 1 |
 | `excludedSkills` | `[]` | Exact skill names this tool omits from the session catalog, named loads and user `/name` invocations |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-tool-skill) is the exhaustive source for every accepted field.
@@ -150,7 +151,7 @@ A user may also invoke a skill directly; its <skill_content> block then appears 
 
 #### Token effect
 
-Repeated input cost scales with skill count and `catalogDescriptionMaxLength`; no initial catalog tokens are sent when discovery is complete and empty; an Agent whose scope restricts or shadows the tool still receives the catalog. Each entry or completeness change adds one retained replacement message; incomplete discovery adds a warning.
+Repeated input cost scales with skill count, `catalogDescriptionMaxLength`, and `catalogDescriptionWords`; no initial catalog tokens are sent when discovery is complete and empty; an Agent whose scope restricts or shadows the tool still receives the catalog. Each entry or completeness change adds one retained replacement message; incomplete discovery adds a warning.
 
 #### KV Cache effect
 

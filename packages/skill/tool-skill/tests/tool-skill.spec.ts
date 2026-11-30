@@ -344,6 +344,33 @@ describe('dsh-tool-skill', () => {
     expect(renderPrompt(await ctx.systemPrompt.assemble({ agent: agentForCwd('/workspace') }))).not.toContain('<available_skills>')
   })
 
+  it('truncates catalog descriptions to the configured word budget', async () => {
+    const home = await tempDir('tool-catalog-words')
+    const ctx = await setup(home, { catalogDescriptionWords: 6 })
+    ctx.skills.register({
+      name: 'long-skill',
+      description: 'Use when alpha beta gamma delta epsilon zeta eta theta.',
+      source: 'runtime',
+      provider: 'runtime',
+      content: 'Long body.',
+    })
+    ctx.skills.register({
+      name: 'short-skill',
+      description: 'Short skill tag.',
+      source: 'runtime',
+      provider: 'runtime',
+      content: 'Short body.',
+    })
+
+    const prefix = await composePrefix(ctx, '/workspace')
+    const catalog = prefix.find(message => message.source?.kind === 'skill-catalog')
+    expect(catalog?.source.entries).toEqual([
+      { name: 'long-skill', description: 'Use when alpha beta gamma delta…' },
+      { name: 'short-skill', description: 'Short skill tag.' },
+    ])
+    expect(JSON.stringify(catalog)).toContain('- `long-skill`: Use when alpha beta gamma delta…')
+  })
+
   it('does not inject a catalog when no model-invocable skills are available', async () => {
     const home = await tempDir('tool-empty-catalog')
     const ctx = await setup(home)

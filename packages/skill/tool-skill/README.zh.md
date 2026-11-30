@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-agent 可以在会话期间发现并加载 skill。对于注册了 `skill` 工具的作用域中的每个 Agent，只要存在模型可调用的 skill 或发现不完整，就会在首次请求前生成持久目录。工具加载完整指令；用户可以用 `/name` 调用用户可调用的 skill。条目、模型可调用性和完整性变化会追加替换目录。发现不完整时会发布已确认的 skill 并附带警告，即使没有确认任何 skill。可配置 `catalogDescriptionMaxLength` 来限制描述长度。
+agent 可以在会话期间发现并加载 skill。对于注册了 `skill` 工具的作用域中的每个 Agent，只要存在模型可调用的 skill 或发现不完整，就会在首次请求前生成持久目录。工具加载完整指令；用户可以用 `/name` 调用用户可调用的 skill。条目、模型可调用性和完整性变化会追加替换目录。发现不完整时会发布已确认的 skill 并附带警告，即使没有确认任何 skill。可配置 `catalogDescriptionMaxLength` 限制描述字节数、`catalogDescriptionWords` 限制描述词数。
 
 ## 目录
 
@@ -35,7 +35,7 @@ agent 可以在会话期间发现并加载 skill。对于注册了 `skill` 工�
 
 ### 挂载与配置
 
-与 skill 注册表和至少一个提供方一起加载该插件。唯一配置项限制目录中渲染的规范化描述长度。
+与 skill 注册表和至少一个提供方一起加载该插件。配置项按长度和词数限制目录中渲染的规范化描述。
 
 ```yaml
 - name: '@deepseek-ai/dsh-skill'
@@ -46,6 +46,7 @@ agent 可以在会话期间发现并加载 skill。对于注册了 `skill` 工�
 | 字段 | 默认值 | 含义 |
 |---|---|---|
 | `catalogDescriptionMaxLength` | `500` | 会话目录中渲染的规范化描述最大长度；最小为 3 |
+| `catalogDescriptionWords` | 未设置 | 会话目录中每个描述的最大词数；省略时渲染完整的长限制描述；最小为 1 |
 | `excludedSkills` | `[]` | 此工具按确切名称排除的 Skill，对会话目录、按名加载和用户的 `/name` 调用均生效 |
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-tool-skill)是每个受支持字段的穷尽式真源。
@@ -150,7 +151,7 @@ A user may also invoke a skill directly; its <skill_content> block then appears 
 
 #### Token 影响
 
-重复输入成本随 skill 数量和 `catalogDescriptionMaxLength` 增长；当发现完整且列表为空时，不会发送初始目录 token；作用域限制或遮蔽该工具的 Agent 仍会收到目录。每次条目或完整性变化都会添加一条保留的替换消息；发现不完整时会附带警告。
+重复输入成本随 skill 数量、`catalogDescriptionMaxLength` 和 `catalogDescriptionWords` 增长；当发现完整且列表为空时，不会发送初始目录 token；作用域限制或遮蔽该工具的 Agent 仍会收到目录。每次条目或完整性变化都会添加一条保留的替换消息；发现不完整时会附带警告。
 
 #### KV Cache 影响
 
