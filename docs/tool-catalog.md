@@ -31,7 +31,6 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | The Desktop Standard and Creator modes and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | - | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
 | `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | - | One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description. |
-| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | - | One workspace-scoped store tool over `<projectRoot>/.dsh`: the plugin creates that root on demand for a session that may write (a read-only session is left untouched and retried after its mode changes), and it mounts a read-only Remote namespace for the Web sidebar whenever a workspace registry is composed. The model face is the `store` dafeiyu capability: `capabilities.store.enabled=false` removes the tool without unloading the store. Execution needs an owning Agent session; the project root is discovered the same way the skill filesystem discovers it. |
 | `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`, `ctx.fs` | `tool/call`, `fs/observed after view presence/absence, edit absence, or successful mutation`, `tool/result` | - | Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API. |
 | `@deepseek-ai/dsh-tool-fs` | `apply_patch`, `edit`, `read`, `read_image`, `write` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.systemPrompt`, `ctx.attachments (image-tool registration)`, `ctx.llm + an image-capable route (image-tool execution)` | `tool/call`, `fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`, `fs/observed after read presence/absence or successful file operation`, `durable attachment (read_image)`, `tool/result` | - | The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `standard`, `ptc`, and `cordis` presets. |
 | `@deepseek-ai/dsh-tool-fs-search` | `glob`, `grep` | `ctx.workingDirectory`, `ctx.tools`, `ctx.subprocess`, `ctx.systemPrompt` | `tool/call`, `tool/result` | - | glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments. |
@@ -1269,59 +1268,6 @@ Run commands in a persistent PowerShell shell. State, including the current dire
 Source: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.
-
-<a id="deepseek-aidsh-tool-dsh-store"></a>
-
-## `@deepseek-ai/dsh-tool-dsh-store`
-
-### `tool-dsh-store`
-
-Create, inspect, and delete files and folders under this workspace's `.dsh` directory, which carries editor rules (`.dsh/rules`), project skills, and runtime snapshots; `.dsh/memory` is managed by the memory capability and read-only for this tool. Give a path relative to that directory. Use this tool instead of the generic write, edit, or shell tools for `.dsh` content, because it validates the path, refuses a rule that repeats an existing rule or a skill document missing the frontmatter a skill needs, and reports what it deleted.
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "create writes, query lists or reads, delete removes.",
-      "enum": [
-        "create",
-        "query",
-        "delete"
-      ]
-    },
-    "path": {
-      "type": "string",
-      "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
-    },
-    "target": {
-      "type": "string",
-      "description": "What to create; required for create and ignored otherwise.",
-      "enum": [
-        "file",
-        "folder"
-      ]
-    },
-    "content": {
-      "type": "string",
-      "description": "Complete file text; required when creating a file."
-    },
-    "recursive": {
-      "type": "boolean",
-      "description": "Delete a folder together with its contents; a populated folder is refused without it."
-    }
-  },
-  "required": [
-    "action",
-    "path"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/tool.ts`](../packages/uitstalie/tool-dsh-store/src/tool.ts)
-
-One workspace-scoped store tool over `<projectRoot>/.dsh`: the plugin creates that root on demand for a session that may write (a read-only session is left untouched and retried after its mode changes), and it mounts a read-only Remote namespace for the Web sidebar whenever a workspace registry is composed. The model face is the `store` dafeiyu capability: `capabilities.store.enabled=false` removes the tool without unloading the store. Execution needs an owning Agent session; the project root is discovered the same way the skill filesystem discovers it.
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
