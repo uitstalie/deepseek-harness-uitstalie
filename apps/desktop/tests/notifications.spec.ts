@@ -24,7 +24,7 @@ function harness(overrides: {
   create?: () => NotificationHandle
 } = {}) {
   const shown: Array<{ title: string; body: string }> = []
-  const handles: Array<NotificationHandle & { click(): void }> = []
+  const handles: Array<NotificationHandle & { click(): void; action(): void }> = []
   const routed: NotificationEvent[] = []
   const notifications = new DesktopNotifications({
     settings: () => ({ ...DEFAULT_NOTIFICATION_SETTINGS, ...overrides.settings }),
@@ -35,9 +35,15 @@ function harness(overrides: {
       shown.push(copy)
       if (overrides.create !== undefined) return overrides.create()
       const listeners: Array<() => void> = []
+      const activations: Array<() => void> = []
       const handle = {
-        on: (_event: 'click', listener: () => void) => { listeners.push(listener) },
+        on: (event: 'click' | 'action', listener: () => void) => {
+          const target = event === 'click' ? listeners : activations
+          target.push(listener)
+        },
+        show: () => {},
         click: () => { for (const listener of listeners) listener() },
+        action: () => { for (const listener of activations) listener() },
       }
       handles.push(handle)
       return handle
@@ -57,6 +63,25 @@ describe('desktop notification engine', () => {
     expect(shown).toHaveLength(1)
     handles[0]?.click()
     expect(routed).toEqual([turnComplete])
+  })
+
+  it('routes the action button to the same target as the toast body', () => {
+    const { notifications, handles, routed } = harness()
+    expect(notifications.notify(turnComplete)).toBe(true)
+    handles[0]?.action()
+    expect(routed).toEqual([turnComplete])
+  })
+
+  it('reports no notification when the native surface declines to create one', () => {
+    const notifications = new DesktopNotifications({
+      settings: () => DEFAULT_NOTIFICATION_SETTINGS,
+      isSupported: () => true,
+      isFocused: () => false,
+      copy: () => ({ title: 't', body: 'b' }),
+      create: () => undefined,
+      route: () => {},
+    })
+    expect(notifications.notify(turnComplete)).toBe(false)
   })
 
   it('stays silent when the master switch or one category is off', () => {
@@ -81,7 +106,7 @@ describe('desktop notification engine', () => {
       isSupported: () => true,
       isFocused: () => false,
       copy: () => ({ title: 't', body: 'b' }),
-      create: () => ({ on: () => {} }),
+      create: () => ({ on: () => {}, show: () => {} }),
       route: () => {},
       now: () => 0,
     })
@@ -93,7 +118,7 @@ describe('desktop notification engine', () => {
       isSupported: () => true,
       isFocused: () => false,
       copy: () => ({ title: 't', body: 'b' }),
-      create: () => ({ on: () => {} }),
+      create: () => ({ on: () => {}, show: () => {} }),
       route: () => {},
       now: () => NOTIFICATION_DEDUPE_MS,
     })

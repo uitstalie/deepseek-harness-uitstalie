@@ -13,13 +13,21 @@ export interface NotificationEvent {
 export interface NotificationCopy {
   readonly title: string
   readonly body: string
-  /** Windows-only action button label; ignored elsewhere. */
+  /** Label of the platform action button; the shell omits the button without one. */
   readonly action?: string
 }
 
 /** Minimal native notification surface the engine depends on. */
 export interface NotificationHandle {
-  on(event: 'click', listener: () => void): void
+  /**
+   * Attach a routing listener. `click` is the toast body; `action` is one of the
+   * platform action buttons, which the shell exposes with a label.
+   * @param event - which activation to observe.
+   * @param listener - called when the platform reports that activation.
+   */
+  on(event: 'click' | 'action', listener: () => void): void
+  /** Show the notification; the engine attaches routing listeners first. */
+  show(): void
 }
 
 /** Injected shell capabilities; tests replace every one. */
@@ -67,7 +75,12 @@ export class DesktopNotifications {
     this.lastShown.set(key, now)
     try {
       const handle = this.options.create(this.options.copy(event))
-      handle?.on('click', () => { this.options.route(event) })
+      if (handle === undefined) return false
+      // Both activations open the target: the toast body and its action button
+      // are two ways to say "take me there".
+      handle.on('click', () => { this.options.route(event) })
+      handle.on('action', () => { this.options.route(event) })
+      handle.show()
       return true
     } catch (error) {
       this.options.log?.(`desktop notifications: could not show: ${String(error)}`)

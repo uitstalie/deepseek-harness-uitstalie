@@ -58,11 +58,18 @@ export function createDesktopNotificationService(options: {
     },
     copy: event => notificationCopy(options.locale(), event),
     create: (copy) => {
-      const buttons = process.platform === 'win32' && copy.action !== undefined ? [{ type: 'button' as const, title: copy.action }] : []
-      const notification = new Notification({ title: copy.title, body: copy.body, ...buttons.length === 0 ? {} : { actions: buttons } })
+      // The action label travels as `text`: `title` is not a NotificationAction
+      // field, and a button built from it renders empty.
+      const actions = copy.action === undefined ? [] : [{ type: 'button' as const, text: copy.action }]
+      const notification = new Notification({ title: copy.title, body: copy.body, ...actions.length === 0 ? {} : { actions } })
       notification.on('failed', () => {})
-      notification.show()
-      return notification
+      return {
+        on: (event, listener) => {
+          if (event === 'click') notification.on('click', () => { listener() })
+          else notification.on('action', () => { listener() })
+        },
+        show: () => { notification.show() },
+      }
     },
     route: (event) => {
       const window = options.window()
