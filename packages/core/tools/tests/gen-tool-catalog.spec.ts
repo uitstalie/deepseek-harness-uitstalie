@@ -27,20 +27,31 @@ describe('gen-tool-catalog collectToolCatalog', () => {
     const catalog = await collectToolCatalog()
     const names = catalog.flatMap(entry => entry.schemas.map(s => s.name)).sort()
     expect(names).toEqual([
-      'apply_patch', 'ask_user_question', 'bash', 'bash', 'cordis_inspect',
+      'apply_patch', 'ask_user_question', 'ask_user_question_plus', 'bash', 'bash', 'cordis_inspect', 'count_tokens',
       'create_goal', 'document_convert', 'document_recalculate', 'document_render', 'edit', 'enter_worktree', 'exit_plan_mode', 'exit_worktree', 'get_goal', 'glob', 'grep',
       'im_history', 'im_members', 'im_read', 'im_read_file', 'im_read_image', 'im_reply', 'im_send', 'im_send_file',
       'interrupt_agent', 'job_kill', 'job_list', 'job_output',
       'list_agents', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_session',
-      'list_subagent_models', 'list_workspace', 'load_workspace_dependencies', 'lsp', 'plugin_manager', 'plugin_market', 'present', 'pwsh', 'pwsh', 'ralph',
+      'list_subagent_models', 'list_workspace', 'load_workspace_dependencies', 'lsp',
+      'memory_forget', 'memory_search', 'memory_write',
+      'plugin_manager', 'plugin_market', 'present', 'pwsh', 'pwsh', 'ralph',
       'read', 'read_image', 'read_mcp_resource', 'run_code', 'schedule_create', 'schedule_edit',
       'schedule_list', 'schedule_view', 'send_message', 'session_event_read', 'session_event_search',
       'session_event_trace', 'session_search', 'session_send_message', 'session_trace', 'skill',
       'stagehand_act', 'stagehand_extract', 'stagehand_navigate', 'stagehand_observe', 'stagehand_screenshot', 'stagehand_tabs',
-      'str_replace_editor', 'subagent', 'subagent_oar', 'team_task_create',
+      'str_replace_editor', 'subagent', 'subagent_fork', 'subagent_oar', 'team_task_create',
       'team_task_get', 'team_task_list', 'team_task_update', 'terminal_close', 'terminal_list',
-      'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'todo_write',
+      'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'todo_write', 'tool-dsh-store',
       'update_goal', 'user_terminal_list', 'user_terminal_read', 'wait_agent', 'web_fetch', 'web_search', 'workflow',
+      'workspace_artifacts', 'workspace_intents', 'workspace_intents_confirm', 'workspace_intents_correct',
+      'workspace_intents_create', 'workspace_intents_get', 'workspace_intents_history', 'workspace_intents_metrics',
+      'workspace_message', 'workspace_message_read', 'workspace_message_retry', 'workspace_message_send',
+      'workspace_message_status', 'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append',
+      'workspace_sessions_archive', 'workspace_sessions_compact', 'workspace_sessions_delete',
+      'workspace_sessions_fork', 'workspace_sessions_get', 'workspace_sessions_list',
+      'workspace_sessions_list_workspaces', 'workspace_sessions_prompt', 'workspace_sessions_run',
+      'workspace_sessions_start', 'workspace_sessions_stop', 'workspace_tasks', 'workspace_tasks_create',
+      'workspace_tasks_get', 'workspace_tasks_list', 'workspace_tasks_receipt', 'workspace_tasks_update',
       'write',
     ])
     // Every tool carries a JSON-Schema `parameters` object (what the model sees).
@@ -110,12 +121,14 @@ describe('gen-tool-catalog collectToolCatalog', () => {
     }
   })
 
-  it('records the shipped `subagent_fork` alias in a note (config-driven tool name)', async () => {
+  it('boots both shipped delegation instances of the config-driven tool name', async () => {
     // `tool-subagent`'s registered name is the load-time `toolName` config, so the shipped
     // agents surface this one package as both `subagent` and `subagent_fork`.
     const catalog = await collectToolCatalog()
     const subagent = catalog.find(entry => entry.pkg === '@deepseek-ai/dsh-tool-subagent')
-    expect(subagent?.schemas.map(s => s.name)).toEqual(['list_subagent_models', 'subagent'])
+    expect(subagent?.schemas.map(s => s.name)).toEqual(['list_subagent_models', 'subagent', 'subagent_fork'])
+    // The fork instance picks its wording from the provider's inheriting-conversation descriptor.
+    expect(subagent?.schemas.find(s => s.name === 'subagent_fork')?.description).toMatch(/inherits this conversation/)
     expect(subagent?.note).toMatch(/subagent_fork/)
   })
 })

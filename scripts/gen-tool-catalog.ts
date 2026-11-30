@@ -44,6 +44,7 @@ import * as WebDeepSeekApi from '@deepseek-ai/dsh-web-deepseek-api'
 import * as WebFetchLocal from '@deepseek-ai/dsh-web-fetch-http'
 import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
+import * as SubagentForkInProcess from '@deepseek-ai/dsh-subagent-fork-in-process'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
 import * as SkillFileSystem from '@deepseek-ai/dsh-skill-filesystem'
@@ -240,8 +241,6 @@ export interface ToolPackage {
   requires: string[]
   /** Session events or other visible state the tools write or affect. */
   writes: string[]
-  /** Additional model-visible names shipped by example/app config. */
-  shippedNames?: string[]
   /** Plug the injected seams + the tool plugin onto a context that already
    * carries `systemPrompt` + `tools`. */
   mount: (ctx: Context) => Promise<void>
@@ -719,18 +718,23 @@ const TOOL_PACKAGES: ToolPackage[] = [
     source: {
       list_subagent_models: 'packages/subagent/tool-subagent/src/list-models.ts',
       subagent: 'packages/subagent/tool-subagent/src/index.ts',
+      subagent_fork: 'packages/subagent/tool-subagent/src/index.ts',
     },
     requires: ['ctx.tools', 'ctx.subagents', 'ctx.systemPrompt', 'ctx.sessionProjections', 'ctx.llm for model discovery and selected-route validation'],
     writes: ['tool/call', 'tool/result', 'child session events through the chosen provider'],
-    shippedNames: ['subagent', 'subagent_fork'],
     async mount(ctx) {
       await ctx.plugin(SubagentRuntime)
       await ctx.plugin(LlmRuntime)
       registerCatalogSubagentProvider(ctx, 'mock')
       await ctx.plugin(ToolSubagent, { provider: 'mock', modelDiscovery: true })
+      // The shipped compositions run a second instance over the fork backend,
+      // whose descriptor inherits the parent conversation and therefore selects
+      // the delegating wording and leaves the route fields out.
+      await ctx.plugin(SubagentForkInProcess)
+      await ctx.plugin(ToolSubagent, { provider: 'fork', toolName: 'subagent_fork' })
     },
     note:
-      'The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields and leave `subagent_fork` route fields disabled. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child\'s name promptly; local children accept follow-ups, while external backends report their single execution automatically.',
+      'The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields on `subagent`, and run `subagent_fork` over the fork backend without route fields; this page lists both instances. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child\'s name promptly; local children accept follow-ups, while external backends report their single execution automatically.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-subagent-control',
@@ -967,7 +971,6 @@ interface CatalogPackage {
   sources: Readonly<Record<string, string>>
   requires: string[]
   writes: string[]
-  shippedNames?: string[]
   schemas: ToolSchema[]
   /** A deployment note (see {@link ToolPackage.note}), rendered after the tools. */
   note?: string
@@ -1064,7 +1067,6 @@ export async function collectToolCatalog(packages: ToolPackage[] = TOOL_PACKAGES
         requires: entry.requires,
         writes: entry.writes,
         schemas,
-        ...entry.shippedNames !== undefined ? { shippedNames: entry.shippedNames } : {},
         ...entry.note !== undefined ? { note: entry.note } : {},
       })
     } finally {
@@ -1115,15 +1117,15 @@ export function render(catalog: ToolCatalog): string {
     '',
     'This file is GENERATED and verified fresh by `pnpm run verify-tool-catalog` (part of `doc-sync`) — do not edit it by hand. Unlike the cordis catalog (a pure source-AST pass), this generator BOOTS each tool plugin on a real context and reads `ctx.tools.getAll()`, because a tool schema is not statically knowable (runtime-spread enums, concatenated descriptions, config-driven names, raw-JSON-Schema MCP tools). A completeness guard globs `packages/*/tool-*` and fails if any package is missing from the generator\'s boot manifest, so a new tool cannot be silently undocumented.',
     '',
-    'Scope: shipped product tools under `packages/*/tool-*`, each booted with its DEFAULT config, except where a Config field is REQUIRED with no default — there the generator must choose, and the per-package note records which branch this page shows. The registered tool NAME can be a load-time config (e.g. `tool-subagent`\'s `toolName`), so a deployment may expose a package under a different or additional name — a per-package note records those shipped aliases where they exist. The `examples/` demo tools (e.g. `echo`) are excluded, matching the cordis catalog\'s packages-only scope.',
+    'Scope: shipped product tools under `packages/*/tool-*`, each booted with its DEFAULT config, except where a Config field is REQUIRED with no default — there the generator must choose, and the per-package note records which branch this page shows. A shipped composition that runs one package twice is booted twice, so every registration the model sees gets its own entry (`tool-subagent` lists both `subagent` and `subagent_fork`). The registered tool NAME can also be a load-time config (e.g. `tool-subagent`\'s `toolName`), so a deployment may expose the package under a different name. The `examples/` demo tools (e.g. `echo`) are excluded, matching the cordis catalog\'s packages-only scope.',
     '',
     '## Tool Package Map',
     '',
     'This table connects model-visible tool names to the plugin package and service seams behind them. Exact JSON Schemas follow in the package sections below.',
     '',
-    '| Tool package | Model-visible names | Requires | Writes / affects | Shipped aliases | Deployment note |',
-    '| --- | --- | --- | --- | --- | --- |',
-    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${codeList(entry.shippedNames)} | ${tableCell(entry.note)} |`),
+    '| Tool package | Model-visible names | Requires | Writes / affects | Deployment note |',
+    '| --- | --- | --- | --- | --- |',
+    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${tableCell(entry.note)} |`),
     '',
   ]
   for (const entry of catalog) {

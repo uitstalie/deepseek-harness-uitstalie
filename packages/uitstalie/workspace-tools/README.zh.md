@@ -73,7 +73,7 @@ kind: "package-reference"
 - 发现租约被占用的写入进入先进先出队列：每个调用追加一条带单调序号的条目，只有排在队首的调用才能拿到租约，因此到达顺序就是获准顺序，后到的调用绝不会插到先到的调用前面。一个短命的 `lease.lock` 文件让每次“读—判定—写”在共享同一个 home 的所有进程之间保持原子；等待中的调用只是轮询记录与队列，并不占住 checkout。已经持有租约的会话再发起写类调用会立即重入，因此它自己的并行调用不会互相锁死。
 - 等待超过 `queueTimeoutMs`（默认两分钟）的调用会离开队列，并以 `WORKSPACE_LEASE_QUEUE_TIMEOUT` 失败；消息给出持有者、队列位置，以及卡住的记录何时可被回收。`WORKSPACE_LEASE_HELD` 表示没有排队的拒绝，只在关闭排队（`queueTimeoutMs: 0`）时出现。调用被取消、会话结束 turn、或会话销毁时，等待者会离开队列，后面的调用照常推进。租约被别的会话回收后，旧写者以 `WORKSPACE_LEASE_LOST` 拒绝，消息给出当前持有者与记录可被回收的时刻。
 - 租约在工具主体结束、持有者的 turn 结束、会话销毁、以及别的会话归档该持有者时释放；归档释放记为 `operation: "session archived"`，不碰其他租约，该会话不持有租约时也不做事。主体运行很久的持有者每隔几秒续期记录，队列因此不会回收仍在活动的写者；进程已消失、或一个空闲窗口（十分钟）内没有续期的记录会被队首回收，八小时硬上限始终生效。下一个写者回收过期记录，并把该记录的 fencing 代数加一。
-- `read`、`glob`、`grep`、会话与记忆读取，以及提问、待办、展示、技能与子代理查询工具属于 `read`。`workspace_*` 记录、记忆写入、子代理与 workflow 控制、定时任务，以及 `workspace_sessions` 的生命周期动作属于 `exempt`。其余工具，包括 shell 与 `tool-dsh-store`，都是 `write`。
+- `read`、`glob`、`grep`、会话与记忆读取、Office 渲染与 IM 读取，以及提问、待办、展示、技能与子代理查询工具属于 `read`。`workspace_*` 记录及其细粒度投影、记忆写入、子代理与 workflow 控制、定时任务、`workspace_sessions` 的生命周期动作、写入 Office kit 私有输出存储的转换，以及 IM 发布属于 `exempt`。其余工具，包括 shell、`tool-dsh-store`，以及会把下载的媒体写入工作区的 `im_read_file`，都是 `write`。
 - 配置：`mode`（默认 `enforce`；`observe` 只审计冲突、既不拒绝也不排队）、`idleMs`、`maxMs` 与 `queueTimeoutMs`。
 
 

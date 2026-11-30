@@ -296,13 +296,18 @@ describe('lease classification', () => {
     for (const name of [
       'read_image', 'job_list', 'job_output', 'cordis_inspect',
       'load_workspace_dependencies', 'get_goal', 'personality_analyze',
+      'document_render', 'im_read', 'im_history', 'im_members', 'im_read_image',
     ]) {
       expect(classifyLeaseTool(name, {})).toBe('read')
     }
   })
 
   it('exempts control-plane writes that never touch checkout content', () => {
-    for (const name of ['job_kill', 'create_goal', 'update_goal', 'personality_apply']) {
+    for (const name of [
+      'job_kill', 'create_goal', 'update_goal', 'personality_apply',
+      'document_convert', 'document_recalculate',
+      'im_send', 'im_reply', 'im_send_file',
+    ]) {
       expect(classifyLeaseTool(name, {})).toBe('exempt')
     }
   })
@@ -346,7 +351,8 @@ function catalogToolNames(markdown: string): string[] {
 
 /**
  * Registered names this change still classifies as write. Most genuinely mutate
- * a checkout; the read-only entries here (terminal and MCP-resource reads,
+ * a checkout — `im_read_file` stages the IM media it downloads into the calling
+ * workspace — while the read-only entries here (terminal and MCP-resource reads,
  * session and workspace lists, browser inspection) are left at the restrictive
  * default on purpose, so a later change decides them instead of this one. The
  * coverage assertions fail when a name leaves this list without gaining an
@@ -354,7 +360,7 @@ function catalogToolNames(markdown: string): string[] {
  */
 const WRITE_TOOLS: ReadonlySet<string> = new Set([
   'apply_patch', 'bash', 'edit', 'enter_worktree', 'exit_plan_mode', 'exit_worktree',
-  'interrupt_agent', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_session', 'list_workspace',
+  'im_read_file', 'interrupt_agent', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_session', 'list_workspace',
   'lsp', 'office_convert', 'office_recalculate', 'office_render', 'plugin_market', 'pwsh', 'ralph',
   'read_mcp_resource', 'run_code', 'session_send_message',
   'stagehand_act', 'stagehand_extract', 'stagehand_navigate', 'stagehand_observe', 'stagehand_screenshot', 'stagehand_tabs',

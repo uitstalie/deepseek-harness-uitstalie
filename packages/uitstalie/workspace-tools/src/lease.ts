@@ -86,9 +86,10 @@ export const WORKSPACE_LEASE_QUEUE_TIMEOUT = 'WORKSPACE_LEASE_QUEUE_TIMEOUT'
 
 /** Tools that only read workspace content or harness state, so they never acquire. */
 const READ_TOOLS: ReadonlySet<string> = new Set([
-  'read', 'read_image', 'glob', 'grep',
+  'read', 'read_image', 'glob', 'grep', 'document_render',
   'session_search', 'session_event_read', 'session_event_search', 'session_trace', 'session_event_trace',
   'memory_search', 'web_search', 'web_fetch',
+  'im_read', 'im_history', 'im_members', 'im_read_image',
   'list_agents', 'list_subagent_models', 'wait_agent',
   'job_list', 'job_output',
   'cordis_inspect', 'load_workspace_dependencies',
@@ -96,13 +97,19 @@ const READ_TOOLS: ReadonlySet<string> = new Set([
   'ask_user_question', 'ask_user_question_plus', 'todo_write', 'present', 'skill', 'count_tokens',
 ])
 
-/** Control-plane tools whose writes are append-only or version-guarded, never checkout content. */
+/**
+ * Tools whose writes never touch checkout content: control-plane records that
+ * are append-only or guarded by their owner, chat publications, and the Office
+ * kit's private output store.
+ */
 const EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'memory_write', 'memory_forget',
   'workspace_intents', 'workspace_tasks', 'workspace_message', 'workspace_artifacts',
   'send_message', 'subagent', 'subagent_fork', 'workflow',
   'create_goal', 'update_goal', 'job_kill', 'personality_apply',
   'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
+  'document_convert', 'document_recalculate',
+  'im_send', 'im_reply', 'im_send_file',
 ])
 
 /** Fine-grained projections of the control-plane composites; all are exempt. */
