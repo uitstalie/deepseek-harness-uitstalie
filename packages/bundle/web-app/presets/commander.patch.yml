@@ -1,15 +1,54 @@
-# Agent preset commander: derived from the cordis (Creator) preset.
+# Agent preset commander: the cordis (Creator) preset with a dispatch face.
 #
-# Inheritance is the whole declaration: a derived preset composes its base's
-# row list unchanged and declares no rows of its own. This version therefore
-# carries the Creator tool face; row removal and per-row config overrides are
-# not implemented yet.
+# The declaration is derivation, not a copy: `extends` resolves the cordis
+# rows, `remove` drops every row this role does not use (execution, skills,
+# planning, compaction, web, governance), and `add` mounts the tool face that
+# hides every inherited tool outside the allow list. The workspace and
+# delegation rows stay inherited because they supply tools this role keeps.
 - insert:
     - id: preset-commander
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: commander
         name: Commander
-        description: Derived from the cordis preset; inherits its composition unchanged.
+        description: Dispatch and workspace face with a small read/write set.
         order: 6
         extends: cordis
+        remove:
+          - persona
+          - time-context
+          - tool-bash
+          - tool-pwsh
+          - tool-jobs
+          - tool-schedule
+          - command-goal
+          - tool-goal
+          - planning
+          - compaction
+          - tool-web
+          - tool-cordis
+          - skill-filesystem
+          - tool-skill
+          - tool-plugin-manager
+          - tool-plugin-market
+        add:
+          - id: tool-face
+            name: '@deepseek-ai/dsh-agent-preset/tool-face'
+            config:
+              allow:
+                - workspace_tasks
+                - workspace_sessions
+                - workspace_message
+                - subagent
+                - subagent_fork
+                - ask_user_question
+                - edit
+                - write
+                - present
+                - todo_write
+                - list_agents
+                - glob
+                - grep
+                - read
+                - send_message
+                - list_subagent_models

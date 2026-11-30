@@ -1,15 +1,46 @@
-# Agent preset reviewer: derived from the ptc preset.
+# Agent preset reviewer: the ptc preset with a four-tool read-only face.
 #
-# Inheritance is the whole declaration: a derived preset composes its base's
-# row list unchanged and declares no rows of its own. This version therefore
-# carries the PTC tool face, shell included; row removal and per-row config
-# overrides are not implemented yet.
+# The declaration is derivation, not a copy: `extends` resolves the ptc rows,
+# `remove` drops every row this role does not use (the PTC registry root
+# included, so the direct-call face applies), and `add` mounts the tool face
+# that hides every inherited tool outside the allow list.
 - insert:
     - id: preset-reviewer
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: reviewer
         name: Reviewer
-        description: Derived from the ptc preset; inherits its composition unchanged.
+        description: 'Read-only review face: glob, grep, read, and read_image.'
         order: 5
         extends: ptc
+        remove:
+          - persona
+          - time-context
+          - tool-bash
+          - tool-pwsh
+          - tool-jobs
+          - tool-schedule
+          - skill-filesystem
+          - tool-skill
+          - command-goal
+          - tool-goal
+          - planning
+          - compaction
+          - delegation
+          - tool-ask-user
+          - tool-todo
+          - tool-web
+          - tool-registry-ptc
+          - present
+          - tool-document
+          - tool-plugin-manager
+          - tool-plugin-market
+        add:
+          - id: tool-face
+            name: '@deepseek-ai/dsh-agent-preset/tool-face'
+            config:
+              allow:
+                - glob
+                - grep
+                - read
+                - read_image

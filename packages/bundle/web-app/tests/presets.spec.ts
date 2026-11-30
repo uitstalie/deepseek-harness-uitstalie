@@ -4,52 +4,61 @@ import { load } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
 
 interface PresetRow {
+  readonly id?: string
+  readonly name: string
+  readonly config?: Record<string, unknown>
+}
+
+interface PresetDeclaration {
   readonly id: string
   readonly name: string
   readonly config: {
     readonly id: string
-    readonly plugins: readonly {
-      readonly id?: string
-      readonly name: string
-      readonly config?: Record<string, unknown>
-    }[]
+    readonly extends?: string
+    readonly remove?: readonly string[]
+    readonly add?: readonly PresetRow[]
+    readonly plugins?: readonly PresetRow[]
   }
 }
 
 /** Read the one `@deepseek-ai/dsh-agent-preset` declaration a preset patch inserts. */
-function readPreset(file: string): PresetRow & { readonly plugins: PresetRow['config']['plugins'] } {
+function readPreset(file: string): PresetDeclaration {
   const rows = load(fs.readFileSync(path.join(import.meta.dirname, '..', 'presets', file), 'utf8')) as
-    { insert: { id: string; name: string; config: PresetRow['config'] }[] }[]
+    { insert: PresetDeclaration[] }[]
   const declaration = rows.flatMap(row => row.insert).find(row => row.name === '@deepseek-ai/dsh-agent-preset')
   if (declaration === undefined) throw new Error(`${file} declares no agent preset`)
-  return { ...declaration, plugins: declaration.config.plugins }
+  return declaration
 }
 
-/** The allow list the tool-face row declares. */
-function allowList(preset: ReturnType<typeof readPreset>): string[] {
-  const face = preset.plugins.find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
-  if (face === undefined) throw new Error(`${preset.id} mounts no tool-face row`)
+/** The allow list the added tool-face row declares. */
+function allowList(preset: PresetDeclaration): string[] {
+  const face = (preset.config.add ?? []).find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
+  if (face === undefined) throw new Error(`${preset.config.id} adds no tool-face row`)
   return (face.config?.allow as string[] | undefined) ?? []
-}
-
-/** Plugin rows by their resolved package name. */
-function rowsByName(preset: ReturnType<typeof readPreset>): Map<string, readonly Record<string, unknown>[]> {
-  const byName = new Map<string, Record<string, unknown>[]>()
-  for (const row of preset.plugins) {
-    const entries = byName.get(row.name) ?? []
-    entries.push(row.config ?? {})
-    byName.set(row.name, entries)
-  }
-  return byName
 }
 
 describe('reviewer agent preset', () => {
   const preset = readPreset('reviewer.patch.yml')
   const allow = allowList(preset)
-  const byName = rowsByName(preset)
+  const removed = [...(preset.config.remove ?? [])]
 
-  it('declares exactly the four read-only tools', () => {
+  it('derives from the ptc preset and declares no plugin rows of its own', () => {
     expect(preset.config.id).toBe('reviewer')
+    expect(preset.config.extends).toBe('ptc')
+    expect(preset.config.plugins).toBeUndefined()
+  })
+
+  it('keeps only the two file-tool rows and removes every other ptc row', () => {
+    expect(removed.sort()).toEqual([
+      'command-goal', 'compaction', 'delegation', 'persona', 'planning', 'present', 'skill-filesystem',
+      'time-context', 'tool-ask-user', 'tool-bash', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
+      'tool-plugin-market', 'tool-pwsh', 'tool-registry-ptc', 'tool-schedule', 'tool-skill', 'tool-todo', 'tool-web',
+    ])
+    for (const kept of ['tool-fs', 'tool-fs-search']) expect(removed).not.toContain(kept)
+  })
+
+  it('pins exactly the four read-only tools in one added tool-face row', () => {
+    expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual(['glob', 'grep', 'read', 'read_image'])
   })
 
@@ -60,24 +69,33 @@ describe('reviewer agent preset', () => {
     }
     expect(allow.some(name => name.startsWith('workspace_'))).toBe(false)
   })
-
-  it('mounts no tool the allow list does not name', () => {
-    expect(byName.get('@deepseek-ai/dsh-tool-fs')?.[0]).toMatchObject({
-      write: false, edit: false, applyPatch: false,
-    })
-    expect(byName.get('@deepseek-ai/dsh-tool-skill')).toBeUndefined()
-    expect(byName.get('@deepseek-ai/dsh-tool-subagent')).toBeUndefined()
-    expect(byName.get('@deepseek-ai/dsh-tool-pwsh')).toBeUndefined()
-  })
 })
 
 describe('commander agent preset', () => {
   const preset = readPreset('commander.patch.yml')
   const allow = allowList(preset)
-  const byName = rowsByName(preset)
+  const removed = [...(preset.config.remove ?? [])]
 
-  it('declares the sixteen dispatch, workspace, and inspection tools', () => {
+  it('derives from the cordis preset and declares no plugin rows of its own', () => {
     expect(preset.config.id).toBe('commander')
+    expect(preset.config.extends).toBe('cordis')
+    expect(preset.config.plugins).toBeUndefined()
+  })
+
+  it('removes the execution, skill, planning, compaction, web, and governance rows', () => {
+    expect(removed.sort()).toEqual([
+      'command-goal', 'compaction', 'persona', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
+      'tool-cordis', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
+      'tool-schedule', 'tool-skill', 'tool-web',
+    ])
+    // The rows that supply the allow list stay inherited.
+    for (const kept of ['tool-fs', 'tool-fs-search', 'delegation', 'tool-ask-user', 'tool-todo', 'present']) {
+      expect(removed).not.toContain(kept)
+    }
+  })
+
+  it('pins the sixteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
+    expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
       'send_message', 'subagent', 'subagent_fork', 'todo_write', 'workspace_message', 'workspace_sessions',
@@ -93,13 +111,5 @@ describe('commander agent preset', () => {
     for (const prefix of ['schedule_', 'memory_', 'personality_', 'workspace_artifacts', 'workspace_intents']) {
       expect(allow.some(name => name === prefix || name.startsWith(prefix))).toBe(false)
     }
-  })
-
-  it('mounts the file tools without apply_patch and the control tools without wait or interrupt', () => {
-    expect(byName.get('@deepseek-ai/dsh-tool-fs')?.[0]).toMatchObject({ applyPatch: false })
-    expect(byName.get('@deepseek-ai/dsh-tool-subagent-control')?.[0]).toMatchObject({ interrupt: false, wait: false })
-    expect(byName.get('@deepseek-ai/dsh-tool-skill')).toBeUndefined()
-    expect(byName.get('@deepseek-ai/dsh-tool-workflow')).toBeUndefined()
-    expect(byName.get('@deepseek-ai/dsh-tool-pwsh')).toBeUndefined()
   })
 })
