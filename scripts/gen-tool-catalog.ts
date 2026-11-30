@@ -15,7 +15,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type OfficeKit from '@deepseek-ai/dsh-office-kit'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import SessionStore, { type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { SessionId as SessionIdValue, type SessionId } from '@deepseek-ai/dsh-session'
 import SessionPersistence from '@deepseek-ai/dsh-session-persistence'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
@@ -33,6 +33,10 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as ToolSessionControl from '@deepseek-ai/dsh-tool-session-control'
+import * as ToolDshStore from '@deepseek-ai/dsh-tool-dsh-store'
+import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
+import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
+import { mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolWritingLint from '@deepseek-ai/dsh-tool-writing-lint'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
@@ -219,6 +223,9 @@ export interface ToolPackage {
  * `packages/`). Ordered by package name (the render order); the completeness
  * guard proves it is exhaustive against the on-disk glob.
  */
+/** Scope agent created by an agent-level entry's mount, read by its scope selector. */
+const catalogScopeAgent = new WeakMap<Context, Agent>()
+
 const TOOL_PACKAGES: ToolPackage[] = [
   {
     pkg: '@deepseek-ai/dsh-im',
@@ -444,6 +451,29 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.',
+  },
+
+  {
+    pkg: '@deepseek-ai/dsh-tool-dsh-store',
+    dir: 'tool-dsh-store',
+    source: 'packages/uitstalie/tool-dsh-store/src/index.ts',
+    requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
+    writes: ['tool/call', 'fs/write-intent for create and delete', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(LlmRuntime)
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(StoreAtom, {})
+      await ctx.plugin(Dafeiyu)
+      await ctx.plugin(ToolDshStore)
+      const harness = await mountAgentLoopTestHarness(ctx)
+      catalogScopeAgent.set(ctx, await harness.create(SessionIdValue('catalog-dsh-store'), {}, { cwd: process.cwd() }))
+    },
+    scope(ctx) {
+      const agent = catalogScopeAgent.get(ctx)
+      if (agent === undefined) throw new Error('gen-tool-catalog: tool-dsh-store mount created no scope agent')
+      return agent
+    },
   },
   {
     pkg: '@deepseek-ai/dsh-tool-str-replace-editor',
@@ -841,9 +871,7 @@ export function assertManifestComplete(packages: ToolPackage[] = TOOL_PACKAGES, 
     .filter(path => basename(dirname(path)) !== 'test-support')
     .map(p => basename(p))
     // tool-policy is the tool gate itself: it owns no tool definitions to catalog.
-    // tool-dsh-store registers its tool per agent through the dafeiyu capability,
-    // which this snapshot harvest cannot boot; tracking that as pre-existing debt.
-    .filter(dir => dir !== 'tool-registry-native' && dir !== 'tool-policy' && dir !== 'tool-dsh-store').sort()
+    .filter(dir => dir !== 'tool-registry-native' && dir !== 'tool-policy').sort()
   const listed = new Set(packages.map(p => p.dir))
   const missing = onDisk.filter(dir => !listed.has(dir))
   if (missing.length > 0) {

@@ -35,6 +35,7 @@
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | - | Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时检查工具。省略 query 获取 provider 目录；传入 query 查询已声明的方法。Cordis host runner 提供检查注册表；Client 查询需要已连接页面。持久化变更编写为组合包，再通过 plugin_manager 安装。 |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。 |
 | `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`、`ctx.tools`、`ctx.terminals`、`an owning Agent at execution time` | `tool/call`、`PTY shell state`、`tool/result` | - | 一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。 |
+| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`、`ctx.fs`、`ctx.dafeiyu`、`an owning Agent session at execution time`、`ctx.sandboxPolicy in a confining composition` | `tool/call`、`fs/write-intent for create and delete`、`fs/observed after query presence/absence or successful mutation`、`tool/result` | - | 一个面向工作区 `<projectRoot>/.dsh` 的存储工具：插件会为可写会话按需创建该根目录（`read-only` 会话不动它，等模式改变后再重试），并在组合了工作区注册表时挂载只读 Remote 命名空间供 Web 侧边栏使用。模型面是 `store` dafeiyu 能力：`capabilities.store.enabled=false` 会移除该工具，而不会卸载存储。执行时需要拥有它的 Agent 会话；项目根的发现方式与 skill 文件系统一致。 |
 | `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`、`ctx.fs` | `tool/call`、`fs/observed after view presence/absence, edit absence, or successful mutation`、`tool/result` | - | 基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。 |
 | `@deepseek-ai/dsh-tool-fs` | `apply_patch`、`edit`、`read`、`read_image`、`write` | `ctx.workingDirectory`、`ctx.tools`、`ctx.fs`、`ctx.systemPrompt`、`ctx.attachments (image-tool registration)`、`ctx.llm + an image-capable route (image-tool execution)` | `tool/call`、`fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`、`fs/observed after read presence/absence or successful file operation`、`durable attachment (read_image)`、`tool/result` | - | 先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。 |
 | `@deepseek-ai/dsh-tool-fs-search` | `glob`、`grep` | `ctx.workingDirectory`、`ctx.tools`、`ctx.subprocess`、`ctx.systemPrompt` | `tool/call`、`tool/result` | - | glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。 |
@@ -1279,6 +1280,57 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 来源：[`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
 一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。
+
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
+## `@deepseek-ai/dsh-tool-dsh-store`
+
+### `tool-dsh-store`
+
+在本工作区 `.dsh` 目录下创建、查看和删除文件与目录；该目录承载编辑器规则（`.dsh/rules`）、项目 skills 与运行时快照。路径相对于该目录给出。对 `.dsh` 内容请使用本工具，而不是通用的 write、edit 或 shell 工具，因为它会校验路径、拒绝与已有规则重复的规则或缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "create writes, query lists or reads, delete removes.",
+      "enum": [
+        "create",
+        "query",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
+    },
+    "target": {
+      "type": "string",
+      "description": "What to create; required for create and ignored otherwise.",
+      "enum": [
+        "file",
+        "folder"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "description": "Complete file text; required when creating a file."
+    },
+    "recursive": {
+      "type": "boolean",
+      "description": "Delete a folder together with its contents; a populated folder is refused without it."
+    }
+  },
+  "required": [
+    "action",
+    "path"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
