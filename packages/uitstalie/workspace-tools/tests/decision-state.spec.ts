@@ -22,7 +22,7 @@ import {
 } from './harness.ts'
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
 import { rebuildDecisionIndex } from '../src/ledger.ts'
-import { readTask } from '../src/store.ts'
+import { readTask, writeTask } from '../src/store.ts'
 
 /** A stand-in for the host Session controller used by `run` and `start`. */
 class DispatchController {
@@ -434,5 +434,95 @@ test('run with an unknown sessionId starts nothing and writes no decision', asyn
   expect(result).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_RECORD_NOT_FOUND' } } })
   expect(controller.created).toHaveLength(0)
   expect(controller.prompted).toHaveLength(0)
+  await expect(stat(ledgerPath())).rejects.toThrow()
+})
+
+test('a task carries the default budget and keeps a create override', async () => {
+  const taskId = await createTask('default budget')
+  const read = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'get', workspace: String(workspace.id), taskId,
+  })
+  expect(read.isError, textOf(read)).toBe(false)
+  const task = (valueOf(read) as {
+    readonly task: { readonly budget: Record<string, number>; readonly budgetUsage?: unknown }
+  }).task
+  expect(task.budget).toEqual({ maxRounds: 3, maxTokens: 200_000, maxWallClockMs: 7_200_000 })
+  expect(task.budgetUsage).toBeUndefined()
+
+  const created = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'create',
+    workspace: String(workspace.id),
+    goal: 'overridden budget',
+    budget: { maxRounds: 1, maxTokens: 1_000 },
+  })
+  expect(created.isError, textOf(created)).toBe(false)
+  const overridden = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'get', workspace: String(workspace.id), taskId: (valueOf(created) as { taskId: string }).taskId,
+  })
+  expect((valueOf(overridden) as { task: { budget: Record<string, number> } }).task.budget)
+    .toEqual({ maxRounds: 1, maxTokens: 1_000, maxWallClockMs: 7_200_000 })
+
+  const invalid = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'create',
+    workspace: String(workspace.id),
+    goal: 'invalid budget',
+    budget: { maxRounds: 0 },
+  })
+  expect(invalid.isError).toBe(true)
+})
+
+test('a dispatch past the round budget is refused without a ledger row', async () => {
+  const created = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'create', workspace: String(workspace.id), goal: 'one round', budget: { maxRounds: 1 },
+  })
+  expect(created.isError, textOf(created)).toBe(false)
+  const taskId = (valueOf(created) as { readonly taskId: string }).taskId
+
+  await dispatch('the only round', taskId)
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored?.task.budgetUsage).toMatchObject({ rounds: 1, tokens: 0 })
+  expect(typeof stored?.task.budgetUsage?.wallClockStart).toBe('string')
+
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'a second round', taskId,
+  })
+  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_BUDGET_EXCEEDED' } } })
+  expect(textOf(refused)).toContain('dispatch budget')
+  expect(textOf(refused)).toContain('nothing was delivered')
+  expect(await ledgerRows()).toHaveLength(1)
+  expect(controller.prompted).toHaveLength(1)
+})
+
+test('a dispatch past the token budget is refused', async () => {
+  const taskId = await createTask('token budget')
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored).toBeDefined()
+  await writeTask(mounted.ctx, String(workspace.id), {
+    ...stored!.task,
+    budgetUsage: { rounds: 1, tokens: 250_000, wallClockStart: stored!.task.createdAt },
+  })
+
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'a token-heavy round', taskId,
+  })
+  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_BUDGET_EXCEEDED' } } })
+  expect(textOf(refused)).toContain('context tokens')
+  await expect(stat(ledgerPath())).rejects.toThrow()
+})
+
+test('a dispatch past the wall clock is refused', async () => {
+  const taskId = await createTask('wall clock budget')
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored).toBeDefined()
+  await writeTask(mounted.ctx, String(workspace.id), {
+    ...stored!.task,
+    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1_000).toISOString(),
+  })
+
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'a late round', taskId,
+  })
+  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_BUDGET_EXCEEDED' } } })
+  expect(textOf(refused)).toContain('wall clock')
   await expect(stat(ledgerPath())).rejects.toThrow()
 })

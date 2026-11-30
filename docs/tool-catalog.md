@@ -4311,7 +4311,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -4832,7 +4832,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_tasks`
 
-Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task state and `receipt` appends the executor's alignment against the referenced card version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. A receipt may report the state-card `stateVersion` it worked from: the receipt records it and marks itself `stale` when the card has moved on, and the marker never blocks the transition. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.
+Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task state and `receipt` appends the executor's alignment against the referenced card version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. A receipt may report the state-card `stateVersion` it worked from: the receipt records it and marks itself `stale` when the card has moved on, and the marker never blocks the transition. A task carries a dispatch budget — `maxRounds`, `maxTokens`, and `maxWallClockMs`, defaulting to 3 dispatches, 200000 context tokens, and 7200000 ms — overridable on `create`; `run` / `start` refuse a dispatch that would exceed it (`WORKSPACE_BUDGET_EXCEEDED`) and deliver nothing. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.
 
 ```json
 {
@@ -5064,6 +5064,25 @@ Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispat
         "other"
       ]
     },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
+    },
     "targetSessionId": {
       "type": "string",
       "description": "Session expected to execute the task; optional on `create`."
@@ -5235,6 +5254,25 @@ Create a dispatch task, optionally against an active intent card.
         "design-document",
         "other"
       ]
+    },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
     },
     "targetSessionId": {
       "type": "string",

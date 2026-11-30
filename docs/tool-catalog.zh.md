@@ -4319,7 +4319,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
 
 ### `workspace_sessions`
 
-已弃用的别名；请改用 `<name>_<action>`。列出某个工作区的会话并说明各自在做什么、读取单个会话，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放，默认返回调用方的工作区；跨工作区读取需要提供已注册的工作区 id。生命周期操作对 Session 所在工作区内的 agent 开放，跨工作区操作需要 super agent。`run` 是一步到位的派发：默认新建 Session；显式传入 `sessionId` 时改为复用该 Session（`new_session: true` 只是显式声明这个默认行为）。`task` 与 `title` 对新建 Session 是可选的，省略时标题由任务推导。`run` 与 `start` 还会向工作区决策账追加一行决策；`taskId` 把该行关联到任务并刷新该任务的状态卡，发现任务记录的版本落后于状态卡时在结果里回 `stale`。在此启动的 Session 会通过自身日志上的委派事件继承派发方的权限策略：Auto 或 Full-access preset、实际生效的沙箱模式，以及 `never` 审批策略（被派发的 Session 不直接向用户提问，由派发方转达问题）。`start` 用首个 `task` 和可选 `title` 强制新建 Session（不涉及意图卡）；`append` 续接 `sessionId`，省略时为最新 Session；`prompt` 向显式指定的 sessionId 发送文本；`stop` 中断正在运行的轮次且不接纳任何输入；`abort` 先中断再发送 `text`；`fork` 在可选的 `atSeq` 处分叉一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；仅当宿主提供真正的删除 API 时 `delete` 才会抹除已存储的 Session，否则它会拒绝，因为归档不等于删除。对 `run`、`append` 和 `prompt` 而言，`delivery` 取 queue（默认）或 interrupt；在向某个 Session 发送之前先用 `get` 确认状态。普通投递在目标的下一个轮次边界被接纳，而 `get` 只报告快照，不会等待。向上下文占用达到或超过 30% 的 Session 投递，会在接纳任何内容之前被拒绝，该拒绝附带可复制的 `remedy` 调用（压缩目标，或在目标轮次仍在运行时先将其停止）；若压缩报告 `compacted: false`，或因 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒绝，说明无法缩小目标，此时补救办法是用 `new_session: true` 新建 Session 并指派交接任务；宿主无法测量的目标仍会收到投递，并被标记为 `unmeasured`。派发之后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。
+已弃用的别名；请改用 `<name>_<action>`。列出某个工作区的会话并说明各自在做什么、读取单个会话，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放，默认返回调用方的工作区；跨工作区读取需要提供已注册的工作区 id。生命周期操作对 Session 所在工作区内的 agent 开放，跨工作区操作需要 super agent。`run` 是一步到位的派发：默认新建 Session；显式传入 `sessionId` 时改为复用该 Session（`new_session: true` 只是显式声明这个默认行为）。`task` 与 `title` 对新建 Session 是可选的，省略时标题由任务推导。`run` 与 `start` 还会向工作区决策账追加一行决策；`taskId` 把该行关联到任务并刷新该任务的状态卡，发现任务记录的版本落后于状态卡时在结果里回 `stale`。点名 `taskId` 的派发还会计入该任务的预算（默认三次派发、200,000 上下文 token 与两小时）：会超限的派发在写入任何内容之前就以 `WORKSPACE_BUDGET_EXCEEDED` 被拒绝，也不投递。在此启动的 Session 会通过自身日志上的委派事件继承派发方的权限策略：Auto 或 Full-access preset、实际生效的沙箱模式，以及 `never` 审批策略（被派发的 Session 不直接向用户提问，由派发方转达问题）。`start` 用首个 `task` 和可选 `title` 强制新建 Session（不涉及意图卡）；`append` 续接 `sessionId`，省略时为最新 Session；`prompt` 向显式指定的 sessionId 发送文本；`stop` 中断正在运行的轮次且不接纳任何输入；`abort` 先中断再发送 `text`；`fork` 在可选的 `atSeq` 处分叉一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；仅当宿主提供真正的删除 API 时 `delete` 才会抹除已存储的 Session，否则它会拒绝，因为归档不等于删除。对 `run`、`append` 和 `prompt` 而言，`delivery` 取 queue（默认）或 interrupt；在向某个 Session 发送之前先用 `get` 确认状态。普通投递在目标的下一个轮次边界被接纳，而 `get` 只报告快照，不会等待。向上下文占用达到或超过 30% 的 Session 投递，会在接纳任何内容之前被拒绝，该拒绝附带可复制的 `remedy` 调用（压缩目标，或在目标轮次仍在运行时先将其停止）；若压缩报告 `compacted: false`，或因 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒绝，说明无法缩小目标，此时补救办法是用 `new_session: true` 新建 Session 并指派交接任务；宿主无法测量的目标仍会收到投递，并被标记为 `unmeasured`。派发之后请结束你的轮次：回复会排入你的下一轮次并开启该轮次，不要为此休眠或轮询。
 
 ```json
 {
@@ -4840,7 +4840,7 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
 
 ### `workspace_tasks`
 
-已弃用的别名；请改用 `<name>_<action>`。创建、读取和更新派发任务及其回执。`create` 只需要 `workspace` 和 `goal`；`acceptance`、`boundaries`、`taskType` 和 `requestId` 均可选：`taskType` 默认为 `other`，省略的 `requestId` 会自动生成（因此每次调用都省略它就会创建新任务，提供它则让重试具备幂等性）。当调用方提供任务所在工作区中某个处于活动状态的意图卡版本时，`create` 还要求为卡片的每个条目提供覆盖映射（或明确说明不覆盖的理由），并拒绝缺失、拟议中或已陈旧的卡片。卡片本身可选：省略 `intentId`/`intentVersion` 即创建不带卡片的任务。`update` 改变任务状态；当任务绑定了卡片时，`receipt` 追加执行器相对所引用卡片版本的对齐情况。若某个验收项未满足或某个边界被违反，回执不能让任务进入 `done`；任务会连同检查清单变为 `waiting_review` 或 `blocked`。回执可以带上开工时读到的状态卡 `stateVersion`：回执记录该版本，并在卡片已前移时把自己标为 `stale`，该标记从不阻断状态推进。读取对所有 agent 开放。变更对任务所在工作区内的 agent 开放；跨工作区变更需要 super agent。`create` 把调用会话记录为 `dispatcherSessionId`，而任务绑定的、从目标会话返回该派发方的跨工作区消息，是任务唯一授权的跨工作区消息。
+已弃用的别名；请改用 `<name>_<action>`。创建、读取和更新派发任务及其回执。`create` 只需要 `workspace` 和 `goal`；`acceptance`、`boundaries`、`taskType` 和 `requestId` 均可选：`taskType` 默认为 `other`，省略的 `requestId` 会自动生成（因此每次调用都省略它就会创建新任务，提供它则让重试具备幂等性）。当调用方提供任务所在工作区中某个处于活动状态的意图卡版本时，`create` 还要求为卡片的每个条目提供覆盖映射（或明确说明不覆盖的理由），并拒绝缺失、拟议中或已陈旧的卡片。卡片本身可选：省略 `intentId`/`intentVersion` 即创建不带卡片的任务。`update` 改变任务状态；当任务绑定了卡片时，`receipt` 追加执行器相对所引用卡片版本的对齐情况。若某个验收项未满足或某个边界被违反，回执不能让任务进入 `done`；任务会连同检查清单变为 `waiting_review` 或 `blocked`。回执可以带上开工时读到的状态卡 `stateVersion`：回执记录该版本，并在卡片已前移时把自己标为 `stale`，该标记从不阻断状态推进。任务带派发预算——`maxRounds`、`maxTokens`、`maxWallClockMs`，默认 3 次派发、200000 上下文 token、7200000 毫秒，可在 `create` 时覆盖；`run` / `start` 会拒绝超出预算的派发（`WORKSPACE_BUDGET_EXCEEDED`）且不投递任何内容。读取对所有 agent 开放。变更对任务所在工作区内的 agent 开放；跨工作区变更需要 super agent。`create` 把调用会话记录为 `dispatcherSessionId`，而任务绑定的、从目标会话返回该派发方的跨工作区消息，是任务唯一授权的跨工作区消息。
 
 ```json
 {
@@ -5072,6 +5072,25 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
         "other"
       ]
     },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
+    },
     "targetSessionId": {
       "type": "string",
       "description": "Session expected to execute the task; optional on `create`."
@@ -5243,6 +5262,25 @@ web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可�
         "design-document",
         "other"
       ]
+    },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
     },
     "targetSessionId": {
       "type": "string",
