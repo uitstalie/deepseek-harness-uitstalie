@@ -19,6 +19,7 @@ import type { DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserP
 import { createWorkspaceShortcutControls } from '../src/client/shortcuts.ts'
 import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
 import { UNGROUPED_KEY } from '../src/client/tree.ts'
+import type { WorkspaceGroupSpec } from '../src/client/workspace-groups.ts'
 import { WorkspaceBrowser } from '../src/client/rows/WorkspaceBrowser.tsx'
 import { renderMenuButton } from './menu-button.tsx'
 import { zh } from '../src/client/locales.ts'
@@ -115,6 +116,10 @@ const renderDirectoryFlowOnly: WorkspaceBrowserProps['renderSlot'] = (name: stri
 // Mounted outside a sidebar, the browser binds its list area to nothing.
 const SECTION_SCROLLER = { bindScrollerRef: () => {} }
 
+// The registry publishes one frozen snapshot per change; a selector hook reads
+// the same identity between renders.
+const NO_WORKSPACE_GROUPS: readonly WorkspaceGroupSpec[] = Object.freeze([])
+
 function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
   const controls = createWorkspaceShortcutControls()
   const request = createSnapshotStore<WorkspaceActionRequest | null>(null)
@@ -125,6 +130,7 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
     useContextMenuOpener: selector => selector(null),
     useShortcuts: select => select([]),
     useWorkspaceShortcuts: bindSnapshotSelector(controls.state),
+    useWorkspaceGroups: select => select(NO_WORKSPACE_GROUPS),
     requestSearch: controls.search,
     requestAddWorkspace: controls.add,
     closeAddWorkspace: controls.closeAdd,
@@ -201,6 +207,39 @@ describe('WorkspaceBrowser', () => {
     mount({ useWorkspaces: hook(workspaceState([workspace('alpha', [])])) })
     expect(screen.queryByText('普通工作区')).toBeNull()
     expect(screen.queryByText('超级工作区')).toBeNull()
+  })
+
+  it('renders a registered special Workspace in its own section above the ordinary list', () => {
+    const groups: readonly WorkspaceGroupSpec[] = [
+      { id: 'super', label: () => '超级工作区', workspaceId: wid('super-home') },
+    ]
+    mount({
+      useWorkspaces: hook(workspaceState([
+        { ...workspace('super-home', ['dispatcher'], 'Super agent'), role: 'super' },
+        workspace('alpha', []),
+        workspace('beta', []),
+      ])),
+      useWorkspaceGroups: select => select(groups),
+    })
+    // Both headings name their sections; the special Workspace leads.
+    expect(screen.getByRole('heading', { level: 3, name: '超级工作区' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: '普通工作区' })).toBeTruthy()
+    const tree = screen.getByRole('tree')
+    const rows = [...tree.querySelectorAll<HTMLElement>('[data-row-key]')]
+      .map(row => row.getAttribute('data-row-key'))
+    expect(rows.slice(0, 4)).toEqual(['heading:super', 'workspace:super-home', 'heading:ordinary', 'workspace:alpha'])
+  })
+
+  it('keeps the ordinary section heading away when every Workspace is special', () => {
+    const groups: readonly WorkspaceGroupSpec[] = [
+      { id: 'super', label: () => '超级工作区', workspaceId: wid('super-home') },
+    ]
+    mount({
+      useWorkspaces: hook(workspaceState([{ ...workspace('super-home', [], 'Super agent'), role: 'super' }])),
+      useWorkspaceGroups: select => select(groups),
+    })
+    expect(screen.getByRole('heading', { level: 3, name: '超级工作区' })).toBeTruthy()
+    expect(screen.queryByText('普通工作区')).toBeNull()
   })
 
   it('binds the list area as the section scroller only while the sidebar is wide', () => {

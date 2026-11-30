@@ -53,6 +53,7 @@ import type { SessionActivity, WorkspaceId, WorkspaceView } from '@deepseek-ai/d
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { WorkspaceShortcutState } from '../shortcuts.ts'
+import type { WorkspaceGroupSpec } from '../workspace-groups.ts'
 import type { StartSessionOptions } from '../navigation.ts'
 import type {} from './toast.ts'
 import type { createWorkspaceViewStore } from '../stores.ts'
@@ -292,6 +293,12 @@ export type WorkspaceBrowserInjected = {
     hostInfo: HostObservable<RemoteHostFacts>
     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
     shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+    /**
+     * Special Workspaces other plugins pin above the ordinary list. Read through
+     * a hook rather than a frozen value: the super agent's home may be registered
+     * after this entry mounted, and the registry replaces its snapshot per change.
+     */
+    workspaceGroups: HostObservable<readonly WorkspaceGroupSpec[]>
   }
   /** Open the browser search and focus its input. */
   requestSearch: () => void

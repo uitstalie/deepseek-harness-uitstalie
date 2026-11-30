@@ -256,22 +256,32 @@ describe('ui-workspace apply', () => {
   it('lifts the durable super workspace into its own sidebar section and follows the Workspace list', async () => {
     const b = await bench()
     onTestFinished(() => b.ctx.fiber.dispose())
+    declare(b.slots, 'sidebar.workspaces')
     b.setWorkspaces(workspaceState([superWorkspace('super-home', ['dispatcher']), workspace('alpha', [])]))
     await b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 })).await()
     expect(b.ctx.workspaceGroups.list()).toMatchObject([{ id: 'super', workspaceId: 'super-home' }])
     // The heading copy is read at render time, from the bound locale.
     expect(b.ctx.workspaceGroups.list()[0]!.label()).toBe('超级工作区')
 
-    // Losing the role (or the Workspace) removes the section: an ordinary
-    // checkout never renders one.
+    // The browser's hook source is the registry itself: one snapshot identity
+    // per change, and a subscription that fires when the section comes and goes.
+    const browser = faceOf(b.slots.entries('sidebar.workspaces')[0]!) as WorkspaceBrowserInjected
+    const source = browser.hooks.workspaceGroups
+    expect(source.getSnapshot()).toBe(b.ctx.workspaceGroups.list())
+    const seen: unknown[] = []
+    const stop = source.subscribe(() => { seen.push(source.getSnapshot()) })
+    onTestFinished(stop)
     b.setWorkspaces(workspaceState([workspace('alpha', [])]))
     b.notifyWorkspaces()
+    // Losing the role (or the Workspace) removes the section: an ordinary
+    // checkout never renders one.
+    expect(seen).toEqual([[]])
     expect(b.ctx.workspaceGroups.list()).toEqual([])
 
     // A late baseline that marks the home registers it without a reload.
     b.setWorkspaces(workspaceState([superWorkspace('super-again')]))
     b.notifyWorkspaces()
-    expect(b.ctx.workspaceGroups.list()).toMatchObject([{ id: 'super', workspaceId: 'super-again' }])
+    expect(source.getSnapshot()).toMatchObject([{ id: 'super', workspaceId: 'super-again' }])
   })
 
   it('publishes the Workspace access Hook over the remoteAccess service', async () => {

@@ -39,6 +39,7 @@ import {
 } from '../tree.ts'
 import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
 import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
+import type { WorkspaceGroupSpec } from '../workspace-groups.ts'
 import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
 import css from './WorkspaceBrowser.module.css'
 
@@ -292,6 +293,8 @@ type SessionTreeProps = Pick<
   revealSessionId?: SessionId | undefined
   /** Acknowledge that the chosen Session row has been revealed. */
   onSessionRevealed: (sessionId: SessionId) => void
+  /** Special Workspaces that render in their own labelled section above the ordinary list. */
+  workspaceGroups: readonly WorkspaceGroupSpec[]
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -321,6 +324,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
+  workspaceGroups,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -653,7 +657,48 @@ function SessionTree({
     )
   }
 
-  const groupRows = rootGroups.map(group => renderGroup(group, 0))
+  // A registered special Workspace (the super agent's home) renders under its own
+  // heading above the ordinary checkouts; everything else stays in the plain list.
+  const specialIds = new Set(workspaceGroups.map(group => group.workspaceId))
+  const specialRoots = rootGroups.filter(group => group.workspaceId !== undefined && specialIds.has(group.workspaceId))
+  const ordinaryRoots = rootGroups.filter(group => group.workspaceId === undefined || !specialIds.has(group.workspaceId))
+  const specialSections = workspaceGroups.flatMap((spec) => {
+    const group = specialRoots.find(candidate => candidate.workspaceId === spec.workspaceId)
+    return group === undefined ? [] : [{ spec, group }]
+  })
+  const rows: ReactNode[] = []
+  for (const { spec, group } of specialSections) {
+    rowKeys.push(`heading:${spec.id}`)
+    rows.push((
+      <div
+        key={`heading:${spec.id}`}
+        className={css.specialHeading}
+        data-row-key={`heading:${spec.id}`}
+        role="heading"
+        aria-level={3}
+      >
+        {spec.label()}
+      </div>
+    ))
+    rows.push(renderGroup(group, 0))
+  }
+  // The ordinary list keeps its identity only when a special section sits above it.
+  if (specialSections.length > 0 && ordinaryRoots.length > 0) {
+    rowKeys.push('heading:ordinary')
+    rows.push((
+      <div
+        key="heading:ordinary"
+        className={css.specialHeading}
+        data-row-key="heading:ordinary"
+        role="heading"
+        aria-level={3}
+      >
+        {t('section.ordinaryWorkspaces')}
+      </div>
+    ))
+  }
+  for (const group of ordinaryRoots) rows.push(renderGroup(group, 0))
+  const groupRows = rows
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
       {workspaceDropAtListStart && <span className={css.listTopDropIndicator} aria-hidden="true" />}
@@ -930,6 +975,7 @@ export function WorkspaceBrowser({
   useHostInfo,
   useShortcuts,
   useWorkspaceShortcuts,
+  useWorkspaceGroups,
   requestSearch,
   requestAddWorkspace,
   closeAddWorkspace,
@@ -942,6 +988,7 @@ export function WorkspaceBrowser({
   const searchShortcut = shortcuts.find(row => row.id === 'session.search')
   const addShortcut = shortcuts.find(row => row.id === 'workspace.add')
   const shortcutState = useWorkspaceShortcuts(state => state)
+  const workspaceGroups = useWorkspaceGroups(groups => groups)
   // Ordering remains live while the rail or search replaces the list body.
   const list = useSessions(state => state)
   const storedWorkspaces = useWorkspaces(state => state.items)
@@ -1431,6 +1478,7 @@ export function WorkspaceBrowser({
                 insertWorkspaceBefore={insertWorkspaceBefore}
                 revealSessionId={revealSessionId}
                 onSessionRevealed={acknowledgeSessionReveal}
+                workspaceGroups={workspaceGroups}
                 home={home}
                 t={t}
               />
