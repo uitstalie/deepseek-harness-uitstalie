@@ -126,7 +126,8 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
     description:
       'Send a message or follow-up to one Session, retry a failed delivery, inspect one message\'s delivery status, '
       + 'or read messages a workspace delivered and their receipts. '
-      + '`send` requires `targetSessionId` and `text` (at most 600 characters: conclusion, evidence, next step); '
+      + '`send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and '
+      + 'the next step are suggested); '
       + '`requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. '
       + 'A normal message is admitted at the target\'s next turn boundary, so the recipient sees it after its '
       + 'current turn ends. After sending a request or a question, end your turn: the reply is queued for your next '
@@ -175,7 +176,7 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
       },
       text: {
         type: 'string',
-        description: 'Message body for `send`; conclusion, evidence, next step, at most 600 characters.',
+        description: 'Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested.',
       },
       kind: {
         type: 'string',
