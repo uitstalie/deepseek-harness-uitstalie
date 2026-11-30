@@ -190,6 +190,7 @@
     "gen-workflow-guest": "tsx scripts/gen-workflow-guest.ts",
     "verify-workflow-guest": "tsx scripts/gen-workflow-guest.ts --check",
     "verify-tool-catalog": "tsx scripts/gen-tool-catalog.ts --check",
+    "verify-preset-faces": "tsx scripts/verify-preset-faces.ts",
     "gen-config-catalog": "tsx scripts/gen-config-catalog.ts",
     "verify-config-catalog": "tsx scripts/gen-config-catalog.ts --check",
     "gen-plugin-packages": "tsx scripts/gen-plugin-packages.ts",

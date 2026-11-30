@@ -42,6 +42,8 @@
     "presets/reviewer.patch.yml",
     "presets/commander.patch.yml",
     "presets/allround.patch.yml",
+    "presets/actor.patch.yml",
+    "presets/subagent-slim.patch.yml",
     "cordis.patch.uitstalie.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
@@ -61,7 +63,9 @@
         "./cordis.patch.uitstalie.yml",
         "./presets/reviewer.patch.yml",
         "./presets/commander.patch.yml",
-        "./presets/allround.patch.yml"
+        "./presets/allround.patch.yml",
+        "./presets/actor.patch.yml",
+        "./presets/subagent-slim.patch.yml"
       ]
     }
   },

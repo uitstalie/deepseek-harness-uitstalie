@@ -1,0 +1,54 @@
+# Agent preset actor: execute one task, no dispatch.
+#
+# Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops the
+# dispatch, governance, and human-interaction rows, and `add` mounts the tool
+# face that hides every inherited tool outside the allow list. The `planning`
+# group stays because it holds `plan-mode`, which this role keeps.
+- insert:
+    - id: preset-actor
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: actor
+        name: Actor
+        description: Execute one task with file, shell, skill, and background-job tools.
+        order: 7
+        extends: cordis
+        remove:
+          - persona
+          - time-context
+          - tool-schedule
+          - command-goal
+          - tool-goal
+          - tool-cordis
+          - tool-plugin-manager
+          - tool-plugin-market
+          # Group children precede the group that holds them: removal walks the
+          # declaration order, so a removed parent would hide them.
+          - tool-subagent-control
+          - tool-subagent
+          - tool-subagent-fork
+          - workflow-ptc
+          - tool-workflow
+          - delegation
+          - tool-ask-user
+        add:
+          - id: tool-face
+            name: '@deepseek-ai/dsh-agent-preset/tool-face'
+            config:
+              allow:
+                - read
+                - write
+                - edit
+                - glob
+                - grep
+                - bash
+                - pwsh
+                - skill
+                - todo_write
+                - job_list
+                - job_output
+                - job_kill
+                - present
+                - read_image
+                - web_search
+                - web_fetch
