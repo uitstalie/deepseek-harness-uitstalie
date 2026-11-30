@@ -199,6 +199,26 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
       disposeSuperGroup = undefined
     }
   }, 'ui-workspace: super workspace section')
+  // A desktop notification names the Session it was raised for; the shell has
+  // already focused the window, so this entry opens the Session. The bridge is
+  // absent in ordinary browsers, where no notification can be shown.
+  const desktopNotifications = (globalThis as typeof globalThis & {
+    dshDesktop?: {
+      readonly protocolVersion?: number
+      readonly notifications?: {
+        onOpen(listener: (target: { readonly sessionId?: string }) => void): () => void
+      }
+    }
+  }).dshDesktop
+  if (desktopNotifications?.protocolVersion === 1 && desktopNotifications.notifications !== undefined) {
+    const openNotification = desktopNotifications.notifications.onOpen
+    ctx.effect(() => openNotification((target) => {
+      // The id crossed the preload boundary as text; the Session list is the
+      // authority on whether it names a Session this client can open.
+      if (target.sessionId === undefined || !Object.hasOwn(sessions.list.getSnapshot().byId, target.sessionId)) return
+      uiWorkspace.openSession(target.sessionId as SessionId)
+    }), 'ui-workspace: notification open')
+  }
   ctx.slots.provideRoot({
     hooks: { workspaces: workspaces.list },
     keyedHooks: {

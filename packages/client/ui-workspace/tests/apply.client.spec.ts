@@ -284,6 +284,37 @@ describe('ui-workspace apply', () => {
     expect(source.getSnapshot()).toMatchObject([{ id: 'super', workspaceId: 'super-again' }])
   })
 
+  it('opens the Session a desktop notification names, and unsubscribes on unload', async () => {
+    const listeners: Array<(target: { readonly sessionId?: string }) => void> = []
+    const stop = vi.fn()
+    vi.stubGlobal('dshDesktop', {
+      protocolVersion: 1,
+      notifications: {
+        onOpen: (listener: (target: { readonly sessionId?: string }) => void) => {
+          listeners.push(listener)
+          return stop
+        },
+      },
+    })
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const b = await bench()
+    onTestFinished(() => b.ctx.fiber.dispose())
+    const fiber = b.ctx.plugin({ inject: [...inject], apply }, syncedConfig({ recentViewLimit: 10 }))
+    await fiber.await()
+    b.setSessions(sessionState([{ ...summary('notified', 1) }]))
+    const openSession = vi.spyOn(b.ctx.uiWorkspace, 'openSession').mockImplementation(() => {})
+    expect(listeners).toHaveLength(1)
+    // The shell focused the window; this entry opens the Session it named.
+    listeners[0]!({ sessionId: 'notified' })
+    expect(openSession).toHaveBeenCalledWith('notified')
+    // A target the client does not list leaves the focused window as it is.
+    listeners[0]!({ sessionId: 'cold-session' })
+    listeners[0]!({})
+    expect(openSession).toHaveBeenCalledTimes(1)
+    await fiber.dispose()
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
   it('publishes the Workspace access Hook over the remoteAccess service', async () => {
     const b = await bench()
     onTestFinished(() => b.ctx.fiber.dispose())
