@@ -81,6 +81,16 @@ const taskSchema = z.strictObject({
   taskType: z.enum([
     'analysis-diagnosis', 'fix', 'test-verification', 'migration-deployment', 'design-document', 'other',
   ]).optional(),
+  budget: z.strictObject({
+    maxRounds: z.number().int().positive().optional(),
+    maxTokens: z.number().int().positive().optional(),
+    maxWallClockMs: z.number().int().positive().optional(),
+  }).optional(),
+  budgetUsage: z.strictObject({
+    rounds: z.number().int().nonnegative(),
+    tokens: z.number().int().nonnegative(),
+    wallClockStart: z.string().optional(),
+  }).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   requestId: z.string(),

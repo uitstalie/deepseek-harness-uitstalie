@@ -138,7 +138,7 @@ export const WORKSPACE_TASKS_SPLITS: readonly ActionSplit[] = [
   {
     action: 'create', suffix: 'create', minRole: 'agent',
     fields: ['workspace', 'taskId', 'status', 'assignee', 'title', 'goal', 'acceptance', 'boundaries', 'outputForm',
-      'intentId', 'intentVersion', 'coverage', 'nonCoverage', 'taskType', 'targetSessionId', 'note', 'requestId'],
+      'intentId', 'intentVersion', 'coverage', 'nonCoverage', 'taskType', 'budget', 'targetSessionId', 'note', 'requestId'],
     description: 'Create a dispatch task, optionally against an active intent card.',
   },
   {

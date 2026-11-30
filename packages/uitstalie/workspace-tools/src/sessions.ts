@@ -33,6 +33,7 @@ import { decisionLogPath, listArtifacts, listMessages, listTasks, readTask, writ
 import type { SessionRosterEntry, TaskRecord } from './records.ts'
 import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileRoster } from './roster.ts'
 import { noteDispatch } from './dispatch.ts'
+import { noteDispatchBudget, requireDispatchBudget } from './budget.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
 
 /** One derived status of a workspace session. */
@@ -593,7 +594,10 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
       + 'nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the '
       + 'workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds '
-      + 'the task\'s state version behind the card reports `stale`. `start` forces a new Session with a first '
+      + 'the task\'s state version behind the card reports `stale`. A dispatch that names a `taskId` also counts '
+      + 'against that task\'s budget (three dispatches, 200,000 context tokens, and two hours by default): one that '
+      + 'would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. '
+      + '`start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
       + 'cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches '
@@ -902,6 +906,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       if (action === 'start') {
         const model = modelChoiceOf(args)
         const task = requiredText(args.task, 'task', action)
+        if (args.taskId !== undefined) {
+          await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
+        }
         const created = await createWorkspaceSession(ctx, controller, workspace, session, {
           task,
           ...args.title === undefined ? {} : { title: args.title },
@@ -915,6 +922,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           action,
           mode: 'queue',
           ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
           role: exec.agent?.role ?? 'agent',
           signal,
         })
@@ -952,6 +960,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           ? undefined
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
+          if (args.taskId !== undefined) {
+            await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
+          }
           const created = await createWorkspaceSession(ctx, controller, workspace, session, {
             task: text,
             ...args.title === undefined ? {} : { title: args.title },
@@ -965,6 +976,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             action,
             mode: 'queue',
             ...args.taskId === undefined ? {} : { taskId: args.taskId },
+            ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
             role: exec.agent?.role ?? 'agent',
             signal,
           })
@@ -992,6 +1004,10 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           }
         }
         const sessionId = String(target.sessionId)
+        const observedTokens = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))?.tokens ?? 0
+        if (args.taskId !== undefined) {
+          await requireDispatchBudget(ctx, String(workspace.id), args.taskId, observedTokens, new Date(), signal)
+        }
         const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
@@ -1003,6 +1019,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           action,
           mode: delivery.used,
           ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens } },
           ...seqFrom === undefined ? {} : { seqFrom },
           role: exec.agent?.role ?? 'agent',
           signal,
@@ -1674,7 +1691,8 @@ interface DispatchAttempt {
  *
  * The row is appended first, so a dispatch whose ledger write fails never
  * delivers anything. A delivery that throws or is not admitted appends an outcome
- * row and leaves the pending row in place.
+ * row and leaves the pending row in place. A dispatch that names a task counts
+ * against that task's budget as soon as the row is written.
  * @param ctx - context carrying the store.
  * @param controller - host Session controller.
  * @param workspace - workspace the dispatch goes into.
@@ -1696,6 +1714,7 @@ async function dispatchWithDecision(
     readonly mode: SessionDeliveryMode
     readonly taskId?: string | undefined
     readonly seqFrom?: number | undefined
+    readonly budget?: { readonly taskId: string; readonly observedTokens: number } | undefined
     readonly role: AgentRole
     readonly signal: AbortSignal
   },
@@ -1707,6 +1726,21 @@ async function dispatchWithDecision(
     ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
   }
   const decision = await recordDecisionOrFail(ctx, workspace, caller, record, input.signal)
+  if (input.budget !== undefined) {
+    try {
+      await noteDispatchBudget(ctx, String(workspace.id), input.budget.taskId, input.budget.observedTokens, decision.at, {
+        session: caller,
+        signal: input.signal,
+      })
+    } catch (error: unknown) {
+      ctx.logger.warn(
+        'workspace-tools: budget usage for task %s in workspace %s was not recorded: %s',
+        input.budget.taskId,
+        String(workspace.id),
+        messageOf(error),
+      )
+    }
+  }
   let admitted: boolean
   try {
     admitted = await admit(

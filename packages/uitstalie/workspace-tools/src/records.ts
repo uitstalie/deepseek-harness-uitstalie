@@ -143,6 +143,26 @@ export interface TaskNonCoverage {
   readonly reason: string
 }
 
+/** A task's dispatch budget overrides; an absent field uses the harness default. */
+export interface TaskBudget {
+  /** Dispatches the task chain may record. */
+  readonly maxRounds?: number | undefined
+  /** Context tokens a dispatch target may occupy. */
+  readonly maxTokens?: number | undefined
+  /** Wall-clock milliseconds from the task's budget start. */
+  readonly maxWallClockMs?: number | undefined
+}
+
+/** One task's recorded budget consumption. */
+export interface TaskBudgetUsage {
+  /** Dispatches recorded against the task so far. */
+  readonly rounds: number
+  /** Highest context token count observed on a dispatch target. */
+  readonly tokens: number
+  /** ISO-8601 instant the wall clock started; absent until the first dispatch. */
+  readonly wallClockStart?: string | undefined
+}
+
 /** One dispatch task in one workspace. */
 export interface TaskRecord {
   /** Stable task id inside the workspace. */
@@ -197,6 +217,10 @@ export interface TaskRecord {
   readonly stateVersion?: StateVersion | undefined
   /** Whether the latest state write detected a stale reference. */
   readonly stateStale?: boolean | undefined
+  /** Effective dispatch budget; absent on tasks written before the budget existed. */
+  readonly budget?: TaskBudget | undefined
+  /** Recorded budget consumption; absent until the task's first dispatch. */
+  readonly budgetUsage?: TaskBudgetUsage | undefined
 }
 
 /** How one intent item was sourced. */

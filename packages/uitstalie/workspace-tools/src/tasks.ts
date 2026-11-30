@@ -41,6 +41,7 @@ import type {
   IntentVersionRecord,
   OutputFormAlignmentStatus,
   TaskAlignment,
+  TaskBudget,
   TaskCoverage,
   TaskNonCoverage,
   TaskRecord,
@@ -51,6 +52,7 @@ import { TASK_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
+import { budgetLimitsOf, DEFAULT_MAX_ROUNDS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_WALL_CLOCK_MS } from './budget.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
 
 /** One reported outcome as the tool returns it. */
@@ -107,6 +109,10 @@ export interface TaskView {
   readonly nonCoverage?: { readonly point: string; readonly reason: string }[]
   /** Six-category task type. */
   readonly taskType?: TaskType
+  /** Effective dispatch budget, when the task carries one. */
+  readonly budget?: { readonly maxRounds: number; readonly maxTokens: number; readonly maxWallClockMs: number }
+  /** Recorded budget consumption, once the task has been dispatched. */
+  readonly budgetUsage?: { readonly rounds: number; readonly tokens: number; readonly wallClockStart?: string }
   /** ISO-8601 creation instant. */
   readonly createdAt: string
   /** ISO-8601 instant of the last mutation. */
@@ -196,7 +202,12 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       + 'version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
       + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. A receipt may report the '
       + 'state-card `stateVersion` it worked from: the receipt records it and marks itself `stale` when the card has '
-      + 'moved on, and the marker never blocks the transition. Reads are open to every agent. Mutations are open to an '
+      + 'moved on, and the marker never blocks the transition. '
+      + 'A task carries a dispatch budget — `maxRounds`, `maxTokens`, and `maxWallClockMs`, defaulting to '
+      + `${String(DEFAULT_MAX_ROUNDS)} dispatches, ${String(DEFAULT_MAX_TOKENS)} context tokens, and `
+      + `${String(DEFAULT_MAX_WALL_CLOCK_MS)} ms — overridable on \`create\`; \`run\` / \`start\` refuse a dispatch that `
+      + 'would exceed it (`WORKSPACE_BUDGET_EXCEEDED`) and deliver nothing. '
+      + 'Reads are open to every agent. Mutations are open to an '
       + 'agent in the task\'s workspace; a cross-workspace mutation requires the '
       + 'super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound '
       + 'cross-workspace return from the target session to that dispatcher is the only cross-workspace message a '
@@ -331,6 +342,18 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
         enum: [...TASK_TYPES],
         description: 'Six-category task type; optional, defaults to `other`.',
       },
+      budget: {
+        type: 'object',
+        additionalProperties: false,
+        description: '`create`: dispatch budget overrides. Omitted fields use the defaults '
+          + `(${String(DEFAULT_MAX_ROUNDS)} dispatches, ${String(DEFAULT_MAX_TOKENS)} context tokens, `
+          + `${String(DEFAULT_MAX_WALL_CLOCK_MS)} ms wall clock); the effective values are stored on the task.`,
+        properties: {
+          maxRounds: { type: 'integer', description: 'Dispatches the task may record.' },
+          maxTokens: { type: 'integer', description: 'Context tokens a dispatch target may occupy.' },
+          maxWallClockMs: { type: 'integer', description: 'Wall-clock milliseconds from the task\'s start.' },
+        },
+      },
       targetSessionId: {
         type: 'string',
         description: 'Session expected to execute the task; optional on `create`.',
@@ -414,6 +437,8 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
               decisions: { type: 'array', items: { type: 'string' } },
               stateVersion: stateVersionSchema,
               stateStale: { type: 'boolean' },
+              budget: budgetSchema,
+              budgetUsage: budgetUsageSchema,
             },
           },
           taskId: { type: 'string' },
@@ -567,6 +592,28 @@ const stateVersionSchema = {
   },
 } as const satisfies ObjectValueSchemaSpec
 
+/** Output schema of one task's effective dispatch budget. */
+const budgetSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    maxRounds: { type: 'integer', required: true },
+    maxTokens: { type: 'integer', required: true },
+    maxWallClockMs: { type: 'integer', required: true },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
+/** Output schema of one task's recorded budget consumption. */
+const budgetUsageSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    rounds: { type: 'integer', required: true },
+    tokens: { type: 'integer', required: true },
+    wallClockStart: { type: 'string' },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
 const receiptSchema = {
   type: 'object',
   additionalProperties: false,
@@ -607,6 +654,7 @@ interface CreateTaskInput {
   readonly coverage?: readonly TaskCoverage[]
   readonly nonCoverage?: readonly TaskNonCoverage[]
   readonly taskType?: TaskType
+  readonly budget?: TaskBudget
   readonly targetSessionId?: string
   readonly note?: string
   readonly requestId?: string
@@ -642,6 +690,8 @@ export interface DispatchTaskInput {
   readonly nonCoverage?: readonly TaskNonCoverage[]
   /** Six-category task type; optional, defaults to `other`. */
   readonly taskType?: TaskType
+  /** Dispatch budget overrides; absent fields use the harness defaults. */
+  readonly budget?: TaskBudget
   /** Session expected to execute the task. */
   readonly targetSessionId?: string
   /** One-line note. */
@@ -712,6 +762,7 @@ async function createTask(
     ...args.coverage === undefined ? {} : { coverage: args.coverage },
     ...args.nonCoverage === undefined ? {} : { nonCoverage: args.nonCoverage },
     ...args.taskType === undefined ? {} : { taskType: args.taskType },
+    ...args.budget === undefined ? {} : { budget: args.budget },
     ...args.targetSessionId === undefined ? {} : { targetSessionId: args.targetSessionId },
     ...args.note === undefined ? {} : { note: args.note },
     ...args.requestId === undefined ? {} : { requestId: args.requestId },
@@ -721,6 +772,26 @@ async function createTask(
     ...agent?.session === undefined ? {} : { session: agent.session },
     ...signal === undefined ? {} : { signal },
   })
+}
+
+/**
+ * Validate one caller-supplied dispatch budget.
+ * @param budget - overrides the caller supplied, when any.
+ * @returns the same overrides.
+ * @throws ToolArgsError when a provided limit is not a positive integer.
+ */
+function validBudget(budget: TaskBudget | undefined): TaskBudget | undefined {
+  if (budget === undefined) return undefined
+  const fields: readonly (readonly [string, number | undefined])[] = [
+    ['maxRounds', budget.maxRounds],
+    ['maxTokens', budget.maxTokens],
+    ['maxWallClockMs', budget.maxWallClockMs],
+  ]
+  const invalid = fields.filter(([, value]) => value !== undefined && (!Number.isInteger(value) || value <= 0))
+  if (invalid.length > 0) {
+    throw new ToolArgsError(invalid.map(([name]) => `budget.${name} must be a positive integer`))
+  }
+  return budget
 }
 
 /**
@@ -798,6 +869,7 @@ export async function createDispatchTask(
   const acceptance = [...input.acceptance ?? []]
   const boundaries = [...input.boundaries ?? []]
   const outputForm = [...input.outputForm ?? []]
+  const budget = budgetLimitsOf(validBudget(input.budget))
   const brief = [input.goal as string, ...acceptance, ...boundaries, ...outputForm]
   const coverage = input.coverage === undefined ? undefined : [...input.coverage]
   const nonCoverage = input.nonCoverage === undefined ? undefined : [...input.nonCoverage]
@@ -835,6 +907,7 @@ export async function createDispatchTask(
     ...coverage === undefined ? {} : { coverage },
     ...nonCoverage === undefined ? {} : { nonCoverage },
     taskType: input.taskType ?? 'other',
+    budget,
     createdAt: now,
     updatedAt: now,
     requestId,
@@ -1499,6 +1572,12 @@ function taskView(task: TaskRecord): TaskView {
     })) },
     ...task.nonCoverage === undefined ? {} : { nonCoverage: task.nonCoverage.map(entry => ({ point: entry.point, reason: entry.reason })) },
     ...task.taskType === undefined ? {} : { taskType: task.taskType },
+    budget: budgetLimitsOf(task.budget),
+    ...task.budgetUsage === undefined ? {} : { budgetUsage: {
+      rounds: task.budgetUsage.rounds,
+      tokens: task.budgetUsage.tokens,
+      ...task.budgetUsage.wallClockStart === undefined ? {} : { wallClockStart: task.budgetUsage.wallClockStart },
+    } },
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     requestId: task.requestId,

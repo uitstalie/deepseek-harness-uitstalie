@@ -108,6 +108,7 @@ export type WorkspaceSessionCode =
   | 'WORKSPACE_SESSION_CONTEXT_GATE'
   | 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION'
   | 'WORKSPACE_SESSION_DECISION_UNRECORDED'
+  | 'WORKSPACE_BUDGET_EXCEEDED'
 
 /** A Session lifecycle action was refused by the role rule, a missing host service, or an unusable target. */
 export class WorkspaceSessionError extends HarnessError {
