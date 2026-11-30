@@ -54,6 +54,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`, `ctx.workflowEngine`, `ctx.systemPrompt`, `a calling Agent (exec.agent parents the script children)` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -3169,3 +3170,39 @@ Search the web for current information. Returns an optional summary answer and a
 Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.
+
+<a id="deepseek-aidsh-tool-writing-lint"></a>
+
+## `@deepseek-ai/dsh-tool-writing-lint`
+
+### `writing_lint`
+
+Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "array",
+      "description": "Files to check, as paths the process can read.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rules": {
+      "type": "string",
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+    },
+    "noInfo": {
+      "type": "boolean",
+      "description": "Drop info-severity hits from the report; default false."
+    }
+  },
+  "required": [
+    "files"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)
