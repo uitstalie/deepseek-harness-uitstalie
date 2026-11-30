@@ -1,0 +1,26 @@
+# Agent preset allround: Creator mode completed for use as a general base.
+#
+# Derives from cordis and patches only the two deltas Standard and PTC carry:
+# the Office tools, and no skill exclusions. `remove` is not implemented; this
+# declaration only appends rows and replaces one inherited config by id.
+#
+# The PTC registry is deliberately not added: mounting `tool-registry-ptc`
+# installs a PTC root in the preset scope, which makes `run_code` the only
+# directly callable tool and hides every other schema (measured: 1 tool / 922
+# tokens). That is the PTC mode (`ptc` preset), not a superset base.
+- insert:
+    - id: preset-allround
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: allround
+        name: 全能
+        description: Creator mode plus the Office tools and no skill exclusions.
+        order: 7
+        extends: cordis
+        override:
+          - id: tool-skill
+            config:
+              excludedSkills: []
+        add:
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'

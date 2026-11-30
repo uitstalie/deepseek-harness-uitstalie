@@ -41,6 +41,7 @@
     "presets/cordis.patch.yml",
     "presets/reviewer.patch.yml",
     "presets/commander.patch.yml",
+    "presets/allround.patch.yml",
     "cordis.patch.uitstalie.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
@@ -59,7 +60,8 @@
         "./presets/cordis.patch.yml",
         "./cordis.patch.uitstalie.yml",
         "./presets/reviewer.patch.yml",
-        "./presets/commander.patch.yml"
+        "./presets/commander.patch.yml",
+        "./presets/allround.patch.yml"
       ]
     }
   },
