@@ -96,7 +96,7 @@ preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 继承只原样复用 base 的行：不支持按行移除、追加行或按 id 覆盖配置，派生声明也不得同时带 `plugins`。base 必须声明在同一部署里，不按名字到别处查找。
+- 继承只支持追加行与按行 id 替换配置：不支持按行移除，派生声明也不得同时带 `plugins`。base 必须声明在同一部署里，不按名字到别处查找。
 - preset 不是安全沙箱：YAML 及插件可以执行 Host 代码。用户覆盖替换完整子插件列表，不自动合并内置列表的未来更新。进程退出后不保存旧代际的插件实现。
 
 <a id="dev-note"></a>

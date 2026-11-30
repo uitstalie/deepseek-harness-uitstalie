@@ -17,7 +17,7 @@ import ts from 'typescript'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { bundlePatchFiles, bundlePatchPaths } from '../packages/boot/app-boot/src/profile.ts'
 import { cordisConfigFiles } from './cordis-config-files.ts'
-import { isAgentPresetEntry, presetDefinitions, isCordisGroupEntry, isJsExpr, loadCordisYaml } from './cordis-yaml.ts'
+import { isAgentPresetEntry, presetDefinitions, presetRows, isCordisGroupEntry, isJsExpr, loadCordisYaml } from './cordis-yaml.ts'
 
 export interface PackageManifest {
   name?: string
@@ -158,7 +158,7 @@ function validatePresetPlaneSeparation(): string[] {
   const active = new Set([...rowIds(hostFile), ...overlayRows].filter(id => !disabled.has(id)))
   for (const file of overlayFiles) {
     for (const definition of presetDefinitions(loadEntries(file))) {
-      for (const id of exclusivePlaneRowIds(definition.plugins ?? [])) {
+      for (const id of exclusivePlaneRowIds(presetRows(definition))) {
         if (active.has(id)) problems.push(`${file}#${definition.id}: row "${id}" is also active in the host composition; a row belongs to exactly one plane`)
       }
     }
@@ -218,8 +218,8 @@ function validateEntry(value: unknown, file: string, path: string): void {
     }
   }
   if (isAgentPresetEntry(value)) {
-    const plugins = value.config.plugins ?? []
-    for (let index = 0; index < plugins.length; index++) validateEntry(plugins[index], file, `${path}.config.plugins[${index}]`)
+    const rows = presetRows(value.config)
+    for (let index = 0; index < rows.length; index++) validateEntry(rows[index], file, `${path}.config.plugins[${index}]`)
   }
   if (isUnknownArray(value.insert)) {
     for (let index = 0; index < value.insert.length; index++) {

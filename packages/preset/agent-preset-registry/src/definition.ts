@@ -1,6 +1,14 @@
 /** Declarative preset configuration and YAML validation. */
 import type { EntryOptions, JsExpr } from '@deepseek-ai/cordis-plugin-loader'
 
+/** One inherited row whose config a derived preset replaces, by row id. */
+export interface PresetRowOverride {
+  /** Id of the inherited row; the row keeps its position and its other fields. */
+  readonly id: string
+  /** Replacement `config` for that row. */
+  readonly config: unknown
+}
+
 /** Identity, display fields and child Cordis plugins of one preset. */
 export interface PresetDefinition {
   readonly id: string
@@ -8,12 +16,15 @@ export interface PresetDefinition {
   readonly description?: string
   readonly order?: number
   /**
-   * Preset whose child plugin list this preset composes verbatim. The base is
-   * resolved when this definition is activated, so it must already be declared.
-   * A preset declaring both `extends` and `plugins` is rejected: inheritance
-   * adds no rows and removes none.
+   * Preset whose child plugin list this preset composes. The base is resolved
+   * when this definition is activated, so it must already be declared.
    */
   readonly extends?: string
+  /** Rows appended after the base's rows, in declaration order; requires `extends`. */
+  readonly add?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
+  /** Config replacements keyed by inherited row id; requires `extends`. */
+  readonly override?: readonly PresetRowOverride[]
+  /** Own rows of a preset that declares no base; a derived preset declares `extends` instead. */
   readonly plugins?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
 }
 

@@ -54,6 +54,57 @@ interface Binding {
   generation: Generation
 }
 
+/** One parsed child plugin row of a preset. */
+type PresetRow = NonNullable<PresetDefinition['plugins']>[number]
+
+/**
+ * Replace one inherited row's config by id, descending into groups.
+ * @param rows - the row list to patch.
+ * @param id - the row id to replace.
+ * @param config - the replacement config.
+ * @returns the patched rows and whether a row matched.
+ */
+function applyOverride(rows: readonly PresetRow[], id: string, config: unknown): { rows: PresetRow[]; found: boolean } {
+  let found = false
+  const next = rows.map((row) => {
+    if (row.id === id) {
+      found = true
+      return { ...row, config }
+    }
+    if (row.group === true && Array.isArray(row.config)) {
+      const nested = applyOverride(row.config as PresetRow[], id, config)
+      if (nested.found) {
+        found = true
+        return { ...row, config: nested.rows }
+      }
+    }
+    return row
+  })
+  return { rows: next, found }
+}
+
+/**
+ * The first row id declared twice in one list, or undefined.
+ * @param rows - rows of one nesting level.
+ * @param at - diagnostic prefix for nested groups.
+ * @returns the duplicated id, qualified by its group path.
+ */
+function duplicateRowId(rows: readonly PresetRow[], at = ''): string | undefined {
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (typeof row.id === 'string' && row.id !== '') {
+      if (seen.has(row.id)) return at === '' ? row.id : `${at}:${row.id}`
+      seen.add(row.id)
+    }
+    if (row.group === true && Array.isArray(row.config)) {
+      const label = row.id ?? 'group'
+      const nested = duplicateRowId(row.config as PresetRow[], at === '' ? label : `${at}:${label}`)
+      if (nested !== undefined) return nested
+    }
+  }
+  return undefined
+}
+
 /** Registry of YAML-declared presets and the revisions live Agents retain. */
 export class AgentPresetRegistry extends TypertRemoteService {
   static inject = ['loader', 'sessionProjections', 'agents']
@@ -141,37 +192,64 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   /**
-   * Compose one declaration's child rows, following `extends` to the preset that
-   * declares them. The declared plugins of a derived preset are refused rather
-   * than merged: this version inherits the base unchanged.
+   * Compose one declaration's child rows: the base's rows, each layer's config
+   * overrides applied by row id, then each layer's appended rows in declaration
+   * order. A derived preset cannot also declare `plugins`; a preset without
+   * `extends` cannot declare `add` or `override`.
    * @param config - the declaration whose rows are read.
-   * @returns Its own rows, or the base's rows when it extends one.
-   * @throws RemoteError `agent-preset/extends-missing` or `agent-preset/extends-cycle`.
+   * @returns Its own rows, or the base's rows with this preset's patches.
+   * @throws RemoteError `agent-preset/extends-missing`, `agent-preset/extends-cycle`, or `agent-preset/invalid`.
    */
   private resolvedPlugins(config: PresetDefinition): readonly EntryOptions[] {
     const chain: string[] = [config.id]
-    let current = config
-    while (current.extends !== undefined) {
-      const base = current.extends
-      if ((current.plugins?.length ?? 0) > 0) {
-        throw new RemoteError('agent-preset/invalid', `Agent preset ${current.id} extends ${base} and also declares plugins; inheritance patches are not supported.`,
-          { agentPreset: config.id, reason: `extends ${base} together with plugins` })
+    const layers: PresetDefinition[] = [config]
+    let base = config
+    while (base.extends !== undefined) {
+      const baseId = base.extends
+      if ((base.plugins?.length ?? 0) > 0) {
+        throw new RemoteError('agent-preset/invalid', `Agent preset ${base.id} extends ${baseId} and also declares plugins; a derived preset appends rows with "add".`,
+          { agentPreset: config.id, reason: `extends ${baseId} together with plugins` })
       }
-      if (chain.includes(base)) {
-        const cycle = [...chain, base]
+      if (chain.includes(baseId)) {
+        const cycle = [...chain, baseId]
         throw new RemoteError('agent-preset/extends-cycle', `Agent preset inheritance cycle: ${cycle.join(' → ')}`,
           { agentPreset: config.id, cycle })
       }
-      const record = this.definitions.get(base)
+      const record = this.definitions.get(baseId)
       if (record === undefined) {
-        throw new RemoteError('agent-preset/extends-missing', `Agent preset ${config.id} extends unknown preset ${base}.`,
-          { agentPreset: config.id, base, available: [...this.definitions.keys()] })
+        throw new RemoteError('agent-preset/extends-missing', `Agent preset ${config.id} extends unknown preset ${baseId}.`,
+          { agentPreset: config.id, base: baseId, available: [...this.definitions.keys()] })
       }
-      chain.push(base)
-      current = record.config
+      chain.push(baseId)
+      base = record.config
+      layers.push(base)
     }
-    if (current.plugins === undefined) throw new Error('the composition must be a top-level list of plugin rows')
-    return current.plugins as readonly EntryOptions[]
+    if (base.plugins === undefined) throw new Error('the composition must be a top-level list of plugin rows')
+    let rows: PresetRow[] = [...base.plugins] as PresetRow[]
+    for (const layer of [...layers].reverse()) {
+      if (layer === base) {
+        if ((layer.add?.length ?? 0) > 0 || (layer.override?.length ?? 0) > 0) {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${layer.id} declares add or override without extends.`,
+            { agentPreset: config.id, reason: 'add or override without extends' })
+        }
+        continue
+      }
+      for (const patch of layer.override ?? []) {
+        const applied = applyOverride(rows, patch.id, patch.config)
+        if (!applied.found) {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} overrides ${patch.id}, which no inherited row declares.`,
+            { agentPreset: config.id, reason: `override ${patch.id} matches no inherited row` })
+        }
+        rows = applied.rows
+      }
+      rows.push(...(layer.add ?? []) as PresetRow[])
+    }
+    const duplicate = duplicateRowId(rows)
+    if (duplicate !== undefined) {
+      throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} declares row id ${duplicate} twice.`,
+        { agentPreset: config.id, reason: `duplicate row id ${duplicate}` })
+    }
+    return rows as readonly EntryOptions[]
   }
 
   /**

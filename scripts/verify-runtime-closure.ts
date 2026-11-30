@@ -8,7 +8,7 @@ import { globSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { isCordisGroupEntry, loadCordisYaml, presetDefinitions } from './cordis-yaml.ts'
+import { isCordisGroupEntry, loadCordisYaml, presetDefinitions, presetRows } from './cordis-yaml.ts'
 
 interface PackageManifest {
   name?: string
@@ -135,7 +135,7 @@ async function missingPresetPlugins(
     for (const definition of presetDefinitions(document)) {
       for (const target of targets) {
         const processPlatform = processPlatformForTarget(target)
-        for (const plugin of activeBarePluginPackages(definition.plugins ?? [], processPlatform)) {
+        for (const plugin of activeBarePluginPackages(presetRows(definition), processPlatform)) {
           const version = runtimeDependencies[plugin]
           if (version?.startsWith('workspace:') === true) continue
           const preset = definition.id

@@ -10,7 +10,7 @@ import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { bundlePatchPaths, composeEntries, loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
 import type { DshBundleManifest } from '../packages/util/package-manifest/src/types.ts'
 import { assertNever } from '../packages/util/values/src/index.ts'
-import { isAgentPresetEntry, isCordisGroupEntry, loadCordisYaml } from './cordis-yaml.ts'
+import { isAgentPresetEntry, isCordisGroupEntry, loadCordisYaml, presetRows } from './cordis-yaml.ts'
 import { PRODUCT_PACKAGE_POLICY, type ProductPackagePolicy } from './product-package-policy.ts'
 import { collectRuntimeLocalSourceSpecifiers, collectRuntimeSourceSpecifiers } from './verify-client-packages.ts'
 
@@ -170,7 +170,7 @@ export function verifyProductUse(
       if (isCordisGroupEntry(row) || row.name === 'cordis:group' && Array.isArray(row.config)) {
         scanEntries(row.config as unknown[], from, reach, stack)
       }
-      if (isAgentPresetEntry(row)) scanEntries(row.config.plugins ?? [], from, reach, stack)
+      if (isAgentPresetEntry(row)) scanEntries(presetRows(row.config), from, reach, stack)
       if ((row.name !== '@deepseek-ai/cordis-plugin-include' && row.name !== 'cordis:include') || !isRecord(row.config)) continue
       const path = row.config.path
       if (typeof path !== 'string') { failures.push(`${display(from)}: Include path must be a literal string`); continue }

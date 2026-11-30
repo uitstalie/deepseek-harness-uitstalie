@@ -48,8 +48,20 @@ export interface AgentPresetEntry extends Record<string, unknown> {
   config: {
     id: string
     extends?: string
+    add?: unknown[]
     plugins?: unknown[]
   }
+}
+
+/**
+ * Child rows a preset declaration contributes to the composition: its own
+ * `plugins`, or a derived preset's appended `add` rows. The base's rows are
+ * read from the file that declares the base.
+ * @param definition - one preset declaration's config.
+ * @returns rows in declaration order.
+ */
+export function presetRows(definition: { add?: unknown[]; plugins?: unknown[] }): unknown[] {
+  return [...(definition.plugins ?? []), ...(definition.add ?? [])]
 }
 
 /** Test whether an entry declares an Agent preset with a child plugin list.

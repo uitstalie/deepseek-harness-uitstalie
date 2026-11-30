@@ -20,6 +20,10 @@ export default class AgentPreset {
     order: z.number(),
     // A derived preset names its base instead of repeating the base's rows.
     extends: z.string(),
+    // Rows appended after the base's rows; validated as an entry list by the registry.
+    add: z.array(z.any()),
+    // `{ id, config }` replacements for inherited rows, by row id.
+    override: z.array(z.any()),
     // Cordis owns individual plugin schemas; the registry validates entry structure.
     plugins: z.array(z.any()),
   }) as z<Config>

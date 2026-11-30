@@ -490,6 +490,72 @@ describe('preset inheritance', () => {
     expect((await ctx.agentPresets.list()).find(row => row.id === 'alpha')?.broken).toContain('alpha → beta → alpha')
   })
 
+  it('appends rows after the base and replaces an inherited config by id', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [
+      { id: 'first', name: plugin('contribute'), config: { tool: 'first' } },
+      { id: 'patched', name: plugin('contribute'), config: { tool: 'before' } },
+    ] })
+    await declare(ctx, {
+      id: 'derived',
+      extends: 'base',
+      override: [{ id: 'patched', config: { tool: 'after' } }],
+      add: [{ id: 'extra', name: plugin('contribute'), config: { tool: 'extra' } }],
+    })
+    const agent = await agentOn(ctx, 'patched-agent', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name).sort()).toEqual(['after', 'extra', 'first'])
+    expect((await ctx.agentPresets.compositionInventory()).find(row => row.id === 'derived')?.rows
+      .map(row => row.entryId)).toEqual(['first', 'patched', 'extra'])
+  })
+
+  it('replaces a config nested in a group and keeps the group position', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [
+      { id: 'group', name: 'cordis:group', group: true, config: [
+        { id: 'inner', name: plugin('contribute'), config: { tool: 'before' } },
+      ] },
+    ] })
+    await declare(ctx, { id: 'derived', extends: 'base', override: [{ id: 'inner', config: { tool: 'after' } }] })
+    const agent = await agentOn(ctx, 'nested-agent', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual(['after'])
+    expect((await ctx.agentPresets.compositionInventory()).find(row => row.id === 'derived')?.rows
+      .map(row => row.entryId)).toEqual(['inner'])
+  })
+
+  it('refuses an override that matches no inherited row', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('base'))
+    await declare(ctx, { id: 'derived', extends: 'base', override: [{ id: 'absent', config: { tool: 'x' } }] })
+    const scope = createScope(ctx, {})
+    await expect(ctx.agentPresets.mount(scope.ctx, 'derived')).rejects.toMatchObject({
+      code: 'agent-preset/invalid',
+      details: { agentPreset: 'derived', reason: 'override absent matches no inherited row' },
+    })
+  })
+
+  it('refuses add or override without a base, and a row id appended twice', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'base' } }] })
+    const scope = createScope(ctx, {})
+    await declare(ctx, { id: 'no-base', plugins: [], add: [{ name: plugin('contribute'), config: { tool: 'x' } }] })
+    await expect(ctx.agentPresets.mount(scope.ctx, 'no-base')).rejects.toMatchObject({
+      code: 'agent-preset/invalid', details: { reason: 'add or override without extends' },
+    })
+    await declare(ctx, { id: 'duplicate', extends: 'base', add: [{ id: 'row', name: plugin('contribute'), config: { tool: 'x' } }] })
+    await expect(ctx.agentPresets.mount(scope.ctx, 'duplicate')).rejects.toMatchObject({
+      code: 'agent-preset/invalid', details: { reason: 'duplicate row id row' },
+    })
+  })
+
+  it('applies each layer of a chain over the rows its base produced', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'root', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'root' } }] })
+    await declare(ctx, { id: 'middle', extends: 'root', override: [{ id: 'row', config: { tool: 'middle' } }], add: [{ id: 'mid-row', name: plugin('contribute'), config: { tool: 'mid' } }] })
+    await declare(ctx, { id: 'leaf', extends: 'middle', override: [{ id: 'mid-row', config: { tool: 'leaf' } }], add: [{ id: 'leaf-row', name: plugin('contribute'), config: { tool: 'leaf-extra' } }] })
+    const agent = await agentOn(ctx, 'leaf-chain', 'leaf')
+    expect(ctx.tools.getAll(agent).map(row => row.name).sort()).toEqual(['leaf', 'leaf-extra', 'middle'])
+  })
+
   it('rejects a derived preset that also declares its own rows', async () => {
     const ctx = await setup()
     await declare(ctx, contribution('base'))
