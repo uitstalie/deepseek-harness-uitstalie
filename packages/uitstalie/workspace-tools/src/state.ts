@@ -64,6 +64,8 @@ export interface ParsedCaseCard {
   readonly version: number
   /** Hash read from the header. */
   readonly hash: string
+  /** Hash recomputed from the body, which a body edited without its header changes. */
+  readonly bodyHash: string
 }
 
 /** Header line of one case card. */
@@ -76,6 +78,18 @@ const CASE_HEADER = /^<!-- state version: ([1-9][0-9]*) hash: ([0-9a-f]{12}) -->
  */
 export function cardHash(body: string): string {
   return createHash('sha256').update(body).digest('hex').slice(0, 12)
+}
+
+/**
+ * Split one card file into its header line and its body.
+ * @param text - complete file text.
+ * @returns the header line and the body that follows its blank separator line.
+ */
+function splitCard(text: string): { readonly header: string; readonly body: string } | undefined {
+  const end = text.indexOf('\n')
+  if (end < 0) return undefined
+  const rest = text.slice(end + 1)
+  return { header: text.slice(0, end), body: rest.startsWith('\n') ? rest.slice(1) : rest }
 }
 
 /**
@@ -115,16 +129,18 @@ export function caseCardText(card: CaseCard, version: number): string {
  * @returns the parsed card, or undefined when the file has no valid header.
  */
 export function parseCaseCard(text: string): ParsedCaseCard | undefined {
-  const [header, ...rest] = text.split('\n')
-  const matched = CASE_HEADER.exec(header ?? '')
+  const split = splitCard(text)
+  if (split === undefined) return undefined
+  const matched = CASE_HEADER.exec(split.header)
   if (matched === null) return undefined
+  const lines = split.body.split('\n')
   const fields = new Map<string, string>()
-  for (const line of rest) {
+  for (const line of lines) {
     const field = /^- ([A-Za-z]+): (.*)$/u.exec(line)
     if (field === null) continue
     fields.set(field[1] ?? '', field[2] ?? '')
   }
-  const taskId = (rest.find(line => line.startsWith('# Case ')) ?? '').slice('# Case '.length).trim()
+  const taskId = (lines.find(line => line.startsWith('# Case ')) ?? '').slice('# Case '.length).trim()
   const decisions = (fields.get('decisions') ?? '-') === '-'
     ? []
     : (fields.get('decisions') ?? '').split(',').map(part => part.trim()).filter(part => part !== '')
@@ -141,11 +157,15 @@ export function parseCaseCard(text: string): ParsedCaseCard | undefined {
     },
     version: Number(matched[1]),
     hash: matched[2] ?? '',
+    bodyHash: cardHash(split.body),
   }
 }
 
 /**
  * Read the current version of one case card.
+ *
+ * The hash is recomputed from the body rather than read from the header, so a
+ * body edited without its header still changes the version a caller compares.
  * @param ctx - context carrying the `.dsh` store.
  * @param workspaceId - workspace that owns the case.
  * @param taskId - task the case belongs to.
@@ -161,7 +181,26 @@ export async function readCaseVersion(
   const stored = await readStateText(ctx, caseStatePath(workspaceId, taskId), signal)
   if (stored === undefined) return undefined
   const parsed = parseCaseCard(stored.text)
-  return parsed === undefined ? undefined : { version: parsed.version, hash: parsed.hash }
+  return parsed === undefined ? undefined : { version: parsed.version, hash: parsed.bodyHash }
+}
+
+/**
+ * Report whether a recorded state version still describes the current case card.
+ *
+ * Either half of the pair decides: a body edit that kept the header moved the
+ * hash, and an edit that moved the header changed the version. A record whose
+ * card is gone is stale.
+ * @param recorded - version a task or a receipt reports, or undefined when it reports none.
+ * @param current - version the card now has, or undefined when no card exists.
+ * @returns true when the record no longer matches the card.
+ */
+export function isStateStale(
+  recorded: StateVersion | undefined,
+  current: StateVersion | undefined,
+): boolean {
+  if (recorded === undefined) return false
+  if (current === undefined) return true
+  return recorded.version !== current.version || recorded.hash !== current.hash
 }
 
 /**

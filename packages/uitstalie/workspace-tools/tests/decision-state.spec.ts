@@ -6,7 +6,7 @@
  * assertions read the files the tools wrote instead of an in-memory model.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -252,6 +252,61 @@ test('a receipt reporting an old state version is marked stale without blocking 
   expect(currentValue.receipt.stale).toBeUndefined()
   const final = await readTask(mounted.ctx, String(workspace.id), taskId)
   expect(final?.task.stateStale).toBe(false)
+})
+
+test('a card body edited without its header makes the next dispatch stale', async () => {
+  const taskId = await createTask('tampered card')
+  const first = await dispatch('first dispatch', taskId)
+  expect(first['stale']).toBeUndefined()
+
+  const card = await readFile(casePath(taskId), 'utf8')
+  await writeFile(casePath(taskId), card.replace('- next: ', '- next: edited by hand, '), 'utf8')
+
+  const second = await dispatch('second dispatch', taskId)
+  expect(second['stale']).toBe(true)
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored?.task.stateStale).toBe(true)
+  const rewritten = await readFile(casePath(taskId), 'utf8')
+  expect(rewritten).toMatch(/^<!-- state version: 2 hash: [0-9a-f]{12} -->$/mu)
+})
+
+test('a receipt reporting a version whose body changed is stale', async () => {
+  const taskId = await createTask('receipt body change')
+  await dispatch('first dispatch', taskId)
+  const read = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'get', workspace: String(workspace.id), taskId,
+  })
+  const reported = (valueOf(read) as {
+    readonly task: { readonly stateVersion: { readonly version: number; readonly hash: string } }
+  }).task.stateVersion
+  expect(reported.version).toBe(1)
+
+  const card = await readFile(casePath(taskId), 'utf8')
+  await writeFile(casePath(taskId), card.replace('- status: ', '- status: noted, '), 'utf8')
+
+  const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspace.id),
+    taskId,
+    status: 'in_progress',
+    stateVersion: reported,
+  })
+  expect(receipt.isError, textOf(receipt)).toBe(false)
+  const value = valueOf(receipt) as { readonly receipt: { readonly stale?: boolean } }
+  expect(value.receipt.stale).toBe(true)
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored?.task.stateStale).toBe(true)
+
+  const current = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspace.id),
+    taskId,
+    status: 'in_progress',
+    stateVersion: stored?.task.stateVersion,
+  })
+  expect(current.isError, textOf(current)).toBe(false)
+  const currentValue = valueOf(current) as { readonly receipt: { readonly stale?: boolean } }
+  expect(currentValue.receipt.stale).toBeUndefined()
 })
 
 test('a task written before the ledger existed still reads and receives a state card', async () => {

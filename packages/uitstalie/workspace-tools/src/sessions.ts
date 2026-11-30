@@ -21,7 +21,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { DecisionJudgment } from './records.ts'
 import { recordDispatchDecision } from './ledger.ts'
-import { readCaseVersion, writeCaseState } from './state.ts'
+import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -1498,9 +1498,7 @@ async function noteDispatchDecision(
     const stored = await readTask(ctx, workspace.id, input.taskId, signal)
     if (stored === undefined) return record
     const current = await readCaseVersion(ctx, String(workspace.id), input.taskId, signal)
-    const stale = stored.task.stateVersion !== undefined
-      && current !== undefined
-      && stored.task.stateVersion.version !== current.version
+    const stale = isStateStale(stored.task.stateVersion, current)
     const decisions = [...new Set([...(stored.task.decisions ?? []), decision.id])]
     const version = await writeCaseState(ctx, workspace, {
       taskId: input.taskId,

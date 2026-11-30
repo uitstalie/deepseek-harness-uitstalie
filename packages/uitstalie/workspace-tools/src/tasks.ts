@@ -50,7 +50,7 @@ import type {
 import { TASK_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
-import { readCaseVersion, writeCaseState } from './state.ts'
+import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
 
 /** One reported outcome as the tool returns it. */
@@ -1127,8 +1127,7 @@ async function appendReceipt(
     throw new ToolArgsError(['stateVersion.version must be a positive integer'])
   }
   const currentState = await readCaseVersion(ctx, String(workspace.id), taskId, signal)
-  const stale = args.stateVersion !== undefined
-    && (currentState === undefined || currentState.version !== args.stateVersion.version)
+  const stale = isStateStale(args.stateVersion, currentState)
   const receipt = {
     receiptId: receiptIdFor(taskId, requestId),
     at: now,
