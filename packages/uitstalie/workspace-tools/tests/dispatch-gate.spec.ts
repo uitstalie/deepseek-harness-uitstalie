@@ -363,12 +363,12 @@ test('a compaction that cannot shrink the history points at a new Session with a
   expect(controller.prompts).toHaveLength(0)
 })
 
-test('the gate exempts start, new_session, fork, and a workspace with no Session to continue', async () => {
+test('the gate exempts start, a run that starts a new Session, and fork', async () => {
   await targetAgent('gate-busy', true)
   installMeter(mounted, 310, 1000)
 
-  // `run` opens a Session when the workspace holds none; that path delivers no
-  // text into an existing target, so the gate does not apply.
+  // `run` without `sessionId` starts a Session; that path delivers no text into
+  // an existing reused target, so the gate does not apply.
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspaceB.id), text: 'the first dispatch',
   })

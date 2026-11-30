@@ -761,7 +761,7 @@ test('start derives a title when none is given', async () => {
   expect((valueOf(started) as { started: { title: string } }).started.title).toContain('implement the parser')
 })
 
-test('run starts when the workspace has no Session, then continues it', async () => {
+test('run starts a new Session when sessionId is omitted', async () => {
   const controller = installController(mounted)
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspaceB.id), text: 'first dispatch',
@@ -776,9 +776,27 @@ test('run starts when the workspace has no Session, then continues it', async ()
     action: 'run', workspace: String(workspaceB.id), text: 'second dispatch',
   })
   expect(second.isError, textOf(second)).toBe(false)
-  expect(controller.created).toHaveLength(1)
-  expect((valueOf(second) as { delivery: { sessionId: string } }).delivery.sessionId).toBe('session-1')
+  const next = (valueOf(second) as { started: { sessionId: string } }).started
+  expect(next.sessionId).not.toBe(started.sessionId)
+  expect(controller.created).toHaveLength(2)
+  expect(controller.prompts).toHaveLength(2)
+  expect(controller.prompts.at(-1)?.sessionId).toBe(next.sessionId)
   expect(controller.prompts.at(-1)?.text).toContain('second dispatch')
+})
+
+test('run with an unknown sessionId refuses instead of starting a Session', async () => {
+  const controller = installController(mounted)
+  await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start', workspace: String(workspaceB.id), task: 'a real Session', title: 'a real Session',
+  })
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspaceB.id), sessionId: 'missing-session', text: 'follow up',
+  })
+  expect(refused.isError).toBe(true)
+  expect(refused).toMatchObject({ error: { info: { code: 'WORKSPACE_RECORD_NOT_FOUND' } } })
+  expect(textOf(refused)).toContain('holds no Session')
+  expect(controller.created).toHaveLength(1)
+  expect(controller.prompts).toHaveLength(1)
 })
 
 test('run with an explicit sessionId prompts that Session', async () => {

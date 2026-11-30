@@ -82,7 +82,7 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
   {
     action: 'run', suffix: 'run', minRole: 'agent',
     fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'provider', 'model', 'reasoning_effort'],
-    description: 'Deliver text to a workspace session, starting one when the workspace has none.',
+    description: 'Start a new session by default, or reuse the session named by sessionId.',
   },
   {
     action: 'start', suffix: 'start', minRole: 'agent',

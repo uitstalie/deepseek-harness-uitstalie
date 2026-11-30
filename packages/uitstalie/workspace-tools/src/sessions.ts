@@ -576,10 +576,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and '
       + 'return the caller\'s workspace by default; a cross-workspace read needs the registered workspace id. '
       + 'The lifecycle actions are open to an agent in the Session\'s workspace, and a cross-workspace action '
-      + 'requires the super agent. `run` is the one-call dispatch: it delivers `text` to the target Session '
-      + '(`sessionId` for an explicit one, otherwise the most recently updated Session) '
-      + 'and starts a new Session only when the workspace has none; pass `new_session: true` to force a fresh '
-      + 'Session even when one exists, when the person asked for a new or isolated conversation. `task` and `title` '
+      + 'requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an '
+      + 'explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session '
+      + 'default). `task` and `title` '
       + 'are optional for that new Session, and the title is derived from the task when omitted. A Session started '
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
@@ -616,8 +615,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       sessionId: {
         type: 'string',
         description: 'Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, '
-          + '`compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one '
-          + 'when it is omitted; `prompt` and the rest require it.',
+          + '`compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; '
+          + '`append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the '
+          + 'rest require it.',
       },
       task: {
         type: 'string',
@@ -648,8 +648,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       },
       new_session: {
         type: 'boolean',
-        description: '`run`: true starts a new Session even when the workspace already has one. Use it when the '
-          + 'person explicitly asks for a new or isolated conversation; omit sessionId and session with it.',
+        description: '`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit '
+          + '`sessionId` with it. It states the new-Session default explicitly.',
       },
       provider: {
         type: 'string',
@@ -889,17 +889,12 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       if (action === 'run') {
         const text = (args.text?.trim() ?? '') || (args.task?.trim() ?? '')
         const model = modelChoiceOf(args)
-        const forceNew = args.new_session === true
-        let target: SessionSummaryLike | undefined
-        if (forceNew) {
-          target = undefined
-        } else {
-          try {
-            target = await appendTargetOf(controller, workspace, args.sessionId, signal)
-          } catch (error: unknown) {
-            if (!(error instanceof WorkspaceRecordError) || error.code !== 'WORKSPACE_RECORD_NOT_FOUND') throw error
-          }
-        }
+        const explicit = args.sessionId?.trim() ?? ''
+        // `run` starts a Session by default; only an explicit selector reuses an
+        // existing one, and `new_session: true` merely states that default.
+        const target = explicit === ''
+          ? undefined
+          : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
           const started = await startWorkspaceSession(ctx, controller, workspace, session, {
             task: text,
@@ -1471,9 +1466,10 @@ async function listedSessionOf(
 }
 
 /**
- * Choose the Session an `append` or `run` continues. An omitted selector, or
- * `latest`, continues the most recently updated Session; any other value must
- * name one of the workspace's candidate Sessions.
+ * Choose an existing Session: the one `append` continues, or the one an explicit
+ * `run` selector reuses. For `append`, an omitted selector or `latest`
+ * continues the most recently updated Session; any other value must name one of
+ * the workspace's candidate Sessions.
  * @param controller - host Session controller.
  * @param workspace - resolved workspace.
  * @param selector - the caller's `sessionId` argument.
