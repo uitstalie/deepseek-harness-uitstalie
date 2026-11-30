@@ -24,7 +24,6 @@
           - command-goal
           - tool-goal
           - planning
-          - compaction
           - tool-web
           - tool-cordis
           - skill-filesystem

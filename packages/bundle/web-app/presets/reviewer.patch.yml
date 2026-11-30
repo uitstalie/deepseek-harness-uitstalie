@@ -25,7 +25,6 @@
           - command-goal
           - tool-goal
           - planning
-          - compaction
           - delegation
           - tool-ask-user
           - tool-todo

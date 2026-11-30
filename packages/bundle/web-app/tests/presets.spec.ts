@@ -48,13 +48,14 @@ describe('reviewer agent preset', () => {
     expect(preset.config.plugins).toBeUndefined()
   })
 
-  it('keeps only the two file-tool rows and removes every other ptc row', () => {
+  it('keeps the file-tool and compaction rows and removes the other ptc rows', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'compaction', 'delegation', 'persona', 'planning', 'present', 'skill-filesystem',
+      'command-goal', 'delegation', 'persona', 'planning', 'present', 'skill-filesystem',
       'time-context', 'tool-ask-user', 'tool-bash', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
       'tool-plugin-market', 'tool-pwsh', 'tool-registry-ptc', 'tool-schedule', 'tool-skill', 'tool-todo', 'tool-web',
     ])
-    for (const kept of ['tool-fs', 'tool-fs-search']) expect(removed).not.toContain(kept)
+    // Compaction stays: it adds no tool and keeps long reviews inside the window.
+    for (const kept of ['tool-fs', 'tool-fs-search', 'compaction']) expect(removed).not.toContain(kept)
   })
 
   it('pins exactly the four read-only tools in one added tool-face row', () => {
@@ -82,14 +83,14 @@ describe('commander agent preset', () => {
     expect(preset.config.plugins).toBeUndefined()
   })
 
-  it('removes the execution, skill, planning, compaction, web, and governance rows', () => {
+  it('removes the execution, skill, planning, web, and governance rows', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'compaction', 'persona', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
+      'command-goal', 'persona', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
       'tool-cordis', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
       'tool-schedule', 'tool-skill', 'tool-web',
     ])
-    // The rows that supply the allow list stay inherited.
-    for (const kept of ['tool-fs', 'tool-fs-search', 'delegation', 'tool-ask-user', 'tool-todo', 'present']) {
+    // The rows that supply the allow list, and compaction, stay inherited.
+    for (const kept of ['tool-fs', 'tool-fs-search', 'delegation', 'tool-ask-user', 'tool-todo', 'present', 'compaction']) {
       expect(removed).not.toContain(kept)
     }
   })
