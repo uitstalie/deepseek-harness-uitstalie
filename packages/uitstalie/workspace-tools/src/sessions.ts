@@ -55,6 +55,16 @@ export const WORKSPACE_SESSION_ACTIONS = [
 /** One accepted action. */
 export type WorkspaceSessionAction = (typeof WORKSPACE_SESSION_ACTIONS)[number]
 
+/**
+ * Context occupancy, as a percentage of the routed window, at or above which a
+ * delivery into a target Session is refused before anything is admitted.
+ *
+ * The workspace routing prompt states the same threshold, so an agent can
+ * compact a target before dispatching; the tool enforces it so the step cannot
+ * be skipped, and its refusal carries the exact calls that clear the gate.
+ */
+export const WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT = 30
+
 /** How a caller asked a message to be delivered. */
 export type SessionDeliveryMode = 'queue' | 'interrupt'
 
@@ -161,6 +171,11 @@ export interface SessionDelivery {
   readonly wasRunning: boolean
   /** True when `interrupt` was requested on an idle Session and queued instead. */
   readonly fallback?: boolean
+  /**
+   * True when the host could not measure the target's context, so the
+   * pre-delivery gate could not apply. The delivery itself was unaffected.
+   */
+  readonly unmeasured?: boolean
 }
 
 /** Result of `stop`. */
@@ -562,8 +577,11 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive '
       + 'is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust '
       + '`get` before addressing a Session. A normal delivery is admitted at the target\'s next turn boundary, '
-      + 'and `get` reports a snapshot rather than waiting. After dispatching, end your turn: a reply is queued for '
-      + 'your next turn and opens it; do not sleep or poll for it.',
+      + 'and `get` reports a snapshot rather than waiting. A delivery into a Session at or above '
+      + `${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% context occupancy is refused before anything is `
+      + 'admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its '
+      + 'turn is running); a target the host cannot measure is delivered and marked `unmeasured`. After '
+      + 'dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.',
     parameters: {
       action: {
         type: 'string',
@@ -701,6 +719,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
               accepted: { type: 'boolean', required: true },
               wasRunning: { type: 'boolean', required: true },
               fallback: { type: 'boolean' },
+              unmeasured: { type: 'boolean' },
             },
           },
           stopped: {
@@ -849,13 +868,14 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           return { workspace: String(workspace.id), started }
         }
         const sessionId = String(target.sessionId)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
         if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
         return {
           workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted),
+          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
         }
       }
 
@@ -863,6 +883,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         const text = requiredText(args.text, 'text', action)
         const target = await appendTargetOf(controller, workspace, args.sessionId, signal)
         const sessionId = String(target.sessionId)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
         const model = modelChoiceOf(args)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
@@ -870,7 +891,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
         return {
           workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted),
+          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
         }
       }
 
@@ -878,6 +899,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         const text = requiredText(args.text, 'text', action)
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
+        const measured = enforceDispatchContextGate(ctx, sessionId, target.running)
         const model = modelChoiceOf(args)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
@@ -885,7 +907,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
         return {
           workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted),
+          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
         }
       }
 
@@ -915,6 +937,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             'WORKSPACE_SESSION_INVALID',
           )
         }
+        const measured = enforceDispatchContextGate(ctx, sessionId, true)
         await cancelSession(controller, sessionId, 'abort')
         const delivery = decideDelivery('queue', false)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
@@ -922,7 +945,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         return {
           workspace: String(workspace.id),
           aborted: { sessionId, accepted: true, resumed: admitted },
-          delivery: deliveryOf(sessionId, 'queue', delivery, false, admitted),
+          delivery: deliveryOf(sessionId, 'queue', delivery, false, admitted, measured),
         }
       }
 
@@ -1225,6 +1248,7 @@ function decideDelivery(
  * @param decision - the mode the host used and its fallback flag.
  * @param wasRunning - whether the Session was running at admission.
  * @param accepted - whether the host admitted the text.
+ * @param measured - whether the dispatch gate could measure the target's context.
  * @returns the delivery record.
  */
 function deliveryOf(
@@ -1233,6 +1257,7 @@ function deliveryOf(
   decision: Readonly<{ used: SessionDeliveryMode; fallback: boolean }>,
   wasRunning: boolean,
   accepted: boolean,
+  measured: boolean,
 ): SessionDelivery {
   return {
     sessionId,
@@ -1241,6 +1266,7 @@ function deliveryOf(
     accepted,
     wasRunning,
     ...(decision.fallback ? { fallback: true } : {}),
+    ...(measured ? {} : { unmeasured: true }),
   }
 }
 
@@ -1634,6 +1660,16 @@ function lookup<T>(ctx: unknown, key: string): T | undefined {
   return get.call(ctx, key) as T | undefined
 }
 
+/** One context measurement with every component present. */
+interface MeasuredContextUsage {
+  /** Occupancy the next request would carry, in tokens. */
+  readonly tokens: number
+  /** Routed context window in tokens. */
+  readonly window: number
+  /** Rounded occupancy percentage. */
+  readonly percent: number
+}
+
 /**
  * Read one Session's context usage from the occupancy the next request would
  * carry, falling back to the last sample.
@@ -1646,7 +1682,7 @@ function lookup<T>(ctx: unknown, key: string): T | undefined {
  * @param session - the Session to measure.
  * @returns the usage, or undefined when the host cannot measure it.
  */
-function contextUsageOf(meter: TokenMeterLike | undefined, session: unknown): SessionContextUsage | undefined {
+function contextUsageOf(meter: TokenMeterLike | undefined, session: unknown): MeasuredContextUsage | undefined {
   if (meter === undefined || session === undefined) return undefined
   const { pressureTokens, projectedTokens, contextWindow } = meter.contextPressure(session)
   const tokens = projectedTokens ?? pressureTokens
@@ -1656,6 +1692,64 @@ function contextUsageOf(meter: TokenMeterLike | undefined, session: unknown): Se
     window: contextWindow,
     percent: Math.min(100, Math.round(tokens / contextWindow * 100)),
   }
+}
+
+/**
+ * Measure one Session's context usage exactly as the roster reports it: through
+ * the live Agent's own meter when there is one, otherwise the given meter.
+ *
+ * `list` and `get` project `SessionSummary.contextUsage` through this function
+ * and the dispatch gate refuses through it too, so a caller never sees one
+ * percentage in the roster and a different one in a refusal.
+ * @param ctx - context carrying the Agent registry.
+ * @param sessionId - Session to measure.
+ * @param fallbackMeter - meter to use when the Session is not live, or its Agent context mounts none.
+ * @returns the usage, or undefined when the host cannot measure it.
+ */
+function sessionContextUsageOf(
+  ctx: Context,
+  sessionId: string,
+  fallbackMeter: TokenMeterLike | undefined,
+): MeasuredContextUsage | undefined {
+  const live = ctx.get('agents')?.get(SessionId(sessionId))
+  return contextUsageOf(
+    live === undefined ? fallbackMeter : tokenMeterOf(live.ctx) ?? fallbackMeter,
+    live?.session,
+  )
+}
+
+/**
+ * Refuse a delivery into a target Session whose context is at or above the
+ * dispatch gate, before anything is admitted or cancelled.
+ *
+ * The measurement is the roster's own figure, and a target the host cannot
+ * measure is let through rather than guessed at; the caller reports that as
+ * `unmeasured` on the delivery. The refusal names the exact next calls as
+ * copyable JSON, because an agent cannot infer the stop-compact-retry order
+ * from an occupancy percentage alone.
+ * @param ctx - context carrying the Agent registry and the token meter.
+ * @param sessionId - resolved target Session.
+ * @param running - whether the target's turn is running at the call.
+ * @returns whether the target was measured; false when the gate could not apply.
+ * @throws WorkspaceSessionError when the measured occupancy is at or above the gate.
+ */
+function enforceDispatchContextGate(ctx: Context, sessionId: string, running: boolean): boolean {
+  const usage = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))
+  if (usage === undefined) return false
+  const percent = usage.percent
+  if (percent < WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT) return true
+  const compact = JSON.stringify({ action: 'compact', sessionId })
+  const stop = JSON.stringify({ action: 'stop', sessionId })
+  const remedy = running
+    ? `call workspace_sessions with ${stop} to end the running turn, then with ${compact}, then retry this call`
+    : `call workspace_sessions with ${compact}, wait for the compaction to finish, then retry this call`
+  throw new WorkspaceSessionError(
+    `the delivery to Session ${sessionId} was refused before admission: sessionId=${sessionId}, `
+    + `percent=${String(percent)}, tokens=${String(usage.tokens)}, window=${String(usage.window)}, `
+    + `threshold=${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}. Nothing was delivered. `
+    + `remedy: ${remedy}.`,
+    'WORKSPACE_SESSION_INVALID',
+  )
 }
 
 /**
@@ -1860,9 +1954,8 @@ function rosterSummaryOf(
   meter: TokenMeterLike | undefined,
   ctx: Context,
 ): Pick<SessionSummary, 'role' | 'createdBy' | 'createdAt' | 'forkedFrom' | 'archivedBy' | 'archivedAt' | 'archived' | 'contextUsage'> {
-  const live = ctx.get('agents')?.get(SessionId(sessionId))
-  const liveMeter = live === undefined ? meter : tokenMeterOf(live.ctx) ?? meter
-  const contextUsage = contextUsageOf(liveMeter, live?.session)
+  // The gate reads the same figure: one measurement, two callers.
+  const contextUsage = sessionContextUsageOf(ctx, sessionId, meter)
   return {
     role: facts.role ?? workspaceRole,
     ...entry?.createdBy === undefined ? {} : { createdBy: entry.createdBy },
@@ -2153,5 +2246,6 @@ function renderDelivery(delivery: SessionDelivery): string {
   return `Delivered to ${delivery.sessionId}`
     + ` · ${delivery.used}${delivery.requested === delivery.used ? '' : ` (requested ${delivery.requested})`}`
     + (delivery.fallback === true ? ' · the Session was idle, so interrupt queued' : '')
+    + (delivery.unmeasured === true ? ' · occupancy unmeasured, so the dispatch gate could not apply' : '')
     + ` · ${delivery.accepted ? 'accepted' : 'not accepted'}`
 }

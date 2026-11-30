@@ -11,6 +11,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT } from './sessions.ts'
 
 /** Registry name of the workspace directory section. */
 export const WORKSPACE_DIRECTORY_SECTION_NAME = 'workspace-directory'
@@ -55,7 +56,7 @@ export function workspaceDirectoryText(ctx: Context): string {
  * Static text: no session or task data, so the prompt prefix stays cacheable.
  * It names only the rules an agent cannot infer from a tool schema: how to read
  * a sender header, how a dispatched Session routes a question, how many
- * replies a request gets, and the reuse/compact order before dispatch.
+ * replies a request gets, and the context gate that can refuse a dispatch.
  * @returns the section text.
  */
 export function workspaceRoutingText(): string {
@@ -65,6 +66,6 @@ export function workspaceRoutingText(): string {
     '- Do not call `ask_user_question` or `ask_user_question_plus` for a decision inside a request that came from another agent. Send the question to the super agent, the dispatcher named in the header, with `workspace_message.send`; the super agent is the only party that talks to the person and relays the question. The super agent itself always reaches the person.',
     '- Reply at most once per request: conclusion, evidence, next step. Do not keep the thread going just to reply.',
     '- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep, do not poll `workspace_sessions get`, and do not loop waiting for a message.',
-    '- Dispatch reuses a Session before it starts one: read `workspace_sessions.list`/`get`, then call `workspace_sessions.run`, which continues the existing Session and starts a new one only when the workspace has none. When the person explicitly asks for a new or isolated conversation, call `run` with `new_session: true`; do not reuse their Session then. A target whose `contextUsage.percent` is 30% or more is compacted before the task is delivered: call `workspace_sessions` with `action: "compact"`, wait for the compaction to finish, then deliver. When the target is mid-turn, wait for that turn to end instead of interrupting it.',
+    `- Dispatch reuses a Session before it starts one: read \`workspace_sessions.list\`/\`get\`, then call \`workspace_sessions.run\`, which continues the existing Session and starts a new one only when the workspace has none. When the person explicitly asks for a new or isolated conversation, call \`run\` with \`new_session: true\`; do not reuse their Session then. A target whose \`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% or more is refused before delivery: the tool throws with a \`remedy\` naming the exact calls (compact it, and stop it first when its turn is running). Make those calls, then retry. A target the host cannot measure is delivered and marked \`unmeasured\`. When the target is mid-turn, wait for that turn to end instead of interrupting it.`,
   ].join('\n')
 }

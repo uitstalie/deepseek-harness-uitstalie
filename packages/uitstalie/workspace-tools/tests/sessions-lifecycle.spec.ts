@@ -337,6 +337,8 @@ test('start opens a Session in another workspace and append/prompt deliver into 
     used: 'interrupt',
     accepted: true,
     wasRunning: true,
+    // The stub controller's Sessions have no live Agent, so the gate cannot measure them.
+    unmeasured: true,
   })
   expect(controller.prompts[1]).toMatchObject({ sessionId: start.sessionId, mode: 'steer' })
   expect(controller.prompts[1]?.text).toContain('also check the tests')
@@ -524,6 +526,8 @@ test('abort cancels the running turn and then delivers the follow-up text', asyn
     used: 'queue',
     accepted: true,
     wasRunning: false,
+    // The stub controller's Sessions have no live Agent, so the gate cannot measure them.
+    unmeasured: true,
   })
   expect(controller.cancelled).toEqual([sessionId])
   expect(controller.prompts).toHaveLength(2)
