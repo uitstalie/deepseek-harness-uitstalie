@@ -17,11 +17,24 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { load } from 'js-yaml'
 import { loadCordisYaml } from './cordis-yaml.ts'
+import { countTokens } from '../packages/uitstalie/token-calculator/src/tokenizer.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const CATALOG = 'docs/tool-catalog.md'
 /** Unsatisfiable names tolerated across all presets before this gate fails. */
 export const MAX_ANOMALIES = 5
+
+/**
+ * Per-tier first-request budget in DeepSeek V4 tokens. A face above its
+ * threshold prints a warning; the gate never fails for the budget, because the
+ * number is an estimate from the catalog rather than a live request.
+ */
+export const BUDGET_TOKENS: Readonly<Record<string, number>> = Object.freeze({
+  reviewer: 1_000,
+  commander: 8_000,
+  actor: 4_000,
+  'subagent-slim': 3_000,
+})
 
 interface Row {
   readonly id?: string
@@ -37,6 +50,34 @@ interface PresetDeclaration {
     readonly remove?: readonly string[]
     readonly add?: readonly Row[]
   }
+}
+
+/**
+ * Estimate each catalog tool's model-facing cost from its rendered entry.
+ * @param source - the generated tool catalog.
+ * @returns schema tokens per tool name.
+ */
+export function catalogTokens(source: string): Map<string, number> {
+  const tokens = new Map<string, number>()
+  const entryPattern = /^### `([^`]+)`\n\n([\s\S]*?)\n\n```json\n([\s\S]*?)```/gm
+  for (const match of source.matchAll(entryPattern)) {
+    const name = match[1]
+    const description = match[2]
+    const parameters = match[3]
+    if (name === undefined || description === undefined || parameters === undefined) continue
+    let schema: unknown
+    try {
+      schema = JSON.parse(parameters)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      throw new Error(`verify-preset-faces: catalog entry ${name} renders invalid JSON parameters (${reason})`)
+    }
+    // A platform alternative can appear in more than one package section; the
+    // larger entry is the complete face.
+    const count = countTokens(JSON.stringify({ name, description, parameters: schema })).tokens
+    tokens.set(name, Math.max(tokens.get(name) ?? 0, count))
+  }
+  return tokens
 }
 
 /** One derived preset this gate reconciles. */
@@ -132,6 +173,10 @@ export interface FaceReport {
   readonly unused: number
   /** Names allowed on both platform shells. */
   readonly platformAlternative: boolean
+  /** Estimated first-request tokens of the effective face. */
+  readonly tokens: number
+  /** Allowed names with no catalog entry, so their token cost is not counted. */
+  readonly tokenGaps?: readonly string[]
 }
 
 /**
@@ -145,6 +190,7 @@ export function reconcile(
   catalog: string = readFileSync(resolve(root, CATALOG), 'utf8'),
 ): FaceReport[] {
   const byPackage = catalogNames(catalog)
+  const tokensByName = catalogTokens(catalog)
   const reports: FaceReport[] = []
   for (const preset of presets) {
     const declaration = readDeclaration(preset.file)
@@ -165,6 +211,10 @@ export function reconcile(
     const missing = allow.filter(name => !everywhere.has(name))
     const orphaned = allow.filter(name => !missing.includes(name)
       && !allowedByKept.has(name) && allowedByRemoved.has(name))
+    const platformAlternative = allow.includes('bash') && allow.includes('pwsh')
+    const tokenNames = platformAlternative ? allow.filter(name => name !== 'bash') : allow
+    const tokenGaps = tokenNames.filter(name => !tokensByName.has(name))
+    const tokens = tokenNames.reduce((total, name) => total + (tokensByName.get(name) ?? 0), 0)
     reports.push({
       id: declaration.config.id,
       extends: declaration.config.extends ?? '',
@@ -174,7 +224,9 @@ export function reconcile(
       missing,
       orphaned,
       unused: [...allowedByKept].filter(name => !allow.includes(name)).length,
-      platformAlternative: allow.includes('bash') && allow.includes('pwsh'),
+      platformAlternative,
+      tokens,
+      ...tokenGaps.length === 0 ? {} : { tokenGaps },
     })
   }
   return reports
@@ -190,6 +242,14 @@ export function report(reports: readonly FaceReport[]): number {
       + ` | missing ${item.missing.length}${item.missing.length > 0 ? ` (${item.missing.join(', ')})` : ''}`
       + ` | removed-provider ${item.orphaned.length}${item.orphaned.length > 0 ? ` (${item.orphaned.join(', ')})` : ''}`
       + ` | hidden-by-face ${item.unused}`)
+    const budget = BUDGET_TOKENS[item.id]
+    if (item.tokens !== undefined) {
+      const over = budget !== undefined && item.tokens > budget
+      console.log(`preset budget ${item.id}: ${item.effective} tools ~${String(item.tokens)} tokens`
+        + `${budget === undefined ? '' : ` (budget ${String(budget)})`}${over ? ' — OVER BUDGET' : ''}`
+        + `${item.tokenGaps === undefined ? '' : ` (no catalog entry: ${item.tokenGaps.join(', ')})`}`)
+      if (over) console.warn(`verify-preset-faces: ${item.id} is estimated ${String(item.tokens - (budget ?? 0))} tokens over its budget; not blocking.`)
+    }
   }
   if (anomalyCount > MAX_ANOMALIES) {
     console.error(`verify-preset-faces: ${anomalyCount} unsatisfiable tool name(s), limit ${MAX_ANOMALIES}.`)
