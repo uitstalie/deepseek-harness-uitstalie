@@ -1,0 +1,306 @@
+/**
+ * Decision ledger and two-level state card: append-only rows, version stamps,
+ * stale references, and the rebuild of the task-to-decision index.
+ *
+ * The specs drive the real toolset against the fixture `$DSH_HOME`, so the
+ * assertions read the files the tools wrote instead of an in-memory model.
+ */
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
+import {
+  callTool,
+  createRoot,
+  mountWorkspaceTools,
+  registerWorkspace,
+  seedRecord,
+  textOf,
+  valueOf,
+} from './harness.ts'
+import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
+import { rebuildDecisionIndex } from '../src/ledger.ts'
+import { readTask } from '../src/store.ts'
+
+/** A stand-in for the host Session controller used by `run` and `start`. */
+class DispatchController {
+  /** Every create request, in call order. */
+  readonly created: { readonly workspaceId?: string }[] = []
+  /** Every admitted prompt, in call order. */
+  readonly prompted: { readonly sessionId: string; readonly text: string }[] = []
+
+  private counter = 0
+
+  /** Create one Session row. */
+  async create(request: { readonly workspaceId?: string }): Promise<{ readonly sessionId: string }> {
+    this.created.push(request)
+    this.counter += 1
+    return { sessionId: `dispatch-session-${String(this.counter)}` }
+  }
+
+  /** Admit one prompt and record its text. */
+  async prompt(request: {
+    readonly sessionId: string
+    readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+  }): Promise<{ readonly accepted: boolean }> {
+    this.prompted.push({
+      sessionId: request.sessionId,
+      text: request.content.map(part => part.type === 'text' ? part.text : '').join(''),
+    })
+    return { accepted: true }
+  }
+
+  /** Report no stored Session rows; dispatch never reads the list here. */
+  async list(): Promise<{ readonly items: readonly never[] }> {
+    return { items: [] }
+  }
+}
+
+/** Mount the controller into the composition. */
+function installController(mounted: WorkspaceToolsHarness): void {
+  const controller = new DispatchController()
+  mounted.ctx.provide('sessionController' as never, {
+    create: controller.create.bind(controller),
+    prompt: controller.prompt.bind(controller),
+    list: controller.list.bind(controller),
+  } as never)
+}
+
+let contexts: Context[]
+let mounted: WorkspaceToolsHarness
+let home: string
+let project: string
+let workspace: TestWorkspace
+let superAgent: Agent
+
+beforeEach(async () => {
+  project = await mkdtemp(join(tmpdir(), 'dsh-decision-state-a-'))
+  home = await mkdtemp(join(tmpdir(), 'dsh-decision-state-home-'))
+  await mkdir(join(project, '.git'), { recursive: true })
+  contexts = []
+  const ctx = new Context()
+  contexts.push(ctx)
+  mounted = await mountWorkspaceTools(ctx, home)
+  workspace = await registerWorkspace(mounted.registry, project, 'decision-state')
+  superAgent = await createRoot(mounted, 'decision-super', project, 'super')
+  await workspace.attachSession(superAgent.session.id)
+  installController(mounted)
+})
+
+afterEach(async () => {
+  for (const ctx of contexts.splice(0)) await ctx.fiber.dispose()
+  await rm(project, { recursive: true, force: true })
+  await rm(home, { recursive: true, force: true })
+})
+
+/** Path of one workspace's decision ledger. */
+function ledgerPath(): string {
+  return join(home, 'workspaces', String(workspace.id), 'decisions', 'log.jsonl')
+}
+
+/** Path of one case card. */
+function casePath(taskId: string): string {
+  return join(home, 'workspaces', String(workspace.id), 'state', 'cases', `${taskId}.md`)
+}
+
+/** Path of the workspace case index. */
+function indexPath(): string {
+  return join(home, 'workspaces', String(workspace.id), 'state', 'workspace.md')
+}
+
+/** Parse every JSON line of the ledger. */
+async function ledgerRows(): Promise<{ readonly id: string; readonly pointer: { readonly taskId?: string } }[]> {
+  const text = await readFile(ledgerPath(), 'utf8')
+  return text
+    .split('\n')
+    .filter(line => line.trim() !== '')
+    .map(line => JSON.parse(line) as { readonly id: string; readonly pointer: { readonly taskId?: string } })
+}
+
+/** Create one dispatch task and return its id. */
+async function createTask(goal: string): Promise<string> {
+  const created = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'create', workspace: String(workspace.id), goal, title: goal,
+  })
+  expect(created.isError, textOf(created)).toBe(false)
+  return (valueOf(created) as { taskId: string }).taskId
+}
+
+/** Dispatch one task with `run`, recording the decision and the case card. */
+async function dispatch(text: string, taskId?: string): Promise<Record<string, unknown>> {
+  const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text,
+    ...taskId === undefined ? {} : { taskId },
+  })
+  expect(result.isError, textOf(result)).toBe(false)
+  return valueOf(result) as Record<string, unknown>
+}
+
+test('the ledger appends a row per dispatch and keeps earlier rows byte-for-byte', async () => {
+  const first = await dispatch('first dispatch')
+  const firstId = (first['decision'] as { id: string }).id
+  expect(firstId).toMatch(/^decision-/u)
+  const afterFirst = await readFile(ledgerPath(), 'utf8')
+
+  const second = await dispatch('second dispatch')
+  const secondId = (second['decision'] as { id: string }).id
+  expect(secondId).not.toBe(firstId)
+  const afterSecond = await readFile(ledgerPath(), 'utf8')
+  expect(afterSecond.startsWith(afterFirst)).toBe(true)
+  const rows = await ledgerRows()
+  expect(rows).toHaveLength(2)
+  expect(rows[1]?.id).toBe(secondId)
+})
+
+test('the task-to-decision index rebuilds from the ledger and the task records', async () => {
+  const taskId = await createTask('rebuild the index')
+  const dispatched = await dispatch('do the work', taskId)
+  const decisionId = (dispatched['decision'] as { id: string }).id
+
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored?.task.decisions).toEqual([decisionId])
+
+  const index = await rebuildDecisionIndex(mounted.ctx, String(workspace.id))
+  expect(index.byTask.get(taskId)).toEqual([decisionId])
+  expect(index.missing).toEqual([])
+  expect(index.unlinked).toEqual([])
+})
+
+test('a decision id cited by a task but absent from the ledger is reported missing', async () => {
+  const taskId = await createTask('missing decision')
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  const task = stored?.task
+  if (task === undefined) throw new Error('the created task must be readable')
+  await seedRecord(mounted, `workspaces/${String(workspace.id)}/tasks/${taskId}.json`, {
+    ...task,
+    decisions: ['decision-missing'],
+  })
+
+  const index = await rebuildDecisionIndex(mounted.ctx, String(workspace.id))
+  expect(index.missing).toEqual(['decision-missing'])
+})
+
+test('each state write mints the next version and a new content hash', async () => {
+  const taskId = await createTask('version the case')
+  await dispatch('do the versioned work', taskId)
+
+  const firstCard = await readFile(casePath(taskId), 'utf8')
+  const firstHeader = /^<!-- state version: (\d+) hash: ([0-9a-f]{12}) -->$/mu.exec(firstCard)
+  expect(firstHeader?.[1]).toBe('1')
+  const firstHash = firstHeader?.[2]
+
+  await dispatch('do the versioned work again', taskId)
+  const secondCard = await readFile(casePath(taskId), 'utf8')
+  const secondHeader = /^<!-- state version: (\d+) hash: ([0-9a-f]{12}) -->$/mu.exec(secondCard)
+  expect(secondHeader?.[1]).toBe('2')
+  expect(secondHeader?.[2]).not.toBe(firstHash)
+  expect(secondCard).not.toBe(firstCard)
+
+  const index = await readFile(indexPath(), 'utf8')
+  expect(index).toContain(taskId)
+  expect(index).toContain('dispatch-session-')
+})
+
+test('a receipt reporting an old state version is marked stale without blocking the transition', async () => {
+  const taskId = await createTask('receipt stale check')
+  await dispatch('first dispatch', taskId)
+  await dispatch('second dispatch', taskId)
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  const beforeReceipt = stored?.task.stateVersion
+  expect(beforeReceipt?.version).toBe(2)
+
+  const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspace.id),
+    taskId,
+    status: 'in_progress',
+    note: 'started from an outdated card',
+    stateVersion: { version: 1, hash: 'stale' },
+  })
+  expect(receipt.isError, textOf(receipt)).toBe(false)
+  const value = valueOf(receipt) as {
+    readonly status: string
+    readonly receipt: { readonly stale?: boolean; readonly stateVersion?: { readonly version: number } }
+  }
+  expect(value.status).toBe('in_progress')
+  expect(value.receipt.stale).toBe(true)
+  expect(value.receipt.stateVersion).toEqual({ version: 1, hash: 'stale' })
+
+  const invalid = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspace.id),
+    taskId,
+    status: 'in_progress',
+    stateVersion: { version: 0, hash: 'invalid' },
+  })
+  expect(invalid.isError).toBe(true)
+  const afterReceipt = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(afterReceipt?.task.stateStale).toBe(true)
+  expect(afterReceipt?.task.stateVersion?.version).toBe(3)
+
+  const current = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspace.id),
+    taskId,
+    status: 'in_progress',
+    stateVersion: afterReceipt?.task.stateVersion,
+  })
+  expect(current.isError, textOf(current)).toBe(false)
+  const currentValue = valueOf(current) as { readonly receipt: { readonly stale?: boolean } }
+  expect(currentValue.receipt.stale).toBeUndefined()
+  const final = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(final?.task.stateStale).toBe(false)
+})
+
+test('a task written before the ledger existed still reads and receives a state card', async () => {
+  const taskId = 'task-legacy'
+  const now = new Date().toISOString()
+  await seedRecord(mounted, `workspaces/${String(workspace.id)}/tasks/${taskId}.json`, {
+    taskId,
+    workspaceId: String(workspace.id),
+    title: 'legacy task',
+    goal: 'read a legacy task',
+    acceptance: [],
+    boundaries: [],
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+    requestId: 'legacy-request',
+    receipts: [],
+    artifactIds: [],
+  })
+
+  const read = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'get', workspace: String(workspace.id), taskId,
+  })
+  expect(read.isError, textOf(read)).toBe(false)
+  const task = (valueOf(read) as { task: { decisions?: string[]; stateVersion?: unknown } }).task
+  expect(task.decisions).toBeUndefined()
+  expect(task.stateVersion).toBeUndefined()
+
+  const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt', workspace: String(workspace.id), taskId, status: 'in_progress',
+  })
+  expect(receipt.isError, textOf(receipt)).toBe(false)
+  const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
+  expect(stored?.task.stateVersion?.version).toBe(1)
+  expect(await readFile(casePath(taskId), 'utf8')).toContain('# Case task-legacy')
+})
+
+test('a ledger write failure is logged and the dispatch still returns', async () => {
+  const warn = vi.spyOn(mounted.ctx.logger, 'warn')
+  const blocked = join(home, 'workspaces', String(workspace.id), 'decisions', 'log.jsonl')
+  await mkdir(blocked, { recursive: true })
+
+  const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'dispatch despite the broken ledger',
+  })
+  expect(result.isError, textOf(result)).toBe(false)
+  const value = valueOf(result) as { readonly started?: { readonly sessionId: string }; readonly decision?: unknown }
+  expect(value.started?.sessionId).toBe('dispatch-session-1')
+  expect(value.decision).toBeUndefined()
+  expect(warn.mock.calls.some(call => String(call[0]).includes('decision record'))).toBe(true)
+  expect((await stat(blocked)).isDirectory()).toBe(true)
+})
