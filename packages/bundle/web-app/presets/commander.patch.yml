@@ -2,9 +2,10 @@
 #
 # The declaration is derivation, not a copy: `extends` resolves the cordis
 # rows, `remove` drops every row this role does not use (execution, skills,
-# planning, compaction, web, governance), and `add` mounts the tool face that
-# hides every inherited tool outside the allow list. The workspace and
-# delegation rows stay inherited because they supply tools this role keeps.
+# planning, web, governance), and `add` mounts the tool face that hides every
+# inherited tool outside the allow list. The workspace and delegation rows stay
+# inherited because they supply tools this role keeps; so does compaction,
+# which adds no tool.
 - insert:
     - id: preset-commander
       name: '@deepseek-ai/dsh-agent-preset'
