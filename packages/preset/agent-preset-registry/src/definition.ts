@@ -18,12 +18,19 @@ export interface PresetDefinition {
   /**
    * Preset whose child plugin list this preset composes. The base is resolved
    * when this definition is activated, so it must already be declared.
+   *
+   * A derived preset patches the base in a fixed order: base rows, then
+   * `remove`, then `override`, then `add`. `remove` deletes inherited rows by
+   * id; it cannot name a row this preset appends, and it cannot name a row this
+   * preset also overrides. All three patch forms require `extends`.
    */
   readonly extends?: string
-  /** Rows appended after the base's rows, in declaration order; requires `extends`. */
-  readonly add?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
+  /** Ids of inherited rows to delete before `override` and `add` run; requires `extends`. */
+  readonly remove?: readonly string[]
   /** Config replacements keyed by inherited row id; requires `extends`. */
   readonly override?: readonly PresetRowOverride[]
+  /** Rows appended after the base's rows, in declaration order; requires `extends`. */
+  readonly add?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
   /** Own rows of a preset that declares no base; a derived preset declares `extends` instead. */
   readonly plugins?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
 }

@@ -48,6 +48,7 @@ export interface AgentPresetEntry extends Record<string, unknown> {
   config: {
     id: string
     extends?: string
+    remove?: unknown[]
     add?: unknown[]
     plugins?: unknown[]
   }

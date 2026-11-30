@@ -105,6 +105,50 @@ function duplicateRowId(rows: readonly PresetRow[], at = ''): string | undefined
   return undefined
 }
 
+/**
+ * Delete one inherited row by id, descending into groups.
+ * @param rows - the row list to patch.
+ * @param id - the row id to delete.
+ * @returns the patched rows and whether a row matched.
+ */
+function removeRow(rows: readonly PresetRow[], id: string): { rows: PresetRow[]; found: boolean } {
+  let found = false
+  const next: PresetRow[] = []
+  for (const row of rows) {
+    if (row.id === id) {
+      found = true
+      continue
+    }
+    if (row.group === true && Array.isArray(row.config)) {
+      const nested = removeRow(row.config as PresetRow[], id)
+      if (nested.found) {
+        found = true
+        next.push({ ...row, config: nested.rows })
+        continue
+      }
+    }
+    next.push(row)
+  }
+  return { rows: next, found }
+}
+
+/**
+ * Row ids present in one inherited list, group descendants included.
+ * @param rows - the row list to read.
+ * @returns ids in declaration order, without duplicates.
+ */
+function inheritedRowIds(rows: readonly PresetRow[]): string[] {
+  const ids: string[] = []
+  const visit = (list: readonly PresetRow[]): void => {
+    for (const row of list) {
+      if (typeof row.id === 'string' && row.id !== '' && !ids.includes(row.id)) ids.push(row.id)
+      if (row.group === true && Array.isArray(row.config)) visit(row.config as PresetRow[])
+    }
+  }
+  visit(rows)
+  return ids
+}
+
 /** Registry of YAML-declared presets and the revisions live Agents retain. */
 export class AgentPresetRegistry extends TypertRemoteService {
   static inject = ['loader', 'sessionProjections', 'agents']
@@ -192,10 +236,11 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   /**
-   * Compose one declaration's child rows: the base's rows, each layer's config
-   * overrides applied by row id, then each layer's appended rows in declaration
-   * order. A derived preset cannot also declare `plugins`; a preset without
-   * `extends` cannot declare `add` or `override`.
+   * Compose one declaration's child rows. Each layer patches the rows its base
+   * produced in a fixed order: `remove` deletes inherited rows by id, `override`
+   * replaces a config by id, then `add` appends rows in declaration order.
+   * A derived preset cannot also declare `plugins`; a preset without `extends`
+   * cannot declare `remove`, `add`, or `override`.
    * @param config - the declaration whose rows are read.
    * @returns Its own rows, or the base's rows with this preset's patches.
    * @throws RemoteError `agent-preset/extends-missing`, `agent-preset/extends-cycle`, or `agent-preset/invalid`.
@@ -228,11 +273,34 @@ export class AgentPresetRegistry extends TypertRemoteService {
     let rows: PresetRow[] = [...base.plugins] as PresetRow[]
     for (const layer of [...layers].reverse()) {
       if (layer === base) {
-        if ((layer.add?.length ?? 0) > 0 || (layer.override?.length ?? 0) > 0) {
-          throw new RemoteError('agent-preset/invalid', `Agent preset ${layer.id} declares add or override without extends.`,
-            { agentPreset: config.id, reason: 'add or override without extends' })
+        if ((layer.remove?.length ?? 0) > 0 || (layer.add?.length ?? 0) > 0 || (layer.override?.length ?? 0) > 0) {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${layer.id} declares remove, add, or override without extends.`,
+            { agentPreset: config.id, reason: 'remove, add, or override without extends' })
         }
         continue
+      }
+      const overrides = new Map((layer.override ?? []).map(patch => [patch.id, patch]))
+      const addedIds = new Set((layer.add ?? []).map(row => row.id).filter(id => typeof id === 'string'))
+      for (const id of layer.remove ?? []) {
+        if (typeof id !== 'string' || id.trim() === '') {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} declares an empty remove id.`,
+            { agentPreset: config.id, reason: 'remove id must be a non-empty string' })
+        }
+        if (addedIds.has(id)) {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} removes ${id} and also adds it; remove runs before add.`,
+            { agentPreset: config.id, reason: `remove ${id} targets a row this preset adds` })
+        }
+        if (overrides.has(id)) {
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} both removes and overrides ${id}.`,
+            { agentPreset: config.id, reason: `remove and override both target ${id}` })
+        }
+        const applied = removeRow(rows, id)
+        if (!applied.found) {
+          const available = inheritedRowIds(rows).join(', ')
+          throw new RemoteError('agent-preset/invalid', `Agent preset ${config.id} removes ${id}, which no inherited row declares; available: ${available}`,
+            { agentPreset: config.id, reason: `remove ${id} matches no inherited row; available: ${available}` })
+        }
+        rows = applied.rows
       }
       for (const patch of layer.override ?? []) {
         const applied = applyOverride(rows, patch.id, patch.config)

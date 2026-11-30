@@ -533,13 +533,17 @@ describe('preset inheritance', () => {
     })
   })
 
-  it('refuses add or override without a base, and a row id appended twice', async () => {
+  it('refuses remove, add, or override without a base, and a row id appended twice', async () => {
     const ctx = await setup()
     await declare(ctx, { id: 'base', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'base' } }] })
     const scope = createScope(ctx, {})
     await declare(ctx, { id: 'no-base', plugins: [], add: [{ name: plugin('contribute'), config: { tool: 'x' } }] })
     await expect(ctx.agentPresets.mount(scope.ctx, 'no-base')).rejects.toMatchObject({
-      code: 'agent-preset/invalid', details: { reason: 'add or override without extends' },
+      code: 'agent-preset/invalid', details: { reason: 'remove, add, or override without extends' },
+    })
+    await declare(ctx, { id: 'no-base-remove', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'x' } }], remove: ['row'] })
+    await expect(ctx.agentPresets.mount(scope.ctx, 'no-base-remove')).rejects.toMatchObject({
+      code: 'agent-preset/invalid', details: { reason: 'remove, add, or override without extends' },
     })
     await declare(ctx, { id: 'duplicate', extends: 'base', add: [{ id: 'row', name: plugin('contribute'), config: { tool: 'x' } }] })
     await expect(ctx.agentPresets.mount(scope.ctx, 'duplicate')).rejects.toMatchObject({
@@ -547,13 +551,73 @@ describe('preset inheritance', () => {
     })
   })
 
+  it('deletes an inherited row by id before overrides and additions', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [
+      { id: 'first', name: plugin('contribute'), config: { tool: 'first' } },
+      { id: 'gone', name: plugin('contribute'), config: { tool: 'gone' } },
+      { id: 'kept', name: plugin('contribute'), config: { tool: 'before' } },
+    ] })
+    await declare(ctx, { id: 'derived', extends: 'base', remove: ['gone'], override: [{ id: 'kept', config: { tool: 'after' } }], add: [{ id: 'extra', name: plugin('contribute'), config: { tool: 'extra' } }] })
+    const agent = await agentOn(ctx, 'removed-agent', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name).sort()).toEqual(['after', 'extra', 'first'])
+    expect((await ctx.agentPresets.compositionInventory()).find(row => row.id === 'derived')?.rows
+      .map(row => row.entryId)).toEqual(['first', 'kept', 'extra'])
+    expect((await ctx.agentPresets.readDocument('derived')).content).not.toContain('id: gone')
+  })
+
+  it('deletes a row nested in an inherited group', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [
+      { id: 'group', name: 'cordis:group', group: true, config: [
+        { id: 'inner', name: plugin('contribute'), config: { tool: 'inner' } },
+      ] },
+    ] })
+    await declare(ctx, { id: 'derived', extends: 'base', remove: ['inner'] })
+    const agent = await agentOn(ctx, 'removed-nested', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual([])
+    expect((await ctx.agentPresets.compositionInventory()).find(row => row.id === 'derived')?.rows).toEqual([])
+  })
+
+  it('reports an unknown remove id with the inherited ids', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [
+      { id: 'first', name: plugin('contribute'), config: { tool: 'first' } },
+      { id: 'second', name: plugin('contribute'), config: { tool: 'second' } },
+    ] })
+    await declare(ctx, { id: 'derived', extends: 'base', remove: ['absent'] })
+    const scope = createScope(ctx, {})
+    await expect(ctx.agentPresets.mount(scope.ctx, 'derived')).rejects.toMatchObject({
+      code: 'agent-preset/invalid',
+      details: { agentPreset: 'derived', reason: 'remove absent matches no inherited row; available: first, second' },
+    })
+    expect((await ctx.agentPresets.list()).find(row => row.id === 'derived')?.broken).toContain('removes absent')
+  })
+
+  it('refuses removing a row the preset adds, and removing a row it overrides', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'base', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'base' } }] })
+    const scope = createScope(ctx, {})
+    await declare(ctx, { id: 'adds-same', extends: 'base', remove: ['extra'], add: [{ id: 'extra', name: plugin('contribute'), config: { tool: 'x' } }] })
+    await expect(ctx.agentPresets.mount(scope.ctx, 'adds-same')).rejects.toMatchObject({
+      code: 'agent-preset/invalid', details: { reason: 'remove extra targets a row this preset adds' },
+    })
+    await declare(ctx, { id: 'both', extends: 'base', remove: ['row'], override: [{ id: 'row', config: { tool: 'y' } }] })
+    await expect(ctx.agentPresets.mount(scope.ctx, 'both')).rejects.toMatchObject({
+      code: 'agent-preset/invalid', details: { reason: 'remove and override both target row' },
+    })
+  })
+
   it('applies each layer of a chain over the rows its base produced', async () => {
     const ctx = await setup()
-    await declare(ctx, { id: 'root', plugins: [{ id: 'row', name: plugin('contribute'), config: { tool: 'root' } }] })
-    await declare(ctx, { id: 'middle', extends: 'root', override: [{ id: 'row', config: { tool: 'middle' } }], add: [{ id: 'mid-row', name: plugin('contribute'), config: { tool: 'mid' } }] })
-    await declare(ctx, { id: 'leaf', extends: 'middle', override: [{ id: 'mid-row', config: { tool: 'leaf' } }], add: [{ id: 'leaf-row', name: plugin('contribute'), config: { tool: 'leaf-extra' } }] })
+    await declare(ctx, { id: 'root', plugins: [
+      { id: 'row', name: plugin('contribute'), config: { tool: 'root' } },
+      { id: 'dropped', name: plugin('contribute'), config: { tool: 'dropped' } },
+    ] })
+    await declare(ctx, { id: 'middle', extends: 'root', remove: ['dropped'], override: [{ id: 'row', config: { tool: 'middle' } }], add: [{ id: 'mid-row', name: plugin('contribute'), config: { tool: 'mid' } }] })
+    await declare(ctx, { id: 'leaf', extends: 'middle', remove: ['mid-row'], add: [{ id: 'leaf-row', name: plugin('contribute'), config: { tool: 'leaf' } }] })
     const agent = await agentOn(ctx, 'leaf-chain', 'leaf')
-    expect(ctx.tools.getAll(agent).map(row => row.name).sort()).toEqual(['leaf', 'leaf-extra', 'middle'])
+    expect(ctx.tools.getAll(agent).map(row => row.name).sort()).toEqual(['leaf', 'middle'])
   })
 
   it('rejects a derived preset that also declares its own rows', async () => {

@@ -20,6 +20,8 @@ export default class AgentPreset {
     order: z.number(),
     // A derived preset names its base instead of repeating the base's rows.
     extends: z.string(),
+    // Inherited row ids deleted before override and add.
+    remove: z.array(z.any()),
     // Rows appended after the base's rows; validated as an entry list by the registry.
     add: z.array(z.any()),
     // `{ id, config }` replacements for inherited rows, by row id.

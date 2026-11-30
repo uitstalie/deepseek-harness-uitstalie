@@ -42,15 +42,16 @@ Define an Agent’s child plugins in ordinary Cordis YAML. Declare several prese
 | `id` | required | Stable preset identifier |
 | `plugins` | required unless `extends` | Child plugin entry list |
 | `extends` | unset | Preset whose child plugin list this one composes |
-| `add` | unset | Rows appended after the base's rows, in declaration order |
+| `remove` | unset | Inherited row ids deleted before `override` and `add` |
 | `override` | unset | `{ id, config }` replacements for inherited rows, by row id |
+| `add` | unset | Rows appended after the base's rows, in declaration order |
 | `name` | unset | Display name |
 | `description` | unset | Display description |
 | `order` | unset | Roster order |
 
 The declaration row’s `id` addresses Loader edits; `config.id` is the preset identity saved by sessions. Child entry IDs may be omitted and assigned by Loader.
 
-A preset that declares `extends: <preset-id>` composes the base’s child list and declares no `plugins` of its own; declaring both is refused. `add` appends rows after the base’s rows in declaration order, and each `override` entry replaces one inherited row’s `config` by id, keeping the row’s position. The base resolves through any number of levels when the derived preset is first read, so a base declared later in the same composition still applies; each layer’s patches apply on top of the rows its base produced. An unknown base reports `agent-preset/extends-missing`; a chain returning to a preset it already named reports `agent-preset/extends-cycle` with the chain; `add` or `override` without `extends`, an `override` naming no inherited row, and an appended row id that already exists are rejected as `agent-preset/invalid`. Row removal is not supported.
+A preset that declares `extends: <preset-id>` composes the base’s child list and declares no `plugins` of its own; declaring both is refused. Each derived layer patches the rows its base produced in a fixed order: `remove` deletes inherited rows by id, each `override` entry replaces one inherited row’s `config` by id while keeping its position, then `add` appends rows in declaration order. The base resolves through any number of levels when the derived preset is first read, so a base declared later in the same composition still applies. An unknown base reports `agent-preset/extends-missing`; a chain returning to a preset it already named reports `agent-preset/extends-cycle` with the chain. `remove`, `add`, or `override` without `extends`, a `remove` or `override` id that no inherited row declares, a `remove` naming a row the same preset adds, a `remove` and `override` on the same id, and an appended row id that already exists are rejected as `agent-preset/invalid`; an unknown `remove` id reports the inherited ids it could have named.
 
 The package also exports `@deepseek-ai/dsh-agent-preset/tool-face`, a child plugin that restricts a preset's inherited tools to one declared `allow` list. Mount it last in `plugins` and name the inherited tools to keep; tools the preset registers itself stay visible because a scope's own entries are exempt from its own restrictions. `run_code` is a registry root and is left alone.
 

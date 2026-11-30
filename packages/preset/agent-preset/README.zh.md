@@ -42,15 +42,16 @@ kind: "package-reference"
 | `id` | 必填 | 稳定的 preset 标识符 |
 | `plugins` | 未用 `extends` 时必填 | 子插件行列表 |
 | `extends` | 未设置 | 复用其子插件行列表的 preset |
-| `add` | 未设置 | 追加在 base 行之后的行，按声明顺序 |
+| `remove` | 未设置 | 在 override 与 add 之前删除的继承行 id |
 | `override` | 未设置 | 按行 id 替换继承行的 `{ id, config }` |
+| `add` | 未设置 | 追加在 base 行之后的行，按声明顺序 |
 | `name` | 未设置 | 展示名称 |
 | `description` | 未设置 | 展示说明 |
 | `order` | 未设置 | 列表排序 |
 
 声明行的 `id` 是 Loader 编辑地址；`config.id` 是会话保存的 preset 标识符。子插件可省略行 ID，由 Loader 分配。
 
-声明 `extends: <preset-id>` 的 preset 复用 base 的子插件行列表，不声明自己的 `plugins`；两者同时声明会被拒绝。`add` 按声明顺序把行追加到 base 行之后；每条 `override` 按 id 替换一条继承行的 `config`，并保持该行位置。派生 preset 首次被读取时才解析 base，可跨多层，因此同一组合中稍后才声明的 base 仍然生效；每一层的补丁都作用在其 base 产出的行上。找不到 base 时报 `agent-preset/extends-missing`；继承链回到已出现的 preset 时报 `agent-preset/extends-cycle` 并给出整条链；没有 `extends` 却写 `add`/`override`、`override` 指向不存在的行、追加行 id 与已有行重复，都按 `agent-preset/invalid` 拒绝。本版不支持按行移除。
+声明 `extends: <preset-id>` 的 preset 复用 base 的子插件行列表，不声明自己的 `plugins`；两者同时声明会被拒绝。每层派生按固定顺序打补丁：`remove` 按 id 删除继承行，然后每条 `override` 按 id 替换一条继承行的 `config` 并保持其位置，最后由 `add` 按声明顺序追加行。派生 preset 首次被读取时才解析 base，可跨多层，因此同一组合中稍后才声明的 base 仍然生效。找不到 base 时报 `agent-preset/extends-missing`；继承链回到已出现的 preset 时报 `agent-preset/extends-cycle` 并给出整条链；没有 `extends` 却写 `remove`/`add`/`override`、`remove` 或 `override` 指向不存在的继承行、`remove` 指向本档 `add` 的行、同一 id 同时被 `remove` 与 `override` 命中、追加行 id 与已有行重复，都按 `agent-preset/invalid` 拒绝；`remove` 找不到 id 时会列出可用的继承行 id。
 
 本包还导出 `@deepseek-ai/dsh-agent-preset/tool-face`：一个把 preset 的继承工具收窄到声明式 `allow` 列表的子插件。把它挂在 `plugins` 最后，并列出要保留的继承工具；preset 自己注册的工具仍然可见，因为作用域自己的条目不受其自身限制约束。`run_code` 是注册表根入口，不参与收敛。
 

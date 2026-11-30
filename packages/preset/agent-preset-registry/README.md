@@ -96,7 +96,7 @@ Existing Agents retain their plugins and prompts. New Agents build their prefixe
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- Inheritance supports appended rows and per-row config replacements only: row removal is not supported, and a derived declaration must not carry `plugins`. A base must be declared in the same deployment; its rows are not searched for by name elsewhere.
+- Inheritance patches the base in the fixed order `remove`, `override`, then `add`, and a derived declaration must not carry `plugins`. `remove` deletes inherited rows by id before `override` and `add` run; it is refused for an id that no inherited row declares (the error lists the available ids), for a row the same preset adds, and for an id the same preset overrides. A base must be declared in the same deployment; its rows are not searched for by name elsewhere.
 - Presets are not security sandboxes: YAML and plugins can execute Host code. A user override replaces the complete child list and does not automatically merge future changes to the builtin list. Old revision implementations are not retained across process restarts.
 
 <a id="dev-note"></a>
