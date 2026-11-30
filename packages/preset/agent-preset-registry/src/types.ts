@@ -1,5 +1,6 @@
 /** Client-safe payloads and event declarations owned by the agent-preset domain. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { PresetRole } from './definition.ts'
 
 /** Dictionary keys carrying one shipped preset's display copy. */
 export type BuiltInPresetCopyKey =
@@ -32,6 +33,8 @@ export interface PresetDisplayText {
 export interface AgentPresetRow {
   /** Stable identifier; also the label's fallback. */
   readonly id: string
+  /** Tier role the declaration names, when it declares one. */
+  readonly role?: PresetRole
   /** Whether a session naming no preset composes this one. */
   readonly isDefault: boolean
   /** Display name the preset published. */

@@ -11,6 +11,7 @@
         id: reviewer
         name: Reviewer
         description: 'Read-only review face: glob, grep, read, and read_image.'
+        role: reviewer
         order: 5
         extends: ptc
         remove:

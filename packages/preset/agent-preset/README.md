@@ -47,6 +47,7 @@ Define an Agent’s child plugins in ordinary Cordis YAML. Declare several prese
 | `add` | unset | Rows appended after the base's rows, in declaration order |
 | `name` | unset | Display name |
 | `description` | unset | Display description |
+| `role` | unset | Tier role: `super`, `actor`, `reviewer`, or `subagent-slim`; the registry resolves an Agent's role from this declaration |
 | `order` | unset | Roster order |
 
 The declaration row’s `id` addresses Loader edits; `config.id` is the preset identity saved by sessions. Child entry IDs may be omitted and assigned by Loader.

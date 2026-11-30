@@ -6,6 +6,8 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: cordis
+        # Full super tier: governance, dispatch, and the complete tool face.
+        role: super
         order: 4
         plugins:
           # The dsh-doc skill owns plugin implementation and authorization guidance.

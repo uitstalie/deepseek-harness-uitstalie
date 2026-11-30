@@ -47,6 +47,7 @@ kind: "package-reference"
 | `add` | 未设置 | 追加在 base 行之后的行，按声明顺序 |
 | `name` | 未设置 | 展示名称 |
 | `description` | 未设置 | 展示说明 |
+| `role` | 未设置 | 档位角色：`super`、`actor`、`reviewer` 或 `subagent-slim`；注册表据此解析 Agent 的角色 |
 | `order` | 未设置 | 列表排序 |
 
 声明行的 `id` 是 Loader 编辑地址；`config.id` 是会话保存的 preset 标识符。子插件可省略行 ID，由 Loader 分配。

@@ -12,14 +12,14 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-settings'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { AgentPresetDocument, AgentPresetRoster } from './types.ts'
-import { entryListProblem, type PresetDefinition } from './definition.ts'
+import { entryListProblem, PRESET_ROLES, type PresetDefinition, type PresetRole } from './definition.ts'
 import type { AgentPreset, Config } from './preset.ts'
 import { agentPresetProjectionDefinition } from './session.ts'
 import { auditRows, leakedServices, mountPreset, serviceForMount, type PresetMount } from './mount.ts'
 import { activeCompositionModules, definitionComposition, mountedCompositionRows, type AgentPresetComposition, type AgentPresetInspection } from './composition-inventory.ts'
 
 export { agentPresetProjectionDefinition } from './session.ts'
-export { entryListProblem, type PresetDefinition } from './definition.ts'
+export { entryListProblem, PRESET_ROLES, type PresetDefinition, type PresetRole } from './definition.ts'
 export { auditRows, leakedServices, type PresetMount, type RowAudit } from './mount.ts'
 export type { AgentPresetInspection } from './composition-inventory.ts'
 export type { AgentPreset, Config } from './preset.ts'
@@ -208,6 +208,13 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const context = this.ctx
     if (!definition.id.trim()) throw new Error('Preset id must not be empty')
     if (this.definitions.has(definition.id)) throw new Error(`Duplicate agent preset: ${definition.id}`)
+    const declaredRole: unknown = definition.role
+    if (declaredRole !== undefined
+      && !(typeof declaredRole === 'string' && (PRESET_ROLES as readonly string[]).includes(declaredRole))) {
+      throw new RemoteError('agent-preset/invalid',
+        `Agent preset ${definition.id} declares unknown role ${String(declaredRole)}; expected one of ${PRESET_ROLES.join(', ')}.`,
+        { agentPreset: definition.id, reason: `unknown role ${String(declaredRole)}` })
+    }
     const record: Definition = {
       config: definition,
       context,
@@ -429,6 +436,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
         id: record.config.id,
         ...(record.config.name === undefined ? {} : { name: record.config.name }),
         ...(record.config.description === undefined ? {} : { description: record.config.description }),
+        ...(record.config.role === undefined ? {} : { role: record.config.role }),
         ...(record.config.order === undefined ? {} : { order: record.config.order }),
         ...(broken === undefined ? {} : { broken }),
       }
@@ -456,7 +464,11 @@ export class AgentPresetRegistry extends TypertRemoteService {
     if (record === undefined) throw new RemoteError('agent-preset/not-found', `Unknown agent preset: ${wanted}`,
       { agentPreset: wanted, available: [...this.definitions.keys()] })
     const broken = await this.diagnostic(record)
-    return { id: wanted, ...(broken === undefined ? {} : { broken }) }
+    return {
+      id: wanted,
+      ...(record.config.role === undefined ? {} : { role: record.config.role }),
+      ...(broken === undefined ? {} : { broken }),
+    }
   }
 
   /** Read one declaration's child plugin list as YAML, for viewing only.
@@ -571,6 +583,38 @@ export class AgentPresetRegistry extends TypertRemoteService {
    * @returns Its preset id, if bound.
    */
   composedPreset(ctx: Context): string | undefined { return this.generationFor(ctx)?.mount.presetId }
+
+  /**
+   * Resolve an Agent's tier role from the preset it composes. The retired
+   * three-value `agent.options.role` vocabulary is accepted for one release as
+   * a fallback (`super`, `agent` → `actor`, `subagent` → `subagent-slim`); an
+   * unbound child resolves to `subagent-slim` from durable lineage.
+   * @param agent - live Agent carrying its preset binding, options, and header.
+   * @returns the declared preset role, the legacy fallback, or undefined for an
+   *   unbound root with no declared role.
+   */
+  presetRoleOf(agent: Agent): PresetRole | undefined {
+    const composed = this.composedPreset(agent.ctx)
+    const declared = composed === undefined ? undefined : this.definitions.get(composed)?.config.role
+    if (declared !== undefined) return declared
+    const legacy = (agent as { options?: { role?: unknown } }).options?.role
+    switch (legacy) {
+      case 'super':
+        return 'super'
+      case 'agent':
+        return 'actor'
+      case 'subagent':
+        return 'subagent-slim'
+      default:
+        break
+    }
+    const header = agent.session.header
+    return header.origin === 'subagent'
+      || header.parentSession !== undefined
+      || (header.delegationDepth ?? 0) > 0
+      ? 'subagent-slim'
+      : undefined
+  }
 
   /** Read a service supplied inside an Agent's isolated preset group.
    * @param agent Agent whose composition is queried.

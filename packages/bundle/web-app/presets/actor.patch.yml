@@ -1,9 +1,9 @@
 # Agent preset actor: execute one task, no dispatch.
 #
 # Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops the
-# dispatch, governance, and human-interaction rows, and `add` mounts the tool
-# face that hides every inherited tool outside the allow list. The `planning`
-# group stays because it holds `plan-mode`, which this role keeps.
+# dispatch, governance, human-interaction, and planning rows, and `add` mounts
+# the tool face that hides every inherited tool outside the allow list. The
+# planning group goes with `plan-mode` so the tool face never varies by mode.
 - insert:
     - id: preset-actor
       name: '@deepseek-ai/dsh-agent-preset'
@@ -11,6 +11,7 @@
         id: actor
         name: Actor
         description: Execute one task with file, shell, skill, and background-job tools.
+        role: actor
         order: 7
         extends: cordis
         remove:
@@ -31,6 +32,7 @@
           - tool-workflow
           - delegation
           - tool-ask-user
+          - planning
         add:
           - id: tool-face
             name: '@deepseek-ai/dsh-agent-preset/tool-face'

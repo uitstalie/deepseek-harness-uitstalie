@@ -11,6 +11,7 @@
         id: subagent-slim
         name: Subagent slim
         description: Spawned worker face with file, shell, skill, and job reads.
+        role: subagent-slim
         order: 8
         extends: cordis
         remove:

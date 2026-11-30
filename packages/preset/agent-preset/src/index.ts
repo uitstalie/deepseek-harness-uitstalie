@@ -17,6 +17,8 @@ export default class AgentPreset {
     id: z.string().required(),
     name: z.string(),
     description: z.string(),
+    // Tier role; the registry resolves an Agent's role from this declaration.
+    role: z.union([z.const('super'), z.const('actor'), z.const('reviewer'), z.const('subagent-slim')]),
     order: z.number(),
     // A derived preset names its base instead of repeating the base's rows.
     extends: z.string(),

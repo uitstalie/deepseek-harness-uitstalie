@@ -1,6 +1,15 @@
 /** Declarative preset configuration and YAML validation. */
 import type { EntryOptions, JsExpr } from '@deepseek-ai/cordis-plugin-loader'
 
+/**
+ * Tier role a preset declares. This is the preset-side vocabulary; the Agent
+ * `role` field keeps its three-value legacy vocabulary for one release.
+ */
+export const PRESET_ROLES = ['super', 'actor', 'reviewer', 'subagent-slim'] as const
+
+/** One declared tier role. */
+export type PresetRole = (typeof PRESET_ROLES)[number]
+
 /** One inherited row whose config a derived preset replaces, by row id. */
 export interface PresetRowOverride {
   /** Id of the inherited row; the row keeps its position and its other fields. */
@@ -14,6 +23,8 @@ export interface PresetDefinition {
   readonly id: string
   readonly name?: string
   readonly description?: string
+  /** Tier role this preset serves; the registry resolves an Agent's role from it. */
+  readonly role?: PresetRole
   readonly order?: number
   /**
    * Preset whose child plugin list this preset composes. The base is resolved

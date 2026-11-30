@@ -14,6 +14,7 @@ interface PresetDeclaration {
   readonly name: string
   readonly config: {
     readonly id: string
+    readonly role?: string
     readonly extends?: string
     readonly remove?: readonly string[]
     readonly add?: readonly PresetRow[]
@@ -68,6 +69,10 @@ describe('cordis agent preset', () => {
   const defer = rows.find(row => row.id === 'tool-defer')
   const deferred = (rowConfig(defer)?.defer as string[] | undefined) ?? []
 
+  it('declares the super tier role', () => {
+    expect(preset.config.role).toBe('super')
+  })
+
   it('keeps the model-facing expert preset allowlist empty on the spawn tool', () => {
     expect(spawn).toBeDefined()
     expect(rowConfig(spawn)?.allowedAgentPresets).toEqual([])
@@ -104,6 +109,7 @@ describe('reviewer agent preset', () => {
     expect(preset.config.id).toBe('reviewer')
     expect(preset.config.extends).toBe('ptc')
     expect(preset.config.plugins).toBeUndefined()
+    expect(preset.config.role).toBe('reviewer')
   })
 
   it('keeps the file-tool and compaction rows and removes the other ptc rows', () => {
@@ -139,6 +145,7 @@ describe('commander agent preset', () => {
     expect(preset.config.id).toBe('commander')
     expect(preset.config.extends).toBe('cordis')
     expect(preset.config.plugins).toBeUndefined()
+    expect(preset.config.role).toBe('super')
   })
 
   it('removes the execution, skill, planning, web, and governance rows', () => {
@@ -188,14 +195,14 @@ describe('actor agent preset', () => {
     expect(preset.config.plugins).toBeUndefined()
   })
 
-  it('removes the dispatch, governance, and human-interaction rows but keeps compaction', () => {
+  it('removes the dispatch, governance, human-interaction, and planning rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'persona', 'time-context', 'tool-ask-user', 'tool-cordis', 'tool-goal',
-      'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent', 'tool-subagent-control',
-      'tool-subagent-fork', 'tool-workflow', 'workflow-ptc',
+      'command-goal', 'delegation', 'persona', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
+      'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent',
+      'tool-subagent-control', 'tool-subagent-fork', 'tool-workflow', 'workflow-ptc',
     ])
     for (const kept of ['tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'compaction',
-      'skill-filesystem', 'tool-skill', 'tool-todo', 'tool-web', 'present', 'planning']) {
+      'skill-filesystem', 'tool-skill', 'tool-todo', 'tool-web', 'present']) {
       expect(removed).not.toContain(kept)
     }
   })
@@ -218,6 +225,11 @@ describe('actor agent preset', () => {
       expect(allow).not.toContain(name)
     }
   })
+
+  it('does not expose plan mode through the tool face', () => {
+    expect(allow).not.toContain('plan_mode')
+    expect(allow).not.toContain('plan-mode')
+  })
 })
 
 describe('subagent-slim agent preset', () => {
@@ -229,6 +241,7 @@ describe('subagent-slim agent preset', () => {
     expect(preset.config.id).toBe('subagent-slim')
     expect(preset.config.extends).toBe('cordis')
     expect(preset.config.plugins).toBeUndefined()
+    expect(preset.config.role).toBe('subagent-slim')
   })
 
   it('removes dispatch, planning, delivery, web, and governance rows but keeps compaction', () => {
