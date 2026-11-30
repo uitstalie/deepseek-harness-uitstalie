@@ -142,11 +142,12 @@
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
           # Defer the low-frequency governance, measurement, and decision rows
-          # so the first request does not load their schemas. Only the
-          # model-facing projection changes: every listed tool stays
-          # registered, visible, and callable. The high-frequency file, shell,
-          # web, skill, todo, present, dispatch, and human-question rows stay
-          # immediate.
+          # and the fine-grained workspace projections so the first request
+          # does not load their schemas. Only the model-facing projection
+          # changes: every listed tool stays registered, visible, and callable.
+          # The high-frequency file, shell, web, skill, todo, present,
+          # dispatch, and human-question rows stay immediate, and the shipped
+          # tiers keep the composite workspace aliases.
           - id: tool-defer
             name: '@deepseek-ai/dsh-agent-preset/tool-defer'
             config:
@@ -171,3 +172,31 @@
                 - load_workspace_dependencies
                 - workspace_intents
                 - ask_user_question_plus
+                - workspace_sessions_list_workspaces
+                - workspace_sessions_list
+                - workspace_sessions_get
+                - workspace_sessions_run
+                - workspace_sessions_start
+                - workspace_sessions_append
+                - workspace_sessions_prompt
+                - workspace_sessions_stop
+                - workspace_sessions_abort
+                - workspace_sessions_fork
+                - workspace_sessions_archive
+                - workspace_sessions_compact
+                - workspace_sessions_delete
+                - workspace_tasks_list
+                - workspace_tasks_get
+                - workspace_tasks_create
+                - workspace_tasks_update
+                - workspace_tasks_receipt
+                - workspace_message_send
+                - workspace_message_read
+                - workspace_message_status
+                - workspace_message_retry
+                - workspace_intents_create
+                - workspace_intents_get
+                - workspace_intents_confirm
+                - workspace_intents_correct
+                - workspace_intents_history
+                - workspace_intents_metrics
