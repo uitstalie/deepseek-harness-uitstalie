@@ -1,11 +1,12 @@
 /**
- * Workspace decision ledger: one append-only row per dispatch decision.
+ * Workspace decision ledger: an append-only row per dispatch decision, plus one
+ * outcome row when the delivery fails.
  *
- * The dispatching Session writes the row when it dispatches, so the ledger never
- * depends on the executor remembering to record what it was asked to do. The
- * workspace task stores only decision ids; `rebuildDecisionIndex` reconstructs
- * the task-to-decision mapping from the ledger and the task records, which keeps
- * the index derivative rather than a second source of truth.
+ * The dispatching Session writes the row before it delivers anything, so the
+ * ledger never depends on the executor remembering what it was asked to do.
+ * The workspace task stores only decision ids; `rebuildDecisionIndex`
+ * reconstructs the task-to-decision mapping from the ledger and the task
+ * records, which keeps the index derivative rather than a second source of truth.
  * @module @deepseek-ai/dsh-workspace-tools/ledger
  */
 
@@ -34,6 +35,8 @@ export interface DispatchDecisionInput {
   readonly seqFrom?: number | undefined
   /** Last target-log event seq the row cites, when one was observed. */
   readonly seqTo?: number | undefined
+  /** Outcome the row records; `pending` until a delivery outcome is appended. */
+  readonly result?: string | undefined
 }
 
 /**
@@ -49,7 +52,7 @@ export function dispatchDecisionOf(workspace: Workspace, input: DispatchDecision
     request: oneLine(input.request, DECISION_REQUEST_LIMIT),
     judgment: input.judgment ?? 'approved',
     target: String(workspace.id),
-    result: 'pending',
+    result: input.result ?? 'pending',
     pointer: {
       sessionId: input.targetSessionId,
       ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
@@ -74,6 +77,28 @@ export async function recordDispatchDecision(
   options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
 ): Promise<DecisionRecord> {
   const record = dispatchDecisionOf(workspace, input)
+  await appendDecision(ctx, workspace.id, record, options)
+  return record
+}
+
+/**
+ * Append the outcome row of a dispatch whose text was not delivered.
+ *
+ * The row is a second line rather than an edit: the ledger is append-only, so the
+ * pending row written before the attempt stays exactly as written.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspace - workspace whose ledger is appended.
+ * @param input - the request, target, judgment, and optional task pointer.
+ * @param options - Session supplying the store mode, and cancellation.
+ * @returns the appended row.
+ */
+export async function recordFailedDispatch(
+  ctx: Context,
+  workspace: Workspace,
+  input: DispatchDecisionInput,
+  options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
+): Promise<DecisionRecord> {
+  const record = dispatchDecisionOf(workspace, { ...input, result: 'failed' })
   await appendDecision(ctx, workspace.id, record, options)
   return record
 }

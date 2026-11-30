@@ -19,8 +19,8 @@ import type { Agent, AgentRole } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { DecisionJudgment } from './records.ts'
-import { recordDispatchDecision } from './ledger.ts'
+import type { DecisionJudgment, DecisionRecord } from './records.ts'
+import { recordDispatchDecision, recordFailedDispatch } from './ledger.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -29,7 +29,7 @@ import type { Page } from './paging.ts'
 import { pageOf } from './paging.ts'
 import { WorkspaceRecordError, WorkspaceSessionError } from './errors.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
-import { listArtifacts, listMessages, listTasks, readTask, writeTask } from './store.ts'
+import { decisionLogPath, listArtifacts, listMessages, listTasks, readTask, writeTask } from './store.ts'
 import type { SessionRosterEntry, TaskRecord } from './records.ts'
 import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileRoster } from './roster.ts'
 import { noteDispatch } from './dispatch.ts'
@@ -144,7 +144,7 @@ export interface SessionSummary {
   readonly contextUsage?: SessionContextUsage
 }
 
-/** One Session created by `start`. */
+/** One Session a dispatch created. */
 export interface StartedSession {
   /** New Session identity. */
   readonly sessionId: string
@@ -901,20 +901,45 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
 
       if (action === 'start') {
         const model = modelChoiceOf(args)
-        const started = await startWorkspaceSession(ctx, controller, workspace, session, {
-          task: requiredText(args.task, 'task', action),
+        const task = requiredText(args.task, 'task', action)
+        const created = await createWorkspaceSession(ctx, controller, workspace, session, {
+          task,
           ...args.title === undefined ? {} : { title: args.title },
-          role: exec.agent?.role ?? 'agent',
           ...model === undefined ? {} : { model },
           signal,
         })
-        if (started.admitted) await noteSessionDispatch(ctx, workspace, session, started.sessionId, exec.agent?.role, action)
-        const recorded = await noteDispatchDecision(ctx, workspace, session, {
-          request: args.task?.trim() ?? '',
-          targetSessionId: started.sessionId,
+        const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
+          request: task,
+          targetSessionId: created.sessionId,
+          text: task,
+          action,
+          mode: 'queue',
           ...args.taskId === undefined ? {} : { taskId: args.taskId },
-        }, signal)
-        return { workspace: String(workspace.id), started, ...recorded }
+          role: exec.agent?.role ?? 'agent',
+          signal,
+        })
+        if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
+        const recorded = attempt.admitted
+          ? await linkDispatchDecision(ctx, workspace, session, {
+            decision: attempt.decision,
+            targetSessionId: created.sessionId,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          }, signal)
+          : {}
+        const started: StartedSession = {
+          sessionId: created.sessionId,
+          workspace: String(workspace.id),
+          cwd: workspace.path,
+          title: created.title,
+          titleRecorded: created.titleRecorded,
+          admitted: attempt.admitted,
+        }
+        return {
+          workspace: String(workspace.id),
+          started,
+          decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
+          ...recorded,
+        }
       }
 
       if (action === 'run') {
@@ -927,39 +952,73 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           ? undefined
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
-          const started = await startWorkspaceSession(ctx, controller, workspace, session, {
+          const created = await createWorkspaceSession(ctx, controller, workspace, session, {
             task: text,
             ...args.title === undefined ? {} : { title: args.title },
-            role: exec.agent?.role ?? 'agent',
             ...model === undefined ? {} : { model },
             signal,
           })
-          if (started.admitted) await noteSessionDispatch(ctx, workspace, session, started.sessionId, exec.agent?.role, action)
-          const recorded = await noteDispatchDecision(ctx, workspace, session, {
+          const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
             request: text,
-            targetSessionId: started.sessionId,
+            targetSessionId: created.sessionId,
+            text,
+            action,
+            mode: 'queue',
             ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          }, signal)
-          return { workspace: String(workspace.id), started, ...recorded }
+            role: exec.agent?.role ?? 'agent',
+            signal,
+          })
+          if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
+          const recorded = attempt.admitted
+            ? await linkDispatchDecision(ctx, workspace, session, {
+              decision: attempt.decision,
+              targetSessionId: created.sessionId,
+              ...args.taskId === undefined ? {} : { taskId: args.taskId },
+            }, signal)
+            : {}
+          const started: StartedSession = {
+            sessionId: created.sessionId,
+            workspace: String(workspace.id),
+            cwd: workspace.path,
+            title: created.title,
+            titleRecorded: created.titleRecorded,
+            admitted: attempt.admitted,
+          }
+          return {
+            workspace: String(workspace.id),
+            started,
+            decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
+            ...recorded,
+          }
         }
         const sessionId = String(target.sessionId)
         const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
         const seqFrom = await lastSeqOf(ctx, sessionId)
-        const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
-        const seqTo = await lastSeqOf(ctx, sessionId)
-        if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
-        const recorded = await noteDispatchDecision(ctx, workspace, session, {
+        const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
           request: text,
           targetSessionId: sessionId,
+          text,
+          action,
+          mode: delivery.used,
           ...args.taskId === undefined ? {} : { taskId: args.taskId },
           ...seqFrom === undefined ? {} : { seqFrom },
-          ...seqTo === undefined ? {} : { seqTo },
-        }, signal)
+          role: exec.agent?.role ?? 'agent',
+          signal,
+        })
+        if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
+        const recorded = attempt.admitted
+          ? await linkDispatchDecision(ctx, workspace, session, {
+            decision: attempt.decision,
+            targetSessionId: sessionId,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          }, signal)
+          : {}
         return {
           workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
+          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, measured),
+          decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
           ...recorded,
         }
       }
@@ -1430,10 +1489,8 @@ async function noteSessionDispatch(
   })
 }
 
-/** What one dispatch wrote to the decision ledger and the case card. */
+/** What linking one dispatch to its task wrote to the case card. */
 interface DispatchRecord {
-  /** Appended decision, when the ledger accepted the row. */
-  readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
   /** Whether the task's state version lagged the current case card. */
   readonly stale?: boolean
 }
@@ -1459,20 +1516,20 @@ async function lastSeqOf(ctx: Context, sessionId: string): Promise<number | unde
 }
 
 /**
- * Record one dispatch in the workspace decision ledger and, when the dispatch
- * names a task, refresh that task's case card and state version.
+ * Append the decision row a dispatch is authorized by, before anything is delivered.
  *
- * The dispatching Session writes both, so the record never depends on the
- * executor's cooperation. A failure is logged and the dispatch keeps its result:
- * the decision row is a record of the dispatch, not a precondition for it.
+ * A dispatch without a recorded decision is not dispatched at all, so the refusal
+ * names the ledger path and the store error instead of silently delivering text
+ * that no row accounts for.
  * @param ctx - context carrying the store and registry.
- * @param workspace - workspace the dispatch went into.
- * @param caller - Session that dispatched.
- * @param input - the request, target Session, and optional task.
- * @param signal - cancellation for the store reads and writes.
- * @returns the decision the ledger appended and the stale marker.
+ * @param workspace - workspace the dispatch goes into.
+ * @param caller - Session that dispatches.
+ * @param input - the request, target Session, optional task, and observed seq.
+ * @param signal - cancellation for the store write.
+ * @returns the appended row.
+ * @throws WorkspaceSessionError `WORKSPACE_SESSION_DECISION_UNRECORDED` when the ledger rejects the row.
  */
-async function noteDispatchDecision(
+async function recordDecisionOrFail(
   ctx: Context,
   workspace: Workspace,
   caller: Session,
@@ -1481,55 +1538,192 @@ async function noteDispatchDecision(
     readonly targetSessionId: string
     readonly taskId?: string | undefined
     readonly seqFrom?: number | undefined
-    readonly seqTo?: number | undefined
   },
   signal: AbortSignal | undefined,
-): Promise<DispatchRecord> {
+): Promise<DecisionRecord> {
   try {
-    const decision = await recordDispatchDecision(ctx, workspace, {
+    return await recordDispatchDecision(ctx, workspace, {
       request: input.request,
       targetSessionId: input.targetSessionId,
       ...input.taskId === undefined ? {} : { taskId: input.taskId },
       ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
-      ...input.seqTo === undefined ? {} : { seqTo: input.seqTo },
     }, { session: caller, ...signal === undefined ? {} : { signal } })
-    const record: DispatchRecord = { decision: { id: decision.id, judgment: decision.judgment } }
-    if (input.taskId === undefined) return record
+  } catch (error: unknown) {
+    throw new WorkspaceSessionError(
+      `the dispatch to ${input.targetSessionId} was refused before delivery: its decision row could not be `
+      + `appended to ${decisionLogPath(workspace.id)} (${messageOf(error)}). Nothing was delivered; `
+      + 'retry once the store accepts writes, because a dispatch with no recorded decision is not made.',
+      'WORKSPACE_SESSION_DECISION_UNRECORDED',
+    )
+  }
+}
+
+/**
+ * Append the outcome row of a dispatch whose text was not delivered.
+ *
+ * The pending row written before the attempt stays as written; the failure is a
+ * second append-only line. A failed append is logged, because the delivery
+ * failure the caller already sees is the more useful report.
+ * @param ctx - context carrying the store.
+ * @param workspace - workspace whose ledger is appended.
+ * @param caller - Session that dispatched.
+ * @param input - the request, target Session, optional task, and observed seq.
+ * @param signal - cancellation for the store write.
+ */
+async function noteDispatchFailure(
+  ctx: Context,
+  workspace: Workspace,
+  caller: Session,
+  input: {
+    readonly request: string
+    readonly targetSessionId: string
+    readonly taskId?: string | undefined
+    readonly seqFrom?: number | undefined
+  },
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  try {
+    await recordFailedDispatch(ctx, workspace, {
+      request: input.request,
+      targetSessionId: input.targetSessionId,
+      ...input.taskId === undefined ? {} : { taskId: input.taskId },
+      ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+    }, { session: caller, ...signal === undefined ? {} : { signal } })
+  } catch (error: unknown) {
+    ctx.logger.warn(
+      'workspace-tools: the failed-dispatch row for workspace %s was not recorded: %s',
+      String(workspace.id),
+      messageOf(error),
+    )
+  }
+}
+
+/**
+ * Link one delivered dispatch to its task: append the decision id to the task,
+ * refresh its case card, and report whether the task's state version lagged.
+ *
+ * Best effort by design: the dispatch already happened, so a failure here is
+ * logged rather than reported as a refused dispatch.
+ * @param ctx - context carrying the store.
+ * @param workspace - workspace the dispatch went into.
+ * @param caller - Session that dispatched.
+ * @param input - the recorded decision, its target Session, and its task.
+ * @param signal - cancellation for the store reads and writes.
+ * @returns the stale marker.
+ */
+async function linkDispatchDecision(
+  ctx: Context,
+  workspace: Workspace,
+  caller: Session,
+  input: {
+    readonly decision: DecisionRecord
+    readonly targetSessionId: string
+    readonly taskId?: string | undefined
+  },
+  signal: AbortSignal | undefined,
+): Promise<DispatchRecord> {
+  try {
+    if (input.taskId === undefined) return {}
     const stored = await readTask(ctx, workspace.id, input.taskId, signal)
-    if (stored === undefined) return record
+    if (stored === undefined) return {}
     const current = await readCaseVersion(ctx, String(workspace.id), input.taskId, signal)
     const stale = isStateStale(stored.task.stateVersion, current)
-    const decisions = [...new Set([...(stored.task.decisions ?? []), decision.id])]
+    const decisions = [...new Set([...(stored.task.decisions ?? []), input.decision.id])]
     const version = await writeCaseState(ctx, workspace, {
       taskId: input.taskId,
       request: stored.task.goal,
-      judgment: decision.judgment,
+      judgment: input.decision.judgment,
       target: input.targetSessionId,
       status: stored.task.status,
       next: stored.task.note ?? 'execute the dispatched task',
       decisions,
-      updatedAt: decision.at,
+      updatedAt: input.decision.at,
     }, { session: caller, ...signal === undefined ? {} : { signal } })
     const next: TaskRecord = {
       ...stored.task,
       decisions,
       stateVersion: version,
       stateStale: stale,
-      updatedAt: decision.at,
+      updatedAt: input.decision.at,
     }
     await writeTask(ctx, workspace.id, next, {
       ...stored.version === undefined ? {} : { expected: stored.version },
       session: caller,
     })
-    return stale ? { ...record, stale: true } : record
+    return stale ? { stale: true } : {}
   } catch (error: unknown) {
     ctx.logger.warn(
-      'workspace-tools: decision record for workspace %s failed: %s',
+      'workspace-tools: linking the decision to the task in workspace %s failed: %s',
       String(workspace.id),
       error instanceof Error ? error.message : String(error),
     )
     return {}
   }
+}
+
+/** One dispatch attempt: the row written first and whether the text was admitted. */
+interface DispatchAttempt {
+  /** Row the ledger appended before the delivery attempt. */
+  readonly decision: DecisionRecord
+  /** Whether the host admitted the text. */
+  readonly admitted: boolean
+}
+
+/**
+ * Record a dispatch decision, then deliver its text.
+ *
+ * The row is appended first, so a dispatch whose ledger write fails never
+ * delivers anything. A delivery that throws or is not admitted appends an outcome
+ * row and leaves the pending row in place.
+ * @param ctx - context carrying the store.
+ * @param controller - host Session controller.
+ * @param workspace - workspace the dispatch goes into.
+ * @param caller - Session that dispatches, named in the delivery header.
+ * @param input - request text, target Session, delivery mode, role, and cancellation.
+ * @returns the recorded row and the admission result.
+ * @throws WorkspaceSessionError when the row cannot be written or the host refuses the delivery.
+ */
+async function dispatchWithDecision(
+  ctx: Context,
+  controller: SessionControllerLike,
+  workspace: Workspace,
+  caller: Session,
+  input: {
+    readonly request: string
+    readonly targetSessionId: string
+    readonly text: string
+    readonly action: 'run' | 'start'
+    readonly mode: SessionDeliveryMode
+    readonly taskId?: string | undefined
+    readonly seqFrom?: number | undefined
+    readonly role: AgentRole
+    readonly signal: AbortSignal
+  },
+): Promise<DispatchAttempt> {
+  const record = {
+    request: input.request,
+    targetSessionId: input.targetSessionId,
+    ...input.taskId === undefined ? {} : { taskId: input.taskId },
+    ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+  }
+  const decision = await recordDecisionOrFail(ctx, workspace, caller, record, input.signal)
+  let admitted: boolean
+  try {
+    admitted = await admit(
+      controller,
+      input.targetSessionId,
+      input.mode,
+      input.text,
+      input.action,
+      deliveryHeader(workspace, input.role, String(caller.id)),
+      input.signal,
+    )
+  } catch (error: unknown) {
+    await noteDispatchFailure(ctx, workspace, caller, record, input.signal)
+    throw error
+  }
+  if (!admitted) await noteDispatchFailure(ctx, workspace, caller, record, input.signal)
+  return { decision, admitted }
 }
 
 /**
@@ -1700,16 +1894,30 @@ function appendDelegatedPermissionPolicy(
   if (policy.preset !== undefined) target.append('permission/preset', { preset: policy.preset })
 }
 
+/** One Session created for a dispatch, before its first task is admitted. */
+interface CreatedSession {
+  /** New Session identity. */
+  readonly sessionId: string
+  /** Durable purpose title the caller asked for. */
+  readonly title: string
+  /** Whether the host recorded the title (a host without a rename API cannot). */
+  readonly titleRecorded: boolean
+}
+
 /**
- * Start one Session in a workspace and admit its first task.
+ * Create one Session in a workspace, with its title and model route set up.
+ *
+ * The first task is admitted separately, because the decision row that
+ * authorizes the dispatch is written between the two steps.
  * @param ctx - context carrying the store.
  * @param controller - host Session controller.
  * @param workspace - workspace the Session belongs to.
- * @param caller - dispatching Session, named in the delivery header.
- * @param input - first task, optional title, caller role, model route, and cancellation.
- * @returns the started Session.
+ * @param caller - dispatching Session.
+ * @param input - instruction the title derives from, optional title, model route, and cancellation.
+ * @returns the created Session.
+ * @throws WorkspaceSessionError when the host cannot create, name, or route it.
  */
-async function startWorkspaceSession(
+async function createWorkspaceSession(
   ctx: Context,
   controller: SessionControllerLike,
   workspace: Workspace,
@@ -1717,11 +1925,10 @@ async function startWorkspaceSession(
   input: {
     readonly task: string
     readonly title?: string
-    readonly role: AgentRole
     readonly model?: SessionModelChoice
     readonly signal: AbortSignal
   },
-): Promise<StartedSession> {
+): Promise<CreatedSession> {
   const title = input.title?.trim() || derivedTitle(input.task)
   const delegatedPolicy = captureDelegatedPermissionPolicy(ctx, caller)
   let created: { readonly sessionId: unknown }
@@ -1749,31 +1956,7 @@ async function startWorkspaceSession(
     }
   }
   await applySessionModel(controller, sessionId, input.model)
-  let admitted: { readonly accepted: boolean }
-  try {
-    admitted = await controller.prompt({
-      requestId: `workspace-session-start-${randomUUID()}`,
-      sessionId,
-      mode: 'queue',
-      content: [
-        { type: 'text', text: deliveryHeader(workspace, input.role, String(caller.id)) },
-        { type: 'text', text: input.task },
-      ],
-    }, input.signal)
-  } catch (error: unknown) {
-    throw new WorkspaceSessionError(
-      `Session ${sessionId} was created in workspace ${String(workspace.id)} but its first task was not admitted: ${messageOf(error)}`,
-      'WORKSPACE_SESSION_INVALID',
-    )
-  }
-  return {
-    sessionId,
-    workspace: String(workspace.id),
-    cwd: workspace.path,
-    title,
-    titleRecorded,
-    admitted: admitted.accepted,
-  }
+  return { sessionId, title, titleRecorded }
 }
 
 /**

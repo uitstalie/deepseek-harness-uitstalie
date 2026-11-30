@@ -119,7 +119,7 @@ export interface DecisionRecord {
   readonly judgment: DecisionJudgment
   /** Workspace the decision dispatched into. */
   readonly target: string
-  /** Outcome placeholder; a later dispatch or closure supplies the final value. */
+  /** Outcome the row records: `pending` while the attempt runs, `failed` on an outcome row. */
   readonly result: string
   /** Pointer into the target Session log and the task the dispatch serves. */
   readonly pointer: DecisionPointer

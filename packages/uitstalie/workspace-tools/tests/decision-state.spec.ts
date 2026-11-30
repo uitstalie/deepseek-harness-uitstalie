@@ -5,7 +5,7 @@
  * The specs drive the real toolset against the fixture `$DSH_HOME`, so the
  * assertions read the files the tools wrote instead of an in-memory model.
  */
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,6 +30,8 @@ class DispatchController {
   readonly created: { readonly workspaceId?: string }[] = []
   /** Every admitted prompt, in call order. */
   readonly prompted: { readonly sessionId: string; readonly text: string }[] = []
+  /** Error the next admission throws instead of accepting, when set. */
+  promptError: Error | undefined
 
   private counter = 0
 
@@ -45,6 +47,7 @@ class DispatchController {
     readonly sessionId: string
     readonly content: readonly { readonly type: 'text'; readonly text: string }[]
   }): Promise<{ readonly accepted: boolean }> {
+    if (this.promptError !== undefined) throw this.promptError
     this.prompted.push({
       sessionId: request.sessionId,
       text: request.content.map(part => part.type === 'text' ? part.text : '').join(''),
@@ -59,13 +62,14 @@ class DispatchController {
 }
 
 /** Mount the controller into the composition. */
-function installController(mounted: WorkspaceToolsHarness): void {
+function installController(mounted: WorkspaceToolsHarness): DispatchController {
   const controller = new DispatchController()
   mounted.ctx.provide('sessionController' as never, {
     create: controller.create.bind(controller),
     prompt: controller.prompt.bind(controller),
     list: controller.list.bind(controller),
   } as never)
+  return controller
 }
 
 let contexts: Context[]
@@ -74,6 +78,7 @@ let home: string
 let project: string
 let workspace: TestWorkspace
 let superAgent: Agent
+let controller: DispatchController
 
 beforeEach(async () => {
   project = await mkdtemp(join(tmpdir(), 'dsh-decision-state-a-'))
@@ -86,7 +91,7 @@ beforeEach(async () => {
   workspace = await registerWorkspace(mounted.registry, project, 'decision-state')
   superAgent = await createRoot(mounted, 'decision-super', project, 'super')
   await workspace.attachSession(superAgent.session.id)
-  installController(mounted)
+  controller = installController(mounted)
 })
 
 afterEach(async () => {
@@ -111,12 +116,20 @@ function indexPath(): string {
 }
 
 /** Parse every JSON line of the ledger. */
-async function ledgerRows(): Promise<{ readonly id: string; readonly pointer: { readonly taskId?: string } }[]> {
+async function ledgerRows(): Promise<{
+  readonly id: string
+  readonly result: string
+  readonly pointer: { readonly sessionId: string; readonly taskId?: string }
+}[]> {
   const text = await readFile(ledgerPath(), 'utf8')
   return text
     .split('\n')
     .filter(line => line.trim() !== '')
-    .map(line => JSON.parse(line) as { readonly id: string; readonly pointer: { readonly taskId?: string } })
+    .map(line => JSON.parse(line) as {
+      readonly id: string
+      readonly result: string
+      readonly pointer: { readonly sessionId: string; readonly taskId?: string }
+    })
 }
 
 /** Create one dispatch task and return its id. */
@@ -344,18 +357,47 @@ test('a task written before the ledger existed still reads and receives a state 
   expect(await readFile(casePath(taskId), 'utf8')).toContain('# Case task-legacy')
 })
 
-test('a ledger write failure is logged and the dispatch still returns', async () => {
-  const warn = vi.spyOn(mounted.ctx.logger, 'warn')
+test('a ledger write failure refuses the dispatch before anything is delivered', async () => {
   const blocked = join(home, 'workspaces', String(workspace.id), 'decisions', 'log.jsonl')
   await mkdir(blocked, { recursive: true })
 
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspace.id), text: 'dispatch despite the broken ledger',
   })
-  expect(result.isError, textOf(result)).toBe(false)
-  const value = valueOf(result) as { readonly started?: { readonly sessionId: string }; readonly decision?: unknown }
-  expect(value.started?.sessionId).toBe('dispatch-session-1')
-  expect(value.decision).toBeUndefined()
-  expect(warn.mock.calls.some(call => String(call[0]).includes('decision record'))).toBe(true)
+  expect(result).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_SESSION_DECISION_UNRECORDED' } } })
+  expect(textOf(result)).toContain(blocked)
+  expect(controller.prompted).toHaveLength(0)
   expect((await stat(blocked)).isDirectory()).toBe(true)
+})
+
+test('a failed delivery appends a failed row and keeps the pending row', async () => {
+  controller.promptError = new Error('the host refused the admission')
+  const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'a dispatch the host refuses',
+  })
+  expect(result.isError).toBe(true)
+
+  const rows = await ledgerRows()
+  expect(rows).toHaveLength(2)
+  expect(rows[0]?.result).toBe('pending')
+  expect(rows[1]?.result).toBe('failed')
+  expect(rows[1]?.id).not.toBe(rows[0]?.id)
+  expect(rows[1]?.pointer.sessionId).toBe(rows[0]?.pointer.sessionId)
+
+  controller.promptError = undefined
+  const retried = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'the retried dispatch',
+  })
+  expect(retried.isError, textOf(retried)).toBe(false)
+  expect(await ledgerRows()).toHaveLength(3)
+})
+
+test('run with an unknown sessionId starts nothing and writes no decision', async () => {
+  const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'reuse a ghost',
+  })
+  expect(result).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_RECORD_NOT_FOUND' } } })
+  expect(controller.created).toHaveLength(0)
+  expect(controller.prompted).toHaveLength(0)
+  await expect(stat(ledgerPath())).rejects.toThrow()
 })

@@ -417,7 +417,7 @@ test('a dispatched Session inherits the dispatcher permission policy', async () 
 
 test('a dispatched Session inherits the effective sandbox mode, not only an explicit override', async () => {
   mounted.ctx.provide('sandboxPolicy' as never, {
-    resolve: () => ({ mode: 'read-only' }),
+    resolve: () => ({ mode: 'workspace-write' }),
     overrideOf: () => undefined,
   } as never)
   mounted.ctx.provide('sessionController' as never, {
@@ -447,7 +447,7 @@ test('a dispatched Session inherits the effective sandbox mode, not only an expl
   expect(inherited).toBeDefined()
   const events = inherited!.snapshotEvents()
   expect(events.filter(event => event.type === 'sandbox/mode')).toMatchObject([
-    { type: 'sandbox/mode', data: { mode: 'read-only', source: 'delegation' } },
+    { type: 'sandbox/mode', data: { mode: 'workspace-write', source: 'delegation' } },
   ])
   // Absent services contribute no event; the dispatch still succeeds.
   expect(events.some(event => event.type === 'approval/policy')).toBe(false)

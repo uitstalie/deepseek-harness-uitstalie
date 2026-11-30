@@ -107,6 +107,7 @@ export type WorkspaceSessionCode =
   | 'WORKSPACE_SESSION_INVALID'
   | 'WORKSPACE_SESSION_CONTEXT_GATE'
   | 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION'
+  | 'WORKSPACE_SESSION_DECISION_UNRECORDED'
 
 /** A Session lifecycle action was refused by the role rule, a missing host service, or an unusable target. */
 export class WorkspaceSessionError extends HarnessError {
@@ -136,7 +137,10 @@ export class WorkspaceQuestionError extends HarnessError {
 }
 
 /** Code of a task-mutation refusal that is not a missing record. */
-export type WorkspaceTaskCode = 'WORKSPACE_TASK_FORBIDDEN' | 'WORKSPACE_TASK_TRANSITION'
+export type WorkspaceTaskCode =
+  | 'WORKSPACE_TASK_FORBIDDEN'
+  | 'WORKSPACE_TASK_TRANSITION'
+  | 'WORKSPACE_TASK_NO_RECEIPT'
 
 /** A task mutation was refused by the dispatcher rule or the state machine. */
 export class WorkspaceTaskError extends HarnessError {
