@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dafeiyu` is the host-side organizer for optional capabilities such as memory, personality, and jira. It owns the capability registry, the live enable gate, host tool registration, per-agent prompt wiring, completed-turn dispatch, failure isolation, disposal, and the read-only `remote.dafeiyu` status face, so a provider only declares what it contributes. Providers do not subscribe to lifecycle events, register tools, or edit the system prompt themselves; the organizer performs those steps at one place with one decision for child agents and cancelled turns.
+`dafeiyu` is the host-side organizer for optional capabilities such as memory and personality. It owns the capability registry, the enable gate, host tool registration, per-agent prompt wiring, completed-turn dispatch, failure isolation, disposal, and the read-only `remote.dafeiyu` status face, so a provider only declares what it contributes. Providers do not subscribe to lifecycle events, register tools, or edit the system prompt themselves; the organizer performs those steps once, with one decision for child agents and cancelled turns.
 
 It provides `ctx.dafeiyu` and has no model surface. The branch composition mounts it in the `web-app` layer before provider rows; providers declare `inject: ['dafeiyu']`.
 

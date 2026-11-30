@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dafeiyu` 是 memory、personality、jira 这类可选能力的宿主侧组织者。它持有能力注册表、运行态启用门、宿主工具注册、按 agent 的 prompt 接线、完成 turn 的分发、失败隔离、卸载，以及只读的 `remote.dafeiyu` 状态面，因此 provider 只需要声明自己贡献什么。provider 不订阅生命周期事件、不注册工具、也不自己改 system prompt；组织者在同一处完成这些步骤，对子 agent 与取消的 turn 只有一份判断。
+`dafeiyu` 是 memory、personality 这类可选能力的宿主侧组织者。它持有能力注册表、启用门、宿主工具注册、按 agent 的 prompt 接线、完成 turn 的分发、失败隔离、卸载，以及只读的 `remote.dafeiyu` 状态面，因此 provider 只需要声明自己贡献什么。provider 不订阅生命周期事件、不注册工具、也不自己改 system prompt；组织者一次完成这些步骤，对子 agent 与取消的 turn 只有一份判断。
 
 组织者提供 `ctx.dafeiyu`，自身没有模型面。分支组合把它挂在 `web-app` 层、位于 provider 行之前，provider 用 `inject: ['dafeiyu']` 声明依赖。
 
