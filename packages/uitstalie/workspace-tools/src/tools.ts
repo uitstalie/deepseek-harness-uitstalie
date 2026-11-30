@@ -27,7 +27,7 @@ import {
 
 /** One-line deprecation notice prefixed to a composite alias description. */
 export const WORKSPACE_ALIAS_NOTICE =
-  'Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. '
+  'Deprecated alias; use `<name>_<action>` instead. '
 
 /**
  * Build the workspace toolset for one root agent.

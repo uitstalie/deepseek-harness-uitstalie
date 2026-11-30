@@ -38,6 +38,9 @@ export function actionTools(base: ToolDefinition, splits: readonly ActionSplit[]
     description: split.description,
     parameters: actionParameters(base, split.fields),
     minRole: split.minRole,
+    // Opt-in projection: registered everywhere, loaded only once a request
+    // activates it, so the split never enlarges a first-request face.
+    deferLoading: true,
     async execute(args, exec) {
       return await base.execute(typeof args === 'object' && args !== null ? { ...args, action: split.action } : args, exec)
     },

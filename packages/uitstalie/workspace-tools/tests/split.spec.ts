@@ -66,6 +66,7 @@ test('fixes the action and narrows the parameters of a projection', () => {
   const get = declared.find(tool => tool.name === 'workspace_sessions_get')
   const parameters = (get?.parameters as { properties?: Record<string, unknown> }).properties ?? {}
   expect(Object.keys(parameters)).toEqual(['workspace', 'sessionId'])
+  expect(get?.deferLoading).toBe(true)
   expect((parameters.action as { required?: boolean } | undefined)?.required).toBeUndefined()
   const alias = declared.find(tool => tool.name === 'workspace_sessions')
   expect(((alias?.parameters as { properties?: Record<string, unknown> }).properties ?? {}).action).toBeDefined()
@@ -75,6 +76,9 @@ test('fixes the action and narrows the parameters of a projection', () => {
     .toEqual(['workspace', 'status', 'cursor', 'limit'])
   expect(list?.minRole).toBe('subagent')
   expect(declared.find(tool => tool.name === 'workspace_sessions_delete')?.minRole).toBe('agent')
+  for (const name of ['workspace_tasks_receipt', 'workspace_message_retry', 'workspace_intents_confirm']) {
+    expect(declared.find(tool => tool.name === name)?.deferLoading).toBe(true)
+  }
 })
 
 test('calls the projection and the alias through the same implementation', async () => {

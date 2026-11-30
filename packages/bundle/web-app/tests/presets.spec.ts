@@ -78,7 +78,7 @@ describe('cordis agent preset', () => {
     expect(rowConfig(spawn)?.allowedAgentPresets).toEqual([])
   })
 
-  it('defers the low-frequency governance, measurement, and projection rows last', () => {
+  it('defers the low-frequency governance and measurement rows last', () => {
     expect(defer?.name).toBe('@deepseek-ai/dsh-agent-preset/tool-defer')
     expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
     expect([...deferred].sort()).toEqual([
@@ -87,17 +87,6 @@ describe('cordis agent preset', () => {
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view', 'tool-dsh-store',
       'update_goal', 'workspace_intents',
-      'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_create',
-      'workspace_intents_get', 'workspace_intents_history', 'workspace_intents_metrics',
-      'workspace_message_read', 'workspace_message_retry', 'workspace_message_send',
-      'workspace_message_status',
-      'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
-      'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork',
-      'workspace_sessions_get', 'workspace_sessions_list', 'workspace_sessions_list_workspaces',
-      'workspace_sessions_prompt', 'workspace_sessions_run', 'workspace_sessions_start',
-      'workspace_sessions_stop',
-      'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_list',
-      'workspace_tasks_receipt', 'workspace_tasks_update',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
   })

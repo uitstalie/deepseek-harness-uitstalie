@@ -42,6 +42,8 @@ kind: "package-reference"
 
 每个复合工具还为每个动作投影一个细粒度工具，名为 `<composite>_<action>`（例如 `workspace_sessions_run` 或 `workspace_tasks_receipt`）。投影固定动作、只保留该动作的参数，并声明自己的 `minRole`（读取为 `subagent`，变更为 `agent`），因此 preset 可以只放行一个动作而不必承担复合 schema。复合工具名保留一个版本作为弃用别名；两种形式调用同一实现。
 
+投影以 `deferLoading: true` 声明：注册表保留它，但首次请求只在 tool addition 激活时才加载，因此拆分不会放大既有工具面。
+
 | 工具 | 动作 | 结果 |
 |---|---|---|
 | `workspace_sessions` | `list`、`list_workspaces`、`get`、`run`、`start`、`append`、`prompt`、`stop`、`abort`、`fork`、`archive`、`compact`、`delete` | 会话摘要：状态、当前 turn、当前活动、最新进度与任务 id；`get` 另返回近期进度、排队收件箱数量、产物数量、名册的创建者与归档者戳，以及 live 会话的 `contextUsage`——下一条请求的预计占用除以目标路由的窗口。`run` 把一段文本投给指定会话；省略 `sessionId` 时投给最近更新的那条；只有工作区里没有会话时才新开。`new_session: true` 与 `start` 强制新开会话。`stop`、`abort`、`fork`、`archive`、`compact` 控制会话；宿主没有会话删除 API 时 `delete` 直接拒绝。对占用达到 30% 上下文门的会话执行 `run`、`append`、`prompt` 或 `abort` 时，会在投递或取消之前被拒绝（`WORKSPACE_SESSION_CONTEXT_GATE`）；错误体给出可直接照抄的 `remedy` 调用，且用的就是名册里同一个 `contextUsage`。宿主测不到占用的目标照常投递，并在结果里标 `unmeasured`；`start`、`new_session: true` 的 `run`、`fork`，以及工作区里没有可继续会话的情况不受这道门约束。compact 被拒时保留引擎的 `code`：`code=summary`（工具错误码 `WORKSPACE_SESSION_COMPACT_NO_REDUCTION`，或 `compacted: false`）表示压不出更小的历史，remedy 改为用 `new_session: true` 新开会话、首条任务写交接单，而不是重试；`code=busy` 表示 turn 仍在运行或有另一个压缩持有锁 |
