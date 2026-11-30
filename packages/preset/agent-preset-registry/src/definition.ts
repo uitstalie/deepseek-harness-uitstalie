@@ -7,7 +7,14 @@ export interface PresetDefinition {
   readonly name?: string
   readonly description?: string
   readonly order?: number
-  readonly plugins: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
+  /**
+   * Preset whose child plugin list this preset composes verbatim. The base is
+   * resolved when this definition is activated, so it must already be declared.
+   * A preset declaring both `extends` and `plugins` is rejected: inheritance
+   * adds no rows and removes none.
+   */
+  readonly extends?: string
+  readonly plugins?: readonly (Omit<EntryOptions, 'id' | 'disabled'> & { id?: string; disabled?: EntryOptions['disabled'] | JsExpr })[]
 }
 
 /** Validate a parsed Cordis entry list, including nested groups.

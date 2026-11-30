@@ -53,7 +53,7 @@ Web 内置定义来自 `dsh-web-app` bundle。定义使用普通插件行；注�
 <details>
 <summary>实现细节 — 点击展开</summary>
 
-每个声明在启动时创建注册表拥有的 scope 和内存 Loader 树。更新或移除声明会让旧代际退役；Agent、子 Agent 和临时历史读取各自持有引用，最后一个引用释放后才销毁插件树。插件注册继承 preset scope，Agent scope 的父链接决定可见性；Agent loop 仍由宿主共享。
+每个声明在启动时创建注册表拥有的 scope 和内存 Loader 树。声明 `extends` 的 preset 改为原样复用 base 的行列表，并在首次读取时才挂载，因为同级的 preset 行会并发激活，base 可能尚未声明；找不到 base 或继承成环都作为失败上报，并在下次读取时重试。更新或移除声明会让旧代际退役；Agent、子 Agent 和临时历史读取各自持有引用，最后一个引用释放后才销毁插件树。插件注册继承 preset scope，Agent scope 的父链接决定可见性；Agent loop 仍由宿主共享。
 
 preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔离 realm。条目局部隔离不会沿 Agent 注册 scope 传播：组外的普通 Context 查找（包括 `agent.ctx`）仍选择 Host realm。`agentPresets.serviceFor()` 显式检查保留的组合，不改变普通服务查找。
 
@@ -96,6 +96,7 @@ preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔
 
 <a id="known-limitations-and-deferred-work"></a>
 
+- 继承只原样复用 base 的行：不支持按行移除、追加行或按 id 覆盖配置，派生声明也不得同时带 `plugins`。base 必须声明在同一部署里，不按名字到别处查找。
 - preset 不是安全沙箱：YAML 及插件可以执行 Host 代码。用户覆盖替换完整子插件列表，不自动合并内置列表的未来更新。进程退出后不保存旧代际的插件实现。
 
 <a id="dev-note"></a>

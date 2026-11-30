@@ -170,7 +170,7 @@ export function verifyProductUse(
       if (isCordisGroupEntry(row) || row.name === 'cordis:group' && Array.isArray(row.config)) {
         scanEntries(row.config as unknown[], from, reach, stack)
       }
-      if (isAgentPresetEntry(row)) scanEntries(row.config.plugins, from, reach, stack)
+      if (isAgentPresetEntry(row)) scanEntries(row.config.plugins ?? [], from, reach, stack)
       if ((row.name !== '@deepseek-ai/cordis-plugin-include' && row.name !== 'cordis:include') || !isRecord(row.config)) continue
       const path = row.config.path
       if (typeof path !== 'string') { failures.push(`${display(from)}: Include path must be a literal string`); continue }

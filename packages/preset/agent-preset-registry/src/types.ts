@@ -68,6 +68,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'agent-preset/not-found': { readonly agentPreset: string; readonly available: readonly string[] }
     /** The id is unusable, already taken, or its composition cannot be installed. */
     'agent-preset/invalid': { readonly agentPreset: string; readonly reason: string }
+    /** The requested preset names a base no declaration supplies. */
+    'agent-preset/extends-missing': { readonly agentPreset: string; readonly base: string; readonly available: readonly string[] }
+    /** The inheritance chain returns to a preset it already names. */
+    'agent-preset/extends-cycle': { readonly agentPreset: string; readonly cycle: readonly string[] }
     /** The session's conversation has started, so its composition is fixed. */
     'agent-preset/locked': { readonly sessionId: SessionId; readonly agentPreset: string }
   }

@@ -2,7 +2,6 @@
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import { EntryTree, type EntryChange, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { prepareProfileEntries } from '@deepseek-ai/dsh-app-boot'
-import type { PresetDefinition } from './definition.ts'
 import { scopeOf, type ScopeKey } from '@deepseek-ai/dsh-scope'
 
 /** In-memory Loader tree; only the profile configuration editor persists definitions. */
@@ -201,12 +200,12 @@ function mountDetail(error: unknown): string {
  * @param plugins Declared Cordis entry list.
  * @returns The live tree; scope disposal owns its teardown.
  */
-export async function mountPreset(ctx: Context, id: string, plugins: PresetDefinition['plugins']): Promise<PresetMount> {
+export async function mountPreset(ctx: Context, id: string, plugins: readonly EntryOptions[]): Promise<PresetMount> {
   if (scopeOf(ctx) === undefined) throw new Error('agent-preset: mounting requires a scope')
   await ctx.fiber.await()
   const tree = new PresetTree(ctx)
   ctx.effect(() => () =>{  tree.root.stop() }, 'agent-preset.tree')
-  await tree.root.update(prepareProfileEntries(ctx, plugins as EntryOptions[], ctx.baseUrl))
+  await tree.root.update(prepareProfileEntries(ctx, plugins, ctx.baseUrl))
   const audit = await auditRows(tree)
   const leaked = leakedServices(ctx, ctx.fiber)
   if (audit.failed.length > 0) throw new Error(audit.failed.join('\n'))

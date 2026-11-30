@@ -40,12 +40,15 @@ kind: "package-reference"
 | 字段 | 默认值 | 含义 |
 |---|---|---|
 | `id` | 必填 | 稳定的 preset 标识符 |
-| `plugins` | 必填 | 子插件行列表 |
+| `plugins` | 未用 `extends` 时必填 | 子插件行列表 |
+| `extends` | 未设置 | 原样复用其子插件行列表的 preset |
 | `name` | 未设置 | 展示名称 |
 | `description` | 未设置 | 展示说明 |
 | `order` | 未设置 | 列表排序 |
 
 声明行的 `id` 是 Loader 编辑地址；`config.id` 是会话保存的 preset 标识符。子插件可省略行 ID，由 Loader 分配。
+
+声明 `extends: <preset-id>` 的 preset 原样复用 base 的子插件行列表，不声明自己的行；两者同时声明会被拒绝。派生 preset 首次被读取时才解析 base，可跨多层，因此同一组合中稍后才声明的 base 仍然生效。找不到 base 时报 `agent-preset/extends-missing`；继承链回到已出现的 preset 时报 `agent-preset/extends-cycle` 并给出整条链。本版不支持按行移除或按 id 覆盖配置。
 
 本包还导出 `@deepseek-ai/dsh-agent-preset/tool-face`：一个把 preset 的继承工具收窄到声明式 `allow` 列表的子插件。把它挂在 `plugins` 最后，并列出要保留的继承工具；preset 自己注册的工具仍然可见，因为作用域自己的条目不受其自身限制约束。`run_code` 是注册表根入口，不参与收敛。
 

@@ -433,3 +433,84 @@ it('reports every process-global service published by a preset', async () => {
   await declare(ctx, { id: 'leaks', plugins: [{ name: 'cordis:leaks' }] })
   expect((await ctx.agentPresets.resolve('leaks')).broken).toContain('presetAlpha, presetZulu')
 })
+
+describe('preset inheritance', () => {
+  it('composes the base rows for a preset that declares no rows of its own', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('base'))
+    await declare(ctx, { id: 'derived', extends: 'base' })
+    expect(await ctx.agentPresets.resolve('derived')).toEqual({ id: 'derived' })
+    const agent = await agentOn(ctx, 'derived-agent', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual(['base'])
+    expect((await ctx.agentPresets.compositionInventory()).find(row => row.id === 'derived')?.rows)
+      .toEqual([expect.objectContaining({ moduleName: plugin('contribute'), enabled: true })])
+  })
+
+  it('follows a chain of extends to the preset that declares the rows', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('root'))
+    await declare(ctx, { id: 'middle', extends: 'root' })
+    await declare(ctx, { id: 'leaf', extends: 'middle' })
+    const agent = await agentOn(ctx, 'leaf-agent', 'leaf')
+    expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual(['root'])
+    expect(await ctx.agentPresets.readDocument('leaf')).toMatchObject({ agentPreset: 'leaf' })
+  })
+
+  it('resolves a base declared after its derived preset', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'derived', extends: 'base' })
+    expect((await ctx.agentPresets.resolve('derived')).broken).toContain('extends unknown preset base')
+    await declare(ctx, contribution('base'))
+    expect(await ctx.agentPresets.resolve('derived')).toEqual({ id: 'derived' })
+    const agent = await agentOn(ctx, 'late-base', 'derived')
+    expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual(['base'])
+  })
+
+  it('reports a missing base with its own code and lists the declared presets', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('standard'))
+    await declare(ctx, { id: 'derived', extends: 'absent' })
+    const scope = createScope(ctx, {})
+    await expect(ctx.agentPresets.mount(scope.ctx, 'derived')).rejects.toMatchObject({
+      code: 'agent-preset/extends-missing',
+      details: { agentPreset: 'derived', base: 'absent', available: ['standard', 'derived'] },
+    })
+    expect((await ctx.agentPresets.list()).find(row => row.id === 'derived')?.broken).toContain('extends unknown preset absent')
+  })
+
+  it('reports an inheritance cycle with the chain it follows', async () => {
+    const ctx = await setup()
+    await declare(ctx, { id: 'alpha', extends: 'beta' })
+    await declare(ctx, { id: 'beta', extends: 'alpha' })
+    const scope = createScope(ctx, {})
+    await expect(ctx.agentPresets.mount(scope.ctx, 'alpha')).rejects.toMatchObject({
+      code: 'agent-preset/extends-cycle',
+      details: { agentPreset: 'alpha', cycle: ['alpha', 'beta', 'alpha'] },
+    })
+    expect((await ctx.agentPresets.list()).find(row => row.id === 'alpha')?.broken).toContain('alpha → beta → alpha')
+  })
+
+  it('rejects a derived preset that also declares its own rows', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('base'))
+    await declare(ctx, { id: 'derived', extends: 'base', plugins: [{ name: plugin('contribute'), config: { tool: 'extra' } }] })
+    const scope = createScope(ctx, {})
+    await expect(ctx.agentPresets.mount(scope.ctx, 'derived')).rejects.toMatchObject({
+      code: 'agent-preset/invalid',
+      details: { agentPreset: 'derived', reason: 'extends base together with plugins' },
+    })
+  })
+
+  it('keeps an extended declaration removable and does not disturb other presets', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('standard'))
+    const base = await declare(ctx, contribution('base'))
+    const derived = await declare(ctx, { id: 'derived', extends: 'base' })
+    await agentOn(ctx, 'unaffected')
+    await derived.dispose()
+    expect((await ctx.agentPresets.list()).map(row => row.id).sort()).toEqual(['base', 'standard'])
+    await base.dispose()
+    expect((await ctx.agentPresets.list()).map(row => row.id)).toEqual(['standard'])
+    expect(ctx.tools.getAll((await agentOn(ctx, 'fresh-standard'))).map(row => row.name)).toEqual(['standard'])
+  })
+})

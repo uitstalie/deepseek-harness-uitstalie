@@ -135,7 +135,7 @@ async function missingPresetPlugins(
     for (const definition of presetDefinitions(document)) {
       for (const target of targets) {
         const processPlatform = processPlatformForTarget(target)
-        for (const plugin of activeBarePluginPackages(definition.plugins, processPlatform)) {
+        for (const plugin of activeBarePluginPackages(definition.plugins ?? [], processPlatform)) {
           const version = runtimeDependencies[plugin]
           if (version?.startsWith('workspace:') === true) continue
           const preset = definition.id

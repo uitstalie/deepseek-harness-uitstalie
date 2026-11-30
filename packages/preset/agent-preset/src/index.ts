@@ -18,8 +18,10 @@ export default class AgentPreset {
     name: z.string(),
     description: z.string(),
     order: z.number(),
+    // A derived preset names its base instead of repeating the base's rows.
+    extends: z.string(),
     // Cordis owns individual plugin schemas; the registry validates entry structure.
-    plugins: z.array(z.any()).required(),
+    plugins: z.array(z.any()),
   }) as z<Config>
 
   constructor(private readonly ctx: Context, private readonly config: Config) {}

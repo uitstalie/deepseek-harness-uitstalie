@@ -724,7 +724,7 @@ describe('the shipped Web composition', () => {
           .find(row => row.id === 'preset-cordis')!.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition
         const unregister = await ctx.agentPresets.register({
           ...definition, id: 'cordis-coding-only',
-          plugins: definition.plugins.map(row => row.id === 'persona'
+          plugins: (definition.plugins ?? []).map(row => row.id === 'persona'
             ? { ...row, config: { prefix: standardPrefix!.text } }
             : row),
         })
@@ -1010,7 +1010,7 @@ describe('the standard preset documentation skill', () => {
           id: 'preset-standard-without-doc', name: '@deepseek-ai/dsh-agent-preset',
           config: {
             ...standard, id: 'standard-without-doc',
-            plugins: standard.plugins.map(row => row.id === 'skill-filesystem'
+            plugins: (standard.plugins ?? []).map(row => row.id === 'skill-filesystem'
               ? { ...row, config: { customSkillDirs: [] } }
               : row),
           },

@@ -158,7 +158,7 @@ function validatePresetPlaneSeparation(): string[] {
   const active = new Set([...rowIds(hostFile), ...overlayRows].filter(id => !disabled.has(id)))
   for (const file of overlayFiles) {
     for (const definition of presetDefinitions(loadEntries(file))) {
-      for (const id of exclusivePlaneRowIds(definition.plugins)) {
+      for (const id of exclusivePlaneRowIds(definition.plugins ?? [])) {
         if (active.has(id)) problems.push(`${file}#${definition.id}: row "${id}" is also active in the host composition; a row belongs to exactly one plane`)
       }
     }
@@ -218,7 +218,8 @@ function validateEntry(value: unknown, file: string, path: string): void {
     }
   }
   if (isAgentPresetEntry(value)) {
-    for (let index = 0; index < value.config.plugins.length; index++) validateEntry(value.config.plugins[index], file, `${path}.config.plugins[${index}]`)
+    const plugins = value.config.plugins ?? []
+    for (let index = 0; index < plugins.length; index++) validateEntry(plugins[index], file, `${path}.config.plugins[${index}]`)
   }
   if (isUnknownArray(value.insert)) {
     for (let index = 0; index < value.insert.length; index++) {

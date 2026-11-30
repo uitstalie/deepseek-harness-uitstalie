@@ -40,12 +40,15 @@ Define an Agent’s child plugins in ordinary Cordis YAML. Declare several prese
 | Field | Default | Meaning |
 |---|---|---|
 | `id` | required | Stable preset identifier |
-| `plugins` | required | Child plugin entry list |
+| `plugins` | required unless `extends` | Child plugin entry list |
+| `extends` | unset | Preset whose child plugin list this one composes unchanged |
 | `name` | unset | Display name |
 | `description` | unset | Display description |
 | `order` | unset | Roster order |
 
 The declaration row’s `id` addresses Loader edits; `config.id` is the preset identity saved by sessions. Child entry IDs may be omitted and assigned by Loader.
+
+A preset that declares `extends: <preset-id>` composes the base’s child list unchanged and declares no rows of its own; declaring both is refused. The base resolves through any number of levels when the derived preset is first read, so a base declared later in the same composition still applies. An unknown base reports `agent-preset/extends-missing`; a chain returning to a preset it already named reports `agent-preset/extends-cycle` with the chain. Row removal and per-row configuration overrides are not supported.
 
 The package also exports `@deepseek-ai/dsh-agent-preset/tool-face`, a child plugin that restricts a preset's inherited tools to one declared `allow` list. Mount it last in `plugins` and name the inherited tools to keep; tools the preset registers itself stay visible because a scope's own entries are exempt from its own restrictions. `run_code` is a registry root and is left alone.
 

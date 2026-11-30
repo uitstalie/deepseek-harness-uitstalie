@@ -1,6 +1,7 @@
 /** Declarative Agent capability sets, activation and session binding. */
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { Context, Service } from '@deepseek-ai/cordis'
+import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import z from '@deepseek-ai/schemastery'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { bindScopeParent, createScope, scopeOf, scopeParentOf, type Scope, type ScopeKey, type ScopeParentBinding } from '@deepseek-ai/dsh-scope'
@@ -42,7 +43,11 @@ interface Definition {
   ready: Promise<void>
   generation?: Generation
   /** Mount failure; unset while a tree is mounted, whose rows {@link AgentPresetRegistry.diagnostic} re-audits on read. */
-  broken?: string
+  broken: string | undefined
+  /** In-flight activation; concurrent readers share it instead of mounting again. */
+  activating: Promise<void> | undefined
+  /** Inheritance failure: a coded error a later read retries once its base appears. */
+  failure: RemoteError | undefined
 }
 interface Binding {
   parent: ScopeParentBinding
@@ -108,7 +113,14 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const context = this.ctx
     if (!definition.id.trim()) throw new Error('Preset id must not be empty')
     if (this.definitions.has(definition.id)) throw new Error(`Duplicate agent preset: ${definition.id}`)
-    const record: Definition = { config: definition, context, ready: Promise.resolve() }
+    const record: Definition = {
+      config: definition,
+      context,
+      ready: Promise.resolve(),
+      broken: undefined,
+      activating: undefined,
+      failure: undefined,
+    }
     this.definitions.set(definition.id, record)
     let disposed = false
     const unregister = async (): Promise<void> => {
@@ -121,19 +133,81 @@ export class AgentPresetRegistry extends TypertRemoteService {
         await this.collect(record.generation)
       }
     }
-    record.ready = this.activate(record)
+    // A derived preset resolves its base when it is first read: sibling preset
+    // declarations activate concurrently, so the base may not be registered yet.
+    record.ready = definition.extends === undefined ? this.activate(record) : Promise.resolve()
     await record.ready
     return unregister
+  }
+
+  /**
+   * Compose one declaration's child rows, following `extends` to the preset that
+   * declares them. The declared plugins of a derived preset are refused rather
+   * than merged: this version inherits the base unchanged.
+   * @param config - the declaration whose rows are read.
+   * @returns Its own rows, or the base's rows when it extends one.
+   * @throws RemoteError `agent-preset/extends-missing` or `agent-preset/extends-cycle`.
+   */
+  private resolvedPlugins(config: PresetDefinition): readonly EntryOptions[] {
+    const chain: string[] = [config.id]
+    let current = config
+    while (current.extends !== undefined) {
+      const base = current.extends
+      if ((current.plugins?.length ?? 0) > 0) {
+        throw new RemoteError('agent-preset/invalid', `Agent preset ${current.id} extends ${base} and also declares plugins; inheritance patches are not supported.`,
+          { agentPreset: config.id, reason: `extends ${base} together with plugins` })
+      }
+      if (chain.includes(base)) {
+        const cycle = [...chain, base]
+        throw new RemoteError('agent-preset/extends-cycle', `Agent preset inheritance cycle: ${cycle.join(' → ')}`,
+          { agentPreset: config.id, cycle })
+      }
+      const record = this.definitions.get(base)
+      if (record === undefined) {
+        throw new RemoteError('agent-preset/extends-missing', `Agent preset ${config.id} extends unknown preset ${base}.`,
+          { agentPreset: config.id, base, available: [...this.definitions.keys()] })
+      }
+      chain.push(base)
+      current = record.config
+    }
+    if (current.plugins === undefined) throw new Error('the composition must be a top-level list of plugin rows')
+    return current.plugins as readonly EntryOptions[]
+  }
+
+  /**
+   * Activate a definition once, sharing an in-flight attempt with concurrent
+   * readers. A failed inheritance attempt is retried on the next read so a base
+   * declared later in the same composition still takes effect.
+   * @param record - the definition to activate.
+   */
+  private async ensure(record: Definition): Promise<void> {
+    const inFlight = record.activating
+    if (inFlight !== undefined) {
+      await inFlight
+      return
+    }
+    const retryable = record.failure !== undefined
+    if (record.generation !== undefined || (!retryable && record.broken !== undefined)) return
+    record.broken = undefined
+    record.failure = undefined
+    const attempt = this.activate(record)
+    record.activating = attempt
+    try {
+      await attempt
+    } finally {
+      record.activating = undefined
+    }
   }
 
   private async activate(record: Definition): Promise<void> {
     const key = {}
     const scope = createScope(this.owner, key)
     try {
-      const problem = entryListProblem(record.config.plugins)
+      const plugins = this.resolvedPlugins(record.config)
+      const problem = entryListProblem(plugins)
       if (problem !== undefined) throw new Error(problem)
       const context = scope.ctx.extend({ baseUrl: record.context.baseUrl })
-      const mount = await mountPreset(context, record.config.id, record.config.plugins)
+      const mount = await mountPreset(context, record.config.id, plugins)
       const generation: Generation = { scope, key, mount, users: 0, retired: false }
       context.effect(() => {
         this.generations.set(key, generation)
@@ -141,6 +215,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       }, 'agent-preset.mount')
       record.generation = generation
     } catch (error) {
+      if (error instanceof RemoteError) record.failure = error
       record.broken = (error as Error).message
       this.owner.logger.warn(`agent preset ${record.config.id}: ${record.broken}`)
       await scope.dispose()
@@ -160,6 +235,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
    */
   private async diagnostic(record: Definition): Promise<string | undefined> {
     await record.ready
+    await this.ensure(record)
     if (record.generation === undefined) return record.broken
     const tree = record.generation.mount.tree
     let audit = await auditRows(tree)
@@ -248,7 +324,13 @@ export class AgentPresetRegistry extends TypertRemoteService {
       return Promise.reject(new RemoteError('agent-preset/not-found', `Unknown agent preset: ${agentPreset}`,
         { agentPreset, available: [...this.definitions.keys()] }))
     }
-    const { id, name, description, plugins } = record.config
+    const { id, name, description } = record.config
+    let plugins
+    try {
+      plugins = this.resolvedPlugins(record.config)
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
     // The Loader's own dialect, so `!!js` conditions read as declared rather than as expression objects.
     const content = stringifyEntryYaml(plugins, { lineWidth: -1 })
     return Promise.resolve({
@@ -266,7 +348,8 @@ export class AgentPresetRegistry extends TypertRemoteService {
       if (this.definitions.get(wanted) !== record) continue
       const generation = record.generation
       if (broken !== undefined || generation === undefined) {
-        const reason = broken as string
+        if (record.failure !== undefined) throw record.failure
+        const reason = broken ?? `Agent preset ${wanted} reported no composition`
         throw new RemoteError('agent-preset/invalid', reason, { agentPreset: wanted, reason })
       }
       generation.users++
@@ -415,11 +498,18 @@ export class AgentPresetRegistry extends TypertRemoteService {
     return Promise.all([...this.definitions.values()].map(async (record) => {
       const { id, name, description } = record.config
       const broken = await this.diagnostic(record)
-      const read = definitionComposition(record.config.plugins, () => { throw new Error('Inactive definition') })
+      const read = (() => {
+        if (record.generation !== undefined) return { rows: mountedCompositionRows(record.generation.mount.tree) }
+        try {
+          return definitionComposition(this.resolvedPlugins(record.config), () => { throw new Error('Inactive definition') })
+        } catch (error) {
+          return { broken: (error as Error).message }
+        }
+      })()
       return { id, ...(name === undefined ? {} : { name }), ...(description === undefined ? {} : { description }),
         isDefault: id === this.defaultId,
         ...(broken === undefined ? {} : { broken }),
-        rows: record.generation === undefined ? ('rows' in read ? read.rows : []) : mountedCompositionRows(record.generation.mount.tree) }
+        rows: 'rows' in read ? read.rows : [] }
     }))
   }
 }

@@ -53,7 +53,7 @@ The registry writes no declarations. The `read` Remote renders one declaration�
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-Each declaration eagerly creates a registry-owned scope and an in-memory Loader tree. Updating or removing a declaration retires its previous revision. Agents, children and temporary historical reads retain references; releasing the final reference disposes the retired tree. Plugin registrations inherit the preset scope, and the Agent scope’s parent link controls visibility. The Host continues to share the Agent loop.
+Each declaration eagerly creates a registry-owned scope and an in-memory Loader tree. A declaration that names `extends` instead composes its base's row list and mounts it on first read, because sibling preset rows activate concurrently and the base may not be declared yet; an unknown base and a cycle are reported as failures and retried on the next read. Updating or removing a declaration retires its previous revision. Agents, children and temporary historical reads retain references; releasing the final reference disposes the retired tree. Plugin registrations inherit the preset scope, and the Agent scope’s parent link controls visibility. The Host continues to share the Agent loop.
 
 A preset service provider and its consumers must share one `cordis:group` isolation realm. Entry-local isolation does not propagate through the Agent registration scope: ordinary Context lookup outside the group, including `agent.ctx`, still selects the Host realm. `agentPresets.serviceFor()` explicitly inspects the retained composition; it does not change ordinary service lookup.
 
@@ -96,6 +96,7 @@ Existing Agents retain their plugins and prompts. New Agents build their prefixe
 
 <a id="known-limitations-and-deferred-work"></a>
 
+- Inheritance composes the base's rows verbatim: row removal, appended rows, and per-row configuration overrides are not supported, and a derived declaration must not carry `plugins`. A base must be declared in the same deployment; its rows are not searched for by name elsewhere.
 - Presets are not security sandboxes: YAML and plugins can execute Host code. A user override replaces the complete child list and does not automatically merge future changes to the builtin list. Old revision implementations are not retained across process restarts.
 
 <a id="dev-note"></a>
