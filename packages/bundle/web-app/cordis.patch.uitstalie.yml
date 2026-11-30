@@ -42,3 +42,17 @@
   config:
     path: ':memory:'
     openAt: first-search
+
+# 全能档不要个性化推荐：official-plugins / personalized-pages 两个推荐技能与
+# 源码分析无关。上游 action-cards 的 `enabled` 开关在这里默认关掉（分支组合层），
+# 关掉后这两个技能既不进技能目录也不可加载；卡片框架行保持挂载，避免把上游产品包
+# 的挂载分类改红（整组卸载会让 3 个 client-ui 包在 verify-product-use 里变成
+# “无产品用法”，需要把它们声明为 optional 才能卸）。
+#
+# 整组卸载的行 id（未采用）：action-cards、client-ui-action-cards、
+# creation-recommendations、client-ui-creation-recommendations、
+# plugin-recommendations、client-ui-plugin-recommendations。
+# 回退点：删掉下面的 config 覆盖（或改 enabled: true），推荐技能恢复默认。
+- id: action-cards
+  config:
+    enabled: false
