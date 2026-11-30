@@ -54,7 +54,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`, `ctx.workflowEngine`, `ctx.systemPrompt`, `a calling Agent (exec.agent parents the script children)` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_message`, `workspace_sessions`, `workspace_tasks` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | - | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | - | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | - | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | - | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
 
@@ -3341,7 +3341,7 @@ Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uits
 
 ### `workspace_intents`
 
-Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope.
+Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope.
 
 ```json
 {
@@ -3619,9 +3619,392 @@ Create, read, confirm, and correct a workspace intent card: one record of what t
 
 Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
 
+### `workspace_intents_confirm`
+
+Confirm or reject the proposed parts of an intent card.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    },
+    "decision": {
+      "type": "string",
+      "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
+      "enum": [
+        "confirm",
+        "reject"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional note recorded with a confirmation or rejection."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_correct`
+
+Append a corrected intent card version.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    },
+    "correctionText": {
+      "type": "string",
+      "description": "The user's correcting words, verbatim, when the correction came from the user."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the correction was made; required by `correct`."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task the correction is attributed to; its task type feeds the metrics."
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type to attribute the correction to, when no task is named.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_create`
+
+Record what the user asked for as an intent card.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "rawUserText": {
+      "type": "string",
+      "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
+    },
+    "items": {
+      "type": "object",
+      "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Item text; verbatim for `user-verbatim`."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Workspace-relative document path."
+                  },
+                  "heading": {
+                    "type": "string",
+                    "description": "Heading inside that document."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why an `inference` item was inferred."
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        }
+      }
+    },
+    "sourceSessionId": {
+      "type": "string",
+      "description": "Session where the user stated the request; defaults to the calling session."
+    },
+    "sourceTurn": {
+      "type": "integer",
+      "description": "Turn where the user stated the request; defaults to the calling session's current turn."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_get`
+
+Read one intent card version.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_history`
+
+List the recorded intent card versions.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_metrics`
+
+Summarize dispatch alignment against intent cards.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
 ### `workspace_message`
 
-Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters: conclusion, evidence, next step); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.
+Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters: conclusion, evidence, next step); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.
 
 ```json
 {
@@ -3729,9 +4112,176 @@ Send a message or follow-up to one Session, retry a failed delivery, inspect one
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
 
+### `workspace_message_read`
+
+Read one message or a page of a session inbox.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_retry`
+
+Re-deliver one failed message under its original identity.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_send`
+
+Send one message to a session.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "text": {
+      "type": "string",
+      "description": "Message body for `send`; conclusion, evidence, next step, at most 600 characters."
+    },
+    "kind": {
+      "type": "string",
+      "description": "`message` (default) or `followup` for a later check on the same work.",
+      "enum": [
+        "message",
+        "followup"
+      ]
+    },
+    "priority": {
+      "type": "string",
+      "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+      "enum": [
+        "normal",
+        "urgent"
+      ]
+    },
+    "urgentReason": {
+      "type": "string",
+      "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+      "enum": [
+        "wrong-conclusion",
+        "stop-order",
+        "instruction-change"
+      ]
+    },
+    "replyTo": {
+      "type": "string",
+      "description": "Message this one answers."
+    },
+    "references": {
+      "type": "array",
+      "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactId"
+        ]
+      }
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task this message reports on or follows up."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_status`
+
+Read one message delivery status and receipts.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
 ### `workspace_sessions`
 
-List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it delivers `text` to the target Session (`sessionId` for an explicit one, otherwise the most recently updated Session) and starts a new Session only when the workspace has none; pass `new_session: true` to force a fresh Session even when one exists, when the person asked for a new or isolated conversation. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it delivers `text` to the target Session (`sessionId` for an explicit one, otherwise the most recently updated Session) and starts a new Session only when the workspace has none; pass `new_session: true` to force a fresh Session even when one exists, when the person asked for a new or isolated conversation. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -3835,9 +4385,412 @@ List the sessions of a workspace and report what each is doing, read one session
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
+### `workspace_sessions_abort`
+
+Stop the running turn of a session, then deliver text.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_append`
+
+Continue an existing session with new text.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_archive`
+
+Archive a stored session.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_compact`
+
+Compact a session history.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_delete`
+
+Delete a stored session when the host exposes deletion.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "confirm": {
+      "type": "string",
+      "description": "`delete`: required; repeat the target Session id exactly. Deletion is irreversible."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_fork`
+
+Fork a session at a recorded event sequence.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "atSeq": {
+      "type": "integer",
+      "description": "`fork`: branch from this exact event seq; defaults to the latest completed turn."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_get`
+
+Read one workspace session: status, composition, and recent progress.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_list`
+
+List the sessions of a workspace with status, activity, and recent progress.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list sessions in this status.",
+      "enum": [
+        "running",
+        "idle",
+        "blocked",
+        "done"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_list_workspaces`
+
+List the registered workspaces with id, title, role, and session count.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_prompt`
+
+Send text to an explicit session.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_run`
+
+Deliver text to a workspace session, starting one when the workspace has none.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "task": {
+      "type": "string",
+      "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+    },
+    "title": {
+      "type": "string",
+      "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "new_session": {
+      "type": "boolean",
+      "description": "`run`: true starts a new Session even when the workspace already has one. Use it when the person explicitly asks for a new or isolated conversation; omit sessionId and session with it."
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_start`
+
+Start a new session in a workspace with a first task.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "task": {
+      "type": "string",
+      "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+    },
+    "title": {
+      "type": "string",
+      "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_stop`
+
+Stop the running turn of a session without admitting new input.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` and `append` continue this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
 ### `workspace_tasks`
 
-Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task state and `receipt` appends the executor's alignment against the referenced card version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.
+Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task state and `receipt` appends the executor's alignment against the referenced card version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.
 
 ```json
 {
@@ -4093,6 +5046,395 @@ Create, read, and update dispatch tasks and their receipts. `create` needs only 
   "required": [
     "action"
   ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_create`
+
+Create a dispatch task, optionally against an active intent card.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "title": {
+      "type": "string",
+      "description": "Short task title; defaults to the goal's first line."
+    },
+    "goal": {
+      "type": "string",
+      "description": "What the task must achieve; required by `create`."
+    },
+    "acceptance": {
+      "type": "array",
+      "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "description": "Boundaries the executor must respect; optional, defaults to none.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outputForm": {
+      "type": "array",
+      "description": "Expected deliverable items the card's output form requires.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
+    },
+    "intentVersion": {
+      "type": "integer",
+      "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
+    },
+    "coverage": {
+      "type": "array",
+      "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string",
+            "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
+          },
+          "brief": {
+            "type": "string",
+            "description": "Exact text of the task-brief item that covers the point."
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "brief"
+        ]
+      }
+    },
+    "nonCoverage": {
+      "type": "array",
+      "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "reason"
+        ]
+      }
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type; optional, defaults to `other`.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Session expected to execute the task; optional on `create`."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_get`
+
+Read one dispatch task with its receipts.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_list`
+
+List the dispatch tasks of a workspace.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_receipt`
+
+Append the executor receipt that checks a task against its intent card.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "alignment": {
+      "type": "object",
+      "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
+      "additionalProperties": false,
+      "properties": {
+        "intentId": {
+          "type": "string",
+          "description": "Card the checklist checks; defaults to the task's card and must match it."
+        },
+        "intentVersion": {
+          "type": "integer",
+          "description": "Card version the checklist checks; defaults to the task's version and must match it."
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "satisfied",
+                  "not_satisfied",
+                  "out_of_scope"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "respected",
+                  "violated"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "not_matched"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_update`
+
+Move a dispatch task to another state or assignee.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    }
+  }
 }
 ```
 

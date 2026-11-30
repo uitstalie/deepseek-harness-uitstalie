@@ -17,6 +17,17 @@ import { workspaceIntentsTool } from './intents.ts'
 import { workspaceMessageTool } from './messages.ts'
 import { workspaceSessionsTool } from './sessions.ts'
 import { workspaceTasksTool } from './tasks.ts'
+import {
+  actionTools,
+  WORKSPACE_INTENTS_SPLITS,
+  WORKSPACE_MESSAGE_SPLITS,
+  WORKSPACE_SESSIONS_SPLITS,
+  WORKSPACE_TASKS_SPLITS,
+} from './split.ts'
+
+/** One-line deprecation notice prefixed to a composite alias description. */
+export const WORKSPACE_ALIAS_NOTICE =
+  'Deprecated alias: prefer the matching fine-grained `<name>_<action>` tool; this name is removed next release. '
 
 /**
  * Build the workspace toolset for one root agent.
@@ -24,12 +35,25 @@ import { workspaceTasksTool } from './tasks.ts'
  * @returns the tools, in registration order.
  */
 export function workspaceTools(ctx: Context): readonly ToolDefinition[] {
+  const sessions = workspaceSessionsTool(ctx)
+  const tasks = workspaceTasksTool(ctx)
+  const message = workspaceMessageTool(ctx)
+  const intents = workspaceIntentsTool(ctx)
+  const alias = (tool: ToolDefinition): ToolDefinition => ({
+    ...tool,
+    description: `${WORKSPACE_ALIAS_NOTICE}${tool.description}`,
+    minRole: 'subagent',
+  })
   return [
-    { ...workspaceSessionsTool(ctx), minRole: 'subagent' },
-    { ...workspaceTasksTool(ctx), minRole: 'subagent' },
-    { ...workspaceMessageTool(ctx), minRole: 'subagent' },
+    ...actionTools(sessions, WORKSPACE_SESSIONS_SPLITS),
+    ...actionTools(tasks, WORKSPACE_TASKS_SPLITS),
+    ...actionTools(message, WORKSPACE_MESSAGE_SPLITS),
+    ...actionTools(intents, WORKSPACE_INTENTS_SPLITS),
+    alias(sessions),
+    alias(tasks),
+    alias(message),
     { ...workspaceArtifactsTool(ctx), minRole: 'subagent' },
-    { ...workspaceIntentsTool(ctx), minRole: 'subagent' },
+    alias(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
   ]
 }

@@ -105,6 +105,11 @@ const EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
 ])
 
+/** Fine-grained projections of the control-plane composites; all are exempt. */
+const SPLIT_EXEMPT_PREFIXES = [
+  'workspace_sessions_', 'workspace_tasks_', 'workspace_message_', 'workspace_intents_',
+] as const
+
 /** `workspace_sessions` actions that never change checkout content. */
 const EXEMPT_SESSION_ACTIONS: ReadonlySet<string> = new Set([
   'list', 'get', 'run', 'start', 'append', 'prompt', 'stop', 'abort', 'fork', 'archive', 'compact', 'delete',
@@ -172,6 +177,7 @@ export function classifyLeaseTool(name: string, args: unknown): LeaseClass {
   }
   if (READ_TOOLS.has(name)) return 'read'
   if (EXEMPT_TOOLS.has(name)) return 'exempt'
+  if (SPLIT_EXEMPT_PREFIXES.some(prefix => name.startsWith(prefix))) return 'exempt'
   return 'write'
 }
 
@@ -185,6 +191,7 @@ export function classifyLeaseTool(name: string, args: unknown): LeaseClass {
  */
 export function hasExplicitLeaseClass(name: string): boolean {
   return ACTION_SCOPED_TOOLS.has(name) || READ_TOOLS.has(name) || EXEMPT_TOOLS.has(name)
+    || SPLIT_EXEMPT_PREFIXES.some(prefix => name.startsWith(prefix))
 }
 
 /** One durable lease record. */
@@ -1163,6 +1170,10 @@ function sleep(ms: number): Promise<void> {
  * @returns the archived Session id, or undefined for any other call.
  */
 function archivedSessionOf(exec: ToolDispatchExecution): string | undefined {
+  if (exec.name === 'workspace_sessions_archive') {
+    const sessionId = (exec.arguments as { sessionId?: unknown } | null | undefined)?.sessionId
+    return typeof sessionId === 'string' && sessionId.trim() !== '' ? sessionId.trim() : undefined
+  }
   if (exec.name !== 'workspace_sessions') return undefined
   const args = exec.arguments as { action?: unknown; sessionId?: unknown } | null | undefined
   if (args?.action !== 'archive') return undefined

@@ -40,6 +40,8 @@ kind: "package-reference"
 
 每个工具都以 `minRole: 'subagent'` 注册；调用者的工作区是默认作用域。读取对所有 agent 开放；变更在工具内部检查调用者角色。
 
+每个复合工具还为每个动作投影一个细粒度工具，名为 `<composite>_<action>`（例如 `workspace_sessions_run` 或 `workspace_tasks_receipt`）。投影固定动作、只保留该动作的参数，并声明自己的 `minRole`（读取为 `subagent`，变更为 `agent`），因此 preset 可以只放行一个动作而不必承担复合 schema。复合工具名保留一个版本作为弃用别名；两种形式调用同一实现。
+
 | 工具 | 动作 | 结果 |
 |---|---|---|
 | `workspace_sessions` | `list`、`list_workspaces`、`get`、`run`、`start`、`append`、`prompt`、`stop`、`abort`、`fork`、`archive`、`compact`、`delete` | 会话摘要：状态、当前 turn、当前活动、最新进度与任务 id；`get` 另返回近期进度、排队收件箱数量、产物数量、名册的创建者与归档者戳，以及 live 会话的 `contextUsage`——下一条请求的预计占用除以目标路由的窗口。`run` 把一段文本投给指定会话；省略 `sessionId` 时投给最近更新的那条；只有工作区里没有会话时才新开。`new_session: true` 与 `start` 强制新开会话。`stop`、`abort`、`fork`、`archive`、`compact` 控制会话；宿主没有会话删除 API 时 `delete` 直接拒绝。对占用达到 30% 上下文门的会话执行 `run`、`append`、`prompt` 或 `abort` 时，会在投递或取消之前被拒绝（`WORKSPACE_SESSION_CONTEXT_GATE`）；错误体给出可直接照抄的 `remedy` 调用，且用的就是名册里同一个 `contextUsage`。宿主测不到占用的目标照常投递，并在结果里标 `unmeasured`；`start`、`new_session: true` 的 `run`、`fork`，以及工作区里没有可继续会话的情况不受这道门约束。compact 被拒时保留引擎的 `code`：`code=summary`（工具错误码 `WORKSPACE_SESSION_COMPACT_NO_REDUCTION`，或 `compacted: false`）表示压不出更小的历史，remedy 改为用 `new_session: true` 新开会话、首条任务写交接单，而不是重试；`code=busy` 表示 turn 仍在运行或有另一个压缩持有锁 |
@@ -99,11 +101,11 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-工作区里的每个 agent 都看到这五个工具的固定 schema，以及一个名为 `workspace-directory` 的静态系统提示词段（order 700），写明已注册工作区数量，并指向 `workspace_sessions` 的 `action: 'list_workspaces'` 以取 id、标题、角色与会话数索引。该指针对每个会话相同，不含状态、任务或记忆数据，因此提示词前缀保持稳定；只有即将派发时才读取索引。结果是受限摘要：一页最多 100 条，活动与进度都是一行字符串，且不返回文件正文或对话记录。`workspace_sessions` 的 `action: 'get'` 回答“上一回合做了什么”：它从会话自己的日志返回近期进度与当前活动，因此模型查询会话存储，而不依赖 memory 通知。`workspace_message.send` 与 `workspace_artifacts.publish` 是仅有的投递路径：消息携带引用，已发布引用挂到消息或任务时不复制文件。`workspace_intents.get` 返回卡版本，并为每个条目给出稳定 point id，因此 `create` 与 `receipt` 能直接指名某个点而不用重复其文本。`proposed` 版本返回它的确认请求；在版本变 active 之前，任务无法派发。`workspace_tasks.get` 返回每条回执记录的对齐清单，因此漂移会以列表形式出现。
+工作区里的每个 agent 都看到这五个复合工具及其细粒度投影的固定 schema，以及一个名为 `workspace-directory` 的静态系统提示词段（order 700），写明已注册工作区数量，并指向 `workspace_sessions` 的 `action: 'list_workspaces'` 以取 id、标题、角色与会话数索引。该指针对每个会话相同，不含状态、任务或记忆数据，因此提示词前缀保持稳定；只有即将派发时才读取索引。结果是受限摘要：一页最多 100 条，活动与进度都是一行字符串，且不返回文件正文或对话记录。`workspace_sessions` 的 `action: 'get'` 回答“上一回合做了什么”：它从会话自己的日志返回近期进度与当前活动，因此模型查询会话存储，而不依赖 memory 通知。`workspace_message.send` 与 `workspace_artifacts.publish` 是仅有的投递路径：消息携带引用，已发布引用挂到消息或任务时不复制文件。`workspace_intents.get` 返回卡版本，并为每个条目给出稳定 point id，因此 `create` 与 `receipt` 能直接指名某个点而不用重复其文本。`proposed` 版本返回它的确认请求；在版本变 active 之前，任务无法派发。`workspace_tasks.get` 返回每条回执记录的对齐清单，因此漂移会以列表形式出现。
 
 #### Token 影响
 
-agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。五个 schema 携带 action 枚举、过滤器、卡条目、覆盖与对齐，是这项贡献中最大的固定部分。
+agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。五个复合 schema 携带 action 枚举、过滤器、卡条目、覆盖与对齐，是这项贡献中最大的固定部分。只放行投影的 preset 仅看到该动作的参数；随附的档位 preset 仍保留复合别名，因此它们的工具面在别名退役前保持不变。
 
 #### KV 缓存影响
 
