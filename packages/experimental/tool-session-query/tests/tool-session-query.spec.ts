@@ -387,6 +387,12 @@ describe('input validation and translation', () => {
     expect(errorCode(result)).toBe(code)
   })
 
+  it('rejects session_event_read when seq is missing', async () => {
+    const mounted = await mount()
+    const result = await mounted.call('session_event_read', { session_id: 'any' })
+    expect(errorCode(result)).toBe('INVALID_ARGS')
+  })
+
   it('normalizes the query and compiles inclusive session/event filters with one parent OR clause', async () => {
     const mounted = await mount()
     createSession(mounted.ctx, 'parent', '/work')
@@ -1229,6 +1235,7 @@ describe('workspace authority and lineage redaction', () => {
     const appendLegacy = mounted.caller.append.bind(mounted.caller) as unknown as (
       type: string,
       data: unknown,
+      metadata: { surfaceOp: 'append'; ignorable: true },
     ) => SessionEvent
     const secret = appendLegacy(
       'context/message',
@@ -1236,6 +1243,7 @@ describe('workspace authority and lineage redaction', () => {
         content: [{ type: 'text', text: 'same-id moved secret' }],
         source: { kind: 'test' },
       },
+      { surfaceOp: 'append', ignorable: true },
     )
     const window = await mounted.ctx.sessionQuery.readEvent({
       sessionId: mounted.caller.id,
@@ -2055,10 +2063,12 @@ describe('trace and exact read rendering', () => {
     const appendLegacy = session.append.bind(session) as unknown as (
       type: string,
       data: unknown,
+      metadata: { surfaceOp: 'append'; ignorable: true },
     ) => SessionEvent
     appendLegacy(
       'context/message',
       { content: [{ type: 'text', text: 'after semantic text' }], source: { kind: 'test' } },
+      { surfaceOp: 'append', ignorable: true },
     )
     const result = await mounted.call('session_event_read', {
       session_id: session.id,

@@ -40,6 +40,7 @@
             name: '@deepseek-ai/dsh-agent-preset/tool-face'
             config:
               allow:
+                - session_event_read
                 - glob
                 - grep
                 - read

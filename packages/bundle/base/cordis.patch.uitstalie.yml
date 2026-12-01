@@ -19,6 +19,8 @@
         routes: {}
     - id: models-dev
       name: '@deepseek-ai/dsh-models-dev'
+    - id: tool-session-query
+      name: '@deepseek-ai/dsh-tool-session-query'
 
 - id: session-query-sqlite
   config:
