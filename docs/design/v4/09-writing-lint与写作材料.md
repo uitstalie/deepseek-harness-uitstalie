@@ -57,7 +57,7 @@
 | 租约分类 | `READ_TOOLS` 已收（`4939a927e2`），只读会话可调 |
 | 工具目录 | 已收录，`ctx.tools` 来源、无第三方依赖 |
 
-默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 按该常量计可见集：四档 token 估算 reviewer 1,910 / commander 7,112 / actor 3,647 / subagent-slim 3,011；`workspace_message` 按 catalog 计 1,101 token，所以 reviewer / actor / subagent-slim 各 +2 工具，`commander` 只 +1。reviewer 超 1,000 预算 910、subagent-slim 超 3,000 预算 11，只报告不改阈值。
+默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 按该常量计可见集：四档 token 估算 reviewer 1,910 / commander 7,112 / actor 3,647 / subagent-slim 3,011。`ALWAYS_VISIBLE` 两项分开记账：`writing_lint` 按 catalog 计 157 token（通用只读检查，体量很小），`workspace_message` 计 1,101 token（回信通道，四档固定成本）；所以 reviewer / actor / subagent-slim 各 +2 工具，`commander` 只 +1。只读档按两段记账：工具面 809（4 个 allow 文件工具 528 + `writing_lint` 157 + 冷层读取 `session_event_read` 124）+ 回信通道 1,101 = 1,910，落在 2,000 预算内；subagent-slim 3,011 落在 3,100 预算内。
 
 ## 2. 参考材料
 

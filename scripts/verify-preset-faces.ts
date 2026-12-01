@@ -29,12 +29,16 @@ export const MAX_ANOMALIES = 5
  * Per-tier first-request budget in DeepSeek V4 tokens. A face above its
  * threshold prints a warning; the gate never fails for the budget, because the
  * number is an estimate from the catalog rather than a live request.
+ *
+ * The `reviewer` and `subagent-slim` budgets include the fixed
+ * `workspace_message` reply-channel cost (+1,101 tokens, 2026-12-01); every
+ * tier pays it, so it is a constant rather than catalog drift.
  */
 export const BUDGET_TOKENS: Readonly<Record<string, number>> = Object.freeze({
-  reviewer: 1_000,
+  reviewer: 2_000,
   commander: 8_000,
   actor: 4_000,
-  'subagent-slim': 3_000,
+  'subagent-slim': 3_100,
 })
 
 interface Row {
