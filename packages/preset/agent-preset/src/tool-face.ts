@@ -1,5 +1,6 @@
-/** Restrict a preset's inherited tools to one declared allow list. @module */
+/** Restrict a preset's model-visible tools to one declared allow list. @module */
 import type { Context } from '@deepseek-ai/cordis'
+import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
@@ -10,9 +11,9 @@ export const name = 'agent-preset-tool-face'
 /** The preset scope must expose the tool registry. */
 export const inject = ['tools']
 
-/** Tool-face configuration: the inherited tool names a preset keeps visible. */
+/** Tool-face configuration: the tool names a preset keeps visible. */
 export interface Config {
-  /** Inherited tool names to keep; every other visible inherited tool is denied. */
+  /** Tool names to keep; every other tool visible to the preset scope is denied. */
   allow: string[]
 }
 
@@ -34,17 +35,18 @@ export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint']
 const alwaysVisible = new Set(ALWAYS_VISIBLE)
 
 /**
- * Deny every inherited tool outside `allow` for the preset's Agent scope.
+ * Deny every tool outside `allow` for the preset's Agent scope.
  *
  * The restriction runs once when the preset mounts and again on each
- * `tools/change`, so a tool a later row registers is denied too. Tools the
- * preset itself registers stay visible: a scope's own registrations are exempt
- * from its restrictions, so a preset that offers a tool must not list it as a
- * stripped capability. `run_code` is a registry root rather than an inherited
- * tool and is left alone.
+ * `tools/change`, so a tool a later row registers is denied too. The allow
+ * list is the complete model-visible face: tools the preset's own rows
+ * register are denied as well when unlisted, because the preset's rows
+ * register on the preset scope and its Agents see them as inherited tools.
+ * `run_code` is a registry root rather than an inherited tool and is left
+ * alone.
  *
  * @param ctx - preset scope, which must be a scoped Agent-preset context.
- * @param config - inherited tool names that stay visible.
+ * @param config - tool names that stay visible.
  * @throws Error when `allow` is empty; a no-op filter is always a config bug.
  */
 export function apply(ctx: Context, config: Config): void {
@@ -53,7 +55,9 @@ export function apply(ctx: Context, config: Config): void {
   const denied = new Set<string>()
   const disposers: (() => void)[] = []
   const sync = (): void => {
-    const extra = ctx.tools.getAll()
+    // Enumerate through the preset scope: an unscoped read sees only the
+    // global layer, so the preset's own row registrations were never denied.
+    const extra = ctx.tools.getAll(scopeOf(ctx))
       .map(tool => tool.name)
       .filter(tool => tool !== RUN_CODE_NAME && !allow.has(tool) && !alwaysVisible.has(tool) && !denied.has(tool))
     if (extra.length === 0) return

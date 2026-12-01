@@ -1,7 +1,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { createScope } from '@deepseek-ai/dsh-scope'
-import type { Scope } from '@deepseek-ai/dsh-scope'
+import { bindScopeParent, createScope } from '@deepseek-ai/dsh-scope'
+import type { Scope, ScopeKey } from '@deepseek-ai/dsh-scope'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
@@ -41,9 +41,23 @@ function tool(name: string): ToolDefinition {
   }
 }
 
-/** Mint a preset-sized scope whose key stands in for an Agent. */
-async function mintScope(ctx: Context, name: string): Promise<{ scope: Scope; agent: Agent }> {
+/**
+ * Mint the preset scope: the mount key the preset's rows register on. Its
+ * Agents are child scopes below it, which is the topology `bindScopeParent`
+ * records for a mounted session.
+ */
+async function mintPresetScope(ctx: Context): Promise<{ scope: Scope; key: ScopeKey }> {
+  const key: ScopeKey = {}
+  let scope!: Scope
+  await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, key) },
+    { inject: ['tools', 'systemPrompt'] }))
+  return { scope, key }
+}
+
+/** Mint an Agent scope parented to the preset scope. */
+async function mintAgent(ctx: Context, presetKey: ScopeKey, name: string): Promise<{ scope: Scope; agent: Agent }> {
   const agent = { id: name } as Agent
+  bindScopeParent(agent, presetKey)
   let scope!: Scope
   await ctx.plugin(Object.assign((inner: Context) => { scope = createScope(inner, agent) },
     { inject: ['tools', 'systemPrompt'] }))
@@ -54,41 +68,57 @@ describe('agent-preset tool-face', () => {
   it('hides every inherited tool outside the allow list', async () => {
     const ctx = await mount()
     for (const name of ['read', 'write', 'pwsh']) ctx.tools.register(tool(name))
-    const { scope, agent } = await mintScope(ctx, 'reviewer')
-    await scope.ctx.plugin(toolFace, { allow: ['read'] })
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read'] })
     expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
   })
 
-  it('leaves the preset own registrations visible even when unlisted', async () => {
+  it('denies a preset-scope registration outside the allow list', async () => {
     const ctx = await mount()
     ctx.tools.register(tool('inherited'))
-    const { scope, agent } = await mintScope(ctx, 'reviewer')
-    await scope.ctx.plugin(toolFace, { allow: ['inherited'] })
-    scope.ctx.tools.register(tool('own'))
-    expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual(['inherited', 'own'])
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['inherited'] })
+    preset.scope.ctx.tools.register(tool('own'))
+    // The allow list is the complete face: the preset's own rows register on
+    // the preset scope, and its Agents see them as inherited tools.
+    expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['inherited'])
   })
 
   it('denies an inherited tool registered after the filter', async () => {
     const ctx = await mount()
     ctx.tools.register(tool('read'))
-    const { scope, agent } = await mintScope(ctx, 'reviewer')
-    await scope.ctx.plugin(toolFace, { allow: ['read'] })
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read'] })
     ctx.tools.register(tool('late'))
+    expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
+  })
+
+  it('denies a preset-scope tool registered after the filter', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read'] })
+    preset.scope.ctx.tools.register(tool('late-own'))
     expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
   })
 
   it('keeps the always-visible tools when the allow list omits them', async () => {
     const ctx = await mount()
     for (const name of ['read', 'write', 'writing_lint']) ctx.tools.register(tool(name))
-    const { scope, agent } = await mintScope(ctx, 'reviewer')
-    await scope.ctx.plugin(toolFace, { allow: ['read'] })
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read'] })
     expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual(['read', 'writing_lint'])
   })
 
   it('rejects an empty allow list', async () => {
     const ctx = await mount()
-    const { scope } = await mintScope(ctx, 'reviewer')
-    await expect(scope.ctx.plugin(toolFace, { allow: [] }))
+    const preset = await mintPresetScope(ctx)
+    await expect(preset.scope.ctx.plugin(toolFace, { allow: [] }))
       .rejects.toThrow('agent-preset tool-face: `allow` must name at least one tool')
   })
 })
