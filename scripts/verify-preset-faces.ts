@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import { load } from 'js-yaml'
 import { loadCordisYaml } from './cordis-yaml.ts'
 import { countTokens } from '../packages/uitstalie/token-calculator/src/tokenizer.ts'
+import { ALWAYS_VISIBLE } from '../packages/preset/agent-preset/src/tool-face.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const CATALOG = 'docs/tool-catalog.md'
@@ -162,6 +163,8 @@ export interface FaceReport {
   readonly id: string
   readonly extends: string
   readonly allow: number
+  /** Names kept visible by the always-visible rule, outside the allow list. */
+  readonly always: readonly string[]
   /** Allowed names that a deployment registers (bash/pwsh count once). */
   readonly effective: number
   readonly intersection: number
@@ -206,24 +209,27 @@ export function reconcile(
     }
     const allow = allowOf(declaration)
     const everywhere = new Set([...byPackage.values()].flat())
+    const always = ALWAYS_VISIBLE.filter(name => everywhere.has(name) && !allow.includes(name))
+    const visible = [...allow, ...always]
     const allowedByKept = new Set([...keptPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const allowedByRemoved = new Set([...removedPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const missing = allow.filter(name => !everywhere.has(name))
     const orphaned = allow.filter(name => !missing.includes(name)
       && !allowedByKept.has(name) && allowedByRemoved.has(name))
-    const platformAlternative = allow.includes('bash') && allow.includes('pwsh')
-    const tokenNames = platformAlternative ? allow.filter(name => name !== 'bash') : allow
+    const platformAlternative = visible.includes('bash') && visible.includes('pwsh')
+    const tokenNames = platformAlternative ? visible.filter(name => name !== 'bash') : visible
     const tokenGaps = tokenNames.filter(name => !tokensByName.has(name))
     const tokens = tokenNames.reduce((total, name) => total + (tokensByName.get(name) ?? 0), 0)
     reports.push({
       id: declaration.config.id,
       extends: declaration.config.extends ?? '',
       allow: allow.length,
-      effective: allow.length - (allow.includes('bash') && allow.includes('pwsh') ? 1 : 0),
+      always,
+      effective: visible.length - (platformAlternative ? 1 : 0),
       intersection: allow.length - missing.length - orphaned.length,
       missing,
       orphaned,
-      unused: [...allowedByKept].filter(name => !allow.includes(name)).length,
+      unused: [...allowedByKept].filter(name => !visible.includes(name)).length,
       platformAlternative,
       tokens,
       ...tokenGaps.length === 0 ? {} : { tokenGaps },
@@ -237,7 +243,8 @@ export function report(reports: readonly FaceReport[]): number {
   const anomalyCount = reports.reduce((total, item) => total + item.missing.length + item.orphaned.length, 0)
   for (const item of reports) {
     console.log(`preset ${item.id} (extends ${item.extends}): ${item.effective} tools`
-      + ` [allow ${item.allow}${item.platformAlternative ? ', bash/pwsh count once' : ''}]`
+      + ` [allow ${item.allow}${item.always.length > 0 ? `, +${item.always.length} always (${item.always.join(', ')})` : ''}`
+      + `${item.platformAlternative ? ', bash/pwsh count once' : ''}]`
       + ` | catalog ${item.intersection}`
       + ` | missing ${item.missing.length}${item.missing.length > 0 ? ` (${item.missing.join(', ')})` : ''}`
       + ` | removed-provider ${item.orphaned.length}${item.orphaned.length > 0 ? ` (${item.orphaned.join(', ')})` : ''}`

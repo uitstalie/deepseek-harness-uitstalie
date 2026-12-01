@@ -22,6 +22,18 @@ export const Config: z<Config> = z.object({
 })
 
 /**
+ * Tools every preset keeps visible regardless of its allow list.
+ *
+ * These are general-purpose read-only tools whose usefulness does not depend
+ * on the preset's role: a reviewer and a subagent want the same writing check
+ * as a commander. Listing them here instead of in each preset's `allow` keeps
+ * a new preset from silently losing them.
+ */
+export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint']
+
+const alwaysVisible = new Set(ALWAYS_VISIBLE)
+
+/**
  * Deny every inherited tool outside `allow` for the preset's Agent scope.
  *
  * The restriction runs once when the preset mounts and again on each
@@ -43,7 +55,7 @@ export function apply(ctx: Context, config: Config): void {
   const sync = (): void => {
     const extra = ctx.tools.getAll()
       .map(tool => tool.name)
-      .filter(tool => tool !== RUN_CODE_NAME && !allow.has(tool) && !denied.has(tool))
+      .filter(tool => tool !== RUN_CODE_NAME && !allow.has(tool) && !alwaysVisible.has(tool) && !denied.has(tool))
     if (extra.length === 0) return
     for (const tool of extra) denied.add(tool)
     disposers.push(ctx.tools.restrict({ deny: extra }))

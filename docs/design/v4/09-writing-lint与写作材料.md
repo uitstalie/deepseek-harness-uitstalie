@@ -1,6 +1,6 @@
 # 09 · `writing_lint` 与写作材料
 
-一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：只在 `cordis` 全量面可见，四个派生档的 allow 名单都没收它；租约分类已按只读处理。
+一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：所有档位默认可见（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤，2026-12-01 起），租约分类已按只读处理。
 
 ## 1. 工具现状
 
@@ -53,11 +53,11 @@
 | 面 | 现状 |
 |---|---|
 | `cordis`（全量） | 可见可调 |
-| reviewer / commander / actor / subagent-slim | allow 名单**都没有** `writing_lint`，档位内不可见 |
+| reviewer / commander / actor / subagent-slim | **默认可见**：不在各档 allow 名单里，由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免（2026-12-01），四档各 +1 工具；新增档位自动继承 |
 | 租约分类 | `READ_TOOLS` 已收（`4939a927e2`），只读会话可调 |
 | 工具目录 | 已收录，`ctx.tools` 来源、无第三方依赖 |
 
-这四项合起来是当前最值得注意的缺口：工具已经可用、只读语义也对，但没有任何派生档位把它编进面，等于只有 super 全量档能顺手用。
+默认可见的理由：通用只读检查与角色无关，reviewer 与 subagent 同样需要它；写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 已按该常量计可见集，四档 token 估算 reviewer 685 / commander 6,897 / actor 2,422 / subagent-slim 1,910，都在预算内。
 
 ## 2. 参考材料
 
@@ -147,7 +147,7 @@ assets README 记录 2026-11-30 复跑 `bash test.sh` 全绿：
 
 | 缺口 | 影响 | 建议动作 |
 |---|---|---|
-| 四个派生档 allow 未收 `writing_lint` | 除 super 全量档外，写汇报的执行档调不到 | 评估后加进 actor（汇报写作）与 commander，reviewer 视需要 |
+| ~~四个派生档 allow 未收 `writing_lint`~~ | 已解决（2026-12-01）：改为 `tool-face` 的 `ALWAYS_VISIBLE`，四档默认可见 | — |
 | 材料未随仓库分发 | `rules.yaml` 是快照，规则原文与校准证据在外部目录 | 若要长期维护，把 `规则\` 与 `MANIFEST.csv` 的摘要移进仓库 docs |
 | `factcheck.js`、布局审计未并入 | 数字回算与越界/对比度仍是人工脚本 | 明确留在工具侧，不进 `writing_lint` |
 | 规则只覆盖中文 | 英文正文只命中文本模式 | 与 `output styles` 一起定英文规则，不硬翻译词表 |

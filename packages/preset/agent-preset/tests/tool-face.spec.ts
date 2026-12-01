@@ -77,6 +77,14 @@ describe('agent-preset tool-face', () => {
     expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
   })
 
+  it('keeps the always-visible tools when the allow list omits them', async () => {
+    const ctx = await mount()
+    for (const name of ['read', 'write', 'writing_lint']) ctx.tools.register(tool(name))
+    const { scope, agent } = await mintScope(ctx, 'reviewer')
+    await scope.ctx.plugin(toolFace, { allow: ['read'] })
+    expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual(['read', 'writing_lint'])
+  })
+
   it('rejects an empty allow list', async () => {
     const ctx = await mount()
     const { scope } = await mintScope(ctx, 'reviewer')
