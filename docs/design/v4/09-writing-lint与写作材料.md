@@ -31,13 +31,13 @@
 | `spec` | 字号阶梯 h1 30 / h2 26 / h3 24 / body 20 / caption 16 / rule 10；5 阶色板 `#04212E #0A4A63 #38BDF8 #A6E3FA #EAF8FE`；文字纯黑白 |
 | `thresholds` | 表格列 ≤5、硬句长 100 字、提示句长 40 字、单句冒号 ≤1、每段抽象名词 ≤3、摘要上限 10 |
 | `scopes` / `scope_groups` | `qwen-reader` 按 `id` 切片（`sheet-qwen` → `sheet-hmm`）；`global` 查 cliche/machine/framework/transition_ban，页签内再查 jargon/spoken；md 不分作用域、全文查 |
-| `groups` | jargon 12、cliche 19（2026-11-30 补回 `我们`、`建议`）、framework 3、machine 4、spoken 16、transition_ban 4、transition_ok 5（白名单只记录不查） |
+| `groups` | jargon 12、cliche 17（2026-11-30 补回 `我们`、`建议`）、framework 3、machine 4、spoken 16、transition_ban 4、transition_ok 5（白名单只记录不查） |
 | `patterns` | 对举 4 条正则、破折号、元叙述 7 条、自我辩护尾巴 |
 | `headings` | 问句 9、口语连接词 7 |
 | `prompt_only` | 15 条脚本不查、只给写 skill 照抄的判断型规则（越界推断四条、判定与方案分离、计数单位、来源唯一等） |
 | `alignment` / `calibration` | 与旧 `static-check.js` 的对账、四条"为什么不进机检"的证据 |
 
-检查面按 assets README 记为 12 组：`word.jargon` / `word.cliche` / `word.machine` / `word.spoken` / `word.framework` / `pattern.parallel` / `pattern.dash` / `pattern.meta` / `pattern.self_defense` / `pattern.local_path` / `spec.*` / `refs.*` / `tags.balance` / `fig.caption` / `heading.*` / `sentence.colon` / `table.cols` / `sentence.length`。级别约定：内部工序词、八股词、机器信息、对举、破折号、元叙述、本地路径、规格与引用 → error；口活动补、自造框架词、自我辩护 → warn；句长 → info。
+检查面按 assets README 共 19 项（表格 19 行，`heading.*` 拆成问句与口语连接词两行）：`word.jargon` / `word.cliche` / `word.machine` / `word.spoken` / `word.framework` / `pattern.parallel` / `pattern.dash` / `pattern.meta` / `pattern.self_defense` / `pattern.local_path` / `spec.*` / `refs.*` / `tags.balance` / `fig.caption` / `heading.question` / `heading.colloquial` / `sentence.colon` / `table.cols` / `sentence.length`。级别约定：内部工序词、八股词、机器信息、对举、破折号、元叙述、本地路径、规格与引用 → error；口活动补、自造框架词、自我辩护 → warn；句长 → info。
 
 ### 1.4 已知限制
 
@@ -52,7 +52,7 @@
 
 | 面 | 现状 |
 |---|---|
-| `cordis`（全量） | 可见可调 |
+| `cordis`（全量） | 源码可见；当前安装版 v4alpha3（2026-11-30 构建）尚未含该工具，等下次打包 |
 | reviewer / commander / actor / subagent-slim | **默认可见**：不在各档 allow 名单里，由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免（2026-12-01），四档各 +1 工具；新增档位自动继承 |
 | 租约分类 | `READ_TOOLS` 已收（`4939a927e2`），只读会话可调 |
 | 工具目录 | 已收录，`ctx.tools` 来源、无第三方依赖 |
