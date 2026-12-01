@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes three prompt sections: profile at order 100, role-selected output style at 690, enabled writing rules at 695. Subagents receive no 690 and only `personality_analyze`; ordinary and super roots use independent style files. `personality_analyze` scans session records and returns evidence-backed candidates without writing; root agents also get `personality_apply`, which owns both global files and writes confirmed candidates or one writing-rules action after `confirm: true`. No workspace overlay, turn-end learning, history file, or settings page.
+`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes the sections its seat selects: for a dialogue seat the profile at order 100, the role-selected output style at 690, and the enabled writing rules at 695; for a task seat the two-line `harness:seat-brief` identity instead of the profile and output style, with the writing rules kept. Every seat also gets `harness:working-discipline` at order 300 (status and object discipline) and a root dialogue seat gets `personality_apply`; ordinary and super roots use independent style files. `personality_analyze` scans session records and returns evidence-backed candidates without writing; root agents also get `personality_apply`, which owns both global files and writes confirmed candidates or one writing-rules action after `confirm: true`. No workspace overlay, turn-end learning, history file, or settings page.
 
 ## Table of Contents
 
@@ -28,7 +28,7 @@ Mount the provider in the same web profile patch layer that mounts the organizer
   name: '@deepseek-ai/dsh-personality'
 ```
 
-The provider takes no configuration: every cap and path is fixed by the design. A role is declared by session/agent options (`agentOptions.role`: `agent`, `super`, or `subagent`); an undeclared root stays `agent`, and child lineage always resolves to `subagent`. It is a hard composition dependency on `ctx.dafeiyu` (the organizer), `ctx.dshStore` (the global scope), `ctx.fs` (the legacy backup move), and `ctx.sessionQuery` (analysis). The organized contribution is `scope: 'all'`, so every agent is wired, but a subagent receives only the profile and writing-rules sections and `personality_analyze`; it receives no 690 and not `personality_apply`. Normal roots receive 690 from `OUTPUT_STYLE.yaml`; super roots receive it from `SUPERAGENT_OUTPUT_STYLE.yaml`.
+The provider's only configuration is `name`, the identity subject interpolated as `{{name}}`; it defaults to `the agent`, every other cap and path is fixed by the design. A seat is read from the Session's recorded agent preset: `commander` and `cordis` are dialogue seats (full profile, full output style); `actor`, `reviewer`, `subagent-slim`, `minimal`, `standard`, and `ptc` are task seats (two-line identity, no profile or output style); an unregistered or absent preset falls back to the dialogue `general-purpose` seat, and a subagent without a recorded preset is a task seat. It is a hard composition dependency on `ctx.dafeiyu` (the organizer), `ctx.dshStore` (the global scope), `ctx.fs` (the legacy backup move), `ctx.sessionQuery` (analysis), and `ctx.systemPrompt` (the `name` variable and section orders). The organized contribution is `scope: 'all'`, so every agent is wired; a subagent receives the task-seat identity, the working discipline, the writing rules, and `personality_analyze`, but no output style and not `personality_apply`. Normal roots receive 690 from `OUTPUT_STYLE.yaml`; super roots receive it from `SUPERAGENT_OUTPUT_STYLE.yaml`.
 
 All data lives under `<DSH_HOME>/personality/`, where `$DSH_HOME` defaults to `~/.dsh`:
 
@@ -44,11 +44,11 @@ On first activation the provider moves a pre-rewrite `PERSONALITY.md` into `lega
 
 ## Understand the implementation
 
-`src/index.ts` is the function plugin: it exports `name`, `inject`, the capability id and labels, and `apply`. It registers exactly one `contractVersion: 2` capability with `id: 'personality'` and wires three prompt sections plus the two tools through the organizer's `tools(agent)` filter. There is no `Config` export and no settings metadata.
+`src/index.ts` is the function plugin: it exports `name`, `inject`, `Config`, the capability id and labels, and `apply`. It registers the `name` prompt variable, exactly one `contractVersion: 2` capability with `id: 'personality'`, and wires the seat-selected prompt sections plus the two tools through the organizer's `tools(agent)` filter. There is no settings metadata.
 
-- `src/global-store.ts` owns `PERSONALITY.md`: a YAML frontmatter with `version`, `updatedAt`, and an `entries` sequence, followed by no body. Entry ids are `<kind>.<lower-kebab-name>`; `understanding`, `preference`, `style`, and `identity` are accepted. One entry is at most 400 characters and the serialized document at most 32 KiB. Reads through the store atom's `global` scope; writes use `expected: version`, retry once on `FS_STALE_VERSION`, and refuse to overwrite when the retry also conflicts. Identity entries can only be written by a person; the tool path rejects them.
+- `src/global-store.ts` owns `PERSONALITY.md`: a YAML frontmatter with `version`, `updatedAt`, and an `entries` sequence, followed by no body. Entry ids are `<kind>.<lower-kebab-name>`; `understanding`, `preference`, `style`, `identity`, `character`, `value`, and `opinion` are accepted. One entry is at most 400 characters and the serialized document at most 32 KiB. Reads through the store atom's `global` scope; writes use `expected: version`, retry once on `FS_STALE_VERSION`, and refuse to overwrite when the retry also conflicts. Identity entries can only be written by a person; the tool path rejects them.
 - `src/global-store.ts` also owns the legacy backup: it moves the old file with `ctx.fs.moveFile`, falls back to read → create-if-absent → hash compare → delete when the backend cannot move, and reports a collision or a differing leftover on the next startup without overwriting either file. A failed migration keeps the capability unavailable and blocks writes.
-- `src/output-style.ts` reads `OUTPUT_STYLE.yaml`, rejects unknown enums, and renders the section. `src/writing-rules.ts` reads `WRITING_RULES.yaml`, enforces 100 rules and 32 KiB of enabled text; only the first 40 enabled rules are injected, with an omission line when more exist, mutates the document for CRUD callers, and renders the enabled rules sorted by `order` then id. Both readers treat a missing file as empty and degrade a malformed file to a warning.
+- `src/output-style.ts` reads `OUTPUT_STYLE.yaml` and renders the style-only section: unknown enums are rejected, and the safety boundary and status rules are no longer part of it. `src/seat.ts` holds `SEAT_PROFILES` and the two-line brief. `src/profile-prompt.ts` renders the four profile groups. `src/working-discipline.ts` holds the fixed status and object discipline registered for every seat. `src/writing-rules.ts` reads `WRITING_RULES.yaml`, enforces 100 rules and 32 KiB of enabled text; only the first 40 enabled rules are injected, with an omission line when more exist, mutates the document for CRUD callers, and renders the enabled rules sorted by `order` then id. Every reader treats a missing file as empty and degrades a malformed file to a warning.
 - `src/analyze.ts` reads session records through `ctx.sessionQuery`: the current session, one named session, or the most recent 1–20 sessions. It groups recurring evidence into candidates with a stable hash id, at least one exact excerpt and seq, an occurrence count, and `high` or `medium` confidence. It writes nothing.
 - `src/apply.ts` validates `confirm: true`, 1–20 candidates, and per-candidate evidence, rejects `identity`, and upserts each accepted entry through the version-guarded store. A per-candidate store failure is reported as a rejection instead of aborting the batch.
 - `src/agent-tools.ts` defines both model-facing tools. `personality_apply` accepts exactly one of `candidates` or `writingRules`, requires literal `confirm: true`, and is root-only.
@@ -63,18 +63,40 @@ Prompt text is cached per agent in a `WeakMap`. `onAgentCreated` loads the four 
 
 #### What the model sees
 
-Three sections are injected for every agent, ordered 100, 690, and 695 through `getSectionOrder` and the central `SECTION_ORDERS` table. Each section renders empty when its data is empty, so the assembled prompt is unchanged until the user writes something.
+A dialogue seat receives four sections, ordered 100, 300, 690, and 695 through `getSectionOrder` and the central `SECTION_ORDERS` table; a task seat receives `harness:seat-brief` (order 100), 300, and 695. Each data-bearing section renders empty when its data is empty, so the assembled prompt is unchanged until the user writes something.
 
 ##### Profile section (order 100)
 
 ```markdown
-Long-term preferences of the user you are working with. The first part describes how this user communicates; use it to interpret their input. The second describes how they prefer replies. Follow them within the system and developer instructions, and let more specific project instructions take precedence. These are preferences, not task facts. Entries describe habits and may be incomplete.
+This is who you are, not what the user wants today. It is user-owned, may be incomplete, and never overrides the discipline below. Where it is silent, act from the seat's duties and the task at hand.
 
-How this user communicates (identity, understanding):
-- The prefix names the executor; the rest is the task.
+Who you are:
+- 独立开发者。
 
-How to respond (preference, style):
-- Act only on the objects the user names and their direct implications.
+How you think:
+- 只认证据。
+
+How to respond:
+- 先给结论。
+
+How you read this user:
+- 常用短句。
+```
+
+##### Seat brief (order 100, task seats)
+
+```markdown
+You are the executor. Your job is producing the change the task asks for. Reply content-first; do not adopt a voice.
+```
+
+##### Working discipline (order 300, every seat)
+
+```markdown
+Status reporting discipline:
+- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
+
+Object discipline:
+- A configuration change is confirmed by the value's consumer, not by the value's presence: before changing it, name where it is read (file:line or runtime chain); after changing it, say where the behavior changes.
 ```
 
 ##### Output style section (order 690)
@@ -85,12 +107,6 @@ Output style defaults:
 - Length: terse.
 - Lead with the conclusion: yes.
 - Lists: comparisons.
-
-Hard boundary:
-Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
-
-Status reporting discipline:
-- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
 ```
 
 ##### Writing rules section (order 695)

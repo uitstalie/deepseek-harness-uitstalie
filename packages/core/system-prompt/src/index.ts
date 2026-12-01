@@ -191,7 +191,9 @@ export interface PromptAssembly extends PromptPresentation {
 const SECTION_ORDERS = {
   HARNESS_IDENTITY: -1000,
   DEPLOYMENT_PERSONA_PREFIX: 0,
+  HARD_BOUNDARY: 10,
   PERSONALITY: 100,
+  WORKING_DISCIPLINE: 300,
   PLAN_POLICY: 500,
   TEAM_POLICY: 600,
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, personality output/style prompt section orders
@@ -254,6 +256,16 @@ export const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
 
 /** Persona suffix name for deployment defaults and independent scoped section overrides. */
 export const PERSONA_SUFFIX_SECTION = 'deployment:persona-suffix'
+
+/** Section name of the harness-owned safety boundary. */
+export const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
+
+/**
+ * The safety boundary text. It is not configurable: no style, persona, seat, or
+ * deployment instruction outranks a safety, approval, sandbox, tool-permission,
+ * or workspace rule.
+ */
+export const HARD_BOUNDARY_TEXT = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/
@@ -319,7 +331,11 @@ function compareToolNames(a: ToolSchema, b: ToolSchema): number {
 
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.personaPrefix} for its contract). */
 export interface Config {
-  /** Include the fixed DeepSeek Harness identity before the deployment persona (default true). */
+  /**
+   * Include the fixed harness-owned openers before the deployment persona: the
+   * DeepSeek Harness identity and the safety boundary (default true). A
+   * deployment that supplies the complete prompt sets this false.
+   */
   includeHarnessIdentity?: boolean
   /** Include optional runtime-context snapshots in model history (default true); required context remains. */
   includeRuntimeContext?: boolean
@@ -516,12 +532,18 @@ export class SystemPrompt extends Service {
   constructor(ctx: Context, config: Config) {
     super(ctx, 'systemPrompt')
     this.toolOrder = validateToolOrder(config.toolOrder)
-    // Keep harness-owned openers independent of the selected loop plugin.
+    // Keep harness-owned openers independent of the selected loop plugin. A
+    // deployment that owns the complete prompt also omits the safety boundary.
     if (config.includeHarnessIdentity ?? true) {
       this.section({
         name: 'harness:identity',
         order: this.getSectionOrder('HARNESS_IDENTITY'),
         text: 'You are an AI agent powered by DeepSeek Harness.',
+      })
+      this.section({
+        name: HARD_BOUNDARY_SECTION,
+        order: this.getSectionOrder('HARD_BOUNDARY'),
+        text: HARD_BOUNDARY_TEXT,
       })
     }
     this.section({

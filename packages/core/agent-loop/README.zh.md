@@ -165,7 +165,7 @@ loop 在发布工厂前等待必需的注册完成。它对模型选择和 inbox
 
 #### 模型看到什么
 
-模型收到派生消息（含初始系统指令和追加段更新）及可见工具 schema。循环提供 `provider` 和 `model` 变量；working-directory 提供必需的用户上下文。请求头记录活跃工具，名称变化独立于模型能力发出 `developer/message`。请求携带 `Session.toolHistory()`，用于适配器拥有的声明。
+模型收到派生消息（含初始系统指令和追加段更新）及可见工具 schema。循环提供 `provider`、`model` 以及座位变量 `seat` 与 `seat_duties`（由会话记录的 agent preset 解析；缺失或未登记的 preset 读作 `general-purpose`）；working-directory 提供必需的用户上下文。请求头记录活跃工具，名称变化独立于模型能力发出 `developer/message`。请求携带 `Session.toolHistory()`，用于适配器拥有的声明。
 
 #### Token 影响
 
@@ -180,6 +180,7 @@ loop 在发布工厂前等待必需的注册完成。它对模型选择和 inbox
 #### 模型看到什么
 
 运行时上下文以 `<system-reminder>` 包装的 user 消息呈现。首份快照以 `The following information describes your current session:` 开头；后续快照以 `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` 开头。贡献未变化时不再注入；压缩移除保留的快照后会重新注入提醒，恢复会话后也如此。有效集合变空时，在同一包装内发送 `Current runtime context: none. Earlier runtime-context snapshots no longer apply.`，并记录空的 sections。
+
 
 #### Token 影响
 

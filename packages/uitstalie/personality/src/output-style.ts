@@ -3,8 +3,8 @@
  *
  * The file is user-owned YAML at `$DSH_HOME/personality/OUTPUT_STYLE.yaml`.
  * Reading validates the fixed enum values; a missing file uses the seed
- * defaults. Rendering keeps the design's field order and appends the fixed
- * safety boundary and status rules. It is not registered on an agent here.
+ * defaults. Rendering keeps the design's field order and the concrete style
+ * entries. It is not registered on an agent here.
  * @module @deepseek-ai/dsh-personality/output-style
  */
 
@@ -171,11 +171,12 @@ export async function readOutputStyle(
 }
 
 /**
- * Render the section text: fixed field order, concrete style entries, the hard
- * boundary, and the status constraints that configuration cannot disable.
+ * Render the section text: fixed field order and the concrete style entries
+ * that outrank the defaults. The safety boundary and the working discipline are
+ * separate sections, so style configuration cannot restate or weaken them.
  * @param config - validated configuration supplying the defaults.
  * @param options - optional concrete entries that outrank the defaults, and whether to include the dispatch-voice line.
- * @returns the complete prompt section text.
+ * @returns the style-only prompt section text.
  */
 export function renderOutputStyleSection(
   config: OutputStyleConfig,
@@ -195,19 +196,6 @@ export function renderOutputStyleSection(
     lines.push('Concrete style entries take priority over these defaults:')
     for (const entry of styleEntries) lines.push(`- ${entry.text.replaceAll(/\s+/gu, ' ').trim()}`)
   }
-  lines.push(
-    '',
-    'Hard boundary:',
-    'Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.',
-    '',
-    'Status reporting discipline:',
-    '- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".',
-    '- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.',
-    '- Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.',
-    '- Without start.stage=prompted, do not write "started/dispatched".',
-    '- Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".',
-    '- When a person\'s decision is needed, ask only one necessary question; do not package an ask_user_question whole-turn cancellation as "waiting".',
-  )
   return lines.join('\n')
 }
 

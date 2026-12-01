@@ -12,6 +12,9 @@ import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import AgentRegistry, { type Agent, type AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
 
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
+
+/** The harness-owned safety boundary registered next to the identity. */
+const BOUNDARY = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
 
@@ -545,7 +548,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     const request = adapter.requests[0]
-    expect(systemOf(request)).toBe('You are an AI agent powered by DeepSeek Harness.\n\nYou are a test agent on mock.\n\nUse the noop tool wisely.')
+    expect(systemOf(request)).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou are a test agent on mock.\n\n${BOUNDARY}\n\nUse the noop tool wisely.`)
     expect(request!.tools?.map(t => t.name)).toEqual(['noop'])
   })
 
@@ -562,7 +565,7 @@ describe('agent loop', () => {
     send(agent, 'hi')
     await waitForIdle(ctx, agent)
 
-    expect(systemOf(adapter.requests[0])).toBe('You are an AI agent powered by DeepSeek Harness.\n\nA coding agent.')
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nA coding agent.\n\n${BOUNDARY}`)
     expect((await ctx.systemPrompt.assemble({ agent, scope: agent })).variables).not.toHaveProperty('cwd')
   })
 
@@ -601,7 +604,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     expect(adapter.requests).toHaveLength(2)
-    expect(systemOf(adapter.requests[0])).toBe('You are an AI agent powered by DeepSeek Harness.\n\nIn /rescued.')
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nIn /rescued.\n\n${BOUNDARY}`)
     expect(userTexts(agent)).toEqual(['hi', 'again'])
     const turnEnds = agent.session.snapshotEvents().filter(e => e.type === 'turn/end')
     expect(turnEnds.map(e => e.type === 'turn/end' && e.data.reason.kind)).toEqual(['error', 'completed', 'completed'])
@@ -618,7 +621,7 @@ describe('agent loop', () => {
 
     expect(adapter.requests).toHaveLength(1)
     expect(adapter.requests[0]!.model).toBe('mock')
-    expect(systemOf(adapter.requests[0])).toBe('You are an AI agent powered by DeepSeek Harness.\n\nYou run on mock.')
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou run on mock.\n\n${BOUNDARY}`)
   })
 
   it('logs an empty system head without sending it when assembly has no instructions', async () => {
@@ -659,7 +662,7 @@ describe('agent loop', () => {
       send(agent, 'second')
       await secondIdle
       expect(adapter.requests).toHaveLength(2)
-      expect(adapter.requests[1]?.messages.at(-2)?.content).toEqual([{ type: 'text', text: 'You are an AI agent powered by DeepSeek Harness.' }])
+      expect(adapter.requests[1]?.messages.at(-2)?.content).toEqual([{ type: 'text', text: 'You are an AI agent powered by DeepSeek Harness.' }, { type: 'text', text: BOUNDARY }])
       expect(adapter.requests[1]?.messages.map(message => message.role)).toEqual(['user', 'assistant', 'system', 'user'])
       const replacement = agent.session.snapshotEvents().findLast(event => event.type === 'system/message')
       expect(replacement).toMatchObject({ surfaceOp: 'append' })
@@ -1977,5 +1980,34 @@ describe('agent loop', () => {
     expect(replayed.snapshotEvents().slice(0, agent.session.seq).map(e => e.type)).toEqual(
       agent.session.snapshotEvents().map(e => e.type))
     expect(replayed.snapshotEvents().at(-1)?.type).toBe('session/end-seed')
+  })
+  it('resolves the seat and its duties from the Session preset for the persona template', async () => {
+    const adapter = new MockAdapter([textResponse('ok'), textResponse('ok'), textResponse('ok'), textResponse('ok')])
+    const ctx = await harness(adapter, 'Seat {{seat}} / {{seat_duties}}.')
+    const create = async (preset: string | undefined) => (await ctx.agents.create({
+      sessionId: brandString<SessionId>(`seat-${preset ?? 'none'}`),
+      ...preset === undefined ? {} : { meta: { agentPreset: preset } },
+      agentOptions: { provider: 'mock', model: 'mock' },
+    })).agent
+
+    const commander = await create('commander')
+    send(commander, 'hi')
+    await waitForIdle(ctx, commander)
+    expect(systemOf(adapter.requests[0])).toContain('Seat commander / dispatching work, making decisions, and working with the user over a long conversation.')
+
+    const actor = await create('actor')
+    send(actor, 'hi')
+    await waitForIdle(ctx, actor)
+    expect(systemOf(adapter.requests[1])).toContain('Seat executor / producing the change the task asks for.')
+
+    const unknown = await create('allround')
+    send(unknown, 'hi')
+    await waitForIdle(ctx, unknown)
+    expect(systemOf(adapter.requests[2])).toContain('Seat general-purpose / open-ended tasks in a long conversation.')
+
+    const absent = await create(undefined)
+    send(absent, 'hi')
+    await waitForIdle(ctx, absent)
+    expect(systemOf(adapter.requests[3])).toContain('Seat general-purpose / open-ended tasks in a long conversation.')
   })
 })

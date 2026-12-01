@@ -1,13 +1,14 @@
 /**
  * personality: the global personality capability.
  *
- * The provider registers one dafeiyu capability. It exposes three stable
- * prompt sections (profile, output style, enabled writing rules) and two
- * model tools: read-only `personality_analyze` on every agent, plus root-only
- * `personality_apply`, whose `candidates` or `writingRules` path writes the
- * corresponding global file. The old workspace overlay,
- * turn-end learning, proposal queue, drift-review command, and file watcher
- * are not wired here.
+ * The provider registers one dafeiyu capability. It exposes the seat-selected
+ * prompt sections — the profile or the two-line seat identity, the working
+ * discipline, the output style for a dialogue seat, and the enabled writing
+ * rules for every seat — and two model tools: read-only `personality_analyze`
+ * on every agent, plus root-only `personality_apply`, whose `candidates` or
+ * `writingRules` path writes the corresponding global file. The old workspace
+ * overlay, turn-end learning, proposal queue, drift-review command, and file
+ * watcher are not wired here.
  *
  * The profile is user-owned data under `$DSH_HOME/personality/`. Activation
  * first moves the pre-rewrite `PERSONALITY.md` to `legacy/`, then seeds the two
@@ -20,6 +21,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import z from '@deepseek-ai/schemastery'
 import type { CapabilityContribution, CapabilityRuntime } from '@deepseek-ai/dsh-dafeiyu'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import { personalityAnalyzeTool, personalityApplyTool } from './agent-tools.ts'
@@ -45,6 +47,12 @@ import {
 } from './profile-prompt.ts'
 import { OUTPUT_STYLE_ORDER_NAME, OUTPUT_STYLE_SECTION_NAME } from './output-style.ts'
 import { WRITING_RULES_ORDER_NAME, WRITING_RULES_SECTION_NAME } from './writing-rules.ts'
+import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT, seatProfileFor } from './seat.ts'
+import {
+  WORKING_DISCIPLINE_ORDER_NAME,
+  WORKING_DISCIPLINE_SECTION_NAME,
+  WORKING_DISCIPLINE_TEXT,
+} from './working-discipline.ts'
 
 /** Plugin name registered with Cordis. */
 export const name = 'personality'
@@ -64,6 +72,20 @@ export const PERSONALITY_CAPABILITY_LABEL = 'Personality'
 /** One-sentence capability-list description. */
 export const PERSONALITY_CAPABILITY_DESCRIPTION = 'User-owned profile, output style, and writing rules with explicit analysis and confirmed apply'
 
+/** Name used in the identity templates when the configuration names none. */
+export const DEFAULT_AGENT_NAME = 'the agent'
+
+/** Plugin config: the name the identity templates interpolate. */
+export interface Config {
+  /** Identity subject interpolated as `{{name}}`; defaults to {@link DEFAULT_AGENT_NAME}. */
+  name?: string
+}
+
+/** Runtime schema for the personality row. */
+export const Config: z<Config> = z.object({
+  name: z.string().default(DEFAULT_AGENT_NAME),
+})
+
 /** One cached rendering of the three prompt sections for one agent. */
 interface PromptBundle {
   /** Section 100 text. */
@@ -74,8 +96,18 @@ interface PromptBundle {
   readonly writingRules: string
 }
 
-/** Register the global personality capability. */
-export function apply(ctx: Context): void {
+/**
+ * Register the global personality capability and the identity-name variable.
+ *
+ * The variable is the only configuration the capability contributes to the
+ * prompt: it resolves `{{name}}` in the deployment persona templates.
+ * @param ctx - plugin context carrying the prompt registry.
+ * @param config - optional identity name; an absent key renders the default name.
+ */
+export function apply(ctx: Context, config: Config = {}): void {
+  ctx.systemPrompt.variable('name', () => config.name === undefined || config.name.trim().length === 0
+    ? DEFAULT_AGENT_NAME
+    : config.name.trim())
   const registration = ctx.dafeiyu.register({
     id: PERSONALITY_CAPABILITY_ID,
     contractVersion: PERSONALITY_CONTRACT_VERSION,
@@ -128,7 +160,19 @@ async function createContribution(
   }
 }
 
-/** Build the three prompt sections with the agent cache and the activation fallback. */
+/**
+ * Build the seat-selected prompt sections with the agent cache and the
+ * activation fallback.
+ *
+ * A dialogue seat renders the full profile and the output style; a task seat
+ * renders the two-line identity instead and no output style. The working
+ * discipline and the writing rules render for every seat.
+ * @param ctx - context supplying the central section orders.
+ * @param agent - agent whose Session preset selects the seat.
+ * @param promptTexts - per-agent rendered file bundle.
+ * @param fallback - bundle used until that agent's files are read.
+ * @returns the sections to register on the agent.
+ */
 function sectionsFor(
   ctx: Context,
   agent: Agent,
@@ -136,24 +180,43 @@ function sectionsFor(
   fallback: PromptBundle,
 ): readonly PromptSection[] {
   const bundle = (): PromptBundle => promptTexts.get(agent) ?? fallback
-  const role = (agent.role ?? 'agent')
-  return [
-    {
+  // A child without a recorded preset is still a task seat: the role names the
+  // narrow face even when no preset header has been written yet.
+  const profile = seatProfileFor(agent.session.header.agentPreset
+    ?? ((agent.role ?? 'agent') === 'subagent' ? 'subagent-slim' : undefined))
+  const sections: PromptSection[] = []
+  if (profile.persona === 'full') {
+    sections.push({
       name: PROFILE_SECTION_NAME,
       order: ctx.systemPrompt.getSectionOrder(PROFILE_ORDER_NAME),
       text: () => bundle().profile,
-    },
-    ...role === 'subagent' ? [] : [{
+    })
+  }
+  if (profile.persona === 'brief') {
+    sections.push({
+      name: SEAT_BRIEF_SECTION_NAME,
+      order: ctx.systemPrompt.getSectionOrder(PROFILE_ORDER_NAME),
+      text: SEAT_BRIEF_TEXT,
+    })
+  }
+  sections.push({
+    name: WORKING_DISCIPLINE_SECTION_NAME,
+    order: ctx.systemPrompt.getSectionOrder(WORKING_DISCIPLINE_ORDER_NAME),
+    text: WORKING_DISCIPLINE_TEXT,
+  })
+  if (profile.style === 'full') {
+    sections.push({
       name: OUTPUT_STYLE_SECTION_NAME,
       order: ctx.systemPrompt.getSectionOrder(OUTPUT_STYLE_ORDER_NAME),
       text: () => bundle().outputStyle,
-    }],
-    {
-      name: WRITING_RULES_SECTION_NAME,
-      order: ctx.systemPrompt.getSectionOrder(WRITING_RULES_ORDER_NAME),
-      text: () => bundle().writingRules,
-    },
-  ]
+    })
+  }
+  sections.push({
+    name: WRITING_RULES_SECTION_NAME,
+    order: ctx.systemPrompt.getSectionOrder(WRITING_RULES_ORDER_NAME),
+    text: () => bundle().writingRules,
+  })
+  return sections
 }
 
 /** Read all three files into section text, degrading each independently. */

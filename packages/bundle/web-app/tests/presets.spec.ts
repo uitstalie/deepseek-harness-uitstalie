@@ -122,9 +122,9 @@ describe('reviewer agent preset', () => {
     for (const kept of ['tool-fs', 'tool-fs-search', 'compaction']) expect(removed).not.toContain(kept)
   })
 
-  it('pins exactly the four read-only tools in one added tool-face row', () => {
-    expect(preset.config.add).toHaveLength(1)
-    expect([...allow].sort()).toEqual(['glob', 'grep', 'read', 'read_image'])
+  it('pins the five read-only tools in the added tool-face row', () => {
+    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
+    expect([...allow].sort()).toEqual(['glob', 'grep', 'read', 'read_image', 'session_event_read'])
   })
 
   it('does not allow writes, execution, dispatch, messaging, or delivery', () => {
@@ -150,7 +150,7 @@ describe('commander agent preset', () => {
 
   it('removes the execution, skill, planning, web, and governance rows', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'persona', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
+      'command-goal', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
       'tool-cordis', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
       'tool-schedule', 'tool-skill', 'tool-web',
     ])
@@ -160,12 +160,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the sixteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the seventeen dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
-      'send_message', 'subagent', 'subagent_fork', 'todo_write', 'workspace_message', 'workspace_sessions',
-      'workspace_tasks', 'write',
+      'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write', 'workspace_message',
+      'workspace_sessions', 'workspace_tasks', 'write',
     ])
   })
 
@@ -207,11 +207,11 @@ describe('actor agent preset', () => {
     }
   })
 
-  it('pins the fifteen tool names of the execution face, with both shells allowed', () => {
-    expect(preset.config.add).toHaveLength(1)
+  it('pins the sixteen tool names of the execution face, with both shells allowed', () => {
+    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_kill', 'job_list', 'job_output', 'present', 'pwsh', 'read',
-      'read_image', 'skill', 'todo_write', 'web_fetch', 'web_search', 'write',
+      'read_image', 'session_event_read', 'skill', 'todo_write', 'web_fetch', 'web_search', 'write',
     ])
     // A deployment registers one platform shell; both names stay allowed so the
     // same preset runs on Windows and POSIX.
@@ -257,7 +257,7 @@ describe('subagent-slim agent preset', () => {
   })
 
   it('pins the eleven tool names of the spawned-worker face, ten on a platform', () => {
-    expect(preset.config.add).toHaveLength(1)
+    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_list', 'job_output', 'pwsh', 'read', 'skill', 'todo_write', 'write',
     ])

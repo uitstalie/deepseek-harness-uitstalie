@@ -116,6 +116,21 @@ const CANDIDATE_RULES: readonly CandidateRule[] = [
     name: 'durable-preference',
     pattern: /^(?:以后|下次|from now on\b|going forward\b)/iu,
   },
+  {
+    kind: 'character',
+    name: 'stated-character',
+    pattern: /^(?:我这个人|我的性格|我天生|我向来|i am the kind of|my character\b|i tend to)/iu,
+  },
+  {
+    kind: 'value',
+    name: 'stated-value',
+    pattern: /^(?:我在意|我重视|我看重|我的底线|我的原则|i value\b|i care about\b|what matters to me)/iu,
+  },
+  {
+    kind: 'opinion',
+    name: 'stated-opinion',
+    pattern: /^(?:我认为|我觉得|我的看法|我倾向于|i believe\b|i think\b|in my view\b)/iu,
+  },
 ]
 
 /** Candidate cap default. */
@@ -188,7 +203,7 @@ export function renderAnalyzeResult(result: AnalyzeResult): string {
 
 /** Validate and expand the kind filter. */
 function normalizeKinds(kinds: readonly PersonalityEntryKind[] | undefined): ReadonlySet<Exclude<PersonalityEntryKind, 'identity'>> {
-  const selected = kinds ?? ['understanding', 'preference', 'style']
+  const selected = kinds ?? ['understanding', 'preference', 'style', 'character', 'value', 'opinion']
   if (selected.includes('identity')) throw new AnalyzeError('identity is manual-only and cannot be analyzed as a candidate kind')
   return new Set(selected.filter((kind): kind is Exclude<PersonalityEntryKind, 'identity'> => kind !== 'identity'))
 }

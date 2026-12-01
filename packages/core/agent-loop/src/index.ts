@@ -27,6 +27,7 @@ import { errorChain, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import { interruptedTurnClosers, SessionLogOffset, SessionPreparation } from '@deepseek-ai/dsh-session'
 import type { Session, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
+import type { AssembleContext } from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
@@ -43,6 +44,42 @@ const INACTIVE_STATES: ReadonlySet<FiberState> = new Set([
   FiberState.DISPOSED,
   FiberState.FAILED,
 ])
+
+/** Model-facing seat name and duty phrase for one agent preset. */
+interface SeatIdentity {
+  /** Seat name interpolated as `{{seat}}`. */
+  readonly seat: string
+  /** Duty phrase interpolated as `{{seat_duties}}`. */
+  readonly duties: string
+}
+
+/** Seat identities by agent-preset id; an unregistered or absent preset uses the default. */
+export const SEAT_IDENTITIES: Readonly<Record<string, SeatIdentity>> = Object.freeze({
+  commander: { seat: 'commander', duties: 'dispatching work, making decisions, and working with the user over a long conversation' },
+  cordis: { seat: 'general-purpose', duties: 'open-ended tasks in a long conversation' },
+  actor: { seat: 'executor', duties: 'producing the change the task asks for' },
+  reviewer: { seat: 'reviewer', duties: 'reviewing work read-only, with neutral wording' },
+  'subagent-slim': { seat: 'subagent', duties: 'one narrow task under a tight token budget' },
+  minimal: { seat: 'minimal', duties: 'a small scripted task' },
+  standard: { seat: 'standard', duties: 'one task with the standard tool set' },
+  ptc: { seat: 'ptc', duties: 'one task through the programmatic tool interface' },
+})
+
+/** Seat identity used when the Session names no registered preset. */
+export const DEFAULT_SEAT_IDENTITY: SeatIdentity = Object.freeze({
+  seat: 'general-purpose',
+  duties: 'open-ended tasks in a long conversation',
+})
+
+/**
+ * Resolve one assembly's seat identity from the Session's agent preset.
+ * @param context - assembly context; diagnostics without a session use the default seat.
+ * @returns the registered identity, or the default for an absent or unregistered preset.
+ */
+export function seatIdentityOf(context: AssembleContext): SeatIdentity {
+  const presetId = context.session?.header.agentPreset ?? context.agent?.session.header.agentPreset
+  return (presetId === undefined ? undefined : SEAT_IDENTITIES[presetId]) ?? DEFAULT_SEAT_IDENTITY
+}
 
 /** Re-throw one collected failure as itself, or several as one `AggregateError`. */
 function throwCollectedFailures(failures: readonly unknown[], message: string): void {
@@ -335,6 +372,8 @@ export class AgentLoop extends Service implements AgentFactory {
     ctx.effect(() => ctx.agents.setFactory(this), 'agentLoop.setFactory()')
     ctx.systemPrompt.variable('provider', context => context.modelSelection?.provider ?? context.agent?.options.provider)
     ctx.systemPrompt.variable('model', context => context.modelSelection?.model ?? context.agent?.options.model)
+    ctx.systemPrompt.variable('seat', context => seatIdentityOf(context).seat)
+    ctx.systemPrompt.variable('seat_duties', context => seatIdentityOf(context).duties)
 
     for (const { id, sessionId, cwd, resumeSessionId, ...options } of this.config.agents) {
       const meta = cwd === undefined ? {} : { cwd }

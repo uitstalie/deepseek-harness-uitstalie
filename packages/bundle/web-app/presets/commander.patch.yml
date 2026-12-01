@@ -18,7 +18,6 @@
         order: 6
         extends: cordis
         remove:
-          - persona
           - time-context
           - tool-bash
           - tool-pwsh

@@ -165,7 +165,7 @@ The package-level contract is enough for most consumers; read these when you nee
 
 #### What the model sees
 
-The model receives derived messages, including initial system instructions and additive section updates, plus visible tool schemas. The loop supplies `provider` and `model` variables; working-directory contributes required user context. Request headers record active tools, and name changes emit a `developer/message` independently of model capability. Requests carry `Session.toolHistory()` for adapter-owned declarations.
+The model receives derived messages, including initial system instructions and additive section updates, plus visible tool schemas. The loop supplies `provider`, `model`, and the seat variables `seat` and `seat_duties` (resolved from the Session's recorded agent preset; an absent or unregistered preset reads as `general-purpose`); working-directory contributes required user context. Request headers record active tools, and name changes emit a `developer/message` independently of model capability. Requests carry `Session.toolHistory()` for adapter-owned declarations.
 
 #### Token effect
 
@@ -180,6 +180,7 @@ Changed sections append without rewriting earlier messages. Compaction replaces 
 #### What the model sees
 
 Runtime context is a `<system-reminder>` user message. Its first snapshot starts with `The following information describes your current session:`; later snapshots start with `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` Unchanged contributions emit nothing; compaction removing the retained snapshot causes a new reminder, including after resume. An empty active set emits `Current runtime context: none. Earlier runtime-context snapshots no longer apply.` inside the same wrapper and records empty sections.
+
 
 #### Token effect
 

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
 import { DEFAULT_OUTPUT_STYLE, DEFAULT_OUTPUT_STYLE_TEXT } from '../src/defaults.ts'
 import {
@@ -71,7 +72,7 @@ test('reads the seed defaults when absent and the file when present', async () =
   expect(read.version).toBeDefined()
 })
 
-test('renders the section in fixed field order with the hard boundary', () => {
+test('renders the section in fixed field order with the concrete entries', () => {
   const text = renderOutputStyleSection({
     version: 1,
     tone: 'warm',
@@ -90,10 +91,8 @@ test('renders the section in fixed field order with the hard boundary', () => {
   expect(text).not.toContain('- Dispatch voice:')
   expect(text).toContain('Concrete style entries take priority over these defaults:')
   expect(text).toContain('- Use one paragraph.')
-  expect(text).toContain('Hard boundary:')
-  expect(text).toContain('Output style never overrides safety, approval, sandbox, tool permission, or workspace rules.')
-  expect(text).toContain('Status reporting discipline:')
-  expect(text).toContain('report delivery unconfirmed')
+  expect(text).not.toContain('Hard boundary:')
+  expect(text).not.toContain('Status reporting discipline:')
 })
 
 test('omits the non-dispatch qualifier for the super agent and handles no style entries', () => {
@@ -105,9 +104,12 @@ test('omits the non-dispatch qualifier for the super agent and handles no style 
 
 test('pins the central section-order names and values', async () => {
   const prompt = new Context()
+  await prompt.plugin(SessionProjectionRegistry)
   await prompt.plugin(SystemPrompt, {})
   try {
     expect(prompt.systemPrompt.getSectionOrder('PERSONALITY')).toBe(100)
+    expect(prompt.systemPrompt.getSectionOrder('HARD_BOUNDARY')).toBe(10)
+    expect(prompt.systemPrompt.getSectionOrder('WORKING_DISCIPLINE')).toBe(300)
     expect(prompt.systemPrompt.getSectionOrder(OUTPUT_STYLE_ORDER_NAME)).toBe(690)
     expect(prompt.systemPrompt.getSectionOrder('PERSONALITY_WRITING_RULES')).toBe(695)
     expect(OUTPUT_STYLE_SECTION_NAME).toBe('personality:output-style')

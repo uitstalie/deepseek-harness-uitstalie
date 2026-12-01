@@ -31,6 +31,7 @@ import {
 } from '../src/global-store.ts'
 import type { PersonalityEntry } from '../src/global-store.ts'
 import { renderPersonalitySection, PROFILE_SECTION_NAME } from '../src/profile-prompt.ts'
+import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT } from '../src/seat.ts'
 import { outputStylePath, renderOutputStyle } from '../src/output-style.ts'
 import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
 import { applyPersonalityCandidates } from '../src/apply.ts'
@@ -164,7 +165,7 @@ function appendUser(agent: Agent, text: string, turn = 1): void {
   }), { surfaceOp: 'append' })
 }
 
-test('registers the all-agent analyze tool, the merged root apply tool, and three prompt sections', async () => {
+test('registers the all-agent analyze tool, the merged root apply tool, and the seat prompt sections', async () => {
   const entries = [entry('style', 'language', '用中文回答；代码保持英文原文。')]
   await seedGlobal(entries)
   const mounted = await mount()
@@ -191,11 +192,12 @@ test('registers the all-agent analyze tool, the merged root apply tool, and thre
       writingRules?: { properties?: { action?: { enum?: readonly string[] } } }
     }
   } | undefined)?.properties
-  expect(applyProperties?.candidates?.items?.properties?.kind?.enum).toEqual(['understanding', 'preference', 'style'])
+  expect(applyProperties?.candidates?.items?.properties?.kind?.enum)
+    .toEqual(['understanding', 'preference', 'style', 'character', 'value', 'opinion'])
   expect(applyProperties?.writingRules?.properties?.action?.enum)
     .toEqual(['list', 'add', 'update', 'remove', 'enable', 'disable', 'preview'])
   const names = (await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))).sections.map(section => section.name)
-  expect(names).toEqual(expect.arrayContaining(['personality', 'personality:output-style', 'personality:writing-rules']))
+  expect(names).toEqual(expect.arrayContaining(['personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
 })
 
 test('an empty profile contributes an empty profile section', async () => {
@@ -237,7 +239,7 @@ test('keeps the capability when seeding the configuration files fails', async ()
   await expect(stat(join(project, 'home', 'personality', 'OUTPUT_STYLE.yaml'))).rejects.toThrow()
 })
 
-test('child agents inherit analyze and the profile section but not apply', async () => {
+test('child agents get the task-seat identity and analyze, but not apply or output style', async () => {
   const entries = [entry('identity', 'role', '独立开发者。')]
   await seedGlobal(entries)
   const mounted = await mount()
@@ -248,9 +250,11 @@ test('child agents inherit analyze and the profile section but not apply', async
   })
   await until(() => mounted.ctx.tools.get('personality_analyze', child.agent) !== undefined)
 
-  expect(await promptText(mounted.ctx, child.agent)).toBe(renderPersonalitySection(entries))
+  expect(await sectionText(mounted.ctx, child.agent, SEAT_BRIEF_SECTION_NAME)).toBe(SEAT_BRIEF_TEXT)
+  expect(await sectionText(mounted.ctx, child.agent, 'personality')).toBeUndefined()
   expect(await sectionText(mounted.ctx, child.agent, 'personality:output-style')).toBeUndefined()
-  expect(mounted.ctx.tools.get('personality_apply', child.agent)).toBeUndefined()
+  expect(await sectionText(mounted.ctx, child.agent, 'personality:writing-rules')).toBeDefined()
+  expect(mounted.ctx.tools.schemas(child.agent).map(schema => schema.name)).not.toContain('personality_apply')
   expect(mounted.ctx.tools.get('write_like_human', child.agent)).toBeUndefined()
   const apply = mounted.ctx.tools.get('personality_apply', root)
   await expect(apply?.execute({ candidates: [], confirm: true }, { agent: child.agent, signal } as never))
@@ -258,6 +262,38 @@ test('child agents inherit analyze and the profile section but not apply', async
   await expect(apply?.execute({ writingRules: { action: 'list' }, confirm: true }, { agent: child.agent, signal } as never))
     .rejects.toThrow(/unavailable to subagents/u)
   await child.dispose()
+})
+
+test('the recorded preset selects the seat sections', async () => {
+  const entries = [entry('style', 'language', '用中文回答。')]
+  await seedGlobal(entries)
+  const mounted = await mount()
+  const actorHandle = await mounted.ctx.agents.create({
+    sessionId: SessionId('personality-actor'),
+    meta: { agentPreset: 'actor', cwd: project },
+  })
+  const commanderHandle = await mounted.ctx.agents.create({
+    sessionId: SessionId('personality-commander'),
+    meta: { agentPreset: 'commander', cwd: project },
+  })
+  const actor = actorHandle.agent
+  const commander = commanderHandle.agent
+  for (const agent of [actor, commander]) {
+    await until(() => mounted.ctx.tools.get('personality_analyze', agent) !== undefined)
+  }
+  await settle()
+
+  expect(await sectionText(mounted.ctx, actor, SEAT_BRIEF_SECTION_NAME)).toBe(SEAT_BRIEF_TEXT)
+  expect(await sectionText(mounted.ctx, actor, 'personality')).toBeUndefined()
+  expect(await sectionText(mounted.ctx, actor, 'personality:output-style')).toBeUndefined()
+  expect(await sectionText(mounted.ctx, actor, 'personality:writing-rules')).toBeDefined()
+
+  expect(await sectionText(mounted.ctx, commander, 'personality')).toBe(renderPersonalitySection(entries))
+  expect(await sectionText(mounted.ctx, commander, 'personality:output-style')).toBeDefined()
+  expect(await sectionText(mounted.ctx, commander, SEAT_BRIEF_SECTION_NAME)).toBeUndefined()
+  expect(await sectionText(mounted.ctx, commander, 'harness:working-discipline')).toContain('Object discipline:')
+  await actorHandle.dispose()
+  await commanderHandle.dispose()
 })
 
 test('role selects an independent output-style slot for ordinary and super roots', async () => {
@@ -470,7 +506,7 @@ test('personality_analyze rejects identity as a candidate kind', async () => {
   const kinds = (analyze?.parameters as {
     properties?: { kinds?: { items?: { enum?: readonly string[] } } }
   } | undefined)?.properties?.kinds?.items?.enum
-  expect(kinds).toEqual(['understanding', 'preference', 'style'])
+  expect(kinds).toEqual(['understanding', 'preference', 'style', 'character', 'value', 'opinion'])
   await expect(analyzePersonality(
     mounted.ctx,
     root.session,

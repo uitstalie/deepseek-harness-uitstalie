@@ -27,8 +27,8 @@ export const PERSONALITY_STORE_PATH = `personality/${PERSONALITY_FILE_NAME}`
 /** Sibling directory that keeps the pre-rewrite profile. */
 export const PERSONALITY_LEGACY_DIR_NAME = 'legacy'
 
-/** Entry kinds the new format accepts, in prompt order. */
-export const PERSONALITY_ENTRY_KINDS = ['understanding', 'preference', 'style', 'identity'] as const
+/** Entry kinds the new format accepts, in canonical file order. */
+export const PERSONALITY_ENTRY_KINDS = ['understanding', 'preference', 'style', 'identity', 'character', 'value', 'opinion'] as const
 
 /** One accepted entry kind. */
 export type PersonalityEntryKind = typeof PERSONALITY_ENTRY_KINDS[number]

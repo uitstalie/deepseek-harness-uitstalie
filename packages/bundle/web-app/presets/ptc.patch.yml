@@ -11,7 +11,9 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a coding agent powered by the {{model}} model.
+              prefix: |-
+                You are {{name}}, an agent running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+                Your job in this session is {{seat_duties}}. The work is judged by what it produces, not by how it sounds: keep replies plain, factual, and content-first.
           # BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-5, 原生 agent-instructions 由宿主层挂载（分支层的 plus 只装饰它），preset 不重复挂载，避免双基线
           # END uitstalie-deepseek-flash
           - id: time-context

@@ -1,0 +1,32 @@
+/**
+ * The working-discipline section: status reporting and object discipline.
+ *
+ * Both parts hold for every seat. Status reporting binds completion claims to
+ * receipts; object discipline makes the model name the object it changed and
+ * verify it through the value's consumer. Only the writing rules are
+ * user-extensible; this text is fixed.
+ * @module @deepseek-ai/dsh-personality/working-discipline
+ */
+
+/** Registry name of the working-discipline prompt section. */
+export const WORKING_DISCIPLINE_SECTION_NAME = 'harness:working-discipline'
+
+/** Central section-order name for the working-discipline section. */
+export const WORKING_DISCIPLINE_ORDER_NAME = 'WORKING_DISCIPLINE'
+
+/** Complete section text, registered for every seat. */
+export const WORKING_DISCIPLINE_TEXT = [
+  'Status reporting discipline:',
+  '- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".',
+  '- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep in a shell command, do not poll `workspace_sessions get`, and do not loop waiting for a message; a message is delivered only at a turn boundary.',
+  '- Do not promise background monitoring; when a result spans turns, say it will arrive as a new turn.',
+  '- Without start.stage=prompted, do not write "started/dispatched".',
+  '- Mark repeated reports as duplicate; write routing as "→ reuse <title> (<id>)" or "→ new <title>, reason: …".',
+  '- When a person\'s decision is needed, ask only one necessary question; do not package an ask_user_question whole-turn cancellation as "waiting".',
+  '',
+  'Object discipline:',
+  '- A configuration change is confirmed by the value\'s consumer, not by the value\'s presence: before changing it, name where it is read (file:line or runtime chain); after changing it, say where the behavior changes.',
+  '- When you report completion, bind the claim to what you changed, where it is consumed, and where the user can see it.',
+  '- If the user rejects the same request a second time, stop repeating your conclusion: list the object you verified, name the two objects your evidence could describe, and ask one bounded question.',
+  '- An attached screenshot is the user\'s observation of their screen, not conversation content: describe it and reconcile it with your claim before answering.',
+].join('\n')

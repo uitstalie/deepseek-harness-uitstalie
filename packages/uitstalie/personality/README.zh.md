@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件——`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`——并贡献三个提示词段：order 100 的档案、690 的按角色选择输出风格、695 的已启用写作规则。subagent 不收到 690，只有 `personality_analyze`；普通 root 与 super root 使用独立的风格文件。`personality_analyze` 扫描会话记录，返回带证据的候选且不写文件；root agent 还会拿到 `personality_apply`，它拥有两个全局文件，只在 `confirm: true` 后写入已确认的候选或一条写作规则操作。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件——`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`——并按座位（seat）决定贡献哪些提示词段：对话座位收到 order 100 的档案、690 的按角色选择输出风格、695 的已启用写作规则；任务座位收到两行的 `harness:seat-brief` 身份，取代档案与输出风格，写作规则保留。所有座位都收到 order 300 的 `harness:working-discipline`（状态纪律与对象纪律）；root 对话座位还拿到 `personality_apply`；普通 root 与 super root 使用独立的风格文件。`personality_analyze` 扫描会话记录，返回带证据的候选且不写文件；root agent 还会拿到 `personality_apply`，它拥有两个全局文件，只在 `confirm: true` 后写入已确认的候选或一条写作规则操作。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
 
 ## 目录
 
@@ -30,7 +30,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者不接受配置：所有上限与路径都由设计固定。角色由 session/agent options（`agentOptions.role`：`agent`、`super`、`subagent`）声明；未声明的 root 保持 `agent`，child lineage 始终解析为 `subagent`。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）与 `ctx.sessionQuery`（分析）。组织后的贡献是 `scope: 'all'`，但 subagent 只得到 profile/writing-rules 段和 `personality_analyze`；它不收到 690，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
+提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `the agent`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander` 与 `cordis` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
@@ -48,11 +48,11 @@ kind: "package-reference"
 
 ## 理解实现
 
-`src/index.ts` 是函数插件：导出 `name`、`inject`、能力 id 与标签，以及 `apply`。它只注册一个 `contractVersion: 2`、`id: 'personality'` 的能力，并通过组织者的 `tools(agent)` 过滤接线三个提示词段和两个工具。没有 `Config` 导出，也没有设置元数据。
+`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config`、能力 id 与标签，以及 `apply`。它注册 `name` 提示词变量与唯一一个 `contractVersion: 2`、`id: 'personality'` 的能力，并通过组织者的 `tools(agent)` 过滤接线按座位选择的提示词段和两个工具。没有设置元数据。
 
-- `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
+- `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。
-- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，拒绝未知枚举并渲染该段。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
+- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，拒绝未知枚举并只渲染风格段（安全边界与状态纪律已独立成段）。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态纪律与对象纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
 - `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
 - `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
@@ -69,18 +69,40 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-每个 agent 都会收到三个段，order 为 100、690、695，通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
+对话座位收到四个段，order 为 100、300、690、695；任务座位收到 `harness:seat-brief`（order 100）、300、695，都通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
 
 ##### 档案段（order 100）
 
 ```markdown
-Long-term preferences of the user you are working with. The first part describes how this user communicates; use it to interpret their input. The second describes how they prefer replies. Follow them within the system and developer instructions, and let more specific project instructions take precedence. These are preferences, not task facts. Entries describe habits and may be incomplete.
+This is who you are, not what the user wants today. It is user-owned, may be incomplete, and never overrides the discipline below. Where it is silent, act from the seat's duties and the task at hand.
 
-How this user communicates (identity, understanding):
-- The prefix names the executor; the rest is the task.
+Who you are:
+- 独立开发者。
 
-How to respond (preference, style):
-- Act only on the objects the user names and their direct implications.
+How you think:
+- 只认证据。
+
+How you respond:
+- 先给结论。
+
+How you read this user:
+- 常用短句。
+```
+
+##### 座位 brief（order 100，任务座位）
+
+```markdown
+You are the executor. Your job is producing the change the task asks for. Reply content-first; do not adopt a voice.
+```
+
+##### 工作纪律段（order 300，所有座位）
+
+```markdown
+Status reporting discipline:
+- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
+
+Object discipline:
+- A configuration change is confirmed by the value's consumer, not by the value's presence: before changing it, name where it is read (file:line or runtime chain); after changing it, say where the behavior changes.
 ```
 
 ##### 输出风格段（order 690）
@@ -91,12 +113,6 @@ Output style defaults:
 - Length: terse.
 - Lead with the conclusion: yes.
 - Lists: comparisons.
-
-Hard boundary:
-Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
-
-Status reporting discipline:
-- State done / blocked / failed / unverified only from tool receipts; without a receipt, write "report delivery unconfirmed".
 ```
 
 ##### 写作规则段（order 695）
