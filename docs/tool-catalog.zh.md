@@ -11,6 +11,7 @@
 
 范围：`packages/*/tool-*` 下已发布的产品工具，每个工具均使用其**默认**配置启动；但如果某个 Config 字段是**必填项**且没有默认值，生成器就必须作出选择，对应包的说明会记录本页展示的是哪个分支。随产品发布的组合若把同一个包运行两次，该包就会被启动两次，因此模型看到的每个注册项都有各自的条目（`tool-subagent` 会同时列出 `subagent` 和 `subagent_fork`）。注册的工具**名称**也可以是加载时配置，例如 `tool-subagent` 的 `toolName`，因此部署可以以另一名称提供该包。`examples/` 中的演示工具（例如 `echo`）不在范围内，这与 Cordis 目录仅涵盖包的范围一致。
 
+
 ## 工具包映射
 
 下表将模型可见的工具名称与其背后的插件包和服务 seam 对应起来。各包章节随后给出确切的 JSON Schema。
@@ -59,6 +60,10 @@
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | super agent、派发与工作区治理工具：读取由工作区中的每个 agent 共享，而派发、卡片变更与回执会在工具内部校验调用方的角色。`ask_user_question_plus` 在由其他 agent 启动的轮次中会拒绝执行。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | 计数完全离线且无副作用：tokenizer 资源随包发布，不会写入任何内容。`/tokens` 命令是位于能力门禁之外的人类使用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | 三个仅用于全局记忆的工具：写入、搜索和遗忘。organizer 只在根 agent 上启用它们；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用方所在的工作区无关。 |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - |
+
+<a id="deepseek-aidsh-im"></a>
+
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -287,6 +292,9 @@ Read messages, history pages and images of the chats the caller may use, explici
 
 <a id="deepseek-aidsh-tool-session-control"></a>
 
+
+<a id="deepseek-aidsh-tool-session-control"></a>
+
 ## `@deepseek-ai/dsh-tool-session-control`
 
 ### `session_send_message`
@@ -316,6 +324,9 @@ Read messages, history pages and images of the chats the caller may use, explici
 来源：[`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts)
 
 dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激活每个目标。
+
+<a id="deepseek-aidsh-plugin-manager"></a>
+
 
 <a id="deepseek-aidsh-plugin-manager"></a>
 
@@ -392,6 +403,12 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 <a id="deepseek-aidsh-plugin-market"></a>
 
 
+
+<a id="deepseek-aidsh-plugin-market"></a>
+
+<a id="deepseek-aidsh-plugin-market"></a>
+
+
 ## `@deepseek-ai/dsh-plugin-market`
 
 ### `plugin_market`
@@ -439,6 +456,9 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 ```
 
 来源： [`packages/boot/plugin-market/src/tools.ts`](../packages/boot/plugin-market/src/tools.ts)
+
+<a id="deepseek-aidsh-mcp-resources"></a>
+
 
 <a id="deepseek-aidsh-mcp-resources"></a>
 
@@ -519,6 +539,9 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 ```
 
 来源： [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+
+<a id="deepseek-aidsh-experimental-browser-use-stagehand-native"></a>
+
 
 <a id="deepseek-aidsh-experimental-browser-use-stagehand-native"></a>
 
@@ -769,6 +792,9 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 
 <a id="deepseek-aidsh-tool-ask-user"></a>
 
+
+<a id="deepseek-aidsh-tool-ask-user"></a>
+
 ## `@deepseek-ai/dsh-tool-ask-user`
 
 ### `ask_user_question`
@@ -843,6 +869,9 @@ ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才�
 
 <a id="deepseek-aidsh-tool-registry-ptc"></a>
 
+
+<a id="deepseek-aidsh-tool-registry-ptc"></a>
+
 ## `@deepseek-ai/dsh-tool-registry-ptc`
 
 ### `run_code`
@@ -891,6 +920,9 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 
 <a id="deepseek-aidsh-plan-mode"></a>
 
+
+<a id="deepseek-aidsh-plan-mode"></a>
+
 ## `@deepseek-ai/dsh-plan-mode`
 
 ### `exit_plan_mode`
@@ -915,6 +947,9 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 来源：[`packages/plan/plan-mode/src/index.ts`](../packages/plan/plan-mode/src/index.ts)
 
 规划未激活时，exit_plan_mode 仍保留在面向模型的 schema 中，这样状态转换不会在规划策略变更之外额外造成工具目录变动。其执行路径会拒绝规划模式之外的调用；在规划模式下，它通过用户交互 seam 提交计划（批准／根据反馈继续规划），批准后会在步骤边界记录规划模式已停用。
+
+<a id="deepseek-aidsh-tool-bash"></a>
+
 
 <a id="deepseek-aidsh-tool-bash"></a>
 
@@ -959,6 +994,9 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 来源：[`packages/shell/tool-bash/src/index.ts`](../packages/shell/tool-bash/src/index.ts)
 
 bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。
+
+<a id="deepseek-aidsh-tool-document"></a>
+
 
 <a id="deepseek-aidsh-tool-document"></a>
 
@@ -1087,6 +1125,9 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 
 <a id="deepseek-aidsh-tool-present"></a>
 
+
+<a id="deepseek-aidsh-tool-present"></a>
+
 ## `@deepseek-ai/dsh-tool-present`
 
 ### `present`
@@ -1131,6 +1172,9 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 
 <a id="deepseek-aidsh-tool-pwsh"></a>
 
+
+<a id="deepseek-aidsh-tool-pwsh"></a>
+
 ## `@deepseek-ai/dsh-tool-pwsh`
 
 ### `pwsh`
@@ -1172,6 +1216,9 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 来源：[`packages/shell/tool-pwsh/src/index.ts`](../packages/shell/tool-pwsh/src/index.ts)
 
 pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费方（由 `@deepseek-ai/dsh-pwsh-local` 等 PowerShell 执行器为 `ctx.shell` 提供后端）；除沙箱接口外，它逐项对应 bash 工具调用。使用 `run_in_background` 的运行会注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具收集／停止；托管的 `DSH_*` 环境来自 `@deepseek-ai/dsh-shell-env`。每次调用都在新进程中运行，不使用持久 PTY 会话。路径采用原生 `C:\...` 形式，变量采用 `$env:NAME`。
+
+<a id="deepseek-aidsh-tool-cordis"></a>
+
 
 <a id="deepseek-aidsh-tool-cordis"></a>
 
@@ -1225,6 +1272,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 
 <a id="deepseek-aidsh-tool-bash-persistent"></a>
 
+
+<a id="deepseek-aidsh-tool-bash-persistent"></a>
+
 ## `@deepseek-ai/dsh-tool-bash-persistent`
 
 ### `bash`
@@ -1249,6 +1299,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 来源：[`packages/shell/tool-bash-persistent/src/index.ts`](../packages/shell/tool-bash-persistent/src/index.ts)
 
 一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。
+
+<a id="deepseek-aidsh-tool-pwsh-persistent"></a>
+
 
 <a id="deepseek-aidsh-tool-pwsh-persistent"></a>
 
@@ -1279,11 +1332,14 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 
 <a id="deepseek-aidsh-tool-dsh-store"></a>
 
+
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
 ## `@deepseek-ai/dsh-tool-dsh-store`
 
 ### `tool-dsh-store`
 
-在本工作区 `.dsh` 目录下创建、查看和删除文件与目录；该目录承载编辑器规则（`.dsh/rules`）、项目 skills 与运行时快照；`.dsh/memory` 由记忆能力管理，对本工具只读。路径相对于该目录给出。对 `.dsh` 内容请使用本工具，而不是通用的 write、edit 或 shell 工具，因为它会校验路径、拒绝与已有规则重复的规则或缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
+在本工作区 `.dsh` 目录下创建、查看和删除文件与目录；该目录承载编辑器规则（`.dsh/rules`）、项目 skills 与运行时快照。路径相对于该目录给出。对 `.dsh` 内容请使用本工具，而不是通用的 write、edit 或 shell 工具，因为它会校验路径、拒绝与已有规则重复的规则或缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
 
 ```json
 {
@@ -1326,9 +1382,10 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/uitstalie/tool-dsh-store/src/tool.ts`](../packages/uitstalie/tool-dsh-store/src/tool.ts)
+Source: [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts)
 
-一个面向工作区 `<projectRoot>/.dsh` 的存储工具：插件会为可写会话按需创建该根目录（`read-only` 会话不动它，等模式改变后再重试），并在组合了工作区注册表时挂载只读 Remote 命名空间供 Web 侧边栏使用。模型面是 `store` dafeiyu 能力：`capabilities.store.enabled=false` 会移除该工具，而不会卸载存储。执行时需要拥有它的 Agent 会话；项目根的发现方式与 skill 文件系统一致。
+<a id="deepseek-aidsh-tool-str-replace-editor"></a>
+
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -1437,6 +1494,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 来源：[`packages/fs/tool-str-replace-editor/src/index.ts`](../packages/fs/tool-str-replace-editor/src/index.ts)
 
 基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。
+
+<a id="deepseek-aidsh-tool-fs"></a>
+
 
 <a id="deepseek-aidsh-tool-fs"></a>
 
@@ -1578,6 +1638,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 
 <a id="deepseek-aidsh-tool-fs-search"></a>
 
+
+<a id="deepseek-aidsh-tool-fs-search"></a>
+
 ## `@deepseek-ai/dsh-tool-fs-search`
 
 ### `glob`
@@ -1635,6 +1698,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 来源：[`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
 
 glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。
+
+<a id="deepseek-aidsh-tool-terminal"></a>
+
 
 <a id="deepseek-aidsh-tool-terminal"></a>
 
@@ -1803,6 +1869,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 
 <a id="deepseek-aidsh-terminal-panel"></a>
 
+
+<a id="deepseek-aidsh-terminal-panel"></a>
+
 ## `@deepseek-ai/dsh-terminal-panel`
 
 ### `user_terminal_list`
@@ -1844,6 +1913,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 来源：[`packages/experimental/terminal-panel/src/tools.ts`](../packages/experimental/terminal-panel/src/tools.ts)
 
 本包还用 Web 侧栏终端承载 6 个 `terminal_*` 工具。`user_terminal_list` 和 `user_terminal_read` 只读取用户控制的终端；`readUserTerminals: false` 会移除这两个工具。
+
+<a id="deepseek-aidsh-tool-goal"></a>
+
 
 <a id="deepseek-aidsh-tool-goal"></a>
 
@@ -1938,6 +2010,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 来源：[`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
 
 create、edit、pause 和 resume 要求直接来自人类的根权限；complete 和 blocked 也接受确切的当前 Goal Round。blocked 的默认下限是 3 个获准的 Round。
+
+<a id="deepseek-aidsh-tool-schedule"></a>
+
 
 <a id="deepseek-aidsh-tool-schedule"></a>
 
@@ -2094,6 +2169,9 @@ preset 或 Agent scope 挂载本包，并决定哪些 Agent 获得工具。管�
 
 <a id="deepseek-aidsh-tool-lsp"></a>
 
+
+<a id="deepseek-aidsh-tool-lsp"></a>
+
 ## `@deepseek-ai/dsh-tool-lsp`
 
 ### `lsp`
@@ -2142,6 +2220,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 
 <a id="deepseek-aidsh-tool-ralph"></a>
 
+
+<a id="deepseek-aidsh-tool-ralph"></a>
+
 ## `@deepseek-ai/dsh-tool-ralph`
 
 ### `ralph`
@@ -2173,6 +2254,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 
 <a id="deepseek-aidsh-tool-skill"></a>
 
+
+<a id="deepseek-aidsh-tool-skill"></a>
+
 ## `@deepseek-ai/dsh-tool-skill`
 
 ### `skill`
@@ -2195,6 +2279,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 ```
 
 来源：[`packages/skill/tool-skill/src/index.ts`](../packages/skill/tool-skill/src/index.ts)
+
+<a id="deepseek-aidsh-tool-session-list"></a>
+
 
 <a id="deepseek-aidsh-tool-session-list"></a>
 
@@ -2253,6 +2340,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 来源：[`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts)
 
 选择启用后，可读取已挂载运行时中全部 Workspace 和 Session 的列表元数据。冷会话的标题和活动时间使用可选的投影缓存；值缺失时，标题为 null，最近活动时间取创建时间。不会激活 Agent。
+
+<a id="deepseek-aidsh-tool-session-query"></a>
+
 
 <a id="deepseek-aidsh-tool-session-query"></a>
 
@@ -2491,6 +2581,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 
 <a id="deepseek-aidsh-experimental-tool-subagent-oar"></a>
 
+
+<a id="deepseek-aidsh-experimental-tool-subagent-oar"></a>
+
 ## `@deepseek-ai/dsh-experimental-tool-subagent-oar`
 
 ### `subagent_oar`
@@ -2533,6 +2626,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 来源：[`packages/experimental/tool-subagent-oar/src/index.ts`](../packages/experimental/tool-subagent-oar/src/index.ts)
 
 subagent_oar 工具在为外部提供方配置的别名之间选择。本目录展示 Codex 和 Claude Code 别名；每个部署自行选择提供方。原生模型和权限设置由所选提供方的配置决定。
+
+<a id="deepseek-aidsh-tool-subagent"></a>
+
 
 <a id="deepseek-aidsh-tool-subagent"></a>
 
@@ -2624,6 +2720,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 
 <a id="deepseek-aidsh-tool-subagent-control"></a>
 
+
+<a id="deepseek-aidsh-tool-subagent-control"></a>
+
 ## `@deepseek-ai/dsh-tool-subagent-control`
 
 ### `interrupt_agent`
@@ -2708,6 +2807,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 
 <a id="deepseek-aidsh-tool-jobs"></a>
 
+
+<a id="deepseek-aidsh-tool-jobs"></a>
+
 ## `@deepseek-ai/dsh-tool-jobs`
 
 ### `job_kill`
@@ -2778,6 +2880,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 来源：[`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。
+
+<a id="deepseek-aidsh-tool-agent-team"></a>
+
 
 <a id="deepseek-aidsh-tool-agent-team"></a>
 
@@ -2958,6 +3063,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 
 <a id="deepseek-aidsh-tool-todo"></a>
 
+
+<a id="deepseek-aidsh-tool-todo"></a>
+
 ## `@deepseek-ai/dsh-tool-todo`
 
 ### `todo_write`
@@ -3008,6 +3116,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 <a id="deepseek-aidsh-experimental-tool-worktree"></a>
 
+
+<a id="deepseek-aidsh-experimental-tool-worktree"></a>
+
 ## `@deepseek-ai/dsh-experimental-tool-worktree`
 
 ### `enter_worktree`
@@ -3046,6 +3157,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 来源：[`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
 
 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。
+
+<a id="deepseek-aidsh-tool-workflow"></a>
+
 
 <a id="deepseek-aidsh-tool-workflow"></a>
 
@@ -3145,6 +3259,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 
+
+<a id="deepseek-aidsh-tool-workspace-dependencies"></a>
+
 ## `@deepseek-ai/dsh-tool-workspace-dependencies`
 
 ### `load_workspace_dependencies`
@@ -3159,6 +3276,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 ```
 
 来源：[`packages/skill/tool-workspace-dependencies/src/index.ts`](../packages/skill/tool-workspace-dependencies/src/index.ts)
+
+<a id="deepseek-aidsh-tool-web"></a>
+
 
 <a id="deepseek-aidsh-tool-web"></a>
 
@@ -3210,6 +3330,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 来源：[`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。
+
+<a id="deepseek-aidsh-workspace-tools"></a>
+
 
 <a id="deepseek-aidsh-workspace-tools"></a>
 
@@ -5549,6 +5672,9 @@ super agent、派发与工作区治理工具：读取由工作区中的每个 ag
 
 <a id="deepseek-aidsh-token-calculator"></a>
 
+
+<a id="deepseek-aidsh-token-calculator"></a>
+
 ## `@deepseek-ai/dsh-token-calculator`
 
 ### `count_tokens`
@@ -5577,6 +5703,9 @@ super agent、派发与工作区治理工具：读取由工作区中的每个 ag
 来源：[`packages/uitstalie/token-calculator/src/tool.ts`](../packages/uitstalie/token-calculator/src/tool.ts)
 
 计数完全离线且无副作用：tokenizer 资源随包发布，不会写入任何内容。`/tokens` 命令是位于能力门禁之外的人类使用界面。
+
+<a id="deepseek-aidsh-memory"></a>
+
 
 <a id="deepseek-aidsh-memory"></a>
 
@@ -5674,3 +5803,39 @@ super agent、派发与工作区治理工具：读取由工作区中的每个 ag
 来源：[`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
 三个仅用于全局记忆的工具：写入、搜索和遗忘。organizer 只在根 agent 上启用它们；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用方所在的工作区无关。
+
+<a id="deepseek-aidsh-tool-writing-lint"></a>
+
+## `@deepseek-ai/dsh-tool-writing-lint`
+
+### `writing_lint`
+
+用包内写作规则检查一个或多个文件，返回逐文件的 error/warn/info 计数与机器可读命中。error 挡交付，warn 不挡。交付中文文案、HTML 报告或 Markdown 前先跑一次；有 error 时仍正常返回结构。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "array",
+      "description": "Files to check, as paths the process can read.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rules": {
+      "type": "string",
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+    },
+    "noInfo": {
+      "type": "boolean",
+      "description": "Drop info-severity hits from the report; default false."
+    }
+  },
+  "required": [
+    "files"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)

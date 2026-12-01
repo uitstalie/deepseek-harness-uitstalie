@@ -31,7 +31,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-cordis` | `cordis_inspect` | `ctx.tools`, `ctx.cordisInspect` | `tool/call`, `tool/result` | The Desktop Standard and Creator modes and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager. |
 | `@deepseek-ai/dsh-tool-bash-persistent` | `bash` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description. |
 | `@deepseek-ai/dsh-tool-pwsh-persistent` | `pwsh` | `ctx.workingDirectory`, `ctx.tools`, `ctx.terminals`, `an owning Agent at execution time` | `tool/call`, `PTY shell state`, `tool/result` | One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description. |
-| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | One workspace-scoped store tool over `<projectRoot>/.dsh`: the plugin creates that root on demand for a session that may write (a read-only session is left untouched and retried after its mode changes), and it mounts a read-only Remote namespace for the Web sidebar whenever a workspace registry is composed. The model face is the `store` dafeiyu capability: `capabilities.store.enabled=false` removes the tool without unloading the store. Execution needs an owning Agent session; the project root is discovered the same way the skill filesystem discovers it. |
+| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | - |
 | `@deepseek-ai/dsh-tool-str-replace-editor` | `str_replace_editor` | `ctx.tools`, `ctx.fs` | `tool/call`, `fs/observed after view presence/absence, edit absence, or successful mutation`, `tool/result` | Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API. |
 | `@deepseek-ai/dsh-tool-fs` | `apply_patch`, `edit`, `read`, `read_image`, `write` | `ctx.workingDirectory`, `ctx.tools`, `ctx.fs`, `ctx.systemPrompt`, `ctx.attachments (image-tool registration)`, `ctx.llm + an image-capable route (image-tool execution)` | `tool/call`, `fs/write-intent, fs/edit-intent, or fs/delete-intent for mutations`, `fs/observed after read presence/absence or successful file operation`, `durable attachment (read_image)`, `tool/result` | The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `standard`, `ptc`, and `cordis` presets. |
 | `@deepseek-ai/dsh-tool-fs-search` | `glob`, `grep` | `ctx.workingDirectory`, `ctx.tools`, `ctx.subprocess`, `ctx.systemPrompt` | `tool/call`, `tool/result` | glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments. |
@@ -57,6 +57,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | - |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -1321,9 +1322,7 @@ Create, inspect, and delete files and folders under this workspace's `.dsh` dire
 }
 ```
 
-Source: [`packages/uitstalie/tool-dsh-store/src/tool.ts`](../packages/uitstalie/tool-dsh-store/src/tool.ts)
-
-One workspace-scoped store tool over `<projectRoot>/.dsh`: the plugin creates that root on demand for a session that may write (a read-only session is left untouched and retried after its mode changes), and it mounts a read-only Remote namespace for the Web sidebar whenever a workspace registry is composed. The model face is the `store` dafeiyu capability: `capabilities.store.enabled=false` removes the tool without unloading the store. Execution needs an owning Agent session; the project root is discovered the same way the skill filesystem discovers it.
+Source: [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -5666,3 +5665,39 @@ Record one cross-workspace fact or convention in the global memory store (`$DSH_
 Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
 Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.
+
+<a id="deepseek-aidsh-tool-writing-lint"></a>
+
+## `@deepseek-ai/dsh-tool-writing-lint`
+
+### `writing_lint`
+
+Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "array",
+      "description": "Files to check, as paths the process can read.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rules": {
+      "type": "string",
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+    },
+    "noInfo": {
+      "type": "boolean",
+      "description": "Drop info-severity hits from the report; default false."
+    }
+  },
+  "required": [
+    "files"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)

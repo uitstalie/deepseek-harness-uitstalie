@@ -11,6 +11,7 @@
     "docs/i18n/translation-prompt.md",
     "docs/inputs/correction-patterns-20261113.md",
     "docs/inputs/windows-superagent-eval-handoff-2026-11-09.md",
-    "docs/design/v4/"
+    "docs/design/v4/",
+    "packages/uitstalie/tool-writing-lint/assets/README.md"
   ]
 }

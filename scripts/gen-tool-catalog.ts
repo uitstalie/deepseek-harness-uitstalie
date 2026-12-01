@@ -15,7 +15,7 @@ import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type OfficeKit from '@deepseek-ai/dsh-office-kit'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import SessionStore, { type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { SessionId as SessionIdValue, type SessionId } from '@deepseek-ai/dsh-session'
 import SessionPersistence from '@deepseek-ai/dsh-session-persistence'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
@@ -33,6 +33,11 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as ToolSessionControl from '@deepseek-ai/dsh-tool-session-control'
+import * as ToolDshStore from '@deepseek-ai/dsh-tool-dsh-store'
+import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
+import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
+import { mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import * as ToolWritingLint from '@deepseek-ai/dsh-tool-writing-lint'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
@@ -62,9 +67,6 @@ import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import * as ToolFsSearch from '@deepseek-ai/dsh-tool-fs-search'
 import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
 // BEGIN uitstalie-k3, 2026/10/12, task28, 分支自有工具包 dsh-tool-dsh-store 此前未进目录清单，导致 verify-tool-catalog 直接失败
-import * as ToolDshStore from '@deepseek-ai/dsh-tool-dsh-store'
-import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
-import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
@@ -263,6 +265,9 @@ export interface ToolPackage {
  * `packages/`). Ordered by package name (the render order); the completeness
  * guard proves it is exhaustive against the on-disk glob.
  */
+/** Scope agent created by an agent-level entry's mount, read by its scope selector. */
+const catalogScopeAgent = new WeakMap<Context, Agent>()
+
 const TOOL_PACKAGES: ToolPackage[] = [
   {
     pkg: '@deepseek-ai/dsh-im',
@@ -489,33 +494,29 @@ const TOOL_PACKAGES: ToolPackage[] = [
     note:
       'One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.',
   },
-  // BEGIN uitstalie-k3, 2026/10/12, task28, 把分支自有工具包登记进 boot 清单，使其 schema 进入公开的工具目录
+
   {
     pkg: '@deepseek-ai/dsh-tool-dsh-store',
     dir: 'tool-dsh-store',
-    source: 'packages/uitstalie/tool-dsh-store/src/tool.ts',
-    requires: [
-      'ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time',
-      'ctx.sandboxPolicy in a confining composition',
-    ],
-    writes: [
-      'tool/call', 'fs/write-intent for create and delete',
-      'fs/observed after query presence/absence or successful mutation', 'tool/result',
-    ],
+    source: 'packages/uitstalie/tool-dsh-store/src/index.ts',
+    requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
+    writes: ['tool/call', 'fs/write-intent for create and delete', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
     async mount(ctx) {
-      // The capability organizer wires this tool onto an Agent, so the harvest
-      // boots one agent instead of mounting the plugin alone (a lone plugin
-      // registers no tool and the completeness assertion rightly fails).
-      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-store', async (inner) => {
-        await inner.plugin(StoreAtom)
-        await inner.plugin(Dafeiyu)
-        await inner.plugin(ToolDshStore)
-      })
+      await ctx.plugin(LlmRuntime)
+      await ctx.plugin(SessionStore)
+      await ctx.plugin(AgentRegistry)
+      await ctx.plugin(StoreAtom, {})
+      await ctx.plugin(Dafeiyu)
+      await ctx.plugin(ToolDshStore)
+      const harness = await mountAgentLoopTestHarness(ctx)
+      catalogScopeAgent.set(ctx, await harness.create(SessionIdValue('catalog-dsh-store'), {}, { cwd: process.cwd() }))
     },
-    note:
-      'One workspace-scoped store tool over `<projectRoot>/.dsh`: the plugin creates that root on demand for a session that may write (a read-only session is left untouched and retried after its mode changes), and it mounts a read-only Remote namespace for the Web sidebar whenever a workspace registry is composed. The model face is the `store` dafeiyu capability: `capabilities.store.enabled=false` removes the tool without unloading the store. Execution needs an owning Agent session; the project root is discovered the same way the skill filesystem discovers it.',
+    scope(ctx) {
+      const agent = catalogScopeAgent.get(ctx)
+      if (agent === undefined) throw new Error('gen-tool-catalog: tool-dsh-store mount created no scope agent')
+      return agent
+    },
   },
-  // END uitstalie-k3
   {
     pkg: '@deepseek-ai/dsh-tool-str-replace-editor',
     dir: 'tool-str-replace-editor',
@@ -963,6 +964,16 @@ const TOOL_PACKAGES: ToolPackage[] = [
     note:
       'Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.',
   },
+  {
+    pkg: '@deepseek-ai/dsh-tool-writing-lint',
+    dir: 'tool-writing-lint',
+    source: 'packages/uitstalie/tool-writing-lint/src/index.ts',
+    requires: ['ctx.tools'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(ToolWritingLint)
+    },
+  },
 ]
 
 /** One package's contribution to the catalog: its schemas plus attribution. */
@@ -995,6 +1006,7 @@ export function assertManifestComplete(packages: ToolPackage[] = TOOL_PACKAGES, 
   const onDisk = globSync('packages/*/tool-*', { cwd: scanRoot })
     .filter(path => basename(dirname(path)) !== 'test-support')
     .map(p => basename(p))
+    // tool-policy is the tool gate itself: it owns no tool definitions to catalog.
     .filter(dir => dir !== 'tool-registry-native' && dir !== 'tool-policy').sort()
   const listed = new Set(packages.map(p => p.dir))
   const missing = onDisk.filter(dir => !listed.has(dir))

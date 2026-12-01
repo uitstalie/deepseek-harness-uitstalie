@@ -471,6 +471,10 @@
       config:
         allowParallelInProgress: true
 
+    # Word/sentence lint over files; errors block Chinese prose delivery.
+    - id: tool-writing-lint
+      name: '@deepseek-ai/dsh-tool-writing-lint'
+
     # Persisted same-session goals reach the model and the slash menu here; the
     # domain, driver, and `/goal` command are above.
     - id: tool-goal
