@@ -95,6 +95,7 @@ const READ_TOOLS: ReadonlySet<string> = new Set([
   'cordis_inspect', 'load_workspace_dependencies',
   'get_goal', 'personality_analyze',
   'ask_user_question', 'ask_user_question_plus', 'todo_write', 'present', 'skill', 'count_tokens',
+  'writing_lint',
 ])
 
 /**
