@@ -37,7 +37,7 @@
 | `prompt_only` | 15 条脚本不查、只给写 skill 照抄的判断型规则（越界推断四条、判定与方案分离、计数单位、来源唯一等） |
 | `alignment` / `calibration` | 与旧 `static-check.js` 的对账、四条"为什么不进机检"的证据 |
 
-检查面按 assets README 共 19 项（表格 19 行，`heading.*` 拆成问句与口语连接词两行）：`word.jargon` / `word.cliche` / `word.machine` / `word.spoken` / `word.framework` / `pattern.parallel` / `pattern.dash` / `pattern.meta` / `pattern.self_defense` / `pattern.local_path` / `spec.*` / `refs.*` / `tags.balance` / `fig.caption` / `heading.question` / `heading.colloquial` / `sentence.colon` / `table.cols` / `sentence.length`。级别约定：内部工序词、八股词、机器信息、对举、破折号、元叙述、本地路径、规格与引用 → error；口活动补、自造框架词、自我辩护 → warn；句长 → info。
+检查面按 assets README 共 19 项（表格 18 行，`heading.*` 一行拆成问句与口语连接词两项）：`word.jargon` / `word.cliche` / `word.machine` / `word.spoken` / `word.framework` / `pattern.parallel` / `pattern.dash` / `pattern.meta` / `pattern.self_defense` / `pattern.local_path` / `spec.*` / `refs.*` / `tags.balance` / `fig.caption` / `heading.question` / `heading.colloquial` / `sentence.colon` / `table.cols` / `sentence.length`。级别约定：内部工序词、八股词、机器信息、对举、破折号、元叙述、本地路径、规格与引用 → error；口活动补、自造框架词、自我辩护 → warn；句长 → info。
 
 ### 1.4 已知限制
 
