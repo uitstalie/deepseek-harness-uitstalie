@@ -1,6 +1,6 @@
 # 09 · `writing_lint` 与写作材料
 
-一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：所有档位默认可见（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤，2026-12-01 起），租约分类已按只读处理。
+一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：所有档位默认可见（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤，2026-12-01 起；该常量现同时含 `writing_lint` 与 `workspace_message`），租约分类已按只读处理。
 
 ## 1. 工具现状
 
@@ -53,11 +53,11 @@
 | 面 | 现状 |
 |---|---|
 | `cordis`（全量） | 源码可见；当前安装版 v4alpha3（2026-11-30 构建）尚未含该工具，等下次打包 |
-| reviewer / commander / actor / subagent-slim | **默认可见**：不在各档 allow 名单里，由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免（2026-12-01），四档各 +1 工具；新增档位自动继承 |
+| reviewer / commander / actor / subagent-slim | **默认可见**：由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免（2026-12-01）。该常量现两项——`writing_lint` 与 `workspace_message`（回信通道）；`reviewer` / `actor` / `subagent-slim` 的 allow 名单里都没有 `workspace_message`，各多一项，`commander` 的 allow 里本就有，只多 `writing_lint`。新增档位自动继承 |
 | 租约分类 | `READ_TOOLS` 已收（`4939a927e2`），只读会话可调 |
 | 工具目录 | 已收录，`ctx.tools` 来源、无第三方依赖 |
 
-默认可见的理由：通用只读检查与角色无关，reviewer 与 subagent 同样需要它；写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 已按该常量计可见集，四档 token 估算 reviewer 685 / commander 6,897 / actor 2,422 / subagent-slim 1,910，都在预算内。
+默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 按该常量计可见集：四档 token 估算 reviewer 1,910 / commander 7,112 / actor 3,647 / subagent-slim 3,011；`workspace_message` 按 catalog 计 1,101 token，所以 reviewer / actor / subagent-slim 各 +2 工具，`commander` 只 +1。reviewer 超 1,000 预算 910、subagent-slim 超 3,000 预算 11，只报告不改阈值。
 
 ## 2. 参考材料
 
@@ -147,7 +147,7 @@ assets README 记录 2026-11-30 复跑 `bash test.sh` 全绿：
 
 | 缺口 | 影响 | 建议动作 |
 |---|---|---|
-| ~~四个派生档 allow 未收 `writing_lint`~~ | 已解决（2026-12-01）：改为 `tool-face` 的 `ALWAYS_VISIBLE`，四档默认可见 | — |
+| ~~四个派生档 allow 未收 `writing_lint`~~ | 已解决（2026-12-01）：`tool-face` 的 `ALWAYS_VISIBLE` 现含 `writing_lint` 与 `workspace_message`（回信通道），四档默认可见 | — |
 | 材料未随仓库分发 | `rules.yaml` 是快照，规则原文与校准证据在外部目录 | 若要长期维护，把 `规则\` 与 `MANIFEST.csv` 的摘要移进仓库 docs |
 | `factcheck.js`、布局审计未并入 | 数字回算与越界/对比度仍是人工脚本 | 明确留在工具侧，不进 `writing_lint` |
 | 规则只覆盖中文 | 英文正文只命中文本模式 | 与 `output styles` 一起定英文规则，不硬翻译词表 |

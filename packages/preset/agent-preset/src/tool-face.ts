@@ -25,12 +25,14 @@ export const Config: z<Config> = z.object({
 /**
  * Tools every preset keeps visible regardless of its allow list.
  *
- * These are general-purpose read-only tools whose usefulness does not depend
- * on the preset's role: a reviewer and a subagent want the same writing check
- * as a commander. Listing them here instead of in each preset's `allow` keeps
- * a new preset from silently losing them.
+ * `writing_lint` is a general-purpose read-only check whose usefulness does
+ * not depend on the preset's role. `workspace_message` is the reply channel a
+ * dispatched preset needs to report back to its dispatcher; it stays visible
+ * because it is a harness communication capability, not a file permission.
+ * Listing both here instead of in each preset's `allow` keeps a new preset
+ * from silently losing them.
  */
-export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint']
+export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint', 'workspace_message']
 
 const alwaysVisible = new Set(ALWAYS_VISIBLE)
 

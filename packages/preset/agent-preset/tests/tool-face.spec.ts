@@ -115,6 +115,23 @@ describe('agent-preset tool-face', () => {
     expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual(['read', 'writing_lint'])
   })
 
+  it('keeps the reply channel and the writing check on a reviewer-style face', async () => {
+    const ctx = await mount()
+    for (const name of [
+      'glob', 'grep', 'read', 'read_image',
+      'writing_lint', 'workspace_message',
+      'write', 'edit', 'apply_patch', 'pwsh', 'bash',
+    ]) ctx.tools.register(tool(name))
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'reviewer')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['glob', 'grep', 'read', 'read_image'] })
+    // The whole face, not just the allow list: the writing check and the reply
+    // channel stay, every file writer and shell is denied.
+    expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual([
+      'glob', 'grep', 'read', 'read_image', 'workspace_message', 'writing_lint',
+    ])
+  })
+
   it('rejects an empty allow list', async () => {
     const ctx = await mount()
     const preset = await mintPresetScope(ctx)
