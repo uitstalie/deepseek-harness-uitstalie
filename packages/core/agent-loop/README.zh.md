@@ -48,6 +48,7 @@ kind: "package-reference"
 | `agents[].provider` / `agents[].model` | — | 模型路由；步骤准备前两者都必须存在 |
 | `agents[].reasoningEffort` | — | 非空的初始推理强度；后续选择记录在 Session 中 |
 | `agents[].maxTokens` | — | 正数的逐请求输出 token 上限 |
+| `conflictReminder` | `true` | 当尾部用户消息在完成声明之后再次纠正同一诉求时，注入 `harness:conflict-escalation` 运行时上下文 |
 | `agents[].cwd` | — | 全新会话的工作目录 |
 | `agents[].sessionId` | — | 确切身份：首次使用创建，重新挂载时恢复已实体化的历史 |
 | `agents[].resumeSessionId` | — | 加载这个持久化会话而不是创建新会话；与 `sessionId` 互斥 |
@@ -104,6 +105,7 @@ const handle = await ctx.agents.create({
 | [`src/agent.ts`](src/agent.ts) | 具体 `ReactLoopAgent` 驱动器：收件箱、轮次／步骤状态机、取消 |
 | [`src/inbox.ts`](src/inbox.ts) | `ReactLoopInbox` 以及维护队列和领取落定的共享投影 |
 | [`src/runtime-context.ts`](src/runtime-context.ts) | 逐步骤运行时上下文快照处理 |
+| [`src/conflict-context.ts`](src/conflict-context.ts) | 重复纠正检测与升级上下文文案 |
 
 ### 创建与拆除
 
@@ -181,6 +183,7 @@ loop 在发布工厂前等待必需的注册完成。它对模型选择和 inbox
 
 运行时上下文以 `<system-reminder>` 包装的 user 消息呈现。首份快照以 `The following information describes your current session:` 开头；后续快照以 `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` 开头。贡献未变化时不再注入；压缩移除保留的快照后会重新注入提醒，恢复会话后也如此。有效集合变空时，在同一包装内发送 `Current runtime context: none. Earlier runtime-context snapshots no longer apply.`，并记录空的 sections。
 
+启用 `conflictReminder` 时，每个 Agent 还会在运行时上下文顺序 130 贡献 `harness:conflict-escalation`。它只读已提交事件：最近四条用户消息里至少两条纠正、且与首条诉求字符 2-gram Jaccard ≥ 0.4（含纠正词），并且首条纠正之后出现过 assistant 完成声明。首个命中的轮次提交升级文案；同一纠正不在后续轮次重复触发，之后三轮保持静默。带 image 部分的用户消息会附加图像核对提示。模式不再匹配时 provider 返回空串，下一份快照即去掉该段，不写任何事件。
 
 #### Token 影响
 

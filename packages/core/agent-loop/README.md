@@ -48,6 +48,7 @@ Agents declared in config start automatically when the plugin loads. Each entry 
 | `agents[].provider` / `agents[].model` | — | Model route; both required before step preparation |
 | `agents[].reasoningEffort` | — | Non-empty initial reasoning effort; later choices are recorded in the Session |
 | `agents[].maxTokens` | — | Positive per-request output-token cap |
+| `conflictReminder` | `true` | Emit `harness:conflict-escalation` runtime context when the trailing user messages repeat a correction after a completion claim |
 | `agents[].cwd` | — | Workspace directory for a fresh session |
 | `agents[].sessionId` | — | Exact identity: first use creates, a remount resumes materialized history |
 | `agents[].resumeSessionId` | — | Load this persisted session instead of creating one; mutually exclusive with `sessionId` |
@@ -104,6 +105,7 @@ The loop deep-freezes each derived message identity on its first request and reu
 | [`src/agent.ts`](src/agent.ts) | The concrete `ReactLoopAgent` driver: inbox, turn/step machine, cancellation |
 | [`src/inbox.ts`](src/inbox.ts) | `ReactLoopInbox` and the shared projection for queues and claim settlement |
 | [`src/runtime-context.ts`](src/runtime-context.ts) | Per-step runtime-context snapshot handling |
+| [`src/conflict-context.ts`](src/conflict-context.ts) | Repeated-correction detection and the escalation context text |
 
 ### Creation and teardown
 
@@ -181,6 +183,7 @@ Changed sections append without rewriting earlier messages. Compaction replaces 
 
 Runtime context is a `<system-reminder>` user message. Its first snapshot starts with `The following information describes your current session:`; later snapshots start with `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` Unchanged contributions emit nothing; compaction removing the retained snapshot causes a new reminder, including after resume. An empty active set emits `Current runtime context: none. Earlier runtime-context snapshots no longer apply.` inside the same wrapper and records empty sections.
 
+With `conflictReminder` enabled, each Agent also contributes `harness:conflict-escalation` at runtime-context order 130. It reads committed events only: two corrections among the last four user messages that restate the same request (character 2-gram Jaccard ≥ 0.4), and an assistant completion claim after the first correction. The first qualifying round commits the escalation text, the same correction never repeats it in a later turn, and the next three turns stay silent. A user message with an image part adds the image-reconciliation note. The provider returns an empty string when the pattern stops matching, so the next snapshot drops the section without an event of its own.
 
 #### Token effect
 

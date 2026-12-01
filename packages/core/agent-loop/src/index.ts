@@ -33,6 +33,7 @@ import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import type { SessionHandle, SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
 import { ReactLoopAgent } from './agent.ts'
+import { ConflictEscalation, CONFLICT_ESCALATION_CONTEXT_NAME } from './conflict-context.ts'
 import { inboxProjectionDefinition, type InboxProjectionState } from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
@@ -292,6 +293,11 @@ export interface Config {
    * omission defaults to {@link DEFAULT_MAX_PARALLEL_TOOL_CALLS}.
    */
   maxParallelToolCalls: Volatile<number>
+  /**
+   * Emit the conflict-escalation runtime context when a repeated user
+   * correction follows a completion claim (default true).
+   */
+  conflictReminder?: boolean
   /** Agents created or resumed at plugin startup; a resumed agent records its configured route as the Session's model selection. */
   agents: (AgentOptions & {
     /** Stable config label used in logs and as the fresh combined-id prefix. */
@@ -328,8 +334,9 @@ export class AgentLoop extends Service implements AgentFactory {
   static inject = ['agents', 'sessions', 'llm', 'tools', 'systemPrompt', 'sessionProjections']
 
   /** Runtime schema for declarative agents. */
-  static Config: z<{ agents?: Config['agents']; maxParallelToolCalls?: number }, Config> = z.object({
+  static Config: z<{ agents?: Config['agents']; maxParallelToolCalls?: number; conflictReminder?: boolean }, Config> = z.object({
     maxParallelToolCalls: z.number().step(1).min(1).default(DEFAULT_MAX_PARALLEL_TOOL_CALLS).volatile(),
+    conflictReminder: z.boolean().default(true),
     agents: z.array(z.object({
       id: z.string().required(),
       sessionId: z.string().min(1),
@@ -356,6 +363,7 @@ export class AgentLoop extends Service implements AgentFactory {
     this.config = {
       agents: applyLauncherIdentities(config.agents, ctx.get(CONFIGURED_AGENT_IDENTITIES_KEY)),
       maxParallelToolCalls: config.maxParallelToolCalls,
+      conflictReminder: config.conflictReminder ?? true,
     }
     validateConfiguredAgents(this.config.agents)
     this.ownership = new FactoryOwnership(ctx.fiber)
@@ -441,6 +449,26 @@ export class AgentLoop extends Service implements AgentFactory {
         this.ctx.logger.warn(`agent "${configId}": config-start-failed listener threw: ${errorChain(listenerError)}`)
       }
     }
+  }
+
+  /**
+   * Register the optional conflict-escalation context on one Agent's scope.
+   *
+   * The provider evaluates committed events at assembly and returns an empty
+   * string when the reminder does not apply, so the section disappears on the
+   * next snapshot without an event write of its own.
+   * @param agent - live Agent whose scope owns the registration.
+   */
+  private registerConflictEscalation(agent: Agent): void {
+    const escalation = new ConflictEscalation()
+    const order = this.runtime.ctx.systemPrompt.getContextOrder('CONFLICT_ESCALATION')
+    agent.ctx.systemPrompt.context({
+      name: CONFLICT_ESCALATION_CONTEXT_NAME,
+      order,
+      required: false,
+      // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+      text: () => escalation.section(agent.session.snapshotEvents()),
+    })
   }
 
   /** Restore a materialized exact config identity on remount, or create it on first use. */
@@ -605,6 +633,8 @@ export class AgentLoop extends Service implements AgentFactory {
           : new Error(`agent "${id}" creation aborted`, { cause: callerSignal.reason })
       }
       const lastTurn = loopCtx.agents.turnBoundaryOf(session).lastTurn
+      const conflictReminder = this.config.conflictReminder ?? true
+      const registerConflictEscalation = (agent: Agent): void => { this.registerConflictEscalation(agent) }
       const projections = {
         modelSelection: this.modelProjectionHandle.readerFor(session),
         inbox: this.inboxProjectionHandle.readerFor(session),
@@ -615,6 +645,7 @@ export class AgentLoop extends Service implements AgentFactory {
           projections,
           lastTurn, abort.signal,
         )
+        if (conflictReminder) registerConflictEscalation(created)
         machineReady.resolve()
         // Adopt the scope on its original fiber so it cannot unload before teardown.
         // A loop already unloading during minting owns the provisional scope itself.
