@@ -1,8 +1,10 @@
 /** Full approved role matrix snapshot: registration output, not declarations, is asserted. */
 import { expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { defineTool, ToolRuntime } from '@deepseek-ai/dsh-tools'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { roleAllows, withMinRole, toolMinRole } from '../src/role.ts'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -61,8 +63,10 @@ function agent(role: AgentRole) {
 
 test('the registry exposes the approved full matrix for subagent, agent, and super', async () => {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt)
+  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   for (const [name, minimum] of Object.entries(MATRIX)) ctx.tools.register(tool(name, minimum))
 
   const names = (role: AgentRole): string[] => ctx.tools.schemas(agent(role)).map(schema => schema.name).sort()

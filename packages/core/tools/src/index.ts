@@ -12,6 +12,8 @@ import { projectToolSchema } from './schema.ts'
 import { RUN_CODE_NAME, ToolCompositionError, ToolNotFoundError } from './contracts.ts'
 import type { ToolDefinition, ToolGuidance, ToolRestriction, ToolExecution, ToolGuard, ToolGuardDenial } from './contracts.ts'
 import { assertToolDefinition, collectToolCandidates, findToolCandidate, listToolCandidates, mergeToolCandidate, resolveToolCandidate, resolveToolList } from './entries.ts'
+import { roleAllows, toolMinRole } from './role.ts'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolCandidate, ToolSource } from './entries.ts'
 import type { ToolStep } from './step.ts'
 import { ToolExecutionPipeline } from './pipeline.ts'
@@ -428,7 +430,15 @@ export class ToolsService extends Service implements ToolRegistry {
    * when the root or an included registry reads `ctx.tools`.
    */
   getAll(scope?: ScopeKey): readonly ToolDefinition[] {
-    return this.callRoot(() => resolveToolList(this.selectRoot(scope).getAll(scope)))
+    return this.callRoot(() => {
+      const definitions = resolveToolList(this.selectRoot(scope).getAll(scope))
+      // The role gate the composition owns: a tool whose declared minimum exceeds the viewing
+      // Agent's role stays out of the model face. Registrations themselves remain in place, so
+      // restrictions and catalogs still name every tool; only this Agent-facing projection
+      // filters. An Agent without a role reads as `agent`.
+      const role = (scope as Partial<Agent> | undefined)?.role ?? (scope === undefined ? undefined : 'agent')
+      return role === undefined ? definitions : definitions.filter(definition => roleAllows(role, toolMinRole(definition)))
+    })
   }
 
   /** Compatibility projection of the visible tool schemas for one scope. */
