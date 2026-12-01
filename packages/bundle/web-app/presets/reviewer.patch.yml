@@ -15,7 +15,6 @@
         order: 5
         extends: ptc
         remove:
-          - persona
           - time-context
           - tool-bash
           - tool-pwsh
@@ -35,13 +34,15 @@
           - tool-document
           - tool-plugin-manager
           - tool-plugin-market
-        add:
+        # `override` restates the task-seat prefix on the inherited persona row;
+        # `remove` plus `add` cannot replace a row, because removal runs first.
+        override:
           - id: persona
-            name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
                 You are {{name}}, an agent running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
                 Your job in this session is {{seat_duties}}. The work is judged by what it produces, not by how it sounds: keep replies plain, factual, and content-first.
+        add:
           - id: tool-face
             name: '@deepseek-ai/dsh-agent-preset/tool-face'
             config:

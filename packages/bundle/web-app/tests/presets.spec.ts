@@ -9,6 +9,10 @@ interface PresetRow {
   readonly config?: Record<string, unknown> | readonly PresetRow[]
 }
 
+interface PresetOverride extends PresetRow {
+  readonly id: string
+}
+
 interface PresetDeclaration {
   readonly id: string
   readonly name: string
@@ -17,6 +21,7 @@ interface PresetDeclaration {
     readonly role?: string
     readonly extends?: string
     readonly remove?: readonly string[]
+    readonly override?: readonly PresetOverride[]
     readonly add?: readonly PresetRow[]
     readonly plugins?: readonly PresetRow[]
   }
@@ -55,6 +60,14 @@ function allowList(preset: PresetDeclaration): string[] {
   const face = (preset.config.add ?? []).find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
   if (face === undefined) throw new Error(`${preset.config.id} adds no tool-face row`)
   return (rowConfig(face)?.allow as string[] | undefined) ?? []
+}
+
+/** The persona prefix a preset restates on its inherited persona row. */
+function overridePrefix(preset: PresetDeclaration): string {
+  const row = (preset.config.override ?? []).find(entry => entry.id === 'persona')
+  if (row === undefined) throw new Error(`${preset.config.id} overrides no persona row`)
+  const prefix = rowConfig(row)?.prefix
+  return typeof prefix === 'string' ? prefix : ''
 }
 
 /** Every plugin row of a preset, descending into `cordis:group` config rows. */
@@ -114,7 +127,7 @@ describe('reviewer agent preset', () => {
 
   it('keeps the file-tool and compaction rows and removes the other ptc rows', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'persona', 'planning', 'present', 'skill-filesystem',
+      'command-goal', 'delegation', 'planning', 'present', 'skill-filesystem',
       'time-context', 'tool-ask-user', 'tool-bash', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
       'tool-plugin-market', 'tool-pwsh', 'tool-registry-ptc', 'tool-schedule', 'tool-skill', 'tool-todo', 'tool-web',
     ])
@@ -123,8 +136,14 @@ describe('reviewer agent preset', () => {
   })
 
   it('pins the five read-only tools in the added tool-face row', () => {
-    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
+    expect(preset.config.add?.map(row => row.id)).toEqual(['tool-face'])
     expect([...allow].sort()).toEqual(['glob', 'grep', 'read', 'read_image', 'session_event_read'])
+  })
+
+  it('restates the task-seat identity on the inherited persona row', () => {
+    expect(preset.config.override?.map(row => row.id)).toEqual(['persona'])
+    expect(overridePrefix(preset)).toContain('serving as the {{seat}}')
+    expect(overridePrefix(preset)).not.toContain('You are not only a coding agent')
   })
 
   it('does not allow writes, execution, dispatch, messaging, or delivery', () => {
@@ -197,7 +216,7 @@ describe('actor agent preset', () => {
 
   it('removes the dispatch, governance, human-interaction, and planning rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'persona', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
+      'command-goal', 'delegation', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
       'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent',
       'tool-subagent-control', 'tool-subagent-fork', 'tool-workflow', 'workflow-ptc',
     ])
@@ -208,7 +227,7 @@ describe('actor agent preset', () => {
   })
 
   it('pins the sixteen tool names of the execution face, with both shells allowed', () => {
-    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
+    expect(preset.config.add?.map(row => row.id)).toEqual(['tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_kill', 'job_list', 'job_output', 'present', 'pwsh', 'read',
       'read_image', 'session_event_read', 'skill', 'todo_write', 'web_fetch', 'web_search', 'write',
@@ -217,6 +236,12 @@ describe('actor agent preset', () => {
     // same preset runs on Windows and POSIX.
     expect(allow).toContain('bash')
     expect(allow).toContain('pwsh')
+  })
+
+  it('restates the task-seat identity on the inherited persona row', () => {
+    expect(preset.config.override?.map(row => row.id)).toEqual(['persona'])
+    expect(overridePrefix(preset)).toContain('serving as the {{seat}}')
+    expect(overridePrefix(preset)).not.toContain('You are not only a coding agent')
   })
 
   it('does not allow dispatch, messaging, human interaction, or workspace governance', () => {
@@ -246,7 +271,7 @@ describe('subagent-slim agent preset', () => {
 
   it('removes dispatch, planning, delivery, web, and governance rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'persona', 'plan-mode', 'planning', 'present', 'time-context',
+      'command-goal', 'delegation', 'plan-mode', 'planning', 'present', 'time-context',
       'tool-ask-user', 'tool-cordis', 'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule',
       'tool-subagent', 'tool-subagent-control', 'tool-subagent-fork', 'tool-web', 'tool-workflow', 'workflow-ptc',
     ])
@@ -257,10 +282,16 @@ describe('subagent-slim agent preset', () => {
   })
 
   it('pins the eleven tool names of the spawned-worker face, ten on a platform', () => {
-    expect(preset.config.add?.map(row => row.id)).toEqual(['persona', 'tool-face'])
+    expect(preset.config.add?.map(row => row.id)).toEqual(['tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_list', 'job_output', 'pwsh', 'read', 'skill', 'todo_write', 'write',
     ])
+  })
+
+  it('restates the task-seat identity on the inherited persona row', () => {
+    expect(preset.config.override?.map(row => row.id)).toEqual(['persona'])
+    expect(overridePrefix(preset)).toContain('serving as the {{seat}}')
+    expect(overridePrefix(preset)).not.toContain('You are not only a coding agent')
   })
 
   it('does not allow dispatch, web, delivery, planning, or workspace tools', () => {
