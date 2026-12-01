@@ -62,7 +62,7 @@ interface ControllerOptions {
 /** A recording stand-in for the host Session controller. */
 class RecordingController {
   /** Every create request, in call order. */
-  readonly created: { readonly workspaceId?: string }[] = []
+  readonly created: { readonly workspaceId?: string; readonly agentPreset?: string }[] = []
   /** Every admitted prompt, in call order. */
   readonly prompts: RecordedPrompt[] = []
   /** Every cancelled Session, in call order. */
@@ -93,7 +93,10 @@ class RecordingController {
   ) {}
 
   /** Create one Session attached to the requested workspace. */
-  async create(request: { readonly workspaceId?: string }): Promise<{ readonly sessionId: string }> {
+  async create(request: {
+    readonly workspaceId?: string
+    readonly agentPreset?: string
+  }): Promise<{ readonly sessionId: string }> {
     this.created.push(request)
     this.counter += 1
     const sessionId = `session-${String(this.counter)}`
@@ -282,6 +285,41 @@ afterEach(async () => {
   await rm(projectA, { recursive: true, force: true })
   await rm(projectB, { recursive: true, force: true })
   await rm(home, { recursive: true, force: true })
+})
+
+test('start and run pass agentPreset to a new Session', async () => {
+  const controller = installController(mounted)
+
+  const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start',
+    workspace: String(workspaceB.id),
+    task: 'review the branch',
+    agentPreset: 'reviewer',
+  })
+  expect(started.isError).toBe(false)
+  expect(controller.created).toEqual([{ workspaceId: String(workspaceB.id), agentPreset: 'reviewer' }])
+
+  const ran = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceB.id),
+    task: 'write the report',
+    agentPreset: 'actor',
+  })
+  expect(ran.isError).toBe(false)
+  expect(controller.created[1]).toEqual({ workspaceId: String(workspaceB.id), agentPreset: 'actor' })
+})
+
+test('run refuses agentPreset when it reuses a named Session', async () => {
+  installController(mounted)
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceB.id),
+    sessionId: 'session-1',
+    text: 'continue',
+    agentPreset: 'reviewer',
+  })
+  expect(refused.isError).toBe(true)
+  expect(textOf(refused)).toContain('agentPreset')
 })
 
 test('start opens a Session in another workspace and append/prompt deliver into it', async () => {

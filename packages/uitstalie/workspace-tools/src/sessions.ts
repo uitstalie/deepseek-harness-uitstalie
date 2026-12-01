@@ -439,6 +439,8 @@ interface LifecycleArguments {
   readonly reasoning_effort?: string
   /** Workspace task this dispatch fulfills. */
   readonly taskId?: string
+  /** Preset the new Session runs; `run` and `start` only. */
+  readonly agentPreset?: string
 }
 
 /** The slice of the host token meter lifecycle results read. */
@@ -588,7 +590,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + 'The lifecycle actions are open to an agent in the Session\'s workspace, and a cross-workspace action '
       + 'requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an '
       + 'explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session '
-      + 'default). `task` and `title` '
+      + 'default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. '
+      + '`task` and `title` '
       + 'are optional for that new Session, and the title is derived from the task when omitted. A Session started '
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
@@ -665,6 +668,12 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         type: 'boolean',
         description: '`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit '
           + '`sessionId` with it. It states the new-Session default explicitly.',
+      },
+      agentPreset: {
+        type: 'string',
+        description: '`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or '
+          + '`subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so '
+          + 'this is accepted only when the dispatch starts a new Session.',
       },
       taskId: {
         type: 'string',
@@ -913,6 +922,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           task,
           ...args.title === undefined ? {} : { title: args.title },
           ...model === undefined ? {} : { model },
+          ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
           signal,
         })
         const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
@@ -967,6 +977,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             task: text,
             ...args.title === undefined ? {} : { title: args.title },
             ...model === undefined ? {} : { model },
+            ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
             signal,
           })
           const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
@@ -1298,6 +1309,13 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
   }
   if (args.new_session !== undefined && action !== 'run') {
     violations.push('new_session is accepted only by run')
+  }
+  if (args.agentPreset !== undefined && action !== 'run' && action !== 'start') {
+    violations.push('agentPreset is accepted only by run and start')
+  }
+  if (action === 'run' && args.agentPreset !== undefined && (args.sessionId?.trim() ?? '') !== '') {
+    violations.push('run reuses the named Session and keeps its preset; omit sessionId to start a new Session '
+      + 'under agentPreset')
   }
   if (args.taskId !== undefined && action !== 'run' && action !== 'start') {
     violations.push('taskId is accepted only by run and start')
@@ -1960,6 +1978,7 @@ async function createWorkspaceSession(
     readonly task: string
     readonly title?: string
     readonly model?: SessionModelChoice
+    readonly agentPreset?: string
     readonly signal: AbortSignal
   },
 ): Promise<CreatedSession> {
@@ -1967,7 +1986,10 @@ async function createWorkspaceSession(
   const delegatedPolicy = captureDelegatedPermissionPolicy(ctx, caller)
   let created: { readonly sessionId: unknown }
   try {
-    created = await controller.create({ workspaceId: String(workspace.id) })
+    created = await controller.create({
+      workspaceId: String(workspace.id),
+      ...input.agentPreset === undefined ? {} : { agentPreset: input.agentPreset },
+    })
   } catch (error: unknown) {
     throw new WorkspaceSessionError(
       `workspace ${String(workspace.id)} could not create a Session: ${messageOf(error)}`,
