@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-models-dev",
   "description": "models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-plus routes",
-  "version": "0.2.2-rc.4",
+  "version": "0.2.3-alpha.4",
   "icon": "./icon.svg",
   "private": true,
   "type": "module",
