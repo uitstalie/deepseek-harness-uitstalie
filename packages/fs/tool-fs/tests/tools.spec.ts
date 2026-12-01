@@ -249,11 +249,11 @@ describe('registration', () => {
     expect(ctx.tools.getAll()).toHaveLength(4)
     const sectionNames = (a: { sections: { name: string; retire?: boolean }[] }) => a.sections
       .filter(s => !s.retire).map(s => s.name).sort()
-    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:identity', 'tool:apply_patch', 'tool:edit', 'tool:read', 'tool:write'])
+    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity', 'tool:apply_patch', 'tool:edit', 'tool:read', 'tool:write'])
     await fiber.dispose()
     expect(ctx.tools.getAll()).toHaveLength(0)
     // Only the system-prompt plugin's own built-in sections remain.
-    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:identity'])
+    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity'])
   })
 })
 
@@ -1245,9 +1245,11 @@ describe('filesystem guidance registered with its tools', () => {
   })
 })
 
-/** Preserve the default persona and exact section separators in the oracle. */
+/** Preserve the harness openers and exact section separators in the oracle. */
 function withPersona(...sections: string[]): string {
-  return ['You are an AI agent powered by DeepSeek Harness.', ...sections].join('\n\n')
+  return ['You are an AI agent powered by DeepSeek Harness.',
+    'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.',
+    ...sections].join('\n\n')
 }
 
 /** Schema assembly only: these cases never execute user code. */
