@@ -42,7 +42,7 @@ describe('resolveAgentRole', () => {
 })
 
 describe('agentRoleOf', () => {
-  const face = (role: AgentRole | undefined): Agent => role === undefined
+  const face = (role: AgentRole | undefined): Pick<Agent, 'id' | 'role'> => role === undefined
     ? { id: SessionId('no-role') }
     : { id: SessionId('sealed'), role }
 
@@ -56,7 +56,7 @@ describe('agentRoleOf', () => {
   })
 
   it('an Agent carrying a value outside the closed set throws', () => {
-    const bogus = { id: SessionId('bogus'), role: JSON.parse('"owner"') } as Agent
+    const bogus: Pick<Agent, 'id' | 'role'> = { id: SessionId('bogus'), role: JSON.parse('"owner"') }
     expect(() => agentRoleOf(bogus)).toThrow(/unreachable variant in Agent role/)
   })
 })

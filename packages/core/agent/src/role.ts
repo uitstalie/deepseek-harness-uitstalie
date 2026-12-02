@@ -54,11 +54,12 @@ export function resolveAgentRole(declared: AgentRole | undefined, lineage: Agent
 
 /**
  * Read one Agent's resolved role.
- * @param agent - Agent whose creator resolved the role when it was constructed.
+ * @param agent - Agent whose creator resolved the role when it was constructed;
+ *   only the sealed role and the identity named in a diagnostic are read.
  * @returns the role sealed at creation.
  * @throws when the Agent carries no resolved role, or a value outside `AgentRole`.
  */
-export function agentRoleOf(agent: Agent): AgentRole {
+export function agentRoleOf(agent: Pick<Agent, 'id' | 'role'>): AgentRole {
   const role = agent.role
   if (role === undefined) throw new Error(`agent ${String(agent.id)}: no role was resolved at creation`)
   return assertAgentRole(role)

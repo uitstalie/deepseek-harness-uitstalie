@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
-import { createToolResultMessage, createUserMessage, type Message } from '@deepseek-ai/dsh-llm'
+import { createToolResultMessage, createUserMessage, type RequestMessage } from '@deepseek-ai/dsh-llm'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -70,7 +70,7 @@ function loggedDrops(agent: Agent): { callId: string; reason: string }[] {
 }
 
 /** How many tool results one message list carries per tool-call id. */
-function resultCounts(messages: readonly Message[]): Map<string, number> {
+function resultCounts(messages: readonly RequestMessage[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const message of messages) {
     if (message.role !== 'tool') continue
@@ -88,7 +88,7 @@ function resultCounts(messages: readonly Message[]): Map<string, number> {
  * @param requestMessages - the messages the model request carries.
  * @returns the withheld results' call ids, with one entry per withheld result.
  */
-function withheldResults(agent: Agent, requestMessages: readonly Message[]): string[] {
+function withheldResults(agent: Agent, requestMessages: readonly RequestMessage[]): string[] {
   const derived = resultCounts(agent.session.deriveMessages())
   const sent = resultCounts(requestMessages)
   const withheld: string[] = []
