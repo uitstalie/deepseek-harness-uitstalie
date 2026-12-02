@@ -305,6 +305,8 @@ function parseJson(text: string, subject: string): unknown {
 class MigratingJsonlRows {
   private fragments: Buffer[] = []
   private fragmentBytes = 0
+  private inputBytes = 0
+  private committedBytes = 0
   private rowIndex = 0
   private issue: Error | undefined
 
@@ -313,6 +315,8 @@ class MigratingJsonlRows {
   /** Consume plaintext bytes following the independently decoded header. */
   write(chunk: Buffer): void {
     /* jscpd:ignore-start -- migration parsing and readable-log scanning own different recovery and byte-accounting state. */
+    const chunkStart = this.inputBytes
+    this.inputBytes += chunk.length
     let lineStart = 0
     for (
       let newline = chunk.indexOf(0x0A);
@@ -327,7 +331,7 @@ class MigratingJsonlRows {
         this.fragments = []
         this.fragmentBytes = 0
       }
-      this.consume(line)
+      this.consume(line, chunkStart + newline + 1)
       lineStart = newline + 1
     }
     if (lineStart < chunk.length) {
@@ -346,10 +350,21 @@ class MigratingJsonlRows {
   }
 
   finish(): SessionFormatArtifact {
+    if (this.issue !== undefined) throw this.issue
     return this.restore.finish()
   }
 
-  private consume(line: Buffer): void {
+  /** The byte offset through the last contiguous record this parser accepted. */
+  get committedThrough(): number {
+    return this.committedBytes
+  }
+
+  /** Bytes fed to {@link write} since the header. */
+  get receivedBytes(): number {
+    return this.inputBytes
+  }
+
+  private consume(line: Buffer, endByte: number): void {
     const index = this.rowIndex
     this.rowIndex += 1
     let row: unknown
@@ -360,11 +375,15 @@ class MigratingJsonlRows {
       return
     }
     if (this.issue !== undefined) {
-      if (typeof row === 'object' && row !== null
-        && (row as { type?: unknown }).type === 'turn/end') throw this.issue
       return
     }
-    this.restore.decodeRow(row)
+    try {
+      this.restore.decodeRow(row)
+    } catch (error: unknown) {
+      this.issue ??= asError(error)
+      return
+    }
+    this.committedBytes = endByte
   }
 }
 
@@ -431,9 +450,17 @@ async function decodeStreamingMigration(
     if (bodyEnd > headerEnd) {
       await consumeMigrationBytes(
         stream.parser,
-        [bytes.subarray(headerEnd + 1, bodyEnd + 1)],
+        [bytes.subarray(headerEnd + 1)],
         signal,
       )
+      const artifact = stream.parser.finish()
+      // The trailing fragment is a torn tail; any newline-terminated record
+      // left uncommitted would be committed data the migration silently lost.
+      /* v8 ignore next -- a successful finish() consumes every newline-terminated record; this guards the byte accounting. */
+      if (stream.parser.committedThrough !== bodyEnd - headerEnd) {
+        throw new Error('corrupt session log: migration did not consume every committed record')
+      }
+      return artifact
     }
     return stream.parser.finish()
   }
@@ -474,7 +501,14 @@ async function decodeStreamingMigration(
         )
       }
     }
-    return stream.parser.finish()
+    const artifact = stream.parser.finish()
+    // Every complete frame ends on a record; a short committed prefix would be
+    // corruption the parser refused, which finish() has already reported.
+    /* v8 ignore next -- a successful finish() consumes every accepted record; this guards the byte accounting. */
+    if (stream.parser.committedThrough !== stream.parser.receivedBytes) {
+      throw new Error('corrupt session log: migration did not consume every committed record')
+    }
+    return artifact
   } finally {
     decoder.close()
   }
@@ -582,7 +616,7 @@ function decodeCurrentGeneration(
   if (compression === 'none') {
     const headerEnd = bytes.indexOf(0x0A)
     if (headerEnd === -1) throw new Error('empty or header-less session log')
-    const scanner = new SessionLogScanner(bytes.subarray(0, headerEnd + 1), 'strict')
+    const scanner = new SessionLogScanner(bytes.subarray(0, headerEnd + 1))
     scanner.write(bytes.subarray(headerEnd + 1))
     return finishCurrentGenerationScan(scanner)
   }
@@ -596,7 +630,7 @@ function decodeCurrentGeneration(
     /* v8 ignore next -- a non-empty structural frame list yields once or throws. */
     if (header.done) throw new Error('empty or header-less Zstandard session log')
     assertIndependentHeaderFrame(header.value)
-    const scanner = new SessionLogScanner(header.value, 'strict')
+    const scanner = new SessionLogScanner(header.value)
     for (const chunk of plaintext) scanner.write(chunk)
     return finishCurrentGenerationScan(scanner)
   } finally {

@@ -498,12 +498,10 @@ describe('JSONL immutable generation publication', () => {
       .rejects.toThrow('row 1 is not valid JSON')
 
     await writeFile(request.sourcePath, line(header(0)) + '{bad json}\n' + line(event0))
-    const dropped = await prepareJsonlMigration({
+    await expect(prepareJsonlMigration({
       ...request,
       verifyCurrentFile: verifier(),
-    })
-    expect(dropped.artifact.events).toEqual([])
-    await dropped.publish()
+    })).rejects.toThrow('row 1 is not valid JSON')
 
   })
 
@@ -1049,7 +1047,7 @@ describe('JSONL immutable generation publication', () => {
     expect(await readdir(root)).toEqual(['session.jsonl.zstd'])
   })
 
-  it('drops an uncommitted corrupt raw suffix but refuses corruption before a committed turn end', async () => {
+  it('refuses a committed corrupt raw record instead of dropping it as an uncommitted suffix', async () => {
     const root = await tempRoot()
     const droppedRoot = join(root, 'dropped')
     const refusedRoot = join(root, 'refused')
@@ -1062,11 +1060,11 @@ describe('JSONL immutable generation publication', () => {
     await writeFile(dropped.sourcePath, incomplete)
     await writeFile(refused.sourcePath, committed)
 
-    await ensureJsonlGenerationCurrent(dropped)
+    await expect(ensureJsonlGenerationCurrent(dropped)).rejects.toThrow('row 2 is not valid JSON')
     await expect(ensureJsonlGenerationCurrent(refused)).rejects.toThrow('row 2 is not valid JSON')
 
     expect(await readFile(dropped.sourcePath, 'utf8')).toBe(incomplete)
-    expect(await readFile(dropped.currentPath, 'utf8')).toBe(line(header(SESSION_FORMAT_VERSION)) + line(event0))
+    expect(await readdir(droppedRoot)).toEqual(['session.jsonl'])
     expect(await readFile(refused.sourcePath, 'utf8')).toBe(committed)
     expect(await readdir(refusedRoot)).toEqual(['session.jsonl'])
   })
