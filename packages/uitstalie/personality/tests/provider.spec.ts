@@ -332,6 +332,30 @@ test('role selects an independent output-style slot for ordinary and super roots
   expect(await sectionText(mounted.ctx, superAgent, 'personality:output-style')).toContain('- Dispatch voice: terse.')
 })
 
+test('the fixed reader paragraph renders for dialogue seats only', async () => {
+  const mounted = await mount()
+  const taskSeats = ['actor', 'reviewer', 'subagent-slim', 'minimal']
+  const dialogueSeats = ['cordis', 'commander']
+  for (const preset of [...taskSeats, ...dialogueSeats]) {
+    const handle = await mounted.ctx.agents.create({
+      sessionId: SessionId(`personality-reader-${preset}`),
+      meta: { agentPreset: preset, cwd: project },
+    })
+    await until(() => mounted.ctx.tools.get('personality_analyze', handle.agent) !== undefined)
+    await settle()
+    const sections = (await mounted.ctx.systemPrompt.assemble(assembleContextFor(handle.agent))).sections
+    const rendered = sections.map(section => section.text).join('\n')
+    const style = sections.find(section => section.name === 'personality:output-style')?.text
+    if (taskSeats.includes(preset)) {
+      expect(style, preset).toBeUndefined()
+      expect(rendered, preset).not.toContain('Write for the reader')
+    } else {
+      expect(style, preset).toContain('Write for the reader')
+    }
+    await handle.dispose()
+  }
+})
+
 test('personality_apply with writingRules writes the global file and refreshes the injected section', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)

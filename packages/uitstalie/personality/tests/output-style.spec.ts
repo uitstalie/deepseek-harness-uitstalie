@@ -13,8 +13,12 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
 import { DEFAULT_OUTPUT_STYLE, DEFAULT_OUTPUT_STYLE_TEXT } from '../src/defaults.ts'
 import {
+  OUTPUT_LENGTHS,
+  OUTPUT_LIST_STYLES,
   OUTPUT_STYLE_ORDER_NAME,
   OUTPUT_STYLE_SECTION_NAME,
+  OUTPUT_TONES,
+  WRITE_FOR_THE_READER_TEXT,
   outputStylePath,
   parseOutputStyle,
   readOutputStyle,
@@ -122,6 +126,48 @@ test('renders the false lead and the default option shape', () => {
   const text = renderOutputStyleSection({ ...DEFAULT_OUTPUT_STYLE, leadWithConclusion: false })
   expect(text).toContain('Lead with the conclusion: no.')
   expect(text).not.toContain('Concrete style entries take priority')
+})
+
+test('renders the fixed reader paragraph after the user fields and before the style entries', () => {
+  const text = renderOutputStyleSection({
+    version: 1,
+    tone: 'warm',
+    length: 'detailed',
+    leadWithConclusion: true,
+    lists: 'steps',
+    dispatchVoice: 'coaching',
+  }, { styleEntries: [{ text: 'Use short sentences.' }], dispatch: true })
+  expect(text).toContain(WRITE_FOR_THE_READER_TEXT)
+  expect(text).toContain('Write for the reader: be short')
+  expect(text).toContain('smallest gloss')
+  expect(text).toContain('("Win32 5: access denied")')
+  expect(text).toContain('a reply to a person may not')
+  expect(text.indexOf(WRITE_FOR_THE_READER_TEXT))
+    .toBeGreaterThan(text.indexOf('- Dispatch voice: coaching.'))
+  expect(text.indexOf(WRITE_FOR_THE_READER_TEXT))
+    .toBeLessThan(text.indexOf('Concrete style entries take priority over these defaults:'))
+})
+
+test('every tone, length, and list combination keeps the fixed reader paragraph', () => {
+  for (const tone of OUTPUT_TONES) {
+    for (const length of OUTPUT_LENGTHS) {
+      for (const lists of OUTPUT_LIST_STYLES) {
+        expect(renderOutputStyleSection({ ...DEFAULT_OUTPUT_STYLE, tone, length, lists }))
+          .toContain(WRITE_FOR_THE_READER_TEXT)
+      }
+    }
+  }
+})
+
+test('no OUTPUT_STYLE.yaml value can disable the fixed reader paragraph', () => {
+  const withDisableKey = DEFAULT_OUTPUT_STYLE_TEXT.replace(
+    'dispatchVoice: terse\n',
+    'dispatchVoice: terse\nwriteForTheReader: false\n',
+  )
+  const parsed = parseOutputStyle(withDisableKey)
+  expect(parsed).toEqual(DEFAULT_OUTPUT_STYLE)
+  expect(renderOutputStyle(parsed)).toBe(DEFAULT_OUTPUT_STYLE_TEXT)
+  expect(renderOutputStyleSection(parsed)).toContain(WRITE_FOR_THE_READER_TEXT)
 })
 
 test('reads a file whose store version is absent', async () => {

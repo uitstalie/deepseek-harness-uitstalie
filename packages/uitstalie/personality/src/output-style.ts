@@ -22,6 +22,15 @@ export const OUTPUT_STYLE_SECTION_NAME = 'personality:output-style'
 /** Central section-order name for the output-style section. */
 export const OUTPUT_STYLE_ORDER_NAME = 'PERSONALITY_OUTPUT_STYLE'
 
+/**
+ * The fixed reader-facing paragraph every output-style section carries.
+ *
+ * The YAML fields decide how a reply sounds; this paragraph decides whether a
+ * person can understand it, so rendering always includes it. `OUTPUT_STYLE.yaml`
+ * has no key for it and no value removes it.
+ */
+export const WRITE_FOR_THE_READER_TEXT = 'Write for the reader: be short, but keep the information that decides the answer. Internal codes, run ids, stage labels, file paths, and failure enums are not nouns — when one is unavoidable, add the smallest gloss that makes it readable ("Win32 5: access denied"), not a stream of them. Lead with the conclusion in plain words and keep the evidence below it; a reply to another agent may stay compressed, a reply to a person may not.'
+
 
 /** Accepted tone values. */
 export const OUTPUT_TONES = ['direct', 'dry', 'warm', 'neutral'] as const
@@ -171,9 +180,11 @@ export async function readOutputStyle(
 }
 
 /**
- * Render the section text: fixed field order and the concrete style entries
- * that outrank the defaults. The safety boundary and the working discipline are
- * separate sections, so style configuration cannot restate or weaken them.
+ * Render the section text: fixed field order, then the fixed reader-facing
+ * paragraph, then the concrete style entries that outrank the defaults. The
+ * paragraph is not a configuration field; every configuration keeps it. The
+ * safety boundary and the working discipline are separate sections, so style
+ * configuration cannot restate or weaken them.
  * @param config - validated configuration supplying the defaults.
  * @param options - optional concrete entries that outrank the defaults, and whether to include the dispatch-voice line.
  * @returns the style-only prompt section text.
@@ -191,8 +202,11 @@ export function renderOutputStyleSection(
     `- Lead with the conclusion: ${config.leadWithConclusion ? 'yes' : 'no'}.`,
     `- Lists: ${config.lists}.`,
     ...dispatch ? [`- Dispatch voice: ${config.dispatchVoice}.`] : [],
+    '',
+    WRITE_FOR_THE_READER_TEXT,
   ]
   if (styleEntries.length > 0) {
+    lines.push('')
     lines.push('Concrete style entries take priority over these defaults:')
     for (const entry of styleEntries) lines.push(`- ${entry.text.replaceAll(/\s+/gu, ' ').trim()}`)
   }

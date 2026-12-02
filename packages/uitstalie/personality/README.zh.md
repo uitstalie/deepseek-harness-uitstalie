@@ -52,7 +52,7 @@ kind: "package-reference"
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。
-- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，拒绝未知枚举并只渲染风格段（安全边界与状态纪律已独立成段）。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态纪律与对象纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
+- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态纪律与对象纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
 - `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
 - `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
@@ -69,7 +69,7 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-对话座位收到四个段，order 为 100、300、690、695；任务座位收到 `harness:seat-brief`（order 100）、300、695，都通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
+对话座位收到四个段，order 为 100、300、690、695；任务座位收到 `harness:seat-brief`（order 100）、300、695，都通过 `getSectionOrder` 和中央 `SECTION_ORDERS` 表解析。第 690 段包含用户字段、固定的 `Write for the reader` 段，以及任何具体 style 条目。数据为空时该段渲染为空，所以在用户写入之前装配后的提示词不变。
 
 ##### 档案段（order 100）
 
@@ -113,6 +113,8 @@ Output style defaults:
 - Length: terse.
 - Lead with the conclusion: yes.
 - Lists: comparisons.
+
+Write for the reader: be short, but keep the information that decides the answer. Internal codes, run ids, stage labels, file paths, and failure enums are not nouns — when one is unavoidable, add the smallest gloss that makes it readable ("Win32 5: access denied"), not a stream of them. Lead with the conclusion in plain words and keep the evidence below it; a reply to another agent may stay compressed, a reply to a person may not.
 ```
 
 ##### 写作规则段（order 695）
