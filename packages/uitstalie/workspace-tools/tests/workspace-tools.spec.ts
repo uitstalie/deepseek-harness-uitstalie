@@ -23,6 +23,7 @@ import {
 } from './harness.ts'
 import type { WorkspaceToolsHarness } from './harness.ts'
 import { workspaceTools } from '../src/tools.ts'
+import { sessionArchiveState } from '../src/delivery.ts'
 
 let projectA: string
 let projectB: string
@@ -411,4 +412,18 @@ test('archived sessions report done and a phase filter keeps only matching statu
 
   const idle = await callTool(mounted.ctx, agent, 'workspace_sessions', { action: 'list', status: 'idle' })
   expect(valueOf(idle)).toMatchObject({ items: [] })
+})
+
+test('archive state is unknown without the registry and never defaults to active', async () => {
+  const agent = await createRoot(mounted, 'archive-state-session', projectA)
+  mounted.registry.archivedSessionIds = [SessionId('archived-target')]
+
+  expect(sessionArchiveState(mounted.ctx, 'archived-target')).toBe('archived')
+  expect(sessionArchiveState(mounted.ctx, String(agent.session.id))).toBe('active')
+
+  // 没有 registry 服务时不能答"未归档"：答案是 unknown，调用方据此拒绝投递
+  const bare = new Context()
+  contexts.push(bare)
+  expect(bare.get('workspaceRegistry')).toBeUndefined()
+  expect(sessionArchiveState(bare, 'any-session')).toBe('unknown')
 })

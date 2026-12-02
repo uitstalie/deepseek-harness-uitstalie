@@ -92,16 +92,23 @@ export async function requestDelivery(
   }
 }
 
+/** Archive state of one target Session; `unknown` means the registry is not mounted. */
+export type SessionArchiveState = 'archived' | 'active' | 'unknown'
+
 /**
- * Whether the target Session is archived.
+ * Read the target Session's archive state from the workspace registry.
+ *
+ * A missing registry service is not "not archived": the answer is unknown, and
+ * treating it as active would deliver to a Session the registry had archived.
+ * Callers must refuse the delivery (or hold it) on `unknown` rather than guess.
  * @param ctx - context carrying the workspace registry.
  * @param sessionId - target Session id.
- * @returns whether the registry counts the Session as archived.
+ * @returns archived, active, or unknown when the registry service is absent.
  */
-export function isArchivedSession(ctx: Context, sessionId: string): boolean {
+export function sessionArchiveState(ctx: Context, sessionId: string): SessionArchiveState {
   const directory = ctx.get('workspaceRegistry')
-  if (directory === undefined) return false
-  return directory.archivedSessionIds.some(id => String(id) === sessionId)
+  if (directory === undefined) return 'unknown'
+  return directory.archivedSessionIds.some(id => String(id) === sessionId) ? 'archived' : 'active'
 }
 
 /**

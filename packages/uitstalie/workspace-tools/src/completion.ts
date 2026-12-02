@@ -16,7 +16,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session, SessionEvent, TurnEndReason } from '@deepseek-ai/dsh-session'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
-import { isArchivedSession, messageDeliveryController, requestDelivery } from './delivery.ts'
+import { messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import { resolveWorkspace } from './scope.ts'
 import { listMessages, listTasks } from './store.ts'
 import type { TaskRecord } from './records.ts'
@@ -156,8 +156,18 @@ async function handleFinishedTurn(
       state.notified.set(key, turn.endedAt)
       continue
     }
-    if (isArchivedSession(ctx, dispatcherSessionId)) {
+    const archiveState = sessionArchiveState(ctx, dispatcherSessionId)
+    if (archiveState === 'archived') {
       state.notified.set(key, turn.endedAt)
+      continue
+    }
+    if (archiveState === 'unknown') {
+      // Not marked as notified: once the registry mounts, a later turn can deliver.
+      ctx.logger.warn(
+        'workspace-tools: the workspace registry is not mounted, so the archive state of dispatcher %s is unknown; the completion notice for task %s was not delivered',
+        dispatcherSessionId,
+        task.taskId,
+      )
       continue
     }
     const delivery = messageDeliveryController(ctx)

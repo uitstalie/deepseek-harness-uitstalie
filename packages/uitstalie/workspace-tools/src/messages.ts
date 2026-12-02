@@ -23,7 +23,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceMessageError, WorkspaceRecordError } from './errors.ts'
-import { DELIVERY_ERROR_MAX_CHARS, isArchivedSession, messageDeliveryController, requestDelivery } from './delivery.ts'
+import { DELIVERY_ERROR_MAX_CHARS, messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import type { DeliveryOutcome } from './delivery.ts'
 import { pageOf } from './paging.ts'
 import type {
@@ -686,13 +686,18 @@ async function sendMessage(
   const createdAt = new Date().toISOString()
   const messageId = `message-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`
   const kind = request.kind ?? 'message'
-  const archived = isArchivedSession(ctx, targetSessionId)
+  const archiveState = sessionArchiveState(ctx, targetSessionId)
   const header = deliveryHeader(workspace, role, String(session.id), taskId)
   let status: MessageDeliveryStatus = 'queued'
   let deliveredAt: string | undefined
   let error: string | undefined
-  if (archived) {
+  if (archiveState === 'archived') {
     status = 'target_archived'
+  } else if (archiveState === 'unknown') {
+    // Without the registry the archive state cannot be decided; refusing is the
+    // only outcome that cannot deliver to an archived Session.
+    status = 'failed'
+    error = 'the workspace registry is not mounted, so the target Session archive state is unknown; the message was not delivered'
   } else {
     const delivery = messageDeliveryController(ctx)
     if (delivery !== undefined) {
@@ -778,10 +783,13 @@ async function retryMessage(
       `session ${record.targetSessionId} is no longer a session of workspace ${String(workspace.id)}`,
     )
   }
-  if (isArchivedSession(ctx, record.targetSessionId)) {
+  const archiveState = sessionArchiveState(ctx, record.targetSessionId)
+  if (archiveState !== 'active') {
     return await persistedRetryFailure(
       ctx, workspace, record, session, stored.version, attempts,
-      `target session ${record.targetSessionId} is archived`,
+      archiveState === 'archived'
+        ? `target session ${record.targetSessionId} is archived`
+        : 'the workspace registry is not mounted, so the target Session archive state is unknown; the message was not re-delivered',
     )
   }
   const delivery = messageDeliveryController(ctx)
