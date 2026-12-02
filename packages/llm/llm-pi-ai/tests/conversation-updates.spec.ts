@@ -167,7 +167,7 @@ describe('serialized conversation updates', () => {
     })
   })
 
-  it('anchors Anthropic tool updates with a placeholder when every declaration is deferred', async () => {
+  it('anchors Anthropic tool updates with the first added real declaration when every declaration is deferred', async () => {
     const update = addition()
     const { requests } = await send('anthropic', 'claude-opus-4-8', {
       messages: [user('first'), update], tools: [added],
@@ -185,7 +185,9 @@ describe('serialized conversation updates', () => {
     })
     const tools = (requests[0] as { tools: { name?: string; defer_loading?: boolean }[] }).tools
     expect(tools.map(tool => [tool.name, tool.defer_loading])).toEqual([
-      ['DeferredToolPlaceholder', undefined], ['__pi_deferred_placeholder__', true],
+      ['search', undefined],
+      // pi-ai's own deferred-tool sentinel, not a harness-fabricated declaration.
+      ['__pi_deferred_placeholder__', true],
     ])
   })
 

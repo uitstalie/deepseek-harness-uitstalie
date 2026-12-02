@@ -52,8 +52,8 @@ import type {
   PreparedAdapterCall,
   ReasoningEffortId as ReasoningEffortIdType,
   ResolvedRetryPolicy,
+  RequestMessage,
   StreamChunk,
-  ToolSchema,
 } from '@deepseek-ai/dsh-llm'
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -67,14 +67,15 @@ import { bindThinkingToPrefix } from './prefix-binding.ts'
 import type { PrefixDigests } from './prefix-binding.ts'
 import type { PiAiRequestHeaderContext } from './types.ts'
 
-/**
- * Initially active declaration added to an Anthropic request whose projected
- * tools are all deferred, because Anthropic rejects a tool list without one.
- */
-const ANTHROPIC_TOOL_UPDATE_PLACEHOLDER: ToolSchema = {
-  name: 'DeferredToolPlaceholder',
-  description: 'Reserved placeholder that keeps deferred tool loading active; never call this tool.',
-  parameters: { type: 'object', properties: {} },
+/** Name of the first tool a developer tool-addition activates, if any. */
+function firstAddedToolName(messages: readonly RequestMessage[]): string | undefined {
+  for (const message of messages) {
+    if (message.role !== 'developer') continue
+    for (const block of message.content) {
+      if (block.type === 'tool-addition') return block.toolName
+    }
+  }
+  return undefined
 }
 
 /** One resolution's frozen view: the profiles and the collection built from them. */
@@ -420,15 +421,27 @@ export class PiAiAdapter extends LlmAdapter {
     const profile = this.profileOf(snapshot, options.provider)
     const model = this.modelOf(snapshot, options.provider, options.model)
     const updates = conversationUpdates(model)
-    // pi-ai collapses Anthropic tool updates without an initially active declaration.
     const tools = options.tools ?? []
-    const needsPlaceholder = model.api === 'anthropic-messages' && updates.toolUpdate === 'in-history'
+    // Anthropic rejects an in-history tool update when every declared tool is
+    // deferred. Activate the first historically added declaration for this
+    // request rather than inventing a tool the model could call and the shell
+    // cannot dispatch.
+    const needsAnchor = model.api === 'anthropic-messages' && updates.toolUpdate === 'in-history'
       && tools.every(tool => tool.deferLoading === true)
       && options.messages.some(message => message.role === 'developer'
         && message.content.some(block => block.type === 'tool-addition' || block.type === 'tool-removal'))
-    const request = needsPlaceholder
-      ? { ...options, tools: [ANTHROPIC_TOOL_UPDATE_PLACEHOLDER, ...tools] }
-      : options
+    const anchor = needsAnchor ? firstAddedToolName(options.messages) : undefined
+    const anchorIndex = anchor === undefined ? -1 : tools.findIndex(tool => tool.name === anchor && tool.deferLoading === true)
+    const request = anchorIndex < 0
+      ? options
+      : {
+        ...options,
+        tools: tools.map((tool, index) => {
+          if (index !== anchorIndex) return tool
+          const { deferLoading: _deferLoading, ...declaration } = tool
+          return declaration
+        }),
+      }
     const reasoning = resolveReasoningLevel(
       model,
       options.reasoningEffort ?? profile.reasoning,
