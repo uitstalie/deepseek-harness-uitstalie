@@ -128,7 +128,13 @@ export class SshFileSystem extends FileSystem {
       if (error instanceof RemoteOperationError && error.code !== undefined && errorCodes.has(error.code)) {
         throw new FsError(error.message, error.code as FsErrorCode, { cause: error })
       }
-      throw new FsError(error instanceof Error ? error.message : String(error), signal?.aborted ? 'FS_ABORTED' : 'FS_IO_ERROR', { cause: error })
+      if (signal?.aborted) {
+        throw new FsError(error instanceof Error ? error.message : String(error), 'FS_ABORTED', { cause: error })
+      }
+      // A transport or protocol failure is not a filesystem outcome: reporting
+      // it as FS_IO_ERROR would hide an unreachable or crashed helper behind a
+      // disk-error code. The caller must see the failure it can act on.
+      throw error
     }
   }
 }

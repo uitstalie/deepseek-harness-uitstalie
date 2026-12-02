@@ -185,7 +185,8 @@ describe('SSH filesystem provider', () => {
     const { fs, dispatch } = await setup()
     dispatch.mockResolvedValueOnce(streamId).mockResolvedValueOnce({ done: false, value: 1 }).mockResolvedValueOnce(null)
     const iterator = (await fs.streamText(target))[Symbol.asyncIterator]()
-    await expect(iterator.next()).rejects.toMatchObject({ code: 'FS_IO_ERROR' })
+    // A malformed frame is a protocol failure, not a filesystem outcome.
+    await expect(iterator.next()).rejects.not.toBeInstanceOf(FsError)
     expect(dispatch).toHaveBeenLastCalledWith('fs.streamClose', { id: streamId }, undefined)
   })
 
@@ -197,10 +198,11 @@ describe('SSH filesystem provider', () => {
     expect(dispatch).toHaveBeenCalledTimes(1)
   })
 
-  it.each([undefined, 'OTHER_ERROR', 'FS_UNKNOWN_REMOTE_CODE'])('maps an unrecognized remote error code %s to I/O failure', async (code) => {
+  it.each([undefined, 'OTHER_ERROR', 'FS_UNKNOWN_REMOTE_CODE'])('passes an unrecognized remote error code %s through unchanged', async (code) => {
     const { fs, dispatch } = await setup()
-    dispatch.mockRejectedValueOnce(new RemoteOperationError('unrecognized failure', code))
-    await expect(fs.readText(target)).rejects.toMatchObject({ code: 'FS_IO_ERROR' })
+    const cause = new RemoteOperationError('unrecognized failure', code)
+    dispatch.mockRejectedValueOnce(cause)
+    await expect(fs.readText(target)).rejects.toBe(cause)
   })
 
   it('reports a cancelled remote request without retrying its mutation', async () => {
@@ -220,10 +222,10 @@ describe('SSH filesystem provider', () => {
   })
 
   it.each([null, { targetKey: 'relative', displayPath: 'file' }, { targetKey: '/remote/file', displayPath: 1 }])(
-    'rejects malformed target observations from the wire', async (raw) => {
+    'passes malformed target observations from the wire through as protocol errors', async (raw) => {
       const { fs, dispatch } = await setup()
       dispatch.mockResolvedValueOnce(raw)
-      await expect(fs.resolve('file')).rejects.toBeInstanceOf(FsError)
+      await expect(fs.resolve('file')).rejects.not.toBeInstanceOf(FsError)
     },
   )
 })
@@ -262,5 +264,5 @@ it.each([
 ])('rejects malformed move outcomes', async (outcome) => {
   const { fs, dispatch } = await setup()
   dispatch.mockResolvedValue(outcome)
-  await expect(fs.moveFile(target, target, {})).rejects.toMatchObject({ code: 'FS_IO_ERROR' })
+  await expect(fs.moveFile(target, target, {})).rejects.not.toBeInstanceOf(FsError)
 })
