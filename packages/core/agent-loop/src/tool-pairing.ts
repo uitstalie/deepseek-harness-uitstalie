@@ -19,6 +19,11 @@
  * The derived history is NOT rewritten; the next turn still sees the gap and repairs it the same
  * way.
  *
+ * The request is the only model-visible input the log does not replay verbatim, so both decisions
+ * the pass makes are durable events: `agent/tool-pair-repair` names each call it answered and
+ * `agent/tool-pair-drop` names each result it withheld, with the reason. A result the model never
+ * saw is therefore named in the log by its call id.
+ *
  * @module dsh-agent-loop/tool-pairing
  */
 
@@ -41,6 +46,20 @@ declare module '@deepseek-ai/dsh-session/types' {
       /** The repaired calls, in transcript order. */
       repaired: readonly { callId: ToolCallId; name: string }[]
     }
+    /**
+     * The request builder removed tool results that answer no open assistant call from the request —
+     * log-only, no surfaceOp. The durable log keeps every result; a strict provider rejects a result
+     * whose call is absent from the derived history (`orphan`) and a second result for a call that
+     * already has one (`duplicate`), so the request carries neither. `agent/tool-pair-repair` covers
+     * the calls the same pass had to answer. A result the model therefore never sees is named here
+     * by its call id, which keeps the request reconstructable from the log.
+     */
+    'agent/tool-pair-drop': {
+      turn: number
+      step: number
+      /** The dropped results, in transcript order. */
+      dropped: readonly { callId: ToolCallId; reason: 'orphan' | 'duplicate' }[]
+    }
   }
 }
 
@@ -53,7 +72,10 @@ export interface ToolPairRepair {
   readonly name: string
 }
 
-/** One tool result the pairing pass removed from the request and why. */
+/**
+ * One tool result the pairing pass removed from the request and why. The loop commits each one in
+ * `agent/tool-pair-drop`, so a result the model never saw is still named in the durable log.
+ */
 export interface ToolPairDrop {
   /** Call id carried by the dropped result. */
   readonly callId: ToolCallId

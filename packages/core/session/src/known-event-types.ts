@@ -23,6 +23,7 @@ export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([
   'action-cards/decision',
   'agent-preset/selected',
   'agent/inbox/spliced',
+  'agent/tool-pair-drop',
   'agent/tool-pair-repair',
   'approval/asked',
   'approval/decided',

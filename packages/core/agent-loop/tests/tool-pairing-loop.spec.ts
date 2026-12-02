@@ -3,13 +3,15 @@
  * answer: an aborted turn's live-step recovery already pairs the durable log,
  * and a surface replace or projection that deletes a result is repaired
  * request-locally with a synthetic error result — plus a log-only
- * `agent/tool-pair-repair` event so the repair is auditable.
+ * `agent/tool-pair-repair` event so the repair is auditable. Results the pass
+ * withholds from the request are named by `agent/tool-pair-drop`, so the
+ * request the model saw stays reconstructable from the log.
  * @module dsh-agent-loop/tests/tool-pairing-loop
  */
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { createToolResultMessage, createUserMessage, type Message } from '@deepseek-ai/dsh-llm'
 import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -58,6 +60,43 @@ function pairings(messages: readonly { role: string; content?: readonly { type: 
     }
   }
   return { calls, answers }
+}
+
+/** Every drop the loop recorded durably, in log order, with the reason it logged. */
+function loggedDrops(agent: Agent): { callId: string; reason: string }[] {
+  return agent.session.snapshotEvents().flatMap(event => event.type === 'agent/tool-pair-drop'
+    ? event.data.dropped.map(drop => ({ callId: String(drop.callId), reason: drop.reason }))
+    : [])
+}
+
+/** How many tool results one message list carries per tool-call id. */
+function resultCounts(messages: readonly Message[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const message of messages) {
+    if (message.role !== 'tool') continue
+    const callId = String(message.toolCallId)
+    counts.set(callId, (counts.get(callId) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * Results the derived history holds that the request does not carry, one entry per withheld
+ * result. A request with no unlogged difference withholds exactly what `agent/tool-pair-drop`
+ * names.
+ * @param agent - the agent whose derived history and durable log are read.
+ * @param requestMessages - the messages the model request carries.
+ * @returns the withheld results' call ids, with one entry per withheld result.
+ */
+function withheldResults(agent: Agent, requestMessages: readonly Message[]): string[] {
+  const derived = resultCounts(agent.session.deriveMessages())
+  const sent = resultCounts(requestMessages)
+  const withheld: string[] = []
+  for (const [callId, count] of derived) {
+    const carried = sent.get(callId) ?? 0
+    for (let at = carried; at < count; at++) withheld.push(callId)
+  }
+  return withheld
 }
 
 describe('request tool-call pairing at the loop boundary', () => {
@@ -200,7 +239,7 @@ describe('request tool-call pairing at the loop boundary', () => {
     }
   })
 
-  it('a replace that shadows only the assistant call drops the orphan result from the request', async () => {
+  it('a replace that shadows only the assistant call drops the orphan result and logs its reason', async () => {
     const adapter = new MockAdapter([
       toolCallResponse('orphaned', 'echo-fixture', { text: 'x' }),
       textResponse('second request'),
@@ -235,6 +274,64 @@ describe('request tool-call pairing at the loop boundary', () => {
         && event.data.message.toolCallId === 'orphaned')).toBe(true)
       // No call was repaired: the only change was dropping the orphan result.
       expect(agent.session.snapshotEvents().some(event => event.type === 'agent/tool-pair-repair')).toBe(false)
+      // The withheld result is a durable fact, so the request is reconstructable from the log.
+      const drop = agent.session.snapshotEvents().find(event => event.type === 'agent/tool-pair-drop')
+      expect(drop).toMatchObject({ ignorable: true })
+      expect(loggedDrops(agent)).toEqual([{ callId: 'orphaned', reason: 'orphan' }])
+      expect(withheldResults(agent, request.messages)).toEqual(['orphaned'])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('withholds a duplicate tool result and names it in a durable drop event', async () => {
+    const adapter = new MockAdapter([
+      toolCallResponse('twice', 'echo-fixture', { text: 'x' }),
+      textResponse('second request'),
+    ])
+    const ctx = await harness(adapter)
+    try {
+      ctx.tools.register(defineContentToolFixture({
+        name: 'echo-fixture',
+        description: 'a tool that echoes its input',
+        parameters: { text: { type: 'string', description: 'the text to echo' } },
+        execute: async args => [{ type: 'text', text: args.text ?? '' }],
+      }))
+      const agent = await ctx.agentLoop.create(SessionId('pair-after-duplicate-result'), { provider: 'mock', model: 'mock' })
+
+      send(agent, 'call the tool')
+      await agent.whenIdle()
+
+      // A second result for an already-answered call: a recovery or re-append cannot be sent,
+      // because a strict provider rejects the duplicate as a result with no pending call.
+      const original = agent.session.snapshotEvents().find(e => e.type === 'tool/result')!
+      const call = agent.session.snapshotEvents().find(e => e.type === 'tool/call')!
+      agent.session.append('tool/result', {
+        turn: original.data.turn,
+        step: original.data.step,
+        message: createToolResultMessage({
+          callId: original.data.message.toolCallId,
+          content: [{ type: 'text', text: 'second answer' }],
+          isError: false,
+        }),
+      }, { surfaceOp: 'append', sourceEventSeqs: [call.seq] })
+
+      send(agent, 'continue')
+      await agent.whenIdle()
+
+      // The call is answered once on the wire; the second answer is named by the durable event.
+      const request = adapter.requests.at(-1)!
+      const answers = request.messages.filter(message => message.role === 'tool'
+        && String((message as { toolCallId?: string }).toolCallId) === 'twice')
+      expect(answers).toHaveLength(1)
+      const drop = agent.session.snapshotEvents().find(event => event.type === 'agent/tool-pair-drop')
+      expect(drop).toMatchObject({ ignorable: true })
+      expect(loggedDrops(agent)).toEqual([{ callId: 'twice', reason: 'duplicate' }])
+      // The only model-invisible result is the one the log names: no unlogged difference.
+      expect(withheldResults(agent, request.messages)).toEqual(['twice'])
+      // The withheld result stays in the durable log; only the request omits it.
+      expect(agent.session.snapshotEvents().filter(event => event.type === 'tool/result'
+        && event.data.message.toolCallId === 'twice')).toHaveLength(2)
     } finally {
       await ctx.fiber.dispose()
     }

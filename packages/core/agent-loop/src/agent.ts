@@ -739,6 +739,16 @@ export class ReactLoopAgent implements Agent {
       }, { ignorable: true })
     }
     if (paired.dropped.length > 0) {
+      // A dropped result never reaches the model, so the request is reconstructable from the log
+      // only when the log names it: the durable event is the record, the warning is a debug echo.
+      session.append('agent/tool-pair-drop', {
+        turn: position.turn,
+        step: position.step,
+        dropped: paired.dropped.map(drop => ({
+          callId: drop.callId,
+          reason: drop.reason,
+        })),
+      }, { ignorable: true })
       this.loopCtx.logger.warn(
         'agent-loop: dropped %d orphan or duplicate tool result(s) from the request: %s',
         paired.dropped.length,
