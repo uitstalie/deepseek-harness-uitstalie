@@ -7,7 +7,7 @@ import * as Persona from '@deepseek-ai/dsh-persona'
 import { PERSONA_SUFFIX_SECTION, PERSONA_PREFIX_SECTION } from '@deepseek-ai/dsh-persona'
 
 /** The harness-owned safety boundary that follows the persona prefix. */
-const BOUNDARY = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const BOUNDARY = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 
 const contexts: Context[] = []
 afterEach(async () => {

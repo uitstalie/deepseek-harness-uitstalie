@@ -180,6 +180,7 @@ The `harness:hard-boundary` section at order `10` follows the deployment persona
 
 ```markdown
 Hard boundary:
+
 Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
 ```
 

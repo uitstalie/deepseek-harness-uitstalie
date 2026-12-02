@@ -14,7 +14,7 @@ import AgentRegistry, { type Agent, type AssistantStreamFrame } from '@deepseek-
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 
 /** The harness-owned safety boundary registered next to the identity. */
-const BOUNDARY = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const BOUNDARY = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
 

@@ -264,9 +264,10 @@ export const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
 /**
  * The safety boundary text. It is not configurable: no style, persona, seat, or
  * deployment instruction outranks a safety, approval, sandbox, tool-permission,
- * or workspace rule.
+ * or workspace rule. The label and the rule are separate Markdown paragraphs so
+ * a pinned system prompt keeps one line per paragraph under `verify-md-wrap`.
  */
-export const HARD_BOUNDARY_TEXT = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+export const HARD_BOUNDARY_TEXT = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/

@@ -14,7 +14,7 @@ import type { PromptContextOrderName, PromptPresentation, PromptSectionOrderName
  */
 const BUILT_IN = ['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'deployment:persona-suffix']
 const IDENTITY = 'You are an AI agent powered by DeepSeek Harness.'
-const BOUNDARY = 'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const BOUNDARY = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 const SECTION_ORDER_NAMES = [
   'HARNESS_IDENTITY', 'DEPLOYMENT_PERSONA_PREFIX', 'HARD_BOUNDARY', 'PERSONALITY', 'WORKING_DISCIPLINE',
   'PLAN_POLICY', 'TEAM_POLICY', 'PERSONALITY_OUTPUT_STYLE', 'PERSONALITY_WRITING_RULES',

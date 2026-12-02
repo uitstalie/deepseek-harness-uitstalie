@@ -1337,6 +1337,6 @@ describe('search guidance registered with its tools', () => {
 /** Preserve the harness openers and exact section separators in the oracle. */
 function withPersona(...sections: string[]): string {
   return ['You are an AI agent powered by DeepSeek Harness.',
-    'Hard boundary:\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.',
+    'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.',
     ...sections].join('\n\n')
 }
