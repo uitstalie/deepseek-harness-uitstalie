@@ -8,8 +8,8 @@
  * reports the remaining classes of difference (unused registered tools and the
  * bash/pwsh platform alternative) without failing for them.
  *
- * Exit code 1 when the number of unsatisfiable names (missing from the catalog,
- * or provided only by a removed row) exceeds {@link MAX_ANOMALIES}.
+ * Exit code 1 when an allowed name is missing from the catalog, or when the
+ * number of names provided only by a removed row exceeds {@link MAX_ANOMALIES}.
  * @module
  */
 
@@ -18,7 +18,7 @@ import { resolve } from 'node:path'
 import { load } from 'js-yaml'
 import { loadCordisYaml } from './cordis-yaml.ts'
 import { countTokens } from '../packages/uitstalie/token-calculator/src/tokenizer.ts'
-import { ALWAYS_VISIBLE } from '../packages/preset/agent-preset/src/tool-face.ts'
+import { presetToolFace } from '../packages/preset/agent-preset/src/tool-face.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const CATALOG = 'docs/tool-catalog.md'
@@ -213,8 +213,9 @@ export function reconcile(
     }
     const allow = allowOf(declaration)
     const everywhere = new Set([...byPackage.values()].flat())
-    const always = ALWAYS_VISIBLE.filter(name => everywhere.has(name) && !allow.includes(name))
-    const visible = [...allow, ...always]
+    const face = presetToolFace(allow)
+    const always = [...face].filter(name => !allow.includes(name) && everywhere.has(name))
+    const visible = [...face]
     const allowedByKept = new Set([...keptPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const allowedByRemoved = new Set([...removedPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const missing = allow.filter(name => !everywhere.has(name))
@@ -244,7 +245,14 @@ export function reconcile(
 
 /** Print the reports and return the process exit code. */
 export function report(reports: readonly FaceReport[]): number {
-  const anomalyCount = reports.reduce((total, item) => total + item.missing.length + item.orphaned.length, 0)
+  // An allowed name no tool package registers is a misconfiguration of the
+  // preset declaration, not a tolerated anomaly: it can never appear on the face.
+  const unknown = reports.flatMap(item => item.missing.map(name => `${item.id}: ${name}`))
+  if (unknown.length > 0) {
+    console.error(`verify-preset-faces: unknown tool name(s) in a preset allow list: ${unknown.join(', ')}`)
+    return 1
+  }
+  const anomalyCount = reports.reduce((total, item) => total + item.orphaned.length, 0)
   for (const item of reports) {
     console.log(`preset ${item.id} (extends ${item.extends}): ${item.effective} tools`
       + ` [allow ${item.allow}${item.always.length > 0 ? `, +${item.always.length} always (${item.always.join(', ')})` : ''}`

@@ -1,4 +1,4 @@
-# Agent preset reviewer: the ptc preset with a four-tool read-only face.
+# Agent preset reviewer: the ptc preset with a read-only face.
 #
 # The declaration is derivation, not a copy: `extends` resolves the ptc rows,
 # `remove` drops every row this role does not use (the PTC registry root
@@ -10,7 +10,7 @@
       config:
         id: reviewer
         name: Reviewer
-        description: 'Read-only review face: glob, grep, read, and read_image.'
+        description: 'Read-only review face: session events, glob, grep, read, and read_image.'
         role: reviewer
         order: 5
         extends: ptc

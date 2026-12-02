@@ -332,7 +332,7 @@ const FACE_CASES: readonly { preset: string; base: string; derived: string }[] =
 for (const { preset, base, derived } of FACE_CASES) {
   test(`preset ${preset} shows exactly its allow list plus the always-visible tools`, async () => {
     const { wire, registered } = await wireOf(preset, base, derived)
-    const face = new Set([...allowOf(derived), ...ToolFacePlugin.ALWAYS_VISIBLE])
+    const face = ToolFacePlugin.presetToolFace(allowOf(derived))
     const unexpected = wire.filter(name => !face.has(name))
     // No leak: every wire name is declared by the face.
     expect(unexpected).toEqual([])

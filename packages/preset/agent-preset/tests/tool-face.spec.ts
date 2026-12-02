@@ -138,4 +138,20 @@ describe('agent-preset tool-face', () => {
     await expect(preset.scope.ctx.plugin(toolFace, { allow: [] }))
       .rejects.toThrow('agent-preset tool-face: `allow` must name at least one tool')
   })
+
+  it('computes the whole face in one place', () => {
+    expect([...toolFace.presetToolFace(['read'])].sort())
+      .toEqual(['read', 'workspace_message', 'writing_lint'].sort())
+  })
+
+  it('rejects an allow list that restates an always-visible tool', async () => {
+    // The preset files are the only table of the face; restating the baseline
+    // is a declaration bug that would drift the moment the baseline changes.
+    expect(() => toolFace.presetToolFace(['read', 'workspace_message']))
+      .toThrow('agent-preset tool-face: `allow` restates always-visible tool(s) workspace_message; the face adds them already')
+    const ctx = await mount()
+    const preset = await mintPresetScope(ctx)
+    await expect(preset.scope.ctx.plugin(toolFace, { allow: ['read', 'workspace_message'] }))
+      .rejects.toThrow('restates always-visible tool(s) workspace_message')
+  })
 })

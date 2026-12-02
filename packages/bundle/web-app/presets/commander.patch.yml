@@ -40,7 +40,6 @@
                 - session_event_read
                 - workspace_tasks
                 - workspace_sessions
-                - workspace_message
                 - subagent
                 - subagent_fork
                 - ask_user_question

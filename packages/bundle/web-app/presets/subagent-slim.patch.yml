@@ -2,8 +2,7 @@
 #
 # Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops
 # dispatch, planning, delivery, and web rows, and `add` mounts the tool face.
-# `bash` and `pwsh` are both allowed: a deployment registers one of them, so the
-# model face carries ten tools.
+# `bash` and `pwsh` are both allowed: a deployment registers one of them.
 - insert:
     - id: preset-subagent-slim
       name: '@deepseek-ai/dsh-agent-preset'
