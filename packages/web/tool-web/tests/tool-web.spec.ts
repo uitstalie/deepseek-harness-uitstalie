@@ -460,6 +460,15 @@ describe('web_fetch presentation meta and result view', () => {
       .toEqual({ url: 'https://a.test', statusCode: 404, truncated: true })
   })
 
+  it('reports an unknown HTTP status in the render text and omits it from meta', () => {
+    const value = { url: 'https://a.test', truncated: false, body: { kind: 'text' as const, content: 'body' } }
+    expect(formatFetchOutput(value, NO_CAP)).toContain('Fetched https://a.test (HTTP status unknown)')
+    expect(fetchMetaFromValue(value, NO_CAP)).toEqual({ url: 'https://a.test', truncated: false })
+    expect(fetchMetaFromResult({ url: 'https://a.test', truncated: false })).toEqual({ url: 'https://a.test', truncated: false })
+    // The fetch card states a status; an unknown one must fall back instead of inventing 200.
+    expect(presentFetchResult({ url: 'https://a.test' }, toolResult({ url: 'https://a.test', truncated: false }, 'body'))).toBeUndefined()
+  })
+
   it('projects truncated: true when the output cap cut a body the provider did not, matching the render footer', () => {
     // The provider reports truncated: false, but conversion outgrows the cap, so
     // the render text carries the truncation footer. The meta must agree.
@@ -801,6 +810,22 @@ describe('tool-web execution through the real registry', () => {
     expect(out.meta).toEqual({ url: 'https://a.test', statusCode: 200, truncated: true })
     const view = ctx.tools.get('web_fetch')?.presentResult?.({ url: 'https://a.test' }, { content: out.content, isError: out.isError, ...out.meta !== undefined ? { meta: out.meta } : {} })
     expect(view).toMatchObject({ card: 'web', kind: 'fetch', url: 'https://a.test', statusCode: 200, truncated: true })
+    await fiber.dispose()
+  })
+
+  it('keeps a provider that cannot know the HTTP status honest end to end', async () => {
+    const fetchProvider = {
+      id: 'stub-fetch',
+      available: () => available,
+      fetch: (request: { url: string }) => Promise.resolve({
+        url: request.url, body: { kind: 'text' as const, content: 'ok' }, truncated: false,
+      }),
+    }
+    const { fiber, call } = await mountTools({ webConfig: { fetchProvider: 'stub-fetch' }, fetchProvider })
+    const out = await call('web_fetch', { url: 'https://a.test' })
+    expect(out.value).not.toHaveProperty('statusCode')
+    expect(out.content.map(block => block.type === 'text' ? block.text : '').join('')).toContain('(HTTP status unknown)')
+    expect(out.meta).toEqual({ url: 'https://a.test', truncated: false })
     await fiber.dispose()
   })
 

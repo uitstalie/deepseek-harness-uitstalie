@@ -96,10 +96,18 @@ export interface WebFetchRequest {
  * represent the resource.
  */
 export interface WebFetchResult {
-  /** The final URL after allowed redirects (the request URL is in the request). */
+  /**
+   * URL the retrieved content is attributed to. A provider that observes
+   * redirects reports the final URL; otherwise this is the request URL and does
+   * not claim to be final.
+   */
   readonly url: string
-  /** HTTP status code of the fetched response. */
-  readonly statusCode: number
+  /**
+   * HTTP status code of the fetched response when the provider observed one.
+   * Omitted means the provider cannot know the target's status; consumers must
+   * render it as unknown instead of assuming 200.
+   */
+  readonly statusCode?: number
   /** Decoded body, classified by content kind. */
   readonly body: WebFetchBody
   /** True when the provider capped the decoded body. */

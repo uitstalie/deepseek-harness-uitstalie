@@ -298,8 +298,9 @@ interface RenderedFetch {
  * @param result - the seam's fetch outcome.
  * @param maxOutputChars - cap on the complete returned string; a cut body gets
  *   the same fetch-something-narrower notice as provider-side truncation.
- * @returns the complete `Fetched <url> (HTTP <status>)`-headed text and whether
- *   the provider, a source cut, or the cap trimmed the content.
+ * @returns the complete `Fetched <url> (HTTP <status>)`-headed text — with
+ *   `HTTP status unknown` when the provider cannot know it — and whether the
+ *   provider, a source cut, or the cap trimmed the content.
  */
 function renderFetchOutput(result: WebFetchResult, maxOutputChars: number): RenderedFetch {
   const byCap = renderCache.get(result) ?? new Map<number, RenderedFetch>()
@@ -328,7 +329,8 @@ const renderCache = new WeakMap<WebFetchResult, Map<number, RenderedFetch>>()
  * @returns the bounded text and effective truncation.
  */
 function computeFetchOutput(result: WebFetchResult, maxOutputChars: number): RenderedFetch {
-  const header = `Fetched ${result.url} (HTTP ${result.statusCode})\n\n${EXTERNAL_WEB_CONTENT_NOTICE}\n\n`
+  const status = result.statusCode === undefined ? 'HTTP status unknown' : `HTTP ${result.statusCode}`
+  const header = `Fetched ${result.url} (${status})\n\n${EXTERNAL_WEB_CONTENT_NOTICE}\n\n`
   const rendered = renderBody(result.body, maxOutputChars)
   const prefix = `${header}${rendered.text}`
   const truncated = result.truncated || rendered.sourceTruncated || prefix.length > maxOutputChars
@@ -371,10 +373,10 @@ export function presentFetchCall(args: { url: string }): GenericCallView {
  * header line (see the web-result-card Agent Note).
  */
 export interface WebFetchMeta {
-  /** The final URL after allowed redirects. */
+  /** The URL the content is attributed to; final only when the provider observed redirects. */
   url: string
-  /** HTTP status code of the fetched response. */
-  statusCode: number
+  /** HTTP status code, absent when the provider cannot know it. */
+  statusCode?: number
   /** True when the provider, a source cut, or the output cap trimmed the content. */
   truncated: boolean
 }
@@ -389,10 +391,14 @@ export interface WebFetchMeta {
  * @param value - the canonical `web_fetch` output value (the seam's result shape).
  * @param maxOutputChars - the deployment's output cap, the same one
  *   {@link formatFetchOutput} applies to the render text.
- * @returns the URL, status code, and effective truncation flag.
+ * @returns the URL, status code when observed, and effective truncation flag.
  */
 export function fetchMetaFromValue(value: WebFetchResult, maxOutputChars: number): JsonValue {
-  return { url: value.url, statusCode: value.statusCode, truncated: renderFetchOutput(value, maxOutputChars).truncated }
+  return {
+    url: value.url,
+    ...value.statusCode === undefined ? {} : { statusCode: value.statusCode },
+    truncated: renderFetchOutput(value, maxOutputChars).truncated,
+  }
 }
 
 /**
@@ -406,8 +412,9 @@ export function fetchMetaFromValue(value: WebFetchResult, maxOutputChars: number
 export function fetchMetaFromResult(meta: unknown): WebFetchMeta | undefined {
   if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return undefined
   const { url, statusCode, truncated } = meta as Record<string, unknown>
-  if (typeof url !== 'string' || typeof statusCode !== 'number' || typeof truncated !== 'boolean') return undefined
-  return { url, statusCode, truncated }
+  if (typeof url !== 'string' || typeof truncated !== 'boolean') return undefined
+  if (statusCode !== undefined && (typeof statusCode !== 'number' || !Number.isInteger(statusCode))) return undefined
+  return { url, ...statusCode === undefined ? {} : { statusCode }, truncated }
 }
 
 /**
@@ -425,7 +432,9 @@ export function fetchMetaFromResult(meta: unknown): WebFetchMeta | undefined {
 export function presentFetchResult(args: { url: string }, result: ToolResult): WebFetchResultView | undefined {
   if (result.isError) return undefined
   const meta = fetchMetaFromResult(result.meta)
-  if (meta === undefined) return undefined
+  // The fetch card states an HTTP status; an unknown one falls back to the
+  // generic card instead of inventing a number.
+  if (meta?.statusCode === undefined) return undefined
   return {
     card: 'web',
     kind: 'fetch',
@@ -462,7 +471,7 @@ export function applyWebFetchTool(ctx: Context, timeoutMs: number, maxOutputChar
         additionalProperties: false,
         properties: {
           url: { type: 'string', required: true },
-          statusCode: { type: 'integer', required: true },
+          statusCode: { type: 'integer' },
           body: {
             required: true,
             oneOf: [
@@ -503,7 +512,7 @@ export function applyWebFetchTool(ctx: Context, timeoutMs: number, maxOutputChar
       )
       return {
         url: result.url,
-        statusCode: result.statusCode,
+        ...result.statusCode === undefined ? {} : { statusCode: result.statusCode },
         body: { kind: result.body.kind, content: result.body.content },
         truncated: result.truncated,
       }
