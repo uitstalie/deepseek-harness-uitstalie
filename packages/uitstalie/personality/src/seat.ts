@@ -3,7 +3,7 @@
  *
  * A seat is derived from the Session's agent-preset id. Dialogue seats (the
  * long-running super and general-purpose agents) render the full persona and
- * output style; task seats render the two-line identity and no persona or
+ * output style; task seats render the brief identity and no persona or
  * style, keeping the writing rules. A seat never changes the tool face or the
  * wire contract.
  * @module @deepseek-ai/dsh-personality/seat
@@ -54,10 +54,11 @@ export const SEAT_PROFILES: Readonly<Record<string, SeatProfile>> = Object.freez
 export const SEAT_BRIEF_SECTION_NAME = 'harness:seat-brief'
 
 /**
- * Task-seat identity text. `{{seat}}` and `{{seat_duties}}` are registered by
- * the agent loop from the Session's preset.
+ * Task-seat identity and duties text. `{{seat}}` and `{{seat_duties}}` are
+ * registered by the agent loop from the Session's preset; the preset persona
+ * prefix states only the identity line, so these duties are stated once.
  */
-export const SEAT_BRIEF_TEXT = 'You are the {{seat}}. Your job is {{seat_duties}}. Reply content-first; do not adopt a voice.'
+export const SEAT_BRIEF_TEXT = 'You are the {{seat}}. Your job in this session is {{seat_duties}}. The work is judged by what it produces: reply content-first and do not adopt a voice.'
 
 /**
  * Resolve the rendering profile of one preset.

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_SCHEMA, load, Type } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
+import { SEAT_BRIEF_TEXT } from '@deepseek-ai/dsh-personality/src/seat.ts'
 
 interface PresetRow {
   readonly id?: string
@@ -82,24 +83,33 @@ function personaPrefix(preset: PresetDeclaration): string {
   return typeof prefix === 'string' ? prefix : ''
 }
 
-describe('identity template', () => {
-  const cases = [
-    ['cordis', 'You are {{name}}, running inside DeepSeek Harness on {{model}}.'],
-    ['standard', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-    ['ptc', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-    ['minimal', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-    ['actor', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-    ['reviewer', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-    ['subagent-slim', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
-  ] as const
+/** The six task-seat presets; their prefix states only the identity line. */
+const TASK_PRESETS = ['standard', 'ptc', 'minimal', 'actor', 'reviewer', 'subagent-slim'] as const
+const TASK_IDENTITY = 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'
 
-  for (const [id, expected] of cases) {
-    it(`deduplicates the first identity line in ${id}`, () => {
-      const first = personaPrefix(readPreset(`${id}.patch.yml`)).split('\n')[0]
-      expect(first).toBe(expected)
-      expect(first).not.toContain('an agent running')
+describe('identity template', () => {
+  it('keeps the three-paragraph dialogue identity in cordis', () => {
+    const prefix = personaPrefix(readPreset('cordis.patch.yml'))
+    expect(prefix.split('\n')[0]).toBe('You are {{name}}, running inside DeepSeek Harness on {{model}}.')
+    expect(prefix.split('\n\n')).toHaveLength(3)
+  })
+
+  for (const id of TASK_PRESETS) {
+    it(`states one identity line in ${id} and leaves the duties to the seat brief`, () => {
+      const prefix = personaPrefix(readPreset(`${id}.patch.yml`))
+      expect(prefix).toBe(TASK_IDENTITY)
+      expect(prefix).not.toContain('an agent running')
+      expect(prefix).not.toContain('seat_duties')
     })
   }
+
+  it('renders the seat duties once in every task preset', () => {
+    for (const id of TASK_PRESETS) {
+      const rendered = `${personaPrefix(readPreset(`${id}.patch.yml`))}\n\n${SEAT_BRIEF_TEXT}`
+      expect(rendered.match(/Your job in this session is/gu)).toHaveLength(1)
+      expect(rendered).toContain('{{seat_duties}}')
+    }
+  })
 })
 
 describe('minimal agent preset', () => {

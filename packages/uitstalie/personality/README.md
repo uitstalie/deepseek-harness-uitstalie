@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes the sections its seat selects: for a dialogue seat the profile at order 100, the role-selected output style at 690, and the enabled writing rules at 695; for a task seat the two-line `harness:seat-brief` identity instead of the profile and output style, with the writing rules kept. Every seat also gets `harness:working-discipline` at order 300 (status and object discipline) and a root dialogue seat gets `personality_apply`; ordinary and super roots use independent style files. `personality_analyze` scans session records and returns evidence-backed candidates without writing; root agents also get `personality_apply`, which owns both global files and writes confirmed candidates or one writing-rules action after `confirm: true`. No workspace overlay, turn-end learning, history file, or settings page.
+`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes the sections its seat selects: for a dialogue seat the profile at order 100, the role-selected output style at 690, and the enabled writing rules at 695; for a task seat the `harness:seat-brief` identity and duties instead of the profile and output style, with the writing rules kept. Every seat also gets `harness:working-discipline` at order 300 (status and object discipline) and a root dialogue seat gets `personality_apply`; ordinary and super roots use independent style files. `personality_analyze` scans session records and returns evidence-backed candidates without writing; root agents also get `personality_apply`, which owns both global files and writes confirmed candidates or one writing-rules action after `confirm: true`. No workspace overlay, turn-end learning, history file, or settings page.
 
 ## Table of Contents
 
@@ -86,7 +86,7 @@ How you read this user:
 ##### Seat brief (order 100, task seats)
 
 ```markdown
-You are the executor. Your job is producing the change the task asks for. Reply content-first; do not adopt a voice.
+You are the executor. Your job in this session is producing the change the task asks for. The work is judged by what it produces: reply content-first and do not adopt a voice.
 ```
 
 ##### Working discipline (order 300, every seat)

@@ -39,8 +39,6 @@
             config:
               prefix: |-
                 You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
-
-                Your job in this session is {{seat_duties}}. The work is judged by what it produces, not by how it sounds: keep replies plain, factual, and content-first.
         add:
           - id: tool-face
             name: '@deepseek-ai/dsh-agent-preset/tool-face'
