@@ -332,6 +332,7 @@ test('the recorded preset selects the seat sections', async () => {
   expect(discipline).toContain('Object discipline:')
   expect(discipline).toContain(WORKING_DISCIPLINE_TEXT)
   expect(discipline).toContain('5. A fallback that guarantees the outcome is not a fix')
+  expect(discipline).toContain('6. A fallback that makes a failure look like success is a finding, not a repair')
   await actorHandle.dispose()
   await commanderHandle.dispose()
 })

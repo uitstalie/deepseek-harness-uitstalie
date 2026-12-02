@@ -30,4 +30,5 @@ export const WORKING_DISCIPLINE_TEXT = [
   '- If the user rejects the same request a second time, stop repeating your conclusion: list the object you verified, name the two objects your evidence could describe, and ask one bounded question.',
   '- An attached screenshot is the user\'s observation of their screen, not conversation content: describe it and reconcile it with your claim before answering.',
   '5. A fallback that guarantees the outcome is not a fix: with the source at hand, name the root cause and change it there. A defensive branch added so the result looks right hides the failure and moves the next reader further from it.',
+  '6. A fallback that makes a failure look like success is a finding, not a repair: a defaulted exit code, an empty result for a failed read, {} for unparsed arguments, or a guessed mode all hide an unhandled failure. Present-but-broken is not absent — report it where the decision was made.',
 ].join('\n')
