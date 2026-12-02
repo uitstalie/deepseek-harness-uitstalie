@@ -376,6 +376,8 @@ type AgentCancelCause =
 
 cause 是由 TypeScript 强制约束的同进程输入。活跃的取消持有者把同一个对象暴露为仅运行时的 `AbortSignal.reason`；signal 不授予协作监听器任何分类权限。持久 `turn/end` 以 `{ kind: 'aborted', reason: TurnEndCancelCause }` 记录结果，取消原因随终态结果一起持久化。
 
+`Agent.cancel()` 还会在它中止活动之前发布 `agent/cancel`，Agent 空闲时也会发布；因此，拥有该 Agent 所启动工作的服务——subagent 后代与后台任务——会用同一个请求停止它们。普通轮次结束从不发布它。`hook` 取消会替换失败的工作，而不是停止已拥有的工作；dispose 自身的边沿已经覆盖 Agent 离开注册表的情况。
+
 [事件分类](../architecture.zh.md#events)负责 `agent/*` 生命周期、检查点与 waterfall（瀑布式事件）约定。轮次和步骤边界是持久会话事件，而不是 agent emit。
 
 <a id="initiating-agent"></a>
