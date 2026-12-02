@@ -1,26 +1,65 @@
 /**
  * Resolve one Agent's explicit role.
  *
- * The role is global Agent metadata, not a personality or organizer concern:
- * it comes from `agent.options.role`, an undeclared root is `agent`, and any
- * delegated child is `subagent` from durable lineage. Cwd, workspace titles,
- * preset names, and tool presence never participate.
+ * The role is global Agent metadata, not a personality or organizer concern.
+ * `AgentOptions.role` is its only authority: the creator declares it, and a
+ * value outside `AgentRole` is a misconfiguration that throws instead of
+ * degrading to an ordinary Agent. An Agent created without a declaration takes
+ * its role from durable lineage alone — a delegated child is `subagent`, an
+ * undeclared root is `agent`. Cwd, workspace titles, preset names, and tool
+ * presence never participate.
  * @module @deepseek-ai/dsh-agent/role
  */
 
+import type { SessionHeader } from '@deepseek-ai/dsh-session'
+import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { Agent } from './types.ts'
 import type { AgentRole } from './runtime-types.ts'
 
+/** The durable header fields that declare an Agent's lineage. */
+export type AgentLineage = Pick<SessionHeader, 'origin' | 'parentSession' | 'delegationDepth'>
+
 /**
- * Resolve one Agent's effective role; child lineage wins over a declared value.
- * @param agent - live Agent carrying the durable header and live options.
- * @returns the effective role.
+ * Check one declared role against the closed `AgentRole` set.
+ * @param role - the declared role, typed as `AgentRole` by every declaration site
+ *   but readable from untyped plugin options and persisted configuration at runtime.
+ * @returns the same role when it names a member.
+ * @throws when the value is not a member of `AgentRole`.
+ */
+export function assertAgentRole(role: AgentRole): AgentRole {
+  switch (role) {
+    case 'subagent':
+    case 'agent':
+    case 'super':
+      return role
+    default:
+      return assertNever(role, 'Agent role')
+  }
+}
+
+/**
+ * Resolve the role an Agent is created with.
+ * @param declared - `AgentOptions.role`, the creator's explicit decision.
+ * @param lineage - durable header fields naming the creator and the delegation depth.
+ * @returns the validated declared role, `subagent` for a delegated child, or `agent` for an undeclared root.
+ * @throws when the declared value is not a member of `AgentRole`.
+ */
+export function resolveAgentRole(declared: AgentRole | undefined, lineage: AgentLineage): AgentRole {
+  if (declared !== undefined) return assertAgentRole(declared)
+  if (lineage.origin === 'subagent'
+    || lineage.parentSession !== undefined
+    || (lineage.delegationDepth !== undefined && lineage.delegationDepth > 0)) return 'subagent'
+  return 'agent'
+}
+
+/**
+ * Read one Agent's resolved role.
+ * @param agent - Agent whose creator resolved the role when it was constructed.
+ * @returns the role sealed at creation.
+ * @throws when the Agent carries no resolved role, or a value outside `AgentRole`.
  */
 export function agentRoleOf(agent: Agent): AgentRole {
-  const header = agent.session.header
-  if (header.origin === 'subagent'
-    || header.parentSession !== undefined
-    || (header.delegationDepth ?? 0) > 0) return 'subagent'
-  const declared = (agent as { options?: { role?: unknown } }).options?.role
-  return declared === 'super' || declared === 'subagent' ? declared : 'agent'
+  const role = agent.role
+  if (role === undefined) throw new Error(`agent ${String(agent.id)}: no role was resolved at creation`)
+  return assertAgentRole(role)
 }

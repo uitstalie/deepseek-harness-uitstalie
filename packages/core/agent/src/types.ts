@@ -21,7 +21,7 @@ export type AgentRole = 'subagent' | 'agent' | 'super'
 export interface Agent {
   /** Session-backed Agent identity. */
   readonly id: SessionId
-  /** Effective role of this Agent; live registries always set it, minimal test faces may omit it. */
+  /** Effective role of this Agent, sealed at creation; a test face that never reads it may omit it. */
   readonly role?: AgentRole
 }
 

@@ -22,6 +22,8 @@ import { turnBoundaryProjectionDefinition } from './projection.ts'
 export * from './runtime-types.ts'
 export * from './types.ts'
 
+export { agentRoleOf, assertAgentRole, resolveAgentRole } from './role.ts'
+export type { AgentLineage } from './role.ts'
 export { AgentModel, modelSelectionProjectionDefinition, installModelSelection } from './model-selection.ts'
 export type { ModelSelectionProjectionState } from './model-selection.ts'
 export type * from './projection.ts'
@@ -312,8 +314,9 @@ export class AgentRegistry extends Service {
    */
   /**
    * Resolve one live Agent's effective role.
-   * @param agent - Agent carrying durable lineage and live options.
-   * @returns the explicit child/super role, otherwise `agent`.
+   * @param agent - Agent whose creator resolved the role when it was constructed.
+   * @returns the role sealed at creation; the explicit child, super, or ordinary Agent role.
+   * @throws when the Agent carries no resolved role, or a value outside `AgentRole`.
    */
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, registry-resolved Agent role
   roleOf(agent: Agent): AgentRole {
