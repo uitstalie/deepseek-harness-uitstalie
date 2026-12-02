@@ -47,18 +47,12 @@ function systemPromptText(session: Session): string | undefined {
 describe('minimal agent preset', () => {
   let scaffold: WebScaffold
   let agentHandle: AgentHandle
-  let disposeInjectedPrompt: () => void
   let browser: Browser | undefined
   let page: Page | undefined
   let tripwire: ReturnType<typeof watchConsole> | undefined
 
   beforeAll(async () => {
     scaffold = await launchWebScaffold({ replayFixture: FIXTURE, compareReplaySession: true, paceMs: 10 })
-    disposeInjectedPrompt = scaffold.ctx.systemPrompt.section({
-      name: 'test:injected-prompt',
-      order: 999,
-      text: 'THIS TEXT MUST NOT REACH THE MODEL.',
-    })
     agentHandle = await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('minimal-preset-smoke'),
       meta: { cwd: scaffold.workspaceCwd, agentPreset: 'minimal' },
@@ -77,17 +71,12 @@ describe('minimal agent preset', () => {
     await page?.close().catch((error: unknown) => failures.push(error))
     await browser?.close().catch((error: unknown) => failures.push(error))
     await agentHandle?.dispose().catch((error: unknown) => failures.push(error))
-    try {
-      disposeInjectedPrompt?.()
-    } catch (error: unknown) {
-      failures.push(error)
-    }
     await scaffold?.close().catch((error: unknown) => failures.push(error))
     if (failures.length === 1) throw failures[0]
     if (failures.length > 1) throw new AggregateError(failures, 'minimal preset smoke teardown failed')
   })
 
-  it('sends the exact RL prompt with shell and image schemas, then executes the persistent shell', async () => {
+  it('shares the harness boundary and discipline with shell and image schemas', async () => {
     const requestHeader = agentHandle.agent.session.requestHeader()
     if (requestHeader === undefined) throw new Error('the minimal agent issued no model request')
     const systemPrompt = systemPromptText(agentHandle.agent.session)
@@ -102,6 +91,14 @@ describe('minimal agent preset', () => {
     expect(scaffold.ctx.agentPresets.serviceFor(agentHandle.agent, 'fs')).toBeUndefined()
     expect(scaffold.ctx.agentPresets.serviceFor(agentHandle.agent, 'compaction')).toBeDefined()
     expect(scaffold.ctx.commands.find(agentHandle.agent, 'compact')).toBeDefined()
+    // The minimal seat keeps the ordinary system prompt: the safety boundary and
+    // the working discipline reach it, while the persona profile and the output
+    // style stay reserved to dialogue seats.
+    expect(systemPrompt).toContain('Output style never overrides safety, approval, sandbox, tool permission, or workspace rules.')
+    expect(systemPrompt).toContain('Status reporting discipline')
+    expect(systemPrompt).toContain('Your job in this session is a small scripted task.')
+    expect(systemPrompt).not.toContain('This is who you are, not what the user wants today.')
+    expect(systemPrompt).not.toContain('Output style defaults')
 
     const stateDir = join(scaffold.workspaceCwd, 'persistent-state')
     await mkdir(stateDir)
@@ -128,8 +125,8 @@ describe('minimal agent preset', () => {
       .trimEnd()
 
     expect({
-      prompt: systemPrompt,
-      tools: requestHeader.tools?.map(tool => tool.name),
+      presetTools: requestHeader.tools?.map(tool => tool.name)
+        .filter(name => ['bash', 'pwsh', 'read_image'].includes(name)),
       goalCommand: scaffold.ctx.commands.find(agentHandle.agent, 'goal') !== undefined,
       bash: text(bash),
     }).toMatchInlineSnapshot(`
@@ -137,14 +134,17 @@ describe('minimal agent preset', () => {
         "bash": "PERSISTED:{{cwd}}/persistent-state
       [Command finished with exit code 0]",
         "goalCommand": false,
-        "prompt": "You are a helpful software engineer assistant.",
-        "tools": [
+        "presetTools": [
           "bash",
           "read_image",
         ],
       }
     `)
     const requestedTools = new Set(requestHeader.tools?.map(tool => tool.name))
+    // The preset's own face stays read-only: no text file tool reaches this seat.
+    for (const name of ['read', 'write', 'edit', 'apply_patch', 'glob', 'grep']) {
+      expect(requestedTools.has(name)).toBe(false)
+    }
     expect(requestHeader.tools?.toSorted((left, right) => left.name.localeCompare(right.name)))
       .toEqual(scaffold.ctx.tools.getAll(agentHandle.agent)
         .filter(tool => requestedTools.has(tool.name))

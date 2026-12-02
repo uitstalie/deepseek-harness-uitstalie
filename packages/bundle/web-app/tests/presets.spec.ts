@@ -102,6 +102,25 @@ describe('identity template', () => {
   }
 })
 
+describe('minimal agent preset', () => {
+  const preset = readPreset('minimal.patch.yml')
+  const rows = pluginRows(preset.config.plugins ?? [])
+  const persona = rowConfig(rows.find(row => row.id === 'persona'))
+  const fs = rowConfig(rows.find(row => row.id === 'tool-fs'))
+
+  it('leaves the prompt unmasked so the harness boundary and discipline reach this seat', () => {
+    // A complete persona would replace every other system section, including
+    // `harness:hard-boundary` and `harness:working-discipline`.
+    expect(persona?.complete).toBeUndefined()
+    expect(persona?.includeRuntimeContext).toBe(false)
+  })
+
+  it('keeps the read-only script face: image reads and the persistent shell only', () => {
+    expect(fs).toMatchObject({ read: false, readImage: true, write: false, edit: false })
+    expect(preset.config.plugins?.map(row => row.id)).toEqual(['persona', 'tool-fs', 'compaction', 'persistent-shell'])
+  })
+})
+
 describe('cordis agent preset', () => {
   const preset = readPreset('cordis.patch.yml')
   const rows = pluginRows(preset.config.plugins ?? [])
