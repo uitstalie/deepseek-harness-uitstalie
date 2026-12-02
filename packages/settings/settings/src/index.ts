@@ -323,6 +323,12 @@ export class SettingsForms extends Service {
   get writable(): boolean { return true }
   /** Current profile patch shown by the native configuration editor. */
   get documentPath(): string { return this.ownerContext.configEditor.documentPath }
+  /**
+   * Whether this provider owns a local document the settings page can open.
+   * The document comes from `configEditor`, which this service requires, so the
+   * controller projects this answer instead of assuming one.
+   */
+  get hasDocument(): boolean { return this.documentPath.length > 0 }
   /** Locate the profile patch for native editing.
    * @returns The existing profile patch path.
    */

@@ -99,7 +99,7 @@ export class SettingsController extends TypertRemoteService {
     const settings = this.provider()
     return {
       writable: settings.writable,
-      hasDocument: true,
+      hasDocument: settings.hasDocument,
       namespaces: settings.describe({ redactSecrets: true }).map(namespaceView),
     }
   }

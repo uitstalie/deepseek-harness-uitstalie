@@ -46,6 +46,14 @@ describe('settings Remote', () => {
     expect(remoteErrorOf(failure)?.code).toBe('gateway/internal')
   })
 
+  it('projects the provider document capability instead of assuming one', async () => {
+    const { ctx, controller } = await boot()
+    const hasDocument = vi.spyOn(ctx.settings, 'hasDocument', 'get').mockReturnValue(false)
+    expect(controller.describe()).toMatchObject({ hasDocument: false })
+    hasDocument.mockReturnValue(true)
+    expect(controller.describe()).toMatchObject({ hasDocument: true })
+  })
+
   it('opens the profile patch and contains opener failure and cancellation', async () => {
     const { ctx, profile } = await configurationFixture()
     const openTextFile = vi.fn(async (_path: string, _signal: AbortSignal) => {})
