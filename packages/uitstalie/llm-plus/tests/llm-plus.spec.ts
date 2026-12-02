@@ -202,6 +202,23 @@ test('openai-completions: a usage-only frame after finish still lands before fin
   })
 })
 
+const OPENAI_TRUNCATED_SSE = [
+  'data: {"choices":[{"delta":{"content":"半截"}}]}',
+  '',
+  'data: [DONE]',
+  '',
+].join('\n')
+
+test('openai-completions: a stream that ends before finish fails with STREAM_CLOSED, not a normal stop', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_TRUNCATED_SSE]]
+
+  const chunks = await collect(ctx, { provider: 'ds-plus', model: 'm', messages: [userMessage('hi')] })
+
+  expect(chunks.some(chunk => chunk.type === 'finish' && chunk.reason.kind === 'stop')).toBe(false)
+  expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'error', failure: { code: 'STREAM_CLOSED' } } })
+})
+
 const ANTHROPIC_SSE = [
   'event: message_start',
   'data: {"message":{"usage":{"input_tokens":12,"output_tokens":1,"cache_read_input_tokens":3}}}',

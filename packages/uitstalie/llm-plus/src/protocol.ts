@@ -10,7 +10,7 @@
  * @module @deepseek-ai/dsh-llm-plus/protocol
  */
 
-import { ToolCallId, type GenerateOptions, type LlmDiscoveredModel, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { LlmError, ToolCallId, type GenerateOptions, type LlmDiscoveredModel, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { ResolvedRoute } from './config.ts'
@@ -124,8 +124,9 @@ export interface StreamTranslator {
    */
   push(event: SseEvent): StreamChunk[]
   /**
-   * 流结束收尾：闭合未关的 block、补 finish（携带 replayState 若有）。
-   * @returns 收尾产生的 chunk；正常情况下为空数组。
+   * 流结束收尾：provider 已收尾时发出推迟的 finish，其余情况为空数组。
+   * @returns 收尾产生的 chunk。
+   * @throws {LlmError} 流在 provider 发出 finish 前结束（STREAM_CLOSED）。
    */
   end(): StreamChunk[]
 }
@@ -164,7 +165,7 @@ export interface PlusReplayEnvelope {
  * - appendLazy：provider 不给索引的协议（openai-completions/gemini）的
  *   reasoning/text 惰性 block，返回 index 供调用方挂 replay 元数据；
  * - closeAll/terminate/end：收尾三件套——terminate 幂等（多余的 finish
- *   帧返回空），end() 是断流兜底，子类只需实现 push()。
+ *   帧返回空），end() 在流未收到 finish 时抛 STREAM_CLOSED，子类只需实现 push()。
  */
 export abstract class BaseTranslator implements StreamTranslator {
   /** @param protocol - 协议名（replay envelope 的 protocol 字段用它）。 */
@@ -325,17 +326,28 @@ export abstract class BaseTranslator implements StreamTranslator {
     return { kind: 'llm-plus', version: 1, protocol: this.protocol, response: {}, blocks }
   }
 
-  /** 断流收尾：provider 没发 finish 帧时补一个 stop；推迟的 finish 在这里发出。 */
+  /**
+   * 断流收尾：推迟的 finish 在这里发出；provider 根本没发 finish 帧时抛
+   * STREAM_CLOSED——半截回答不能被记成一次正常完成（与 llm-deepseek 对
+   * 同一条件的处理一致）。
+   * @returns 推迟的 finish，或 finish 已发出时的空数组。
+   * @throws {LlmError} 流在 provider 发出 finish 前结束。
+   */
   end(): StreamChunk[] {
     const finish = this.deferredFinish
     this.deferredFinish = undefined
-    return finish === undefined ? this.terminate() : [finish]
+    if (finish !== undefined) return [finish]
+    if (this.finished) return []
+    throw new LlmError(
+      `llm-plus: ${this.protocol} stream ended before the provider sent a finish frame`,
+      'STREAM_CLOSED',
+    )
   }
 }
 
 /**
  * 把 provider 的原始 stop 原因映射为 harness finish chunk 的公共查表。
- * @param raw - provider 返回的 stop 原因；缺席表示断流收尾。
+ * @param raw - provider 返回的 stop 原因；缺席按 stop 映射（断流由 end() 抛错，不经过这里）。
  * @returns 带 harness 停止类别的 finish chunk。
  */
 export function mapFinishReason(raw: string | undefined | null): FinishChunk {
