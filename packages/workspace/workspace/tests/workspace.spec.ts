@@ -398,7 +398,7 @@ describe('WorkspaceRegistry create and lookup', () => {
     expect(await registry.resolveByPath(await makeDir('unowned'))).toBeUndefined()
   })
 
-  it('persists a workspace role and defaults absent roles to agent', async () => {
+  it('persists a workspace role and rejects an unrecognized durable role', async () => {
     const superDir = await makeDir('role-super')
     const ordinaryDir = await makeDir('role-agent')
     const { registry, pool } = await harness()
@@ -411,15 +411,13 @@ describe('WorkspaceRegistry create and lookup', () => {
     expect(superWorkspace.role).toBe('agent')
     expect(storedRecord(pool, superWorkspace.id).role).toBe('agent')
 
-    const invalidDir = await makeDir('role-invalid')
     const invalidId = brandString<WorkspaceId>('00000000-0000-4000-8000-000000000099')
-    const invalid = await harness({
-      pool: storedPool([[invalidId, { ...record(invalidDir, []), role: 'not-a-role' }]], {
+    await expect(harness({
+      pool: storedPool([[invalidId, { ...record(await makeDir('role-invalid'), []), role: 'not-a-role' as never }]], {
         initialized: false,
         workspaceIds: [invalidId],
       }),
-    })
-    expect(invalid.registry.get(invalidId)!.role).toBe('agent')
+    })).rejects.toThrow(/stored record .* does not match its schema/)
   })
 
   it('serializes concurrent same-path creates into one entity', async () => {

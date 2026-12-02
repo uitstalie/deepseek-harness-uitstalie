@@ -11,7 +11,7 @@
 import { stat } from 'node:fs/promises'
 import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
-import { workspaceRoleOf, type WorkspaceRecord } from './spec.ts'
+import type { WorkspaceRecord } from './spec.ts'
 import type { Workspace, WorkspaceId } from './types.ts'
 import { realpathNormalize } from './paths.ts'
 
@@ -101,7 +101,7 @@ export class WorkspaceEntity implements Workspace {
 
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, Agent 角色按持久 Workspace 归属解析
   get role(): 'agent' | 'super' {
-    return workspaceRoleOf(this.record.role)
+    return this.record.role ?? 'agent'
   }
   // END uitstalie-deepseek-flash
 

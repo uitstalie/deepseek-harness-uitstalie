@@ -9,7 +9,6 @@ import type { Workspace, WorkspaceRecord } from '@deepseek-ai/dsh-workspace'
 import {
   workspaceDomainState,
   workspaceRecord,
-  workspaceRoleOf,
 } from '@deepseek-ai/dsh-workspace'
 import type {
   WorkspaceBaseline,
@@ -43,7 +42,7 @@ function changedWorkspaceView(workspaceId: string, value: unknown): WorkspaceVie
     workspaceId: brandString<WorkspaceId>(workspaceId),
     path: record.path,
     title: record.title,
-    role: workspaceRoleOf(record.role),
+    role: record.role ?? 'agent',
     sessionIds: [...record.sessionIds],
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,

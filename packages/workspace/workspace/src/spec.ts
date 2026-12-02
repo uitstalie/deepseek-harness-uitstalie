@@ -17,27 +17,22 @@ const workspaceId = z.string().transform(value => value as WorkspaceId)
 const sessionId = z.string().transform(value => brandString<SessionId>(value))
 
 // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, durable workspace role drives child/super agent role
-/** Workspace-level role; absent or unrecognized values resolve to agent. */
+/** Workspace-level role; an absent role means `agent` at the read site. */
 export type WorkspaceRole = 'agent' | 'super'
 // END uitstalie-deepseek-flash
 
 /**
- * Resolve a persisted value to a workspace role without trusting it.
- * @param value - decoded durable value, or any other runtime value.
- * @returns `super` only for the exact literal; every absent or unknown value resolves to `agent`.
- */
-export const workspaceRoleOf = (value: unknown): WorkspaceRole => value === 'super' ? 'super' : 'agent'
-
-/**
  * Durable shape of one workspace record. `path` is the `fs.realpath` canon
  * stamped at create; `sessionIds` is the ordered ownership account (array
- * order is display order); timestamps are ISO-8601 strings.
+ * order is display order); timestamps are ISO-8601 strings. An unrecognized
+ * `role` fails this schema at the durability boundary instead of resolving to
+ * `agent`, because the role drives super-agent authorization.
  */
 export const workspaceRecord = z.object({
   path: z.string(),
   title: z.string(),
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, durable workspace role
-  role: z.string().optional(),
+  role: z.enum(['agent', 'super']).optional(),
   // END uitstalie-deepseek-flash
   sessionIds: z.array(sessionId),
   createdAt: z.string(),
