@@ -27,17 +27,17 @@ import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import { personalityAnalyzeTool, personalityApplyTool } from './agent-tools.ts'
 import { seedGlobalPersonalityFiles } from './defaults.ts'
 import {
+  globalPersonalityPath,
   migrateLegacyPersonality,
   readGlobalPersonality,
 } from './global-store.ts'
 import type { PersonalityDocument, PersonalityEntry } from './global-store.ts'
-import { DEFAULT_OUTPUT_STYLE } from './defaults.ts'
-import { readOutputStyle, renderOutputStyleSection } from './output-style.ts'
+import { outputStylePath, readOutputStyle, renderOutputStyleSection } from './output-style.ts'
 import type { OutputStyleConfig } from './output-style.ts'
 import {
+  writingRulesPath,
   readWritingRules,
   previewWritingRules,
-  EMPTY_WRITING_RULES,
 } from './writing-rules.ts'
 import type { WritingRulesDocument } from './writing-rules.ts'
 import {
@@ -223,35 +223,53 @@ function sectionsFor(
   return sections
 }
 
-/** Read all three files into section text, degrading each independently. */
+/** Section text when a configuration file exists but cannot be read. */
+function unavailableSection(subject: string, file: string, error: unknown): string {
+  return `${subject} unavailable: ${file} exists but could not be read (${String(error)}).`
+    + ' The configured content is missing from this prompt until that file is repaired or removed.'
+}
+
+/**
+ * Read all three files into section text.
+ *
+ * A missing file keeps its documented defaults. A file that exists but fails
+ * to parse renders an explicit unavailable statement instead of the defaults
+ * and logs at error level: silently dropping the user's configuration made a
+ * broken file look like an unconfigured one.
+ */
 async function loadBundle(ctx: Context, signal: AbortSignal, role: 'subagent' | 'agent' | 'super'): Promise<PromptBundle> {
-  let personality: PersonalityDocument | undefined
-  let style: OutputStyleConfig = DEFAULT_OUTPUT_STYLE
-  let rules: WritingRulesDocument = EMPTY_WRITING_RULES
+  let profile: string
+  let entries: readonly PersonalityEntry[] = []
   try {
-    personality = (await readGlobalPersonality(ctx, signal)).document
+    const personality: PersonalityDocument | undefined = (await readGlobalPersonality(ctx, signal)).document
+    entries = personality?.entries ?? []
+    profile = renderPersonalitySection(entries)
   } catch (error: unknown) {
-    ctx.logger.warn('personality: ignoring the global profile: %s', String(error))
+    ctx.logger.error('personality: %s is present but unreadable: %s', globalPersonalityPath(), String(error))
+    profile = unavailableSection('Personality profile', globalPersonalityPath(), error)
   }
+  let outputStyle: string
   try {
-    style = (await readOutputStyle(ctx, signal, role === 'super' ? 'super' : 'ordinary')).config
-  } catch (error: unknown) {
-    ctx.logger.warn('personality: ignoring OUTPUT_STYLE.yaml: %s', String(error))
-  }
-  try {
-    rules = (await readWritingRules(ctx, signal)).document
-  } catch (error: unknown) {
-    ctx.logger.warn('personality: ignoring WRITING_RULES.yaml: %s', String(error))
-  }
-  const entries: readonly PersonalityEntry[] = personality?.entries ?? []
-  return {
-    profile: renderPersonalitySection(entries),
-    outputStyle: renderOutputStyleSection(style, {
+    const slot = role === 'super' ? 'super' : 'ordinary'
+    const style: OutputStyleConfig = (await readOutputStyle(ctx, signal, slot)).config
+    outputStyle = renderOutputStyleSection(style, {
       styleEntries: entries.filter(entry => entry.kind === 'style'),
       dispatch: role === 'super',
-    }),
-    writingRules: previewWritingRules(rules),
+    })
+  } catch (error: unknown) {
+    const file = outputStylePath(role === 'super' ? 'super' : 'ordinary')
+    ctx.logger.error('personality: %s is present but unreadable: %s', file, String(error))
+    outputStyle = unavailableSection('Output style', file, error)
   }
+  let writingRules: string
+  try {
+    const rules: WritingRulesDocument = (await readWritingRules(ctx, signal)).document
+    writingRules = previewWritingRules(rules)
+  } catch (error: unknown) {
+    ctx.logger.error('personality: %s is present but unreadable: %s', writingRulesPath(), String(error))
+    writingRules = unavailableSection('Writing rules', writingRulesPath(), error)
+  }
+  return { profile, outputStyle, writingRules }
 }
 
 /**

@@ -32,11 +32,11 @@ import {
 import type { PersonalityEntry } from '../src/global-store.ts'
 import { renderPersonalitySection, PROFILE_SECTION_NAME } from '../src/profile-prompt.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT } from '../src/seat.ts'
-import { outputStylePath, renderOutputStyle } from '../src/output-style.ts'
+import { OUTPUT_STYLE_SECTION_NAME, outputStylePath, renderOutputStyle } from '../src/output-style.ts'
 import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
 import { applyPersonalityCandidates } from '../src/apply.ts'
 import { analyzePersonality } from '../src/analyze.ts'
-import { writingRulesPath } from '../src/writing-rules.ts'
+import { WRITING_RULES_SECTION_NAME, writingRulesPath } from '../src/writing-rules.ts'
 import { WORKING_DISCIPLINE_TEXT } from '../src/working-discipline.ts'
 
 const signal = new AbortController().signal
@@ -199,6 +199,33 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
     .toEqual(['list', 'add', 'update', 'remove', 'enable', 'disable', 'preview'])
   const names = (await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))).sections.map(section => section.name)
   expect(names).toEqual(expect.arrayContaining(['personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
+})
+
+test('a present but corrupt configuration reports the section as unavailable instead of defaulting', async () => {
+  await mkdir(join(project, 'home', 'personality'), { recursive: true })
+  await writeFile(outputStylePath(), 'tone: 42\n', 'utf8')
+  await writeFile(writingRulesPath(), 'rules: nope\n', 'utf8')
+  const mounted = await mount()
+  // 等激活完成再写：旧版迁移会把无法解析的 PERSONALITY.md 当作旧格式移走
+  await until(() => mounted.ctx.dafeiyu.status().some(entry => entry.id === 'personality' && entry.state === 'active'))
+  await writeFile(globalPersonalityPath(), 'entries: [unclosed', 'utf8')
+  const error = vi.spyOn(mounted.ctx.logger, 'error')
+  const root = await createRoot(mounted)
+  await untilSection(mounted.ctx, root, PROFILE_SECTION_NAME, 'Personality profile unavailable')
+
+  // 三个文件都"存在但坏了"：各自的段落显式报 unavailable，不静默退回默认值
+  const profile = await sectionText(mounted.ctx, root, PROFILE_SECTION_NAME)
+  expect(profile).toContain('Personality profile unavailable')
+  expect(profile).toContain('PERSONALITY.md exists but could not be read')
+  const style = await sectionText(mounted.ctx, root, OUTPUT_STYLE_SECTION_NAME)
+  expect(style).toContain('Output style unavailable')
+  expect(style).not.toContain('Tone:')
+  const rules = await sectionText(mounted.ctx, root, WRITING_RULES_SECTION_NAME)
+  expect(rules).toContain('Writing rules unavailable')
+  // 诊断走 error 级日志，带文件路径
+  const logged = error.mock.calls.map(call => call.map(String).join(' ')).join('\n')
+  expect(logged).toContain('is present but unreadable')
+  expect(logged).toContain('OUTPUT_STYLE.yaml')
 })
 
 test('the identity variable defaults to the personality subject 大肥鱼', async () => {
