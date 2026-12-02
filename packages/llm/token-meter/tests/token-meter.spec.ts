@@ -321,7 +321,7 @@ describe('replay anchors and surface folds', () => {
     }).toThrow(TypeError)
   })
 
-  it('selects a heuristic anchor when provider usage would undercut its scale', () => {
+  it('uses reported provider usage even when it is below the heuristic scale', () => {
     const service = meter()
     const session = Session.create(brandString<SessionId>('low-usage-anchor'))
     appendSystem(session, 'system context')
@@ -331,7 +331,7 @@ describe('replay anchors and surface folds', () => {
     })
 
     const anchored = service.measure(session)
-    expect(anchored.baseline.kind).toBe('estimated')
+    expect(anchored.baseline).toMatchObject({ kind: 'usage', tokens: 27 })
     const assistant = anchored.nodes[1]!.seq
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'short' }],
@@ -343,11 +343,7 @@ describe('replay anchors and surface folds', () => {
 
     const shrunken = service.measure(session)
     expect(27 + shrunken.surfaceDeltaTokens).toBeLessThan(0)
-    expect(shrunken.totalTokens).toBeGreaterThan(0)
-    expect(shrunken.totalTokens).toBe(service.measure(
-      session,
-      header('different-model'),
-    ).totalTokens)
+    expect(shrunken.totalTokens).toBe(0)
   })
 
   it('uses an estimated anchor when provider usage is absent', () => {
