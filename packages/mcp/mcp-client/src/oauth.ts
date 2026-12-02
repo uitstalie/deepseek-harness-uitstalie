@@ -79,7 +79,7 @@ export class McpOAuthAuthorization {
     if (previous !== undefined) {
       if (['starting', 'waiting-browser', 'exchanging', 'committing'].includes(previous.view.phase)) return { ...previous.view }
       await withDeadline(previous.done, this.config.closeTimeoutMs, CLEANUP_UNSETTLED)
-        .catch((error: unknown) => { throw safeOAuthError(error) })
+        .catch((error: unknown) => { throw safeOAuthError(error, text => this.binding.redact(text)) })
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- Retirement can occur while previous cleanup is awaited.
       if (this.closed) throw new McpLocalError('MCP OAuth authorization owner is closed', 'MCP_OAUTH_FAILED')
       if (this.attempt !== undefined && this.attempt !== previous) return { ...this.attempt.view }
@@ -131,7 +131,7 @@ export class McpOAuthAuthorization {
     if (attempt?.view.id !== id) return
     attempt.controller.abort()
     await withDeadline(attempt.done, this.config.closeTimeoutMs, CLEANUP_UNSETTLED)
-      .catch((error: unknown) => { throw safeOAuthError(error) })
+      .catch((error: unknown) => { throw safeOAuthError(error, text => this.binding.redact(text)) })
   }
 
   /**
@@ -163,7 +163,7 @@ export class McpOAuthAuthorization {
    * @returns the fixed or local message the attempt view may expose.
    */
   private safeFailure(error: unknown): McpLocalError {
-    const safe = safeOAuthError(error)
+    const safe = safeOAuthError(error, text => this.binding.redact(text))
     if (safe !== error) this.ctx.logger.warn(this.binding.diagnostic(error, 'explicit authorization'))
     return safe
   }
@@ -323,7 +323,7 @@ export class McpOAuthAuthorization {
     } catch (error) {
       if (deadline.signal.aborted) throw new McpLocalError('MCP OAuth authorization timed out', 'MCP_TIMEOUT')
       // A withdrawn attempt settles as cancelled, so its interrupted work is not a failure to log.
-      if (signal.aborted) throw safeOAuthError(error)
+      if (signal.aborted) throw safeOAuthError(error, text => this.binding.redact(text))
       const failure = this.safeFailure(error)
       if (error instanceof OAuthError && error.toResponseObject().error === 'invalid_client' && clientKey !== undefined) {
         await this.credentials.invalidateClient(clientKey)

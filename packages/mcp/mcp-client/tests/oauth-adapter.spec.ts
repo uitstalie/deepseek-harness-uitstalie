@@ -22,7 +22,7 @@ it('refuses token persistence before callback and issuer-less client persistence
   })
   const owner = world.owner()
   await owner.start()
-  expect((await phase(() => owner.current(), 'failed')).lastError).toBe('MCP OAuth request failed')
+  expect((await phase(() => owner.current(), 'failed')).lastError).toContain('private-upstream-error')
   expect(await world.ctx.credentials.listRecords()).toEqual([])
 })
 
@@ -34,7 +34,8 @@ it('logs an Authorization rejection that the attempt reports only as a failed re
   onTestFinished(() => { spy.mockRestore() })
   const owner = world.owner()
   await owner.start()
-  expect((await phase(() => owner.current(), 'failed')).lastError).toBe('MCP OAuth request failed')
+  expect((await phase(() => owner.current(), 'failed')).lastError)
+    .toContain('AuthorizationError: authorization flow for "mcp-client/oauth" resolved without committing')
   expect(logs.join('\n')).toContain('explicit authorization: AuthorizationError: authorization flow for "mcp-client/oauth" resolved without committing')
 })
 

@@ -4,10 +4,10 @@ import type { Context } from '@deepseek-ai/cordis'
 import { credentialKey, credentialKeyId, credentialKeyScope, parseCredentialKey } from '@deepseek-ai/dsh-credentials'
 import type { CredentialKey, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthMetadataSchema, OAuthTokensSchema, OpenIdProviderMetadataSchema } from '@modelcontextprotocol/core'
-import { refreshAuthorization } from '@modelcontextprotocol/client'
+import { OAuthError, refreshAuthorization, SdkError } from '@modelcontextprotocol/client'
 import type { AuthProvider, FetchLike, StoredOAuthClientInformation } from '@modelcontextprotocol/client'
 import z from 'zod'
-import { McpAuthorizationRequired, McpLocalError, oauthFailure } from './diagnostic.ts'
+import { describeError, McpAuthorizationRequired, McpLocalError, oauthFailure, redactSecrets } from './diagnostic.ts'
 import type { McpOAuthConfig } from './oauth-options.ts'
 import { OAuthSchema } from './oauth-options.ts'
 
@@ -47,12 +47,20 @@ export function oauthRecord(payload: McpOAuthGrant | z.infer<typeof ClientRecord
 }
 
 /**
- * Remove upstream error text while retaining actionable authorization reasons.
+ * Classify an OAuth failure, retaining its cause, SDK/OAuth code, and redacted
+ * detail instead of flattening every unexpected error into one sentence.
  * @param error - caught SDK, transport, or local error.
- * @returns a diagnostic safe to expose in status and tool results.
+ * @param redact - replaces known secret values in the diagnostic text.
+ * @returns the classified failure to throw.
  */
-export function safeOAuthError(error: unknown): McpLocalError {
-  return oauthFailure(error) ?? (error instanceof McpLocalError ? error : new McpLocalError('MCP OAuth request failed', 'MCP_OAUTH_FAILED'))
+export function safeOAuthError(error: unknown, redact?: (text: string) => string): McpLocalError {
+  const authorization = oauthFailure(error)
+  if (authorization !== undefined) return authorization
+  if (error instanceof McpLocalError) return error
+  const code = SdkError.isInstance(error) ? error.code : error instanceof OAuthError ? error.code : undefined
+  const detail = describeError(error)
+  const message = `MCP OAuth request failed${code === undefined ? '' : ` (${code})`}: ${redact === undefined ? detail : redact(detail)}`
+  return new McpLocalError(message, 'MCP_OAUTH_FAILED', { cause: error })
 }
 
 /**
@@ -209,6 +217,10 @@ export class McpOAuthCredentials {
    */
   transport(bound: McpOAuthGrant, signal: AbortSignal, send: FetchLike): { authProvider: Required<AuthProvider>; fetch: FetchLike } {
     const requests = new WeakMap<Response, { token: string; signal: AbortSignal }>()
+    // The grant's own tokens are the secrets an SDK or transport error could echo.
+    const secrets = [bound.tokens.access_token, bound.tokens.refresh_token]
+      .filter((value): value is string => value !== undefined)
+    const redact = (text: string): string => redactSecrets(text, secrets)
     const current = async (): Promise<McpOAuthGrant> => {
       const grant = await this.read(bound.serverUrl, signal)
       if (grant.id !== bound.id) throw new McpAuthorizationRequired('binding')
@@ -223,14 +235,14 @@ export class McpOAuthCredentials {
               grant = await this.refresh(bound, grant.tokens.access_token, signal)
             }
             return grant.tokens.access_token
-          } catch (error) { throw safeOAuthError(error) }
+          } catch (error) { throw safeOAuthError(error, redact) }
         },
         onUnauthorized: async ({ response }) => {
           try {
             const request = requests.get(response)
             if (request === undefined) throw new McpLocalError('MCP OAuth response has no credential binding', 'MCP_OAUTH_FAILED')
             await this.refresh(bound, request.token, request.signal)
-          } catch (error) { throw safeOAuthError(error) }
+          } catch (error) { throw safeOAuthError(error, redact) }
         },
       },
       fetch: async (url, init) => {
@@ -243,7 +255,7 @@ export class McpOAuthCredentials {
           const response = await send(url, { ...init, signal: requestSignal, redirect: 'error' })
           requests.set(response, { token: authorization.slice(7), signal: requestSignal })
           return response
-        } catch (error) { throw safeOAuthError(error) }
+        } catch (error) { throw safeOAuthError(error, redact) }
       },
     }
   }

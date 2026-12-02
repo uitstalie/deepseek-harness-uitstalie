@@ -382,7 +382,7 @@ describe('MCP OAuth', () => {
     const owner = world.owner()
     await owner.start()
     await callback(await phase(() => owner.current(), 'waiting-browser'))
-    expect((await phase(() => owner.current(), 'failed')).lastError).toBe('MCP OAuth request failed')
+    expect((await phase(() => owner.current(), 'failed')).lastError).toContain('TypeError: fetch failed')
     expect(logs.join('\n')).toContain('mcp-client(oauth): explicit authorization: TypeError: fetch failed')
   })
 
@@ -400,7 +400,9 @@ describe('MCP OAuth', () => {
     const owner = world.owner()
     await owner.start()
     await callback(await phase(() => owner.current(), 'waiting-browser'), { code: 'private-authorization-code' })
-    expect((await phase(() => owner.current(), 'failed')).lastError).toBe('MCP OAuth request failed')
+    const lastError = (await phase(() => owner.current(), 'failed')).lastError!
+    expect(lastError).toContain('OAuthError: unexpected [redacted] [redacted] [redacted]')
+    for (const secret of echoed) expect(lastError).not.toContain(secret)
     const output = logs.join('\n')
     expect(output).toContain(`OAuthError: unexpected [redacted] [redacted] [redacted] from ${world.origin}/token?code=[redacted]`)
     expect(echoed).toEqual(['private-authorization-code', 'fixture-client-secret', expect.any(String)])
@@ -424,7 +426,9 @@ describe('MCP OAuth', () => {
     const owner = world.owner()
     await owner.start()
     await callback(await phase(() => owner.current(), 'waiting-browser'))
-    expect((await phase(() => owner.current(), 'failed')).lastError).toBe('MCP OAuth request failed')
+    const lastError = (await phase(() => owner.current(), 'failed')).lastError!
+    expect(lastError).toContain('"access_token":"[redacted]"')
+    expect(lastError).not.toMatch(/private-(access|refresh)-token/)
     const output = logs.join('\n')
     expect(output).toContain('"access_token":"[redacted]"')
     expect(output).toContain('"refresh_token":"[redacted]"')
