@@ -336,6 +336,10 @@ it('imports the removed settings.yaml into the profile once and keeps rejected s
   expect(restored.settings.describe({ redactSecrets: true }).find(row => row.ns === 'first')!.value).toEqual({ count: 2, list: [] })
   expect(existsSync(legacy)).toBe(false)
   expect(readFileSync(`${legacy}.imported`, 'utf8')).toContain('rejected')
+  // A partial import reports the refused sections and never announces success.
+  const messages = (): string[] => restored.logger.buffer.map(message => message.args.map(String).join(' '))
+  await vi.waitFor(() => { expect(messages().some(message => message.includes('was not imported'))).toBe(true) })
+  expect(messages().some(message => /settings: imported \S+ into profile/.test(message))).toBe(false)
   // An empty document is renamed without writes; a document that cannot be renamed is reported, not rethrown into boot.
   await restored.fiber.dispose()
   writeFileSync(legacy, '')

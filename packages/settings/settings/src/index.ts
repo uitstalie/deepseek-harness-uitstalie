@@ -219,6 +219,19 @@ function inheritedConfig(runtime: Fiber['runtime'] & object, inherited: unknown)
   }
 }
 
+/** One refused legacy section and the entry id that rejected it. */
+interface LegacyImportFailure {
+  section: string
+  entry: string
+  message: string
+}
+
+/** Sections written into the active profile, plus the ones the composition refused. */
+interface LegacyImportResult {
+  imported: number
+  failures: LegacyImportFailure[]
+}
+
 /** Project Config schemas into forms and own optional instance-level UI policy. */
 export class SettingsForms extends Service {
   static inject = ['configEditor', 'profileContext']
@@ -235,26 +248,46 @@ export class SettingsForms extends Service {
     void ctx[Context.root].loader.await().then(() => this.importLegacyDocument()).catch((error: unknown) => { ctx.logger.error(error) })
   }
 
-  /** Move the sections of the removed `settings.yaml` into the active profile once the Loader has settled every entry.
-   * The document is renamed before the first write, so a partial import never repeats; a section the running
-   * composition rejects is logged and remains only in the renamed file. */
-  private async importLegacyDocument(): Promise<void> {
+  /**
+   * Move the sections of the removed `settings.yaml` into the active profile
+   * once the Loader has settled every entry. The document is renamed before
+   * the first write, so a partial import never repeats; a refused section is
+   * returned in the result and remains only in the renamed file.
+   * @returns the number of imported sections and every refused section.
+   */
+  private async importLegacyDocument(): Promise<LegacyImportResult> {
     const profile = this.ownerContext.profileContext
     const path = join(profile.home, 'settings.yaml')
-    if (!existsSync(path)) return
+    if (!existsSync(path)) return { imported: 0, failures: [] }
     const imported = `${path}.imported`
     await rename(path, imported)
     const sections = parse(await readFile(imported, 'utf8')) as Record<string, object> | null
+    const failures: LegacyImportFailure[] = []
+    let count = 0
     for (const [section, values] of Object.entries(sections ?? {})) {
       const ns = LEGACY_SECTION_ENTRIES[section] ?? section
       try {
         await this.update(ns, values)
+        count += 1
       } catch (error) {
-        this.ownerContext.logger.warn('settings: section %s of %s was not imported into entry %s', section, imported, ns)
-        this.ownerContext.logger.warn(error)
+        failures.push({ section, entry: ns, message: error instanceof Error ? error.message : String(error) })
       }
     }
-    this.ownerContext.logger.info('settings: imported %s into profile %s', imported, profile.name)
+    // The renamed document is the only remaining copy of a refused section:
+    // report it as a failure that names where the values still live, instead of
+    // announcing a complete migration.
+    if (failures.length === 0) {
+      this.ownerContext.logger.info('settings: imported %s into profile %s', imported, profile.name)
+    } else {
+      this.ownerContext.logger.warn(
+        'settings: imported %s of the sections of %s into profile %s; %s section(s) remain only in that file',
+        count, imported, profile.name, failures.length,
+      )
+      for (const failure of failures) {
+        this.ownerContext.logger.warn('settings: section %s was not imported into entry %s: %s', failure.section, failure.entry, failure.message)
+      }
+    }
+    return { imported: count, failures }
   }
 
   /** Register the calling plugin instance's page policy without changing its Config.
