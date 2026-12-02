@@ -6,7 +6,6 @@
  * @module @deepseek-ai/dsh-llm/assembler
  */
 
-import { brandString } from '@deepseek-ai/dsh-brand'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { ToolCallId } from './types.ts'
 import { createAssistantMessage } from './message.ts'
@@ -31,9 +30,11 @@ interface PartialBlock {
  * reads `blocks()` / `message()` / `usage` / `finish` once the stream ends,
  * or `interruptedBlocks()` when cancellation cut the stream short.
  *
- * Tolerant of delta-only protocols (no block-start/end); deltas arriving for
- * an index already closed by `block-end` are ignored (malformed stream) so a
- * misbehaving adapter cannot grow memory or corrupt a completed block.
+ * Text and reasoning deltas may arrive without block-start/end; a tool call
+ * needs its `block-end`, because only that event carries the authoritative id
+ * and name. Deltas arriving for an index already closed by `block-end` are
+ * ignored (malformed stream) so a misbehaving adapter cannot grow memory or
+ * corrupt a completed block.
  */
 export class BlockAssembler {
   private partials = new Map<number, PartialBlock>()
@@ -76,6 +77,9 @@ export class BlockAssembler {
       }
       case 'block-end': {
         const partial = this.ensure(chunk.index, chunk.block.type)
+        if (chunk.block.type === 'tool-call' && chunk.block.name.length === 0) {
+          throw new Error(`cannot assemble tool call at index ${chunk.index}: the stream supplied an empty tool name`)
+        }
         // First close wins; ignoring re-close stragglers keeps streamed output
         // and the final assembled block in agreement.
         if (partial.block) return
@@ -110,12 +114,10 @@ export class BlockAssembler {
     switch (partial.blockType) {
       case 'text': return { type: 'text', text: partial.text }
       case 'reasoning': return { type: 'reasoning', text: partial.text }
-      case 'tool-call': return {
-        type: 'tool-call',
-        id: partial.toolCallId ?? brandString<ToolCallId>(`call-${index}`),
-        name: partial.toolCallName ?? '',
-        arguments: partial.toolCallArguments,
-      }
+      case 'tool-call':
+        // A tool call without block-end has no authoritative id or name; emitting
+        // a synthesized call would reach the tool executor as a different call.
+        throw new Error(`cannot assemble tool call at index ${index}: the stream ended without a block-end`)
       default: throw new Error(`cannot assemble incomplete block of type "${partial.blockType}"`)
     }
   }

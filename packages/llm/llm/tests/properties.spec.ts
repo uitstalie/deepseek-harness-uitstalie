@@ -24,7 +24,7 @@ const blockEndArb = (index: number): fc.Arbitrary<StreamChunk> => fc.oneof(
   fc.record({ text: fc.string() }).map((r): StreamChunk => (
     { type: 'block-end', index, block: { type: 'reasoning', text: r.text } }
   )),
-  fc.record({ id: fc.string({ minLength: 1 }), name: fc.string(), args: fc.string() }).map((r): StreamChunk => (
+  fc.record({ id: fc.string({ minLength: 1 }), name: fc.string({ minLength: 1 }), args: fc.string() }).map((r): StreamChunk => (
     { type: 'block-end', index, block: { type: 'tool-call', id: brandString<ToolCallId>(r.id), name: r.name, arguments: r.args } }
   )),
 )
@@ -68,22 +68,43 @@ describe('BlockAssembler properties', () => {
       const a = feed(chunks)
       // blocks() length equals the number of distinct indices that became
       // partials (block-bearing chunks). It can never exceed distinct indices.
-      expect(a.blocks().length).toBeLessThanOrEqual(distinct.size)
+      let length: number
+      try {
+        length = a.blocks().length
+      } catch (error: unknown) {
+        expect(String(error)).toContain('cannot assemble tool call')
+        return
+      }
+      expect(length).toBeLessThanOrEqual(distinct.size)
     }))
   })
 
   it('re-assembly is idempotent: blocks() is stable across repeated calls', () => {
     fc.assert(fc.property(streamArb, (chunks) => {
       const a = feed(chunks)
-      expect(a.blocks()).toEqual(a.blocks())
+      let first
+      try {
+        first = a.blocks()
+      } catch (error: unknown) {
+        expect(String(error)).toContain('cannot assemble tool call')
+        return
+      }
+      expect(first).toEqual(a.blocks())
       // And message().content mirrors blocks().
-      expect(a.message({ provider: 'mock', model: 'mock' }).content).toEqual(a.blocks())
+      expect(a.message({ provider: 'mock', model: 'mock' }).content).toEqual(first)
     }))
   })
 
-  it('blocks() never throws and yields only valid content-block tags', () => {
+  it('blocks() either yields only valid content-block tags or refuses an unclosed tool call', () => {
     fc.assert(fc.property(streamArb, (chunks) => {
-      const blocks = feed(chunks).blocks()
+      const assembler = feed(chunks)
+      let blocks
+      try {
+        blocks = assembler.blocks()
+      } catch (error: unknown) {
+        expect(String(error)).toContain('cannot assemble tool call')
+        return
+      }
       for (const block of blocks) {
         expect(['text', 'reasoning', 'tool-call', 'tool-result']).toContain(block.type)
       }

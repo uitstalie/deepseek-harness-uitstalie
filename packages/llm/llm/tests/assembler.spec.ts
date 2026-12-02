@@ -14,6 +14,7 @@ describe('BlockAssembler', () => {
       { type: 'block-start', index: 2, blockType: 'tool-call' },
       { type: 'tool-call-delta', index: 2, id: brandString<ToolCallId>('call-1'), name: 'echo', argumentsDelta: '{"text":' },
       { type: 'tool-call-delta', index: 2, id: brandString<ToolCallId>('call-1'), argumentsDelta: '"hi"}' },
+      { type: 'block-end', index: 2, block: { type: 'tool-call', id: brandString<ToolCallId>('call-1'), name: 'echo', arguments: '{"text":"hi"}' } },
       { type: 'usage', usage: { inputTokens: 10, outputTokens: 5 } },
       { type: 'finish', reason: { kind: 'tool-calls' } },
     ]
@@ -101,14 +102,19 @@ describe('BlockAssembler', () => {
     expect(assembler.blocks()).toEqual([{ type: 'tool-call', id: brandString<ToolCallId>('c1'), name: 'echo', arguments: '{}' }])
   })
 
-  it('assembles tool-call with generated id fallback when no id provided', () => {
+  it('refuses a tool call that never received block-end instead of fabricating its identity', () => {
     const assembler = new BlockAssembler()
     assembler.push({ type: 'tool-call-delta', index: 0, argumentsDelta: '{}' } as StreamChunk)
-    // No id and no name provided — uses fallback id `call-{index}` and empty name
-    const blocks = assembler.blocks()
-    expect(blocks).toEqual([
-      { type: 'tool-call', id: brandString<ToolCallId>('call-0'), name: '', arguments: '{}' },
-    ])
+    expect(() => assembler.blocks()).toThrow('cannot assemble tool call at index 0: the stream ended without a block-end')
+  })
+
+  it('refuses a block-end tool call with an empty name', () => {
+    const assembler = new BlockAssembler()
+    expect(() => assembler.push({
+      type: 'block-end',
+      index: 0,
+      block: { type: 'tool-call', id: brandString<ToolCallId>('c1'), name: '', arguments: '{}' },
+    })).toThrow('the stream supplied an empty tool name')
   })
 
   it('exposes usage via the getter when a usage chunk was received', () => {
