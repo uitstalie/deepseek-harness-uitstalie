@@ -29,4 +29,5 @@ export const WORKING_DISCIPLINE_TEXT = [
   '- When you report completion, bind the claim to what you changed, where it is consumed, and where the user can see it.',
   '- If the user rejects the same request a second time, stop repeating your conclusion: list the object you verified, name the two objects your evidence could describe, and ask one bounded question.',
   '- An attached screenshot is the user\'s observation of their screen, not conversation content: describe it and reconcile it with your claim before answering.',
+  '5. A fallback that guarantees the outcome is not a fix: with the source at hand, name the root cause and change it there. A defensive branch added so the result looks right hides the failure and moves the next reader further from it.',
 ].join('\n')

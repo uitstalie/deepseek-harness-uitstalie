@@ -37,6 +37,7 @@ import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
 import { applyPersonalityCandidates } from '../src/apply.ts'
 import { analyzePersonality } from '../src/analyze.ts'
 import { writingRulesPath } from '../src/writing-rules.ts'
+import { WORKING_DISCIPLINE_TEXT } from '../src/working-discipline.ts'
 
 const signal = new AbortController().signal
 
@@ -300,7 +301,10 @@ test('the recorded preset selects the seat sections', async () => {
   expect(await sectionText(mounted.ctx, commander, 'personality')).toBe(renderPersonalitySection(entries))
   expect(await sectionText(mounted.ctx, commander, 'personality:output-style')).toBeDefined()
   expect(await sectionText(mounted.ctx, commander, SEAT_BRIEF_SECTION_NAME)).toBeUndefined()
-  expect(await sectionText(mounted.ctx, commander, 'harness:working-discipline')).toContain('Object discipline:')
+  const discipline = await sectionText(mounted.ctx, commander, 'harness:working-discipline')
+  expect(discipline).toContain('Object discipline:')
+  expect(discipline).toContain(WORKING_DISCIPLINE_TEXT)
+  expect(discipline).toContain('5. A fallback that guarantees the outcome is not a fix')
   await actorHandle.dispose()
   await commanderHandle.dispose()
 })
