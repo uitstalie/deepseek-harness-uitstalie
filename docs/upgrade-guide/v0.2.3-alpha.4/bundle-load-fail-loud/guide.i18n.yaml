@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/bundle-load-fail-loud/guide.md
+/:
+  en: 4c9e9a738fcac9be
+  zh: 6df34e8724933df2
+/a-broken-bundle-fails-boot-instead-of-being-skipped:
+  en: bb933275e7367f6b
+  zh: 2c60c6374049a214
+/a-broken-bundle-fails-boot-instead-of-being-skipped/change:
+  en: 086257cd00b92cc9
+  zh: ba92ea7a55bece0d
+/a-broken-bundle-fails-boot-instead-of-being-skipped/migration:
+  en: fda649bbf938c7a8
+  zh: c23cb87161bd66d7
