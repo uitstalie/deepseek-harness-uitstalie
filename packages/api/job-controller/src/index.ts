@@ -10,7 +10,7 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type {} from '@deepseek-ai/dsh-jobs'
+import { JobError } from '@deepseek-ai/dsh-jobs'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { observeJobOutput } from './observe.ts'
 import { streamJobRows } from './rows.ts'
@@ -114,9 +114,13 @@ export class JobController extends TypertRemoteService {
     const jobs = this.ctx.jobs
     try {
       jobs.get(request.jobId, request.sessionId)
-    } catch (error) {
+    } catch (error: unknown) {
       // `unknown job` and `belongs to another session` both mean this session's
       // list no longer carries a killable row; the client renders one story.
+      // Every other registry failure (a broken index, an unresolvable owner)
+      // stays its own error.
+      if (!(error instanceof JobError)
+        || (error.code !== 'JOB_NOT_FOUND' && error.code !== 'JOB_FOREIGN_SESSION')) throw error
       throw new RemoteError('job/not-found', String(error), {
         sessionId: request.sessionId,
         jobId: request.jobId,

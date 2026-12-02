@@ -221,20 +221,19 @@ describe('ChangeFeed — delivery', () => {
 })
 
 describe('ChangeFeed — a follower ends', () => {
-  it('ends every shared follower and disposes the target stream for an unknown wire frame kind', async () => {
+  it('fails every shared follower and disposes the target stream for an unknown wire frame kind', async () => {
     const { remote, feed, follow } = harness()
     const first = follow(S1, PATH)
     const second = follow(S1, PATH)
     const { source } = await remote.ready(0)
     await expect(Promise.all([first.ready, second.ready])).resolves.toEqual([true, true])
-    const endings = Promise.all([first.it.next(), second.it.next()])
+    const firstEnding = first.it.next()
+    const secondEnding = second.it.next()
     // The Remote double supplies decoded wire data, including an unknown protocol tag.
     const wireFrame: unknown = JSON.parse('{"kind":"future-frame"}')
     source.push(wireFrame as WorkspaceFileWatchFrame)
-    await expect(endings).resolves.toEqual([
-      { done: true, value: undefined },
-      { done: true, value: undefined },
-    ])
+    await expect(firstEnding).rejects.toThrow('Unexpected workspace file watch frame')
+    await expect(secondEnding).rejects.toThrow('Unexpected workspace file watch frame')
     await feed.settle()
     expect(source.aborted).toBe(true)
     expect(remote.disposed).toEqual(['workspace file changes of s1'])
@@ -293,14 +292,14 @@ describe('ChangeFeed — a follower ends', () => {
     expect(remote.opened).toHaveLength(3)
   })
 
-  it('ends every follower when its target stream fails', async () => {
+  it('fails every follower when its target stream fails', async () => {
     const { remote, feed, follow } = harness()
     const a = follow(S1, PATH)
     const b = follow(S1, PATH)
     const { source } = await remote.ready(0)
     source.fail(new Error('carrier gone for good'))
-    await expect(a.it.next()).resolves.toEqual({ done: true, value: undefined })
-    await expect(b.it.next()).resolves.toEqual({ done: true, value: undefined })
+    await expect(a.it.next()).rejects.toThrow('carrier gone for good')
+    await expect(b.it.next()).rejects.toThrow('carrier gone for good')
     await feed.settle()
     expect(source.aborted).toBe(true)
   })

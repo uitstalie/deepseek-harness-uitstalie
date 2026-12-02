@@ -441,6 +441,14 @@ export class ClientSessions implements ISessions {
     this.manager.handleSessionError(...args)
   }
 
+  /**
+   * Publish a terminal Host-wide control-stream failure.
+   * @param error - the terminal business or protocol failure.
+   */
+  handleControlFailure(error: unknown): void {
+    this.manager.handleControlFailure(error)
+  }
+
   /** Rebuild the Session baseline and every opened window after connection. */
   handleConnected(): void {
     this.manager.handleConnected()

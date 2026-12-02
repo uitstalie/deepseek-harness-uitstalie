@@ -23,12 +23,16 @@ function keyOf(path: string): string {
   return path.replace(/\\/g, '/')
 }
 
+/** The Host closed one target's stream; this ends followers without a failure. */
+class FeedEndedError extends Error {}
+
 /** Notices of one follower, delivered in order and pulled by its consumer. */
 class Follower implements AsyncIterable<WorkspaceFileNotice> {
   private readonly pending: Array<{ readonly key: string; readonly notice: WorkspaceFileNotice }> = []
   private readonly started = Promise.withResolvers<boolean>()
   private wake: (() => void) | undefined
   private ended = false
+  private failure: Error | undefined
   private hostKey: string | undefined
 
   /**
@@ -72,6 +76,15 @@ class Follower implements AsyncIterable<WorkspaceFileNotice> {
     this.wake?.()
   }
 
+  /**
+   * Report a terminal stream failure: the consumer observes it after the queued notices.
+   * @param error - the stream failure to rethrow from the follower.
+   */
+  fail(error: Error): void {
+    this.failure = error
+    this.end()
+  }
+
   /** Unregister even when the consumer has not started pulling notices. */
   dispose(): void {
     this.leave()
@@ -86,6 +99,7 @@ class Follower implements AsyncIterable<WorkspaceFileNotice> {
           if (next.notice.kind === 'refresh' || this.hostKey === undefined || next.key === this.hostKey) yield next.notice
           continue
         }
+        if (this.failure !== undefined) throw this.failure
         if (this.ended) return
         await new Promise<void>((resolve) => { this.wake = resolve })
         this.wake = undefined
@@ -127,7 +141,7 @@ class SessionFeed {
         return openAfter(after, () => remote.workspaceFiles.changes(sessionId, path, signal))
       },
       // A normal end means the Host closed the target's feed.
-      ended: () => new Error(`workspace file changes of ${sessionId} ended`),
+      ended: () => new FeedEndedError(`workspace file changes of ${sessionId} ended`),
     })
     void this.pump()
   }
@@ -174,9 +188,13 @@ class SessionFeed {
             assertNever(frame)
         }
       }
-    } catch (_streamEnded) {
-      // A terminal stream failure or the Host's end: followers end quietly
-      // below, and the metadata they hold stays the last known.
+    } catch (error: unknown) {
+      // A terminal stream failure must reach the resource consumer; ending the
+      // iterators quietly would freeze the file preview on stale metadata.
+      if (!(error instanceof FeedEndedError)) {
+        const failure = error instanceof Error ? error : new Error(String(error))
+        for (const follower of this.followers) follower.fail(failure)
+      }
     } finally {
       this.close()
     }

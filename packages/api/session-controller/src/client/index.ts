@@ -136,7 +136,13 @@ export function apply(ctx: Context): void {
 
   const control = createSessionControlStream(remotes, {
     accept: (frame) => { sessions.handleControlFrame(frame) },
-    failed: (error) => { console.error('[session-controller] control stream failed:', error) },
+    failed: (error) => {
+      sessions.handleControlFailure(error)
+      // The terminal stream cannot resume on its own; reopen it once the
+      // failure is visible instead of holding the last projection forever.
+      control.restart()
+      control.start()
+    },
   })
   const connected = (): void => {
     if (connection.generation.getSnapshot() === undefined) return

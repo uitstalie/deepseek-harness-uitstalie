@@ -272,28 +272,23 @@ export class ApiSessionList {
     header: SessionHeader,
     session: Session | undefined,
   ): SessionProjectionHints | undefined {
-    try {
-      // The registry derives the summary key set from its registrations and
-      // hands back one stable set until the key table changes; both faces below
-      // serve only those keys, so a list row cannot carry a unit that declares
-      // itself summary-excluded.
-      const keys = this.ctx.sessionProjections.summaryKeys()
-      if (session !== undefined) {
-        // The live registry computes the block for this Session: its watermark
-        // shares the sequence space of the Session's baselines and frames.
-        return hintsOf('sequenced', this.ctx.sessionProjections.snapshot(session, keys))
-      }
-      // A cold row reads the persisted cache by header alone; the cache serves
-      // seeded and unseeded lifecycles alike because a listing never seeds a
-      // fold. The watermark is the stored record's own.
-      const cache = this.ctx.get('sessionProjectionCache')
-      return hintsOf('cached', cache?.cachedSnapshot(header, keys) ?? cache?.cachedPredecessorTitle(header))
-    } catch (error) {
-      this.ctx.logger.warn(
-        `api-session.list: projection column for "${header.id}" failed; serving the row without it: ${String(error)}`,
-      )
-      return undefined
+    // The registry derives the summary key set from its registrations and
+    // hands back one stable set until the key table changes; both faces below
+    // serve only those keys, so a list row cannot carry a unit that declares
+    // itself summary-excluded. A projection failure fails the list rather than
+    // serving a row whose columns silently disagree with the same Session's
+    // row on another read.
+    const keys = this.ctx.sessionProjections.summaryKeys()
+    if (session !== undefined) {
+      // The live registry computes the block for this Session: its watermark
+      // shares the sequence space of the Session's baselines and frames.
+      return hintsOf('sequenced', this.ctx.sessionProjections.snapshot(session, keys))
     }
+    // A cold row reads the persisted cache by header alone; the cache serves
+    // seeded and unseeded lifecycles alike because a listing never seeds a
+    // fold. The watermark is the stored record's own.
+    const cache = this.ctx.get('sessionProjectionCache')
+    return hintsOf('cached', cache?.cachedSnapshot(header, keys) ?? cache?.cachedPredecessorTitle(header))
   }
 }
 

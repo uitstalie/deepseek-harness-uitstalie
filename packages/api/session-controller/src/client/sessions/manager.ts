@@ -731,6 +731,19 @@ export class SessionManager {
   }
 
   /**
+   * Publish a terminal Host-wide control-stream failure on the list snapshot;
+   * the stream cannot heal itself, so stale rows must stop reading as current.
+   * @param error - the terminal business or protocol failure.
+   */
+  handleControlFailure(error: unknown): void {
+    this.listState = 'error'
+    this.listError = isRemoteFailure(error)
+      ? error
+      : { code: 'gateway/internal', message: `session control stream failed: ${String(error)}`, details: {} }
+    this.notifier.markDirty()
+  }
+
+  /**
    * Repair one re-established Host-event generation with queryable baselines.
    * Discard old projection cuts before new queries, including cold Sessions
    * absent from the process-local control baseline.

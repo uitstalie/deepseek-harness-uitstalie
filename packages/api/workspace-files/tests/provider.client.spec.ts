@@ -199,6 +199,23 @@ describe('file provider — the opening stat', () => {
     expect(remote.stats).toHaveLength(2)
   })
 
+  it('reports a failed change stream instead of ending quietly on stale metadata', async () => {
+    const { remote, it } = opened()
+    const first = it.next()
+    const { source } = await remote.ready(0)
+    const request = await remote.waitForStat(0)
+    request.resolve({ ok: true, value: stat('v0', 3) })
+    await expect(first).resolves.toMatchObject({ done: false, value: { ok: true } })
+
+    const pending = it.next()
+    source.fail(new Error('watch backend died'))
+    await expect(pending).resolves.toMatchObject({
+      done: false,
+      value: { ok: false, error: { code: 'workspace-file/watch-unavailable' } },
+    })
+    await expect(it.next()).resolves.toEqual({ done: true, value: undefined })
+  })
+
   it('does not re-stat or emit another absence after an initial failure', async () => {
     const { remote, it, changes } = opened()
     const first = it.next()

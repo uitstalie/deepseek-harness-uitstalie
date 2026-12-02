@@ -104,6 +104,17 @@ export function createFileResourceProvider(
           current = again.value
           yield { ok: true, value: current }
         }
+      } catch (error: unknown) {
+        if (!aborted()) {
+          yield {
+            ok: false,
+            error: new RemoteError(
+              'workspace-file/watch-unavailable',
+              `workspace file changes for "${path}" stopped: ${String(error)}`,
+              { path },
+            ),
+          }
+        }
       } finally {
         notices.dispose()
       }
