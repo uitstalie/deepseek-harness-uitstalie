@@ -37,7 +37,7 @@ if (operation?.kind === 'update') {
 
 Malformed input throws `PatchParseError` with a one-based `lineNumber` and a corrective `reason`. Locations count leading blank lines and heredoc wrappers in the original input.
 
-`applyHunks` returns `{ ok: true, after }` or `{ ok: false, failure }` without mutating its inputs. A match failure reports the hunk's patch line, the `context` or `oldLines` stage, the sequential search cursor, and the original unmatched pattern; a trailing-empty-line retry still reports the original pattern. Returning rather than throwing lets callers collect match failures across file operations.
+`applyHunks` returns `{ ok: true, after }` or `{ ok: false, failure }` without mutating its inputs. When the old lines matched only after normalization, the success also carries `normalizedMatch` (`trailing-whitespace`, `trimmed`, or `punctuation`); the text still replaces tolerated context lines with the patch's spelling, so a caller that needs byte-exact context must reject or review that result. A match failure reports the hunk's patch line, the `context` or `oldLines` stage, the sequential search cursor, and the original unmatched pattern; a trailing-empty-line retry still reports the original pattern. Returning rather than throwing lets callers collect match failures across file operations.
 
 <a id="compatibility"></a>
 ## Compatibility
@@ -73,7 +73,7 @@ EOF before any hunk has no effect, matching the reference; an update still requi
 | Empty old lines | Insert at the original file's end, before its final empty source line when present. The insertion does not advance the cursor; an anchor must still match. Same-position insertions retain patch order. |
 | Unmatched pattern ending in an empty line | Retry without that last line; also remove the last new line if it is empty. An empty retry pattern matches the cursor. |
 | Reconstruction | Remove one terminal empty split element before matching; apply stably sorted replacements in reverse order. Add a terminal empty element unless one exists, then join with LF. Empty output stays empty; nonempty output ends in LF. |
-| Context lines | Replace the complete matched region from patch text, including tolerated context differences. |
+| Context lines | Replace the complete matched region from patch text, including tolerated context differences; `normalizedMatch` names the tolerated pass so callers can reject the rewrite. |
 | No hunks | Still perform the same reconstruction, so a missing terminal LF is added and one terminal empty line can be consumed. |
 
 The intentional differences from Codex are ownership and result reporting: the DSH provider preserves line-ending style, so the matcher sees only LF-normalized text and `PreserveLineEndings` is not implemented. CR is an ordinary character: callers must normalize CRLF first and restore the chosen style afterward. Match failures return structured data rather than Codex's path-bearing errors, so the caller owns file identification and user-facing diagnostics.

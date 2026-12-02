@@ -48,7 +48,19 @@ export interface HunkApplyFailure {
   pattern: string[]
 }
 
+/** The non-exact pass that located a hunk's old lines. */
+export type MatchNormalization = 'trailing-whitespace' | 'trimmed' | 'punctuation'
+
 /** Complete new text or a match failure; failures contain no partially updated text. */
 export type ApplyHunksResult =
-  | { ok: true; after: string }
+  | {
+    ok: true
+    after: string
+    /**
+     * Set when the old lines matched only after normalization. The result still writes the
+     * patch's context lines over the file's original lines, so a caller that needs byte-exact
+     * context must reject or review the update instead of applying it silently.
+     */
+    normalizedMatch?: MatchNormalization
+  }
   | { ok: false; failure: HunkApplyFailure }

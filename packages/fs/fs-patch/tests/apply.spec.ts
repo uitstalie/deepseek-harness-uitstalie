@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { applyHunks, parsePatch } from '../src/index.ts'
-import type { HunkApplyFailure, PatchHunk } from '../src/index.ts'
+import type { HunkApplyFailure, MatchNormalization, PatchHunk } from '../src/index.ts'
 
 function update(...body: string[]): PatchHunk[] {
   const [operation] = parsePatch(['*** Begin Patch', '*** Update File: a', ...body, '*** End Patch'].join('\n'))
@@ -14,7 +14,7 @@ function update(...body: string[]): PatchHunk[] {
 }
 
 describe('applyHunks', () => {
-  it.each([
+  it.each<{ name: string; before: string; body: string[]; after: string; normalizedMatch?: MatchNormalization }>([
     // Upstream: test_multiple_update_chunks_apply_to_single_file; test_unified_diff.
     { name: 'multiple hunks search the original text', before: 'foo\nbar\nbaz\nqux\n', body: ['@@', ' foo', '-bar', '+BAR', '@@', ' baz', '-qux', '+QUX'], after: 'foo\nBAR\nbaz\nQUX\n' },
     // Upstream: test_update_file_hunk_interleaved_changes.
@@ -22,7 +22,7 @@ describe('applyHunks', () => {
     // Upstream: test_pure_addition_chunk_followed_by_removal.
     { name: 'an append precedes a removal in patch order', before: 'line1\nline2\nline3\n', body: ['@@', '+after-context', '+second-line', '@@', ' line1', '-line2', '-line3', '+line2-replacement'], after: 'line1\nline2-replacement\nafter-context\nsecond-line\n' },
     // Upstream: test_update_line_with_unicode_dash.
-    { name: 'ASCII patch matches Unicode dashes', before: 'import asyncio  # local import – avoids top‑level dep\n', body: ['-import asyncio  # local import - avoids top-level dep', '+import asyncio  # HELLO'], after: 'import asyncio  # HELLO\n' },
+    { name: 'ASCII patch matches Unicode dashes', before: 'import asyncio  # local import – avoids top‑level dep\n', body: ['-import asyncio  # local import - avoids top-level dep', '+import asyncio  # HELLO'], after: 'import asyncio  # HELLO\n', normalizedMatch: 'punctuation' },
     // Upstream: test_unified_diff_first_line_replacement.
     { name: 'first line replacement', before: 'foo\nbar\nbaz\n', body: ['-foo', '+FOO', ' bar'], after: 'FOO\nbar\nbaz\n' },
     // Upstream: test_unified_diff_last_line_replacement.
@@ -32,12 +32,12 @@ describe('applyHunks', () => {
     // Upstream: test_exact_match_finds_sequence.
     { name: 'exact sequence', before: 'foo\nbar\nbaz\n', body: ['-bar', '-baz', '+done'], after: 'foo\ndone\n' },
     // Upstream: test_rstrip_match_ignores_trailing_whitespace.
-    { name: 'trailing whitespace is ignored on both sides', before: 'foo   \nbar\t\t\n', body: ['-foo\t', '-bar ', '+done'], after: 'done\n' },
+    { name: 'trailing whitespace is ignored on both sides', before: 'foo   \nbar\t\t\n', body: ['-foo\t', '-bar ', '+done'], after: 'done\n', normalizedMatch: 'trailing-whitespace' },
     // Upstream: test_trim_match_ignores_leading_and_trailing_whitespace.
-    { name: 'leading and trailing whitespace is ignored', before: '    foo   \n   bar\t\n', body: ['- foo', '-bar', '+done'], after: 'done\n' },
+    { name: 'leading and trailing whitespace is ignored', before: '    foo   \n   bar\t\n', body: ['- foo', '-bar', '+done'], after: 'done\n', normalizedMatch: 'trimmed' },
     { name: 'exact match wins over an earlier trimmed match', before: 'x \nx\n', body: ['-x', '+X'], after: 'x \nX\n' },
-    { name: 'trailing-only match wins over an earlier fully trimmed match', before: ' x\nx \n', body: ['-x', '+X'], after: ' x\nX\n' },
-    { name: 'trimmed match wins over an earlier punctuation match', before: 'x–y\n x-y \n', body: ['-x-y', '+X'], after: 'x–y\nX\n' },
+    { name: 'trailing-only match wins over an earlier fully trimmed match', before: ' x\nx \n', body: ['-x', '+X'], after: ' x\nX\n', normalizedMatch: 'trailing-whitespace' },
+    { name: 'trimmed match wins over an earlier punctuation match', before: 'x–y\n x-y \n', body: ['-x-y', '+X'], after: 'x–y\nX\n', normalizedMatch: 'trimmed' },
     { name: 'each hunk takes the first remaining repeated sequence', before: 'x\nx\nx\n', body: ['-x', '+first', '@@', '-x', '+second'], after: 'first\nsecond\nx\n' },
     { name: 'anchors advance beyond the matching line', before: 'fn a\nx\nfn b\nx\n', body: ['@@ fn b', '-x', '+X'], after: 'fn a\nx\nfn b\nX\n' },
     { name: 'repeated anchors use the advancing cursor', before: 'fn\nx\nfn\nx\n', body: ['@@ fn', '-x', '+first', '@@ fn', '-x', '+second'], after: 'fn\nfirst\nfn\nsecond\n' },
@@ -51,24 +51,24 @@ describe('applyHunks', () => {
     { name: 'pure deletion retains surrounding lines', before: 'a\nb\nc\n', body: ['-b'], after: 'a\nc\n' },
     { name: 'deletion to empty text', before: 'a\n', body: ['-a'], after: '' },
     { name: 'replacement adds a missing final newline', before: 'a', body: ['-a', '+b'], after: 'b\n' },
-    { name: 'EOF prefers the tail over an earlier exact match', before: 'x\nx \n', body: ['-x', '+X', '*** End of File'], after: 'x\nX\n' },
+    { name: 'EOF prefers the tail over an earlier exact match', before: 'x\nx \n', body: ['-x', '+X', '*** End of File'], after: 'x\nX\n', normalizedMatch: 'trailing-whitespace' },
     { name: 'EOF may search before the sequential cursor', before: 'x\n', body: ['@@ x', '-x', '+X', '*** End of File'], after: 'X\n' },
     { name: 'overlapping EOF hunks retain upstream replacement order', before: 'x\n', body: ['-x', '+first', '@@', '-x', '+second', '*** End of File'], after: 'first\n' },
     { name: 'trailing empty context retries without both sentinels', before: 'a\n', body: ['-a', '+b', ''], after: 'b\n' },
     { name: 'trailing empty old line can retry without trimming the insertion', before: 'a\n', body: ['-a', '-', '+b'], after: 'b\n' },
     { name: 'empty retry pattern matches the cursor', before: '', body: ['-', '+b'], after: 'b\n' },
     { name: 'empty retry after an anchor matches its cursor', before: 'a\n', body: ['@@ a', '-', '+b'], after: 'a\nb\n' },
-    { name: 'explicit context is replaced from patch text in NormalizeToLf', before: '  context\r\nold\n', body: [' context', '-old', '+new'], after: 'context\nnew\n' },
-    { name: 'CRLF input retains CR on untouched lines', before: 'a\r\nb\r\n', body: ['-a', '+A'], after: 'A\nb\r\n' },
+    { name: 'explicit context is replaced from patch text in NormalizeToLf', before: '  context\r\nold\n', body: [' context', '-old', '+new'], after: 'context\nnew\n', normalizedMatch: 'trimmed' },
+    { name: 'CRLF input retains CR on untouched lines', before: 'a\r\nb\r\n', body: ['-a', '+A'], after: 'A\nb\r\n', normalizedMatch: 'trailing-whitespace' },
     { name: 'appending does not normalize existing CRLF', before: 'a\r\n', body: ['+b'], after: 'a\r\nb\n' },
     { name: 'lone CR remains an ordinary character', before: 'a\rb\n', body: ['-a\rb', '+c'], after: 'c\n' },
     { name: 'non-ASCII content survives unchanged', before: '你好🙂\n', body: [' 你好🙂', '+é'], after: '你好🙂\né\n' },
-    { name: 'long interior whitespace survives all failed earlier candidates', before: `${' '.repeat(32_000)}x–y\n`, body: ['-x-y', '+done'], after: 'done\n' },
-  ])('$name', ({ before, body, after }) => {
+    { name: 'long interior whitespace survives all failed earlier candidates', before: `${' '.repeat(32_000)}x–y\n`, body: ['-x-y', '+done'], after: 'done\n', normalizedMatch: 'punctuation' },
+  ])('$name', ({ before, body, after, normalizedMatch }) => {
     const hunks = update(...body)
     const originalHunks = JSON.stringify(hunks)
     const result = applyHunks(before, hunks)
-    expect(result).toEqual({ ok: true, after })
+    expect(result).toEqual(normalizedMatch === undefined ? { ok: true, after } : { ok: true, after, normalizedMatch })
     expect(JSON.parse(JSON.stringify(result))).toEqual(result)
     expect(JSON.stringify(hunks)).toBe(originalHunks)
   })
@@ -79,12 +79,22 @@ describe('applyHunks', () => {
     ...'“”„‟'.split('').map(character => ({ character, ascii: '"' })),
     ...'\u00A0\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u202F\u205F\u3000'.split('').map(character => ({ character, ascii: ' ' })),
   ])('normalizes interior punctuation $character on either side', ({ character, ascii }) => {
-    expect(applyHunks(`a${character}b\n`, update(`-a${ascii}b`, '+done'))).toEqual({ ok: true, after: 'done\n' })
-    expect(applyHunks(`a${ascii}b\n`, update(`-a${character}b`, '+done'))).toEqual({ ok: true, after: 'done\n' })
+    expect(applyHunks(`a${character}b\n`, update(`-a${ascii}b`, '+done'))).toEqual({ ok: true, after: 'done\n', normalizedMatch: 'punctuation' })
+    expect(applyHunks(`a${ascii}b\n`, update(`-a${character}b`, '+done'))).toEqual({ ok: true, after: 'done\n', normalizedMatch: 'punctuation' })
   })
 
   it.each(['\u0085', '\u00A0', '\u2003', '\u3000'])('trims Rust White_Space %j', (space) => {
-    expect(applyHunks(`${space}x${space}\n`, update('-x', '+done'))).toEqual({ ok: true, after: 'done\n' })
+    expect(applyHunks(`${space}x${space}\n`, update('-x', '+done'))).toEqual({ ok: true, after: 'done\n', normalizedMatch: 'trimmed' })
+  })
+
+  it('reports the normalized pass that located old lines with tolerated context differences', () => {
+    const hunks = update(' "hello"', '-old', '+new')
+    expect(applyHunks('“hello”\nold\n', hunks)).toEqual({
+      ok: true,
+      after: '"hello"\nnew\n',
+      normalizedMatch: 'punctuation',
+    })
+    expect(applyHunks('"hello"\nold\n', hunks)).toEqual({ ok: true, after: '"hello"\nnew\n' })
   })
 
   it.each<{ name: string; before: string; body: string[]; failure: HunkApplyFailure }>([

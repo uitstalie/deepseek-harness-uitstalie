@@ -4,7 +4,7 @@
  * Copyright 2025 OpenAI. Apache-2.0 portions and modification notice: ../LICENSE.
  */
 
-import type { ApplyHunksResult, PatchHunk } from './types.ts'
+import type { ApplyHunksResult, MatchNormalization, PatchHunk } from './types.ts'
 
 const WHITE_SPACE = /\p{White_Space}/u
 
@@ -26,23 +26,36 @@ function normalizePunctuation(value: string): string {
     .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/gu, ' ')
 }
 
-const MATCH_PASSES = [
-  (value: string) => value,
-  (value: string) => trimWhitespace(value, false),
-  (value: string) => trimWhitespace(value, true),
-  normalizePunctuation,
+interface MatchPass {
+  /** Absent for the exact pass that rewrites no line. */
+  normalization?: MatchNormalization
+  normalize: (value: string) => string
+}
+
+const MATCH_PASSES: readonly MatchPass[] = [
+  { normalize: (value: string) => value },
+  { normalization: 'trailing-whitespace', normalize: (value: string) => trimWhitespace(value, false) },
+  { normalization: 'trimmed', normalize: (value: string) => trimWhitespace(value, true) },
+  { normalization: 'punctuation', normalize: normalizePunctuation },
 ]
 
+interface Located {
+  index: number
+  normalization?: MatchNormalization
+}
+
 /** NormalizeToLf checks only the tail candidate for EOF, even before the cursor. */
-function seekSequence(lines: readonly string[], pattern: readonly string[], start: number, eof: boolean): number | undefined {
-  if (pattern.length === 0) return start
+function seekSequence(lines: readonly string[], pattern: readonly string[], start: number, eof: boolean): Located | undefined {
+  if (pattern.length === 0) return { index: start }
   if (pattern.length > lines.length) return undefined
   const last = lines.length - pattern.length
   const first = eof ? last : start
-  for (const normalize of MATCH_PASSES) {
-    const expected = pattern.map(normalize)
+  for (const pass of MATCH_PASSES) {
+    const expected = pattern.map(pass.normalize)
     for (let index = first; index <= last; index++) {
-      if (expected.every((line, offset) => normalize(lines[index + offset] as string) === line)) return index
+      if (expected.every((line, offset) => pass.normalize(lines[index + offset] as string) === line)) {
+        return { index, normalization: pass.normalization }
+      }
     }
   }
   return undefined
@@ -66,16 +79,17 @@ export function applyHunks(before: string, hunks: readonly PatchHunk[]): ApplyHu
   const original = before.split('\n')
   if (original.at(-1) === '') original.pop()
   const replacements: Replacement[] = []
+  let normalizedMatch: MatchNormalization | undefined
   let lineIndex = 0
 
   for (const hunk of hunks) {
     if (hunk.context !== undefined) {
       const pattern = [hunk.context]
-      const found = seekSequence(original, pattern, lineIndex, false)
-      if (found === undefined) {
+      const anchor = seekSequence(original, pattern, lineIndex, false)
+      if (anchor === undefined) {
         return { ok: false, failure: { hunkLineNumber: hunk.lineNumber, stage: 'context', searchStart: lineIndex, pattern } }
       }
-      lineIndex = found + 1
+      lineIndex = anchor.index + 1
     }
     if (hunk.oldLines.length === 0) {
       const start = original.at(-1) === '' ? original.length - 1 : original.length
@@ -85,20 +99,21 @@ export function applyHunks(before: string, hunks: readonly PatchHunk[]): ApplyHu
 
     let pattern = hunk.oldLines
     let newLines = hunk.newLines
-    let found = seekSequence(original, pattern, lineIndex, hunk.isEndOfFile)
-    if (found === undefined && pattern.at(-1) === '') {
+    let located = seekSequence(original, pattern, lineIndex, hunk.isEndOfFile)
+    if (located === undefined && pattern.at(-1) === '') {
       pattern = pattern.slice(0, -1)
       if (newLines.at(-1) === '') newLines = newLines.slice(0, -1)
-      found = seekSequence(original, pattern, lineIndex, hunk.isEndOfFile)
+      located = seekSequence(original, pattern, lineIndex, hunk.isEndOfFile)
     }
-    if (found === undefined) {
+    if (located === undefined) {
       return {
         ok: false,
         failure: { hunkLineNumber: hunk.lineNumber, stage: 'oldLines', searchStart: lineIndex, pattern: [...hunk.oldLines] },
       }
     }
-    replacements.push({ start: found, oldLength: pattern.length, newLines })
-    lineIndex = found + pattern.length
+    normalizedMatch ??= located.normalization
+    replacements.push({ start: located.index, oldLength: pattern.length, newLines })
+    lineIndex = located.index + pattern.length
   }
 
   // Stable ordering also preserves patch order for insertions at the same source index.
@@ -112,5 +127,7 @@ export function applyHunks(before: string, hunks: readonly PatchHunk[]): ApplyHu
     ]
   }
   if (lines.at(-1) !== '') lines.push('')
-  return { ok: true, after: lines.join('\n') }
+  return normalizedMatch === undefined
+    ? { ok: true, after: lines.join('\n') }
+    : { ok: true, after: lines.join('\n'), normalizedMatch }
 }
