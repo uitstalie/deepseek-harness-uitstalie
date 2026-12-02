@@ -102,11 +102,13 @@ function asSpawnError(
       ? serialized
       : nodeSpawnError(`spawn ${program}`, serialized.code, program)
   }
-  const code = WINDOWS_SPAWN_ERROR_CODES.get(error.win32Code) ?? 'UNKNOWN'
+  // An unmapped code keeps its number: reporting a placeholder loses the one
+  // fact that identifies the failure.
+  const code = WINDOWS_SPAWN_ERROR_CODES.get(error.win32Code) ?? `WIN32_${String(error.win32Code)}`
   if (NODE_SPAWN_DETAIL_CODES.has(code)) {
-    return nodeSpawnError(`spawn ${program}`, code, program)
+    return { ...nodeSpawnError(`spawn ${program}`, code, program), win32Code: error.win32Code, errorText: serialized.message }
   }
-  return nodeSpawnError('spawn', code)
+  return { ...nodeSpawnError('spawn', code), win32Code: error.win32Code, errorText: serialized.message }
 }
 
 function windowsPathNotFoundError(program: string): SerializedRunnerError {

@@ -393,6 +393,13 @@ describe('runner launch inputs', () => {
     expect(minimal).not.toHaveProperty('path')
   })
 
+  it('keeps the raw Win32 code and original text across the runner record', () => {
+    const error = new Win32Error('CreateProcessW', 4)
+    const serialized = serializeRunnerError(error)
+    expect(serialized).toMatchObject({ win32Code: 4, errorText: 'CreateProcessW failed (Win32 4)' })
+    expect(deserializeRunnerError(serialized)).toMatchObject({ win32Code: 4, errorText: 'CreateProcessW failed (Win32 4)' })
+  })
+
   it('resolves Windows executables with target-cwd and PATH search semantics', () => {
     const probed: string[] = []
     const exists = (candidate: string): boolean => {
@@ -658,7 +665,7 @@ describe('Windows Job runner protocol owner', () => {
       [740, 'EACCES', true, '$&.exe'],
       [5, 'EPERM', false, 'tool.exe'],
       [193, 'EFTYPE', false, 'tool.exe'],
-      [4, 'UNKNOWN', false, 'tool.exe'],
+      [4, 'WIN32_4', false, 'tool.exe'],
     ] as const) {
       const host = new FakeRunnerHost()
       await runWindows(host, internals({
@@ -672,6 +679,8 @@ describe('Windows Job runner protocol owner', () => {
           message: `${syscall} ${code}`,
           code,
           syscall,
+          win32Code,
+          errorText: `CreateProcessW failed (Win32 ${win32Code})`,
         },
       }])
       const result = parseWindowsRunnerResult(host.sent[0])
