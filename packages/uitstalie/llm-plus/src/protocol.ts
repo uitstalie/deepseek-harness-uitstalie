@@ -337,7 +337,7 @@ export abstract class BaseTranslator implements StreamTranslator {
   }
 
   /** finish chunk：携带 replay envelope（有元数据时）。 */
-  private finishChunk(rawReason: string | undefined | null): StreamChunk {
+  private finishChunk(rawReason: string | undefined | null): FinishChunk {
     const base = mapFinishReason(rawReason)
     const replay = this.buildReplay()
     return replay === undefined ? base : { ...base, replayState: replay }
