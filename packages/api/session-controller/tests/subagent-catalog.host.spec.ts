@@ -129,7 +129,7 @@ describe('SessionController subagent catalog', () => {
 
     expect(stored.header.version).toBe(SESSION_FORMAT_VERSION)
     await expect(controller.projections({ sessionId: PARENT }, new AbortController().signal))
-      .resolves.toEqual({ kind: 'migration-required', values: {} })
+      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
 
     expect(observe).not.toHaveBeenCalled()
     expect(open).not.toHaveBeenCalled()

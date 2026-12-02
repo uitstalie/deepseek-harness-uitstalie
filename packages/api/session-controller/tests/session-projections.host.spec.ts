@@ -737,7 +737,7 @@ describe('session.list projections column', () => {
     expect(row !== undefined && 'projections' in row).toBe(false)
   })
 
-  it('a throwing column read degrades that row, never the listing', async () => {
+  it('fails the list when a projection column throws instead of serving the row without it', async () => {
     const { ctx, session } = await harness(true)
     await ctx.sessionProjections.register({
       ...lastUserUnit(),
@@ -748,10 +748,9 @@ describe('session.list projections column', () => {
     })
     seedMessages(session, 1)
     const response = await (await remote(ctx)).list(request({}))
-    if (!response.ok) throw new Error('unreachable')
-    const row = response.value.items.find(item => item.sessionId === session.id)
-    expect(row).toBeDefined()
-    expect(row !== undefined && 'projections' in row).toBe(false)
+    expect(response.ok).toBe(false)
+    if (response.ok) throw new Error('unreachable')
+    expect(response.error).toMatchObject({ code: 'gateway/internal', message: 'unit exploded' })
   })
 })
 

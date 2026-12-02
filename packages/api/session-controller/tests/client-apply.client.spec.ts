@@ -113,8 +113,8 @@ describe('Session Controller Client apply', () => {
 
   it('accepts the control baseline, retries a carrier loss once, and reports a second opening snapshot as a protocol failure', async ({ mock, start }) => {
     const accept = vi.spyOn(ClientSessions.prototype, 'handleControlFrame')
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await start()
+    const failure = vi.spyOn(ClientSessions.prototype, 'handleControlFailure')
+    await bench(start)
     await vi.waitFor(() => { expect(baselines(accept)).toBe(1) })
     expect(accept).toHaveBeenCalledWith(BASELINE)
 
@@ -125,10 +125,11 @@ describe('Session Controller Client apply', () => {
 
     mock.streams.push(CONTROL, BASELINE)
     await vi.waitFor(() => {
-      expect(logged).toHaveBeenCalledWith(
-        '[session-controller] control stream failed:',
-        expect.objectContaining({ message: 'session control stream emitted more than one opening snapshot' }),
-      )
+      // The terminal failure is visible on the list snapshot rather than only
+      // on the console; stale projections must stop reading as current.
+      expect(failure).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'session control stream emitted more than one opening snapshot',
+      }))
     })
   })
 
