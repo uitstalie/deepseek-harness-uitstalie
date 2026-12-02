@@ -235,11 +235,11 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the seventeen dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the sixteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
-      'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write', 'workspace_message',
+      'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
       'workspace_sessions', 'workspace_tasks', 'write',
     ])
   })
