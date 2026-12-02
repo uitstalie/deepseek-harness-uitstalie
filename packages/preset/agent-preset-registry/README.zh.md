@@ -61,7 +61,7 @@ preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔
 
 `inspectCompositions()` 读取本注册表仍保留的全部代际；传入 Agent 上下文时只选择它绑定的精确代际，在此没有绑定时返回空列表。每个 `AgentPresetInspection` 包含 preset ID、纯数据形式的活动模块引用及解析基址，以及泄漏的服务名。检查器查询运行中的服务，而不是模块级挂载表；结果不包含 Loader 树或 fiber。这些记录定义在 [composition-inventory.ts](src/composition-inventory.ts) 中。
 
-声明的 `role` 是 preset 侧的档位词表（`super`、`actor`、`reviewer`、`subagent-slim`）。名册与 `resolve()` 会发布它，`presetRoleOf(agent)` 从 Agent 组合的 preset 读取它。在退役的三值 `agent.options.role` 词表仍受支持期间，未声明 `role` 的定义回落到该词表（`super` 保持 `super`，`agent` 变为 `actor`，`subagent` 变为 `subagent-slim`）；未绑定 preset 的子级按持久血缘解析为 `subagent-slim`。
+声明的 `role` 是 preset 侧的档位词表（`super`、`actor`、`reviewer`、`subagent-slim`）。名册与 `resolve()` 会发布它，`presetRoleOf(agent)` 从 Agent 组合的 preset 读取它。声明的 `role` 是唯一权威：Agent 自身的 `options.role` 与持久血缘都不会代替它，因此未声明 `role` 的 preset（例如只表示一种模式而非档位）不发布角色，其 Agent 也没有档位角色。无法识别的声明值会在激活期被拒绝。
 
 | 文件 | 职责 |
 |---|---|

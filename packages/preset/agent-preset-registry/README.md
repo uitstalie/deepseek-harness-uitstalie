@@ -61,7 +61,7 @@ Activation auditing checks imports, missing services and globally leaked service
 
 `inspectCompositions()` reads all revisions retained by this registry; passing an Agent context selects its exact revision, or returns an empty list when it has no binding here. Each `AgentPresetInspection` contains a preset ID, detached active-module references with their resolution bases, and leaked-service names. Inspectors query the runtime service rather than a module-local mount table; the results contain no Loader trees or fibers. [composition-inventory.ts](src/composition-inventory.ts) defines these records.
 
-A declaration's `role` is the preset-side tier vocabulary (`super`, `actor`, `reviewer`, `subagent-slim`). The roster and `resolve()` publish it, and `presetRoleOf(agent)` reads it from the Agent's composed preset. While the retired three-value `agent.options.role` vocabulary remains supported, a declaration without `role` falls back to it (`super` stays `super`, `agent` becomes `actor`, `subagent` becomes `subagent-slim`); an unbound child resolves to `subagent-slim` from durable lineage.
+A declaration's `role` is the preset-side tier vocabulary (`super`, `actor`, `reviewer`, `subagent-slim`). The roster and `resolve()` publish it, and `presetRoleOf(agent)` reads it from the Agent's composed preset. The declaration is the only authority: an Agent's own `options.role` and its durable lineage never stand in for it, so a preset that declares no `role` — such as a mode rather than a tier — publishes none and its Agents have no tier role. An unrecognized declared value rejects the declaration at activation.
 
 | File | Responsibility |
 |---|---|

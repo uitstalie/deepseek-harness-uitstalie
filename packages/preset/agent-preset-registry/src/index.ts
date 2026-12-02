@@ -19,7 +19,7 @@ import { auditRows, leakedServices, mountPreset, serviceForMount, type PresetMou
 import { activeCompositionModules, definitionComposition, mountedCompositionRows, type AgentPresetComposition, type AgentPresetInspection } from './composition-inventory.ts'
 
 export { agentPresetProjectionDefinition } from './session.ts'
-export { entryListProblem, PRESET_ROLES, type PresetDefinition, type PresetRole } from './definition.ts'
+export { entryListProblem, PRESET_ROLES, type PresetCopy, type PresetDefinition, type PresetRole } from './definition.ts'
 export { auditRows, leakedServices, type PresetMount, type RowAudit } from './mount.ts'
 export type { AgentPresetInspection } from './composition-inventory.ts'
 export type { AgentPreset, Config } from './preset.ts'
@@ -585,35 +585,18 @@ export class AgentPresetRegistry extends TypertRemoteService {
   composedPreset(ctx: Context): string | undefined { return this.generationFor(ctx)?.mount.presetId }
 
   /**
-   * Resolve an Agent's tier role from the preset it composes. The retired
-   * three-value `agent.options.role` vocabulary is accepted for one release as
-   * a fallback (`super`, `agent` → `actor`, `subagent` → `subagent-slim`); an
-   * unbound child resolves to `subagent-slim` from durable lineage.
-   * @param agent - live Agent carrying its preset binding, options, and header.
-   * @returns the declared preset role, the legacy fallback, or undefined for an
-   *   unbound root with no declared role.
+   * Resolve an Agent's tier role from the preset it composes.
+   *
+   * The declaration is the only authority: neither the Agent's `options.role`
+   * nor its durable lineage participates, so an Agent whose preset names no role
+   * has no tier role instead of one inferred from its options or its header.
+   * @param agent - live Agent carrying its preset binding.
+   * @returns the role the composed preset declares, or undefined when it declares
+   *   none or the Agent composes no preset.
    */
   presetRoleOf(agent: Agent): PresetRole | undefined {
     const composed = this.composedPreset(agent.ctx)
-    const declared = composed === undefined ? undefined : this.definitions.get(composed)?.config.role
-    if (declared !== undefined) return declared
-    const legacy = (agent as { options?: { role?: unknown } }).options?.role
-    switch (legacy) {
-      case 'super':
-        return 'super'
-      case 'agent':
-        return 'actor'
-      case 'subagent':
-        return 'subagent-slim'
-      default:
-        break
-    }
-    const header = agent.session.header
-    return header.origin === 'subagent'
-      || header.parentSession !== undefined
-      || (header.delegationDepth ?? 0) > 0
-      ? 'subagent-slim'
-      : undefined
+    return composed === undefined ? undefined : this.definitions.get(composed)?.config.role
   }
 
   /** Read a service supplied inside an Agent's isolated preset group.

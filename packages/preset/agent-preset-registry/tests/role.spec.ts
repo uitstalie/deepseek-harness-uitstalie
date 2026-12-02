@@ -6,14 +6,16 @@ import { PRESET_ROLES } from '../src/definition.ts'
 import { agentOn, contribution, declare, harness } from './harness.ts'
 
 /**
- * Create one Agent bound to a preset with a legacy role option.
+ * Create one Agent bound to a preset while its options still carry a role.
  * @param ctx - harness context.
  * @param id - session id.
- * @param role - retired three-value role option.
+ * @param role - the Agent's own role, which never stands in for a preset tier.
  * @param presetId - preset to mount, if any.
  * @returns the live Agent.
  */
-async function legacyAgent(ctx: Awaited<ReturnType<typeof harness>>, id: string, role: AgentRole, presetId?: string) {
+async function agentWithOptionRole(
+  ctx: Awaited<ReturnType<typeof harness>>, id: string, role: AgentRole, presetId?: string,
+) {
   const handle = await ctx.agents.create({
     sessionId: brandString<SessionId>(id),
     agentOptions: { role },
@@ -50,17 +52,22 @@ describe('preset tier roles', () => {
     }
   })
 
-  it('falls back to the retired three-value role when the preset declares none', async () => {
+  it('does not infer a tier from the Agent role option or its durable lineage', async () => {
     const ctx = await harness()
     await declare(ctx, contribution('plain'))
-    const agent = await legacyAgent(ctx, 'legacy-super', 'super', 'plain')
-    expect(ctx.agentPresets.presetRoleOf(agent)).toBe('super')
-    expect(ctx.agentPresets.presetRoleOf(await legacyAgent(ctx, 'legacy-agent', 'agent', 'plain'))).toBe('actor')
-    expect(ctx.agentPresets.presetRoleOf(await legacyAgent(ctx, 'legacy-subagent', 'subagent', 'plain')))
-      .toBe('subagent-slim')
+    for (const role of ['super', 'agent', 'subagent'] as const) {
+      expect(ctx.agentPresets.presetRoleOf(await agentWithOptionRole(ctx, `option-${role}`, role, 'plain')))
+        .toBeUndefined()
+    }
+    // A delegated child that composes no preset has no declaration to read either.
+    const child = await ctx.agents.create({
+      sessionId: brandString<SessionId>('lineage-child'),
+      meta: { origin: 'subagent', delegationDepth: 1 },
+    })
+    expect(ctx.agentPresets.presetRoleOf(child.agent)).toBeUndefined()
   })
 
-  it('leaves a role-less root preset undefined', async () => {
+  it('leaves a role-less preset undefined', async () => {
     const ctx = await harness()
     await declare(ctx, contribution('plain'))
     const root = await agentOn(ctx, 'unbound-root', 'plain')
