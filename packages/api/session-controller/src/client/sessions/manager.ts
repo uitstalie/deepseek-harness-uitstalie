@@ -13,6 +13,7 @@ import type {
 } from '../../types.ts'
 import { mergeOrderedBaseline } from '../ordered-baseline.ts'
 import { isRemoteFailure } from '@deepseek-ai/dsh-api-gateway/client'
+import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type { RemoteFailure, RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import type { SessionListEntry, TitledSessionSummary } from './lineage.ts'
@@ -739,7 +740,7 @@ export class SessionManager {
     this.listState = 'error'
     this.listError = isRemoteFailure(error)
       ? error
-      : { code: 'gateway/internal', message: `session control stream failed: ${String(error)}`, details: {} }
+      : new RemoteError('gateway/internal', `session control stream failed: ${String(error)}`, {})
     this.notifier.markDirty()
   }
 

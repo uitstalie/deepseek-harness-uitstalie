@@ -211,7 +211,7 @@ describe('file provider — the opening stat', () => {
     source.fail(new Error('watch backend died'))
     await expect(pending).resolves.toMatchObject({
       done: false,
-      value: { ok: false, error: { code: 'workspace-file/watch-unavailable' } },
+      value: { ok: false, error: { code: 'workspace-file/watch-unsupported' } },
     })
     await expect(it.next()).resolves.toEqual({ done: true, value: undefined })
   })

@@ -268,7 +268,8 @@ describe('ApiSession creation', () => {
     tempDirs.push(superDir, ordinaryDir)
     const roles = new Map<string, { role: string }>([[superDir, { role: 'super' }]])
     const registry = ctx.get('workspaceRegistry')
-    registry.resolveByPath = async (path: string) => roles.get(path)
+    if (registry === undefined) throw new Error('workspace registry fixture missing')
+    registry.resolveByPath = (async (path: string) => roles.get(path)) as never
     vi.spyOn(ctx.agents, 'create').mockImplementation(async request => ({
       agent: {
         ...unpublishedAgent(ctx, header(request.sessionId, request.meta?.cwd ?? '/workspace')),

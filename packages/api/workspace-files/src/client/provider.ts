@@ -109,7 +109,7 @@ export function createFileResourceProvider(
           yield {
             ok: false,
             error: new RemoteError(
-              'workspace-file/watch-unavailable',
+              'workspace-file/watch-unsupported',
               `workspace file changes for "${path}" stopped: ${String(error)}`,
               { path },
             ),
