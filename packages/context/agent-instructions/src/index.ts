@@ -184,6 +184,11 @@ export function apply(ctx: Context, config: Config): void {
         replacePreviousBaseline,
         signal,
       }, fileSystem)
+      for (const file of instructions?.unavailable ?? []) {
+        // A discovered instruction the baseline could not load is not an absent
+        // file; report it once at the load that observed the failure.
+        ctx.logger.warn(`workspace instruction ${JSON.stringify(file.displayPath)} could not be loaded: ${file.reason}`)
+      }
       const baseline = baselineInstructionState(instructions?.included ?? [])
       const observedBaseline = baselineInstructionState(instructions?.observed ?? [])
       const includedDigestsByGroup = new Map<string, Set<string>>()

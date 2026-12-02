@@ -3780,6 +3780,75 @@ describe('workspace context request injection', () => {
     }
   })
 
+  it('reports an EACCES instruction candidate while a missing candidate stays absent', async () => {
+    const root = await tempRepo()
+    const home = await tempRepo()
+    try {
+      await mkdir(join(root, '.git'), { recursive: true })
+      await write(join(root, 'CLAUDE.md'), 'readable sibling rule')
+      vi.resetModules()
+      vi.doMock('node:fs/promises', async (importOriginal) => {
+        const actual = await importOriginal<typeof import('node:fs/promises')>()
+        return {
+          ...actual,
+          stat: async (path: string) => {
+            if (path === join(root, 'AGENTS.md')) {
+              throw Object.assign(new Error('EACCES: permission denied, stat'), { code: 'EACCES' })
+            }
+            return actual.stat(path)
+          },
+        }
+      })
+      const isolated = await import('@deepseek-ai/dsh-agent-instructions')
+
+      pinHarnessHome(home)
+      const loaded = await isolated.loadBaselineInstructionSet({ cwd: root, maxBytes: 65536 })
+
+      expect(loaded?.rendered.text).toContain('readable sibling rule')
+      expect(loaded?.unavailable).toEqual([expect.objectContaining({
+        displayPath: 'AGENTS.md',
+        reason: expect.stringContaining('EACCES') as string,
+      })])
+      // A candidate whose probe answered ENOENT is absent, not unavailable.
+      expect(loaded?.unavailable.map(file => file.displayPath)).not.toContain('CLAUDE.local.md')
+    } finally {
+      vi.unstubAllEnvs()
+      vi.doUnmock('node:fs/promises')
+      vi.resetModules()
+      await rm(root, { recursive: true, force: true })
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('warns about a candidate whose metadata probe failed and still loads its sibling', async () => {
+    const root = join(await tempRepo(), 'probe-unavailable')
+    const home = join(await tempRepo(), 'probe-home')
+    const ctx = new Context()
+    provideWorkingDirectoryFixture(ctx)
+    try {
+      await ctx.plugin(RecordingFileSystem)
+      const fs = ctx.fs as RecordingFileSystem
+      fs.entries.set(join(root, '.git'), { type: 'directory' })
+      fs.entries.set(join(root, 'AGENTS.md'), { type: 'file', content: 'unavailable rule' })
+      fs.entries.set(join(root, 'CLAUDE.md'), { type: 'file', content: 'sibling rule' })
+      fs.throwOnStat.add(join(root, 'AGENTS.md'))
+      pinHarnessHome(home)
+      const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+      await mountAgentInstructionsPlugin(ctx, { maxBytes: 65536 })
+
+      const agent = await stubAgent(root)
+      await composeBaselinePrefix(ctx, agent)
+
+      expect(derivedText(agent)).toContain('sibling rule')
+      expect(warn.mock.calls.some(([message]) => String(message).includes('metadata probe failed'))).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+      await ctx.fiber.dispose()
+      await rm(dirname(root), { recursive: true, force: true })
+      await rm(dirname(home), { recursive: true, force: true })
+    }
+  })
+
   it('bounds streamed instruction content when provider size is unavailable', async () => {
     const root = join(await tempRepo(), 'virtual-repo')
     const home = join(await tempRepo(), 'virtual-home')

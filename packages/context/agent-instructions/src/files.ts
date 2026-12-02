@@ -144,7 +144,7 @@ interface StatFileInfo {
 type StatFileProbe =
   | { kind: 'present'; info: StatFileInfo }
   | { kind: 'absent' }
-  | { kind: 'unavailable' }
+  | { kind: 'unavailable'; error: unknown }
 
 function signalOptions(signal?: AbortSignal): { signal: AbortSignal } | undefined {
   return signal === undefined ? undefined : { signal }
@@ -169,7 +169,7 @@ async function nodeStatFile(path: string, signal?: AbortSignal): Promise<StatFil
     return { kind: 'present', info: { size: info.size } }
   } catch (error: unknown) {
     signal?.throwIfAborted()
-    return isMissingPathError(error) ? { kind: 'absent' } : { kind: 'unavailable' }
+    return isMissingPathError(error) ? { kind: 'absent' } : { kind: 'unavailable', error }
   }
 }
 
@@ -191,9 +191,9 @@ async function fsStatFile(
       kind: 'present',
       info: { target, version: info.version, ...info.size === undefined ? {} : { size: info.size } },
     }
-  } catch {
+  } catch (error: unknown) {
     signal?.throwIfAborted()
-    return { kind: 'unavailable' }
+    return { kind: 'unavailable', error }
   }
 }
 
@@ -306,8 +306,9 @@ async function allExistingInstructionFiles(
   instructionFileCandidates: readonly string[],
   fileSystem?: FileSystem,
   signal?: AbortSignal,
-): Promise<DiscoveredInstructionFile[]> {
+): Promise<{ files: DiscoveredInstructionFile[]; unavailable: UnavailableInstructionFile[] }> {
   const found: DiscoveredInstructionFile[] = []
+  const unavailable: UnavailableInstructionFile[] = []
   for (const candidate of instructionFileCandidates) {
     const path = join(dir, candidate)
     const probe = await statFile(path, fileSystem, signal)
@@ -315,25 +316,33 @@ async function allExistingInstructionFiles(
       case 'present':
         found.push({ absolutePath: path, displayPath: relativeDisplay(root, path), ...probe.info })
         continue
-      // A missing candidate is skipped; a transient provider failure skips only
-      // that candidate so the remaining independent candidates still load.
       case 'absent':
+        continue
       case 'unavailable':
+        // A failed probe must not read as "no such file": keep the candidate in
+        // the caller's unavailable report, and let the remaining independent
+        // candidates still load.
+        unavailable.push({
+          absolutePath: path,
+          displayPath: relativeDisplay(root, path),
+          reason: `metadata probe failed: ${String(probe.error)}`,
+        })
         continue
       /* v8 ignore next 2 -- StatFileProbe is closed; this arm only makes adding a kind a compile error. */
       default:
         assertNever(probe, 'StatFileProbe')
     }
   }
-  return found
+  return { files: found, unavailable }
 }
 
 async function discoverInstructionFiles(
   options: DiscoverOptions,
   fileSystem?: FileSystem,
-): Promise<DiscoveredInstructionFile[]> {
+): Promise<{ files: DiscoveredInstructionFile[]; unavailable: UnavailableInstructionFile[] }> {
   const config = resolveDiscoveryConfig(options)
   const files: DiscoveredInstructionFile[] = []
+  const unavailable: UnavailableInstructionFile[] = []
   const seen = new Set<string>()
   const addFile = (file: DiscoveredInstructionFile): void => {
     if (seen.has(file.absolutePath)) return
@@ -353,7 +362,13 @@ async function discoverInstructionFiles(
         })
         continue
       case 'absent':
+        continue
       case 'unavailable':
+        unavailable.push({
+          absolutePath,
+          displayPath: `${root.display}/${USER_GLOBAL_FILE}`,
+          reason: `metadata probe failed: ${String(probe.error)}`,
+        })
         continue
       /* v8 ignore next 2 -- StatFileProbe is closed; this arm only makes adding a kind a compile error. */
       default:
@@ -366,12 +381,14 @@ async function discoverInstructionFiles(
     ?? await findProjectRoot(cwd, config.projectRootMarkers, fileSystem, options.signal)
   for (const dir of ancestorChain(projectRoot, cwd)) {
     for (const candidates of [config.instructionFileCandidates, config.localInstructionFileCandidates]) {
-      for (const file of await allExistingInstructionFiles(dir, projectRoot, candidates, fileSystem, options.signal)) {
+      const discovered = await allExistingInstructionFiles(dir, projectRoot, candidates, fileSystem, options.signal)
+      for (const file of discovered.files) {
         addFile(file)
       }
+      unavailable.push(...discovered.unavailable)
     }
   }
-  return files
+  return { files, unavailable }
 }
 
 /**
@@ -384,7 +401,8 @@ async function discoverInstructionFiles(
  * discovery cannot identify the project root.
  */
 export async function discoverBaselineInstructionFiles(options: DiscoverOptions): Promise<InstructionFile[]> {
-  return (await discoverInstructionFiles(options)).map(({ absolutePath, displayPath }) => ({ absolutePath, displayPath }))
+  return (await discoverInstructionFiles(options)).files
+    .map(({ absolutePath, displayPath }) => ({ absolutePath, displayPath }))
 }
 
 async function* nodeTextChunks(path: string, signal?: AbortSignal): AsyncIterable<string> {
@@ -487,10 +505,10 @@ export async function loadBaselineInstructionSet(
   const config = resolveConfig(options)
   if (config.maxBytes <= 0 || !Number.isFinite(config.maxBytes)) return undefined
   if (config.maxSourceBytes <= 0 || !Number.isFinite(config.maxSourceBytes)) return undefined
-  const discovered = await discoverInstructionFiles(options, fileSystem)
+  const discovery = await discoverInstructionFiles(options, fileSystem)
   const loaded: LoadedInstructionFile[] = []
-  const unavailable: UnavailableInstructionFile[] = []
-  for (const file of discovered) {
+  const unavailable: UnavailableInstructionFile[] = [...discovery.unavailable]
+  for (const file of discovery.files) {
     const read = await readBounded(file, config.maxSourceBytes, fileSystem, options.signal)
     if (read.kind === 'content') {
       loaded.push({

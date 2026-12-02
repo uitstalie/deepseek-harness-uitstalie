@@ -41,6 +41,8 @@ kind: "package-reference"
 
 只有确认项目根标记不存在时，项目根发现才会继续上溯。权限或 I/O 失败会停止发现，并抛出宿主或文件系统提供方的原始错误，而不会选择祖先项目。[历史根标记元数据决策](../../../.agents/notes/archived/bug-fix/2026-09-03-root-marker-metadata-failures.md)说明发现为何必须失败，而不能替换为其他根目录。
 
+候选的元数据探测或内容读取失败时，加载结果会在 `unavailable` 中保留其路径与原因，并由加载器记录日志，而不会当作不存在；只有确认缺失的候选才不贡献内容。
+
 ```yaml
 - name: '@deepseek-ai/dsh-agent-instructions'
   config:

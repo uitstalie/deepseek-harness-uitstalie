@@ -41,6 +41,8 @@ The harness home holding the user-global `AGENTS.md` is process policy rather th
 
 Root discovery climbs only when a marker probe confirms that the marker is absent. A permission or I/O failure stops discovery and surfaces the host or filesystem-provider error instead of selecting an ancestor project. The [historical root-marker metadata decision](../../../.agents/notes/archived/bug-fix/2026-09-03-root-marker-metadata-failures.md) records why discovery fails instead of substituting another root.
 
+A candidate whose metadata probe or content read fails is kept in the load's `unavailable` report with its path and reason and logged by the loader, instead of being treated as absent; only a confirmed missing candidate contributes nothing.
+
 ```yaml
 - name: '@deepseek-ai/dsh-agent-instructions'
   config:
