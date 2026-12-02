@@ -10,7 +10,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { remoteErrorOf, remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import type { InvocationDescriptor, InvocationParameterDescriptor } from '@deepseek-ai/dsh-typert-protocol'
 import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { callResources } from '../../gateway/src/access.ts'
 import { resolveSessionResource } from '../../session-controller/src/session-resource.ts'
 import { JobController } from '../src/index.ts'
@@ -234,6 +234,14 @@ describe('JobController.kill', () => {
     // unchanged — the Remote must not rewrite it into a lookup failure.
     expect(() => controller.kill({ sessionId: session.id, jobId: id })).toThrow('cancel boom')
     expect(ctx.jobs.get(id, agent.id).status).toBe('running')
+  })
+
+  it('propagates an unexpected registry failure instead of reporting job/not-found', async () => {
+    const { ctx, session, controller } = await harness()
+    vi.spyOn(ctx.jobs, 'get').mockImplementation(() => { throw new Error('job index corrupt') })
+
+    expect(() => controller.kill({ sessionId: session.id, jobId: 'bash-7' as JobId }))
+      .toThrow('job index corrupt')
   })
 
   it('kills a child session\'s own job from its list: the owner fence is the only access rule', async () => {

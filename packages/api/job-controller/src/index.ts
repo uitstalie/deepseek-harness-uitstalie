@@ -121,7 +121,7 @@ export class JobController extends TypertRemoteService {
       // stays its own error.
       if (!(error instanceof JobError)
         || (error.code !== 'JOB_NOT_FOUND' && error.code !== 'JOB_FOREIGN_SESSION')) throw error
-      throw new RemoteError('job/not-found', String(error), {
+      throw new RemoteError('job/not-found', error.message, {
         sessionId: request.sessionId,
         jobId: request.jobId,
       })
