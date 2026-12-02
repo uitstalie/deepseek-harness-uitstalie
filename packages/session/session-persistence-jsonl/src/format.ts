@@ -23,12 +23,13 @@ import type {
 } from '@deepseek-ai/dsh-session'
 import { parseSessionFormatLogFilename, sessionFormatLogFilename, SessionFormatUnsupportedMigrationError } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatEvent } from '@deepseek-ai/dsh-session-format'
-import type { SessionFormatRecovery, SessionFormatRestore } from '@deepseek-ai/dsh-session-format'
+import type { SessionFormatRestore } from '@deepseek-ai/dsh-session-format'
 import { sessionFormatCatalog } from '@deepseek-ai/dsh-session-format-catalog'
 import { assertV4RowAdmission, assertReleasedV4Relationships } from '@deepseek-ai/dsh-session-format-v3-to-v4'
 import {
   SessionFormatUnsupportedError,
   sessionFormatVersionRefusal,
+  type SessionSkippedEvents,
   type SessionStorageMetadata,
 } from '@deepseek-ai/dsh-session-persistence'
 
@@ -330,6 +331,24 @@ interface SessionLogScan {
   inheritedEventCount: SessionLogOffsetType
   events: SessionEvent[]
   committedBytes: number
+  skipped?: SessionSkippedEvents
+}
+
+/**
+ * Count events this build does not know. Their writer marked them ignorable, so
+ * they remain in the stored log but do not participate in reconstruction.
+ * @param events - decoded events in log order.
+ * @returns the skipped count and sorted distinct types, or undefined when none.
+ */
+export function skippedUnknownEvents(events: readonly SessionEvent[]): SessionSkippedEvents | undefined {
+  let count = 0
+  const types = new Set<string>()
+  for (const event of events) {
+    if (KNOWN_SESSION_EVENT_TYPES.has(event.type)) continue
+    count += 1
+    types.add(event.type)
+  }
+  return count === 0 ? undefined : { count, types: [...types].sort() }
 }
 
 /**
@@ -384,6 +403,9 @@ function parseHeaderRecord(record: Buffer): { readonly meta: SessionHeader; read
  * supplied header record. Newline search and byte offsets stay on raw buffers;
  * only complete records are decoded to UTF-8. A fragment crossing writes is
  * copied because a decoder may reuse its output buffer after `write()` returns.
+ * A newline-terminated record that cannot be decoded is committed corruption:
+ * `finish()` throws instead of returning the prefix before it. Only a final
+ * fragment without its newline is a torn tail.
  */
 export class SessionLogScanner {
   private readonly meta: SessionHeader
@@ -401,10 +423,7 @@ export class SessionLogScanner {
    * Create an event scanner from exactly one newline-terminated header record.
    * @param headerRecord - the complete first JSONL record, including its newline.
    */
-  constructor(
-    headerRecord: Buffer,
-    private readonly recovery: SessionFormatRecovery = 'recoverable',
-  ) {
+  constructor(headerRecord: Buffer) {
     const parsed = parseHeaderRecord(headerRecord)
     this.meta = parsed.meta
     this.restore = parsed.restore
@@ -462,17 +481,23 @@ export class SessionLogScanner {
 
   /**
    * Finish scanning, ignoring a final record without a newline as a torn tail.
+   * @throws the first committed record the codec refused; the scan has no
+   *   usable prefix when committed data is damaged.
    * @returns the header, contiguous event prefix, and safe truncation offset.
    */
   finish(): SessionLogScan {
     this.finished = true
+    if (this.issue !== undefined) throw this.issue
     const artifact = this.restore.finish()
     assertReleasedV4Relationships(artifact, KNOWN_SESSION_EVENT_TYPES)
+    const events = artifact.events as unknown as SessionEvent[]
+    const skipped = skippedUnknownEvents(events)
     return {
       meta: this.meta,
       inheritedEventCount: SessionLogOffset(artifact.inheritedEventCount),
-      events: artifact.events as unknown as SessionEvent[],
+      events,
       committedBytes: this.committedBytes,
+      ...skipped === undefined ? {} : { skipped },
     }
   }
 
@@ -482,10 +507,10 @@ export class SessionLogScanner {
     let decoded: unknown
     try {
       decoded = JSON.parse(line.toString('utf8')) as unknown
-    } catch {
-      const issue = new Error(`corrupt session log: unparsable committed event at line ${this.eventLine}`)
-      if (this.recovery === 'strict') throw issue
-      this.issue ??= issue
+    } catch (error: unknown) {
+      this.issue ??= new Error(`corrupt session log: unparsable committed event at line ${this.eventLine}`, {
+        cause: error,
+      })
       return
     }
 
@@ -498,28 +523,30 @@ export class SessionLogScanner {
       throw error
     }
 
-    if (this.issue !== undefined) {
-      if (typeof decoded === 'object' && decoded !== null
-        && (decoded as { type?: unknown }).type === 'turn/end') throw this.issue
-      return
-    }
+    // Keep scanning so a later structural refusal still outranks the earlier
+    // damage; finish() refuses the whole scan instead of serving its prefix.
+    if (this.issue !== undefined) return
     try {
       this.restore.decodeRow(decoded)
     } catch (error: unknown) {
       // Unsupported current-format rows have already been refused before recovery.
       /* v8 ignore next -- every production Session format decoder rejects with Error. */
       const detail = error instanceof Error ? error.message : String(error)
-      const issue = new Error(`corrupt session log: invalid committed event at line ${this.eventLine}: ${detail}`, {
+      this.issue ??= new Error(`corrupt session log: invalid committed event at line ${this.eventLine}: ${detail}`, {
         cause: error,
       })
-      if (this.recovery === 'strict') throw issue
-      this.issue = issue
-      if (typeof decoded === 'object' && decoded !== null
-        && (decoded as { type?: unknown }).type === 'turn/end') throw issue
       return
     }
     this.eventCount += 1
     this.committedBytes = endByte
+  }
+
+  /**
+   * The first committed record this scan refused, if any, without finishing the scan.
+   * @returns the corruption or decode refusal, or undefined for a clean or torn-tail scan.
+   */
+  committedIssue(): Error | undefined {
+    return this.issue
   }
 }
 

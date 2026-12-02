@@ -1147,11 +1147,12 @@ describe('JsonlSessionPersistence: immutable format generations', () => {
     const sourcePath = historicalLogPath(root, header.cwd, header.id)
     const currentPath = rawLogPath(root, header.cwd, header.id)
     const source = `${JSON.stringify(releasedV0Header(header))}\n`
+    const drift = `${JSON.stringify({ type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } })}\n`
     await mkdir(dirname(sourcePath), { recursive: true })
     await writeFile(sourcePath, source)
     await readAll(ctx.sessionPersistence, header.id)
     vi.spyOn(scheduler, 'yield').mockImplementationOnce(async () => {
-      await appendFile(sourcePath, '\n')
+      await appendFile(sourcePath, drift)
     })
 
     await expect(ctx.sessionPersistence.open(header.id, 'write'))
@@ -1160,7 +1161,7 @@ describe('JsonlSessionPersistence: immutable format generations', () => {
 
     const writer = await ctx.sessionPersistence.open(header.id, 'write')
     await writer.close()
-    expect(await readFile(sourcePath, 'utf8')).toBe(`${source}\n`)
+    expect(await readFile(sourcePath, 'utf8')).toBe(`${source}${drift}`)
     expect(await readFile(currentPath, 'utf8')).toContain(`"version":${SESSION_FORMAT_VERSION}`)
   })
 
@@ -1785,6 +1786,30 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     expect(reloaded.events.map(e => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
+  it('reports middle-log corruption instead of serving and truncating the committed suffix', async () => {
+    const m = meta('mid-corruption', '/proj')
+    await writeLog(ctx.sessionPersistence, m, oneTurnLog())
+    const path = rawLogPath(root, '/proj', m.id)
+    const corrupt = Buffer.from([
+      JSON.stringify({ type: 'turn/start', seq: SessionSeq(6), time: 8, data: { turn: 2 } }),
+      '{not json',
+      JSON.stringify({ type: 'turn/end', seq: SessionSeq(7), time: 9, data: { turn: 2, reason: { kind: 'completed' } } }),
+      '',
+    ].join('\n'))
+    await writeFile(path, corrupt, { flag: 'a' })
+    const before = await readFile(path)
+
+    // The corrupt line is newline-terminated, so it is committed data; the
+    // valid turn after it must not be discarded as a torn tail.
+    await expect(readAll(ctx.sessionPersistence, m.id)).rejects.toMatchObject({
+      name: 'SessionPersistenceCorruptionError',
+    })
+    await expect(appendBatch(ctx.sessionPersistence, m.id, [])).rejects.toMatchObject({
+      name: 'SessionPersistenceCorruptionError',
+    })
+    expect(await readFile(path)).toEqual(before)
+  })
+
   it('a stored open turn is served as stored, with no synthetic closers', async () => {
     // Logical repair (closing an interrupted turn) is a resume concern; the
     // storage seam returns exactly the committed events.
@@ -2160,10 +2185,11 @@ describe('JsonlSessionPersistence: scanLog unit', () => {
     expect(() => new SessionLogScanner(Buffer.from(`${header}\n${header}\n`))).toThrow(/header-less/)
   })
 
-  it('fails immediately on an invalid row in strict scanner mode', () => {
+  it('reports an invalid committed row when the scan finishes', () => {
     const header = Buffer.from(`${JSON.stringify(toHeaderLine(meta('scanner-strict')))}\n`)
-    const scanner = new SessionLogScanner(header, 'strict')
-    expect(() => { scanner.write(Buffer.from('null\n')) }).toThrow(/invalid committed event/)
+    const scanner = new SessionLogScanner(header)
+    scanner.write(Buffer.from('null\n'))
+    expect(() => scanner.finish()).toThrow(/invalid committed event/)
   })
 
   it('expands valid stored source-event ranges', () => {
@@ -2209,7 +2235,7 @@ describe('JsonlSessionPersistence: scanLog unit', () => {
     expect(() => { scanner.write(Buffer.from('\n')) }).toThrow(/finished/)
   })
 
-  it('keeps scanning after a tolerable corrupt suffix until a committed turn end appears', () => {
+  it('refuses a committed corrupt row and every valid record after it', () => {
     const header = Buffer.from(`${JSON.stringify(toHeaderLine(meta('scanner-corrupt-suffix')))}\n`)
     const scanner = new SessionLogScanner(header)
     scanner.write(Buffer.from([
@@ -2218,13 +2244,7 @@ describe('JsonlSessionPersistence: scanLog unit', () => {
       JSON.stringify({ type: 'step/start', seq: SessionSeq(1), time: 2, data: { turn: 1, step: 1 } }),
       '',
     ].join('\n')))
-    expect(scanner.finish().events).toEqual([oneTurnLog()[0]])
-
-    const committed = new SessionLogScanner(header)
-    expect(() => { committed.write(Buffer.from([
-      JSON.stringify({ type: 'turn/end', seq: SessionSeq(1), time: 2, data: { turn: 1, reason: { kind: 'completed' } } }),
-      '',
-    ].join('\n'))) }).toThrow(/seq gap/)
+    expect(() => scanner.finish()).toThrow(/unparsable committed event at line 2/)
   })
 
   it('incrementally scans records split across reusable decoder chunks', () => {
@@ -2328,16 +2348,15 @@ describe('JsonlSessionPersistence: scanLog unit', () => {
     expect(() => scanLog(Buffer.from(log))).toThrow(/session header/)
   })
 
-  it('a seq gap after the last turn/end bounds the preserved tail (torn fragment tolerated)', () => {
+  it('rejects a committed seq gap after the last turn/end instead of preserving a prefix', () => {
     const log = [
       JSON.stringify({ type: 'session', version: SESSION_FORMAT_VERSION, id: 'g', createdAt: 1, isSeeded: false, delegationDepth: 0 }),
       JSON.stringify({ type: 'turn/start', seq: SessionSeq(0), time: 1, data: { turn: 1 } }),
       JSON.stringify({ type: 'step/start', seq: SessionSeq(2), time: 2, data: { turn: 1, step: 1 } }), // gap: missing seq 1
     ].join('\n') + '\n'
-    // No committed turn/end, so the gap is a tolerated crash boundary: scanLog
-    // PRESERVES the contiguous prefix (turn/start seq 0) — real interrupted-turn
-    // work, not discarded — and stops at the gap.
-    expect(scanLog(Buffer.from(log)).events.map(e => e.seq)).toEqual([0])
+    // The gap row is newline-terminated, so it is committed corruption rather
+    // than a torn write; a prefix would silently drop a committed record.
+    expect(() => scanLog(Buffer.from(log))).toThrow(/seq gap/)
   })
 
   it('rejects a seq gap BEFORE a later committed turn/end (committed data damaged)', () => {
@@ -2405,26 +2424,23 @@ describe('JsonlSessionPersistence: scanLog unit', () => {
     expect(scanned.committedBytes).toBe(Buffer.byteLength(log, 'utf8'))
   })
 
-  it('a corrupt line after the last turn/end bounds the preserved tail', () => {
+  it('refuses a corrupt committed line after the last turn/end', () => {
     const log = [
       JSON.stringify({ type: 'session', version: SESSION_FORMAT_VERSION, id: 'c2', createdAt: 1, isSeeded: false, delegationDepth: 0 }),
       JSON.stringify({ type: 'turn/start', seq: SessionSeq(0), time: 1, data: { turn: 1 } }),
       '{not json', // corrupt crash fragment, no turn/end committed
     ].join('\n') + '\n'
-    // The contiguous prefix (turn/start seq 0) is preserved; the corrupt
-    // fragment after it is the tolerated crash boundary.
-    expect(scanLog(Buffer.from(log)).events.map(e => e.seq)).toEqual([0])
+    expect(() => scanLog(Buffer.from(log))).toThrow(/unparsable committed event at line 2/)
   })
 
-  it('tolerates a seq gap AFTER a turn/end (uncommitted tail)', () => {
+  it('rejects a committed seq gap after a turn/end', () => {
     const log = [
       JSON.stringify({ type: 'session', version: SESSION_FORMAT_VERSION, id: 't', createdAt: 1, isSeeded: false, delegationDepth: 0 }),
       JSON.stringify({ type: 'turn/start', seq: SessionSeq(0), time: 1, data: { turn: 1 } }),
       JSON.stringify({ type: 'turn/end', seq: SessionSeq(1), time: 2, data: { turn: 1, reason: { kind: 'completed' } } }),
       JSON.stringify({ type: 'step/start', seq: SessionSeq(9), time: 3, data: { turn: 2, step: 1 } }), // gap in uncommitted tail
     ].join('\n') + '\n'
-    const { events } = scanLog(Buffer.from(log))
-    expect(events.map(e => e.seq)).toEqual([0, 1]) // tail dropped
+    expect(() => scanLog(Buffer.from(log))).toThrow(/seq gap/)
   })
 })
 
@@ -2550,7 +2566,7 @@ describe('JsonlSessionPersistence: nested Assistant streams', () => {
     expect(() => scanLog(Buffer.from(logText))).toThrow(/lacks .*seq/)
   })
 
-  it('scanLog: a packed row with a mid-run seq gap after the last turn/end drops the whole row', () => {
+  it('scanLog: a packed row with a mid-run seq gap after the last turn/end refuses the committed row', () => {
     const logText = [
       JSON.stringify({
         type: 'session', version: SESSION_FORMAT_VERSION, id: 'row-gap', createdAt: 1,
@@ -2560,11 +2576,9 @@ describe('JsonlSessionPersistence: nested Assistant streams', () => {
       // seq0 skips 1 — the run's first member is already a gap; no turn/end follows.
       JSON.stringify({ type: 'text-chunks', seq0: 2, time0: 2, data: { turn: 1, step: 1, index: 0, dt: [1, 1], texts: ['a', 'b', 'c'] } }),
     ].join('\n') + '\n'
-    const scanned = scanLog(Buffer.from(logText))
-    expect(scanned.events.map(e => e.seq)).toEqual([0])
-    // committedBytes stays on the line boundary BEFORE the dropped row.
-    const headerAndTurn = logText.split('\n').slice(0, 2).join('\n') + '\n'
-    expect(scanned.committedBytes).toBe(Buffer.byteLength(headerAndTurn, 'utf8'))
+    // The row is newline-terminated, so it is committed corruption: serving the
+    // prefix would hide a committed hole in the log.
+    expect(() => scanLog(Buffer.from(logText))).toThrow(/invalid committed event/)
   })
 
   it('eventLines keeps one event per line with nested compact stream records', () => {

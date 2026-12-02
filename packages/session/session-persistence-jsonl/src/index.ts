@@ -31,6 +31,7 @@ import {
   type SessionPersistenceListOptions, type SessionPersistenceOpenOptions,
   type SessionPersistenceSnapshot, type SessionPersistenceStatOptions,
   type SessionPersistenceRevision as PersistenceRevision,
+  type SessionSkippedEvents,
 } from '@deepseek-ai/dsh-session-persistence'
 import { JsonlBackendTracker, JsonlSessionHandle, type StorageHandleState } from './storage.ts'
 import { SessionWriteLease } from './lease.ts'
@@ -39,7 +40,7 @@ import { SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-sessi
 import type { SessionEvent, SessionId, SessionHeader, SessionOrigin, SessionLogOffset as SessionLogOffsetType } from '@deepseek-ai/dsh-session'
 import {
   assertNoRetiredHeaderFields, encodeSegment, eventLines, generationLogFilename, generationLogPath, logPath, logSuffix,
-  parseGenerationLogFilename, projectDir, scanLog, sessionDir, SessionLogScanner, toHeaderLine,
+  parseGenerationLogFilename, projectDir, scanLog, sessionDir, SessionLogScanner, skippedUnknownEvents, toHeaderLine,
   type JsonlCompression,
 } from './format.ts'
 import {
@@ -811,6 +812,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
     assertStoredId(id, meta)
     const events = prepared.artifact.events as SessionEvent[]
     validateStoredEvents(meta, events, { kind: 'jsonl', path: selected.sourcePath })
+    const skipped = skippedUnknownEvents(events)
     const stored: PreparedStoredLog = {
       status: 'prepared',
       validateRelatedSources,
@@ -818,6 +820,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       ...freezeStoredEvents(events),
       tornTruncateTo: undefined,
       recoveredTail: [],
+      ...skipped === undefined ? {} : { skipped },
       inheritedEventCount: SessionLogOffset(prepared.artifact.inheritedEventCount),
       revision: fileRevision(prepared.sourceIdentity),
       publication: { source: selected, value: prepared },
@@ -908,13 +911,14 @@ export class JsonlSessionPersistence extends SessionPersistence {
       events: SessionEvent[]
       tornTruncateTo: number | undefined
       recoveredTail: SessionEvent[]
+      skipped?: SessionSkippedEvents
     }
     try {
       if (this.compression === 'zstd') {
         parsed = await this.readZstdPrefix(buffer, signal)
       } else {
         signal?.throwIfAborted()
-        const { meta, inheritedEventCount, events, committedBytes } = scanLog(buffer)
+        const { meta, inheritedEventCount, events, committedBytes, skipped } = scanLog(buffer)
         signal?.throwIfAborted()
         parsed = {
           meta,
@@ -924,6 +928,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
           // A torn raw tail is one incomplete JSONL line; it holds no complete
           // record to recover.
           recoveredTail: [],
+          ...skipped === undefined ? {} : { skipped },
         }
       }
     } catch (error: unknown) {
@@ -1083,6 +1088,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
     events: SessionEvent[]
     tornTruncateTo: number | undefined
     recoveredTail: SessionEvent[]
+    skipped?: SessionSkippedEvents
   }> {
     signal?.throwIfAborted()
     const { frames, tornStart } = scanZstdFrames(buffer)
@@ -1113,6 +1119,9 @@ export class JsonlSessionPersistence extends SessionPersistence {
         }
       }
       signal?.throwIfAborted()
+      // A committed record the codec refused is corruption, not a torn frame.
+      const issue = scanner.committedIssue()
+      if (issue !== undefined) throw issue
       const complete = scanner.checkpoint()
       if (complete.committedBytes !== complete.inputBytes) {
         throw new Error('corrupt Zstandard session log: complete frame contains a torn JSONL record')
@@ -1125,6 +1134,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
           events: prefix.events,
           tornTruncateTo: undefined,
           recoveredTail: [],
+          ...prefix.skipped === undefined ? {} : { skipped: prefix.skipped },
         }
       }
       // A torn final frame's append never resolved, but complete JSONL records
@@ -1149,6 +1159,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
         events: prefix.events,
         tornTruncateTo: tornStart,
         recoveredTail: prefix.events.slice(complete.eventCount),
+        ...prefix.skipped === undefined ? {} : { skipped: prefix.skipped },
       }
     } catch (error) {
       /* v8 ignore next -- decoder failure plus concurrent abort is timing-dependent */
