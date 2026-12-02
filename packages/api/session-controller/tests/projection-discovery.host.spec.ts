@@ -163,10 +163,8 @@ describe('Session projection discovery', () => {
     const open = vi.spyOn(fixture.ctx.sessionPersistence, 'open')
     const observe = vi.spyOn(fixture.ctx.sessionQuery, 'observeSession')
 
-    await expect(fixture.controller.projections({ sessionId: parent.header.id }, new AbortController().signal)).resolves.toEqual({
-      kind: 'migration-required',
-      values: {},
-    })
+    await expect(fixture.controller.projections({ sessionId: parent.header.id }, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
     expect(open).not.toHaveBeenCalled()
     expect(observe).not.toHaveBeenCalled()
     expect(await fixture.ctx.sessionPersistence.stat(parent.header.id)).toMatchObject({
@@ -177,6 +175,14 @@ describe('Session projection discovery', () => {
       expect(await readFile(source.path, 'utf8')).toBe(source.bytes)
       expect(await readdir(dirname(source.path))).toEqual(['session.v3.jsonl'])
     }
+  })
+
+  it('reports a migration-required Session without a projection cache instead of empty hints', async () => {
+    const fixture = await harness()
+    const parent = await stored(fixture, brandString<SessionId>('no-cache'), {}, 3)
+
+    await expect(fixture.controller.projections({ sessionId: parent.header.id }, new AbortController().signal))
+      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
   })
 
   it.each(['child', 'empty'] as const)('serves a valid %s catalog cache when migration is required', async (catalog) => {
@@ -257,7 +263,7 @@ describe('Session projection discovery', () => {
       formatStatus: 'migration-required',
     })
     await expect(fixture.controller.projections({ sessionId: parent.header.id }, new AbortController().signal))
-      .resolves.toEqual({ kind: 'migration-required', values: {} })
+      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
     expect(open).not.toHaveBeenCalled()
     expect(fixture.ctx.sessions.get(parent.header.id)).toBeUndefined()
     expect(await readFile(parent.path, 'utf8')).toBe(parent.bytes)
@@ -271,7 +277,7 @@ describe('Session projection discovery', () => {
     const expected = observation.projections
     const signal = new AbortController().signal
     await expect(fixture.controller.projections({ sessionId: parent.header.id }, signal))
-      .resolves.toEqual({ kind: 'migration-required', values: {} })
+      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
 
     const writer = await fixture.ctx.sessionPersistence.open(parent.header.id, 'write')
     try {
@@ -358,9 +364,13 @@ describe('Session projection discovery', () => {
       const live = fixture.ctx.sessions.create(parent.header.id, { meta: parent.header })
       live.append('turn/start', { turn: 1 })
       finish.resolve(present ? snapshot : undefined)
-      await expect(operation).resolves.toEqual(present
-        ? { kind: 'migration-required', values: {} }
-        : { kind: 'sequenced', ...fixture.ctx.sessionProjections.snapshot(live) })
+      if (present) {
+        // This composition mounts no projection cache, so the migration-required
+        // answer has no hints to serve.
+        await expect(operation).rejects.toMatchObject({ code: 'session/projections-unavailable' })
+      } else {
+        await expect(operation).resolves.toEqual({ kind: 'sequenced', ...fixture.ctx.sessionProjections.snapshot(live) })
+      }
     } finally {
       finish.resolve(undefined)
       await Promise.allSettled([operation])

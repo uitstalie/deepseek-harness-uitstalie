@@ -65,6 +65,7 @@ export class HistoryController {
    * @param request - Session identity whose exact projection baseline is required.
    * @param signal - read cancellation.
    * @returns exact sequenced values, migration cache hints, or null when absent.
+   * @throws RemoteError when a migration-required Session needs a projection cache this deployment does not mount.
    */
   async projections(request: SessionProjectionsRequest, signal: AbortSignal): Promise<SessionProjectionsValue> {
     const { sessionId } = request
@@ -83,14 +84,17 @@ export class HistoryController {
         if (stored?.formatStatus === 'migration-required') {
           const cache = this.ctx.get('sessionProjectionCache')
           if (cache === undefined) {
-            this.ctx.logger.warn(
-              `session "${sessionId}" requires migration and no projection cache service is mounted; `
-              + 'serving migration-required without cached values',
+            // The hints this Session needs come only from that service; an empty
+            // block would report "no cached values" for a deployment that cannot
+            // provide any.
+            throw new RemoteError(
+              'session/projections-unavailable',
+              `Session ${JSON.stringify(sessionId)} requires migration and this deployment mounts no projection cache service to supply its hints`,
+              {},
             )
-            return { kind: 'migration-required', values: {} }
           }
           // A mounted cache that holds no row for this Session legitimately
-          // yields an empty value block; the missing service was reported above.
+          // yields an empty value block.
           const cached = cache.cachedSnapshot(stored.header)
           return { kind: 'migration-required', values: { ...cached?.values } as SessionProjectionValues }
         }
