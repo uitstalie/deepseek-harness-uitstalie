@@ -92,7 +92,7 @@ export function apply(ctx: Context, config: Config): void {
   const stderrSummaryMaxChars = config.stderrSummaryMaxChars ?? DEFAULT_STDERR_SUMMARY_MAX_CHARS
   assertPositiveInteger('stderrSummaryMaxChars', stderrSummaryMaxChars)
   const defaultTimeoutMs = config.defaultTimeoutMs ?? DEFAULT_HOOK_TIMEOUT_MS
-  let parsed: CodexHookConfig = {}
+  let parsed: CodexHookConfig
   try {
     const raw: unknown = JSON.parse(readFileSync(config.configPath, 'utf8'))
     const result = parseCodexConfig(raw)
@@ -101,8 +101,9 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`hooks-codex: skipping ${s.reason} on ${s.event} (only sync command hooks run)`)
     }
   } catch (error: unknown) {
-    ctx.logger.warn(`hooks-codex: could not load hook config "${config.configPath}": ${String(error)} — no hooks registered`)
-    return
+    // A broken hooks.json silently disabling every gate is a security failure;
+    // the load phase owns the decision and must not mount a hookless bridge.
+    throw new Error(`hooks-codex: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
   }
 
   const model = config.model ?? ''

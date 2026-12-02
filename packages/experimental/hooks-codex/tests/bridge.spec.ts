@@ -199,14 +199,9 @@ describe('hooks-codex bridge', () => {
     expect(adapter.requests).toHaveLength(1)
   })
 
-  it('a missing config registers no hooks and does not crash', async () => {
+  it('fails the mount when the config cannot be read', async () => {
     const dir = configDir() // no hooks.json written
-    const adapter = new MockAdapter([textResponse('ok')])
-    const ctx = await harness(dir, adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
-    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
-    await waitForIdle(ctx, agent)
-    expect(adapter.requests).toHaveLength(1)
+    await expect(harness(dir, new MockAdapter([]))).rejects.toThrow(/hooks-codex: could not load hook config .*hooks\.json/)
   })
 
   it('an invalid regex matcher is reported and registers no hooks', async () => {

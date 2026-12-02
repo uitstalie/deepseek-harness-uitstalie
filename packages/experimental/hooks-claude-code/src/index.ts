@@ -109,8 +109,9 @@ export function apply(ctx: Context, config: Config): void {
   const stderrSummaryMaxChars = config.stderrSummaryMaxChars ?? DEFAULT_STDERR_SUMMARY_MAX_CHARS
   assertPositiveInteger('stderrSummaryMaxChars', stderrSummaryMaxChars)
   const defaultTimeoutMs = config.defaultTimeoutMs ?? DEFAULT_HOOK_TIMEOUT_MS
-  // Parse once at load. A read or parse failure logs and registers nothing.
-  let parsed: ClaudeCodeHookConfig = {}
+  // Parse once at load. A read or parse failure fails the mount: a hookless
+  // bridge would silently disable every gate the config is meant to enforce.
+  let parsed: ClaudeCodeHookConfig
   try {
     const raw: unknown = JSON.parse(readFileSync(config.configPath, 'utf8'))
     const result = parseClaudeCodeConfig(raw, {
@@ -122,8 +123,7 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`hooks-claude-code: skipping unsupported "${s.type}" hook on ${s.event} (only command hooks run)`)
     }
   } catch (error: unknown) {
-    ctx.logger.warn(`hooks-claude-code: could not load hook config "${config.configPath}": ${String(error)} — no hooks registered`)
-    return
+    throw new Error(`hooks-claude-code: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
   }
 
   // Emit-shaped points run detached, so track their chains; disposal aborts

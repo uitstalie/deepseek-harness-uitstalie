@@ -382,22 +382,16 @@ describe('hooks-claude-code bridge — SubagentStart / SubagentStop (observe)', 
   })
 })
 
-describe('hooks-claude-code bridge — load resilience', () => {
-  it('a missing config file registers no hooks and does not crash the loop', async () => {
-    const adapter = new MockAdapter([textResponse('fine')])
+describe('hooks-claude-code bridge — load failure', () => {
+  it('fails the mount when the config file cannot be read', async () => {
     const ctx = new Context()
     provideWorkingDirectoryFixture(ctx)
     await mountAgentLoopTestDependencies(ctx)
     await ctx.plugin(AgentLoop, { agents: [] })
     await ctx.plugin(LocalSubprocessRuntime)
     await ctx.plugin(LocalBashExecutor, { timeoutMs: 10_000 })
-    await ctx.plugin(HooksClaude, { configPath: '/nonexistent/hooks.json' })
-    ctx.llm.registerAdapter(['mock'], adapter)
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
-    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
-    await waitForIdle(ctx, agent)
-    // The turn ran normally — no hooks, no crash.
-    expect(adapter.requests).toHaveLength(1)
+    await expect(ctx.plugin(HooksClaude, { configPath: '/nonexistent/hooks.json' }))
+      .rejects.toThrow(/hooks-claude-code: could not load hook config .*hooks\.json/)
   })
 
   it('an invalid regex matcher is reported and registers no hooks', async () => {
