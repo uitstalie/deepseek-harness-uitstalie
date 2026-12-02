@@ -134,7 +134,7 @@ describe('timeout-policy TOOL_TIMEOUT replacement (deadline wins)', () => {
     expect((await pending).error?.info).toEqual({ name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' })
   })
 
-  it('replaces a provider-owned abort ERROR result with TOOL_TIMEOUT when the signal was ours', async () => {
+  it('passes a provider-owned abort code through because it does not confirm this plugin cancelled the call', async () => {
     const ctx = await setup()
     ctx.tools.register(abortThrowingTool)
     const pending = executeToolFixture(ctx, { signal: testToolSignal, callId: brandString<ToolCallId>('c1'), name: 'aborter', arguments: {} })
@@ -142,10 +142,31 @@ describe('timeout-policy TOOL_TIMEOUT replacement (deadline wins)', () => {
     const result = await pending
     expect(result.isError).toBe(true)
     expect(result.error).toEqual({
-      message: 'tool call timed out after 100ms',
-      info: { name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' },
+      message: 'web fetch aborted',
+      info: { name: 'HarnessError', code: 'WEB_ABORTED' },
     })
-    expect(result.content[0]).toMatchObject({ text: 'Error: tool call timed out after 100ms' })
+    expect(result.content[0]).toMatchObject({ text: 'Error: web fetch aborted' })
+  })
+
+  it('passes a real failure that settles after the deadline through instead of masking it as a timeout', async () => {
+    const ctx = await setup()
+    ctx.tools.register(defineContentToolFixture({
+      name: 'late-failure', description: 'ignores the signal, then fails', parameters: {}, timeoutMs: 100,
+      execute(): Promise<never> {
+        return new Promise((_resolve, reject) => {
+          setTimeout(() => { reject(new HarnessError('sandbox denied', 'SANDBOX_DENIED')) }, 250)
+        })
+      },
+    }))
+    const pending = executeToolFixture(ctx, { signal: testToolSignal, callId: brandString<ToolCallId>('c1'), name: 'late-failure', arguments: {} })
+    await vi.advanceTimersByTimeAsync(300)
+    const result = await pending
+    expect(result.isError).toBe(true)
+    expect(result.error).toEqual({
+      message: 'sandbox denied',
+      info: { name: 'HarnessError', code: 'SANDBOX_DENIED' },
+    })
+    expect(result.content[0]).toMatchObject({ text: 'Error: sandbox denied' })
   })
 
   it('preserves registry ABORTED when the caller aborts first (upstream cancel, not our timeout)', async () => {

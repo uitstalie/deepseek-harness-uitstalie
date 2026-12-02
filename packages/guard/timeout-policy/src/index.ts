@@ -13,6 +13,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
+import { TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH } from '@deepseek-ai/dsh-tools'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 
 /**
@@ -48,15 +49,34 @@ function toolTimeoutResult(timeoutMs: number): ToolExecutionResult {
 }
 
 /**
+ * Whether the result is the registry's canonical cancellation classification.
+ * Only that classification confirms the tool answered this plugin's abort; a
+ * provider-specific abort code or an unrelated failure keeps its own cause.
+ *
+ * @param result - the result the dispatched tool pipeline returned.
+ * @returns whether the result carries the registry cancellation code.
+ */
+function isCancellationResult(result: ToolExecutionResult): boolean {
+  const code = result.error?.info?.code
+  return result.isError === true
+    && result.error?.info?.name === 'AbortError'
+    && (code === TOOL_ABORTED || code === TOOL_ABORTED_BEFORE_DISPATCH)
+}
+
+/**
  * Register the timeout wrapper. It reads the budget of the definition the call
  * resolved, temporarily replaces `exec.signal`, delegates, restores the upstream signal,
- * and replaces the result only when this wrapper's own timer fired.
+ * and replaces the result only when this wrapper's own timer fired and the tool
+ * reported the registry cancellation classification. A result that settled
+ * after the deadline without that classification passes through unchanged and
+ * is logged, so the tool's own failure reason stays visible.
  */
 export function apply(ctx: Context): void {
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
-    const timeoutMs = exec.definition?.timeoutMs
+    const definition = exec.definition
+    const timeoutMs = definition?.timeoutMs
     // A tool that declares no budget: no deadline, delegate unchanged.
-    if (timeoutMs === undefined) return next()
+    if (definition === undefined || timeoutMs === undefined) return next()
 
     using d = deadline(exec.signal, timeoutMs, TOOL_TIMEOUT)
     // Swap the derived deadline onto exec for dispatch, then restore the
@@ -67,11 +87,16 @@ export function apply(ctx: Context): void {
     try {
       const result = await next()
       // If OUR timer fired (scoped by code — a nested outer deadline reads as
-      // undefined here), the tool/capability saw the abort and reached
-      // quiescence; replace whatever it returned (its own abort result) with the
-      // structured TOOL_TIMEOUT the model sees.
+      // undefined here), replace the registry cancellation result with the
+      // structured TOOL_TIMEOUT the model sees. Any other settled result is
+      // the tool's real outcome: replacing it would erase the cause and make a
+      // retry of already-applied work look safe.
       if (timeoutOf(d.signal, TOOL_TIMEOUT) !== undefined) {
-        return toolTimeoutResult(timeoutMs)
+        if (isCancellationResult(result)) return toolTimeoutResult(timeoutMs)
+        ctx.logger.warn(
+          'timeout-policy: %s settled after its %dms deadline without the registry cancellation result (%s); passing its result through',
+          definition.name, timeoutMs, result.error?.info?.code ?? 'success',
+        )
       }
       return result
     } finally {
