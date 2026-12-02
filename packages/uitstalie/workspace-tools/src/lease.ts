@@ -47,6 +47,7 @@ import type { ToolDispatchExecution, ToolExecutionResult } from '@deepseek-ai/ds
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { WorkspaceRecordError } from './errors.ts'
 
 /** How one tool call relates to the write lease. */
 export type LeaseClass = 'write' | 'read' | 'exempt'
@@ -461,19 +462,41 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     })
   }
 
+  /**
+   * Read one checkout's lease record.
+   *
+   * A missing record means the checkout is free. A record that exists but
+   * cannot be read or parsed is refused: treating it as free would let a
+   * second writer take the lease while another process' lease is unreadable,
+   * and the corruption would never be reported.
+   * @param key - checkout key.
+   * @returns the record, or undefined when no record file exists.
+   * @throws {WorkspaceRecordError} the record exists but is unreadable or malformed.
+   */
   async function readRecord(key: string): Promise<LeaseRecord | undefined> {
+    const target = leasePath(key)
+    let text: string
     try {
-      const parsed: unknown = JSON.parse(await readFile(leasePath(key), 'utf8'))
-      if (parsed === null || typeof parsed !== 'object') return undefined
-      const candidate = parsed as { version?: unknown; sessionId?: unknown; generation?: unknown }
-      if (candidate.version !== 1 || typeof candidate.sessionId !== 'string'
-        || typeof candidate.generation !== 'number') {
-        return undefined
-      }
-      return parsed as LeaseRecord
-    } catch {
-      return undefined
+      text = await readFile(target, 'utf8')
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+      throw corruptLeaseRecord(target, `could not be read: ${error instanceof Error ? error.message : String(error)}`)
     }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch (error: unknown) {
+      throw corruptLeaseRecord(target, `is not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (parsed === null || typeof parsed !== 'object') {
+      throw corruptLeaseRecord(target, 'is not a JSON object')
+    }
+    const candidate = parsed as { version?: unknown; sessionId?: unknown; generation?: unknown }
+    if (candidate.version !== 1 || typeof candidate.sessionId !== 'string'
+      || typeof candidate.generation !== 'number') {
+      throw corruptLeaseRecord(target, 'does not carry the version, sessionId, and generation fields a lease record requires')
+    }
+    return parsed as LeaseRecord
   }
 
   async function writeRecord(key: string, record: LeaseRecord): Promise<void> {
@@ -972,6 +995,12 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
       operation: exec.name,
       queueMs: observe ? 0 : queueTimeoutMs,
       ...(exec.signal === undefined ? {} : { signal: exec.signal }),
+    }).catch((error: unknown) => {
+      if (!(error instanceof WorkspaceRecordError)) throw error
+      // A corrupt record is not an idle checkout: refuse the write and name the
+      // file so the next reader sees what stopped it.
+      ctx.logger.error('workspace-tools: write refused by an unreadable lease record: %s', error.message)
+      throw error
     })
     if (outcome.kind === 'granted') return { held: true }
     if (outcome.kind === 'lost') {
@@ -1036,16 +1065,25 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     }
     held.delete(sessionId)
     stopHeartbeat(sessionId)
-    return exclusive(mine.key, async () => {
-      const record = await readRecord(mine.key)
-      if (record === undefined || record.sessionId !== sessionId || record.generation !== mine.generation) return false
-      await rm(leasePath(mine.key), { force: true })
-      await audit({
-        event: 'released', workspace: record.root, sessionId, operation,
-        generation: record.generation,
+    try {
+      return await exclusive(mine.key, async () => {
+        const record = await readRecord(mine.key)
+        if (record === undefined || record.sessionId !== sessionId || record.generation !== mine.generation) return false
+        await rm(leasePath(mine.key), { force: true })
+        await audit({
+          event: 'released', workspace: record.root, sessionId, operation,
+          generation: record.generation,
+        })
+        return true
       })
-      return true
-    })
+    } catch (error: unknown) {
+      if (!(error instanceof WorkspaceRecordError)) throw error
+      // Release runs from turn end, disposal, and archive listeners; those
+      // listeners must not reject, so an unreadable record is reported and left
+      // in place for inspection instead of being deleted as if it were ours.
+      ctx.logger.error('workspace-tools: could not release the lease for %s: %s', sessionId, error.message)
+      return false
+    }
   }
 
   return { beforeTool, afterTool, release }
@@ -1115,6 +1153,19 @@ export function mountWorkspaceLease(ctx: Context, options: LeaseGuardOptions): W
     void guard.release(String(agent.session.id), 'session disposed')
   })
   return guard
+}
+
+/**
+ * Build the refusal for one unreadable lease record.
+ * @param path - the record file.
+ * @param reason - what failed while reading it.
+ * @returns the coded error the write is refused with.
+ */
+function corruptLeaseRecord(path: string, reason: string): WorkspaceRecordError {
+  return new WorkspaceRecordError(
+    `workspace lease: ${path} ${reason}. A corrupt lease is not treated as free: inspect it and delete the file if no write is running.`,
+    'WORKSPACE_RECORD_CORRUPT',
+  )
 }
 
 /**

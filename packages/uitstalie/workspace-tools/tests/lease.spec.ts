@@ -690,6 +690,24 @@ describe('wait timeout, cancellation, and recovery', () => {
     // record the previous build wrote is read and left untouched.
     expect(JSON.parse(await readFile(join(home, 'workspaces', key, 'lease.json'), 'utf8'))).toEqual(before)
   })
+
+  it('refuses a write when the lease record is unparseable instead of treating it as free', async () => {
+    await mount()
+    await run('write', agentOf('s0'), 'c0')
+    const key = await leaseKey()
+    if (key === undefined) throw new Error('expected a lease directory')
+    const target = join(home, 'workspaces', key, 'lease.json')
+    const corrupt = '{"version": 1, "sessionId": '
+    await writeFile(target, corrupt, 'utf8')
+
+    const refused = await run('write', agentOf('s2'), 'c2')
+
+    expect(refused.isError).toBe(true)
+    expect(refused.error?.info?.code).toBe('WORKSPACE_RECORD_CORRUPT')
+    // 写体不执行；坏记录原样保留供人检查
+    expect(entered).toEqual(['s0'])
+    expect(await readFile(target, 'utf8')).toBe(corrupt)
+  })
 })
 
 describe('turn end, disposal, and archive release', () => {
