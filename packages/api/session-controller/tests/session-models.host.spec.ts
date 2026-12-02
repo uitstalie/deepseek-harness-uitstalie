@@ -101,6 +101,15 @@ async function harness(logged?: {
   await ctx.plugin(SystemPrompt, { personaPrefix: '' })
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(AgentRegistry)
+  if (ctx.get('workspaceRegistry') === undefined) {
+    ctx.provide('workspaceRegistry', { resolveByPath: async () => undefined } as never)
+  }
+  if (ctx.get('fs') === undefined) {
+    ctx.provide('fs', {
+      resolve: async (path: string) => path,
+      processPath: (path: string) => path,
+    } as never)
+  }
   ctx.llm.registerAdapter(['deepseek-official'], new CatalogAdapter('DeepSeek', [
     { provider: 'deepseek-official', id: 'deepseek-chat', name: 'DeepSeek Chat' },
     { provider: 'deepseek-official', id: 'deepseek-reasoner', name: 'DeepSeek Reasoner', description: 'Reasoning model' },

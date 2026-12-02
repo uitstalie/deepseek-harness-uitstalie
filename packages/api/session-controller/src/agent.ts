@@ -309,13 +309,14 @@ export class ApiSessionAgentController {
     sessionId: SessionId,
     observation: SessionObservation,
   ): Promise<Agent> {
-    if (observation.header.id !== sessionId || observation.header.cwd === undefined) {
+    const cwd = observation.header.cwd
+    if (observation.header.id !== sessionId || cwd === undefined) {
       throw new ApiSessionNotFound(`session "${sessionId}" not found`)
     }
     if (hasApiSessionSubagentOwner({ header: observation.header })) {
       throw new ApiSessionSubagentOwnership(sessionId)
     }
-    const composition = await this.composeAgent(this.presetForObservation(observation), await this.workspaceRoleFor(observation.header.cwd ?? ''))
+    const composition = await this.composeAgent(this.presetForObservation(observation), await this.workspaceRoleFor(cwd))
     const published = this.ctx.sessions.get(sessionId)
     if (published !== undefined && hasApiSessionSubagentOwner(published)) {
       throw new ApiSessionSubagentOwnership(sessionId)
@@ -462,19 +463,44 @@ export class ApiSessionAgentController {
   }
 
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, resolve Agent role from the durable Workspace
-  /** Resolve the role from the durable Workspace record; absent/unknown means ordinary agent. */
+  /**
+   * Resolve the role from the durable Workspace record.
+   * @param cwd - the Session's project directory.
+   * @returns `super` or `agent` for an owned Workspace, or undefined when no Workspace owns `cwd`.
+   * @throws RemoteError when the Workspace registry is unavailable or records a role outside its vocabulary.
+   */
   private async workspaceRoleFor(cwd: string): Promise<AgentRole | undefined> {
     const registry = this.ctx.get('workspaceRegistry')
-    if (typeof registry?.resolveByPath !== 'function') return undefined
+    if (registry === undefined || typeof registry.resolveByPath !== 'function') {
+      throw new RemoteError(
+        'gateway/internal',
+        `cannot resolve the workspace role for "${cwd}": no workspace registry is mounted`,
+        {},
+      )
+    }
     const workspace = await registry.resolveByPath(cwd)
-    return workspace?.role === 'super' ? 'super' : undefined
+    if (workspace === undefined) return undefined
+    const role = workspace.role
+    if (role === 'super' || role === 'agent') return role
+    throw new RemoteError(
+      'gateway/internal',
+      `workspace "${workspace.id}" records an unrecognized role "${String(role)}"`,
+      {},
+    )
   }
   // END uitstalie-deepseek-flash
 
   /** The canonical spelling of a project directory, which new headers record; see SessionHeader.cwd. */
   private async canonical(cwd: string): Promise<string> {
     const fs = this.ctx.get('fs')
-    return fs === undefined ? cwd : fs.processPath(await fs.resolve(cwd))
+    if (fs === undefined) {
+      throw new RemoteError(
+        'gateway/internal',
+        `cannot canonicalize the Session directory "${cwd}": no filesystem service is mounted`,
+        {},
+      )
+    }
+    return fs.processPath(await fs.resolve(cwd))
   }
 
   /**

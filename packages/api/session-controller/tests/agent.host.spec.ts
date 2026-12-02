@@ -29,7 +29,7 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-async function harness(): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
+async function harness(options: { fs?: boolean } = {}): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
   const ctx = new Context()
   roots.push(ctx)
   await ctx.plugin(TypertRegistry)
@@ -37,6 +37,13 @@ async function harness(): Promise<{ ctx: Context; agents: ApiSessionAgentControl
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await installSessionReadTestServices(ctx)
+  if (options.fs !== false) {
+    ctx.provide('fs', {
+      resolve: async (path: string) => path,
+      processPath: (path: string) => path,
+    } as never)
+  }
+  ctx.provide('workspaceRegistry', { resolveByPath: async () => undefined } as never)
   await ctx.sessionProjections.register(agentPresetProjectionDefinition)
   ctx.provide('agentDefaultModel', {
     currentSelection: () => ({ provider: 'fixture', model: 'fixture-model' }),
@@ -260,9 +267,8 @@ describe('ApiSession creation', () => {
     const ordinaryDir = mkdtempSync(join(tmpdir(), 'dsh-role-agent-'))
     tempDirs.push(superDir, ordinaryDir)
     const roles = new Map<string, { role: string }>([[superDir, { role: 'super' }]])
-    ctx.provide('workspaceRegistry', {
-      resolveByPath: async (path: string) => roles.get(path) ?? { role: 'agent' },
-    } as never)
+    const registry = ctx.get('workspaceRegistry')
+    registry.resolveByPath = async (path: string) => roles.get(path)
     vi.spyOn(ctx.agents, 'create').mockImplementation(async request => ({
       agent: {
         ...unpublishedAgent(ctx, header(request.sessionId, request.meta?.cwd ?? '/workspace')),
@@ -275,7 +281,20 @@ describe('ApiSession creation', () => {
     expect((await agents.createSession({ cwd: ordinaryDir, reusable: () => true })).agent.options.role).toBeUndefined()
     expect((await agents.createSession({ cwd: ordinaryDir, role: 'super', reusable: () => true } as never)).agent.options.role).toBeUndefined()
     roles.set(ordinaryDir, { role: 'not-a-role' })
-    expect((await agents.createSession({ cwd: ordinaryDir, reusable: () => true })).agent.options.role).toBeUndefined()
+    await expect(agents.createSession({ cwd: ordinaryDir, reusable: () => true })).rejects.toMatchObject({
+      code: 'gateway/internal',
+      message: expect.stringContaining('unrecognized role') as string,
+    })
+  })
+
+  it('fails loudly when the filesystem service is missing instead of recording an uncanonicalized cwd', async () => {
+    const { agents } = await harness({ fs: false })
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-role-no-fs-'))
+    tempDirs.push(dir)
+    await expect(agents.createSession({ cwd: dir, reusable: () => true })).rejects.toMatchObject({
+      code: 'gateway/internal',
+      message: expect.stringContaining('no filesystem service') as string,
+    })
   })
 
   it('surfaces directory creation failure', async () => {

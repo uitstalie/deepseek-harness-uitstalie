@@ -59,6 +59,19 @@ function providePersistence(ctx: Context, persistence: Record<string, unknown>):
   return ctx.provide('sessionPersistence', testSessionPersistence(ctx, persistence) as never)
 }
 
+/** Supply the required workspace and filesystem services an Agent resume resolves before activating. */
+function provideAgentCompositionDefaults(ctx: Context): void {
+  if (ctx.get('workspaceRegistry') === undefined) {
+    ctx.provide('workspaceRegistry', { resolveByPath: async () => undefined } as never)
+  }
+  if (ctx.get('fs') === undefined) {
+    ctx.provide('fs', {
+      resolve: async (path: string) => path,
+      processPath: (path: string) => path,
+    } as never)
+  }
+}
+
 function statSnapshot(
   meta: SessionHeader,
   metrics: Partial<Pick<SessionPersistenceSnapshot, 'eventCount' | 'sizeBytes'>> = {},
@@ -342,6 +355,7 @@ describe('Remote Agent and Session lookup policy', () => {
     const ctx = new Context()
     await mountAgentLoopTestDependencies(ctx)
     await mountAgentLoopTestHarness(ctx)
+    provideAgentCompositionDefaults(ctx)
     const sessionId = sid('session-cold-queue-mutation')
     const meta = header(sessionId, 1000)
     const message = createUserMessage({
@@ -418,6 +432,7 @@ describe('Remote Agent and Session lookup policy', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
+    provideAgentCompositionDefaults(ctx)
     const sessionId = sid('session-remote-cold')
     const meta = header(sessionId, 1000)
     const inspect = vi.fn(() => Promise.resolve({ meta, events: [] as SessionEvent[] }))
@@ -504,6 +519,7 @@ describe('Remote Agent and Session lookup policy', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
+    provideAgentCompositionDefaults(ctx)
     const sessionId = sid('session-remote-resumed-child')
     const meta = header(sessionId, 1000)
     providePersistence(ctx, {
@@ -616,6 +632,7 @@ describe('subagent ownership fence', () => {
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
+    provideAgentCompositionDefaults(ctx)
     const sessionId = sid('session-legacy-child')
     const meta = header('session-legacy-child', 1000, {
       parentSession: sid('session-parent'),

@@ -56,6 +56,8 @@ interface HarnessOptions {
   readonly resolving?: ReadonlyMap<string, Promise<void>>
   /** Workspace placement served to `workspaceId` requests. */
   readonly workspace?: { readonly members: readonly SessionId[]; readonly archived: readonly SessionId[] }
+  /** Whether the harness supplies a canonicalizing filesystem; a test that plugs its own passes `false`. */
+  readonly fs?: boolean
 }
 
 const WORKSPACE = 'workspace-1' as WorkspaceId
@@ -122,7 +124,14 @@ async function harness(options: HarnessOptions = {}) {
     get: (id: WorkspaceId) => id === WORKSPACE ? workspace : undefined,
     list: () => [workspace],
     archivedSessionIds: archived,
+    resolveByPath: async () => undefined,
   } as never)
+  if (options.fs !== false) {
+    ctx.provide('fs', {
+      resolve: async (path: string) => path,
+      processPath: (path: string) => path,
+    } as never)
+  }
 
   /** Enter the Session for setup, then announce creation as the Agent factory does. */
   const publish = async (
@@ -208,7 +217,7 @@ function completedTurn(seq: number): SessionEvent[] {
 
 describe('session.create Agent preset identity', () => {
   it('records the canonical spelling of the requested project directory', async () => {
-    const { ctx, remote, cwd } = await harness({ presets: ['standard'] })
+    const { ctx, remote, cwd } = await harness({ presets: ['standard'], fs: false })
     await ctx.plugin(LocalFileSystem, { cwd })
     const real = join(cwd, 'real')
     const link = join(cwd, 'link')
@@ -480,6 +489,7 @@ describe('session.create reuse of a stored blank Session', () => {
     symlinkSync(real, link)
     const { ctx, remote, resumed } = await harness({
       presets: ['standard'],
+      fs: false,
       stored: new Map([[draft, { header: storedHeader(draft, realpathSync.native(real)), events: [modelSelection(0)] }]]),
     })
     await ctx.plugin(LocalFileSystem, { cwd: base })
