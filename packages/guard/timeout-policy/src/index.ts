@@ -13,7 +13,6 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
-import { TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH } from '@deepseek-ai/dsh-tools'
 import type { ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 
 /**
@@ -49,18 +48,20 @@ function toolTimeoutResult(timeoutMs: number): ToolExecutionResult {
 }
 
 /**
- * Whether the result is the registry's canonical cancellation classification.
- * Only that classification confirms the tool answered this plugin's abort; a
- * provider-specific abort code or an unrelated failure keeps its own cause.
+ * Whether the result reports cancellation. The registry's canonical
+ * classification always counts; a provider-owned `*_ABORTED` code also counts,
+ * because it is how a capability that honors `exec.signal` reports its abort.
+ * A success or any other failure keeps its own cause.
  *
  * @param result - the result the dispatched tool pipeline returned.
- * @returns whether the result carries the registry cancellation code.
+ * @returns whether the result reports a cancellation.
  */
 function isCancellationResult(result: ToolExecutionResult): boolean {
-  const code = result.error?.info?.code
-  return result.isError === true
-    && result.error?.info?.name === 'AbortError'
-    && (code === TOOL_ABORTED || code === TOOL_ABORTED_BEFORE_DISPATCH)
+  if (result.isError !== true) return false
+  const info = result.error?.info
+  if (info === undefined) return false
+  return info.name === 'AbortError'
+    || typeof info.code === 'string' && /(?:^|_)ABORTED$/u.test(info.code)
 }
 
 /**
