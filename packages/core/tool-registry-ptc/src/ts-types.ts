@@ -227,29 +227,28 @@ function renderSupportedSchema(schema: JsonSchemaNode, indent: number): TypeDocu
       }
       /* v8 ignore next -- assertSupportedJsonSchema narrowed this closed type union. */
       default:
-        finish(typeDocument('unknown'))
+        throw new Error('JSON-Schema node type is outside the asserted union')
     }
   }
 
   /* v8 ignore next -- every root frame produces one document. */
-  return rootDocument ?? typeDocument('unknown')
+  if (rootDocument === undefined) throw new Error('schema renderer produced no root type document')
+  return rootDocument
 }
 
 /**
  * Map one enforced JSON-Schema node to a TypeScript type literal. Supports
- * every unified schema construct and returns `unknown` for malformed or
- * unsupported inputs without throwing.
- * @param schema - the JSON-Schema node (any shape; hostile inputs degrade).
+ * every unified schema construct; a node that declares no type renders as
+ * `JsonValue`. Unsupported schemas and renderer defects throw instead of
+ * producing a type the caller never declared.
+ * @param schema - the JSON-Schema node; an unsupported shape throws.
  * @param indent - the indentation level for nested object members.
  * @returns the TS type text (multi-line for objects with properties).
+ * @throws Error when the schema is not supported or the renderer cannot produce a type document.
  */
 export function jsonSchemaToTs(schema: unknown, indent = 0): string {
-  try {
-    assertSupportedJsonSchema(schema)
-    return flattenTypeDocument(renderSupportedSchema(schema, indent))
-  } catch {
-    return 'unknown'
-  }
+  assertSupportedJsonSchema(schema)
+  return flattenTypeDocument(renderSupportedSchema(schema, indent))
 }
 
 /** Render the argument and call instructions for the selected execution syntax. */

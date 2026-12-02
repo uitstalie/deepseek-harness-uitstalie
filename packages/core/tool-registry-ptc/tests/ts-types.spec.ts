@@ -61,7 +61,7 @@ describe('jsonSchemaToTs', () => {
     ].join('\n'))
   })
 
-  it('is total: unsupported or hostile constructs degrade to unknown, never throw', () => {
+  it('throws on a schema it cannot render instead of emitting unknown constraints', () => {
     const cases: unknown[] = [
       undefined,
       null,
@@ -73,17 +73,18 @@ describe('jsonSchemaToTs', () => {
       { type: 'object', properties: { bad: { $ref: 'x' } } },
       { type: 'string', enum: [1, 2] },
       { type: 'string', enum: [] },
+      { type: 'object', properties: { a: { type: 'string' } }, required: [7] },
+      { type: 'object', properties: { weird: 42 } },
+      { oneOf: [] },
     ]
     for (const schema of cases) {
-      expect(() => jsonSchemaToTs(schema), JSON.stringify(schema)).not.toThrow()
+      expect(() => jsonSchemaToTs(schema), JSON.stringify(schema)).toThrow()
     }
-    expect(jsonSchemaToTs({ oneOf: [] })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'object', properties: 7 })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'object', properties: { bad: { $ref: 'x' } }, required: ['bad'] })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'string', enum: [1, 2] })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'string', enum: [] })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'object', properties: { a: { type: 'string' } }, required: [7] })).toBe('unknown')
-    expect(jsonSchemaToTs({ type: 'object', properties: { weird: 42 } })).toBe('unknown')
+  })
+
+  it('renders a schema without a declared type as JsonValue, not as a failed parse', () => {
+    expect(jsonSchemaToTs({})).toBe('JsonValue')
+    expect(jsonSchemaToTs({ description: 'unconstrained' })).toBe('JsonValue')
   })
 
   it('escapes a comment-closer inside a description so the generated JSDoc cannot end early', () => {
@@ -173,6 +174,15 @@ describe('renderToolsSdk', () => {
       { name: 'cua', description: 'Declare no adaptation.', parameters: {}, output: { type: 'string' } },
     ]))
     expect(outputs).toContain('cua: string;')
+  })
+
+  it('fails the SDK section when a tool schema cannot be rendered instead of declaring unknown', () => {
+    expect(() => renderToolsSdk([{
+      name: 'broken',
+      description: 'Cannot be represented.',
+      parameters: { type: 'object', properties: { bad: { $ref: 'x' } } },
+      output: { type: 'string' },
+    }])).toThrow()
   })
 
   it('lists the program before its description', () => {
