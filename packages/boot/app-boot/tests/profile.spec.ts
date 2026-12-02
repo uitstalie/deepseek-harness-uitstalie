@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   composeEntries,
   createRuntimeResolution,
@@ -24,7 +24,6 @@ import {
   readProfileManifest,
   readProfilePatches,
   removeLinkProjections,
-  reportSkippedBundles,
   resolveBundleDir,
   resolveProfileDir,
   writeProfileManifest,
@@ -327,7 +326,7 @@ describe('loadProfile', () => {
   })
 
   it('applies a dsh.bundle.patch list in order, anchoring inserted paths beside each file', () => {
-    const anchor = stageInstallation({ 'multi': { patch: '[]\n' }, 'broken': { patch: '[]\n' } })
+    const anchor = stageInstallation({ 'multi': { patch: '[]\n' } })
     const bundleDir = join(anchor, '..', 'node_modules', 'multi')
     mkdirSync(join(bundleDir, 'layers'), { recursive: true })
     writeFileSync(join(bundleDir, 'package.json'), JSON.stringify({
@@ -336,11 +335,9 @@ describe('loadProfile', () => {
     }))
     writeFileSync(join(bundleDir, 'first.patch.yml'), '- insert:\n    - id: a\n      name: ./local.js\n      config: { v: 1 }\n')
     writeFileSync(join(bundleDir, 'layers', 'second.patch.yml'), '- id: a\n  config: { v: 2 }\n- insert:\n    - id: b\n      name: ./local.js\n')
-    const brokenManifest = join(anchor, '..', 'node_modules', 'broken', 'package.json')
-    writeFileSync(brokenManifest, JSON.stringify({ name: 'broken', version: '0.0.0', dsh: { bundle: { patch: [1] } } }))
     const home = tmp()
     const dir = resolveProfileDir('demo', home)
-    initProfile(dir, ['multi', 'broken'])
+    initProfile(dir, ['multi'])
     const profile = loadProfile('t', 'demo', anchor, home)
     expect(profile.layers.map(layer => ({ ...layer, patches: layer.patches.length }))).toEqual([{
       packageName: 'multi',
@@ -352,9 +349,17 @@ describe('loadProfile', () => {
       { id: 'a', name: pathToFileURL(join(bundleDir, 'local.js')).href, config: { v: 2 } },
       { id: 'b', name: pathToFileURL(join(bundleDir, 'layers', 'local.js')).href },
     ])
-    expect(profile.skippedBundles).toEqual([
-      { packageName: 'broken', reason: 'Error: dsh.bundle.patch must be a file path or a list of file paths' },
-    ])
+    expect(profile.skippedBundles).toEqual([])
+  })
+
+  it('fails loud when a bundle patch declaration is not a file path list', () => {
+    const anchor = stageInstallation({ 'broken': { patch: '[]\n' } })
+    const brokenManifest = join(anchor, '..', 'node_modules', 'broken', 'package.json')
+    writeFileSync(brokenManifest, JSON.stringify({ name: 'broken', version: '0.0.0', dsh: { bundle: { patch: [1] } } }))
+    const dir = resolveProfileDir('demo', tmp())
+    initProfile(dir, ['broken'])
+    expect(() => loadProfileDirectory('t', dir, anchor))
+      .toThrow('dsh.bundle.patch must be a file path or a list of file paths')
   })
 
   it('auto-initializes only shipped templates and fails loud otherwise', () => {
@@ -415,7 +420,7 @@ describe('loadProfile', () => {
   })
 
   it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
-    'skips a bundle with %s, retains selections, and retries it on reread', async (failure) => {
+    'fails loud for a listed bundle with %s instead of booting without it', (failure) => {
       const anchor = stageInstallation({
         before: { patch: '- insert: [{ id: a, name: pkg-a }]\n' },
         broken: { patch: '[]\n' },
@@ -434,23 +439,11 @@ describe('loadProfile', () => {
       if (failure === 'missing patch') rmSync(patchPath)
       if (failure === 'invalid patch') writeFileSync(patchPath, '[invalid')
       const saved = readFileSync(join(dir, 'package.json'), 'utf8')
-      const warn = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
-      onTestFinished(() => { warn.mockRestore() })
 
-      const profile = loadProfile('t', 'demo', anchor, home)
-      // Loading only records the skip; the launcher reports it once per start.
-      expect(warn).not.toHaveBeenCalled()
-      expect(profile.layers.map(layer => layer.packageName)).toEqual(['before', 'after'])
-      expect(composeEntries(profile.layers.map(layer => layer.patches)))
-        .toEqual([{ id: 'a', name: 'pkg-a', config: { value: 'after' } }])
-      expect(profile.skippedBundles.map(skipped => skipped.packageName)).toEqual(['broken'])
-      reportSkippedBundles('t', profile)
-      expect(warn.mock.calls).toEqual([[`t: skipping profile bundle "broken": ${profile.skippedBundles[0]?.reason}\n`]])
+      // The bundle is not skipped, so no layer of the composition disappears silently.
+      expect(() => loadProfile('t', 'demo', anchor, home)).toThrow(/broken/)
       expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(saved)
-      const resolution = await createRuntimeResolution({ installAnchor: anchor, profile, home })
-      const unavailable = failure === 'missing package' || failure === 'invalid manifest'
-      expect(resolution.entries.map(entry => entry.name))
-        .toEqual(['dsh-app', 'before', ...unavailable ? [] : ['broken'], 'after'])
+      // Repairing the bundle restores the composition; no failure was recorded against it.
       mkdirSync(bundleDir, { recursive: true })
       writeFileSync(manifestPath, original)
       writeFileSync(patchPath, '[]\n')

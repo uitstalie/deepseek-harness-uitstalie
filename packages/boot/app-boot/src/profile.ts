@@ -699,7 +699,12 @@ export function readProfileManifest(binName: string, dir: string): ProfileManife
     throw new Error(`${binName}: failed to read profile manifest ${path}: ${String(error)}`)
   }
   // The field checks below validate the file data before trusting the parse type.
-  const parsed = JSON.parse(raw) as ProfileManifest | null
+  let parsed: ProfileManifest | null
+  try {
+    parsed = JSON.parse(raw) as ProfileManifest | null
+  } catch (error) {
+    throw new Error(`${binName}: failed to parse profile manifest ${path}: ${String(error)}`, { cause: error })
+  }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`${binName}: profile manifest ${path} must hold a JSON object`)
   }
@@ -811,14 +816,19 @@ export function resolveBundleDir(
  * the shared Harness home. This is used by application-owned profiles whose
  * package project and lifecycle belong to that application.
  * Retired bundles are removed from the stored bundle list first, rewriting the
- * manifest when it listed one. Unreadable bundles, unsupported Host platforms, and bundles whose own dsh requirements
- * the profile does not exempt are skipped
- * without changing the manifest and listed in `skippedBundles`; nothing is printed.
+ * manifest when it listed one. Unsupported Host platforms and bundles whose own
+ * dsh requirements the profile does not exempt are skipped without changing the
+ * manifest and listed in `skippedBundles`; nothing is printed. Every other
+ * failure throws: a listed bundle that cannot be resolved, read, or applied is a
+ * broken installation, and skipping it would start an application whose
+ * composition silently lacks that bundle's rows.
  * @param binName - the diagnostic prefix on thrown errors.
  * @param dir - absolute profile package directory.
  * @param installAnchor - absolute path of the owning dsh app's package.json.
  * @param options - `userLayer: false` skips reading `cordis.patch.yml`.
  * @returns the successfully loaded bundle layers and optional user patch layer.
+ * @throws when a listed bundle cannot be resolved, read, declares no
+ *   `dsh.bundle`, or its patch files cannot be read or parsed.
  */
 export function loadProfileDirectory(
   binName: string,
@@ -832,23 +842,26 @@ export function loadProfileDirectory(
   const skippedBundles: SkippedBundle[] = []
   const exemptions = bundles.length === 0 ? {} : readProfileVersionExemptions(dir)
   for (const packageName of bundles) {
+    const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
+    const bundleManifest = readProfileManifest(binName, packageDir)
+    const bundle = bundleManifest.dsh?.bundle
+    if (bundle === undefined) {
+      throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no dsh.bundle in its package.json`)
+    }
+    // Platform support and a bundle's own DSH requirement are admission policy: the
+    // profile keeps its saved selection and a later release may admit the layer.
     try {
-      const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
-      const bundleManifest = readProfileManifest(binName, packageDir)
-      const bundle = bundleManifest.dsh?.bundle
-      if (bundle === undefined) {
-        throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no dsh.bundle in its package.json`)
-      }
       assertBundlePlatform(bundle.platforms, process.platform)
       // A bundle is not a plugin row, so row admission never reads its own dsh requirements.
       const issue = evaluatePluginCompatibility(bundleManifest, exemptions)
       if (issue !== undefined && !issue.exempted) throw new Error(pluginCompatibilityWarning(issue))
-      const patchPaths = bundlePatchPaths(packageDir, bundle)
-      const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
-      layers.push({ packageName, packageDir, patchPaths, patches })
     } catch (error) {
       skippedBundles.push({ packageName, reason: String(error) })
+      continue
     }
+    const patchPaths = bundlePatchPaths(packageDir, bundle)
+    const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
+    layers.push({ packageName, packageDir, patchPaths, patches })
   }
   const patchPath = join(dir, PROFILE_PATCH_FILENAME)
   const patches = options.userLayer !== false && existsSync(patchPath)
@@ -859,8 +872,9 @@ export function loadProfileDirectory(
 
 /**
  * Load a profile: resolve every `dsh.profile.bundles` entry to its patch
- * layer and parse the profile's own patch file. Unreadable bundles, unsupported Host platforms,
- * and incompatible bundles are skipped and listed in `skippedBundles`; profile manifest and user patch errors still throw.
+ * layer and parse the profile's own patch file. Unsupported Host platforms and
+ * incompatible bundles are skipped and listed in `skippedBundles`; an unreadable
+ * or unapplicable bundle, a profile manifest error, and a user patch error throw.
  * @param binName - the diagnostic prefix on thrown errors.
  * @param name - the profile name.
  * @param installAnchor - absolute path of the dsh app's package.json (first resolution anchor).

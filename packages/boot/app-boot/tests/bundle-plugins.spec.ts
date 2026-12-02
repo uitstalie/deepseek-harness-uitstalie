@@ -737,7 +737,7 @@ describe('recomputing the selection', () => {
     expect(first.bundlePlugins).toEqual([])
   })
 
-  it('selects nothing from a bundle the profile could not load', async () => {
+  it('refuses a profile whose bundle patch cannot be parsed, selecting nothing from it', () => {
     const w = world()
     rmSync(w.profileDir, { recursive: true })
     initProfile(w.profileDir, ['broken-bundle'])
@@ -745,9 +745,8 @@ describe('recomputing the selection', () => {
     pkg(broken, 'broken-bundle', 5, { dsh: { bundle: { patch: './cordis.patch.yml' } } })
     file(join(broken, 'cordis.patch.yml'), 'insert: not a patch list\n')
     pkg(join(w.profileDir, 'node_modules', 'storage'), 'storage', 2)
-    const profile = loadProfileDirectory('dsh', w.profileDir, w.installAnchor)
-    expect(profile.skippedBundles.map(skipped => skipped.packageName)).toEqual(['broken-bundle'])
-    const resolution = await createRuntimeResolution({ installAnchor: w.installAnchor, home: w.root, profile })
-    expect(resolution.bundlePlugins).toEqual([])
+    // A skipped layer would leave `storage` selectable through an installation table
+    // the composition no longer describes, so the unreadable patch is fatal instead.
+    expect(() => loadProfileDirectory('dsh', w.profileDir, w.installAnchor)).toThrow(/broken-bundle/)
   })
 })
