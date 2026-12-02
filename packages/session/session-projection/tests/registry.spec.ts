@@ -111,7 +111,7 @@ async function harness(): Promise<{ ctx: Context; session: Session }> {
 }
 
 const mark = (session: Session, marks: string[]): SessionEvent =>
-  session.append('test/mark', { marks })
+  session.append('test/mark', { marks }, { ignorable: true })
 
 const STATE_SEQUENCES = [
   [0, 0, 0, 0],
@@ -1008,7 +1008,7 @@ describe('SessionProjectionRegistry drive', () => {
     await ctx.sessionProjections.register(marksUnit())
     await ctx.sessionProjections.register(countUnit())
     const events: SessionEvent[] = [
-      { type: 'test/mark', seq: SessionSeq(0), time: 0, data: { marks: ['seed'] } },
+      { type: 'test/mark', seq: SessionSeq(0), time: 0, data: { marks: ['seed'] }, ignorable: true },
       { type: 'turn/start', seq: SessionSeq(1), time: 1, data: { turn: 1 } },
     ]
     const prepared = ctx.sessions.prepare(brandString<SessionId>('projection-hydrate-twice'), { seed: events })
@@ -1024,8 +1024,8 @@ describe('SessionProjectionRegistry drive', () => {
     const { ctx } = await harness()
     const marks = await ctx.sessionProjections.register(marksUnit())
     const events: SessionEvent[] = [
-      { type: 'test/mark', seq: SessionSeq(0), time: 0, data: { marks: ['first'] } },
-      { type: 'test/mark', seq: SessionSeq(1), time: 1, data: { marks: ['second'] } },
+      { type: 'test/mark', seq: SessionSeq(0), time: 0, data: { marks: ['first'] }, ignorable: true },
+      { type: 'test/mark', seq: SessionSeq(1), time: 1, data: { marks: ['second'] }, ignorable: true },
     ]
     const prepared = ctx.sessions.prepare(brandString<SessionId>('projection-hydrate-behind'), { seed: events })
     expect(marks.stateOf(prepared)).toEqual({ marks: ['second'] })
