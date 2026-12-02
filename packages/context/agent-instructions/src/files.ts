@@ -112,6 +112,8 @@ export interface RenderedInstructionSet {
   rendered: RenderedAgentInstructions
   /** Successfully read candidates before content deduplication and byte budgeting. */
   observed: LoadedInstructionFile[]
+  /** Discovered candidates whose content could not be read, with the reason such as a provider failure or the source cap. */
+  unavailable: UnavailableInstructionFile[]
   /**
    * Candidates dropped as content duplicates of an earlier candidate in their
    * group. Duplicates of budget-retained content remain eligible for probing,
@@ -120,6 +122,12 @@ export interface RenderedInstructionSet {
   deduped: LoadedInstructionFile[]
   /** Candidates retained by content deduplication and byte budgeting. */
   included: LoadedInstructionFile[]
+}
+
+/** A discovered instruction candidate whose content could not be read. */
+export interface UnavailableInstructionFile extends InstructionFile {
+  /** Why the candidate could not be loaded, preserved for the caller's report. */
+  reason: string
 }
 /** Tri-state scope probe that distinguishes confirmed absence from provider failure. */
 export type ScopeInstructionProbe =
@@ -384,17 +392,23 @@ async function* nodeTextChunks(path: string, signal?: AbortSignal): AsyncIterabl
   for await (const chunk of stream) yield String(chunk)
 }
 
+/** Outcome of one bounded instruction read. */
+export type BoundedInstructionRead =
+  | { kind: 'content'; content: string }
+  | { kind: 'oversized' }
+  | { kind: 'unreadable'; error: unknown }
+
 async function readBounded(
   file: { absolutePath: string; target?: FsTarget; size?: number },
   maxSourceBytes: number,
   fileSystem?: FileSystem,
   signal?: AbortSignal,
-): Promise<string | undefined> {
+): Promise<BoundedInstructionRead> {
   // TODO(total-instruction-read-bound): enforce an aggregate source budget
   // across a complete baseline or reconciliation batch; the render budget is
   // applied only after every accepted file has been read under this per-file cap.
   signal?.throwIfAborted()
-  if (file.size !== undefined && file.size > maxSourceBytes) return undefined
+  if (file.size !== undefined && file.size > maxSourceBytes) return { kind: 'oversized' }
   try {
     const chunks = fileSystem === undefined || file.target === undefined
       ? nodeTextChunks(file.absolutePath, signal)
@@ -404,15 +418,15 @@ async function readBounded(
     for await (const chunk of chunks) {
       signal?.throwIfAborted()
       bytes += Buffer.byteLength(chunk, 'utf8')
-      if (bytes > maxSourceBytes) return undefined
+      if (bytes > maxSourceBytes) return { kind: 'oversized' }
       parts.push(chunk)
     }
     signal?.throwIfAborted()
-    return parts.join('')
-  } catch {
+    return { kind: 'content', content: parts.join('') }
+  } catch (error: unknown) {
     signal?.throwIfAborted()
     // A file may disappear or become unreadable after its metadata probe.
-    return undefined
+    return { kind: 'unreadable', error }
   }
 }
 
@@ -475,20 +489,40 @@ export async function loadBaselineInstructionSet(
   if (config.maxSourceBytes <= 0 || !Number.isFinite(config.maxSourceBytes)) return undefined
   const discovered = await discoverInstructionFiles(options, fileSystem)
   const loaded: LoadedInstructionFile[] = []
+  const unavailable: UnavailableInstructionFile[] = []
   for (const file of discovered) {
-    const content = await readBounded(file, config.maxSourceBytes, fileSystem, options.signal)
-    if (content !== undefined) {
+    const read = await readBounded(file, config.maxSourceBytes, fileSystem, options.signal)
+    if (read.kind === 'content') {
       loaded.push({
         absolutePath: file.absolutePath,
         displayPath: file.displayPath,
-        content,
+        content: read.content,
         ...file.version === undefined ? {} : { version: file.version },
+      })
+    } else {
+      unavailable.push({
+        absolutePath: file.absolutePath,
+        displayPath: file.displayPath,
+        reason: read.kind === 'oversized'
+          ? `exceeds maxSourceBytes (${config.maxSourceBytes} bytes)`
+          : `read failed: ${String(read.error)}`,
       })
     }
   }
   const kept = dedupInstructionFilesByCandidateGroup(loaded)
   if (kept.length === 0) {
-    if (options.replacePreviousBaseline !== true) return undefined
+    if (options.replacePreviousBaseline !== true) {
+      // Nothing usable was found. A failed read is not the same fact as an
+      // absent file, so report it instead of returning the workspace as empty.
+      if (unavailable.length === 0) return undefined
+      return {
+        rendered: { text: '', omitted: [], truncated: [] },
+        observed: [],
+        unavailable,
+        deduped: [],
+        included: [],
+      }
+    }
     const { rendered, included } = renderAgentInstructionSet([], {
       maxBytes: config.maxBytes,
       replacePreviousBaseline: true,
@@ -496,6 +530,7 @@ export async function loadBaselineInstructionSet(
     return {
       rendered,
       observed: [],
+      unavailable,
       deduped: [],
       included,
     }
@@ -510,6 +545,7 @@ export async function loadBaselineInstructionSet(
   return {
     rendered,
     observed: loaded,
+    unavailable,
     deduped: loaded.filter(file => !keptPaths.has(file.absolutePath)),
     included,
   }
@@ -583,7 +619,7 @@ export async function probeScopeInstruction(
  * @param maxSourceBytes - maximum UTF-8 bytes accepted from the source.
  * @param fileSystem - provider used for the streaming read.
  * @param signal - cancellation for provider streaming.
- * @returns loaded content with the probed version, or undefined when unavailable.
+ * @returns loaded content with the probed version, or undefined when unavailable or over the source cap.
  */
 export async function readScopeInstruction(
   file: ProbedInstructionFile,
@@ -591,12 +627,12 @@ export async function readScopeInstruction(
   fileSystem: FileSystem,
   signal?: AbortSignal,
 ): Promise<LoadedInstructionFile | undefined> {
-  const content = await readBounded(file, maxSourceBytes, fileSystem, signal)
-  if (content === undefined) return undefined
+  const read = await readBounded(file, maxSourceBytes, fileSystem, signal)
+  if (read.kind !== 'content') return undefined
   return {
     absolutePath: file.absolutePath,
     displayPath: file.displayPath,
-    content,
+    content: read.content,
     version: file.version,
   }
 }

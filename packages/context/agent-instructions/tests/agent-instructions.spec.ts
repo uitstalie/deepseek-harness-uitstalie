@@ -40,6 +40,7 @@ import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import {
   discoverBaselineInstructionFiles,
   loadBaselineInstructions,
+  loadBaselineInstructionSet,
   renderAgentInstructions,
 } from '@deepseek-ai/dsh-agent-instructions'
 import {
@@ -592,9 +593,13 @@ describe('workspace context instruction discovery', () => {
       await chmod(leaf, 0)
 
       pinHarnessHome(home)
-      const loaded = await loadBaselineInstructions({ cwd, maxBytes: 65536 })
+      const loaded = await loadBaselineInstructionSet({ cwd, maxBytes: 65536 })
 
-      expect(loaded).toBeUndefined()
+      expect(loaded?.rendered.text).toBe('')
+      expect(loaded?.unavailable).toEqual([expect.objectContaining({
+        absolutePath: leaf,
+        reason: expect.stringContaining('read failed') as string,
+      })])
       await chmod(leaf, 0o600)
     } finally {
       vi.unstubAllEnvs()
@@ -3746,6 +3751,32 @@ describe('workspace context request injection', () => {
       await ctx.fiber.dispose()
       await rm(dirname(root), { recursive: true, force: true })
       await rm(dirname(home), { recursive: true, force: true })
+    }
+  })
+
+  it('reports an unreadable baseline file instead of loading the workspace as empty', async () => {
+    const root = join(await tempRepo(), 'virtual-unreadable')
+    const home = join(await tempRepo(), 'virtual-home')
+    const ctx = new Context()
+    provideWorkingDirectoryFixture(ctx)
+    try {
+      await ctx.plugin(RecordingFileSystem)
+      const fs = ctx.fs as RecordingFileSystem
+      fs.entries.set(join(root, '.git'), { type: 'directory' })
+      fs.entries.set(join(root, 'AGENTS.md'), { type: 'file', content: 'must not vanish' })
+      fs.throwOnRead.add(join(root, 'AGENTS.md'))
+      pinHarnessHome(home)
+
+      const loaded = await loadBaselineInstructionSet({ cwd: root, maxBytes: 65536 }, fs)
+
+      expect(loaded?.rendered.text).toBe('')
+      expect(loaded?.unavailable).toEqual([expect.objectContaining({
+        displayPath: 'AGENTS.md',
+        reason: expect.stringContaining('read failed') as string,
+      })])
+    } finally {
+      vi.unstubAllEnvs()
+      await ctx.fiber.dispose()
     }
   })
 
