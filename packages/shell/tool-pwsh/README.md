@@ -174,7 +174,7 @@ Append-only; newly visible content follows the reusable request prefix and does 
 
 #### What the model sees
 
-A background start renders exactly `started background job <id>`; subsequent reads and status flow through the generic `job_output`/`job_kill` tools, including the lossy-read spill notice when in-memory truncation dropped unread bytes.
+A background start renders exactly `started background job <id>`; subsequent reads and status flow through the generic `job_output`/`job_kill` tools, including the lossy-read spill notice when in-memory truncation dropped unread bytes. The terminal detail reports `exit code: <n>`, `signal: <signal>`, or `infrastructure failure: process ended without an exit code or terminating signal` when the settled process reported neither.
 
 #### Token effect
 

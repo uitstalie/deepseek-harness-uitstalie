@@ -187,7 +187,12 @@ describe('background pwsh output', () => {
     proc.exitCode = 0
     resolveDone()
     await until(() => jobs.get(job!.id).status !== 'running' ? true : undefined)
-    expect(jobs.get(job!.id)).toMatchObject({ status: 'completed', detail: 'exit code: 0', exitCode: 0 })
+    // The source died, so the ring holds only part of the output; the producer's
+    // `exit code: 0` must not present that truncation as a complete job.
+    expect(jobs.get(job!.id)).toMatchObject({
+      status: 'failed',
+      detail: 'exit code: 0; output source failed: Error: reader boom',
+    })
   })
 
   it('a silent process settles with an empty ring', async () => {

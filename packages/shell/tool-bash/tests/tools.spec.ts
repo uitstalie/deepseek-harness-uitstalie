@@ -1063,9 +1063,9 @@ describe('processOutcome', () => {
       .toEqual({ status: 'killed', detail: 'signal: SIGTERM' })
   })
 
-  it('maps a killed process without a recorded signal (kill raced exit / spawn failure)', () => {
+  it('reports a signal-less kill as an infrastructure failure, not a completed job', () => {
     expect(processOutcome(settled({ status: 'killed', exitCode: null })))
-      .toEqual({ status: 'killed', detail: 'killed before exit' })
+      .toEqual({ status: 'failed', detail: 'infrastructure failure: process ended without an exit code or terminating signal' })
   })
 
   it('maps a completed process to its exit code', () => {
@@ -1073,9 +1073,9 @@ describe('processOutcome', () => {
       .toEqual({ status: 'completed', detail: 'exit code: 3', exitCode: 3 })
   })
 
-  it('defensively reads a null exit code as 0 (handle shapes from other executors)', () => {
+  it('reports a completed process with no exit code as an infrastructure failure', () => {
     expect(processOutcome(settled({ exitCode: null })))
-      .toEqual({ status: 'completed', detail: 'exit code: 0', exitCode: 0 })
+      .toEqual({ status: 'failed', detail: 'infrastructure failure: process ended without an exit code or terminating signal' })
   })
 
   it('appends sandbox facts to the terminal detail', () => {

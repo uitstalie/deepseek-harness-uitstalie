@@ -52,14 +52,14 @@ function sandboxNotes(sandbox: ShellSandboxInfo | undefined, escalationModes: re
  * @returns the outcome for the `ctx.jobs` registration.
  */
 export function processOutcome(proc: ShellProcess, escalationModes: readonly SandboxMode[] = []): JobOutcome {
-  // TODO(background-infrastructure-outcome): widen ShellProcess with an explicit
-  // infrastructure-failure outcome, then map it to job `failed`. Restricted
-  // runner failures expose sandbox.runnerFailed, but unconfined spawn failures
-  // still alias a signal-less kill; real nonzero command exits must remain
-  // `completed`.
-  const base: JobOutcome = proc.status === 'killed'
-    ? { status: 'killed', detail: proc.signal !== null ? `signal: ${proc.signal}` : 'killed before exit' }
-    : { status: 'completed', detail: `exit code: ${proc.exitCode ?? 0}`, exitCode: proc.exitCode ?? 0 }
+  // Real nonzero command exits remain `completed`. A settled process that
+  // reports neither an exit code nor a terminating signal is an infrastructure
+  // failure: its exit status was never observed, so it must not read as 0.
+  const base: JobOutcome = proc.status === 'killed' && proc.signal !== null
+    ? { status: 'killed', detail: `signal: ${proc.signal}` }
+    : proc.exitCode === null
+      ? { status: 'failed', detail: 'infrastructure failure: process ended without an exit code or terminating signal' }
+      : { status: 'completed', detail: `exit code: ${proc.exitCode}`, exitCode: proc.exitCode }
   const notes = sandboxNotes(proc.sandbox, escalationModes)
   return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
 }
