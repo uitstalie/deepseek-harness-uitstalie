@@ -1,4 +1,10 @@
-/** Run the benchmark suite in the two phases its measurements tolerate, re-running a failed phase once. */
+/**
+ * Run the benchmark suite in the two phases its measurements tolerate.
+ *
+ * A phase runs once. Re-running a failed phase would replace a budget
+ * regression's red with the second measurement, so an environment retry exists
+ * only as an explicit opt-in and always leaves the first failure in the log.
+ */
 import { resolve } from 'node:path'
 import type { BenchPhase, BenchReportPhase } from './bench-phase.ts'
 import { runPnpmCommand } from './compile-referenced-projects.ts'
@@ -24,8 +30,24 @@ export const SERIAL_BENCH_FILES = [
 
 const CONFIG = ['--config', 'vitest.bench.config.ts'] as const
 
-/** Whole-phase attempts: a failed measurement re-runs every file of its phase once. */
-const PHASE_ATTEMPTS = 2
+/** Environment variable a runner sets to opt into one whole-phase retry. */
+export const BENCH_PHASE_RETRY_ENV = 'DSH_BENCH_PHASE_RETRIES'
+
+/**
+ * How many times one phase may run.
+ * @param env - environment carrying the explicit retry switch.
+ * @returns 1 by default, 2 when the switch asks for one retry.
+ * @throws If the switch is not 0 or 1.
+ */
+export function phaseAttempts(env: Readonly<Record<string, string | undefined>> = process.env): number {
+  const raw = env[BENCH_PHASE_RETRY_ENV]
+  if (raw === undefined) return 1
+  const parsed = Number(raw)
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 1) {
+    throw new Error(`run-bench-suite: ${BENCH_PHASE_RETRY_ENV} must be 0 or 1, got ${JSON.stringify(raw)}`)
+  }
+  return parsed + 1
+}
 
 /**
  * Run one phase of the suite.
@@ -46,20 +68,30 @@ export function runBenchPhase(root: string, phase: BenchPhase, reportPhase: Benc
 }
 
 /**
- * Repeat one phase while it fails, giving a budget measured on a slow shared
- * runner a second full measurement.
+ * Run one phase, repeating it only when the caller asked for an environment
+ * retry. The first failure is recorded before any retry, so a regression and a
+ * flaky runner never look the same afterwards.
  * @param phase - the phase being run, named in the retry notice.
  * @param runOnce - one full invocation of the phase.
+ * @param options - attempt count override and warning sink (tests pass these).
  * @throws The last attempt's error.
  */
-export function runPhaseWithRetries(phase: BenchPhase, runOnce: () => void): void {
+export function runPhaseWithRetries(
+  phase: BenchPhase,
+  runOnce: () => void,
+  options: { readonly attempts?: number; readonly warn?: (message: string) => void } = {},
+): void {
+  const attempts = options.attempts ?? phaseAttempts()
+  const warn = options.warn ?? ((message: string): void => { console.warn(message) })
   for (let attempt = 1; ; attempt++) {
     try {
       runOnce()
       return
     } catch (error: unknown) {
-      if (attempt >= PHASE_ATTEMPTS) throw error
-      console.warn(`run-bench-suite: ${phase} phase failed; re-running the whole phase (attempt 2 of ${PHASE_ATTEMPTS})`)
+      if (attempt >= attempts) throw error
+      warn(`run-bench-suite: ${phase} phase failed on attempt ${attempt} of ${attempts}:`
+        + ` ${error instanceof Error ? error.message : String(error)}; re-running because ${BENCH_PHASE_RETRY_ENV}`
+        + ' requested an environment retry')
     }
   }
 }
