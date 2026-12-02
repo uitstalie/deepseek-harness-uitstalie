@@ -281,6 +281,8 @@ function cursorBefore(offset: SessionLogOffset): SessionSeqCursor {
  */
 export class SessionProjectionRegistry extends Service {
   private readonly registrations = new Map<string, Registration>()
+  /** Row identities already warned about, so one drifted schema does not flood the log. */
+  private readonly warnedUnusableRows = new Set<string>()
   /** Stable summary key set; dropped whenever the key table changes. */
   private summaryKeySet: ReadonlySet<Extract<keyof SessionProjectionMap, string>> | undefined
   private readonly listeners = new Set<ProjectionChangeListener>()
@@ -652,8 +654,9 @@ export class SessionProjectionRegistry extends Service {
    * client-visible unit whose row's `ver` matches, serve the schema-validated
    * `view` of the schema-validated stored state; mismatched, malformed, or absent rows leave their key
    * absent (a cold or listing consumer treats it as not-yet-available and a
-   * fuller read path refolds it). The zero-I/O rung of the read ladder —
-   * values are as stale as their rows, never wrong.
+   * fuller read path refolds it); a schema-rejected row is reported once per
+   * key and version. The zero-I/O rung of the read ladder — values are as
+   * stale as their rows, never wrong.
    * @param checkpoint - persisted rows for one session (possibly stale or empty).
    * @param keys - optional wire keys to view.
    * @returns whole values per key with a usable row; empty when none.
@@ -673,13 +676,29 @@ export class SessionProjectionRegistry extends Service {
       if (row === undefined || row.ver !== def.stateVersion) continue
       let state: unknown
       try {
-        state = def.stateSchema.parse(row.val)
-      } catch {
+        state = this.parseStoredState(def, row.val)
+      } catch (error: unknown) {
+        this.warnUnusableRow(def.key, row.ver, error)
         continue
       }
       values[def.key] = def.wire.viewSchema.parse(def.wire.view(state))
     }
     return values
+  }
+
+  /** Parse one row's stored state through the unit's schema; restore() shares this judgement. */
+  private parseStoredState(def: { readonly stateSchema: { parse(value: unknown): unknown } }, value: unknown): unknown {
+    return def.stateSchema.parse(value)
+  }
+
+  /** Report a schema-rejected row once per key and version so the defect is visible, not silent. */
+  private warnUnusableRow(key: string, ver: number, error: unknown): void {
+    const identity = `${key}@${ver}`
+    if (this.warnedUnusableRows.has(identity)) return
+    this.warnedUnusableRows.add(identity)
+    this.ctx.logger.warn(
+      `session projection ${JSON.stringify(key)} row v${ver} failed its state schema and is unusable until a full fold replaces it: ${String(error)}`,
+    )
   }
 
   /**
@@ -735,7 +754,7 @@ export class SessionProjectionRegistry extends Service {
         )
       }
       let state = usable
-        ? def.stateSchema.parse(row.val)
+        ? this.parseStoredState(def, row.val)
         : def.init(header, inheritedEventCount)
       const from = usable ? row.seq : beforeBase
       const startIndex = from - baseSeq + 1

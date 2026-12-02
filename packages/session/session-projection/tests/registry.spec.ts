@@ -885,11 +885,14 @@ describe('SessionProjectionRegistry drive', () => {
   it('rejects version-matching rows whose state no longer matches the registered schema', async () => {
     const { ctx } = await harness()
     await ctx.sessionProjections.register(marksUnit())
+    const warn = vi.spyOn(ctx.logger, 'warn')
     const drifted = {
       'test/marks': { ver: 1, seq: SessionSeq(2), val: { marks: 'not-an-array' } },
     }
 
     expect(ctx.sessionProjections.viewCheckpoint(drifted)).toEqual({})
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"test/marks"'))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('row v1'))
     expect(() => ctx.sessionProjections.restore(
       drifted,
       [],
