@@ -90,17 +90,33 @@ export class SessionSkillCatalog extends TypertRemoteService {
     }
   }
 
-  /** Resolve a live or standing preset scope without creating an Agent. */
+  /**
+   * Resolve a standing preset scope without creating an Agent.
+   * @param agentPreset - the preset the Session records, or undefined when it records none.
+   * @returns the retained scope, or undefined when the deployment composes no preset roster.
+   * @throws RemoteError when a recorded preset cannot be scoped; the global skill registry is not a substitute.
+   */
   private async scopeFor(
     agentPreset: string | undefined,
   ): Promise<({ key: ScopeKey } & AsyncDisposable) | undefined> {
     const presets = this.ctx.get('agentPresets')
-    if (presets === undefined) return undefined
+    if (presets === undefined) {
+      if (agentPreset === undefined) return undefined
+      throw new RemoteError(
+        'gateway/internal',
+        `session records agent preset "${agentPreset}" but no preset registry is mounted`,
+        { agentPreset },
+      )
+    }
     try {
       return await presets.acquireScope(agentPreset)
-    } catch {
-      // An unknown or unusable recorded preset falls back to the global registry.
-      return undefined
+    } catch (error: unknown) {
+      throw new RemoteError(
+        'gateway/internal',
+        `agent preset scope is unavailable${agentPreset === undefined ? '' : ` for "${agentPreset}"`}: ${String(error)}`,
+        { ...agentPreset === undefined ? {} : { agentPreset } },
+        { cause: error },
+      )
     }
   }
 }

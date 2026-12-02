@@ -179,7 +179,7 @@ describe('SessionSkillCatalog', () => {
     expect(ctx.agents.list()).toEqual([])
   })
 
-  it('falls back to the global registry when the recorded preset is unavailable', async () => {
+  it('rejects an unavailable recorded preset instead of widening the catalog to the global registry', async () => {
     const ctx = await context()
     const sessionId = brandString<SessionId>('gone-preset')
     ctx.provide('sessionQuery', {
@@ -195,8 +195,30 @@ describe('SessionSkillCatalog', () => {
     ctx.provide('skills', { list } as never)
     const catalog = new SessionSkillCatalog(ctx)
 
-    await expect(catalog.list({ sessionId }, new AbortController().signal)).resolves.toEqual({ skills: [] })
-    expect(list).toHaveBeenCalledWith({ cwd: '/cold/project', scope: undefined })
+    const failed = catalog.list({ sessionId }, new AbortController().signal)
+    await expect(failed).rejects.toMatchObject({ code: 'gateway/internal' })
+    await expect(failed).rejects.toThrow('agent preset scope is unavailable for "gone": Error: unknown preset')
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('rejects a recorded preset when no preset registry is mounted', async () => {
+    const ctx = await context()
+    const sessionId = brandString<SessionId>('preset-without-registry')
+    ctx.provide('sessionQuery', {
+      observeSession: () => Promise.resolve(observation(sessionId, {
+        cwd: '/cold/project',
+        agentPreset: 'minimal',
+      })),
+    } as never)
+    const list = vi.fn(() => Promise.resolve([]))
+    ctx.provide('skills', { list } as never)
+    const catalog = new SessionSkillCatalog(ctx)
+
+    await expect(catalog.list({ sessionId }, new AbortController().signal)).rejects.toMatchObject({
+      code: 'gateway/internal',
+      message: 'session records agent preset "minimal" but no preset registry is mounted',
+    })
+    expect(list).not.toHaveBeenCalled()
   })
 
   it.each([
