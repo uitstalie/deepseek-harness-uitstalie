@@ -3,8 +3,10 @@
  * extension points. It supports SessionStart, prompt/tool pre/post, Stop, and subagent
  * start/stop. It owns Claude payloads, environment, substitution, and decision
  * mapping; shared execution and parsing live in `dsh-hook-protocol`.
- * `updatedInput` is logged and warned but not honored. Bespoke behavior should
- * use typed native plugins on the same extension points.
+ * A `PreToolUse` hook that requests `updatedInput` is refused: the bridge cannot
+ * atomically rewrite the logged arguments, so it fails closed instead of running
+ * the original call. Bespoke behavior should use typed native plugins on the
+ * same extension points.
  * @module @deepseek-ai/dsh-hooks-claude-code
  */
 
@@ -181,8 +183,10 @@ export function apply(ctx: Context, config: Config): void {
           expectedEventName: point,
         }, () => performance.now())
         outputs.push(output)
-        if (output.updatedInput !== undefined) {
-          ctx.logger.warn(`hooks-claude-code: ${point} hook requested updatedInput, which is not yet honored (ignored)`)
+        // PreToolUse refuses the call below; any other point has no call left to
+        // refuse, so its rewrite request is only diagnosable here.
+        if (output.updatedInput !== undefined && point !== 'PreToolUse') {
+          ctx.logger.warn(`hooks-claude-code: ${point} hook requested updatedInput, which has no effect at this point`)
         }
         if (output.systemMessage !== undefined) {
           ctx.logger.warn(`hooks-claude-code: ${point} hook emitted a systemMessage, which is not yet surfaced (ignored)`)
@@ -247,6 +251,15 @@ export function apply(ctx: Context, config: Config): void {
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
     const turn = lastTurn(ctx, exec.agent)
     const merged = await runPoint('PreToolUse', exec.name, preToolPayload(exec), { ...exec.agent ? { agent: exec.agent } : {}, turn, signal: exec.signal })
+    // Arguments are already logged and presented, so a rewrite cannot be applied
+    // atomically here. Refusing the call keeps a guard hook from being bypassed.
+    if (merged.updatedInput !== undefined) {
+      return {
+        kind: 'deny',
+        reason: 'blocked by PreToolUse hook: updatedInput cannot be applied, so the tool call was refused',
+        info: { name: HOOK_ERROR_NAME, code: HOOK_DENIED },
+      }
+    }
     if (merged.decision === 'deny') return { kind: 'deny', reason: merged.reason ?? 'blocked by PreToolUse hook', info: { name: HOOK_ERROR_NAME, code: HOOK_DENIED } }
     if (merged.decision === 'ask') return { kind: 'ask', ...merged.reason !== undefined ? { reason: merged.reason } : {} }
     return next()

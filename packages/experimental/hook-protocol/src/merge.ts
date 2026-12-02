@@ -29,6 +29,12 @@ export interface MergedHookOutcome {
   additionalContext: string[]
   /** Every hook's `systemMessage`, in hook order. */
   systemMessages: string[]
+  /**
+   * The first tool-input rewrite a hook requested (CC `updatedInput`). The
+   * protocol cannot apply it, so a bridge must refuse the call or reject the
+   * point instead of running with the original arguments.
+   */
+  updatedInput?: Record<string, unknown>
 }
 
 /** Rank a single hook's decision for the deny>ask>allow precedence (higher = stricter). */
@@ -65,6 +71,7 @@ export function mergeHookOutputs(outputs: HookOutput[]): MergedHookOutcome {
   const reasonsByRank = new Map<number, string[]>()
   let stop = false
   let stopReason: string | undefined
+  let updatedInput: Record<string, unknown> | undefined
   const additionalContext: string[] = []
   const systemMessages: string[] = []
 
@@ -86,6 +93,9 @@ export function mergeHookOutputs(outputs: HookOutput[]): MergedHookOutcome {
     if (out.systemMessage !== undefined && out.systemMessage.length > 0) {
       systemMessages.push(out.systemMessage)
     }
+    if (updatedInput === undefined && out.updatedInput !== undefined) {
+      updatedInput = out.updatedInput
+    }
   }
 
   const reasons = reasonsByRank.get(maxRank) ?? []
@@ -96,5 +106,6 @@ export function mergeHookOutputs(outputs: HookOutput[]): MergedHookOutcome {
     ...stopReason !== undefined ? { stopReason } : {},
     additionalContext,
     systemMessages,
+    ...updatedInput !== undefined ? { updatedInput } : {},
   }
 }

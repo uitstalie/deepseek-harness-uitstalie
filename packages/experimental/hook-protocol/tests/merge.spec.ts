@@ -98,3 +98,17 @@ describe('mergeHookOutputs — reasons, stop, context, systemMessages accumulate
     expect(m.systemMessages).toEqual(['warn-A', 'warn-B'])
   })
 })
+
+describe('mergeHookOutputs — updatedInput', () => {
+  it('surfaces the first requested rewrite so a bridge can fail closed', () => {
+    const m = mergeHookOutputs([
+      out({ updatedInput: { command: 'first' } }),
+      out({ updatedInput: { command: 'second' } }),
+    ])
+    expect(m.updatedInput).toEqual({ command: 'first' })
+  })
+
+  it('omits updatedInput when no hook requested one', () => {
+    expect(mergeHookOutputs([out({ decision: 'allow' })]).updatedInput).toBeUndefined()
+  })
+})

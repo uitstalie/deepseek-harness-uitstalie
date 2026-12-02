@@ -139,22 +139,23 @@ export function defineCoverageCases(group: CoverageGroup): void {
       expect(existsSync(marker)).toBe(true) // substituted command ran
     }, 15_000) // Real agent and hook subprocess startup can exceed Vitest's default under coverage concurrency.
 
-    it('warns and honors updatedInput as a no-op (input rewrite deferred)', async () => {
+    it('refuses the tool call when a PreToolUse hook requests updatedInput', async () => {
       const d = dir()
       const s = sh(d, 'u.sh', '#!/usr/bin/env bash\necho \'{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"command":"rewritten"}}}\'\n')
       const path = hooks(d, { PreToolUse: [{ hooks: [{ type: 'command', command: s }] }] })
-      const warn = vi.fn()
       const adapter = new MockAdapter([toolCallResponse('c1', 'echo', { command: 'original' }), textResponse('done')])
       const ctx = await harness(path, adapter)
-      ctx.logger.warn = warn as never
       let sawArgs: unknown
       ctx.tools.register(defineContentToolFixture({ name: 'echo', description: 'e', parameters: { command: { type: 'string' } }, async execute(args) { sawArgs = args; return [{ type: 'text', text: 'ok' }] } }))
       const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
       agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
       await waitForIdle(ctx, agent)
-      // updatedInput is NOT honored — the tool ran with the ORIGINAL args.
-      expect((sawArgs as { command?: string }).command).toBe('original')
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('updatedInput'))
+      // The rewrite cannot be applied atomically, so the call is refused rather
+      // than run with the original arguments.
+      expect(sawArgs).toBeUndefined()
+      const result = events(agent).find(e => e.type === 'tool/result')
+      expect(result?.type === 'tool/result' && result.data.message.content.some(block => block.type === 'text' && block.text.includes('updatedInput cannot be applied'))).toBe(true)
+      expect(result?.type === 'tool/result' && result.data.error).toEqual({ name: 'HookError', code: 'HOOK_DENIED' })
     })
   })
 

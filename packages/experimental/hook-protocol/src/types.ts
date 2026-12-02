@@ -129,9 +129,9 @@ export interface HookOutput {
   /** A warning surfaced to the user (CC `systemMessage`). */
   systemMessage?: string
   /**
-   * A tool-input rewrite a hook requested (CC `updatedInput`). PARSED but NOT
-   * honored — input rewrite is deferred (see the interception extension-points Agent Note); a
-   * bridge logs + warns when this is present.
+   * A tool-input rewrite a hook requested (CC `updatedInput`). Input rewriting is
+   * deferred, so a bridge must fail closed — refuse the tool call — instead of
+   * running with the original arguments.
    */
   updatedInput?: Record<string, unknown>
 }
