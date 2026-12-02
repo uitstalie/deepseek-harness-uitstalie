@@ -170,9 +170,20 @@ Real-API tests/demos read `DEEPSEEK_API_KEY`, optional `DEEPSEEK_BASE_URL`, and 
 - TODO markers: `FIXME`/`TODO`/`XXX` by urgency ([semantics](docs/development.md)).
 - Files end with exactly one trailing newline; pre-commit and CI gate it with `git diff --check`.
 
+## No fallback that hides a failure
+
+A guard that exists only so the outcome still looks right is a finding, not a fix: it hides the failure and moves the next reader further from it. With the source at hand, name the root cause and change it where the value is consumed.
+
+- A branch that reports success on failure is a defect: a defaulted exit code, an empty result standing in for a failed read, `{}` for unparsed arguments, a guessed mode. Report the failure as a typed error at the boundary that decided it, or make the result say it is unknown.
+- "Present but broken" and "absent" are different facts: a missing file may fall back; a corrupt file, a permission error, or a version skew must not.
+- When a fallback is unavoidable at a protocol or platform boundary, it is a documented decision: name what it hides, keep the raw diagnostic, and log it where the next reader looks. Silence is the defect.
+- A duplicated table of the same fact is a fallback against drift: one consumer owns the value and the others read it; a stale copy is the finding.
+
 ## Review rules
 
 Before finishing, self-review against [DSH Core Guidelines](docs/core-guidelines/README.md).
+
+Treat every branch that makes a failure look like success as a review question — "what is this hiding?" — and answer it with the boundary that should have reported.
 
 Read [docs/defensive-patterns/README.md](docs/defensive-patterns/README.md) before changing a package surface, remote service, client component or state, conversation or Session behavior, or lifecycle, concurrency, subprocess, and teardown code. Its [review principles](docs/defensive-patterns/README.md#why-these-rules) apply per artifact. Installer data removal: [audit](docs/defensive-patterns/installer-data-removal.md).
 
