@@ -4,7 +4,10 @@
  * 边界容错（畸形条目丢弃）与 fiber 处置后的服务摘除。
  */
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { expect, test } from 'vitest'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
 import * as extraParams from '../src/deepseek-extra-params.ts'
@@ -146,4 +149,50 @@ test('@Remote catalog queries serve provider and model summaries for the setting
 
   // 未知 provider 返回空数组而不是抛错（目录是 advisory 的）
   expect(await catalog.listCatalogModels('no-such-provider')).toEqual([])
+})
+
+/** Log messages the context logger buffered for the named subsystem. */
+function logged(ctx: Context, type: 'error' | 'warn'): string {
+  return ctx.logger.buffer
+    .filter(message => message.name === 'models-dev' && message.type === type)
+    .map(message => message.args.map(String).join(' '))
+    .join('\n')
+}
+
+test('a corrupt cache is reported and replaced by a successful fetch instead of rejecting ready', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-models-dev-cache-'))
+  const cachePath = join(directory, 'models-dev.json')
+  await writeFile(cachePath, '{"deepseek": {"models": {"truncated"', 'utf8')
+  const fixture = await readFile(fileURLToPath(new URL('./fixtures/api.json', import.meta.url)), 'utf8')
+  vi.stubGlobal('fetch', async () => new Response(fixture, { status: 200 }))
+
+  const ctx = new Context()
+  await ctx.plugin(ModelsDevCatalog, { sourceUrl: 'http://test.local/models.json', cachePath })
+  const catalog = ctx[Context.root].modelsDev
+  // 坏缓存不能让首次加载失败：ready settle，目录来自重新拉取
+  await expect(catalog.whenReady()).resolves.toBeUndefined()
+  expect(catalog.source).toBe('network')
+  expect(catalog.listProviders()).toContain('deepseek')
+  expect(logged(ctx, 'error')).toContain('is present but unparseable')
+
+  vi.unstubAllGlobals()
+  await rm(directory, { recursive: true, force: true })
+})
+
+test('a corrupt cache with a failed fetch leaves the catalog empty without rejecting ready', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-models-dev-cache-'))
+  const cachePath = join(directory, 'models-dev.json')
+  await writeFile(cachePath, '{"truncated', 'utf8')
+  vi.stubGlobal('fetch', async () => { throw new Error('network down') })
+
+  const ctx = new Context()
+  await ctx.plugin(ModelsDevCatalog, { sourceUrl: 'http://test.local/models.json', cachePath })
+  const catalog = ctx[Context.root].modelsDev
+  await expect(catalog.whenReady()).resolves.toBeUndefined()
+  expect(catalog.source).toBe('none')
+  expect(catalog.listProviders()).toEqual([])
+  expect(logged(ctx, 'error')).toContain('no usable cache')
+
+  vi.unstubAllGlobals()
+  await rm(directory, { recursive: true, force: true })
 })

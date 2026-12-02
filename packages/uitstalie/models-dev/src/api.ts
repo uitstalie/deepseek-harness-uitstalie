@@ -402,24 +402,48 @@ export default class ModelsDevCatalog extends TypertRemoteService {
 
   /**
    * 首次加载的完整决策链：缓存新鲜 → 直接用；否则拉取，失败回退陈旧缓存，
-   * 无缓存则以空目录服务。所有失败路径都在这里消化，ready 永不 reject。
+   * 无缓存则以空目录服务。
+   *
+   * 缓存文件存在但解析失败不是"没有缓存"：它在 adoptCache 里被报错，
+   * 然后按不可用继续（拉取成功即覆盖坏文件），ready 因此永不 reject——
+   * 一份被截断的缓存不能让设置页与模型选择器连带失效。
    */
   private async load(): Promise<void> {
     const cached = await this.readCache()
-    const fresh = cached !== undefined && Date.now() - cached.mtimeMs < this.config.cacheTtlMs
-    if (fresh) {
-      this.adopt(cached.text, 'cache', cached.mtimeMs)
-      return
+    if (cached !== undefined && Date.now() - cached.mtimeMs < this.config.cacheTtlMs) {
+      if (this.adoptCache(cached)) return
     }
     try {
       await this.fetchAndAdopt()
     } catch (error) {
-      if (cached !== undefined) {
-        this.adopt(cached.text, 'cache', cached.mtimeMs)
+      if (cached === undefined) {
+        this.ctx.logger('models-dev').error('models-dev: fetch failed and no cache exists; catalog is empty', error)
+        return
+      }
+      if (this.adoptCache(cached)) {
         this.ctx.logger('models-dev').warn('models-dev: fetch failed, serving stale cache', error)
       } else {
-        this.ctx.logger('models-dev').error('models-dev: fetch failed and no cache exists; catalog is empty', error)
+        this.ctx.logger('models-dev').error('models-dev: fetch failed and no usable cache exists; catalog is empty', error)
       }
+    }
+  }
+
+  /**
+   * 采用缓存文本。解析失败在这里报错并返回 false：坏缓存要被看见，
+   * 但不能让 ready reject（那会让设置页的 @Remote 查询连带失败）。
+   * @param cached - 缓存文本与其 mtime。
+   * @returns 解析并采用成功时为 true。
+   */
+  private adoptCache(cached: { text: string; mtimeMs: number }): boolean {
+    try {
+      this.adopt(cached.text, 'cache', cached.mtimeMs)
+      return true
+    } catch (error: unknown) {
+      this.ctx.logger('models-dev').error(
+        `models-dev: cache ${this.config.cachePath} is present but unparseable; it will be replaced by the next successful fetch`,
+        error,
+      )
+      return false
     }
   }
 
@@ -462,8 +486,8 @@ export default class ModelsDevCatalog extends TypertRemoteService {
   }
 
   /**
-   * 读缓存文件与 mtime。任何失败（不存在、不可读）都返回 undefined——
-   * 对调用方而言"没有缓存"和"缓存坏了"走同一条回退路径，无需区分。
+   * 读缓存文件与 mtime。读取失败（不存在、不可读）返回 undefined；
+   * 读得到但解析不了的文本交给 load() 的 adoptCache 报错。
    * file:// 源没有缓存概念，直接 undefined。
    */
   private async readCache(): Promise<{ text: string; mtimeMs: number } | undefined> {
