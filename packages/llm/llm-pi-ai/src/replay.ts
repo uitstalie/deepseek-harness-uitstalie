@@ -43,18 +43,24 @@ interface PiAiReplayState {
   blocks: PiAiReplayBlock[]
 }
 
-/** Parse tool-call argument JSON; tolerate model malformations with {}. */
-function parseArguments(raw: string): ToolCall['arguments'] {
+/**
+ * Parse one tool call's durable arguments.
+ * @param raw - the provider's argument JSON as stored with the assistant message.
+ * @param callId - the call identity reported in a refusal.
+ * @returns the parsed argument object.
+ * @throws LlmError INVALID_REPLAY_STATE when the stored value is not a JSON object.
+ */
+function parseArguments(raw: string, callId: string): ToolCall['arguments'] {
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
-  } catch (_malformedArguments) {
-    // Malformed model JSON leaves `parsed` undefined, which replays as `{}` below.
+  } catch (error: unknown) {
+    throw new LlmError(`tool call "${callId}" has arguments that are not valid JSON: ${String(error)}`, 'INVALID_REPLAY_STATE')
   }
   if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
     return parsed as ToolCall['arguments']
   }
-  return {}
+  throw new LlmError(`tool call "${callId}" arguments must be a JSON object`, 'INVALID_REPLAY_STATE')
 }
 
 /** Construct the zero usage value required by historical pi-ai messages. */
@@ -167,7 +173,7 @@ function foreignAssistant(message: HarnessAssistantMessage): AssistantMessage {
         type: 'toolCall',
         id: block.id,
         name: block.name,
-        arguments: parseArguments(block.arguments),
+        arguments: parseArguments(block.arguments, block.id),
       }); break
       case 'image':
         throw new LlmError('pi-ai chat history cannot represent structured assistant image output', 'UNSUPPORTED_CONTENT')
@@ -220,7 +226,7 @@ function replayedAssistant(
         type: 'toolCall',
         id: block.id,
         name: block.name,
-        arguments: parseArguments(block.arguments),
+        arguments: parseArguments(block.arguments, block.id),
         ...replay.type === 'tool-call' && replay.thoughtSignature !== undefined ? { thoughtSignature: replay.thoughtSignature } : {},
         ...replay.type === 'tool-call' && replay.namespace !== undefined ? { namespace: replay.namespace } : {},
       }

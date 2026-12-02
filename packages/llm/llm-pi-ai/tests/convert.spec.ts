@@ -245,8 +245,8 @@ describe('toPiContext', () => {
     })
   })
 
-  it('parses malformed tool-call arguments to {}', () => {
-    const context = toPiContext({
+  it('refuses malformed tool-call arguments instead of replaying {}', () => {
+    expect(() => toPiContext({
       provider: 'deepseek',
       model: 'm',
       messages: [createMessage({
@@ -254,13 +254,11 @@ describe('toPiContext', () => {
         content: [{ type: 'tool-call', id: brandString<ToolCallId>('c1'), name: 'f', arguments: '{broken' }],
         source: { kind: 'model', provider: 'deepseek', model: 'm' },
       })],
-    })
-    const message = context.messages[0] as AssistantMessage
-    expect(message.content[0]).toEqual({ type: 'toolCall', id: 'c1', name: 'f', arguments: {} })
+    })).toThrow('tool call "c1" has arguments that are not valid JSON')
   })
 
-  it('parses non-object argument JSON (arrays, scalars) to {}', () => {
-    const context = toPiContext({
+  it('refuses non-object argument JSON (arrays, scalars)', () => {
+    expect(() => toPiContext({
       provider: 'deepseek',
       model: 'm',
       messages: [createMessage({
@@ -268,8 +266,7 @@ describe('toPiContext', () => {
         content: [{ type: 'tool-call', id: brandString<ToolCallId>('c1'), name: 'f', arguments: '[1,2]' }],
         source: { kind: 'model', provider: 'deepseek', model: 'm' },
       })],
-    })
-    expect((context.messages[0] as AssistantMessage).content[0]).toMatchObject({ arguments: {} })
+    })).toThrow('tool call "c1" arguments must be a JSON object')
   })
 
   it('recovers toolName for tool results from the preceding assistant call', () => {

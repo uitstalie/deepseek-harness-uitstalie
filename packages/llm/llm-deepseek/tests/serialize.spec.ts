@@ -379,19 +379,12 @@ describe('Messages request conversion', () => {
     expect(() => body(messages)).toThrow(/tool/)
   })
 
-  it.each(['{', '', '[]', 'null', '42', 'true', '"text"', '{"description":"最快，但"某个说法"没有证据。"}'])('uses empty input for malformed or non-object historical tool arguments %s', (arguments_) => {
+  it.each(['{', '', '[]', 'null', '42', 'true', '"text"', '{"description":"最快，但"某个说法"没有证据。"}'])('refuses malformed or non-object historical tool arguments %s', (arguments_) => {
     const message = assistant([{ type: 'tool-call', id: brandString<ToolCallId>('a'), name: 'read', arguments: arguments_ }])
     const history = [user(), message, createToolResultMessage({ callId: brandString<ToolCallId>('a'), content: [{ type: 'text', text: 'Invalid arguments' }], isError: true }), user('Continue')]
     const saved = JSON.stringify(history)
     const restored = JSON.parse(saved) as Message[]
-    expect(body(restored).messages).toEqual([
-      { role: 'user', content: [{ type: 'text', text: 'hello' }] },
-      { role: 'assistant', content: [{ type: 'tool_use', id: 'a', name: 'read', input: {} }] },
-      { role: 'user', content: [
-        { type: 'tool_result', tool_use_id: 'a', content: [{ type: 'text', text: 'Invalid arguments' }], is_error: true },
-        { type: 'text', text: 'Continue' },
-      ] },
-    ])
+    expect(() => body(restored)).toThrow(/DeepSeek tool call "a" \(read\)/)
     expect(JSON.stringify(restored)).toBe(saved)
   })
 
@@ -456,16 +449,12 @@ describe('Messages request conversion', () => {
     expect(() => readReplay(damaged, MODEL, () => { throw failure })).toThrow(failure)
   })
 
-  it.each([1, 2])('uses empty historical tool input with replay version %s', (version) => {
+  it.each([1, 2])('refuses unparsable historical tool arguments with replay version %s', (version) => {
     const message = createAssistantMessage({ content: [{ type: 'tool-call', id: brandString<ToolCallId>('a'), name: 'read', arguments: '{' }], source: {
       provider: 'deepseek-official', model: MODEL, replayState: { response: { kind: 'deepseek-messages', version, model: MODEL }, blocks: [{ type: 'tool-call' }] },
     } })
-    const saved = JSON.stringify(message)
-    const onDegrade = vi.fn()
-    const request = serialize(options(), connection, [message, result()], new Map(), () => undefined, onDegrade)
-    expect(request.messages[0]?.content).toEqual([{ type: 'tool_use', id: 'a', name: 'read', input: {} }])
-    expect(onDegrade).toHaveBeenCalledTimes(version === 1 ? 0 : 1)
-    expect(JSON.stringify(message)).toBe(saved)
+    expect(() => serialize(options(), connection, [message, result()], new Map(), () => undefined, vi.fn()))
+      .toThrow('DeepSeek tool call "a" (read) has arguments that are not valid JSON')
   })
 })
 
