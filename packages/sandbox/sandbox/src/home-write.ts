@@ -13,7 +13,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
-import { canonicalPath } from './roots.ts'
+import { canonicalPath, SandboxInvalidRootError } from './roots.ts'
 import type { SandboxExecutionPolicy } from './index.ts'
 
 /** The path vocabulary of ONE target platform (tests classify Linux paths on a Windows host). */
@@ -162,6 +162,7 @@ function canonicalHome(home: string): string {
  * @param options - platform/home/system-drive facts and an optional override.
  * @returns canonical, deduplicated absolute roots.
  * @throws {SandboxInvalidExcludeError} when a configured override is malformed.
+ * @throws {SandboxInvalidRootError} when a configured override does not exist or is not a directory.
  * @throws {SandboxHomeWriteUnavailableError} when the home is the whole filesystem.
  */
 export function homeWriteRoots(options: HomeWriteRootOptions = {}): string[] {
@@ -172,8 +173,17 @@ export function homeWriteRoots(options: HomeWriteRootOptions = {}): string[] {
   if (configured.length > 0) {
     const systemRoot = `${(options.systemDrive ?? process.env['SystemDrive'] ?? 'C:').replace(/[\\/:]/gu, '').toUpperCase()}:\\`
     return [...new Set(configured
-      .map(entry => expandConfiguredPath(entry, home, platform))
-      .filter(path => existsSync(path))
+      .map((entry): string => {
+        const path = expandConfiguredPath(entry, home, platform)
+        let directory: boolean
+        try {
+          directory = statSync(path).isDirectory()
+        } catch (error) {
+          throw new SandboxInvalidRootError(entry, `cannot read the configured home-write root: ${String(error)}`, 'home-write root')
+        }
+        if (!directory) throw new SandboxInvalidRootError(entry, 'expected an existing directory', 'home-write root')
+        return path
+      })
       // C: outside the user's own home stays read-only no matter what a
       // configuration names; the workspace has its own grant.
       .filter(path => platform !== 'win32'

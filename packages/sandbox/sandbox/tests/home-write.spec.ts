@@ -10,6 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import {
   SandboxHomeWriteUnavailableError,
   SandboxInvalidExcludeError,
+  SandboxInvalidRootError,
   excludePrefix,
   expandConfiguredPath,
   homeWriteRoots,
@@ -53,26 +54,29 @@ describe('homeWriteRoots', () => {
     }
   })
 
-  it('never grants a configured root on the Windows system drive outside the user home', () => {
+  it.skipIf(process.platform !== 'win32')('never grants a configured root on the Windows system drive outside the user home', () => {
     expect(homeWriteRoots({ platform: 'win32', home: 'C:\\Users\\dev', systemDrive: 'C:', configured: ['C:\\Windows'] })).toEqual([])
   })
 
   // The case drives win32 path semantics against POSIX scratch paths, and
-  // `path.win32.resolve('/tmp/...')` mangles the fixture into `C:\...`, so the
-  // existence filter drops it on Linux. The win32 host lane covers this case; the
-  // adjacent win32 cases use literal drive paths and stay portable.
+  // `path.win32.resolve('/tmp/...')` mangles the fixture into `C:\...`, which
+  // no Linux host can stat. The win32 host lane covers this case; the adjacent
+  // win32 cases use literal drive paths and stay portable.
   it.skipIf(process.platform !== 'win32')('lets a configured override replace the platform default and expand ~', () => {
     const home = scratchDir('dsh-home-home-')
     const data = join(home, 'data')
     mkdirSync(data)
+    const x = join(home, 'x')
+    mkdirSync(x)
     expect(homeWriteRoots({ platform: 'win32', home, configured: [data, '~/x'] }))
-      .toEqual([realpathSync.native(data)])
+      .toEqual([realpathSync.native(data), realpathSync.native(x)])
     expect(homeWriteRoots({ platform: 'win32', home, configured: ['~/data'] }))
       .toEqual([realpathSync.native(data)])
   })
 
-  it('drops configured roots that do not exist instead of granting an unresolved spelling', () => {
-    expect(homeWriteRoots({ platform: 'linux', home: '/home/dev', configured: ['/definitely/missing-tree'] })).toEqual([])
+  it('rejects a configured root that does not exist instead of granting an unresolved spelling', () => {
+    expect(() => homeWriteRoots({ platform: 'linux', home: '/home/dev', configured: ['/definitely/missing-tree'] }))
+      .toThrow(SandboxInvalidRootError)
   })
 
   it('maps the folded mode name onto home-write', () => {
