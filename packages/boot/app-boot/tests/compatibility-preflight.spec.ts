@@ -8,7 +8,7 @@ import { parseEntryYaml, type PatchOptions } from '@deepseek-ai/cordis-plugin-in
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
-  PROFILE_COMPATIBILITY_FILENAME, PluginPackages, boot, createRuntimeResolution, getDshRuntimeVersion,
+  PROFILE_COMPATIBILITY_FILENAME, PluginPackages, StartupError, boot, createRuntimeResolution, getDshRuntimeVersion,
   loadProfileDirectory, prepareProfileEntries, prepareProfilePatches, recomposeProfile, type ProfileContext,
 } from '../src/index.ts'
 
@@ -82,6 +82,18 @@ it('blocks an incompatible plugin before its module is imported while a compatib
   expect(effects).toEqual(['import:allowed-plugin', 'apply:allowed-plugin'])
   expect(f.warnings.join('\n')).toContain('denied-plugin@1.0.0')
   expect(f.warnings.join('\n')).toContain('data loss')
+})
+
+it('fails startup for a required row the compatibility preflight disabled', async () => {
+  const f = fixture()
+  f.plugin('@deepseek-ai/dsh-host-webserver', { peer: '^9.0.0' })
+  const failure: unknown = await f.run([{ insert: [{ id: 'webserver', name: '@deepseek-ai/dsh-host-webserver' }] }])
+    .then(() => new Error('the disabled required row did not fail startup'), (error: unknown) => error)
+  expect(failure).toBeInstanceOf(StartupError)
+  expect((failure as Error).message).toContain('preflight: startup failed: 1 required plugin did not activate')
+  expect((failure as Error).message).toContain('  webserver (required)\n    Package: @deepseek-ai/dsh-host-webserver')
+  expect((failure as Error).message).toContain('disabled: its row is disabled in the composition')
+  expect(f.warnings.join('\n')).toContain('disabling profile plugin row "webserver"')
 })
 
 it('admits the same plugin only for its exact version and the running runtime', async () => {

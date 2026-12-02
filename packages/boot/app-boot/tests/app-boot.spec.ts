@@ -634,7 +634,7 @@ describe('auditStartupEntries', () => {
       await(): Promise<unknown>
     }
     disabled?: boolean
-    options: { id: string; name: string }
+    options: { id: string; name?: string; group?: boolean; config?: readonly unknown[] }
     parent?: { tree: { import(name: string): Promise<unknown> } }
   }
 
@@ -654,17 +654,41 @@ describe('auditStartupEntries', () => {
     await: error === undefined ? async () => undefined : async () => { throw error },
   })
 
-  it('ignores active, disabled, and absent required entries', async () => {
+  it('judges required entries by presence rather than by a recorded failure', async () => {
     const warn = vi.fn()
     await expect(auditStartupEntries(ctxWith([]), NAME, warn)).resolves.toBeUndefined()
-    for (const disabled of [false, true]) {
-      await expect(auditStartupEntries(ctxWith(requiredIds.map(id => ({
-        fiber: disabled ? fiber(3, new Error('disabled failure')) : fiber(2),
-        disabled,
-        options: { id, name: './required.mjs' },
-      }))), NAME, warn)).resolves.toBeUndefined()
-    }
+    await expect(auditStartupEntries(ctxWith(requiredIds.map(id => ({
+      fiber: fiber(2),
+      options: { id, name: './required.mjs' },
+    }))), NAME, warn)).resolves.toBeUndefined()
     expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('reports a required id that its composition declares but no entry was created for', async () => {
+    const error = await auditStartupEntries(ctxWith([{
+      disabled: true,
+      options: { id: 'web-surface', group: true, config: [{ id: 'webserver', name: '@deepseek-ai/dsh-host-webserver' }] },
+    }]), NAME, vi.fn()).catch((error: unknown) => error)
+    expect(error).toBeInstanceOf(StartupError)
+    const message = (error as Error).message
+    expect(message).toContain(`${NAME}: startup failed: 1 required plugin did not activate`)
+    expect(message).toContain('  webserver (required)\n    Package: @deepseek-ai/dsh-host-webserver')
+    expect(message).toContain('declared but not composed: no Loader entry was created for it')
+    expect((error as StartupError).entries.map(entry => [entry.id, entry.required, entry.fiberState])).toEqual([
+      ['webserver', true, undefined],
+    ])
+  })
+
+  it('fails startup for a required entry its composition disables', async () => {
+    const error = await auditStartupEntries(ctxWith([
+      { disabled: true, options: { id: 'webserver', name: '@deepseek-ai/dsh-host-webserver' } },
+      { disabled: true, options: { id: 'tool-todo', name: '@deepseek-ai/dsh-tool-todo' } },
+    ]), NAME, vi.fn()).catch((error: unknown) => error)
+    expect(error).toBeInstanceOf(StartupError)
+    expect((error as Error).message).toContain(`${NAME}: startup failed: 1 required plugin did not activate`)
+    expect((error as Error).message).toContain('  webserver (required)\n    Package: @deepseek-ai/dsh-host-webserver')
+    expect((error as Error).message).toContain('disabled: its row is disabled in the composition')
+    expect((error as Error).message).not.toContain('tool-todo')
   })
 
   it('warns once for optional import, apply, and dependency failures', async () => {

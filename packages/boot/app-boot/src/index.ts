@@ -965,9 +965,11 @@ const FIBER_DISPOSED = 4 as FiberState.DISPOSED
 /**
  * Entry ids whose presence defines a usable DSH application.
  *
- * The list is global rather than profile metadata. Missing or disabled ids do
- * not affect startup; an enabled listed entry must activate. The list covers
- * shared Agent execution, application endpoints, and Web bootstrap/transport.
+ * The list is global rather than profile metadata, so it is judged against the
+ * ids the composition declares: a declared id must reach the tree and activate,
+ * while an id no composition layer declares belongs to another surface. The
+ * list covers shared Agent execution, application endpoints, and Web
+ * bootstrap/transport.
  */
 const requiredStartupEntryIds = new Set<string>([
   'agent-loop',
@@ -1102,20 +1104,39 @@ function rejectedOptions(ctx: Context): InactiveEntry[] {
 }
 
 /**
- * Collect Loader activation failures, disabled-expression errors and options their group rejected. Failed
+ * Collect Loader activation failures, disabled-expression errors, disabled entries
+ * listed in `required`, and options their group rejected. Failed
  * fibers are awaited to recover their recorded rejection reason and coalesce
  * duplicate Loader notifications through the next process rejection checkpoint.
  * An entry whose import failed reports the error importing it raises now; without
  * `importNow` nothing is imported and the entry reports a failed import without the import error.
+ * @param ctx - the context whose Loader entries to inspect.
+ * @param importNow - whether to recover the current import error of an entry that has no fiber.
+ * @param required - ids that must be present, so a disabled one is a failure rather than an inactive row.
+ * @returns inactive entries, in Loader order, followed by the rejected options of each group.
  */
-async function inactiveEntries(ctx: Context, importNow = true): Promise<InactiveEntry[]> {
+async function inactiveEntries(
+  ctx: Context, importNow = true, required: ReadonlySet<string> = new Set(),
+): Promise<InactiveEntry[]> {
   const failures: InactiveEntry[] = []
   const rejectionReasons: unknown[] = []
   for (const entry of ctx.loader.entries()) {
+    let disabled: boolean
     try {
-      if (entry.disabled) continue
+      disabled = entry.disabled
     } catch (error) {
       failures.push({ ...identify(entry), outcome: { kind: 'failed', error, phase: 'disabled expression failed' } })
+      continue
+    }
+    if (disabled) {
+      // Nothing else reports a disabled row: its fiber never runs, so a required one
+      // would leave startup looking healthy while the composition lacks the entry.
+      if (required.has(entry.options.id)) {
+        failures.push({
+          ...identify(entry),
+          outcome: { kind: 'failed', phase: 'disabled', error: 'its row is disabled in the composition' },
+        })
+      }
       continue
     }
     const fiber = entry.fiber
@@ -1205,20 +1226,84 @@ function startupDiagnostic(binName: string, failures: readonly InactiveEntry[], 
 }
 
 /**
+ * The nested entry list of a Loader row that mounts a group, from its own options.
+ * The `group` marker is what the Loader reads, and a denied group keeps its `config`
+ * list, so a disabled group still names the rows it would have mounted.
+ */
+function groupConfig(options: unknown): readonly unknown[] | undefined {
+  if (typeof options !== 'object' || options === null) return undefined
+  const row = options as { group?: unknown; config?: unknown }
+  return row.group === true && Array.isArray(row.config) ? row.config : undefined
+}
+
+/**
+ * Required entry ids the composition declares, with the module name each row gives.
+ *
+ * Rows are read from the Loader's own option lists, which keep a row after its group
+ * was disabled or its options rejected, so expected presence never depends on an
+ * activation outcome. Ids outside {@link requiredStartupEntryIds} belong to another
+ * surface and are not collected.
+ * @param ctx - the settled context whose Loader rows to read.
+ * @returns declared required ids mapped to their module specifier.
+ */
+function declaredRequiredEntries(ctx: Context): Map<string, string> {
+  const declared = new Map<string, string>()
+  const visit = (rows: readonly unknown[]): void => {
+    for (const row of rows) {
+      const options = typeof row === 'object' && row !== null ? row as { id?: unknown; name?: unknown } : {}
+      const id = options.id
+      if (typeof id === 'string' && requiredStartupEntryIds.has(id) && !declared.has(id)) {
+        declared.set(id, typeof options.name === 'string' ? options.name : String(options.name))
+      }
+      const nested = groupConfig(row)
+      if (nested !== undefined) visit(nested)
+    }
+  }
+  // Group option lists keep a row whose entry was rejected or whose group is inactive;
+  // the entry loop below adds the rows the Loader already turned into entries.
+  for (const group of activeGroups(ctx)) visit(group.data)
+  for (const entry of ctx.loader.entries()) {
+    const { id, name } = entry.options
+    if (requiredStartupEntryIds.has(id) && !declared.has(id)) declared.set(id, name)
+    const nested = groupConfig(entry.options)
+    if (nested !== undefined) visit(nested)
+  }
+  return declared
+}
+
+/** Failure rows for declared required entries that the settled tree does not hold. */
+function missingRequiredEntries(
+  ctx: Context, declared: ReadonlyMap<string, string>, failures: readonly InactiveEntry[],
+): InactiveEntry[] {
+  const known = new Set(failures.map(failure => failure.id))
+  for (const entry of ctx.loader.entries()) known.add(entry.options.id)
+  return [...declared].flatMap(([id, name]): InactiveEntry[] => known.has(id) ? [] : [{
+    entry: undefined,
+    id,
+    name,
+    options: undefined,
+    outcome: { kind: 'failed', phase: 'declared but not composed', error: 'no Loader entry was created for it' },
+  }])
+}
+
+/**
  * Apply DSH startup policy to a settled Loader tree.
  *
- * Inactive entries from the global required list reject startup, including
- * options that their group rejected before creating an entry. Other
- * inactive entries join that failure diagnostic, or produce one warning when
- * no required entry failed and leave successful siblings running.
- * Required ids absent from the tree, and disabled required entries, are ignored.
+ * A required entry is judged by presence in the composition, not by whether it
+ * already produced a failure row: the ids the composition declares must reach the
+ * tree and activate. A declared required id that no entry was created for, and a
+ * declared required row that stays disabled, both reject startup, and options that
+ * their group rejected before creating an entry reject it too. Other inactive
+ * entries join that failure diagnostic, or produce one warning when no required
+ * entry is inactive and leave successful siblings running.
  * A throwing disabled expression is an entry failure, not a disabled entry.
  * The bootstrap Include must activate so unreadable or invalid root config is fatal.
  * @param ctx - the settled context whose Loader entries to audit.
  * @param binName - the prefix on startup diagnostics.
  * @param warn - sink for optional-entry warnings.
  * @returns after optional warnings if required startup checks pass.
- * @throws {@link StartupError} when the bootstrap Include or a required entry is inactive or its disabled expression throws;
+ * @throws {@link StartupError} when the bootstrap Include or a required entry is missing, disabled, inactive,
+ * or its disabled expression throws;
  * its message includes optional failures too.
  */
 export async function auditStartupEntries(
@@ -1226,9 +1311,11 @@ export async function auditStartupEntries(
   binName: string,
   warn: (line: string) => void = line => void process.stderr.write(line),
 ): Promise<void> {
-  const failures = await inactiveEntries(ctx)
+  const declared = declaredRequiredEntries(ctx)
+  const failures = await inactiveEntries(ctx, true, new Set(declared.keys()))
+  failures.push(...missingRequiredEntries(ctx, declared, failures))
   const required = new Set(failures.filter(failure => (failure.entry !== undefined && failure.entry === bootstrapIncludes.get(ctx))
-    || requiredStartupEntryIds.has(failure.id)))
+    || declared.has(failure.id)))
   if (required.size > 0) {
     throw new StartupError(startupDiagnostic(binName, failures, required), failures.map(failure => ({
       id: failure.id, module: failure.name, required: required.has(failure),
@@ -1248,8 +1335,9 @@ export async function auditStartupEntries(
  * embeds Include while leaving Loader external, so the built include tree and
  * host share one Loader peer. Loader settlement drains entry work without
  * rejecting the whole tree. The final {@link auditStartupEntries} call rejects
- * failures in the global required list and warns about other failed, missing,
- * and pending entries while successful siblings remain active. Later unhandled
+ * required entries the composition declares but the settled tree lacks or left
+ * disabled, and warns about other failed and pending entries while successful
+ * siblings remain active. Later unhandled
  * rejections remain covered by {@link installFailLoud}. Built bins need the Loader's native
  * helper for bare plugin specifiers; relative specifiers do not.
  * @param binName - the diagnostic prefix for load-failure errors.
@@ -1263,7 +1351,7 @@ export async function auditStartupEntries(
  * complete plugin set.
  * @returns the root context after the initial startup audit, or as soon as a
  * surface disposed the tree while startup was still in flight.
- * @throws {@link StartupError} for an inactive required entry, including all inactive plugins in its message;
+ * @throws {@link StartupError} for a required entry that is missing, disabled, or inactive, including all inactive plugins in its message;
  * otherwise a labelled error after disposing the partial context — `host
  * preparation failed` when `prepare` threw before any config-tree entry
  * mounted, `plugin tree failed to load` afterwards. Cyclic causes terminate
