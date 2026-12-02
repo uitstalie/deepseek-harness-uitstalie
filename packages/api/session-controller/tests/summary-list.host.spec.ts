@@ -6,7 +6,7 @@
  * `session/follow` opening snapshot keeps serving them.
  */
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import { agentPresetProjectionDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
@@ -144,5 +144,25 @@ describe('session.list summary payload', () => {
       expect(row?.projections?.values, `attempt ${String(attempt)}`).not.toHaveProperty('todos')
       expect(row?.projections?.values, `attempt ${String(attempt)}`).not.toHaveProperty('imageLimits')
     }
+  })
+
+  it('fails the list when a projection row cannot be computed instead of serving it without columns', async () => {
+    const { ctx } = await harness()
+    // An empty list is a valid answer, so a failure below is distinguishable from it.
+    const empty = await (await remote(ctx)).list({})
+    if (!empty.ok) throw new Error('unreachable')
+    expect(empty.value.items).toEqual([])
+
+    seedSession(ctx)
+    const failure = new Error('projection snapshot failed')
+    vi.spyOn(ctx.sessionProjections, 'snapshot').mockImplementation(() => { throw failure })
+
+    const response = await (await remote(ctx)).list({})
+    expect(response.ok).toBe(false)
+    if (response.ok) throw new Error('unreachable')
+    expect(response.error).toMatchObject({
+      code: 'gateway/internal',
+      message: expect.stringContaining('projection snapshot failed') as string,
+    })
   })
 })
