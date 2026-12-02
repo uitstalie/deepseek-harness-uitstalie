@@ -436,6 +436,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
         id: record.config.id,
         ...(record.config.name === undefined ? {} : { name: record.config.name }),
         ...(record.config.description === undefined ? {} : { description: record.config.description }),
+        ...(record.config.copy === undefined ? {} : { copy: record.config.copy }),
         ...(record.config.role === undefined ? {} : { role: record.config.role }),
         ...(record.config.order === undefined ? {} : { order: record.config.order }),
         ...(broken === undefined ? {} : { broken }),
@@ -466,6 +467,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const broken = await this.diagnostic(record)
     return {
       id: wanted,
+      ...(record.config.copy === undefined ? {} : { copy: record.config.copy }),
       ...(record.config.role === undefined ? {} : { role: record.config.role }),
       ...(broken === undefined ? {} : { broken }),
     }

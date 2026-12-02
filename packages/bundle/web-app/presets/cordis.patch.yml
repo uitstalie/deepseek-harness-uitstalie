@@ -9,6 +9,9 @@
         # Full super tier: governance, dispatch, and the complete tool face.
         role: super
         order: 4
+        copy:
+          name: presetCordisName
+          description: presetCordisDescription
         plugins:
           # The dsh-doc skill owns plugin implementation and authorization guidance.
           - id: persona

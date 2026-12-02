@@ -47,6 +47,7 @@ Define an Agent’s child plugins in ordinary Cordis YAML. Declare several prese
 | `add` | unset | Rows appended after the base's rows, in declaration order |
 | `name` | unset | Display name |
 | `description` | unset | Display description |
+| `copy` | unset | Locale dictionary keys for the display copy, `{ name, description }`; a preset that declares them is displayed through the locale dictionaries and grouped as built-in |
 | `role` | unset | Tier role: `super`, `actor`, `reviewer`, or `subagent-slim`; the registry resolves an Agent's role from this declaration |
 | `order` | unset | Roster order |
 

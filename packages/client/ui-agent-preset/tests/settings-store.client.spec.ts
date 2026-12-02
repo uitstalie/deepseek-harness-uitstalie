@@ -15,6 +15,18 @@ import {
   AGENT_PRESET_SETTINGS_NS, AgentPresetSettingsController,
   writeDefaultPreset,
 } from '../src/client/settings-store.ts'
+import type { PresetCopy } from '@deepseek-ai/dsh-agent-preset-registry'
+import { SHIPPED_COPY, shippedRow } from './roster-rows.client.ts'
+
+/** One roster row these fixtures answer with; mutable because a settings write moves the default. */
+interface FixturePreset {
+  id: string
+  isDefault: boolean
+  name?: string
+  description?: string
+  copy?: PresetCopy
+  broken?: string
+}
 
 /** The roster store over a scripted context. */
 function derivedController(ctx: ClientContext) {
@@ -28,7 +40,7 @@ interface Recorded { ns: string; ops: unknown }
 
 /** A roster Remote answering a fixed set of rows, or refusing. */
 function fakeRoster(
-  presets: { id: string; isDefault: boolean }[],
+  presets: FixturePreset[],
   options: {
     failList?: string
     failListCode?: RemoteErrorCode
@@ -58,7 +70,7 @@ function fakeRoster(
 
 /** A context whose roster and settings write outcome the test controls. */
 function fakeApi(
-  presets: { id: string; isDefault: boolean }[],
+  presets: FixturePreset[],
   options: {
     writes?: Recorded[]
     failWrite?: string
@@ -86,7 +98,7 @@ function fakeApi(
 describe('the agent-preset roster store', () => {
   it('derives the display options from one roster call', async () => {
     const controller = derivedController(fakeApi([
-      { id: 'standard', isDefault: true },
+      shippedRow('standard', { isDefault: true }),
       { id: 'mine', isDefault: false },
     ]))
 
@@ -95,16 +107,16 @@ describe('the agent-preset roster store', () => {
     const state = controller.store.getSnapshot()
     expect(state.status).toBe('ready')
     expect(state.options).toEqual([
-      { id: 'standard' },
+      { id: 'standard', copy: SHIPPED_COPY.standard },
       { id: 'mine' },
     ])
   })
 
   it('offers no broken preset: the pickers choose the NEXT session\'s composition', async () => {
     const controller = derivedController(fakeApi([
-      { id: 'standard', isDefault: true },
+      shippedRow('standard', { isDefault: true }),
       { id: 'damaged', isDefault: false, broken: 'the composition is not valid YAML' },
-    ] as never))
+    ]))
 
     await controller.load()
 
@@ -117,7 +129,7 @@ describe('the agent-preset roster store', () => {
   it('carries the display metadata a preset published', async () => {
     const controller = derivedController(fakeApi([
       { id: 'standard', isDefault: true, name: '标准模式', description: '完整的编码 agent。' },
-    ] as never))
+    ]))
 
     await controller.load()
 
@@ -153,8 +165,8 @@ describe('the agent-preset roster store', () => {
   it('writeDefaultPreset writes only the default field, into the agent-presets namespace', async () => {
     const writes: Recorded[] = []
     const ctx = fakeApi([
-      { id: 'standard', isDefault: true },
-      { id: 'minimal', isDefault: false },
+      shippedRow('standard', { isDefault: true }),
+      shippedRow('minimal'),
     ], { writes })
 
     expect(await writeDefaultPreset(ctx, 'minimal')).toBeUndefined()
@@ -167,7 +179,7 @@ describe('the agent-preset roster store', () => {
 
   it('writeDefaultPreset surfaces the refusal message when the write fails', async () => {
     const ctx = fakeApi([
-      { id: 'standard', isDefault: true },
+      shippedRow('standard', { isDefault: true }),
     ], { failWrite: 'read-only settings' })
 
     expect(await writeDefaultPreset(ctx, 'minimal')).toBe('read-only settings')
@@ -186,7 +198,7 @@ describe('the agent-preset roster store', () => {
   it('ignores a load while one is already in flight', async () => {
     const writes: Recorded[] = []
     const controller = derivedController(fakeApi(
-      [{ id: 'standard', isDefault: true }], { writes }))
+      [shippedRow('standard', { isDefault: true })], { writes }))
 
     await Promise.all([controller.load(), controller.load()])
 
@@ -198,7 +210,7 @@ describe('the agent-preset roster store', () => {
 describe('the new-session chip controller', () => {
   /** A chip over a current session the test can move. */
   function chip(
-    presets: { id: string; isDefault: boolean }[],
+    presets: FixturePreset[],
     current: SeatSession | undefined | (() => SeatSession | undefined),
     options: {
       writes?: Recorded[]
@@ -243,9 +255,9 @@ describe('the new-session chip controller', () => {
     )
   }
 
-  const ROSTER: { id: string; isDefault: boolean }[] = [
-    { id: 'standard', isDefault: true },
-    { id: 'minimal', isDefault: false },
+  const ROSTER: FixturePreset[] = [
+    shippedRow('standard', { isDefault: true }),
+    shippedRow('minimal'),
   ]
 
   it('opens on the deployment default', async () => {
@@ -257,8 +269,8 @@ describe('the new-session chip controller', () => {
     // decided yet — the default is the honest opening value.
     expect(controller.store.getSnapshot().current).toBe('standard')
     expect(controller.store.getSnapshot().options).toEqual([
-      { id: 'standard' },
-      { id: 'minimal' },
+      { id: 'standard', copy: SHIPPED_COPY.standard },
+      { id: 'minimal', copy: SHIPPED_COPY.minimal },
     ])
   })
 
@@ -281,7 +293,7 @@ describe('the new-session chip controller', () => {
   })
 
   it('shows the first preset when the roster marks none default', async () => {
-    const controller = chip([{ id: 'minimal', isDefault: false }], undefined)
+    const controller = chip([shippedRow('minimal')], undefined)
 
     await controller.load()
 
@@ -293,7 +305,7 @@ describe('the new-session chip controller', () => {
   it('carries the display metadata into the menu rows', async () => {
     const controller = chip([
       { id: 'standard', isDefault: true, name: '标准模式', description: '完整的编码 agent。' },
-    ] as never, undefined)
+    ], undefined)
 
     await controller.load()
 
@@ -338,8 +350,8 @@ describe('the new-session chip controller', () => {
   it('replaces the default display when an existing blank session arrives after roster load', async () => {
     const state: { current?: SeatSession } = {}
     const controller = chip([
-      { id: 'standard', isDefault: false },
-      { id: 'minimal', isDefault: true },
+      shippedRow('standard'),
+      shippedRow('minimal', { isDefault: true }),
     ], () => state.current)
     await controller.load()
     expect(controller.store.getSnapshot().current).toBe('minimal')
@@ -516,7 +528,7 @@ function remoteRoster(defaultId: string) {
     ok: true as const,
     value: {
       presets: [
-        { id: 'standard', isDefault: defaultId === 'standard' },
+        shippedRow('standard', { isDefault: defaultId === 'standard' }),
         { id: 'mine', isDefault: defaultId === 'mine' },
       ],
     },

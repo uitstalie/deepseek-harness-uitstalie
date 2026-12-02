@@ -18,6 +18,9 @@
         id: allround
         name: 全能
         description: Creator mode plus the Office tools.
+        copy:
+          name: presetAllroundName
+          description: presetAllroundDescription
         order: 7
         extends: cordis
         add:

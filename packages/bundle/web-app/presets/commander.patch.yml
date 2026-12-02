@@ -14,6 +14,9 @@
         id: commander
         name: Commander
         description: Dispatch and workspace face with a small read/write set.
+        copy:
+          name: presetCommanderName
+          description: presetCommanderDescription
         role: super
         order: 6
         extends: cordis

@@ -8,6 +8,7 @@ import { Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { AgentPresetSection, type AgentPresetSectionProps } from '../src/client/AgentPresetSection.tsx'
 import type { AgentPresetSectionState } from '../src/client/section-store.ts'
 import { en } from '../src/client/locales.ts'
+import { shippedRow, type ShippedPresetId } from './roster-rows.client.ts'
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers() })
 const translations: ReadonlyMap<string, string> = new Map(Object.entries(en))
 function unusedHook(): never {
@@ -16,7 +17,7 @@ function unusedHook(): never {
 function view(partial: Partial<AgentPresetSectionState> = {}, startCreatorDraft?: () => void, outerClose?: () => void, enabled = true) {
   const developerTools = createSnapshotStore(enabled)
   const store = createSnapshotStore<AgentPresetSectionState>({ status: 'ready', error: null,
-    saving: false, rows: [{ id: 'standard', isDefault: true }, { id: 'mine', name: 'Mine', isDefault: false }],
+    saving: false, rows: [shippedRow('standard', { isDefault: true }), { id: 'mine', name: 'Mine', isDefault: false }],
     view: null, ...partial })
   const actions = { load: vi.fn(async () => {}), view: vi.fn(async () => {}), closeView: vi.fn(), makeDefault: vi.fn(async () => {}),
     close: vi.fn() }
@@ -41,8 +42,8 @@ function rowFor(id: string): HTMLElement {
 }
 it.each([false, true])('offers Standard, Creator and custom defaults with Coding Tools %s', (enabled) => {
   const actions = view({ rows: [
-    { id: 'standard', isDefault: false }, { id: 'ptc', isDefault: false },
-    { id: 'minimal', isDefault: true }, { id: 'cordis', isDefault: false },
+    shippedRow('standard'), shippedRow('ptc'),
+    shippedRow('minimal', { isDefault: true }), shippedRow('cordis'),
     { id: 'mine', name: 'Mine', isDefault: false },
   ] }, vi.fn(), undefined, enabled)
   expect(screen.queryByRole('button', { name: `${en.setDefault}: ${en.presetPtcName}` }) !== null).toBe(enabled)
@@ -57,8 +58,8 @@ it.each([false, true])('offers Standard, Creator and custom defaults with Coding
 })
 it('updates visible settings choices without writing defaults from the renderer', () => {
   const actions = view({ rows: [
-    { id: 'standard', isDefault: false }, { id: 'ptc', isDefault: false },
-    { id: 'minimal', isDefault: true }, { id: 'cordis', isDefault: false },
+    shippedRow('standard'), shippedRow('ptc'),
+    shippedRow('minimal', { isDefault: true }), shippedRow('cordis'),
   ] })
   const rows = actions.store.getSnapshot().rows
   act(() => { actions.developerTools.set(false) })
@@ -94,12 +95,12 @@ it('replaces the default preset group tag with its new-task default status', () 
   expect(within(rowFor('mine')).getByText(en.customGroup)).toBeTruthy()
 })
 it('omits an empty group instead of leaving a heading behind', () => {
-  view({ rows: [{ id: 'standard', isDefault: true }] })
+  view({ rows: [shippedRow('standard', { isDefault: true })] })
   expect(screen.getByRole('heading', { name: en.builtInGroup })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: en.customGroup })).toBeNull()
 })
 it('keeps the custom group and its Creator entry while the roster has none', () => {
-  view({ rows: [{ id: 'cordis', isDefault: true }] }, vi.fn())
+  view({ rows: [shippedRow('cordis', { isDefault: true })] }, vi.fn())
   const group = screen.getByRole('heading', { name: en.customGroup }).closest('section')
   expect(group).not.toBeNull()
   expect(within(group!).queryByRole('list')).toBeNull()
@@ -107,13 +108,13 @@ it('keeps the custom group and its Creator entry while the roster has none', () 
 })
 it('launches a Creator-mode task from the entry and closes the settings dialog', () => {
   const launch = vi.fn()
-  const actions = view({ rows: [{ id: 'cordis', isDefault: true }] }, launch)
+  const actions = view({ rows: [shippedRow('cordis', { isDefault: true })] }, launch)
   fireEvent.click(screen.getByRole('button', { name: en.creatorDraft }))
   expect(launch).toHaveBeenCalledOnce()
   expect(actions.close).toHaveBeenCalledOnce()
 })
 it('offers no Creator entry without the conversation flow or the cordis preset', () => {
-  view({ rows: [{ id: 'cordis', isDefault: true }] })
+  view({ rows: [shippedRow('cordis', { isDefault: true })] })
   expect(screen.queryByRole('button', { name: en.creatorDraft })).toBeNull()
   cleanup()
   view({}, vi.fn())
@@ -121,14 +122,14 @@ it('offers no Creator entry without the conversation flow or the cordis preset',
 })
 it('disables the Creator entry while a default is being saved', () => {
   const launch = vi.fn()
-  view({ saving: true, rows: [{ id: 'cordis', isDefault: true }] }, launch)
+  view({ saving: true, rows: [shippedRow('cordis', { isDefault: true })] }, launch)
   const button = screen.getByRole<HTMLButtonElement>('button', { name: en.creatorDraft })
   expect(button.disabled).toBe(true)
   fireEvent.click(button)
   expect(launch).not.toHaveBeenCalled()
 })
 it('reads a declared composition read-only from every card, broken ones included', () => {
-  const actions = view({ rows: [{ id: 'standard', isDefault: true }, { id: 'broken', isDefault: false, broken: 'Missing plugin' }] })
+  const actions = view({ rows: [shippedRow('standard', { isDefault: true }), { id: 'broken', isDefault: false, broken: 'Missing plugin' }] })
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(within(rowFor('standard')).getByRole('button', { name: `${en.view}: ${en.presetStandardName}` }))
   expect(actions.view).toHaveBeenCalledWith('standard')
@@ -190,13 +191,14 @@ it('keeps a broken card focusable for diagnostics and refuses to select it', () 
   fireEvent.click(card)
   expect(actions.makeDefault).not.toHaveBeenCalled()
 })
-it.each([
+const guideCases: [ShippedPresetId, string, string, string][] = [
   ['standard', en.presetStandardName, 'How it works', 'Fix a bug'],
   ['ptc', en.presetPtcName, 'How tools are called', 'Check a set of configuration files'],
   ['minimal', en.presetMinimalName, 'What is included', 'Compare performance on a small bug fix'],
   ['cordis', en.presetCordisName, 'What you can create', 'Add a UI'],
-])('opens both help sections for %s without changing the default', (id, name, heading, exampleTitle) => {
-  const actions = view({ rows: [{ id, isDefault: false }] })
+]
+it.each(guideCases)('opens both help sections for %s without changing the default', (id, name, heading, exampleTitle) => {
+  const actions = view({ rows: [shippedRow(id)] })
   const trigger = within(rowFor(id)).getByRole('button', { name: `${en.modeExplanation}: ${name}` })
   trigger.focus()
   fireEvent.click(trigger)
@@ -256,7 +258,15 @@ it('connects keyboard selection to the visible guide panel', () => {
   expect(usage.tabIndex).toBe(0)
   expect(within(dialog).queryByRole('tabpanel', { name: en.modeExplanation })).toBeNull()
 })
-it('does not attach built-in claims to named or unknown presets', () => {
+it('groups a shipped preset that also publishes a name as built-in and shows its declared copy', () => {
+  view({ rows: [shippedRow('reviewer', { name: 'Reviewer' })] })
+
+  const reviewer = rowFor('reviewer')
+  expect(within(reviewer).getByText(en.presetReviewerName)).toBeTruthy()
+  expect(within(reviewer).getByText(en.builtInGroup)).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: en.customGroup })).toBeNull()
+})
+it('attaches no built-in help to a preset that declares no copy', () => {
   view({ rows: [{ id: 'ptc', name: 'My PTC', isDefault: false }, { id: 'third-party', isDefault: false }] })
   expect(screen.queryByRole('button', { name: new RegExp(en.modeExplanation) })).toBeNull()
   expect(screen.queryByRole('button', { name: new RegExp(en.howToUse) })).toBeNull()

@@ -21,6 +21,16 @@ export type AgentPresetSettingsKey =
   | 'presetMinimalDescription'
   | 'presetCordisName'
   | 'presetCordisDescription'
+  | 'presetReviewerName'
+  | 'presetReviewerDescription'
+  | 'presetCommanderName'
+  | 'presetCommanderDescription'
+  | 'presetActorName'
+  | 'presetActorDescription'
+  | 'presetSubagentSlimName'
+  | 'presetSubagentSlimDescription'
+  | 'presetAllroundName'
+  | 'presetAllroundDescription'
   | 'inUse'
   | 'noDescription'
   | 'brokenBadge'
@@ -59,6 +69,21 @@ export const en: Record<AgentPresetSettingsKey, string> = {
   presetCordisName: 'Creator mode',
   presetCordisDescription:
     'Customize DSH through conversation. Let the agent write plugins that add features or UI, or combine tools and prompts to create your own mode.',
+  presetReviewerName: 'Reviewer',
+  presetReviewerDescription:
+    'A read-only mode for reviewing work: session events, file search and reading, and image reading, with no editing or shell commands.',
+  presetCommanderName: 'Commander',
+  presetCommanderDescription:
+    'Dispatch and workspace mode with a small read and write set.',
+  presetActorName: 'Actor',
+  presetActorDescription:
+    'Execute one task with file, shell, skill, and background-job tools.',
+  presetSubagentSlimName: 'Subagent slim',
+  presetSubagentSlimDescription:
+    'The mode a spawned worker runs, with file, shell, skill, and job reads.',
+  presetAllroundName: 'Allround',
+  presetAllroundDescription:
+    'Creator mode plus the Office tools.',
 
   inUse: 'New task default',
 
@@ -100,6 +125,16 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
   presetMinimalDescription: 'Agent 使用终端和图片读取工具，并支持上下文压缩，适合测试和对比其基础表现。',
   presetCordisName: '创造模式',
   presetCordisDescription: '用对话定制 DSH：让 Agent 编写插件，添加新功能或界面；也能组合工具和提示词，创建自己的模式。',
+  presetReviewerName: '审查者',
+  presetReviewerDescription: '只读的审查工作方式：会话事件、文件检索与读取、图片读取，不提供编辑和终端命令。',
+  presetCommanderName: '指挥官',
+  presetCommanderDescription: '负责任务派发与工作区操作的工作方式，只带少量读写工具。',
+  presetActorName: '执行者',
+  presetActorDescription: '用文件、终端、技能和后台任务工具执行单个任务。',
+  presetSubagentSlimName: '精简子代理',
+  presetSubagentSlimDescription: '子代理被派发时使用的工作方式，带文件、终端、技能和任务读取工具。',
+  presetAllroundName: '全能',
+  presetAllroundDescription: '包含创造模式的全部能力，另加 Office 工具。',
 
   inUse: '新任务默认',
 
@@ -145,6 +180,16 @@ export const ja = {
   'presetMinimalDescription': 'エージェントはターミナルと画像読み取りを使用し、コンテキスト圧縮にも対応します。基本的な性能のテストや比較に役立ちます。',
   'presetCordisName': 'クリエイターモード',
   'presetCordisDescription': '会話を通じて DSH をカスタマイズします。機能や UI を追加するプラグインをエージェントに書かせたり、ツールとプロンプトを組み合わせて独自のモードを作成したりできます。',
+  'presetReviewerName': 'レビュアー',
+  'presetReviewerDescription': '読み取り専用のレビュー用モードです。セッションイベント、ファイルの検索と読み取り、画像の読み取りを利用でき、編集やシェルコマンドはありません。',
+  'presetCommanderName': 'コマンダー',
+  'presetCommanderDescription': 'タスクの委任とワークスペースの操作を担うモードで、読み書きのツールは少数に限定されています。',
+  'presetActorName': 'アクター',
+  'presetActorDescription': 'ファイル、シェル、スキル、バックグラウンドジョブのツールを使って 1 つのタスクを実行します。',
+  'presetSubagentSlimName': 'サブエージェント（軽量）',
+  'presetSubagentSlimDescription': 'スポーンされたワーカーが使うモードで、ファイル、シェル、スキル、ジョブの読み取りを利用できます。',
+  'presetAllroundName': 'オールラウンド',
+  'presetAllroundDescription': 'クリエイターモードに Office ツールを加えたモードです。',
   'inUse': '新しいタスクの既定',
   'noDescription': '説明はありません。',
   'brokenBadge': '読み込みに失敗',
@@ -184,6 +229,21 @@ export const es = {
   presetCordisName: 'Modo creador',
   presetCordisDescription:
     'Personaliza DSH a través de la conversación. Deje que el agente escriba complementos que agreguen funciones o interfaz de usuario, o combine herramientas e indicaciones para crear su propio modo.',
+  presetReviewerName: 'Revisor',
+  presetReviewerDescription:
+    'Modo de revisión de solo lectura: eventos de sesión, búsqueda y lectura de archivos, y lectura de imágenes, sin edición ni comandos de terminal.',
+  presetCommanderName: 'Comandante',
+  presetCommanderDescription:
+    'Modo de reparto de tareas y de trabajo en el espacio de trabajo, con un conjunto reducido de herramientas de lectura y escritura.',
+  presetActorName: 'Ejecutor',
+  presetActorDescription:
+    'Ejecuta una sola tarea con herramientas de archivos, terminal, habilidades y trabajos en segundo plano.',
+  presetSubagentSlimName: 'Subagente ligero',
+  presetSubagentSlimDescription:
+    'Modo que usa un agente secundario lanzado, con lectura de archivos, terminal, habilidades y trabajos.',
+  presetAllroundName: 'Polivalente',
+  presetAllroundDescription:
+    'Modo creador más las herramientas de Office.',
 
   inUse: 'Nueva tarea predeterminada',
 
@@ -229,6 +289,21 @@ export const fr = {
   presetCordisName: 'Mode Créateur',
   presetCordisDescription:
     "Personnalisez DSH via la conversation. Laissez l'agent écrire des plugins qui ajoutent des fonctionnalités ou une interface utilisateur, ou combinez des outils et des invites pour créer votre propre mode.",
+  presetReviewerName: 'Réviseur',
+  presetReviewerDescription:
+    'Mode de révision en lecture seule : événements de session, recherche et lecture de fichiers, lecture d’images, sans édition ni commandes de terminal.',
+  presetCommanderName: 'Commandant',
+  presetCommanderDescription:
+    'Mode de répartition des tâches et de travail sur l’espace de travail, avec un petit ensemble d’outils de lecture et d’écriture.',
+  presetActorName: 'Exécutant',
+  presetActorDescription:
+    'Exécute une tâche avec les outils de fichiers, de terminal, de compétences et de tâches en arrière-plan.',
+  presetSubagentSlimName: 'Sous-agent léger',
+  presetSubagentSlimDescription:
+    'Mode utilisé par un agent secondaire lancé, avec lecture de fichiers, terminal, compétences et tâches.',
+  presetAllroundName: 'Polyvalent',
+  presetAllroundDescription:
+    'Mode Créateur avec les outils Office en plus.',
 
   inUse: 'Nouvelle tâche par défaut',
 
@@ -274,6 +349,21 @@ export const de = {
   presetCordisName: 'Erstellermodus',
   presetCordisDescription:
     'Passen Sie DSH durch Gespräche an. Lassen Sie den Agenten Plugins schreiben, die Funktionen oder Benutzeroberflächen hinzufügen, oder kombinieren Sie Tools und Eingabeaufforderungen, um Ihren eigenen Modus zu erstellen.',
+  presetReviewerName: 'Prüfer',
+  presetReviewerDescription:
+    'Schreibgeschützter Prüfmodus: Sitzungsereignisse, Dateisuche und Dateilesen sowie Bildlesen, ohne Bearbeitung oder Terminalbefehle.',
+  presetCommanderName: 'Kommandant',
+  presetCommanderDescription:
+    'Modus für Aufgabenverteilung und Arbeit am Arbeitsbereich mit einem kleinen Satz an Lese- und Schreibwerkzeugen.',
+  presetActorName: 'Akteur',
+  presetActorDescription:
+    'Führt eine einzelne Aufgabe mit Werkzeugen für Dateien, Terminal, Skills und Hintergrundaufgaben aus.',
+  presetSubagentSlimName: 'Schlanker Subagent',
+  presetSubagentSlimDescription:
+    'Modus, den ein gestarteter Arbeitsagent nutzt, mit Lese- und Terminalwerkzeugen für Dateien, Skills und Aufgaben.',
+  presetAllroundName: 'Allrounder',
+  presetAllroundDescription:
+    'Erstellermodus plus die Office-Werkzeuge.',
 
   inUse: 'Neuer Aufgabenstandard',
 
@@ -319,6 +409,21 @@ export const ru = {
   presetCordisName: 'Режим автора',
   presetCordisDescription:
     'Настройте DSH через разговор. Позвольте агенту писать плагины, которые добавляют функции или пользовательский интерфейс, или комбинируйте инструменты и подсказки для создания собственного режима.',
+  presetReviewerName: 'Рецензент',
+  presetReviewerDescription:
+    'Режим проверки только для чтения: события сеанса, поиск и чтение файлов, чтение изображений, без редактирования и команд терминала.',
+  presetCommanderName: 'Командир',
+  presetCommanderDescription:
+    'Режим распределения задач и работы с рабочим пространством с небольшим набором инструментов чтения и записи.',
+  presetActorName: 'Исполнитель',
+  presetActorDescription:
+    'Выполняет одну задачу инструментами для файлов, терминала, навыков и фоновых задач.',
+  presetSubagentSlimName: 'Облегчённый субагент',
+  presetSubagentSlimDescription:
+    'Режим запущенного рабочего агента: чтение файлов и задач, терминал и навыки.',
+  presetAllroundName: 'Универсальный',
+  presetAllroundDescription:
+    'Режим автора плюс инструменты Office.',
 
   inUse: 'Новая задача по умолчанию',
 
@@ -364,6 +469,21 @@ export const pt = {
   presetCordisName: 'Modo criador',
   presetCordisDescription:
     'Personalize DSH por meio de conversa. Deixe o agente escrever plug-ins que adicionem recursos ou UI, ou combine ferramentas e prompts para criar seu próprio modo.',
+  presetReviewerName: 'Revisor',
+  presetReviewerDescription:
+    'Modo de revisão somente leitura: eventos de sessão, pesquisa e leitura de arquivos, leitura de imagens, sem edição nem comandos de terminal.',
+  presetCommanderName: 'Comandante',
+  presetCommanderDescription:
+    'Modo de distribuição de tarefas e de trabalho no espaço de trabalho, com um conjunto pequeno de ferramentas de leitura e escrita.',
+  presetActorName: 'Executor',
+  presetActorDescription:
+    'Executa uma tarefa com ferramentas de arquivos, terminal, habilidades e tarefas em segundo plano.',
+  presetSubagentSlimName: 'Subagente leve',
+  presetSubagentSlimDescription:
+    'Modo usado por um agente auxiliar iniciado, com leitura de arquivos, terminal, habilidades e tarefas.',
+  presetAllroundName: 'Versátil',
+  presetAllroundDescription:
+    'Modo criador mais as ferramentas do Office.',
 
   inUse: 'Novo padrão de tarefa',
 

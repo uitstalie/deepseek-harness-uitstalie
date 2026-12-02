@@ -27,6 +27,7 @@ import { AgentPresetSectionController } from '../src/client/section-store.ts'
 import { apply as hostApply } from '../src/index.ts'
 import type { AgentPresetRow } from '@deepseek-ai/dsh-agent-preset-registry/types'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { isShippedPreset, shippedRow, SHIPPED_COPY } from './roster-rows.client.ts'
 
 // These specs assert the shipped Chinese copy. The lane has no jsdom `window`,
 // so browser-language detection never runs and a fresh LocaleRuntime opens on
@@ -40,7 +41,7 @@ function developerTools(enabled = true): { configForms: { developerTools: { enab
 const ROSTER_ONE = {
   ok: true as const,
   value: {
-    presets: [{ id: 'standard', isDefault: true }],
+    presets: [shippedRow('standard', { isDefault: true })],
   },
 }
 
@@ -49,7 +50,7 @@ const ROSTER_AUTHORED = {
   ok: true as const,
   value: {
     presets: [
-      { id: 'standard', isDefault: true },
+      shippedRow('standard', { isDefault: true }),
       { id: 'mine', isDefault: false },
     ],
   },
@@ -60,10 +61,16 @@ const ROSTER_MOVED = {
   ok: true as const,
   value: {
     presets: [
-      { id: 'standard', isDefault: false },
-      { id: 'minimal', isDefault: true },
+      shippedRow('standard'),
+      shippedRow('minimal', { isDefault: true }),
     ],
   },
+}
+
+/** The default row: declared copy keys make a preset shipped, while a name makes it authored. */
+function defaultRow(id: string, name: string | undefined): AgentPresetRow {
+  if (name !== undefined) return { id, isDefault: true, name }
+  return isShippedPreset(id) ? shippedRow(id, { isDefault: true }) : { id, isDefault: true }
 }
 
 async function bench(options: {
@@ -406,7 +413,7 @@ describe('ui-agent-preset apply', () => {
         throw new Error('expected the injected Create plugin actions')
       }
       await action.load()
-      expect(action.hooks.agentPresets.getSnapshot().options).toEqual([{ id: 'standard' }])
+      expect(action.hooks.agentPresets.getSnapshot().options).toEqual([{ id: 'standard', copy: SHIPPED_COPY.standard }])
 
       await setDeveloperTools(false)
       action.startCreatorDraft()
@@ -434,7 +441,7 @@ describe('ui-agent-preset apply', () => {
     await section.load()
     await section.makeDefault('standard')
     expect(section.hooks.agentPresetSection.getSnapshot().rows)
-      .toEqual([{ id: 'standard', isDefault: true }])
+      .toEqual([shippedRow('standard', { isDefault: true })])
     await section.view('standard')
     expect(section.hooks.agentPresetSection.getSnapshot().view)
       .toEqual({ id: 'standard', title: 'standard', content: '# standard\n[]\n' })
@@ -706,7 +713,7 @@ describe('ui-agent-preset apply', () => {
       .inject as unknown as () => AgentPresetSectionInjected)()
     await section.load()
     expect(section.hooks.agentPresetSection.getSnapshot().rows)
-      .toEqual([{ id: 'standard', isDefault: true }])
+      .toEqual([shippedRow('standard', { isDefault: true })])
 
     await section.makeDefault('minimal')
 
@@ -811,8 +818,8 @@ describe('ui-agent-preset apply', () => {
     .flatMap(preset => ['unbound', 'inactive bound'].map(source => ({ preset, source }))))(
     'clears the staged $preset choice on Coding Tools off without changing the Session ($source)', async ({ preset, source }) => {
       const { ctx, slots, calls, setDeveloperTools } = await bench({ presets: [
-        ...ROSTER_MOVED.value.presets, { id: 'ptc', isDefault: false },
-        { id: 'cordis', isDefault: false }, { id: 'mine', name: 'Mine', isDefault: false },
+        ...ROSTER_MOVED.value.presets, shippedRow('ptc'),
+        shippedRow('cordis'), { id: 'mine', name: 'Mine', isDefault: false },
       ] })
       declareRoot(slots)
       declareConversation(slots)
@@ -900,7 +907,7 @@ describe('ui-agent-preset apply', () => {
 
   it.each(['ptc', 'minimal'])('resets an accepted disabled %s default once, without restoring it on enable', async (id) => {
     const b = await bench({ developerToolsEnabled: false, presets: [
-      { id: 'standard', isDefault: false }, { id, isDefault: true },
+      shippedRow('standard'), defaultRow(id, undefined),
     ] })
     b.ctx.provide('sessions', sessionsDouble(b.ctx, { byId: {} }) as never)
     declareRoot(b.slots)
@@ -917,8 +924,8 @@ describe('ui-agent-preset apply', () => {
   it.each([['standard', undefined], ['cordis', undefined], ['mine', 'Mine'], ['ptc', 'Custom PTC'], ['minimal', 'Custom Minimal']] as const)(
     'keeps the allowed default %s (%s) when Coding Tools are disabled', async (id, name) => {
       const b = await bench({ developerToolsEnabled: false, presets: [
-        { id, isDefault: true, ...(name === undefined ? {} : { name }) },
-        ...(id === 'standard' ? [] : [{ id: 'standard', isDefault: false }]),
+        defaultRow(id, name),
+        ...(id === 'standard' ? [] : [shippedRow('standard')]),
       ] })
       b.ctx.provide('sessions', sessionsDouble(b.ctx, { byId: {} }) as never)
       declareRoot(b.slots)
@@ -978,8 +985,8 @@ describe('ui-agent-preset apply', () => {
   it.each([['cordis', true], ['mine', true], ['ptc', true], ['minimal', true], ['ptc', false], ['minimal', false]] as const)(
     'resets only the default while the current task uses %s (blank: %s)', async (preset, blank) => {
       const b = await bench({ presets: [
-        { id: 'standard', isDefault: false }, { id: 'minimal', isDefault: true }, { id: 'ptc', isDefault: false },
-        { id: 'cordis', isDefault: false }, { id: 'mine', name: 'Mine', isDefault: false },
+        shippedRow('standard'), shippedRow('minimal', { isDefault: true }), shippedRow('ptc'),
+        shippedRow('cordis'), { id: 'mine', name: 'Mine', isDefault: false },
       ] })
       declareRoot(b.slots)
       declareConversation(b.slots)
@@ -1049,7 +1056,7 @@ describe('ui-agent-preset apply', () => {
 
     await label.load()
 
-    expect(label.hooks.agentPresets.getSnapshot().options).toEqual([{ id: 'standard' }])
+    expect(label.hooks.agentPresets.getSnapshot().options).toEqual([{ id: 'standard', copy: SHIPPED_COPY.standard }])
   })
 
   it('stages the creator preset and starts a session from the section', async () => {
@@ -1198,8 +1205,8 @@ describe('ui-agent-preset apply', () => {
 
 /** Official presets plus one custom preset whose id and name must not leave the Client. */
 const ANALYTICS_ROSTER: AgentPresetRow[] = [
-  { id: 'standard', isDefault: true }, { id: 'cordis', isDefault: false },
-  { id: 'ptc', isDefault: false }, { id: 'minimal', isDefault: false },
+  shippedRow('standard', { isDefault: true }), shippedRow('cordis'),
+  shippedRow('ptc'), shippedRow('minimal'),
   { id: 'private-id', name: 'Private name', isDefault: false },
 ]
 
@@ -1500,7 +1507,7 @@ describe('AgentPresetSeatController reconciliation', () => {
       ...developerTools(),
       remote: { agentPresets: {
         select,
-        list: () => Promise.resolve({ ok: true, value: { presets: [{ id: 'standard', isDefault: true }] } }),
+        list: () => Promise.resolve({ ok: true, value: { presets: [shippedRow('standard', { isDefault: true })] } }),
       } },
     } as never, () => ({ id: brandString<SessionId>('uncomposed'), blank: true }))
 

@@ -1,5 +1,6 @@
 /** Declarative preset configuration and YAML validation. */
 import type { EntryOptions, JsExpr } from '@deepseek-ai/cordis-plugin-loader'
+import type { BuiltInPresetCopyKey } from './types.ts'
 
 /**
  * Tier role a preset declares. This is the preset-side vocabulary; the Agent
@@ -9,6 +10,14 @@ export const PRESET_ROLES = ['super', 'actor', 'reviewer', 'subagent-slim'] as c
 
 /** One declared tier role. */
 export type PresetRole = (typeof PRESET_ROLES)[number]
+
+/** Dictionary keys one preset declares for its display copy. */
+export interface PresetCopy {
+  /** Locale dictionary key carrying the preset name. */
+  readonly name: BuiltInPresetCopyKey
+  /** Locale dictionary key carrying the preset's one-sentence description. */
+  readonly description: BuiltInPresetCopyKey
+}
 
 /** One inherited row whose config a derived preset replaces, by row id. */
 export interface PresetRowOverride {
@@ -23,6 +32,13 @@ export interface PresetDefinition {
   readonly id: string
   readonly name?: string
   readonly description?: string
+  /**
+   * Dictionary keys this declaration's display copy resolves through. The
+   * declaration names its keys, so the registry never maps ids to copy: a
+   * preset that omits `copy` is authored by the user or the deployment and
+   * keeps its own `name` and `description` untranslated.
+   */
+  readonly copy?: PresetCopy
   /** Tier role this preset serves; the registry resolves an Agent's role from it. */
   readonly role?: PresetRole
   readonly order?: number

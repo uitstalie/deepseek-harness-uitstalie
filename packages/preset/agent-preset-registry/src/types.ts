@@ -1,6 +1,6 @@
 /** Client-safe payloads and event declarations owned by the agent-preset domain. */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { PresetRole } from './definition.ts'
+import type { PresetCopy, PresetRole } from './definition.ts'
 
 /** Dictionary keys carrying one shipped preset's display copy. */
 export type BuiltInPresetCopyKey =
@@ -8,6 +8,11 @@ export type BuiltInPresetCopyKey =
   | 'presetPtcName' | 'presetPtcDescription'
   | 'presetMinimalName' | 'presetMinimalDescription'
   | 'presetCordisName' | 'presetCordisDescription'
+  | 'presetReviewerName' | 'presetReviewerDescription'
+  | 'presetCommanderName' | 'presetCommanderDescription'
+  | 'presetActorName' | 'presetActorDescription'
+  | 'presetSubagentSlimName' | 'presetSubagentSlimDescription'
+  | 'presetAllroundName' | 'presetAllroundDescription'
 
 /** Preset roster fields needed to resolve display copy. */
 export interface PresetDisplaySource {
@@ -17,13 +22,15 @@ export interface PresetDisplaySource {
   readonly name?: string
   /** Unlocalized description published by the preset. */
   readonly description?: string
+  /** Dictionary keys the declaration names; a preset without them keeps its own metadata. */
+  readonly copy?: PresetCopy
 }
 
 /** Display copy resolved for the active locale. */
 export interface PresetDisplayText {
-  /** Localized built-in name or the preset's own fallback name. */
+  /** Localized name the declared keys resolve to, or the preset's own name. */
   readonly name: string
-  /** Localized built-in description or the preset's own description. */
+  /** Localized description the declared keys resolve to, or the preset's own description. */
   readonly description?: string
 }
 
@@ -41,6 +48,8 @@ export interface AgentPresetRow {
   readonly name?: string
   /** One sentence on what this preset is for. */
   readonly description?: string
+  /** Dictionary keys the declaration names for its display copy; absent for a preset that owns its metadata. */
+  readonly copy?: PresetCopy
   /** Why this preset cannot compose a session; absent when it can. */
   readonly broken?: string
 }

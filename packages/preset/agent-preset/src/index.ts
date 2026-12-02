@@ -17,6 +17,12 @@ export default class AgentPreset {
     id: z.string().required(),
     name: z.string(),
     description: z.string(),
+    // The locale dictionary keys this declaration's display copy resolves through.
+    // An omitted object must not become `{}` and fail the required key pair.
+    copy: z.object({
+      name: z.string().required(),
+      description: z.string().required(),
+    }).default(undefined as never),
     // Tier role; the registry resolves an Agent's role from this declaration.
     role: z.union([z.const('super'), z.const('actor'), z.const('reviewer'), z.const('subagent-slim')]),
     order: z.number(),

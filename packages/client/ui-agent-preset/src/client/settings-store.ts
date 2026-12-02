@@ -11,6 +11,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { AgentPresetRoster } from '@deepseek-ai/dsh-agent-preset-registry/types'
+import type { PresetCopy } from '@deepseek-ai/dsh-agent-preset-registry'
 import { isBuiltInPreset } from './locales.ts'
 
 /** The agent-preset settings namespace on the host wire. */
@@ -44,11 +45,13 @@ export interface AgentPresetOption {
   name?: string
   /** One sentence on what the preset is for. */
   description?: string
+  /** Dictionary keys the declaration names for its display copy; absent for a preset that owns its metadata. */
+  copy?: PresetCopy
 }
 
 /** Whether a shipped preset requires the Coding Tools preference.
- * @param preset Roster entry; named custom overrides keep their own behavior.
- * @returns True only for the built-in PTC and Minimal presets.
+ * @param preset Roster entry; a preset that declares no copy keeps its own behavior.
+ * @returns True only for the shipped PTC and Minimal presets.
  */
 export function requiresCodingTools(preset: AgentPresetOption | undefined): boolean {
   return preset !== undefined && isBuiltInPreset(preset) && (preset.id === 'ptc' || preset.id === 'minimal')
@@ -117,12 +120,13 @@ export async function beginRosterRead<S extends { status: string; error: string 
  * @returns one option per selectable preset, in roster order.
  */
 export function presetOptions(
-  presets: readonly { id: string; name?: string; description?: string; broken?: string }[],
+  presets: readonly { id: string; name?: string; description?: string; copy?: PresetCopy; broken?: string }[],
 ): AgentPresetOption[] {
   return presets.filter(preset => preset.broken === undefined).map(preset => ({
     id: preset.id,
     ...preset.name === undefined ? {} : { name: preset.name },
     ...preset.description === undefined ? {} : { description: preset.description },
+    ...preset.copy === undefined ? {} : { copy: preset.copy },
   }))
 }
 

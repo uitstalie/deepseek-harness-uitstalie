@@ -6,6 +6,9 @@
       name: '@deepseek-ai/dsh-agent-preset'
       config:
         id: standard
+        copy:
+          name: presetStandardName
+          description: presetStandardDescription
         order: 1
         plugins:
           - id: persona

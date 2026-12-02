@@ -11,6 +11,9 @@
         id: actor
         name: Actor
         description: Execute one task with file, shell, skill, and background-job tools.
+        copy:
+          name: presetActorName
+          description: presetActorDescription
         role: actor
         order: 7
         extends: cordis

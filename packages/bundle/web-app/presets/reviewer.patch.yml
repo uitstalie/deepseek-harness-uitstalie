@@ -11,6 +11,9 @@
         id: reviewer
         name: Reviewer
         description: 'Read-only review face: session events, glob, grep, read, and read_image.'
+        copy:
+          name: presetReviewerName
+          description: presetReviewerDescription
         role: reviewer
         order: 5
         extends: ptc
