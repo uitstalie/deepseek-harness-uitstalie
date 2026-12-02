@@ -42,10 +42,47 @@ function settingsPath(userData: string): string {
   return join(userData, 'desktop', 'settings.json')
 }
 
-/** Read every switch, defaulting absent or unreadable values to on. */
+/**
+ * Read the settings document a save merges into.
+ *
+ * A missing file is a first save. A file that exists but cannot be read or
+ * parsed is not: overwriting it would erase every other desktop setting it
+ * holds and destroy the evidence of what was wrong.
+ * @param path - absolute settings.json path.
+ * @returns the document, or an empty object when the file does not exist.
+ * @throws If the file exists but cannot be read, is not JSON, or is not a JSON object.
+ */
+async function readDocumentForSave(path: string): Promise<Record<string, unknown>> {
+  let raw: string
+  try {
+    raw = await readFile(path, 'utf8')
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
+    throw new Error(`notifications: could not read ${path}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (error: unknown) {
+    throw new Error(`notifications: ${path} is not valid JSON; refusing to overwrite it: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`notifications: ${path} must contain a JSON object; refusing to overwrite it`)
+  }
+  return parsed as Record<string, unknown>
+}
+
+/** Read every switch, defaulting absent values to on; a missing file is not an error. */
 export async function readNotificationSettings(userData: string): Promise<NotificationSettings> {
   let raw: string
-  try { raw = await readFile(settingsPath(userData), 'utf8') } catch { return DEFAULT_NOTIFICATION_SETTINGS }
+  try {
+    raw = await readFile(settingsPath(userData), 'utf8')
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return DEFAULT_NOTIFICATION_SETTINGS
+    // A present file that cannot be read is not "no settings": report it instead
+    // of showing every switch as on.
+    throw new Error(`notifications: could not read ${settingsPath(userData)}: ${error instanceof Error ? error.message : String(error)}`)
+  }
   let value: unknown
   try { value = JSON.parse(raw) } catch { return DEFAULT_NOTIFICATION_SETTINGS }
   const parsed = documentSchema.safeParse(value)
@@ -89,12 +126,7 @@ export async function saveNotificationSettings(
 ): Promise<NotificationSettings> {
   const path = settingsPath(userData)
   return withFileLock(path, async () => {
-    let document: Record<string, unknown> = {}
-    try {
-      const raw = await readFile(path, 'utf8')
-      const parsed: unknown = JSON.parse(raw)
-      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) document = parsed as Record<string, unknown>
-    } catch { /* first save */ }
+    const document = await readDocumentForSave(path)
     const current = resolve(document.notifications as NotificationPatch | undefined)
     const next: NotificationSettings = {
       enabled: patch.enabled ?? current.enabled,

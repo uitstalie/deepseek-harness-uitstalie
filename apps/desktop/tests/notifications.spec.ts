@@ -205,4 +205,25 @@ describe('notification settings', () => {
     expect(() => parseNotificationPatch(null)).toThrow('invalid settings patch')
     expect(parseNotificationPatch({ enabled: true })).toEqual({ enabled: true })
   })
+
+  it('refuses to overwrite a present but corrupt settings document', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'dsh-notifications-'))
+    const path = join(directory, 'desktop', 'settings.json')
+    await mkdir(join(directory, 'desktop'), { recursive: true })
+    const corrupt = '{"updates": {"channel": "stable"},'
+    await writeFile(path, corrupt)
+
+    await expect(saveNotificationSettings(directory, { enabled: false }))
+      .rejects.toThrow('is not valid JSON; refusing to overwrite it')
+    // 文件保持原样：损坏原因与文档里的其它设置都还在
+    expect(await readFile(path, 'utf8')).toBe(corrupt)
+  })
+
+  it('reports a settings path that exists but cannot be read instead of defaulting', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'dsh-notifications-'))
+    // A directory at the settings path is EISDIR, not ENOENT: not "no settings".
+    await mkdir(join(directory, 'desktop', 'settings.json'), { recursive: true })
+
+    await expect(readNotificationSettings(directory)).rejects.toThrow('could not read')
+  })
 })

@@ -80,7 +80,7 @@ function validateSkillDocument(displayPath: string, content: string): void {
   if (!SKILLS_NAMESPACE_PATTERN.test(displayPath)) {
     throw new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
   }
-  const data = frontmatterData(content)
+  const data = frontmatterData(displayPath, content)
   if (data === undefined) {
     throw new Error('invalid skill: a skill document starts with a YAML frontmatter block between `---` lines')
   }
@@ -100,24 +100,32 @@ function validateSkillDocument(displayPath: string, content: string): void {
   }
 }
 
-/** Read the leading frontmatter block as a mapping, or undefined when it is not one. */
-function frontmatterData(content: string): Record<string, unknown> | undefined {
+/**
+ * Read the leading frontmatter block as a mapping.
+ *
+ * No `---` block at all means missing frontmatter and returns undefined. A
+ * block that exists but is not readable YAML is reported with its parse error:
+ * calling a syntax error "missing frontmatter" sends the author to fix the
+ * wrong thing.
+ * @param displayPath - the skill document being validated, named in the failure.
+ * @param content - the document text about to be written.
+ * @returns the frontmatter mapping, or undefined when no block exists.
+ * @throws Error naming the document and the YAML failure.
+ */
+function frontmatterData(displayPath: string, content: string): Record<string, unknown> | undefined {
   const normalized = content.startsWith('\uFEFF') ? content.slice(1) : content
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(normalized)
   if (match === null) return undefined
-  const parsed = parseFrontmatterYaml(match[1] ?? '')
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? parsed as Record<string, unknown>
-    : undefined
-}
-
-/** Parse one frontmatter block; a YAML error means the document cannot be a skill document. */
-function parseFrontmatterYaml(source: string): unknown {
+  let parsed: unknown
   try {
-    return parseYaml(source)
-  } catch {
-    // The block failed to parse, so it cannot describe a skill; the caller
-    // reports missing frontmatter and refuses the write.
-    return undefined
+    parsed = parseYaml(match[1] ?? '')
+  } catch (error: unknown) {
+    throw new Error(
+      `invalid skill: ${displayPath} frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
+    )
   }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`invalid skill: ${displayPath} frontmatter must be a YAML mapping`)
+  }
+  return parsed as Record<string, unknown>
 }
