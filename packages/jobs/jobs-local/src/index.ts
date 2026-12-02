@@ -112,6 +112,11 @@ interface TrackedJob {
   /** The registry-owned pump over the spec's pull sources, when it named any. */
   pump: PumpHandle | undefined
   /**
+   * The first pull-source read failure. A completed producer settlement is
+   * reported as `failed` instead, because the ring holds only part of the output.
+   */
+  sourceFailure: Error | undefined
+  /**
    * The spill file each pull source reported on its latest read, by source
    * index; an entry is undefined while that source keeps none. Source
    * metadata rather than per-chunk metadata, so it survives ring eviction and
@@ -280,6 +285,7 @@ export class LocalJobRegistry extends JobRegistry {
       markSettled,
       waitResolvers: new Set(),
       pump: undefined,
+      sourceFailure: undefined,
       spillPaths: [],
     }
     // Binding the shared producer state is the commit: writes staged inside
@@ -317,7 +323,12 @@ export class LocalJobRegistry extends JobRegistry {
     }
     void producerDone.then(async ({ outcome, producerReported }) => {
       if (job.pump !== undefined) await job.pump.done
-      this.settle(job, outcome, job.settleCause ?? 'producer', producerReported)
+      // A dead source truncates the output; a producer that still reports
+      // success would present that truncation as a complete job.
+      const settledOutcome = outcome.status === 'completed' && job.sourceFailure !== undefined
+        ? { status: 'failed' as const, detail: `${outcome.detail === undefined ? '' : `${outcome.detail}; `}output source failed: ${String(job.sourceFailure)}` }
+        : outcome
+      this.settle(job, settledOutcome, job.settleCause ?? 'producer', producerReported)
     })
     return id
   }
@@ -567,9 +578,9 @@ export class LocalJobRegistry extends JobRegistry {
   }
 
   /**
-   * Contain a failing pull source: the first throw is logged, and the source
-   * reads as exhausted from then on, so the job runs to its own settlement
-   * with whatever the ring holds instead of freezing on a pump failure.
+   * Record a failing pull source once: append a gap marker naming the failure,
+   * then treat the source as exhausted. The registry settles a later
+   * `completed` producer outcome as `failed`, because the output is truncated.
    */
   private guardSource(job: TrackedJob, source: JobOutputSource): JobOutputSource {
     let failed = false
@@ -581,7 +592,11 @@ export class LocalJobRegistry extends JobRegistry {
           return source.read(fromByte)
         } catch (error: unknown) {
           failed = true
-          this.selfCtx.logger.warn(`jobs: output source for ${job.id} failed; its stream stops here: ${String(error)}`)
+          job.sourceFailure ??= error instanceof Error ? error : new Error(String(error))
+          this.selfCtx.logger.warn(`jobs: output source for ${job.id} failed; its output is incomplete: ${String(error)}`)
+          this.appendRing(job.state, job.ring,
+            `\n[output source failed: ${String(error)}; the rest of this stream is missing]\n`,
+            { ...source.channel !== undefined ? { channel: source.channel } : {}, gapBefore: true }, 'pump')
           return { text: '', nextOffset: fromByte, lossy: false }
         }
       },

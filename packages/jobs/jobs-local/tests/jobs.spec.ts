@@ -1515,7 +1515,7 @@ describe('LocalJobRegistry pull sources', () => {
     expect(ctx.jobs.get(id)).toMatchObject({ status: 'completed', output: { total: 4 } })
   })
 
-  it('contains a throwing source: warns once, keeps the job live, and settles on the producer', async () => {
+  it('records a throwing source as a gap and fails a producer that reports completion', async () => {
     const ctx = await harness({ pumpPollMs: 1 })
     const warn = vi.fn()
     ctx.logger.warn = warn as never
@@ -1525,11 +1525,13 @@ describe('LocalJobRegistry pull sources', () => {
     const id = ctx.jobs.start(p.spec)
     await new Promise(resolve => setTimeout(resolve, 10))
     expect(ctx.jobs.get(id).status).toBe('running')
-    expect(ctx.jobs.readAt(id, 0).chunks).toEqual([{ at: 0, text: 'ok', channel: 'stderr' }])
+    const chunks = ctx.jobs.readAt(id, 0).chunks
+    expect(chunks.find(chunk => chunk.text === 'ok')?.channel).toBe('stderr')
+    expect(chunks.find(chunk => chunk.text.includes('reader boom'))).toMatchObject({ gapBefore: true, channel: 'stdout' })
     expect(warn.mock.calls.map(call => String(call[0]))).toEqual([expect.stringContaining(`output source for ${id} failed`)])
     p.settle({ status: 'completed', detail: 'exit code: 0' })
     await new Promise(resolve => setTimeout(resolve, 10))
-    expect(ctx.jobs.get(id)).toMatchObject({ status: 'completed', detail: 'exit code: 0' })
+    expect(ctx.jobs.get(id)).toMatchObject({ status: 'failed', detail: 'exit code: 0; output source failed: Error: reader boom' })
   })
 
   it('stops pumping silently after a forced settlement', async () => {
