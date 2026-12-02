@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-llm-plus/protocols/shared
  */
 
-import { textOnlyImageText, type ContentBlock, type ImageBlock, type ToolCallBlock } from '@deepseek-ai/dsh-llm'
+import { LlmError, textOnlyImageText, type ContentBlock, type ImageBlock, type ToolCallBlock } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 
 /**
@@ -62,20 +62,62 @@ export function imagePlaceholder(block: ImageBlock): string {
   return textOnlyImageText(block.attachment)
 }
 
+/** 参数解析诊断里保留的原文上限（防超长工具参数撑爆错误消息）。 */
+const MAX_ARGUMENT_CHARS = 4096
+
 /**
  * 解析模型产出的 raw JSON 字符串（tool-call arguments）为对象。
  * anthropic 的 tool_use.input 与 gemini 的 functionCall.args 都必须是对象；
- * 解析失败回退空对象（畸形的调用本来也会被执行层拒绝）。
- * @param raw - 模型产出的 JSON 字符串。
- * @returns 解析出的对象；非对象或解析失败时为空对象。
+ * 解析失败即报错（消息带原文），绝不构造空对象——空对象对多数工具是合法
+ * 入参，会把一次参数写坏的调用伪装成"无参数调用"。
+ * @param raw - 模型产出的 JSON 字符串；空串表示无参数调用。
+ * @param subject - 失败消息里的调用标识（协议名/工具名/id）。
+ * @returns 解析出的对象；空串时为空对象。
+ * @throws {LlmError} 文本不是 JSON，或不是 JSON 对象（INVALID_TOOL_ARGUMENTS）。
  */
-export function parseJsonObject(raw: string): JsonValue {
+export function parseJsonObject(raw: string, subject: string): JsonValue {
+  if (raw.trim().length === 0) return {}
+  let value: unknown
   try {
-    const value: unknown = JSON.parse(raw)
-    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as JsonValue : {}
-  } catch {
-    return {}
+    value = JSON.parse(raw)
+  } catch (error: unknown) {
+    throw new LlmError(
+      `llm-plus: ${subject} arguments are not valid JSON (${String(error)}): ${clipArguments(raw)}`,
+      'INVALID_TOOL_ARGUMENTS',
+    )
   }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new LlmError(`llm-plus: ${subject} arguments must be a JSON object: ${clipArguments(raw)}`, 'INVALID_TOOL_ARGUMENTS')
+  }
+  return value as JsonValue
+}
+
+/** 一个已完成的工具调用：参数原文必须在 wire 上还原成 JSON 对象。 */
+export interface CompletedToolCall {
+  /** provider 给的调用 id（缺席时由 translator 合成）。 */
+  readonly id: string
+  /** 工具名。 */
+  readonly name: string
+  /** 模型产出的参数原文。 */
+  readonly arguments: string
+}
+
+/**
+ * 校验一次已完成工具调用的参数 JSON。
+ * 调用方在收尾前检查，让无效参数以 INVALID_TOOL_ARGUMENTS 结束本次尝试
+ * （不派发工具、不产生 replay 状态），而不是带着空参数执行。
+ * @param call - 已完成的工具调用。
+ * @throws {LlmError} 参数不是 JSON 或不是对象（消息带工具名与原文）。
+ */
+export function assertToolCallArguments(call: CompletedToolCall): void {
+  parseJsonObject(call.arguments, `tool call ${JSON.stringify(call.name)} (${call.id})`)
+}
+
+/** 截断参数原文用于错误消息（保留前缀与明确的截断标记）。 */
+function clipArguments(raw: string): string {
+  return raw.length <= MAX_ARGUMENT_CHARS
+    ? raw
+    : `${raw.slice(0, MAX_ARGUMENT_CHARS)}… (${String(raw.length - MAX_ARGUMENT_CHARS)} more characters)`
 }
 
 /** 端点错误响应体的截断上限（发现模型的失败诊断用，防恶意网关撑爆日志）。 */

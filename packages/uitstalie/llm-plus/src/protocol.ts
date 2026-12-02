@@ -15,6 +15,7 @@ import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { ResolvedRoute } from './config.ts'
 import type { SseEvent } from './sse.ts'
+import { assertToolCallArguments, type CompletedToolCall } from './protocols/shared.ts'
 
 /** StreamChunk 的 finish 变体（finishChunk 组装 replayState 时保持判别）。 */
 export type FinishChunk = Extract<StreamChunk, { type: 'finish' }>
@@ -188,6 +189,8 @@ export abstract class BaseTranslator implements StreamTranslator {
   private finished = false
   /** finish 已决定但推迟到 end() 发出，给尾部 usage 帧留出位置。 */
   private deferredFinish: StreamChunk | undefined
+  /** 已闭合的 tool-call（收尾时校验参数；max-tokens 截断不校验）。 */
+  private readonly completedToolCalls: CompletedToolCall[] = []
 
   abstract push(event: SseEvent): StreamChunk[]
 
@@ -260,6 +263,9 @@ export abstract class BaseTranslator implements StreamTranslator {
       // provider 没发 id 时合成一个（tool-call 关联靠它，绝不能丢）
       ? { type: 'tool-call' as const, id: ToolCallId(block.toolId ?? `call_${index}`), name: block.toolName ?? '', arguments: block.text }
       : { type: block.type, text: block.text } as const
+    if (assembled.type === 'tool-call') {
+      this.completedToolCalls.push({ id: assembled.id, name: assembled.name, arguments: assembled.arguments })
+    }
     return [{ type: 'block-end', index, block: assembled }]
   }
 
@@ -290,7 +296,9 @@ export abstract class BaseTranslator implements StreamTranslator {
   protected terminate(rawReason?: string | null): StreamChunk[] {
     if (this.finished) return []
     this.finished = true
-    return [...this.closeAll(), this.finishChunk(rawReason)]
+    const finish = this.finishChunk(rawReason)
+    this.assertToolArguments(finish)
+    return [...this.closeAll(), finish]
   }
 
   /**
@@ -303,8 +311,29 @@ export abstract class BaseTranslator implements StreamTranslator {
   protected deferTerminate(rawReason?: string | null): StreamChunk[] {
     if (this.finished) return []
     this.finished = true
-    this.deferredFinish = this.finishChunk(rawReason)
+    const finish = this.finishChunk(rawReason)
+    this.assertToolArguments(finish)
+    this.deferredFinish = finish
     return this.closeAll()
+  }
+
+  /**
+   * 校验本次响应所有工具调用的参数 JSON（含仍在打开的 tool-call block）。
+   * max-tokens 截断不校验：共享 assembler 会丢弃被截断的 tool-call，它不会执行。
+   * @param finish - 本次响应的 finish chunk（决定是否属于截断）。
+   * @throws {LlmError} 任一调用参数不是 JSON 对象（INVALID_TOOL_ARGUMENTS，带原文）。
+   */
+  private assertToolArguments(finish: FinishChunk): void {
+    if (finish.reason.kind === 'max-tokens') return
+    const pending = [...this.openBlocks.entries()]
+      .filter(([, block]) => block.type === 'tool-call')
+      .sort(([left], [right]) => left - right)
+      .map(([index, block]): CompletedToolCall => ({
+        id: block.toolId ?? `call_${index}`,
+        name: block.toolName ?? '',
+        arguments: block.text,
+      }))
+    for (const call of [...this.completedToolCalls, ...pending]) assertToolCallArguments(call)
   }
 
   /** finish chunk：携带 replay envelope（有元数据时）。 */

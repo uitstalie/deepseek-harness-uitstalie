@@ -93,9 +93,14 @@ async function serializeMessages(options: GenerateOptions, assets: RequestAssets
         : { type: 'text', text: imagePlaceholder(block) })
     }
     for (const call of extractToolCalls(message)) {
-      // input 必须是对象；模型产出的 arguments 是 raw JSON 字符串，解析失败
-      // 时给空对象（畸形的调用本来也会被执行层拒绝）
-      push(role, { type: 'tool_use', id: call.id, name: call.name, input: parseJsonObject(call.arguments) })
+      // input 必须是对象；模型产出的 arguments 是 raw JSON 字符串。解析失败即
+      // 本次请求失败（INVALID_TOOL_ARGUMENTS，带原文），不构造空对象。
+      push(role, {
+        type: 'tool_use',
+        id: call.id,
+        name: call.name,
+        input: parseJsonObject(call.arguments, `tool call ${JSON.stringify(call.name)} (${call.id})`),
+      })
     }
   }
   return out

@@ -219,6 +219,57 @@ test('openai-completions: a stream that ends before finish fails with STREAM_CLO
   expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'error', failure: { code: 'STREAM_CLOSED' } } })
 })
 
+/** 参数 JSON 半截的 tool-call；finish 原因由参数选择。 */
+function truncatedToolCallSse(finishReason: string): string {
+  return [
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"bash","arguments":"{\\"command\\":"}}]},"finish_reason":null}]}',
+    '',
+    `data: {"choices":[{"delta":{},"finish_reason":"${finishReason}"}]}`,
+    '',
+    'data: [DONE]',
+    '',
+  ].join('\n')
+}
+
+test('openai-completions: completed tool arguments that are not JSON fail with INVALID_TOOL_ARGUMENTS', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/v1/chat/completions', truncatedToolCallSse('tool_calls')]]
+
+  const chunks = await collect(ctx, { provider: 'ds-plus', model: 'm', messages: [userMessage('hi')] })
+
+  // 不闭合 tool-call block：参数不可执行的调用不进入派发路径
+  expect(chunks.some(chunk => chunk.type === 'block-end' && chunk.block.type === 'tool-call')).toBe(false)
+  const finish = chunks.at(-1)
+  expect(finish).toMatchObject({ type: 'finish', reason: { kind: 'error', failure: { code: 'INVALID_TOOL_ARGUMENTS' } } })
+  expect((finish as { reason: { failure: { message: string } } }).reason.failure.message).toContain('{"command":')
+})
+
+test('openai-completions: max-tokens truncation of tool arguments is not an invalid-arguments failure', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/v1/chat/completions', truncatedToolCallSse('length')]]
+
+  const chunks = await collect(ctx, { provider: 'ds-plus', model: 'm', messages: [userMessage('hi')] })
+
+  // 截断由共享 assembler 丢弃 tool-call；这里保留 max-tokens 的正常收尾
+  expect(chunks.at(-1)).toMatchObject({ type: 'finish', reason: { kind: 'max-tokens' } })
+})
+
+test('anthropic-messages: replaying corrupt tool arguments fails instead of sending an empty object', async () => {
+  const history = [
+    createMessage({
+      role: 'assistant',
+      content: [{ type: 'tool-call', id: 'call_1' as never, name: 'bash', arguments: '{"command":' }],
+      source: { kind: 'model', provider: 'claude-plus', model: 'm' },
+    }),
+  ]
+  const assets = { image: () => Promise.resolve(undefined) }
+  const route = resolveRoutes({ 'claude-plus': { protocol: 'anthropic-messages', baseURL: 'http://test.local/anthropic/v1' } })[0]!
+  const options = { provider: 'claude-plus', model: 'm', messages: history } as never
+
+  await expect((await import('../src/protocols/anthropic-messages.ts')).anthropicMessages.buildRequest(route, options, assets))
+    .rejects.toMatchObject({ code: 'INVALID_TOOL_ARGUMENTS' })
+})
+
 const ANTHROPIC_SSE = [
   'event: message_start',
   'data: {"message":{"usage":{"input_tokens":12,"output_tokens":1,"cache_read_input_tokens":3}}}',

@@ -88,7 +88,12 @@ async function serializeContents(options: GenerateOptions, assets: RequestAssets
         : { text: imagePlaceholder(block) })
     }
     for (const call of extractToolCalls(message)) {
-      push(role, { functionCall: { name: call.name, args: parseJsonObject(call.arguments) } })
+      push(role, {
+        functionCall: {
+          name: call.name,
+          args: parseJsonObject(call.arguments, `tool call ${JSON.stringify(call.name)} (${call.id})`),
+        },
+      })
     }
   }
   return out
