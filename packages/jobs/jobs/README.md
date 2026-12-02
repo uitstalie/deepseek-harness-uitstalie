@@ -73,6 +73,7 @@ This section explains the design decisions behind the contract and points at the
 - **Access is fenced by the owner's session id.** Ids are predictable, so authorization — not secrecy — is the boundary.
 - **Settlement is first-wins, and its event follows every released waiter.** One terminal record, released waiters, then one round of contained event delivery; the `settled` event reports whether it released a live `wait` (`awaited`), so `dsh-tool-jobs` never announces a completion a waiting caller already collected, whichever plugin was waiting.
 - **Registrations outlive producer and controller fibers.** Owner and service disposal cancel live work and await compliant producers; a throwing teardown cancel force-fails only the record.
+- **An explicit owner cancellation stops its live jobs.** `agent/cancel` with a user or parent cause kills every running job that owner owns, with the reason `cancelled with the owner's turn`; a job already stopping is left alone. A hook cancel replaces failed work, and owner disposal already cancels through the owner's cleanup, so both leave jobs to those paths.
 
 ### Source map
 
@@ -90,6 +91,8 @@ This section explains the design decisions behind the contract and points at the
 Each read or control operation accepts an optional caller `SessionId`; omitting it permits only unowned jobs: `list` and `get` return fresh projections, `read` advances the model's cursor and hands out the producer's result once after settlement, `readAt` reads retained chunks at an absolute offset without consuming anything, `kill` invokes producer cancellation before changing status and records the reason for the terminal `detail`, `wait` blocks up to a timeout, `remove` drops a settled record a caller collected through its own wait and never handed out, and `start()` preflights access, validation, and admission before invoking the producer's `run()` once while refusing any owner no attached controller serves; `events.subscribe` delivers registration, progress, stopping, settlement, removal, and output commits at owner, scope, or process granularity.
 
 Every implementation also answers the Workspace registry's archive admission ([seam](../../workspace/workspace/README.md)), installed by the seam's constructor through the abstract `list` and `kill` alone: `workspace/session-activity` reports the running or stopping jobs the asked Session owns as the `job` family, one item per job with its label; `workspace/session-stop` kills each of them with the reason `session archived`, one at a time, so a producer that throws on cancel is logged while the Session's other jobs still stop. Unowned jobs belong to nobody and are never reported or killed for a Session.
+
+The same constructor installs the owner's explicit cancellation: `agent/cancel` kills the running jobs the cancelled owner started, so stopping or aborting a Session's turn also stops the background work that turn launched. Owner disposal keeps its own path through the owner's scoped cleanup.
 
 </details>
 

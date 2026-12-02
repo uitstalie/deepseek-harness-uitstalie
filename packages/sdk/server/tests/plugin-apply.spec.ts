@@ -415,8 +415,10 @@ describe('dsh-sdk-jsonrpc-server plugin apply', () => {
       harness.processEvents.emit('SIGTERM')
       const agents = ctx.agents
       const disposing = harness.dispose()
-      await vi.waitFor(() => { expect(agents.get(main.id)).toBeUndefined() })
+      // Root teardown joins the child it owns, so the held hook must settle
+      // before the root can leave the registry.
       release.resolve(undefined)
+      await vi.waitFor(() => { expect(agents.get(main.id)).toBeUndefined() })
 
       const response = await harness.waitForFrame(frame => frame.id === 3, 'wait response')
       const error = response.error as { code: number; message: string }

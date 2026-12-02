@@ -194,6 +194,10 @@ export class ReactLoopAgent implements Agent {
   }
 
   cancel(cause: AgentCancelCause, options: CancelOptions = {}): void {
+    // Announce the cancellation scope before aborting: listeners that own work
+    // started by this Agent stop it with the same request, and the idle case
+    // still reaches them because a stopped session owns no background work.
+    this.dispatch.emit('agent/cancel', { cause })
     try {
       if (!options.keepInbox) this.inbox.clear()
     } finally {

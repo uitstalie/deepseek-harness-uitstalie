@@ -301,6 +301,19 @@ declare module '@deepseek-ai/cordis' {
      */
     'agent/disposed'(this: Scoped<Agent>, payload: { agent: Agent }): void
     /**
+     * An explicit cancellation reached a live Agent: the user's stop or abort, a
+     * parent Agent's interrupt, a hook, or disposal. Dispatched synchronously
+     * before the active turn or maintenance task aborts, and also when the Agent
+     * is already idle, so listeners can stop work this Agent owns with the same
+     * request. An ordinary turn end never dispatches it. The notification grants
+     * no authority and its asynchronous teardown is not awaited here.
+     * @param payload.agent - the Agent whose work was cancelled.
+     * @param payload.cause - why the Agent's activity was cancelled.
+     * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+     * @mode emit
+     */
+    'agent/cancel'(this: Scoped<Agent>, payload: { agent: Agent; cause: AgentCancelCause }): void
+    /**
      * Agent status changed (`idle` ⇄ `running`). A waking delivery enters
      * `running` synchronously after reserving cancellation; `idle` means no
      * driver remains scheduled or active.

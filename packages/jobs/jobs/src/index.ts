@@ -12,6 +12,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import { installJobArchiveAdmission } from './archive-admission.ts'
+import { installJobOwnerCancellation } from './cancel-admission.ts'
 import type { JobEvents, JobId, JobOutputRead, JobRead, JobSpec, JobView } from './types.ts'
 
 export { JobId } from './brand.ts'
@@ -98,6 +99,8 @@ export abstract class JobRegistry extends Service {
     // Archive admission: the Workspace registry asks what still runs for a
     // Session before hiding it; owned jobs answer here for every implementation.
     installJobArchiveAdmission(ctx, this)
+    // An explicit cancel is a cancellation scope: the owner's live jobs stop with it.
+    installJobOwnerCancellation(ctx, this)
   }
 
   /** Lifecycle and output events, filtered per subscription. */

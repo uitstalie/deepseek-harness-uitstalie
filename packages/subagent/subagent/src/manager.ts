@@ -125,6 +125,8 @@ type MaterializeInputs = MaterializeBase & (
  */
 interface Materialization {
   readonly root: Agent
+  /** The new child's creating ancestry; cancelling any owner aborts this start. */
+  readonly owners: readonly SessionId[]
   readonly settled: Promise<void>
   readonly controller: AbortController
 }
@@ -158,6 +160,10 @@ export class SubagentManager {
   private readonly closingRoots = new Set<Agent>()
   /** Sibling names held by creations that have not committed their catalog entry. */
   private readonly names = new SiblingNameReservations()
+  /** One shared cancellation transaction per cancelled Agent, keyed by its id. */
+  private readonly cancellations = new Map<SessionId, Promise<void>>()
+  /** Root Agents whose scope disposal awaits this manager's descendant teardown. */
+  private readonly rootCleanups = new Map<Agent, () => void | Promise<void>>()
   private draining = false
 
   /**
@@ -165,11 +171,13 @@ export class SubagentManager {
    * @param ctx - context providing Agents, Sessions, and teardown ownership.
    * @param host - descriptor reads and lifecycle publication owned by the service.
    * @param maxActiveSubagents - the current configured child capacity.
+   * @param cancelGraceMs - the current bound on waiting for a cancelled tree to settle.
    */
   constructor(
     private readonly ctx: Context,
     private readonly host: SubagentHost,
     private readonly maxActiveSubagents: () => number,
+    private readonly cancelGraceMs: () => number,
   ) {
     // Drain managed instances before Cordis releases their owning scope.
     const scope = ctx.plugin(function activationOwner() {})
@@ -185,9 +193,30 @@ export class SubagentManager {
       const activation = this.resident.get(agent.id)
       return activation !== undefined && activationAgent(activation) === agent ? activation.ancestors : undefined
     }, session => host.identityOf(session))
+    // An explicit cancel is a cancellation scope: every activation and pending
+    // start created below this Agent stops with it. Disposal has its own edge
+    // (`agent/disposed`), and a hook cancel replaces failed work rather than
+    // stopping what the Agent started.
+    ctx.on('agent/cancel', ({ agent, cause }) => {
+      if (cause.kind === 'disposed' || cause.kind === 'hook') return
+      // Cancelling an activation's own turn belongs to its close transaction,
+      // which refuses new starts through admission instead of an abort.
+      const closing = this.resident.get(agent.id)?.closing !== undefined
+      void this.beginCascade(agent, !closing).catch((error: unknown) => {
+        this.reportCascadeFailure(agent, error)
+      })
+    }, { global: true })
     ctx.on('agent/disposed', ({ agent }) => {
       this.closingRoots.delete(agent)
       const activation = this.resident.get(agent.id)
+      // A resident activation is already inside a close transaction, which
+      // cascaded exactly when its disposal was explicit. An unmanaged Agent
+      // leaving the registry owns no transaction, so its subtree drains here.
+      if (activation === undefined || activationAgent(activation) !== agent) {
+        void this.beginCascade(agent, false).catch((error: unknown) => {
+          this.reportCascadeFailure(agent, error)
+        })
+      }
       if (activation?.kind === 'local' && activation.handle.agent === agent) {
         void this.close(activation, () => this.finishDisposal(activation, false)).catch((error: unknown) => {
           this.reportTeardownFailure(activation, error)
@@ -262,7 +291,14 @@ export class SubagentManager {
     this.draining = true
     for (const pending of this.materializations) pending.controller.abort()
     await Promise.all([...this.materializations].map(materialization => materialization.settled))
-    await this.disposeRoots([...this.resident.values()], 'activation(s)')
+    try {
+      await this.disposeRoots([...this.resident.values()], 'activation(s)')
+    } finally {
+      // Detach cross-fiber root cleanups after activations are quiescent; a
+      // later root disposal must not reach a dead manager.
+      await Promise.all([...this.rootCleanups.values()].map(detach => Promise.resolve(detach())))
+      this.rootCleanups.clear()
+    }
   }
 
   /**
@@ -352,7 +388,7 @@ export class SubagentManager {
     path: string | undefined,
   ): Promise<SubagentActivation & { messageId: MessageId }> {
     const parent = spec.parent
-    return this.trackStartup(ancestry.root, spec.signal, async (signal) => {
+    return this.trackStartup(ancestry.root, [...ancestry.ancestors, parent.id], spec.signal, async (signal) => {
       const persistence = spec.delivery === 'caller' ? this.ctx.get('sessionPersistence') : this.requirePersistence()
       const childId = spec.childId ?? brandString<SessionId>(randomUUID())
       this.assertChildIdAvailable(childId)
@@ -477,7 +513,7 @@ export class SubagentManager {
   ): Promise<SubagentActivation> {
     const { provider, delivery, childId: _childId, name: _name, ...request } = spec
     const parent = request.parent
-    return this.trackStartup(ancestry.root, spec.signal, async (signal) => {
+    return this.trackStartup(ancestry.root, [...ancestry.ancestors, parent.id], spec.signal, async (signal) => {
       let activation: Activation | undefined
       try {
         const cwd = await this.resolveDirectory(spec, signal)
@@ -689,7 +725,7 @@ export class SubagentManager {
       ;({ root, ancestors } = await this.resolveCreationAncestry(source, signal))
     }
     this.authorizeSelection(childId, root, ancestors, authority)
-    return this.trackStartup(root, signal, async (signal) => {
+    return this.trackStartup(root, ancestors, signal, async (signal) => {
       while (true) {
         const result = await this.locks.run(childId, async () => {
           signal.throwIfAborted()
@@ -904,13 +940,26 @@ export class SubagentManager {
     })
   }
 
-  /** Keep subagent tree shutdown and host waits joined to preparation, publication, and rollback. */
-  private trackStartup<T>(root: Agent, signal: AbortSignal, start: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  /**
+   * Keep subagent tree shutdown and host waits joined to preparation, publication, and rollback.
+   * @param root - the live subagent tree root owning the new instance.
+   * @param owners - the new child's creating ancestry; cancelling any owner aborts this start.
+   * @param signal - caller cancellation.
+   * @param start - creation work bound to the combined cancellation signal.
+   * @returns the creation result.
+   */
+  private trackStartup<T>(
+    root: Agent,
+    owners: readonly SessionId[],
+    signal: AbortSignal,
+    start: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     this.assertAdmitting(root)
     signal.throwIfAborted()
+    this.ensureRootCleanup(root)
     const settled = Promise.withResolvers<void>()
     const controller = new AbortController()
-    const materialization: Materialization = { root, settled: settled.promise, controller }
+    const materialization: Materialization = { root, owners, settled: settled.promise, controller }
     this.materializations.add(materialization)
     return start(AbortSignal.any([signal, controller.signal])).catch((error: unknown) => {
       if (error instanceof Error && error.name === 'AbortError') this.assertAdmitting(root)
@@ -960,6 +1009,159 @@ export class SubagentManager {
         'ACTIVATION_TEARDOWN_FAILED',
       )
     }
+  }
+
+  /**
+   * Stop every activation this Agent owns, recursively, as one shared
+   * transaction. Repeated cancellation requests reuse the transaction in flight;
+   * the first one reports the aggregate outcome after all branches settle.
+   * @param agent - the cancelled Agent whose descendants must stop.
+   * @param abortStarts - abort every pending start owned by that Agent; disposal
+   *   paths pass false because their admission rechecks refuse a closing tree.
+   * @returns the shared cancellation transaction.
+   */
+  private beginCascade(agent: Agent, abortStarts: boolean): Promise<void> {
+    if (abortStarts) this.abortOwnedStarts(agent)
+    const existing = this.cancellations.get(agent.id)
+    if (existing !== undefined) return existing
+    const transaction = this.cascadeOwnedSubtrees(agent)
+    this.cancellations.set(agent.id, transaction)
+    const forget = (): void => {
+      if (this.cancellations.get(agent.id) === transaction) this.cancellations.delete(agent.id)
+    }
+    void transaction.then(forget, forget)
+    return transaction
+  }
+
+  /** Refuse every admitted start this Agent owns; the abort reason keeps the seam's error class. */
+  private abortOwnedStarts(agent: Agent): void {
+    const cancelledStart = new SubagentError(
+      'the subagent start was cancelled with the Agent that owns it',
+      'CANCELLED',
+    )
+    for (const item of this.materializations) {
+      if (item.owners.includes(agent.id)) item.controller.abort(cancelledStart)
+    }
+  }
+
+  /**
+   * Dispose every resident descendant and join every owned start. The snapshot
+   * runs synchronously, so a start admitted before this call is either already
+   * aborting or joined through its settlement. Disposal is bounded by the
+   * configured grace; a tree that outlives it is forced again and reported.
+   */
+  private async cascadeOwnedSubtrees(agent: Agent): Promise<void> {
+    const deadline = Date.now() + this.cancelGraceMs()
+    const owned = (item: Activation): boolean => item.root === agent || item.ancestors.includes(agent.id)
+    const starting = [...this.materializations].filter(item => item.owners.includes(agent.id))
+    const attempted = new Set<SessionId>()
+    const first = [...this.resident.values()].filter(owned)
+    for (const item of first) attempted.add(item.childId)
+    const outcomes = [...await this.settleWithin(deadline, Promise.allSettled([
+      ...first.map(item => this.dispose(item)),
+      ...starting.map(item => item.settled),
+    ]), agent, starting.length)]
+    while (true) {
+      // A start joined above may have published its activation before its
+      // pending delivery was refused; the first snapshot could not see it.
+      const late = [...this.resident.values()].filter(item => owned(item) && !attempted.has(item.childId))
+      if (late.length === 0) break
+      for (const item of late) attempted.add(item.childId)
+      outcomes.push(...await this.settleWithin(
+        deadline,
+        Promise.allSettled(late.map(item => this.dispose(item))),
+        agent,
+        starting.length,
+      ))
+    }
+    const failures = outcomes.filter((result): result is PromiseRejectedResult => result.status === 'rejected')
+    if (failures.length === 0) return
+    throw new SubagentError(
+      `cancelling the descendants of agent "${agent.id}" failed at ${failures.length} boundaries: `
+      + failures.map(failure => failureMessage(failure.reason)).join('; '),
+      'ACTIVATION_TEARDOWN_FAILED',
+      { cause: new AggregateError(failures.map((failure): unknown => failure.reason)) },
+    )
+  }
+
+  /**
+   * Resolve with the work's outcome before the deadline, or force the lingering
+   * tree and throw once it passes. The timer is cleared on every path and does
+   * not hold the process open.
+   */
+  private async settleWithin(
+    deadline: number,
+    work: Promise<readonly PromiseSettledResult<void>[]>,
+    agent: Agent,
+    pendingStarts: number,
+  ): Promise<readonly PromiseSettledResult<void>[]> {
+    const remaining = Math.max(0, deadline - Date.now())
+    const expired = Promise.withResolvers<'timeout'>()
+    const timer = setTimeout(() => { expired.resolve('timeout') }, remaining)
+    timer.unref()
+    try {
+      const outcome = await Promise.race([work, expired.promise])
+      if (outcome !== 'timeout') return outcome
+    } finally {
+      clearTimeout(timer)
+    }
+    const lingering = [...this.resident.values()]
+      .filter(item => item.root === agent || item.ancestors.includes(agent.id))
+    for (const item of lingering) this.forceStop(item)
+    const names = lingering.map(item => item.childId)
+    throw new SubagentError(
+      `cancelling the descendants of agent "${agent.id}" did not settle within ${this.cancelGraceMs()} ms; `
+      + `still running: ${names.length > 0 ? names.join(', ') : `${pendingStarts} pending start(s)`}`,
+      'ACTIVATION_TEARDOWN_FAILED',
+    )
+  }
+
+  /** Re-issue the cancellation of one activation whose teardown outlived the grace. */
+  private forceStop(activation: Activation): void {
+    if (activation.kind === 'external') {
+      activation.controller.abort({ kind: 'parent' })
+      // Provider teardown owns its process kill; disposing again is idempotent.
+      void activation.run.dispose().catch((error: unknown) => {
+        this.ctx.logger.warn(`subagent "${activation.childId}" forced teardown failed: ${failureMessage(error)}`)
+      })
+      return
+    }
+    try {
+      activation.handle.agent.cancel({ kind: 'parent' })
+    } catch (error: unknown) {
+      this.ctx.logger.warn(`subagent "${activation.childId}" forced cancel failed: ${failureMessage(error)}`)
+    }
+  }
+
+  /**
+   * Attach one awaited descendant drain to the tree root's scope, so disposing
+   * that Agent waits for every subagent it owns. The cross-fiber effect is
+   * retained for detaching during manager teardown.
+   */
+  private ensureRootCleanup(root: Agent): void {
+    if (this.rootCleanups.has(root)) return
+    const detach = root.ctx.effect(() => async () => {
+      this.rootCleanups.delete(root)
+      try {
+        await this.beginCascade(root, false)
+      } catch (error: unknown) {
+        // A child boundary that failed while its activation still released is
+        // reported and does not fail the root's own disposal. A tree still
+        // resident after the grace is residue and keeps the failure visible.
+        this.reportCascadeFailure(root, error)
+        const lingering = [...this.resident.values()]
+          .some(item => item.root === root || item.ancestors.includes(root.id))
+        if (lingering) throw error
+      }
+    }, 'subagents.rootCleanup()')
+    this.rootCleanups.set(root, detach)
+  }
+
+  /** Report one cancellation transaction failure without replacing it. */
+  private reportCascadeFailure(agent: Agent, error: unknown): void {
+    this.ctx.logger.warn(
+      `subagent: cancelling the descendants of agent "${agent.id}" failed: ${failureMessage(error)}`,
+    )
   }
 
   /** Return the subagent tree teardown that closed admission for this exact Agent. */
@@ -1247,6 +1449,10 @@ export class SubagentManager {
     let resultFailure: { error: unknown } | undefined
     let externalDisposal: Promise<void> | undefined
     const child = activationAgent(activation)
+    // An explicit disposal is a cancellation: the descendants this Agent owns
+    // stop before it reports quiescence. Natural settlement passes `stop: false`
+    // and leaves running descendants to finish.
+    const cancellation = stop && child !== undefined ? this.beginCascade(child, false) : undefined
     const detail = (error: unknown): string => child === undefined
       ? failureMessage(error)
       : errorChain(error)
@@ -1261,7 +1467,18 @@ export class SubagentManager {
         result = await activation.run.result
       } else {
         if (stop) {
-          activation.handle.agent.cancel({ kind: 'parent' })
+          try {
+            activation.handle.agent.cancel({ kind: 'parent' })
+          } catch (error: unknown) {
+            // A failed queue write still aborts the turn inside `cancel`; the
+            // teardown failure is reported by dispose without replacing the
+            // captured result.
+            failures.push(new SubagentError(
+              `subagent "${childId}" activation cancellation failed: ${detail(error)}`,
+              'ACTIVATION_TEARDOWN_FAILED',
+              { cause: error },
+            ))
+          }
           const idle = activation.handle.agent.whenIdle()
           await idle
           await this.flushFinalState(activation)
@@ -1285,6 +1502,17 @@ export class SubagentManager {
         'ACTIVATION_TEARDOWN_FAILED',
         { cause: error },
       ))
+    }
+    if (cancellation !== undefined) {
+      try {
+        await cancellation
+      } catch (error: unknown) {
+        failures.push(new SubagentError(
+          `subagent "${childId}" descendant cancellation failed: ${detail(error)}`,
+          'ACTIVATION_TEARDOWN_FAILED',
+          { cause: error },
+        ))
+      }
     }
 
     let failure: SubagentError | undefined
@@ -1427,7 +1655,9 @@ export class SubagentManager {
   private async restoreTarget(
     root: Agent, childId: SessionId, signal: AbortSignal, maintenanceSelection?: ModelSelection,
   ): Promise<Activation> {
-    return this.trackStartup(root, signal, async (signal) => {
+    // The root owns this restoration; a creator's cancellation reaches it
+    // through the caller signal that started the uninterrupted restore.
+    return this.trackStartup(root, [root.id], signal, async (signal) => {
       using source = await this.observeContinuation(childId, signal)
       this.assertAdmitting(root)
       const ownEvents = source.events.slice(source.inheritedEventCount)

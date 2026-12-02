@@ -372,6 +372,8 @@ type AgentCancelCause =
 
 The cause is a TypeScript-enforced same-process input. An active cancellation holder exposes that same object as the runtime-only `AbortSignal.reason`; a signal grants cooperating listeners no classification authority. Durable `turn/end` records the outcome as `{ kind: 'aborted', reason: TurnEndCancelCause }`, so the cancel cause lands in the terminal result.
 
+`Agent.cancel()` also publishes `agent/cancel` before it aborts the activity, and when the Agent is idle, so the services that own work the Agent started — subagent descendants and background jobs — stop it with the same request. An ordinary turn end never publishes it. A `hook` cancel replaces failed work rather than stopping owned work, and disposal's own edge already covers the Agent leaving the registry.
+
 The [event taxonomy](../architecture.md#events) owns the `agent/*` lifecycle, checkpoint, and waterfall contracts. Turn and step boundaries are durable session events rather than agent emits.
 
 ## Initiating Agent

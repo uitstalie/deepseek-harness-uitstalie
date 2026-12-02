@@ -47,7 +47,11 @@ it.each([false, true])('settles an activation after factory unload with queue-cl
         throw new Error('queue clear rejected')
       }
     })
-    await loop.dispose()
+    // Root disposal joins the descendant it owns, so its held final flush must
+    // complete before the factory unload can settle.
+    const unloading = loop.dispose()
+    release.resolve(undefined)
+    await unloading
     expect(child.inbox.nextStep.length + child.inbox.nextTurn.length > 0).toBe(rejectQueueClear)
     rejectClear()
     expect(ctx.agents.get(started.childId)).toBeUndefined()

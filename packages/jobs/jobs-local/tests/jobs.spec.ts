@@ -1692,3 +1692,52 @@ describe('owned job Session lifecycle records', () => {
     }
   })
 })
+
+describe('LocalJobRegistry owner cancellation', () => {
+  it('kills live jobs when the owner Agent is cancelled explicitly', async () => {
+    const ctx = await harness()
+    const owner = await liveAgent(ctx, 'cancelled-owner')
+    const live = producer({ owner })
+    const seen = collect(ctx, { owner: owner.id }, ['stopping', 'settled'])
+    const id = ctx.jobs.start(live.spec)
+
+    ctx.emit('agent/cancel', { agent: owner, cause: { kind: 'user' } })
+
+    expect(live.cancels).toEqual(["cancelled with the owner's turn"])
+    expect(ctx.jobs.get(id, owner.id).status).toBe('stopping')
+    live.settle({ status: 'killed' })
+    await tick()
+    expect(seen).toMatchObject([
+      { type: 'stopping' },
+      { type: 'settled', cause: 'kill', job: { status: 'killed' } },
+    ])
+  })
+
+  it('leaves jobs running when a hook cancel replaces failed work', async () => {
+    const ctx = await harness()
+    const owner = await liveAgent(ctx, 'hook-owner')
+    const live = producer({ owner })
+    const id = ctx.jobs.start(live.spec)
+
+    ctx.emit('agent/cancel', { agent: owner, cause: { kind: 'hook', reason: 'retry the failed task' } })
+
+    expect(live.cancels).toEqual([])
+    expect(ctx.jobs.get(id, owner.id).status).toBe('running')
+    live.settle({ status: 'completed' })
+    await tick()
+  })
+
+  it('does not repeat a kill for a job that is already stopping', async () => {
+    const ctx = await harness()
+    const owner = await liveAgent(ctx, 'stopping-owner')
+    const live = producer({ owner })
+    const id = ctx.jobs.start(live.spec)
+
+    ctx.jobs.kill(id, owner.id, 'requested by the user')
+    ctx.emit('agent/cancel', { agent: owner, cause: { kind: 'user' } })
+
+    expect(live.cancels).toEqual(['requested by the user'])
+    live.settle({ status: 'killed' })
+    await tick()
+  })
+})

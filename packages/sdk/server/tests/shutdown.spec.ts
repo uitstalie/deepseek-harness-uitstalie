@@ -67,6 +67,8 @@ describe('SDK descendant shutdown', () => {
       await child.whenIdle()
       expect(child.inbox.nextStep.length + child.inbox.nextTurn.length).toBeGreaterThan(0)
     }
+    const disposed: SessionId[] = []
+    ctx.on('agent/disposed', ({ agent }) => { disposed.push(agent.id) })
     try {
       await server.prompt({ sessionId: 'main', contentBlocks: [{ type: 'text', text: 'root task' }] })
       const root = ctx.agents.get(brandString<SessionId>('main'))!
@@ -78,14 +80,16 @@ describe('SDK descendant shutdown', () => {
         owned.push(child)
         parent = child
       }
-      await Promise.all(owned.map(child => park(root, child)))
+      // Interrupting an ancestor settles the descendants it owns, so only the
+      // deepest member is parked; the rest settle from their released gates.
+      const parked = owned.at(-1)
+      if (parked !== undefined) await park(root, parked)
+      for (const child of owned.slice(0, -1)) gates.get(child.id)!.release.resolve(undefined)
       const { agent: outside } = await ctx.agents.create({
         sessionId: brandString<SessionId>('outside'), agentOptions: { provider: 'mock', model: 'mock' },
       })
       const outsideChild = await start(outside, brandString<SessionId>('outside-child'))
       await park(outside, outsideChild)
-      const disposed: SessionId[] = []
-      ctx.on('agent/disposed', ({ agent }) => { disposed.push(agent.id) })
 
       await expect(server.shutdown()).resolves.toEqual({})
 

@@ -1328,7 +1328,13 @@ describe('continuable model selection', () => {
   })
 
   it('drops a descendant settlement notice instead of admitting it to a maintenance restoration', async () => {
-    const { ctx, parent, adapter } = await setup(['hang', 'hang'])
+    const releaseChild = Promise.withResolvers<undefined>()
+    const releaseGrandchild = Promise.withResolvers<undefined>()
+    const adapter = new GatedAdapter([
+      { chunks: textResponse('child done'), gate: releaseChild.promise },
+      { chunks: textResponse('grandchild'), gate: releaseGrandchild.promise },
+    ])
+    const { ctx, parent } = await setupWith(adapter)
     parkParent(ctx, parent)
     const warnings: string[] = []
     ctx.logger.warn = (text: string) => { warnings.push(text) }
@@ -1336,12 +1342,20 @@ describe('continuable model selection', () => {
     await vi.waitFor(() => { expect(adapter.requests).toHaveLength(1) })
     const grandchild = await ctx.subagents.startActivation({ ...startSpec(ctx.agents.get(child.childId)!), delivery: 'parent' })
     await vi.waitFor(() => { expect(adapter.requests).toHaveLength(2) })
-    await child.dispose()
+    // The child ends its turn normally: its own Activation settles, and the
+    // descendant it started keeps running under the root.
+    releaseChild.resolve(undefined)
+    await waitNoActivation(ctx, child.childId)
+    expect(ctx.agents.get(grandchild.childId)).toBeDefined()
     const splices = (await loadStoredSession(ctx.sessionPersistence, child.childId)).events
       .filter(event => event.type === 'agent/inbox/spliced').length
     const flush = ctx.sessions.flush.bind(ctx.sessions)
     const flushed = vi.spyOn(ctx.sessions, 'flush').mockImplementation(async (session) => {
-      if (session.id === child.childId && endsWithSelection(session, 'maintained')) await grandchild.dispose()
+      if (session.id === child.childId && endsWithSelection(session, 'maintained')) {
+        const disposing = grandchild.dispose()
+        releaseGrandchild.resolve(undefined)
+        await disposing
+      }
       return flush(session)
     })
     try {
@@ -1355,6 +1369,8 @@ describe('continuable model selection', () => {
       expect(adapter.requests).toHaveLength(2)
     } finally {
       flushed.mockRestore()
+      releaseChild.resolve(undefined)
+      releaseGrandchild.resolve(undefined)
       await ctx.fiber.dispose()
     }
   })
@@ -2646,7 +2662,9 @@ describe('continuable durability and teardown', () => {
 
     // The scoped cutoff stops only the selected forest. The sibling child stays
     // resident and can accept later work while target cleanup is still blocked.
-    expect(cancellations).toEqual([target.childId, grandchild.childId])
+    // The cascade disposes the whole descendant set at once; both stop, but
+    // their signal order is not an ordering guarantee.
+    expect(new Set(cancellations)).toEqual(new Set([target.childId, grandchild.childId]))
     expect(ctx.agents.get(target.childId)).toBe(targetChild)
     expect(ctx.agents.get(grandchild.childId)).toBeDefined()
     expect(ctx.agents.get(sibling.childId)).toBe(siblingChild)
@@ -2680,14 +2698,14 @@ describe('continuable durability and teardown', () => {
     const leafAgent = ctx.agents.get(leaf.childId)!
     await ctx.subagents.drainDescendants([child])
     expect(ctx.agents.get(leaf.childId)).toBe(leafAgent)
+    // Disposing the creator explicitly cancels the work it owns.
     await creator.dispose()
     expect(ctx.agents.get(creator.childId)).toBeUndefined()
-    expect(ctx.agents.get(leaf.childId)).toBe(leafAgent)
-    await ctx.subagents.drainDescendants([parent])
     expect(ctx.agents.get(leaf.childId)).toBeUndefined()
+    await expect(leaf.result).resolves.toMatchObject({ stopReason: 'aborted' })
   })
 
-  it('disposes one activation without releasing siblings or descendants', async () => {
+  it('disposes one activation together with its descendants, leaving siblings', async () => {
     const releaseTarget = Promise.withResolvers<undefined>()
     const releaseSibling = Promise.withResolvers<undefined>()
     const releaseGrandchild = Promise.withResolvers<undefined>()
@@ -2711,11 +2729,11 @@ describe('continuable durability and teardown', () => {
     expect(cancel).toHaveBeenCalledExactlyOnceWith({ kind: 'parent' })
     expect(ctx.agents.get(sibling.childId)).toBe(siblingAgent)
     releaseTarget.resolve(undefined)
+    releaseGrandchild.resolve(undefined)
     await drained
     expect(ctx.agents.get(target.childId)).toBeUndefined()
-    expect(ctx.agents.get(grandchild.childId)).toBeDefined()
-    releaseGrandchild.resolve(undefined)
-    await waitNoActivation(ctx, grandchild.childId)
+    expect(ctx.agents.get(grandchild.childId)).toBeUndefined()
+    await expect(grandchild.result).resolves.toMatchObject({ stopReason: 'aborted' })
     expect(ctx.agents.get(sibling.childId)).toBe(siblingAgent)
     releaseSibling.resolve(undefined)
     await waitNoActivation(ctx, sibling.childId)
@@ -2742,7 +2760,7 @@ describe('continuable durability and teardown', () => {
     expect(ctx.agents.get(target.childId)).toBeUndefined()
   })
 
-  it('drains the subagent tree after an intermediate creator leaves the registry', async () => {
+  it('drains the descendants of an intermediate creator that leaves the registry', async () => {
     const releaseIntermediate = Promise.withResolvers<undefined>()
     const releaseDescendant = Promise.withResolvers<undefined>()
     const adapter = new GatedAdapter([
@@ -2760,19 +2778,11 @@ describe('continuable durability and teardown', () => {
       const intermediateId = intermediate.id
       const disposingIntermediate = handle.dispose()
       releaseIntermediate.resolve(undefined)
+      releaseDescendant.resolve(undefined)
       await disposingIntermediate
       expect(ctx.agents.get(intermediateId)).toBeUndefined()
-      expect(ctx.agents.get(descendant.childId)).toBeDefined()
-      const cancellations: SessionId[] = []
-      const descendantAgent = ctx.agents.get(descendant.childId)!
-      observeCancel(descendantAgent, () => { cancellations.push(descendantAgent.id) })
-
-      const drained = ctx.subagents.drainDescendants([parent])
-
-      expect(cancellations).toEqual([descendant.childId])
-      releaseDescendant.resolve(undefined)
-      await drained
       expect(ctx.agents.get(descendant.childId)).toBeUndefined()
+      await expect(descendant.result).resolves.toMatchObject({ stopReason: 'aborted' })
     } finally {
       releaseIntermediate.resolve(undefined)
       releaseDescendant.resolve(undefined)
@@ -2944,7 +2954,7 @@ describe('continuable durability and teardown', () => {
 })
 
 describe('continuable review regressions', () => {
-  it('rechecks exact root liveness after cold-resume materialization', async () => {
+  it('refuses a delivery restored by a root that left during materialization', async () => {
     const { ctx } = await setup([textResponse('first')])
     const parentId = brandString<SessionId>('replaceable-parent')
     const originalParent = await ctx.agents.create({
@@ -2970,8 +2980,18 @@ describe('continuable review regressions', () => {
       started.childId,
       message('must not cross parent replacement'),
     )
+    // The refusal may settle while the test still awaits disposal, so observe
+    // it without leaving an unhandled rejection.
+    const delivered = delivery.then(
+      () => new Error('delivery unexpectedly resolved'),
+      (error: unknown) => error,
+    )
     await resumed.promise
-    await originalParent.dispose()
+    // Disposal owns the pending cold resume: it must settle that start before
+    // the root's tree teardown reports quiescence.
+    const disposingParent = originalParent.dispose()
+    releaseResume.resolve(undefined)
+    await disposingParent
     // The durable store still holds the parent, so a same-id replacement is a
     // resume of the persisted session — a distinct exact Agent identity.
     // Called through the unmocked bound original: the spy above must keep
@@ -2980,9 +3000,9 @@ describe('continuable review regressions', () => {
       resumeSessionId: parentId,
       agentOptions: { provider: 'mock', model: 'mock' },
     })
-    releaseResume.resolve(undefined)
 
-    await expect(delivery).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    // Disposal cancelled the restored activation before its prompt was admitted.
+    expect(await delivered).toMatchObject({ code: 'ACTIVATION_CLOSING' })
     resumeSpy.mockRestore()
     await waitNoActivation(ctx, started.childId)
     const loaded = await loadStoredSession(ctx.sessionPersistence, started.childId)
@@ -4414,6 +4434,9 @@ describe('continuable settlement delivery', () => {
       await flushing.promise
       unload = loop.dispose()
       await unwinding.promise
+      // Root disposal now joins the descendant it owns, so the child's held
+      // final flush must complete before the factory unload can settle.
+      releaseFlush.resolve(undefined)
       await started.result
       expect(ctx.agents.get(parent.id)).toBe(parent)
       expect(parent.session.snapshotEvents().some(event => event.type === 'turn/start')).toBe(false)
@@ -4954,7 +4977,7 @@ describe('SubagentRuntime.interrupt', () => {
     expect(turnEnds).toEqual(['aborted', 'completed', 'completed', 'completed'])
   })
 
-  it('interrupts only the target while its resident descendant keeps running', async () => {
+  it('interrupts the target and disposes its resident descendants', async () => {
     const releaseChild = Promise.withResolvers<undefined>()
     const releaseGrandchild = Promise.withResolvers<undefined>()
     const adapter = new GatedAdapter([
@@ -4967,6 +4990,8 @@ describe('SubagentRuntime.interrupt', () => {
     const child = ctx.agents.get(started.childId)!
     const grandchild = await ctx.subagents.startActivation({ ...startSpec(child), delivery: 'parent' })
     await vi.waitFor(() => { expect(adapter.requests).toHaveLength(2) })
+    // Parked follow-up work keeps the interrupted target resident after its turn aborts.
+    await queuePrompt(ctx, started.childId, message('parked after interrupt'))
     const grandchildAgent = ctx.agents.get(grandchild.childId)!
     const childCancel = vi.spyOn(child, 'cancel')
     const grandchildCancel = vi.spyOn(grandchildAgent, 'cancel')
@@ -4974,22 +4999,17 @@ describe('SubagentRuntime.interrupt', () => {
     ctx.subagents.interrupt(started.childId, { kind: 'user' })
 
     expect(childCancel).toHaveBeenCalledTimes(1)
+    // The target's cancellation scope reaches the descendant it owns.
+    expect(grandchildCancel).toHaveBeenCalledWith({ kind: 'parent' })
     releaseChild.resolve(undefined)
-    await child.whenIdle()
-    // The target parks as a waiting owner; the published descendant was never
-    // signalled and keeps its own turn open.
-    expect(grandchildCancel).not.toHaveBeenCalled()
-    expect(ctx.agents.get(started.childId)).toBe(child)
-    expect(ctx.agents.get(grandchild.childId)).toBe(grandchildAgent)
-
     releaseGrandchild.resolve(undefined)
+    await child.whenIdle()
     await waitNoActivation(ctx, grandchild.childId)
+    await expect(grandchild.result).resolves.toMatchObject({ stopReason: 'aborted' })
+    // The target parks as a waiting owner for its queued follow-up.
+    expect(ctx.agents.get(started.childId)).toBe(child)
+    await started.dispose()
     await waitNoActivation(ctx, started.childId)
-    const loaded = await loadStoredSession(ctx.sessionPersistence, grandchild.childId)
-    const turnEnds = loaded.events
-      .filter(event => event.type === 'turn/end')
-      .map(event => (event).data.reason.kind)
-    expect(turnEnds).toEqual(['completed'])
   })
 
   it('interrupts a target by id as a trusted user operation', async () => {

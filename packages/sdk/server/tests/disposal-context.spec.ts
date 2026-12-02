@@ -107,9 +107,11 @@ describe('SDK liveness failure context', () => {
 
     const agents = ctx.agents
     const disposing = ctx.fiber.dispose()
+    // Root teardown joins the child it owns, so the held hook must settle before
+    // the root can leave the registry.
+    release.resolve(undefined)
     // The wait is still joined to the child, so it reads the registry only after the root Agent has left.
     await vi.waitFor(() => { expect(agents.get(main.id)).toBeUndefined() })
-    release.resolve(undefined)
 
     await outcome
     await disposing

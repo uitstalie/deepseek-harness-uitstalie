@@ -84,6 +84,26 @@ describe('external activation ownership', () => {
     await second.dispose()
   })
 
+  it('disposes an external child when its parent Agent is cancelled', async () => {
+    const result = Promise.withResolvers<SubagentResult>()
+    const started = Promise.withResolvers<AbortSignal>()
+    const dispose = vi.fn(() => Promise.resolve())
+    const fixture = await setup(({ signal }) => {
+      started.resolve(signal)
+      signal.addEventListener('abort', () => {
+        result.resolve({ output: [], stopReason: 'aborted' })
+      }, { once: true })
+      return Promise.resolve(run('cancelled-external', result.promise, dispose))
+    })
+    const activation = await fixture.start()
+
+    fixture.ctx.emit('agent/cancel', { agent: fixture.parent, cause: { kind: 'user' } })
+
+    await expect(activation.result).resolves.toMatchObject({ stopReason: 'aborted' })
+    expect((await started.promise).aborted).toBe(true)
+    expect(dispose).toHaveBeenCalledOnce()
+  })
+
   it('cleans an external execution whose id collides with a resident Session', async () => {
     const dispose = vi.fn(() => Promise.resolve())
     const fixture = await setup(() => Promise.resolve(run('occupied-id', Promise.resolve(complete), dispose)))

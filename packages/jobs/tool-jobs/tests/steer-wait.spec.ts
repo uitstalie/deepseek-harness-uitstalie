@@ -247,26 +247,26 @@ describe('next-step input during a background result wait', () => {
     } finally { drain.resolve(undefined); await h.dispose() }
   })
 
-  it('keeps explicit cancel separate and removes the input listener on wait exit', async () => {
+  it('cancels the owner’s background job and removes the input listener on wait exit', async () => {
     const h = await setup()
     try {
       h.agent.followup(message('start'))
       await h.registered.promise
       h.agent.cancel({ kind: 'user' })
       await h.agent.whenIdle()
-      expect(h.ctx.jobs.get(h.id, h.agent.id).status).toBe('running')
-      expect(h.agent.inbox.nextStep).toHaveLength(0)
-      expect(h.cancel).not.toHaveBeenCalled()
+      // An explicit turn cancel owns the work that turn started.
+      expect(h.cancel).toHaveBeenCalledOnce()
+      await vi.waitFor(() => {
+        expect(h.ctx.jobs.get(h.id, h.agent.id).status).toBe('killed')
+      })
       expect(JSON.stringify(h.agent.session.snapshotEvents())).toContain('wait aborted')
       // A queued input after the cancel must not reopen a claim on this job: a
-      // leaked listener would open one here and suppress the notice below.
+      // leaked listener would add a second notice here.
+      const noticesBefore = h.agent.inbox.nextStep.filter(m => m.source.kind === 'tool-jobs').length
       h.agent.inbox.append('next-step', message('AFTER_CANCEL'))
-      expect(h.ctx.jobs.get(h.id, h.agent.id).status).toBe('running')
-      h.done.resolve({ status: 'completed' })
       await setImmediate()
-      const notices = h.agent.inbox.nextStep.filter(m => m.source.kind === 'tool-jobs')
-      expect(notices).toHaveLength(1)
-      expect(JSON.stringify(notices[0])).toContain('finished')
+      expect(h.ctx.jobs.get(h.id, h.agent.id).status).toBe('killed')
+      expect(h.agent.inbox.nextStep.filter(m => m.source.kind === 'tool-jobs')).toHaveLength(noticesBefore)
     } finally { await h.dispose() }
   })
 })

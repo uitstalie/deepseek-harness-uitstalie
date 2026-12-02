@@ -188,9 +188,9 @@ export interface StoppedSession {
   readonly sessionId: string
   /** Whether a cancel was sent. */
   readonly accepted: boolean
-  /** Whether a turn was running at the call. */
+  /** Whether the Session's own turn was running at the call. */
   readonly wasRunning: boolean
-  /** True when an idle Session was left alone. */
+  /** True when the Session owned no running work and was left alone. */
   readonly alreadyIdle?: boolean
   /** Which host channel carried the cancel. */
   readonly cancelledVia?: 'controller'
@@ -603,7 +603,8 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + '`start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
-      + 'cuts off the running turn and admits nothing; `abort` cuts it off and then sends `text`; `fork` branches '
+      + 'cuts off the running turn and the work its Session owns (subagents, background jobs), admitting '
+      + 'nothing; `abort` cuts it off and then sends `text`; `fork` branches '
       + 'a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases '
       + 'a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive '
       + 'is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust '
@@ -1086,7 +1087,11 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       if (action === 'stop') {
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        if (target.running !== true) {
+        const wasRunning = target.running
+        // A Session whose turn already ended can still own running subagents or
+        // background jobs; stopping it cancels those through the same Agent
+        // cancellation scope.
+        if (!wasRunning && !await ownsRunningWork(ctx, sessionId)) {
           return {
             workspace: String(workspace.id),
             stopped: { sessionId, accepted: false, wasRunning: false, alreadyIdle: true },
@@ -1095,7 +1100,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         await cancelSession(controller, sessionId, 'stop')
         return {
           workspace: String(workspace.id),
-          stopped: { sessionId, accepted: true, wasRunning: true, cancelledVia: 'controller' as const },
+          stopped: { sessionId, accepted: true, wasRunning, cancelledVia: 'controller' as const },
         }
       }
 
@@ -1801,6 +1806,26 @@ async function cancelSession(
   } catch (error: unknown) {
     throw new WorkspaceSessionError(`the ${action} of Session ${sessionId} was refused: ${messageOf(error)}`, 'WORKSPACE_SESSION_INVALID')
   }
+}
+
+/**
+ * Whether a Session still owns running work the host reports through its
+ * activity providers: its own turn, a subagent descendant, or a background job.
+ * A scheduled follow-up is not running work, so it does not make `stop` act.
+ * @param ctx - context whose composed providers answer the activity waterfall.
+ * @param sessionId - Session whose owned work is tested.
+ * @returns whether a stoppable activity family reported anything.
+ */
+async function ownsRunningWork(ctx: Context, sessionId: string): Promise<boolean> {
+  const activity = await ctx.waterfall(
+    'workspace/session-activity',
+    { sessionId: SessionId(sessionId) },
+    () => Promise.resolve([]),
+  )
+  return activity.some((item) => {
+    const kind: string = item.kind
+    return kind === 'turn' || kind === 'subagent' || kind === 'job'
+  })
 }
 
 /**
@@ -2702,7 +2727,9 @@ function renderLifecycle(value: WorkspaceSessionsValue): string | undefined {
   const stopped = value.stopped
   if (stopped !== undefined) {
     return stopped.accepted
-      ? `Stopped ${stopped.sessionId}: the running turn was cancelled and no text was admitted.`
+      ? stopped.wasRunning
+        ? `Stopped ${stopped.sessionId}: the running turn was cancelled and no text was admitted.`
+        : `Stopped the work owned by ${stopped.sessionId}; its own turn was already idle and no text was admitted.`
       : `No stop sent to ${stopped.sessionId}: it is already idle.`
   }
   const forked = value.forked

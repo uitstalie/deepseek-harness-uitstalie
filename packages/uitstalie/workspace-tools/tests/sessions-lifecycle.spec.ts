@@ -541,6 +541,46 @@ test('stop cancels a running turn and admits no text', async () => {
   expect(controller.cancelled).toEqual([sessionId])
 })
 
+test('stop cancels work the Session owns after its own turn ended', async () => {
+  const controller = installController(mounted)
+  const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start', workspace: String(workspaceB.id), task: 'background work', title: 'background work',
+  })
+  const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
+  // End the turn first: the Session is idle but still owns running work.
+  await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'stop', workspace: String(workspaceB.id), sessionId,
+  })
+  expect(controller.cancelled).toEqual([sessionId])
+  const activity = mounted.ctx.on('workspace/session-activity', async (_request, next) => [
+    { kind: 'turn' as const },
+    ...await next(),
+  ])
+  try {
+    const stopped = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+      action: 'stop', workspace: String(workspaceB.id), sessionId,
+    })
+    expect(stopped.isError, textOf(stopped)).toBe(false)
+    expect((valueOf(stopped) as {
+      stopped: {
+        sessionId: string
+        accepted: boolean
+        wasRunning: boolean
+        alreadyIdle?: boolean
+        cancelledVia?: string
+      }
+    }).stopped).toEqual({
+      sessionId,
+      accepted: true,
+      wasRunning: false,
+      cancelledVia: 'controller',
+    })
+    expect(controller.cancelled).toEqual([sessionId, sessionId])
+  } finally {
+    activity()
+  }
+})
+
 test('abort cancels the running turn and then delivers the follow-up text', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {

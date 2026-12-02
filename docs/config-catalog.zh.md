@@ -4996,6 +4996,12 @@ export interface Config {
   maxActiveSubagents: Volatile<number>
   /** Default delegation depth for tools without an explicit limit; defaults to 1. */
   maxDepth: Volatile<number>
+  /**
+   * Bound (ms) on waiting for a cancelled Agent's subagent tree to settle before
+   * its leftover children are forced again and reported as a teardown failure;
+   * defaults to 10000.
+   */
+  cancelGraceMs: Volatile<number>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-subagent -->
