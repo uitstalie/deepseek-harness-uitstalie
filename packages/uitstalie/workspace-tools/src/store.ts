@@ -346,41 +346,64 @@ export function caseStatePath(workspaceId: WorkspaceId | string, taskId: string)
 /**
  * Read one decision ledger, in append order.
  *
- * A line that is not a valid decision row is skipped: a torn append must not
- * make every later decision unreadable.
+ * A line that is not a valid decision row is skipped so a torn append cannot
+ * make every later decision unreadable, but it is never skipped silently: each
+ * dropped line is logged with its 1-based line number and returned in
+ * `skipped`, because a writer emitting rows the reader rejects is the only
+ * signal of schema drift between the two sides.
  * @param ctx - context carrying the `.dsh` store.
  * @param workspaceId - workspace whose ledger is read.
  * @param signal - cancellation for the store read.
- * @returns the parsed rows, the raw text, and the store version.
+ * @returns the parsed rows, the raw text, the store version, and the skipped lines.
  */
 export async function readDecisionLog(
   ctx: Context,
   workspaceId: WorkspaceId | string,
   signal?: AbortSignal,
-): Promise<{ readonly records: DecisionRecord[]; readonly text: string; readonly version?: string }> {
+): Promise<{
+  readonly records: DecisionRecord[]
+  readonly text: string
+  readonly version?: string
+  /** Lines that were dropped, with their 1-based number and the reason. */
+  readonly skipped: readonly { readonly line: number; readonly reason: string }[]
+}> {
+  const path = decisionLogPath(workspaceId)
   const read = await ctx.dshStore.readFile(undefined, decisionLogPath(workspaceId), {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
   const text = read.text ?? ''
   const records: DecisionRecord[] = []
-  for (const line of text.split('\n')) {
+  const skipped: { line: number; reason: string }[] = []
+  for (const [index, line] of text.split('\n').entries()) {
     if (line.trim() === '') continue
+    const lineNumber = index + 1
     let raw: unknown
     try {
       raw = JSON.parse(line)
     } catch (error: unknown) {
-      ctx.logger.debug(
-        'workspace-tools: skipping an unreadable decision line in %s: %s',
-        decisionLogPath(workspaceId),
-        error instanceof Error ? error.message : String(error),
-      )
+      const reason = error instanceof Error ? error.message : String(error)
+      ctx.logger.warn('workspace-tools: skipping unreadable decision line %d in %s: %s', lineNumber, path, reason)
+      skipped.push({ line: lineNumber, reason })
       continue
     }
     const parsed = decisionSchema.safeParse(raw)
-    if (parsed.success) records.push(parsed.data)
+    if (parsed.success) {
+      records.push(parsed.data)
+      continue
+    }
+    const reason = parsed.error.issues
+      .map(issue => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ')
+    ctx.logger.warn(
+      'workspace-tools: decision line %d in %s does not match the ledger schema and was skipped: %s',
+      lineNumber,
+      path,
+      reason,
+    )
+    skipped.push({ line: lineNumber, reason })
   }
-  return { records, text, ...read.version === undefined ? {} : { version: read.version } }
+  return { records, text, skipped, ...read.version === undefined ? {} : { version: read.version } }
 }
 
 /** Attempts one ledger append makes when a concurrent writer moved the file. */

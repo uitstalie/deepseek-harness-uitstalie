@@ -113,6 +113,8 @@ export interface DecisionIndex {
   readonly missing: readonly string[]
   /** Ledger rows no task cites. */
   readonly unlinked: readonly string[]
+  /** Ledger lines the reader rejected, with their 1-based number and the reason. */
+  readonly invalid: readonly { readonly line: number; readonly reason: string }[]
 }
 
 /**
@@ -153,5 +155,5 @@ export async function rebuildDecisionIndex(
     }
   }
   const unlinked = log.records.filter(record => !cited.has(record.id)).map(record => record.id)
-  return { decisions, byTask, missing, unlinked }
+  return { decisions, byTask, missing, unlinked, invalid: log.skipped }
 }

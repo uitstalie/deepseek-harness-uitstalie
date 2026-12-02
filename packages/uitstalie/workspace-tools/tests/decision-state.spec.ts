@@ -195,6 +195,20 @@ test('a decision id cited by a task but absent from the ledger is reported missi
   expect(index.missing).toEqual(['decision-missing'])
 })
 
+test('a ledger line that fails the schema is reported with its line number instead of vanishing', async () => {
+  await dispatch('seed a decision')
+  const validRows = (await ledgerRows()).length
+  const before = await readFile(ledgerPath(), 'utf8')
+  await writeFile(ledgerPath(), `${before}{"id":"decision-broken"}\n`, 'utf8')
+
+  const index = await rebuildDecisionIndex(mounted.ctx, String(workspace.id))
+
+  expect(index.decisions.size).toBe(validRows)
+  expect(index.invalid).toHaveLength(1)
+  expect(index.invalid[0]?.line).toBe(validRows + 1)
+  expect(index.invalid[0]?.reason).toContain('judgment')
+})
+
 test('each state write mints the next version and a new content hash', async () => {
   const taskId = await createTask('version the case')
   await dispatch('do the versioned work', taskId)
