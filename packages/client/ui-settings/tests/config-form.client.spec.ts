@@ -97,7 +97,7 @@ describe('ConfigFormController', () => {
     })
   })
 
-  it('keeps the last good value across invalid, rejected, and failed reads while tracking revisions', async () => {
+  it('keeps the last good value but marks the form invalid across undecodable reads', async () => {
     const describeCall = vi.fn()
       .mockResolvedValueOnce(described({ preference: 'dark' }, 3))
       .mockResolvedValueOnce(described({ preference: 'sepia' }, 4))
@@ -110,18 +110,18 @@ describe('ConfigFormController', () => {
     const good = trackValues(scope)
     for (let i = 0; i < 7; i++) await mirror.load()
     expect(scope.getSnapshot()).toMatchObject({
-      status: 'ready', value: { preference: 'dark' }, revision: 7,
+      status: 'invalid', value: { preference: 'dark' }, revision: 7,
     })
     expect(good).toEqual([undefined, { preference: 'dark' }])
   })
 
-  it('treats a schema envelope it cannot rehydrate as vouching for no section', async () => {
+  it('treats a schema envelope it cannot rehydrate as an undecodable revision', async () => {
     const broken = { ...view({ preference: 'dark' }, 2), schema: null }
     const describeCall = vi.fn()
       .mockResolvedValueOnce(ok({ writable: true, hasDocument: true, namespaces: [broken] }))
     const { mirror, scope } = derivedScope({ describe: describeCall })
     await mirror.load()
-    expect(scope.getSnapshot()).toMatchObject({ status: 'loading', value: undefined, revision: 2 })
+    expect(scope.getSnapshot()).toMatchObject({ status: 'invalid', value: undefined, revision: 2 })
   })
 
   it('reports an unexposed namespace as unavailable and recovers when it reappears', async () => {
@@ -149,7 +149,7 @@ describe('ConfigFormController', () => {
         : undefined,
     })
     await mirror.load()
-    expect(scope.getSnapshot()).toMatchObject({ status: 'loading', value: undefined, revision: 1 })
+    expect(scope.getSnapshot()).toMatchObject({ status: 'invalid', value: undefined, revision: 1 })
     await mirror.load()
     expect(scope.getSnapshot()).toMatchObject({ status: 'ready', value: { preference: 'dark' }, revision: 2 })
   })

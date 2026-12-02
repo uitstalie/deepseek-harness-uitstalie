@@ -7,10 +7,13 @@ import type { SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 /** Client-side sync state of one settings namespace. */
 export interface ConfigFormSnapshot<T> {
   /**
-   * `loading` until the first accepted section, `ready` while one stands, and
-   * `unavailable` when the namespace is not exposed to this client.
+   * `loading` until the first accepted section, `ready` while one stands,
+   * `invalid` when the current Host revision does not decode under this
+   * client's schema, and `unavailable` when the namespace is not exposed to
+   * this client. An `invalid` form keeps the last accepted value for display
+   * but refuses writes, because the client never validated the Host document.
    */
-  status: 'loading' | 'ready' | 'unavailable'
+  status: 'loading' | 'ready' | 'invalid' | 'unavailable'
   /** Last accepted schema-resolved section; undefined before the first acceptance. */
   value: T | undefined
   /**

@@ -130,6 +130,9 @@ export class ConfigFormController<T> implements ConfigForm<T> {
     const ownedOps = structuredClone(ops) as SettingsPathOpView[]
     const generation = ++this.writeGeneration
     return this.enqueue(async () => {
+      // A decode failure means this client never validated the Host document
+      // that the revision fences; writing over it would mutate an unknown state.
+      if (this.getSnapshot().status === 'invalid') return false
       const revision = expectedRevision ?? this.pendingRevision ?? this.getSnapshot().revision
       const response = await this.ctx.remote.settings.mutate(this.spec.namespace, ownedOps, revision)
       if (!response.ok) {
@@ -197,7 +200,12 @@ export class ConfigFormController<T> implements ConfigForm<T> {
       draft.base = view.base
       draft.user = view.user
       draft.writable = writable
-      if (decoded === undefined) return
+      if (decoded === undefined) {
+        // The revision advanced but the section cannot be read by this client;
+        // retaining the last value under `ready` would show stale data as current.
+        draft.status = 'invalid'
+        return
+      }
       draft.status = 'ready'
       draft.value = decoded
     })

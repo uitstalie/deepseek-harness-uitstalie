@@ -98,6 +98,7 @@ export class WelcomeNoticeStore {
         this.store.update((state) => { state.status = 'loading'; state.error = null })
         return
       case 'unavailable':
+      case 'invalid':
         this.store.update((state) => {
           state.status = 'error'
           state.acknowledged = false

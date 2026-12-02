@@ -17,8 +17,12 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 
 /** What the model reads of one Host entry's form. */
 export interface SettingsFormScopeSnapshot<T> {
-  /** `ready` while the Host serves the entry to this client; the form renders nothing otherwise. */
-  status: 'loading' | 'ready' | 'unavailable'
+  /**
+   * `ready` while the Host serves a decodable entry to this client; `invalid`
+   * when the current revision does not decode under this client's schema. The
+   * form renders nothing (and refuses writes) unless the status is `ready`.
+   */
+  status: 'loading' | 'ready' | 'invalid' | 'unavailable'
   /** Last accepted schema-resolved section; undefined before the first acceptance. */
   value: T | undefined
   /** Composition layer the value resolves over: what a field reverts to once cleared. */
