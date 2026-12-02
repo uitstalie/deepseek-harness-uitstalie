@@ -403,6 +403,8 @@ export function installCua(ctx: Context, config: CuaConfig, backend: CuaBackend)
       description: 'Inspect desktop access, select an application and window, read accessibility state, capture screenshots or dispatch input. Use appHandle from getApp; verify actions by reading fresh state.',
       parameters: { ...z.record(z.string(), z.json()).parse(z.toJSONSchema(requestSchema)), type: 'object' },
       output: { schema: {}, render: renderResult },
+      // A screenshot result is an image; any other method returns its value.
+      programResult: 'image-or-value',
       async execute(args, execution) {
         const request = parseRequest(requestSchema, args)
         const agent = executionAgent(execution)

@@ -129,6 +129,7 @@ export class PtcToolRegistry implements ToolRegistry {
     return renderToolsSdk(this.bindings(toolStep.agent, toolStep).map(definition => ({
       ...projectToolSchema(definition, false),
       output: definition.output.schema,
+      ...definition.programResult === undefined ? {} : { programResult: definition.programResult },
     })), runtime.programFormat)
   }
 

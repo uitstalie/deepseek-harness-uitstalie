@@ -17,7 +17,7 @@ import type { ContentBlock, ToolCallId, ToolSchema } from '@deepseek-ai/dsh-llm'
 import { PtcImage, PtcInspectableValue } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcJsonValue, PtcOutput } from '@deepseek-ai/dsh-ptc-runtime'
 import type { PtcBindingFunction, PtcRunResult, PtcRunSandbox, PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
-import { approveEscalation, ESCALATION_TARGETS, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
+import { approveEscalation, ENABLED_SANDBOX_MODES, ESCALATION_TARGETS, validateEscalationArgs } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-user-approval'
 import type {} from '@deepseek-ai/dsh-working-directory'
@@ -34,7 +34,7 @@ import type { PtcCalls } from './ptc-calls.ts'
 import { CodeRunFailedError, ToolCallLimitExceededError } from './errors.ts'
 import { substituteProgramImages } from './program-images.ts'
 import type { Config } from './config.ts'
-import type { ToolDefinition, ToolExecution, ToolExecutionFailure, ToolExecutionResult, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { ProgramResultAdaptation, ToolDefinition, ToolExecution, ToolExecutionFailure, ToolExecutionResult, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type {} from './types.ts'
 
 /** The model-facing name of the PTC mode tool. */
@@ -100,9 +100,6 @@ const RUN_CODE_DESCRIPTION_PARAM_DESCRIPTION
     + '5-10 words (shown in the UI). '
     + 'Examples: "Count TODO markers across packages"; '
     + '"Read failing test and its fixture"; "Rename config key in every cordis.yml".'
-
-// uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the reported run mode can never be the disabled one
-const RUN_CODE_OBSERVED_MODES: readonly SandboxExecutionPolicy['mode'][] = ['read-only', 'workspace-write', 'danger-full-access']
 
 const RUN_CODE_CONTROLS = {
   timeoutMs: { type: 'number', description: 'Positive elapsed-time budget in milliseconds, capped by the deployment maximum.' },
@@ -300,8 +297,8 @@ export function createRunCodeTransport(
             type: 'object',
             additionalProperties: false,
             properties: {
-              // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: the observed-mode enum omits the disabled mode
-              mode: { type: 'string', required: true, enum: [...RUN_CODE_OBSERVED_MODES] },
+              // uitstalie-deepseek-flash, 2026/11/06, DH-902: the enum follows the sandbox package's enabled-mode set
+              mode: { type: 'string', required: true, enum: [...ENABLED_SANDBOX_MODES] },
               denied: { type: 'boolean', required: true },
               enforcement: { type: 'string', enum: ['full', 'partial'] },
             },
@@ -477,10 +474,11 @@ export function createRunCodeTransport(
         // would be narrowed away by control flow analysis.
         const runOver = (): boolean => runController.signal.aborted
 
-        const binding = (schema: ToolSchema): PtcBindingFunction => async (rawArgs: unknown): Promise<PtcJsonValue> => {
+        const binding = (
+          schema: ToolSchema,
+          programResult: ProgramResultAdaptation | undefined,
+        ): PtcBindingFunction => async (rawArgs: unknown): Promise<PtcJsonValue> => {
           const { name } = schema
-          // FIXME: Let image-producing tools declare their program result adaptation.
-          const usesProgramImage = name === 'read_image' || name === 'cua'
           if (runOver()) {
             throw new Error(`${toolName} run is over (${String(runController.signal.reason)}); ${name} not dispatched`)
           }
@@ -589,7 +587,7 @@ export function createRunCodeTransport(
                 const images = result.content.filter(block => block.type === 'image')
                 // A value carrying every result image goes to the program; otherwise the content reaches the model directly.
                 let programValue: PtcJsonValue | undefined
-                if (!usesProgramImage && !result.isError && images.length > 0) {
+                if (programResult === undefined && !result.isError && images.length > 0) {
                   // The ordered lane must not reject: a failed substitution keeps the content in model context.
                   try {
                     programValue = substituteProgramImages(result.value, images, readableImage)
@@ -597,7 +595,7 @@ export function createRunCodeTransport(
                     logger.warn(`tools: ${name} result images stay in model context: ${toolErrorMessage(error)}`)
                   }
                 }
-                if (!usesProgramImage && !result.isError && images.length > 0 && programValue === undefined) {
+                if (programResult === undefined && !result.isError && images.length > 0 && programValue === undefined) {
                   exec.deferContext(createUserMessage({
                     content: result.content,
                     source: { kind: 'ptc-mode' },
@@ -635,7 +633,7 @@ export function createRunCodeTransport(
           // only the binding name. Native content and internal error metadata
           // stay outside the program-facing failure contract.
           if (outcome.isError) throw new Error(outcome.message)
-          if (usesProgramImage) {
+          if (programResult !== undefined) {
             const images = outcome.content.filter(block => block.type === 'image')
             const first = images[0]
             if (first !== undefined && images.length === 1) return programImage(first.attachment)
@@ -643,7 +641,7 @@ export function createRunCodeTransport(
               throw new Error('Image output was removed by a tool output policy.\n'
                 + extractTextContent(outcome.content, { separator: '\n' }))
             }
-            if (name === 'read_image' || images.length > 1) throw new Error('Image-producing tools must return exactly one image')
+            if (programResult === 'image' || images.length > 1) throw new Error('Image-producing tools must return exactly one image')
           }
           if (outcome.value !== null && typeof outcome.value === 'object'
             && outcome.content.every(block => block.type === 'text')) {
@@ -659,9 +657,9 @@ export function createRunCodeTransport(
         // binding names as own properties only.
         const functions: Record<string, PtcBindingFunction> = Object.create(null) as Record<string, PtcBindingFunction>
         // Bindings come from the owning registry, pinned to the call's model step when it has one.
-        const schemas = entry.bindings(exec).map(definition => projectToolSchema(definition, true))
-        for (const schema of schemas) {
-          Object.defineProperty(functions, schema.name, { enumerable: true, value: binding(deepFreeze(schema)) })
+        for (const definition of entry.bindings(exec)) {
+          const schema = deepFreeze(projectToolSchema(definition, true))
+          Object.defineProperty(functions, schema.name, { enumerable: true, value: binding(schema, definition.programResult) })
         }
 
         try {

@@ -129,6 +129,9 @@ describe('renderToolsSdk', () => {
     output: { type: 'array', items: { type: 'string' } },
   }
 
+  /** The rendered `ToolOutputMap` body, so member assertions never read the argument declarations. */
+  const outputMap = (text: string): string => text.slice(text.indexOf('interface ToolOutputMap'), text.indexOf('type ToolName'))
+
   it('declares every tool in lexicographic order with quoted keys for exotic names', () => {
     const text = renderToolsSdk([exotic, bash])
     expect(text).toContain('interface ToolArgsMap {')
@@ -153,14 +156,23 @@ describe('renderToolsSdk', () => {
     expect(text).toContain('lossless JSON')
   })
 
-  it('declares Image results for read_image and image-or-value results for cua', () => {
-    const tools: ToolSdkSchema[] = ['read_image', 'cua'].map(name => ({
-      name, description: 'Image-producing tool.', parameters: {}, output: { type: 'string' },
-    }))
-    const text = renderToolsSdk(tools)
-    const outputs = text.slice(text.indexOf('interface ToolOutputMap'), text.indexOf('type ToolName'))
+  it('declares the program result type each tool derives from its own declaration', () => {
+    const tools: ToolSdkSchema[] = [
+      { name: 'read_image', description: 'Return the image itself.', parameters: {}, output: { type: 'string' }, programResult: 'image' },
+      { name: 'cua', description: 'Return an image or a value.', parameters: {}, output: { type: 'string' }, programResult: 'image-or-value' },
+      { name: 'screenshot', description: 'Declare no adaptation.', parameters: {}, output: { type: 'string' } },
+    ]
+    const outputs = outputMap(renderToolsSdk(tools))
     expect(outputs).toContain('read_image: Image;')
     expect(outputs).toContain('cua: Image | string;')
+    expect(outputs).toContain('screenshot: string;')
+  })
+
+  it('ignores a name that names an image tool when the definition declares no adaptation', () => {
+    const outputs = outputMap(renderToolsSdk([
+      { name: 'cua', description: 'Declare no adaptation.', parameters: {}, output: { type: 'string' } },
+    ]))
+    expect(outputs).toContain('cua: string;')
   })
 
   it('lists the program before its description', () => {

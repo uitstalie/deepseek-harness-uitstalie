@@ -4,6 +4,7 @@ import * as PtcRegistryPlugin from '@deepseek-ai/dsh-tool-registry-ptc'
 import { PtcToolRegistry, CodeRunFailedError, CodeResetFailedError } from '../src/index.ts'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import { setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
+import { ENABLED_SANDBOX_MODES, HOME_WRITE_ENABLED } from '@deepseek-ai/dsh-sandbox'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
@@ -794,6 +795,22 @@ describe('mode-aware wire contribution', () => {
     expect(runCodeSchema?.description).toContain('`description`')
     const codeParam = (runCodeSchema?.parameters as { properties: { code: { description: string } } }).properties.code
     expect(codeParam.description).toBe('The program: the body of an async TypeScript function.')
+  })
+
+  it('reports exactly the sandbox package enabled modes in the run_code output schema', async () => {
+    const { ctx } = await setup({ mode: 'ptc' })
+    try {
+      const definition = new PtcToolRegistry(ctx, { name: RUN_CODE_NAME }).get(RUN_CODE_NAME)!
+      const sandbox = definition.output.schema.properties?.sandbox
+      const mode = sandbox?.properties?.mode
+      expect(mode?.enum).toEqual([...ENABLED_SANDBOX_MODES])
+      // The authority keeps the disabled mode out of the set it reports.
+      expect([...ENABLED_SANDBOX_MODES]).toEqual(HOME_WRITE_ENABLED
+        ? ['read-only', 'workspace-write', 'home-write', 'danger-full-access']
+        : ['read-only', 'workspace-write', 'danger-full-access'])
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 
   it('keeps REPL instructions while ordering code before description', async () => {
@@ -1966,15 +1983,15 @@ describe('the run_code dispatch bridge', () => {
   })
 
   it.each([
-    { name: 'read_image', count: 0, message: 'Image-producing tools must return exactly one image' },
-    { name: 'read_image', count: 2, message: 'Image-producing tools must return exactly one image' },
-    { name: 'cua', count: 2, message: 'Image-producing tools must return exactly one image' },
-    { name: 'read_image', count: 1, message: 'Image storage must expose a readable path in the program filesystem' },
-  ])('rejects $name with $count images when its program image is unavailable', async ({ name, count, message }) => {
+    { name: 'read_image', programResult: 'image' as const, count: 0, message: 'Image-producing tools must return exactly one image' },
+    { name: 'read_image', programResult: 'image' as const, count: 2, message: 'Image-producing tools must return exactly one image' },
+    { name: 'cua', programResult: 'image-or-value' as const, count: 2, message: 'Image-producing tools must return exactly one image' },
+    { name: 'read_image', programResult: 'image' as const, count: 1, message: 'Image storage must expose a readable path in the program filesystem' },
+  ])('rejects $name with $count images when its program image is unavailable', async ({ name, programResult, count, message }) => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     onTestFinished(() => ctx.fiber.dispose())
     ctx.tools.register(defineContentToolFixture({
-      name, description: 'Return image content.', parameters: {},
+      name, programResult, description: 'Return image content.', parameters: {},
       execute: () => Promise.resolve(Array.from({ length: count }, () => ({
         type: 'image' as const,
         attachment: {
@@ -2002,7 +2019,7 @@ describe('the run_code dispatch bridge', () => {
     ctx.provide('attachments', { imageHostPath: (image: { attachmentId: string }) => `/host/${image.attachmentId}.png` } as never)
     ctx.provide('fs', { processPathFromHostPath: (path: string) => `/program${path}` } as never)
     ctx.tools.register(defineContentToolFixture({
-      name: 'read_image', description: 'Return one image.', parameters: {},
+      name: 'read_image', programResult: 'image', description: 'Return one image.', parameters: {},
       execute: () => Promise.resolve([{ type: 'image' as const, attachment }]),
     }))
     let value: unknown
@@ -2016,6 +2033,97 @@ describe('the run_code dispatch bridge', () => {
     expect(result.isError).toBe(false)
     expect(value).toBeInstanceOf(PtcImage)
     expect(value).toMatchObject({ path: `/program/host/${attachment.attachmentId}.png`, attachment })
+  })
+
+  it('returns the declared program image for a tool whose name is not an image tool', async () => {
+    const { ctx, runtime } = await setup({ mode: 'ptc' })
+    onTestFinished(() => ctx.fiber.dispose())
+    const attachment = {
+      attachmentId: brandString<AttachmentId>(`sha256:${'f'.repeat(64)}`), mediaType: 'image/png' as const, bytes: 1, width: 1, height: 1,
+    }
+    ctx.provide('attachments', { imageHostPath: (image: { attachmentId: string }) => `/host/${image.attachmentId}.png` } as never)
+    ctx.provide('fs', { processPathFromHostPath: (path: string) => `/program${path}` } as never)
+    ctx.tools.register(defineContentToolFixture({
+      name: 'screenshot', programResult: 'image', description: 'Return one image.', parameters: {},
+      execute: () => Promise.resolve([{ type: 'image' as const, attachment }]),
+    }))
+    let value: unknown
+    runtime.behavior = async (request) => {
+      value = await request.bindings[0]!.functions.screenshot!({})
+      return { output: [] }
+    }
+
+    const result = await runCode(ctx, 'program')
+
+    expect(result.isError).toBe(false)
+    expect(value).toBeInstanceOf(PtcImage)
+    expect(value).toMatchObject({ path: `/program/host/${attachment.attachmentId}.png`, attachment })
+  })
+
+  it('keeps the canonical value for a tool that declares no program result, even when its name names an image tool', async () => {
+    const { ctx, runtime } = await setup({ mode: 'ptc' })
+    onTestFinished(() => ctx.fiber.dispose())
+    const attachment = {
+      attachmentId: brandString<AttachmentId>(`sha256:${'9'.repeat(64)}`), mediaType: 'image/png' as const, bytes: 1, width: 1, height: 1,
+    }
+    ctx.provide('attachments', { imageHostPath: (image: { attachmentId: string }) => `/host/${image.attachmentId}.png` } as never)
+    ctx.provide('fs', { processPathFromHostPath: (path: string) => `/program${path}` } as never)
+    ctx.tools.register(defineTool({
+      name: 'read_image',
+      description: 'Return a value that references its image.',
+      parameters: {},
+      output: { schema: { type: 'json' }, render: () => [{ type: 'image', attachment }] },
+      execute: () => Promise.resolve({ path: '/p.png', image: { type: 'image', attachment } }),
+    }))
+    let value: unknown
+    runtime.behavior = async (request) => {
+      value = await request.bindings[0]!.functions.read_image!({})
+      return { output: [] }
+    }
+
+    const result = await runCode(ctx, 'program')
+
+    expect(result.isError).toBe(false)
+    expect(value).not.toBeInstanceOf(PtcImage)
+    expect(value).toMatchObject({ path: '/p.png' })
+    // The declared value still reaches the program, with its image entry substituted.
+    expect((value as { image: unknown }).image).toBeInstanceOf(PtcImage)
+  })
+
+  it('derives one adapted tool set from the definitions for both the program binding and the SDK text', async () => {
+    const { ctx, runtime } = await setup({ mode: 'ptc' })
+    onTestFinished(() => ctx.fiber.dispose())
+    const attachment = {
+      attachmentId: brandString<AttachmentId>(`sha256:${'7'.repeat(64)}`), mediaType: 'image/png' as const, bytes: 1, width: 1, height: 1,
+    }
+    ctx.provide('attachments', { imageHostPath: (image: { attachmentId: string }) => `/host/${image.attachmentId}.png` } as never)
+    ctx.provide('fs', { processPathFromHostPath: (path: string) => `/program${path}` } as never)
+    ctx.tools.register(defineContentToolFixture({
+      name: 'shots', programResult: 'image', description: 'Return one image.', parameters: {},
+      execute: () => Promise.resolve([{ type: 'image' as const, attachment }]),
+    }))
+    ctx.tools.register(defineContentToolFixture({
+      name: 'notes', description: 'Return one observation.', parameters: {},
+      execute: () => Promise.resolve([{ type: 'text', text: 'note' }]),
+    }))
+    let program: { shots: unknown; notes: unknown } | undefined
+    runtime.behavior = async (request) => {
+      program = {
+        shots: await request.bindings[0]!.functions.shots!({}),
+        notes: await request.bindings[0]!.functions.notes!({}),
+      }
+      return { output: [] }
+    }
+
+    const sdk = (await assembleStep(ctx)).sections.find(section => section.name === 'tools:sdk')!.text
+    const outputs = sdk.slice(sdk.indexOf('interface ToolOutputMap'), sdk.indexOf('type ToolName'))
+    const result = await runCode(ctx, 'program')
+
+    expect(result.isError).toBe(false)
+    expect(program?.shots).toBeInstanceOf(PtcImage)
+    expect(program?.notes).not.toBeInstanceOf(PtcImage)
+    expect(outputs).toContain('shots: Image;')
+    expect(outputs).not.toContain('notes: Image')
   })
 
   it('keeps inspected images after the failure text of a failed program', async () => {
@@ -2067,7 +2175,7 @@ describe('the run_code dispatch bridge', () => {
     const { ctx, runtime } = await setup({ mode: 'ptc' })
     onTestFinished(() => ctx.fiber.dispose())
     ctx.tools.register(defineContentToolFixture({
-      name: 'cua', description: 'Return a text observation.', parameters: {},
+      name: 'cua', programResult: 'image-or-value', description: 'Return a text observation.', parameters: {},
       execute: () => Promise.resolve([{ type: 'text', text: 'Window selected' }]),
     }))
     runtime.behavior = async (request) => {
@@ -2083,34 +2191,37 @@ describe('the run_code dispatch bridge', () => {
     expect(result.content).toEqual([{ type: 'text', text: JSON.stringify([{ type: 'text', text: 'Window selected' }], null, 2) }])
   })
 
-  it.each(['read_image', 'cua'])('reports the policy notice when %s image output is removed', async (name) => {
-    const { ctx, runtime } = await setup({ mode: 'ptc' })
-    ctx.tools.register(defineContentToolFixture({
-      name, description: 'Return image content.', parameters: {},
-      execute: () => Promise.resolve([{
-        type: 'image', attachment: {
-          attachmentId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as never,
-          mediaType: 'image/png', bytes: 1, width: 1, height: 1,
-        },
-      }]),
-    }))
-    ctx.on('tools/post-execute', async (exec, _result, next): Promise<PostToolDecision> => {
-      const decision = await next()
-      return exec.name === name && decision.kind === 'accept'
-        ? { kind: 'accept', content: [{ type: 'text', text: 'image omitted; read the saved result' }] }
-        : decision
-    })
-    runtime.behavior = async (request) => {
-      await expect(request.bindings[0]!.functions[name]!({})).rejects.toThrow(
-        'Image output was removed by a tool output policy.\nimage omitted; read the saved result',
-      )
-      return printed('recovered')
-    }
-    const result = await runCode(ctx, 'program')
-    expect(result.isError).toBe(false)
-    expect(result.content).toEqual([{ type: 'text', text: 'recovered' }])
-    expect(result.additionalContexts).toBeUndefined()
-  })
+  it.each([['read_image', 'image'], ['cua', 'image-or-value']] as const)(
+    'reports the policy notice when %s image output is removed',
+    async (name, programResult) => {
+      const { ctx, runtime } = await setup({ mode: 'ptc' })
+      ctx.tools.register(defineContentToolFixture({
+        name, programResult, description: 'Return image content.', parameters: {},
+        execute: () => Promise.resolve([{
+          type: 'image', attachment: {
+            attachmentId: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as never,
+            mediaType: 'image/png', bytes: 1, width: 1, height: 1,
+          },
+        }]),
+      }))
+      ctx.on('tools/post-execute', async (exec, _result, next): Promise<PostToolDecision> => {
+        const decision = await next()
+        return exec.name === name && decision.kind === 'accept'
+          ? { kind: 'accept', content: [{ type: 'text', text: 'image omitted; read the saved result' }] }
+          : decision
+      })
+      runtime.behavior = async (request) => {
+        await expect(request.bindings[0]!.functions[name]!({})).rejects.toThrow(
+          'Image output was removed by a tool output policy.\nimage omitted; read the saved result',
+        )
+        return printed('recovered')
+      }
+      const result = await runCode(ctx, 'program')
+      expect(result.isError).toBe(false)
+      expect(result.content).toEqual([{ type: 'text', text: 'recovered' }])
+      expect(result.additionalContexts).toBeUndefined()
+    },
+  )
 
   it('does not defer images removed by a nested post-execute decision', async () => {
     for (const decision of ['block', 'replace'] as const) {

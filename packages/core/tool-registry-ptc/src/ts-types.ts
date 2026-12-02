@@ -9,11 +9,16 @@
 import type { ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { PtcProgramFormat } from '@deepseek-ai/dsh-ptc-runtime'
 import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools'
-import type { JsonSchemaNode, JsonSchemaScalar } from '@deepseek-ai/dsh-tools'
+import type { JsonSchemaNode, JsonSchemaScalar, ProgramResultAdaptation } from '@deepseek-ai/dsh-tools'
 /** Internal PTC mode projection: the model-facing schema plus the canonical output schema. */
 export interface ToolSdkSchema extends Readonly<ToolSchema> {
   /** Validated canonical value returned by the tool binding. */
   readonly output: JsonSchemaNode
+  /**
+   * Program result adaptation the definition declares; omitted means the
+   * declaration is the canonical value. See `ToolDefinition.programResult`.
+   */
+  readonly programResult?: ProgramResultAdaptation
 }
 
 /** Property names that are valid bare TS identifiers; anything else is quoted. */
@@ -313,9 +318,10 @@ export function renderToolsSdk(schemas: readonly ToolSdkSchema[], programFormat:
   for (const schema of sorted) {
     argsMembers.push(...docLines(schema.description, 1))
     argsMembers.push(`${pad(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.parameters, 1)};`)
-    // FIXME: Derive program return types from tool-declared adaptations, together with the binding adapter in ptc.ts.
-    const output = schema.name === 'read_image' ? 'Image'
-      : `${schema.name === 'cua' ? 'Image | ' : ''}${jsonSchemaToTs(schema.output, 1)}`
+    // The program sees an Image where the tool declares one, and its own declared value otherwise.
+    const value = jsonSchemaToTs(schema.output, 1)
+    const output = schema.programResult === 'image' ? 'Image'
+      : schema.programResult === 'image-or-value' ? `Image | ${value}` : value
     outputMembers.push(`${pad(1)}${renderKey(schema.name)}: ${output};`)
   }
   const argsMap = `interface ToolArgsMap {${argsMembers.length > 0 ? `\n${argsMembers.join('\n')}\n` : ''}}`

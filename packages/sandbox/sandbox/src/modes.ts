@@ -56,6 +56,24 @@ export const HOME_WRITE_DISABLED_MESSAGE = 'home-write is disabled in this build
 export function assertSandboxModeEnabled(mode: SandboxMode): void {
   if (mode === 'home-write' && !HOME_WRITE_ENABLED) throw new SandboxModeDisabledError(mode)
 }
+
+/**
+ * Every mode this build can select, enforce, and report, in vocabulary order —
+ * the downstream projection of {@link HOME_WRITE_ENABLED}.
+ *
+ * A consumer that advertises a mode, validates one, or declares the mode a
+ * completed call may report reads this set instead of listing modes itself, so
+ * re-enabling `home-write` reaches every such consumer.
+ */
+export const ENABLED_SANDBOX_MODES: readonly SandboxMode[] = [
+  'read-only',
+  'workspace-write',
+  // The mode stays in the type vocabulary (implementation preserved) but is not
+  // selectable while the switch is off.
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a build switch; re-enabling it makes this arm live.
+  ...(HOME_WRITE_ENABLED ? ['home-write' as const] : []),
+  'danger-full-access',
+]
 // END uitstalie-deepseek-flash
 
 /**

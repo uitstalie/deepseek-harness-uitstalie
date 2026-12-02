@@ -52,12 +52,37 @@ export interface ToolGuidance {
   readonly retirement?: string
 }
 
+/**
+ * How a program (PTC) receives this tool's result image, declared by a tool
+ * whose program-facing result is an image rather than the canonical value.
+ *
+ * `'image'` — every successful call returns exactly one image content block and
+ * the program receives that image; a call returning none or several fails the
+ * program binding.
+ *
+ * `'image-or-value'` — a call whose result content carries exactly one image
+ * gives the program that image; any other result gives the canonical value.
+ *
+ * For both, the result image does not enter model context: the program decides
+ * whether to inspect it. A PTC registry derives the binding's adaptation and
+ * the generated SDK return type from this declaration alone; a tool that omits
+ * it hands the program its canonical value, with result images substituted into
+ * the value entries that reference them.
+ */
+export type ProgramResultAdaptation = 'image' | 'image-or-value'
+
 /** A registered tool: its schema plus the execution function. */
 export interface ToolDefinition extends ToolSchema {
   /** Compatibility role floor used by branch-local registrations. */
   readonly minRole?: AgentRole
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition
+  /**
+   * Program (PTC) result adaptation this tool declares; see
+   * {@link ProgramResultAdaptation}. Never model-visible: `projectToolSchema()`
+   * drops it.
+   */
+  readonly programResult?: ProgramResultAdaptation
   /**
    * Run one accepted call and return only its canonical lossless-JSON value.
    * Async work must observe or forward `exec.signal` and settle only after its

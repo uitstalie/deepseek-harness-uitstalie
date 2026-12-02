@@ -315,6 +315,8 @@ export function applyReadImageTool(ctx: Context): void {
       // parse.
       presentationMeta: (_args, value) => ({ path: value.path }),
     },
+    // The result is the image itself, so a program receives that image rather than the value.
+    programResult: 'image',
     // Content-addressed attachment writes are idempotent, so concurrent reads
     // of the same file cannot conflict.
     isConcurrencySafe: () => true,

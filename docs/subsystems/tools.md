@@ -30,6 +30,12 @@ interface ToolDefinition extends ToolSchema {
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition
   /**
+   * Program (PTC) result adaptation this tool declares; see
+   * {@link ProgramResultAdaptation}. Never model-visible: `projectToolSchema()`
+   * drops it.
+   */
+  readonly programResult?: ProgramResultAdaptation
+  /**
    * Run one accepted call and return only its canonical lossless-JSON value.
    * Async work must observe or forward `exec.signal` and settle only after its
    * owned work reaches quiescence. The executor preserves caller cancellation
