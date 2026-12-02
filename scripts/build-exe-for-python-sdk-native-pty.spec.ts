@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveLinuxNodePtyAddon, resolveWindowsNodePtyAddons } from './executable-native-pty.ts'
+import { resolveLinuxNodePtyAddon, resolveNodePtyPrebuild, resolveWindowsNodePtyAddons } from './executable-native-pty.ts'
 
 const roots: string[] = []
 
@@ -49,6 +49,23 @@ describe('resolveWindowsNodePtyAddons', () => {
 
     expect(() => resolveWindowsNodePtyAddons(root, 'x64')).toThrow(
       `Windows node-pty addons are missing: ${join(root, 'prebuilds', 'win32-x64', 'conpty.node')}, ${join(root, 'prebuilds', 'win32-x64', 'conpty_console_list.node')}`,
+    )
+  })
+})
+
+describe('resolveNodePtyPrebuild', () => {
+  it('returns the target prebuild the staging step copies', () => {
+    const root = temporaryPackage()
+    createAddon(root, 'prebuilds', 'darwin-arm64', 'pty.node')
+
+    expect(resolveNodePtyPrebuild(root, 'darwin-arm64')).toBe(join(root, 'prebuilds', 'darwin-arm64'))
+  })
+
+  it('fails when the target prebuild is absent instead of shipping no addon', () => {
+    const root = temporaryPackage()
+
+    expect(() => resolveNodePtyPrebuild(root, 'darwin-x64')).toThrow(
+      `node-pty prebuild darwin-x64 is missing at ${join(root, 'prebuilds', 'darwin-x64')}`,
     )
   })
 })

@@ -15,7 +15,7 @@ import { chmod, copyFile, cp, glob, mkdir, readFile, readdir, rm, writeFile } fr
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
-import { resolveLinuxNodePtyAddon, resolveWindowsNodePtyAddons } from './executable-native-pty.ts'
+import { resolveLinuxNodePtyAddon, resolveNodePtyPrebuild, resolveWindowsNodePtyAddons } from './executable-native-pty.ts'
 import { officeSidecarArchives, runtimeNpmArchive, OFFICE_ASSET_IGNORES } from './build-exe-for-python-sdk-office.ts'
 import { syncPythonRuntimeProduct } from './build-exe-for-python-sdk-resources.ts'
 import { deduplicateStagedWorkspacePackages, materializeStagedLinks } from './build-exe-for-python-sdk-staging.ts'
@@ -496,8 +496,10 @@ class SingleExeBuild {
     const prebuilds = join(this.staging, 'node_modules/node-pty/prebuilds')
     if (this.cli.dryRun) console.log(`build-exe-for-python-sdk: [dry-run] keep only node-pty prebuilds ${selected}`)
     else {
-      const source = join(packageDirectory, 'prebuilds', selected)
-      if (existsSync(source)) await cp(source, join(prebuilds, selected), { recursive: true })
+      // A missing prebuild leaves the target with no terminal addon at all,
+      // because the loop below deletes every other platform's directory.
+      const source = resolveNodePtyPrebuild(packageDirectory, selected)
+      await cp(source, join(prebuilds, selected), { recursive: true })
       for (const entry of await readdir(prebuilds, { withFileTypes: true })) {
         if (entry.isDirectory() && entry.name !== selected) await rm(join(prebuilds, entry.name), { recursive: true, force: true })
       }

@@ -4,6 +4,19 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
+ * Require the target platform's node-pty prebuild before staging it.
+ * @param packageDirectory - installed node-pty package directory.
+ * @param selected - prebuild directory name (`<platform>-<arch>`).
+ * @returns the existing prebuild directory.
+ * @throws If the prebuild is absent.
+ */
+export function resolveNodePtyPrebuild(packageDirectory: string, selected: string): string {
+  const prebuilt = join(packageDirectory, 'prebuilds', selected)
+  if (existsSync(prebuilt)) return prebuilt
+  throw new Error(`executable-native-pty: node-pty prebuild ${selected} is missing at ${prebuilt}.`)
+}
+
+/**
  * Prefer the workflow's manylinux build and fall back to node-pty's target prebuild.
  * @param packageDirectory - installed node-pty package directory.
  * @param arch - Linux target architecture.
