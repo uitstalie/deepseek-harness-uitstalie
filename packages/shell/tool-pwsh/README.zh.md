@@ -174,7 +174,7 @@ Non-zero exits are reported as `[exit code: N]` markers; investigate failures be
 
 #### 模型看到什么
 
-后台启动精确渲染为 `started background job <id>`；随后的读取与状态经由通用 `job_output`／`job_kill` 工具流转，包括内存截断丢弃未读字节时的有损读取 spill 通知。
+后台启动精确渲染为 `started background job <id>`；随后的读取与状态经由通用 `job_output`／`job_kill` 工具流转，包括内存截断丢弃未读字节时的有损读取 spill 通知。终止详情报告 `exit code: <n>`、`signal: <signal>`，或在已结束进程两者都未报告时的 `infrastructure failure: process ended without an exit code or terminating signal`。
 
 #### Token 影响
 

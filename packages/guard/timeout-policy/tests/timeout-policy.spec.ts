@@ -134,7 +134,7 @@ describe('timeout-policy TOOL_TIMEOUT replacement (deadline wins)', () => {
     expect((await pending).error?.info).toEqual({ name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' })
   })
 
-  it('passes a provider-owned abort code through because it does not confirm this plugin cancelled the call', async () => {
+  it('replaces a provider-owned abort code that reports the tool honoring this deadline', async () => {
     const ctx = await setup()
     ctx.tools.register(abortThrowingTool)
     const pending = executeToolFixture(ctx, { signal: testToolSignal, callId: brandString<ToolCallId>('c1'), name: 'aborter', arguments: {} })
@@ -142,10 +142,10 @@ describe('timeout-policy TOOL_TIMEOUT replacement (deadline wins)', () => {
     const result = await pending
     expect(result.isError).toBe(true)
     expect(result.error).toEqual({
-      message: 'web fetch aborted',
-      info: { name: 'HarnessError', code: 'WEB_ABORTED' },
+      message: 'tool call timed out after 100ms',
+      info: { name: 'ToolTimeoutError', code: 'TOOL_TIMEOUT' },
     })
-    expect(result.content[0]).toMatchObject({ text: 'Error: web fetch aborted' })
+    expect(result.content[0]).toMatchObject({ text: 'Error: tool call timed out after 100ms' })
   })
 
   it('passes a real failure that settles after the deadline through instead of masking it as a timeout', async () => {

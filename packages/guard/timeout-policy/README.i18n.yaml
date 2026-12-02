@@ -24,17 +24,17 @@
   en: 42c3fee6ddf0e952
   zh: 6b7728300cf5bfdc
 /deepseek-ai-dsh-tool-call-timeout-policy/use-this-package/what-you-get:
-  en: 339ff1d6001f3def
-  zh: c3e378abc7c58fa4
+  en: c67a16fd07ce5a3c
+  zh: 0568dc216091fd58
 /deepseek-ai-dsh-tool-call-timeout-policy/understand-the-implementation:
   en: 9bdd0f9388915825
   zh: c101ec504869d187
 /deepseek-ai-dsh-tool-call-timeout-policy/understand-the-implementation/design-philosophy:
-  en: 4cf352fe67e95d13
-  zh: 0e87fb4b54630289
+  en: 448de65af2beb7d8
+  zh: 9ff70a2efe759172
 /deepseek-ai-dsh-tool-call-timeout-policy/understand-the-implementation/how-a-deadline-is-armed-and-mapped:
-  en: 372ae838ab14b29a
-  zh: e5420a9dd35ca8b7
+  en: 69442f678585b85a
+  zh: 1403a16b1c3a19a1
 /deepseek-ai-dsh-tool-call-timeout-policy/understand-the-implementation/composing-with-other-wrappers:
   en: 09fba7333cf511f6
   zh: 965c60634d370287
@@ -51,8 +51,8 @@
   en: 7877631ca859b191
   zh: fb6f2aa33f70b82c
 /deepseek-ai-dsh-tool-call-timeout-policy/model-experience/conditional-tool-result/what-the-model-sees:
-  en: 1fd9832261036f56
-  zh: 245b04969f3bc26d
+  en: c0aeecf0275a3af8
+  zh: eb26ae7aa3e07aa6
 /deepseek-ai-dsh-tool-call-timeout-policy/model-experience/conditional-tool-result/token-effect:
   en: 063d0485b8631d04
   zh: 13c1a680cfa9f02b
