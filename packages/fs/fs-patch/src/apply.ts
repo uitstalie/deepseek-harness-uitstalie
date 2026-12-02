@@ -54,7 +54,7 @@ function seekSequence(lines: readonly string[], pattern: readonly string[], star
     const expected = pattern.map(pass.normalize)
     for (let index = first; index <= last; index++) {
       if (expected.every((line, offset) => pass.normalize(lines[index + offset] as string) === line)) {
-        return { index, normalization: pass.normalization }
+        return pass.normalization === undefined ? { index } : { index, normalization: pass.normalization }
       }
     }
   }
