@@ -419,11 +419,17 @@ interface MemberView {
  *
  * @param member - the member to address.
  * @returns the ready-to-paste mention.
+ * @throws {ImError} when the platform id cannot be written verbatim inside the tag; a
+ *   cleaned id would address a different person.
  */
 function mentionSyntax(member: { id: string; name?: string }): string {
-  const id = member.id.replace(/[^\w-]/g, '')
+  // The only characters the double-quoted attribute cannot carry verbatim are
+  // markup/entity introducers and whitespace; anything else is a valid id.
+  if (!/^[^\s<>"'&]+$/u.test(member.id)) {
+    throw new ImError('unavailable', `Chat member ${JSON.stringify(member.id)} has an id the mention syntax cannot address.`)
+  }
   const name = (member.name ?? '').replace(/[<>&"]/g, '')
-  return `<at user_id="${id}">${name}</at>`
+  return `<at user_id="${member.id}">${name}</at>`
 }
 
 /**

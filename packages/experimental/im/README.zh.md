@@ -121,7 +121,7 @@ kind: "package-reference"
 
 当环境中存在 `tools` 与 `systemPrompt` 服务时，本包会注册 `im_read`、`im_history`、`im_members`、`im_read_image`、`im_read_file`、`im_send`、`im_reply` 以及 `im_send_file`（需同时存在 `fs` 与 `workingDirectory`）。若设置 `tools.readOnly: true`，则仅注册五个读取工具（`im_read`、`im_history`、`im_members`、`im_read_image`、`im_read_file`）。
 
-`im_members` 列出平台报告的聊天成员，跨页合计不超过 `tools.maxMembers`，可选的 `query` 只保留名字包含该文本的成员；一次调用最多读取 `tools.maxMemberPages` 页平台结果（每页最多请求 100 条），因此在大群里一个无人匹配的 `query` 不会读完整份花名册。每个条目带有提及所指向的平台用户 id、显示名，以及可直接粘贴的 markdown `<at user_id="ou_…">名字</at>`——markdown 会把这个标签解析为 `at` 元素，正是它通知到对方。适配器未实现成员读取的平台返回 `unavailable`。
+`im_members` 列出平台报告的聊天成员，跨页合计不超过 `tools.maxMembers`，可选的 `query` 只保留名字包含该文本的成员；一次调用最多读取 `tools.maxMemberPages` 页平台结果（每页最多请求 100 条），因此在大群里一个无人匹配的 `query` 不会读完整份花名册。每个条目带有提及所指向的平台用户 id、显示名，以及可直接粘贴的 markdown `<at user_id="ou_…">名字</at>`——markdown 会把这个标签解析为 `at` 元素，正是它通知到对方。标签无法原样承载的 id（空白或标记／实体字符）会使调用失败，而不是被清洗成另一个 id。适配器未实现成员读取的平台返回 `unavailable`。
 
 每个工具通过 `sessions.of(agent.session.id)` 解析调用方所属的托管会话，并检查该会话及其托管祖先的聊天绑定。省略 `chat` 参数时默认使用 `home` 绑定。所有发送类工具都会用 `sha256(sessionId + '\0' + toolCallId)` 生成 `operationId`，因此重放工具调用会直接返回已记录的回执，不会重复发送。工具返回的 JSON 文本受 `tools.maxReadBytes` 限制。
 

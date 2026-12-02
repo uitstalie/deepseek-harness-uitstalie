@@ -445,6 +445,23 @@ describe('im_read and im_history', () => {
     expect(value(await mounted.call('im_members', {}))).toMatchObject({ status: 'error', code: 'unavailable' })
   })
 
+  it('refuses a member id the mention tag cannot address instead of sending a cleaned id', async () => {
+    const mounted = await mount()
+    mounted.im.membersByChat.set(CHAT, [{ id: 'bad id', name: '张三' }])
+    expect(value(await mounted.call('im_members', {}))).toMatchObject({
+      status: 'error',
+      code: 'unavailable',
+      message: expect.stringContaining('"bad id"'),
+    })
+  })
+
+  it('keeps an addressable platform id verbatim, including punctuation outside the tag alphabet', async () => {
+    const mounted = await mount()
+    mounted.im.membersByChat.set(CHAT, [{ id: 'team:user@example.com', name: '张三' }])
+    expect((value(await mounted.call('im_members', {})).members as { mention: string }[])[0]?.mention)
+      .toBe('<at user_id="team:user@example.com">张三</at>')
+  })
+
   it('stops paging a roster no member of which matches the query, honouring tools.maxMemberPages', async () => {
     const mounted = await mount()
     let reads = 0
