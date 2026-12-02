@@ -8,8 +8,9 @@
  * reports the remaining classes of difference (unused registered tools and the
  * bash/pwsh platform alternative) without failing for them.
  *
- * Exit code 1 when an allowed name is missing from the catalog, or when the
- * number of names provided only by a removed row exceeds {@link MAX_ANOMALIES}.
+ * Exit code 1 when an allowed name is missing from the catalog or is provided
+ * only by a row the preset removes. A tolerance would let the first N drift
+ * points go unnamed, so the gate admits none.
  * @module
  */
 
@@ -22,8 +23,6 @@ import { presetToolFace } from '../packages/preset/agent-preset/src/tool-face.ts
 
 const root = resolve(import.meta.dirname, '..')
 const CATALOG = 'docs/tool-catalog.md'
-/** Unsatisfiable names tolerated across all presets before this gate fails. */
-export const MAX_ANOMALIES = 5
 
 /**
  * Per-tier first-request budget in DeepSeek V4 tokens. A face above its
@@ -252,7 +251,13 @@ export function report(reports: readonly FaceReport[]): number {
     console.error(`verify-preset-faces: unknown tool name(s) in a preset allow list: ${unknown.join(', ')}`)
     return 1
   }
-  const anomalyCount = reports.reduce((total, item) => total + item.orphaned.length, 0)
+  // A name whose only providers are rows the preset removes can never appear on
+  // the face; tolerating a count of them hides exactly which names drifted.
+  const orphaned = reports.flatMap(item => item.orphaned.map(name => `${item.id}: ${name}`))
+  if (orphaned.length > 0) {
+    console.error(`verify-preset-faces: tool name(s) provided only by a removed row: ${orphaned.join(', ')}`)
+    return 1
+  }
   for (const item of reports) {
     console.log(`preset ${item.id} (extends ${item.extends}): ${item.effective} tools`
       + ` [allow ${item.allow}${item.always.length > 0 ? `, +${item.always.length} always (${item.always.join(', ')})` : ''}`
@@ -270,11 +275,7 @@ export function report(reports: readonly FaceReport[]): number {
       if (over) console.warn(`verify-preset-faces: ${item.id} is estimated ${String(item.tokens - (budget ?? 0))} tokens over its budget; not blocking.`)
     }
   }
-  if (anomalyCount > MAX_ANOMALIES) {
-    console.error(`verify-preset-faces: ${anomalyCount} unsatisfiable tool name(s), limit ${MAX_ANOMALIES}.`)
-    return 1
-  }
-  console.log(`verify-preset-faces: ${reports.length} preset(s) reconciled, ${anomalyCount} unsatisfiable name(s).`)
+  console.log(`verify-preset-faces: ${reports.length} preset(s) reconciled, 0 unsatisfiable name(s).`)
   return 0
 }
 
