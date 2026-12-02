@@ -3837,7 +3837,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-personality`
 
 - `inject`: `dafeiyu` · `dshStore` · `fs` · `sessionQuery` · `systemPrompt`
-- `source`: [`packages/uitstalie/personality/src/api.ts:79`](../packages/uitstalie/personality/src/api.ts)
+- `source`: [`packages/uitstalie/personality/src/api.ts:83`](../packages/uitstalie/personality/src/api.ts)
 
 ```ts config-catalog
 /** Plugin config: the name the identity templates interpolate. */

@@ -75,6 +75,33 @@ function pluginRows(rows: readonly PresetRow[]): PresetRow[] {
   return rows.flatMap(row => [row, ...isRowList(row.config) ? pluginRows(row.config) : []])
 }
 
+/** The persona prefix a preset declares on its own row or restates in an override. */
+function personaPrefix(preset: PresetDeclaration): string {
+  const rows = [...pluginRows(preset.config.plugins ?? []), ...(preset.config.override ?? [])]
+  const prefix = rowConfig(rows.find(row => row.id === 'persona'))?.prefix
+  return typeof prefix === 'string' ? prefix : ''
+}
+
+describe('identity template', () => {
+  const cases = [
+    ['cordis', 'You are {{name}}, running inside DeepSeek Harness on {{model}}.'],
+    ['standard', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+    ['ptc', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+    ['minimal', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+    ['actor', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+    ['reviewer', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+    ['subagent-slim', 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'],
+  ] as const
+
+  for (const [id, expected] of cases) {
+    it(`deduplicates the first identity line in ${id}`, () => {
+      const first = personaPrefix(readPreset(`${id}.patch.yml`)).split('\n')[0]
+      expect(first).toBe(expected)
+      expect(first).not.toContain('an agent running')
+    })
+  }
+})
+
 describe('cordis agent preset', () => {
   const preset = readPreset('cordis.patch.yml')
   const rows = pluginRows(preset.config.plugins ?? [])

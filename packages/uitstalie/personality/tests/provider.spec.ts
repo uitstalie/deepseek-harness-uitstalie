@@ -200,6 +200,15 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
   expect(names).toEqual(expect.arrayContaining(['personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
 })
 
+test('the identity variable defaults to the personality subject 大肥鱼', async () => {
+  const mounted = await mount()
+  const root = await createRoot(mounted)
+  const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))
+
+  expect(Personality.DEFAULT_AGENT_NAME).toBe('大肥鱼')
+  expect(assembly.variables.name).toBe('大肥鱼')
+})
+
 test('an empty profile contributes an empty profile section', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)

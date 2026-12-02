@@ -72,8 +72,12 @@ export const PERSONALITY_CAPABILITY_LABEL = 'Personality'
 /** One-sentence capability-list description. */
 export const PERSONALITY_CAPABILITY_DESCRIPTION = 'User-owned profile, output style, and writing rules with explicit analysis and confirmed apply'
 
-/** Name used in the identity templates when the configuration names none. */
-export const DEFAULT_AGENT_NAME = 'the agent'
+/**
+ * Default identity subject the templates interpolate when the configuration
+ * names none: the personality plugin's own default name, which a deployment
+ * overrides with `name`.
+ */
+export const DEFAULT_AGENT_NAME = '大肥鱼'
 
 /** Plugin config: the name the identity templates interpolate. */
 export interface Config {

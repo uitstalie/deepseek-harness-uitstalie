@@ -30,7 +30,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `the agent`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander` 与 `cordis` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
+提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander` 与 `cordis` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
