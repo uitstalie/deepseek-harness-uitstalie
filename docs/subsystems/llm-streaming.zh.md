@@ -386,9 +386,11 @@ interface TokenUsage {
  * reads `blocks()` / `message()` / `usage` / `finish` once the stream ends,
  * or `interruptedBlocks()` when cancellation cut the stream short.
  *
- * Tolerant of delta-only protocols (no block-start/end); deltas arriving for
- * an index already closed by `block-end` are ignored (malformed stream) so a
- * misbehaving adapter cannot grow memory or corrupt a completed block.
+ * Text and reasoning deltas may arrive without block-start/end; a tool call
+ * needs its `block-end`, because only that event carries the authoritative id
+ * and name. Deltas arriving for an index already closed by `block-end` are
+ * ignored (malformed stream) so a misbehaving adapter cannot grow memory or
+ * corrupt a completed block.
  */
 declare class BlockAssembler {
   /**
@@ -411,6 +413,13 @@ declare class BlockAssembler {
    * @returns the kept blocks; empty when nothing streamed before the interruption.
    */
   interruptedBlocks(): ContentBlock[];
+  /**
+   * Replay metadata for an interrupted attempt, pruned in step with
+   * {@link interruptedBlocks}. Undefined when the envelope's per-block entries
+   * do not align with every block the stream started.
+   * @returns the kept envelope, or undefined when its entries cannot be aligned.
+   */
+  interruptedReplayState(): ReplayEnvelope | undefined;
   /** Usage from the `usage` chunk; undefined until one arrives. */
   get usage(): TokenUsage | undefined;
   /** Finish reason from the `finish` chunk; `{kind: 'stop'}` when the stream ended without one. */

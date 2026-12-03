@@ -502,6 +502,7 @@ export class ReactLoopAgent implements Agent {
           if (signal.aborted) {
             const content = live.interruptedBlocks()
             if (content.length > 0) {
+              const replayState = live.interruptedReplayState()
               live.settle('assistant/message', () => this.session.append('assistant/message', {
                 turn,
                 step,
@@ -510,7 +511,7 @@ export class ReactLoopAgent implements Agent {
                   source: {
                     provider: request.provider,
                     model: request.model,
-                    ...live.replayState === undefined ? {} : { replayState: live.replayState },
+                    ...replayState === undefined ? {} : { replayState },
                   },
                 }),
                 interrupted: true,

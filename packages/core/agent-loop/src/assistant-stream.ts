@@ -124,6 +124,11 @@ export class AssistantStreamAttempt {
     return this.assembler.interruptedBlocks()
   }
 
+  /** Replay state for the interrupted prefix, pruned in step with {@link interruptedBlocks}. */
+  interruptedReplayState(): ReplayEnvelope | undefined {
+    return this.assembler.interruptedReplayState()
+  }
+
   /** Latest adapter-reported usage in the stream. */
   get usage(): TokenUsage | undefined {
     return this.assembler.usage

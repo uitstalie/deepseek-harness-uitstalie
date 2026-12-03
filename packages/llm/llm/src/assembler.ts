@@ -178,14 +178,36 @@ export class BlockAssembler {
    */
   interruptedBlocks(): ContentBlock[] {
     return this.order
-      .map((index) => {
-        const partial = this.mustGet(index)
-        const type = partial.block?.type ?? partial.blockType
-        if (type !== 'text' && type !== 'reasoning') return undefined
-        return this.assemble(partial, index)
-      })
-      .filter((block): block is ContentBlock =>
-        (block?.type === 'text' || block?.type === 'reasoning') && block.text.trim() !== '')
+      .filter(index => this.keepInterrupted(index))
+      .map(index => this.assemble(this.mustGet(index), index))
+  }
+
+  /**
+   * Replay metadata for an interrupted attempt, pruned in step with
+   * {@link interruptedBlocks}. Undefined when the envelope's per-block entries
+   * do not align with every block the stream started.
+   * @returns the kept envelope, or undefined when its entries cannot be aligned.
+   */
+  interruptedReplayState(): ReplayEnvelope | undefined {
+    const envelope = this._replayState
+    if (envelope?.blocks === undefined) return envelope
+    if (envelope.blocks.length !== this.order.length) return undefined
+    const kept = this.order.map(index => this.keepInterrupted(index))
+    return { response: envelope.response, blocks: envelope.blocks.filter((_, position) => kept[position]) }
+  }
+
+  /**
+   * The shared interrupted-prefix decision: closed and open text/reasoning
+   * blocks with non-whitespace content. A tool call drops before assembly —
+   * without `block-end` it has no authoritative identity, and interruption
+   * precedes dispatch.
+   */
+  private keepInterrupted(index: number): boolean {
+    const partial = this.mustGet(index)
+    const type = partial.block?.type ?? partial.blockType
+    if (type !== 'text' && type !== 'reasoning') return false
+    const block = this.assemble(partial, index)
+    return (block.type === 'text' || block.type === 'reasoning') && block.text.trim() !== ''
   }
 
   /** Usage from the `usage` chunk; undefined until one arrives. */

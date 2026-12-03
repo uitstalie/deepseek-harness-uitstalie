@@ -278,4 +278,25 @@ describe('BlockAssembler.interruptedBlocks', () => {
     assembler.push({ type: 'block-start', index: 2, blockType: 'reasoning' })
     expect(assembler.interruptedBlocks()).toEqual([])
   })
+
+  it('prunes interrupted replay entries with the tool calls it drops', () => {
+    const response = { responseId: 'resp-1' }
+    const assembler = new BlockAssembler()
+    assembler.push({ type: 'block-end', index: 0, block: { type: 'text', text: 'kept' } })
+    assembler.push({ type: 'block-start', index: 1, blockType: 'tool-call' })
+    assembler.push({ type: 'tool-call-delta', index: 1, id: brandString<ToolCallId>('c1'), name: 'read', argumentsDelta: '{"pa' })
+    assembler.push({ type: 'finish', reason: { kind: 'tool-calls' }, replayState: { response, blocks: ['meta-0', 'meta-1'] } })
+
+    expect(assembler.interruptedBlocks()).toEqual([{ type: 'text', text: 'kept' }])
+    expect(assembler.interruptedReplayState()).toEqual({ response, blocks: ['meta-0'] })
+  })
+
+  it('omits interrupted replay metadata whose per-block entries misalign with every started block', () => {
+    const assembler = new BlockAssembler()
+    assembler.push({ type: 'block-end', index: 0, block: { type: 'text', text: 'kept' } })
+    assembler.push({ type: 'block-start', index: 1, blockType: 'tool-call' })
+    assembler.push({ type: 'finish', reason: { kind: 'tool-calls' }, replayState: { response: { responseId: 'resp-1' }, blocks: ['meta-0'] } })
+
+    expect(assembler.interruptedReplayState()).toBeUndefined()
+  })
 })
