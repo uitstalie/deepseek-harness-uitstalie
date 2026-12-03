@@ -64,7 +64,7 @@ kind: "package-reference"
 
 ### 设计理念
 
-该单元是对已提交会话事件的纯折叠：`step/end` 是被计数的步事件，因为 agent loop 对每个进入的步在 `finally` 中恰好追加一条，因此完成、失败、取消与 max-tokens 的步都会落地一条。若改按已组装的 assistant 消息计数，则会多算 max-tokens 的 usage 宿主消息（空内容、被排除在 surface 之外），并少算被取消的步（在消息组装前已中止）。墙钟折叠逐字段对齐客户端窗口折叠。
+该单元是对已提交会话事件的纯折叠：`step/end` 是被计数的步事件，因为 agent loop 对每个进入的步在 `finally` 中恰好追加一条，因此完成、失败、取消与 max-tokens 的步都会落地一条。若改按已组装的 assistant 消息计数，则会多算 max-tokens 的 usage 宿主消息（空内容、被排除在 surface 之外），并少算被取消的步（在消息组装前已中止）。墙钟折叠逐字段对齐客户端窗口折叠，唯一例外是结束时间早于起始时间的区段：它加 0 并递增持久化的 `clockDiscontinuities` 计数，因此时钟倒退保持可见，而不会被读成一个很快的步。
 
 ### 源码地图
 
@@ -76,7 +76,7 @@ kind: "package-reference"
 
 ### 数据模型
 
-折叠状态保存八个总计外加进行中的边界：`lastTurn`（最近一次被计数 `step/end` 的轮次）、`openStep`（打开步的边界事实，由其 `assistant/message` 关闭）与 `pendingCalls`（按 callId 记录的工具分发时间）。wire 视图是严格子集——八个总计——因此持久缓存的状态 schema 以边界字段扩展视图 schema。
+折叠状态保存八个总计外加进行中的边界：`lastTurn`（最近一次被计数 `step/end` 的轮次）、`openStep`（打开步的边界事实，由其 `assistant/message` 关闭）、`pendingCalls`（按 callId 记录的工具分发时间）与 `clockDiscontinuities`。wire 视图是严格子集——八个总计——因此持久缓存的状态 schema 以边界与诊断字段扩展视图 schema。该单元为 `stateVersion` 2：版本 1 的行没有这个计数，注册表的版本门禁把它们当作陈旧行丢弃并重折，而不是把缺失的计数读成干净的 0。
 
 ### 折叠规则
 

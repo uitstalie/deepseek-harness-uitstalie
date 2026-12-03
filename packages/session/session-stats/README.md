@@ -64,7 +64,7 @@ This section explains the fold behind the figures; the observable behavior is fu
 
 ### Design concept
 
-The unit is a pure fold over committed session events: `step/end` is the counted step event because the agent loop appends exactly one per entered step in a `finally`, so completed, failed, cancelled, and max-tokens steps all land one. Counting assembled assistant messages instead would overcount max-tokens usage-host messages (empty content, excluded from the surface) and undercount cancelled steps (aborted before the message assembles). The wall-time folds mirror the client window fold field by field.
+The unit is a pure fold over committed session events: `step/end` is the counted step event because the agent loop appends exactly one per entered step in a `finally`, so completed, failed, cancelled, and max-tokens steps all land one. Counting assembled assistant messages instead would overcount max-tokens usage-host messages (empty content, excluded from the surface) and undercount cancelled steps (aborted before the message assembles). The wall-time folds mirror the client window fold field by field, except that a segment whose end time precedes its start adds zero and increments the durable `clockDiscontinuities` counter, so a backward clock remains visible instead of reading as a fast step.
 
 ### Source map
 
@@ -76,7 +76,7 @@ The unit is a pure fold over committed session events: `step/end` is the counted
 
 ### Data model
 
-The fold state holds the eight totals plus in-flight boundaries: `lastTurn` (turn of the last counted `step/end`), `openStep` (the open step's boundary facts, closed by its `assistant/message`), and `pendingCalls` (tool dispatch times by callId). The wire view is a strict subset — the eight totals — so the persisted-cache state schema extends the view schema with the boundary fields.
+The fold state holds the eight totals plus in-flight boundaries: `lastTurn` (turn of the last counted `step/end`), `openStep` (the open step's boundary facts, closed by its `assistant/message`), and `pendingCalls` (tool dispatch times by callId), plus `clockDiscontinuities`. The wire view is a strict subset — the eight totals — so the persisted-cache state schema extends the view schema with the boundary and diagnostic fields. The unit is at `stateVersion` 2 because version-1 rows lack that counter: the registry's version gate discards them as stale and refolds, rather than reading a missing counter as a clean zero.
 
 ### Fold rules
 

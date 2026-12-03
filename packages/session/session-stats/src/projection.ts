@@ -55,6 +55,12 @@ interface SessionStatsTotals {
  * plain JSON per the unit contract (persisted-cache precondition).
  */
 interface SessionStatsState extends SessionStatsTotals {
+  /**
+   * Segments whose end timestamp preceded their start. The figures add 0 for such a
+   * segment (a negative duration is not a measurement), and this durable counter keeps
+   * the discontinuity visible in the persisted projection state.
+   */
+  clockDiscontinuities: number
   /** Turn of the last counted `step/end`; null before the first. */
   lastTurn: number | null
   /** The open step's boundary facts; null outside a step or after its message assembled. */
@@ -81,6 +87,7 @@ const sessionStatsSchema = z.object({
  * `sessionStatsSchema` (the wire output boundary) with the boundary fields.
  */
 const sessionStatsStateSchema = sessionStatsSchema.extend({
+  clockDiscontinuities: z.number().int().nonnegative(),
   lastTurn: z.number().int().nonnegative().nullable(),
   openStep: z.object({
     turn: z.number().int().nonnegative(),
@@ -106,7 +113,9 @@ function usageOutputTokens(usage: unknown): number | null {
 /** The `sessionStats` unit registered on `ctx.sessionProjections` (exported for the unit spec). */
 export const sessionStatsProjectionDefinition = {
   key: 'sessionStats',
-  stateVersion: 1,
+  // Version 2 adds `clockDiscontinuities`; rows written at version 1 lack the field and
+  // must refold rather than read a missing counter as a clean zero.
+  stateVersion: 2,
   stateSchema: sessionStatsStateSchema,
   init: () => ({
     turns: 0,
@@ -117,6 +126,7 @@ export const sessionStatsProjectionDefinition = {
     ttftSteps: 0,
     decodeMs: 0,
     decodeTokens: 0,
+    clockDiscontinuities: 0,
     lastTurn: null,
     openStep: null,
     pendingCalls: {},
@@ -140,19 +150,25 @@ export const sessionStatsProjectionDefinition = {
         const open = state.openStep
         if (open === null || open.turn !== event.data.turn || open.step !== event.data.step) return state
         const firstToken = open.firstTokenTime ?? assistantStreamFirstTokenTime(event.data.stream) ?? null
+        const llm = elapsed(open.startTime, event.time)
         // One assembled message per step: closing the boundary means a
         // defensive duplicate cannot accrue twice.
         const next: SessionStatsState = {
           ...state,
-          llmMs: state.llmMs + Math.max(0, event.time - open.startTime),
+          llmMs: state.llmMs + llm.ms,
+          clockDiscontinuities: state.clockDiscontinuities + llm.skipped,
           openStep: null,
         }
         if (firstToken !== null) {
-          next.ttftMs += Math.max(0, firstToken - open.startTime)
+          const ttft = elapsed(open.startTime, firstToken)
+          next.ttftMs += ttft.ms
+          next.clockDiscontinuities += ttft.skipped
           next.ttftSteps += 1
           const outputTokens = usageOutputTokens(event.data.usage)
           if (outputTokens !== null) {
-            next.decodeMs += Math.max(0, event.time - firstToken)
+            const decode = elapsed(firstToken, event.time)
+            next.decodeMs += decode.ms
+            next.clockDiscontinuities += decode.skipped
             next.decodeTokens += outputTokens
           }
         }
@@ -171,7 +187,13 @@ export const sessionStatsProjectionDefinition = {
         const pendingCalls = Object.fromEntries(
           Object.entries(state.pendingCalls).filter(([id]) => id !== callId),
         )
-        return { ...state, toolMs: state.toolMs + Math.max(0, event.time - dispatched), pendingCalls }
+        const tool = elapsed(dispatched, event.time)
+        return {
+          ...state,
+          toolMs: state.toolMs + tool.ms,
+          clockDiscontinuities: state.clockDiscontinuities + tool.skipped,
+          pendingCalls,
+        }
       }
       case 'step/end':
         return {
@@ -205,3 +227,14 @@ export const sessionStatsProjectionDefinition = {
     summary: false,
   },
 } satisfies ProjectionDefinition<'sessionStats', SessionStatsState>
+
+/**
+ * Measure one wall-time segment, substituting zero for a backwards clock while
+ * counting that substitution as a discontinuity.
+ * @param start - earlier boundary time.
+ * @param end - later boundary time.
+ * @returns the nonnegative duration and whether the clock moved backwards.
+ */
+function elapsed(start: number, end: number): { ms: number; skipped: number } {
+  return end < start ? { ms: 0, skipped: 1 } : { ms: end - start, skipped: 0 }
+}
