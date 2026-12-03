@@ -29,7 +29,7 @@ import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths, resolveDesktopBuildTarget } from './desktop-build-paths.mjs'
-import { flipFusesWithRetry } from './fuses-retry.mjs'
+import { flipFusesWithRetry, fusesRetryPolicy, verifyHarnessFuses } from './fuses-retry.mjs'
 import { writeLinuxIconSet } from './linux-icons.mjs'
 import { nextLinuxRpmRelease } from './linux-rpm-release.mjs'
 import { installWindowsDirectoryInstaller } from './windows-directory-installer.mjs'
@@ -73,6 +73,12 @@ export function createElectronBuilderConfig(
   const packagesWindows = resolvedPlatform === 'win32'
   const policy = (packagesMacOS || resolvedPlatform === 'linux') && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
+  // The packaging run directory is a release-workflow input; local packaging has no log to append to.
+  const recordFuses = event => {
+    if (env.DSH_DESKTOP_PACKAGING_RUN_DIR !== undefined) {
+      recordPackagingEvent(env.DSH_DESKTOP_PACKAGING_RUN_DIR, { type: 'windows-fuses', ...event })
+    }
+  }
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
   const buildPaths = desktopTargetBuildPaths(resolveDesktopBuildTarget(env, hostPlatform, hostArch), env)
@@ -256,11 +262,28 @@ export function createElectronBuilderConfig(
       // Unsigned Windows builds skip electron-builder's afterSign hook.
       if (packagesWindows && unsigned) await verifyWindowsAsarUnpack(buildPaths.dsh, resourcesDir, windowsCode)
       if (packagesWindows) {
-        await flipFusesWithRetry(join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`), {
-          onRetry: (attempt, error) => {
-            console.warn(`desktop package: fuse flip attempt ${String(attempt)} failed: ${error.message.slice(0, 200)}`)
-          },
-        })
+        const executable = join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`)
+        const failures = []
+        try {
+          await flipFusesWithRetry(executable, {
+            ...fusesRetryPolicy(env),
+            onRetry: (attempt, error) => {
+              failures.push({ attempt, message: error.message.slice(0, 200) })
+              console.warn(`desktop package: fuse flip attempt ${String(attempt)} failed: ${error.message.slice(0, 200)}`)
+            },
+          })
+          // A flip that needed retries still has to prove the artifact carries the fuse.
+          await verifyHarnessFuses(executable)
+          recordFuses({ ok: true, attemptsTaken: failures.length + 1, failures })
+        } catch (error) {
+          recordFuses({
+            ok: false,
+            attemptsTaken: failures.length + 1,
+            failures,
+            error: error instanceof Error ? error.message.slice(0, 200) : String(error),
+          })
+          throw error
+        }
       }
     },
     afterSign: async context => {
