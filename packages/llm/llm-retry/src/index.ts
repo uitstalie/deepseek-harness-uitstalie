@@ -202,12 +202,11 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
       const downstream = await settleDownstream(next)
       if (fusedSignal.aborted) return
       if (downstream.type === 'error') {
-        ctx.logger.warn(
-          `llm-retry: provider "${provider}" always policy ignored a downstream recovery failure: %o`,
-          downstream.error,
-        )
+        // A throwing downstream listener is the most specific verdict on this failure; retrying past it
+        // would replay a defect the listener just refused (and hide why it refused).
+        throw downstream.error
       }
-      if (downstream.type === 'decision' && downstream.decision?.kind === 'retry') {
+      if (downstream.decision?.kind === 'retry') {
         return downstream.decision
       }
     } else if (!policy.retryableCodes.includes(failure.code)) {
@@ -252,7 +251,7 @@ export async function apply(ctx: Context, config: Config = {}, internals: RetryI
   ctx.effect(() => async () => {
     disposeListener()
     lifetime.abort(new Error('llm-retry plugin disposed'))
-    await Promise.allSettled([...active])
+    await Promise.allSettled(active)
   }, 'llm-retry: abort and drain active recovery')
   await projectionReady
 }

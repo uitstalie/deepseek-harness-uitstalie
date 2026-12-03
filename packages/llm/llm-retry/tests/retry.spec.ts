@@ -780,8 +780,7 @@ describe('provider-routed retry policy', () => {
   it.each([
     ['synchronously', () => { throw new Error('downstream recovery failed') }],
     ['asynchronously', async () => { throw new Error('downstream recovery failed') }],
-  ])('falls back to always retry when downstream recovery throws %s', async (_kind, failDownstream) => {
-    vi.useFakeTimers()
+  ])('surfaces a downstream recovery failure instead of retrying past it (%s)', async (_kind, failDownstream) => {
     const adapter = new ScriptedAdapter([
       new LlmError('requires fallback', 'AUTH'),
       textResponse('always recovered'),
@@ -795,15 +794,17 @@ describe('provider-routed retry policy', () => {
       provider: 'mock',
       model: 'mock',
     })
-    const scheduled = waitForRetry(context, agent, 1)
 
-    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'recover' }], source: { kind: 'user' } }))
-    await scheduled
     const idle = waitForIdle(context, agent)
-    await vi.advanceTimersByTimeAsync(1)
+    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'recover' }], source: { kind: 'user' } }))
     await idle
 
-    expect(adapter.requests).toHaveLength(2)
+    expect(adapter.requests).toHaveLength(1)
+    expect(agent.session.snapshotEvents().some(event => event.type === 'llm/retry')).toBe(false)
+    const turnEnd = agent.session.snapshotEvents().findLast(event => event.type === 'turn/end')
+    expect(turnEnd?.type === 'turn/end' && turnEnd.data.reason.kind === 'error'
+      ? turnEnd.data.reason.error.message
+      : undefined).toContain('downstream recovery failed')
   })
 
   it('aborts and drains a captured backoff before plugin disposal completes', async () => {
