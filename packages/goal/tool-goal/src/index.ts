@@ -136,9 +136,22 @@ function hasText(value: string | undefined): value is string {
   return value !== undefined && value !== ''
 }
 
-/** Whether an optional round cap is meaningful rather than a strict-schema zero filler. */
-function hasRoundCap(value: number | undefined): value is number {
-  return value !== undefined && value !== 0
+/**
+ * Reject an explicit round cap the goal domain cannot store instead of treating
+ * it as an omitted field.
+ * @param operation - the action the cap arrived with, named in the rejection.
+ * @param value - the model-supplied cap, when present.
+ * @returns the verified cap, or undefined when the model omitted it.
+ */
+function roundCapOf(operation: 'create' | 'edit', value: number | undefined): number | undefined {
+  if (value === undefined) return undefined
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new HarnessError(
+      `max_goal_rounds must be a positive safe integer; ${operation} received ${JSON.stringify(value)}`,
+      'GOAL_TOOL_INVALID_UPDATE',
+    )
+  }
+  return value
 }
 
 /** Build the exact compare-and-set ref from model arguments. */
@@ -223,9 +236,10 @@ export function apply(ctx: Context, config: Config): void {
     execute(args, exec) {
       const execution = goalToolExecution(ctx, exec)
       requireDirectHuman(ctx, execution)
+      const maxGoalRounds = roundCapOf('create', args.max_goal_rounds)
       const goal = ctx.goals.create(execution.agent, {
         objective: args.objective,
-        ...args.max_goal_rounds === undefined ? {} : { maxGoalRounds: args.max_goal_rounds },
+        ...maxGoalRounds === undefined ? {} : { maxGoalRounds },
       })
       return Promise.resolve(goalValue(goal))
     },
@@ -258,9 +272,10 @@ export function apply(ctx: Context, config: Config): void {
       const ref = goalRef(args.goal_id, args.revision)
       if (args.action === 'edit') {
         requireDirectHuman(ctx, execution)
+        const maxGoalRounds = roundCapOf('edit', args.max_goal_rounds)
         const goal = ctx.goals.edit(execution.agent, ref, {
           ...hasText(args.objective) ? { objective: args.objective } : {},
-          ...hasRoundCap(args.max_goal_rounds) ? { maxGoalRounds: args.max_goal_rounds } : {},
+          ...maxGoalRounds === undefined ? {} : { maxGoalRounds },
         })
         return Promise.resolve(goalValue(goal))
       }
@@ -319,7 +334,9 @@ export function apply(ctx: Context, config: Config): void {
         ? args.blocked_reason
         : args.action === 'edit' && hasText(args.objective)
           ? args.objective
-          : args.action === 'edit' && hasRoundCap(args.max_goal_rounds) ? args.max_goal_rounds : args.goal_id,
+          : args.action === 'edit' && typeof args.max_goal_rounds === 'number' && args.max_goal_rounds >= 1
+            ? args.max_goal_rounds
+            : args.goal_id,
     ),
   }))
 }

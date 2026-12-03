@@ -538,7 +538,7 @@ describe('goal tool state transitions', () => {
       goal_id: created.id, revision: created.revision, action: 'edit', max_goal_rounds: -1,
       blocked_reason: 'ignored',
     }, root.agent)
-    expect(invalidCap.error?.info?.code).toBe('GOAL_INVALID_MAX_ROUNDS')
+    expect(invalidCap.error?.info?.code).toBe('GOAL_TOOL_INVALID_UPDATE')
     const stale = await execute(ctx, 'update_goal', {
       goal_id: created.id, revision: created.revision + 1, action: 'complete',
       objective: 'ignored', max_goal_rounds: 12, blocked_reason: 'ignored',
@@ -604,11 +604,22 @@ describe('goal tool state transitions', () => {
       revision: goal.revision,
       action: 'edit',
       objective: 'edited',
-      max_goal_rounds: 0,
       blocked_reason: '',
     }, root.agent)
     expect(resultGoal(edited)).toMatchObject({ objective: 'edited' })
     goal = ctx.goals.get(root.agent)!
+
+    const refusedCap = await execute(ctx, 'update_goal', {
+      goal_id: goal.id,
+      revision: goal.revision,
+      action: 'edit',
+      objective: 'ignored',
+      max_goal_rounds: 0,
+      blocked_reason: '',
+    }, root.agent)
+    expect(refusedCap.isError).toBe(true)
+    expect(refusedCap.error?.info?.code).toBe('GOAL_TOOL_INVALID_UPDATE')
+    expect(ctx.goals.get(root.agent)).toMatchObject({ objective: 'edited', revision: goal.revision })
 
     const capped = await execute(ctx, 'update_goal', {
       goal_id: goal.id,

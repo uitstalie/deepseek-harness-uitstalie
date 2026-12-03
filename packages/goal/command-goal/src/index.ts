@@ -177,11 +177,13 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
       default: return assertNever(command, 'goal command')
     }
   } catch (error: unknown) {
-    // Corrupt goal state is not a command-shape problem; the command runtime reports its cause.
+    // A domain rejection names the state that refused the command; the hint only
+    // tells the user where to look next. Corrupt state still propagates, because
+    // the command runtime reports that failure itself.
     if (error instanceof GoalError && error.code !== 'GOAL_STATE_CORRUPT') {
       return {
         kind: 'error',
-        text: 'The goal command is not valid for the current state. Run /goal to view available commands.',
+        text: `${error.message}\nRun /goal to view available commands.`,
       }
     }
     throw error
