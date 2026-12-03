@@ -269,12 +269,12 @@ class AnthropicTranslator extends BaseTranslator {
 
 /** Anthropic usage → harness TokenUsage（cache_read/cache_creation 拆出）。 */
 function translateUsage(raw: Record<string, unknown>): TokenUsage {
-  const input = typeof raw.input_tokens === 'number' ? raw.input_tokens : 0
+  const input = typeof raw.input_tokens === 'number' ? raw.input_tokens : undefined
   const cacheRead = typeof raw.cache_read_input_tokens === 'number' ? raw.cache_read_input_tokens : undefined
   const cacheWrite = typeof raw.cache_creation_input_tokens === 'number' ? raw.cache_creation_input_tokens : undefined
   return {
-    inputTokens: input,
-    outputTokens: typeof raw.output_tokens === 'number' ? raw.output_tokens : 0,
+    ...(input === undefined ? {} : { inputTokens: input }),
+    ...(typeof raw.output_tokens === 'number' ? { outputTokens: raw.output_tokens } : {}),
     ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
     ...(cacheWrite === undefined ? {} : { cacheWriteTokens: cacheWrite }),
   }

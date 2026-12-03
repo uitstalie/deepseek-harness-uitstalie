@@ -341,20 +341,28 @@ interface AppIdentity {
 
 ## `TokenUsage`
 
-Per-call token accounting. Counts are **disjoint**: `inputTokens` is uncached input only; cached input is reported separately, and billed input is the sum of the three. Adapters whose providers fold cache hits into a single prompt total (DeepSeek's `prompt_tokens`) subtract them back out. Optional `totalTokens` is an exact aggregate prompt-plus-output count preserved from the provider or reconstructed from authoritative aggregate counters; adapters omit it when unavailable or inconsistent. `reasoningTokens`, when present, is informational detail already included in `outputTokens`; totals must not add it again.
+Per-call token accounting. Counts are **disjoint**: `inputTokens` is uncached input only; cached input is reported separately, and billed input is the sum of the three. Adapters whose providers fold cache hits into a single prompt total (DeepSeek's `prompt_tokens`) subtract them back out. Every count is optional: a count the provider did not report is absent, not zero, and a consumer that needs a number treats the usage as unavailable instead of reading 0. Optional `totalTokens` is an exact aggregate prompt-plus-output count preserved from the provider or reconstructed from authoritative aggregate counters; adapters omit it when unavailable or inconsistent. `reasoningTokens`, when present, is informational detail already included in `outputTokens`; totals must not add it again.
 
 ```ts type-equiv
 /**
- * Token accounting for one model call (cache fields are optional).
+ * Token accounting for one model call (every count is optional).
  *
  * Counts are DISJOINT: `inputTokens` is uncached input only; cached input is
  * reported separately as `cacheReadTokens`/`cacheWriteTokens` (billed input =
  * sum of the three). Adapters whose providers fold cache hits into a total
  * prompt count (DeepSeek's `prompt_tokens`) subtract them out.
+ *
+ * A count the provider did not report is absent, not zero: a missing
+ * `inputTokens` or `outputTokens` says the provider disclosed no value for that
+ * side, and consumers that need a number must treat the usage as unavailable
+ * instead of reading 0. `totalTokens` may still be present when the provider
+ * reported only an aggregate.
  */
 interface TokenUsage {
-  inputTokens: number
-  outputTokens: number
+  /** Uncached prompt input; absent when the provider reported no prompt count. */
+  inputTokens?: number
+  /** Completion output; absent when the provider reported no completion count. */
+  outputTokens?: number
   /**
    * Exact full-call total including aggregate prompt and output tokens.
    *

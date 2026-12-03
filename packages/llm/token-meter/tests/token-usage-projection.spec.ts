@@ -140,6 +140,14 @@ describe('tokenUsage session projection', () => {
     expect(changes).toHaveLength(1)
   })
 
+  it('does not read a usage sample missing a required count as zero', async () => {
+    const { ctx, session } = await harness()
+    startStep(session, 1, 1)
+    usageChunk(session, { outputTokens: 6 }, 1, 1)
+
+    expect(projected(ctx, session)).toEqual(ZERO)
+  })
+
   it('replaces an earlier same-step chunk sample with the final usage', async () => {
     const { ctx, session } = await harness()
     startStep(session, 1, 1)
@@ -395,6 +403,14 @@ describe('contextPressure session projection', () => {
     startStep(session, 2, 1)
     usageChunk(session, { inputTokens: 250, outputTokens: 10 }, 2, 1)
     expect(pressure(ctx, session).pressureTokens).toBe(250)
+  })
+
+  it('leaves pressure unset for a usage sample that omits the prompt count', async () => {
+    const { ctx, session } = await harness()
+    startStep(session, 1, 1)
+    usageChunk(session, { outputTokens: 4_000 }, 1, 1)
+
+    expect(ctx.tokenMeter.contextPressure(session)).toEqual({})
   })
 
   it('carries the newest recorded capacity and replaces it on a model switch', async () => {

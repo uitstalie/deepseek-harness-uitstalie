@@ -17,8 +17,8 @@ import {
  * state machines independent; see ../../../../../.agents/notes/implemented/
  * architecture/2026-08-09-client-conversation-node-assembly.md. */
 interface UsageValue {
-  readonly inputTokens: number
-  readonly outputTokens: number
+  readonly inputTokens?: number
+  readonly outputTokens?: number
   readonly cacheReadTokens?: number
   readonly cacheWriteTokens?: number
   readonly reasoningTokens?: number
@@ -98,18 +98,26 @@ function hasInterruptionEvidence(blocks: readonly AssistantBlock[]): boolean {
 }
 
 function addUsage(current: UsageValue | undefined, next: UsageValue): UsageValue {
+  if (current === undefined) return next
+  const sum = (left: number | undefined, right: number | undefined): number | undefined =>
+    left === undefined || right === undefined ? undefined : left + right
+  const inputTokens = sum(current.inputTokens, next.inputTokens)
+  const outputTokens = sum(current.outputTokens, next.outputTokens)
+  const cacheReadTokens = current.cacheReadTokens === undefined && next.cacheReadTokens === undefined
+    ? undefined
+    : sum(current.cacheReadTokens, next.cacheReadTokens)
+  const cacheWriteTokens = current.cacheWriteTokens === undefined && next.cacheWriteTokens === undefined
+    ? undefined
+    : sum(current.cacheWriteTokens, next.cacheWriteTokens)
+  const reasoningTokens = current.reasoningTokens === undefined && next.reasoningTokens === undefined
+    ? undefined
+    : sum(current.reasoningTokens, next.reasoningTokens)
   return {
-    inputTokens: (current?.inputTokens ?? 0) + next.inputTokens,
-    outputTokens: (current?.outputTokens ?? 0) + next.outputTokens,
-    ...(current?.cacheReadTokens === undefined && next.cacheReadTokens === undefined
-      ? {}
-      : { cacheReadTokens: (current?.cacheReadTokens ?? 0) + (next.cacheReadTokens ?? 0) }),
-    ...(current?.cacheWriteTokens === undefined && next.cacheWriteTokens === undefined
-      ? {}
-      : { cacheWriteTokens: (current?.cacheWriteTokens ?? 0) + (next.cacheWriteTokens ?? 0) }),
-    ...(current?.reasoningTokens === undefined && next.reasoningTokens === undefined
-      ? {}
-      : { reasoningTokens: (current?.reasoningTokens ?? 0) + (next.reasoningTokens ?? 0) }),
+    ...inputTokens === undefined ? {} : { inputTokens },
+    ...outputTokens === undefined ? {} : { outputTokens },
+    ...cacheReadTokens === undefined ? {} : { cacheReadTokens },
+    ...cacheWriteTokens === undefined ? {} : { cacheWriteTokens },
+    ...reasoningTokens === undefined ? {} : { reasoningTokens },
   }
 }
 

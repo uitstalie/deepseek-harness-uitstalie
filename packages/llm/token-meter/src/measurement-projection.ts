@@ -10,8 +10,9 @@ import { estimateContent, estimateMessage, ROLE_OVERHEAD } from './estimate.ts'
 const seqSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).transform(SessionSeq)
 const countSchema = z.number()
 const usageFields = z.looseObject({
-  inputTokens: countSchema,
-  outputTokens: countSchema,
+  // Provider counts are optional: an absent side is unknown, not zero.
+  inputTokens: countSchema.optional(),
+  outputTokens: countSchema.optional(),
   totalTokens: countSchema.optional(),
   cacheReadTokens: countSchema.optional(),
   cacheWriteTokens: countSchema.optional(),

@@ -205,8 +205,16 @@ function streamUsage(stream: SessionEvent<'assistant/message'>['data']['stream']
  */
 function addUsage(state: StepUsageState, next: StepUsage | undefined): StepUsageState {
   if (next === undefined) return { usage: state.usage, complete: false }
+  // A sample missing either required count is not a zero measurement; the step
+  // total stays unknown and the published usage is omitted.
+  if (next.inputTokens === undefined || next.outputTokens === undefined) {
+    return { usage: state.usage, complete: false }
+  }
   if (state.usage === undefined) return { usage: next, complete: state.complete }
   const total = state.usage
+  if (total.inputTokens === undefined || total.outputTokens === undefined) {
+    return { usage: state.usage, complete: false }
+  }
   const sum = (a: number | undefined, b: number | undefined): number | undefined =>
     a === undefined || b === undefined ? undefined : a + b
   const totalTokens = sum(total.totalTokens, next.totalTokens)

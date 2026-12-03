@@ -230,17 +230,20 @@ class OpenAiResponsesTranslator extends BaseTranslator {
 
 /** Responses API usage → harness TokenUsage（cached/reasoning 拆出）。 */
 function translateUsage(raw: Record<string, unknown>): TokenUsage {
-  const input = typeof raw.input_tokens === 'number' ? raw.input_tokens : 0
-  const output = typeof raw.output_tokens === 'number' ? raw.output_tokens : 0
+  const input = typeof raw.input_tokens === 'number' ? raw.input_tokens : undefined
+  const output = typeof raw.output_tokens === 'number' ? raw.output_tokens : undefined
   const inputDetails = raw.input_tokens_details as Record<string, unknown> | undefined
   const cached = typeof inputDetails?.cached_tokens === 'number' ? inputDetails.cached_tokens : undefined
   const outputDetails = raw.output_tokens_details as Record<string, unknown> | undefined
   const reasoning = typeof outputDetails?.reasoning_tokens === 'number' ? outputDetails.reasoning_tokens : undefined
+  const cacheRead = cached === undefined
+    ? undefined
+    : input === undefined ? cached : Math.min(input, cached)
   return {
-    inputTokens: input - (cached ?? 0),
-    outputTokens: output,
+    ...(input === undefined ? {} : { inputTokens: input - (cacheRead ?? 0) }),
+    ...(output === undefined ? {} : { outputTokens: output }),
     ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
-    ...(cached === undefined ? {} : { cacheReadTokens: cached }),
+    ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
     ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
   }
 }
@@ -249,7 +252,7 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
 async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
   const json = await getJson(
     `${baseURL.replace(/\/+$/, '')}/models`,
-    { ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    (apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
     signal,
   )
   const data = (json as { data?: { id?: unknown }[] }).data ?? []

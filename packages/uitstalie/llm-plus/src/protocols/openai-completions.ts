@@ -189,20 +189,23 @@ class OpenAiCompletionsTranslator extends BaseTranslator {
 
 /** OpenAI usage 对象 → harness TokenUsage（cached 从 input 拆出，保持 DISJOINT 契约）。 */
 function translateUsage(raw: Record<string, unknown>): TokenUsage {
-  const prompt = typeof raw.prompt_tokens === 'number' ? raw.prompt_tokens : 0
-  const completion = typeof raw.completion_tokens === 'number' ? raw.completion_tokens : 0
+  const prompt = typeof raw.prompt_tokens === 'number' ? raw.prompt_tokens : undefined
+  const completion = typeof raw.completion_tokens === 'number' ? raw.completion_tokens : undefined
   const promptDetails = raw.prompt_tokens_details as Record<string, unknown> | undefined
   const cached = typeof promptDetails?.cached_tokens === 'number' ? promptDetails.cached_tokens : undefined
   const completionDetails = raw.completion_tokens_details as Record<string, unknown> | undefined
   const reasoning = typeof completionDetails?.reasoning_tokens === 'number' ? completionDetails.reasoning_tokens : undefined
   // cached 是 prompt 的子集。网关偶尔回报大于 prompt 的 cached 值，直接相减会得到
-  // 负的 inputTokens 并让 token-meter 的压力计算反向。
-  const cacheRead = cached === undefined ? 0 : Math.min(prompt, cached)
+  // 负的 inputTokens 并让 token-meter 的压力计算反向。prompt 缺失时没有可钳位的
+  // 上界，cache 值原样保留，inputTokens 缺席表示未知。
+  const cacheRead = cached === undefined
+    ? undefined
+    : prompt === undefined ? cached : Math.min(prompt, cached)
   return {
-    inputTokens: prompt - cacheRead,
-    outputTokens: completion,
+    ...(prompt === undefined ? {} : { inputTokens: prompt - (cacheRead ?? 0) }),
+    ...(completion === undefined ? {} : { outputTokens: completion }),
     ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
-    ...(cached === undefined ? {} : { cacheReadTokens: cacheRead }),
+    ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
     ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
   }
 }

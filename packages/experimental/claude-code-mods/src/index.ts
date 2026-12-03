@@ -139,6 +139,8 @@ interface TurnRecord {
 function foldAssistantMessage(turnRecord: TurnRecord, data: { message: AssistantMessage; usage?: TokenUsage }): void {
   turnRecord.answer = extractTextContent(data.message.content)
   if (data.usage === undefined) return
+  // 外部协议的 usage 报告没有「未知」取值；样本缺一侧时整条跳过，而不是把未知累加成 0。
+  if (data.usage.inputTokens === undefined || data.usage.outputTokens === undefined) return
   const { model } = data.message.source
   const usage = turnRecord.usage ?? { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0, model }
   usage.input_tokens += data.usage.inputTokens
@@ -170,7 +172,7 @@ class DetachedRuns {
 
   async drain(): Promise<void> {
     this.cancel()
-    await Promise.allSettled([...this.pending])
+    await Promise.allSettled(this.pending)
   }
 }
 

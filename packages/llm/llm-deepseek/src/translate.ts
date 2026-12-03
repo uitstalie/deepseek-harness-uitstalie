@@ -110,7 +110,7 @@ function stopReason(raw: unknown): FinishReason {
  */
 export async function* translate(events: AsyncIterable<Record<string, unknown>>, model: string): AsyncGenerator<StreamChunk> {
   const blocks = new Map<number, Block>()
-  const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 }
+  const usage: TokenUsage = {}
   let started = false
   let reason: FinishReason | undefined
   let refused: LlmError | undefined
@@ -154,7 +154,11 @@ export async function* translate(events: AsyncIterable<Record<string, unknown>>,
       else if (delta.stop_reason != null) reason = stopReason(delta.stop_reason)
       if (event.usage !== undefined) updateUsage(usage, event.usage)
     } else {
-      usage.totalTokens = usage.inputTokens + usage.outputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
+      // Only a provider-disclosed prompt and completion pair yields an exact
+      // total; a missing side stays unknown rather than becoming 0.
+      if (usage.inputTokens !== undefined && usage.outputTokens !== undefined) {
+        usage.totalTokens = usage.inputTokens + usage.outputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
+      }
       if (refused !== undefined) {
         // Tokens consumed before a refusal are billed, so report them before failing.
         yield { type: 'usage', usage }

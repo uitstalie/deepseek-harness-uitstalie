@@ -197,8 +197,8 @@ class GeminiTranslator extends BaseTranslator {
 function translateUsage(raw: Record<string, unknown>): TokenUsage {
   const thoughts = typeof raw.thoughtsTokenCount === 'number' ? raw.thoughtsTokenCount : undefined
   return {
-    inputTokens: typeof raw.promptTokenCount === 'number' ? raw.promptTokenCount : 0,
-    outputTokens: typeof raw.candidatesTokenCount === 'number' ? raw.candidatesTokenCount : 0,
+    ...(typeof raw.promptTokenCount === 'number' ? { inputTokens: raw.promptTokenCount } : {}),
+    ...(typeof raw.candidatesTokenCount === 'number' ? { outputTokens: raw.candidatesTokenCount } : {}),
     ...(typeof raw.totalTokenCount === 'number' ? { totalTokens: raw.totalTokenCount } : {}),
     ...(thoughts === undefined ? {} : { reasoningTokens: thoughts }),
   }
@@ -212,7 +212,7 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
 async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
   const json = await getJson(
     `${baseURL.replace(/\/+$/, '')}/v1beta/models`,
-    { ...(apiKey ? { 'x-goog-api-key': apiKey } : {}) },
+    (apiKey ? { 'x-goog-api-key': apiKey } : {}),
     signal,
   )
   const models = (json as { models?: { name?: unknown; displayName?: unknown }[] }).models ?? []

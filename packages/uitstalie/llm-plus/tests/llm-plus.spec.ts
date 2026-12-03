@@ -202,6 +202,24 @@ test('openai-completions: a cached count above the prompt cannot make input toke
   })
 })
 
+const OPENAI_PARTIAL_USAGE_SSE = [
+  'data: {"choices":[{"delta":{"content":"你好"},"finish_reason":"stop"}],"usage":{"completion_tokens":3,"total_tokens":10}}',
+  '',
+  'data: [DONE]',
+  '',
+].join('\n')
+
+test('openai-completions: a usage frame without prompt tokens leaves input tokens unknown', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_PARTIAL_USAGE_SSE]]
+
+  const chunks = await collect(ctx, { provider: 'ds-plus', model: 'deepseek-v4-flash', messages: [userMessage('hi')] })
+
+  const usage = chunks.find(chunk => chunk.type === 'usage')
+  expect(usage).toMatchObject({ type: 'usage', usage: { outputTokens: 3, totalTokens: 10 } })
+  expect(usage?.type === 'usage' && 'inputTokens' in usage.usage).toBe(false)
+})
+
 test('openai-completions: a usage-only frame after finish still lands before finish', async () => {
   const ctx = await mount()
   sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_TRAILING_USAGE_SSE]]

@@ -54,7 +54,7 @@ interface ReplayState {
 }
 
 /** Sum disjoint provider usage buckets without double-counting reasoning output. */
-function usageTokens(usage: TokenUsage): number {
+function usageTokens(usage: TokenUsage & { readonly inputTokens: number; readonly outputTokens: number }): number {
   return usage.inputTokens
     + (usage.cacheReadTokens ?? 0)
     + (usage.cacheWriteTokens ?? 0)
@@ -202,8 +202,13 @@ export class TokenMeter extends Service {
       const usage = anchor.usage
       // A reported measurement beats the local heuristic; the heuristic is a
       // substitute only when the provider reported nothing.
-      baseline = usage !== null
-        ? { kind: 'usage', tokens: usageTokens(usage), usage }
+      // A reported measurement is a full sample: a usage fact the provider left
+      // partially unknown cannot be read as a measured baseline of 0 for the
+      // missing side, so the estimate stands in instead.
+      const usageInputTokens = usage?.inputTokens
+      const usageOutputTokens = usage?.outputTokens
+      baseline = usage !== null && usageInputTokens !== undefined && usageOutputTokens !== undefined
+        ? { kind: 'usage', tokens: usageTokens({ ...usage, inputTokens: usageInputTokens, outputTokens: usageOutputTokens }), usage }
         : { kind: 'estimated', tokens: estimatedAnchorTokens }
       surfaceDeltaTokens = surface.surfaceTokens - anchorSurfaceTokens
     } else if (header === undefined && surface.surfaceTokens === 0) {

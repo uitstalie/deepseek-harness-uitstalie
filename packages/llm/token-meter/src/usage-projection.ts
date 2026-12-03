@@ -18,7 +18,7 @@ const zeroBuckets = (): TokenUsageProjection => ({
   cacheWriteTokens: 0,
 })
 
-const bucketsFrom = (usage: TokenUsage): TokenUsageProjection => ({
+const bucketsFrom = (usage: TokenUsage & { readonly inputTokens: number; readonly outputTokens: number }): TokenUsageProjection => ({
   uncachedInputTokens: usage.inputTokens,
   outputTokens: usage.outputTokens,
   cacheReadTokens: usage.cacheReadTokens ?? 0,
@@ -75,7 +75,7 @@ const pressureSchema: z.ZodType<ContextPressureProjection> = z.object({
 }))
 
 /** Prompt-side pressure of one request: input plus cache traffic, no output. */
-const pressureFrom = (usage: TokenUsage): number =>
+const pressureFrom = (usage: TokenUsage & { readonly inputTokens: number }): number =>
   usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
 
 /** The usage one durable Assistant settlement reports for its attempt, if any. */
@@ -135,10 +135,14 @@ export const tokenUsageProjectionDefinition = {
     }
     const sample = usageOf(event)
     if (sample === undefined) return state
+    // A sample without both counts is not a measured zero: leave the accumulated
+    // totals untouched until a complete sample arrives.
+    const inputTokens = sample.inputTokens
+    const outputTokens = sample.outputTokens
+    if (inputTokens === undefined || outputTokens === undefined) return state
     const { turn, step } = event.data
-    const usage: TokenUsage = sample
 
-    const buckets = bucketsFrom(usage)
+    const buckets = bucketsFrom({ ...sample, inputTokens, outputTokens })
     const previous = state.last !== null
       && state.last.turn === turn
       && state.last.step === step
@@ -195,8 +199,9 @@ export const contextPressureProjectionDefinition = {
       }
     }
     const usage = usageOf(event)
-    if (usage !== undefined) {
-      const pressureTokens = pressureFrom(usage)
+    const inputTokens = usage?.inputTokens
+    if (usage !== undefined && inputTokens !== undefined) {
+      const pressureTokens = pressureFrom({ ...usage, inputTokens })
       if (pressureTokens !== next.pressureTokens || next.sampledSurfaceTokens !== next.surfaceTokens) {
         next = { ...next, pressureTokens, sampledSurfaceTokens: next.surfaceTokens }
       }

@@ -23,12 +23,19 @@ export interface FixtureTurnOptions {
 }
 
 function addUsage(total: TokenUsage | undefined, step: TokenUsage): TokenUsage {
+  if (total === undefined) return step
+  const inputTokens = total.inputTokens === undefined || step.inputTokens === undefined
+    ? undefined
+    : total.inputTokens + step.inputTokens
+  const outputTokens = total.outputTokens === undefined || step.outputTokens === undefined
+    ? undefined
+    : total.outputTokens + step.outputTokens
   const next: TokenUsage = {
-    inputTokens: (total?.inputTokens ?? 0) + step.inputTokens,
-    outputTokens: (total?.outputTokens ?? 0) + step.outputTokens,
+    ...(inputTokens === undefined ? {} : { inputTokens }),
+    ...(outputTokens === undefined ? {} : { outputTokens }),
   }
   for (const key of ['cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
-    if (total?.[key] !== undefined || step[key] !== undefined) next[key] = (total?.[key] ?? 0) + (step[key] ?? 0)
+    if (total[key] !== undefined || step[key] !== undefined) next[key] = (total[key] ?? 0) + (step[key] ?? 0)
   }
   return next
 }

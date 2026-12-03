@@ -39,6 +39,7 @@ function usageFor(request: ObservedRequest, events: SessionEvent[]): TokenUsage 
 }
 
 function totalInput(usage: TokenUsage): number {
+  if (usage.inputTokens === undefined) throw new Error('provider usage omitted inputTokens')
   return usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
 }
 
