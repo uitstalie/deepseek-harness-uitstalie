@@ -441,7 +441,7 @@ describe('declaration injection', () => {
     const bench = await boot()
     const warn = vi.spyOn(bench.ctx.logger, 'warn').mockImplementation(() => {})
     const scheduled: Array<() => void> = []
-    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => { scheduled.push(callback as () => void) })
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => { scheduled.push(callback) })
     try {
       // A foreign error carrying the retired code string must not be read as owner death.
       const failure = Object.assign(new Error('setup boom'), { code: 'INACTIVE_EFFECT' })

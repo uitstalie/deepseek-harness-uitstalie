@@ -408,11 +408,12 @@ describe('FileSystemSkillProvider', () => {
 
     const observation = await provider.list({})
 
-    expect(observation).toMatchObject({
-      complete: false,
-      failures: [{ path: invalid, message: expect.stringContaining('invalid YAML frontmatter') }],
-    })
-    expect('candidates' in observation && observation.candidates.map(candidate => candidate.name)).toEqual(['good-skill'])
+    if (!('complete' in observation)) throw new Error('expected an incomplete observation')
+    expect(observation.complete).toBe(false)
+    expect(observation.failures).toHaveLength(1)
+    expect(observation.failures?.[0]?.path).toBe(invalid)
+    expect(observation.failures?.[0]?.message).toContain('invalid YAML frontmatter')
+    expect(observation.candidates.map(candidate => candidate.name)).toEqual(['good-skill'])
   })
 
   it('supports CRLF frontmatter and ignores delimiter-looking text inside YAML values', async () => {

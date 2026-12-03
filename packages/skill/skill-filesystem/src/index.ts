@@ -839,24 +839,29 @@ async function parseSkillFile(
   try {
     parsed = parseFrontmatter(raw.content)
   } catch (error) {
-    return invalid(`invalid YAML frontmatter: ${errorMessage(error)}`)
+    invalid(`invalid YAML frontmatter: ${errorMessage(error)}`)
+    return undefined
   }
   if (!parsed) {
-    return invalid('missing YAML frontmatter')
+    invalid('missing YAML frontmatter')
+    return undefined
   }
   const name = stringField(parsed.data, 'name')
   const description = stringField(parsed.data, 'description')
   if (name === undefined || description === undefined) {
-    return invalid('frontmatter requires name and description')
+    invalid('frontmatter requires name and description')
+    return undefined
   }
   if (!isSkillName(name)) {
-    return invalid(`invalid skill name "${name}"`)
+    invalid(`invalid skill name "${name}"`)
+    return undefined
   }
   let invocation
   try {
     invocation = parseInvocationPolicy(parsed.data)
   } catch (error) {
-    return invalid(`invalid invocation frontmatter: ${errorMessage(error)}`)
+    invalid(`invalid invocation frontmatter: ${errorMessage(error)}`)
+    return undefined
   }
   return {
     name,
