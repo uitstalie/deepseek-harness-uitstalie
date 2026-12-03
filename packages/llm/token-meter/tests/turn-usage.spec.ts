@@ -17,7 +17,7 @@ function usage(overrides: UsageOverrides = {}): TokenUsage {
     cacheReadTokens: 50,
     ...overrides,
   }
-  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as unknown as TokenUsage
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined))
 }
 
 function message(

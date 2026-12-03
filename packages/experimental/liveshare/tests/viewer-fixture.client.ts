@@ -1528,6 +1528,8 @@ function contextPressureOf(
   for (const event of log) {
     const sample = usageSampleOf(event)
     if (sample === undefined) continue
+    // An absent prompt count leaves the pressure unknown, as in token-meter.
+    if (sample.usage.inputTokens === undefined) continue
     pressureTokens = sample.usage.inputTokens
       + (sample.usage.cacheReadTokens ?? 0)
       + (sample.usage.cacheWriteTokens ?? 0)
