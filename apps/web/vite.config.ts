@@ -254,11 +254,9 @@ export default defineConfig({
   },
   define: {
     ...clientBuildEnvironmentDefines(process.env),
-    // vendored loader internal.ts: fromInternal() probes the Node major —
-    // "0.0.0" takes neither branch, returning undefined (exactly the empty
-    // internal slot the shell boot fills with the client module loader).
-    'process.versions.node': '"0.0.0"',
-    'process.execArgv': '[]',
+    // vendored loader internal.ts: fromInternal() returns early when the bundle
+    // has no Node process, and the shell boot fills the empty internal slot with
+    // the client module loader. The Node-only require path stays unreachable.
     // vendored loader tree.ts: import() converts drive-letter names only on win32.
     'process.platform': '"browser"',
     // vendored loader index.ts: envData falls to its default branch.

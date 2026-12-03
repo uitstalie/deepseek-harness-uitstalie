@@ -130,6 +130,11 @@ export namespace ModuleLoader {
    */
   export function fromInternal(): ModuleLoader | undefined {
     if (_cachedLoader) return _cachedLoader
+    // A browser bundle has no Node process: the host installs loader internals
+    // explicitly (the Web shell assigns `loader.internal`), so there is nothing
+    // to classify here. Without this guard the bundled call would throw instead
+    // of taking the documented no-internals path.
+    if (typeof process === 'undefined' || process.versions?.node === undefined) return
     const [major] = process.versions.node.split('.').map(Number)
     if (major < 22) return
 
