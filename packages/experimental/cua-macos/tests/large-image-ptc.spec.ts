@@ -122,7 +122,7 @@ it.skipIf(process.platform === 'win32')('delivers a valid PNG larger than 4 MiB 
       // Serialize the real next AgentLoop request using the provider's image reader
       // and message serializer, but do not contact a model endpoint.
       const prepared = await prepareImages(options.messages, connection, MODEL, context.attachments, access,
-        options.signal ?? new AbortController().signal)
+        options.signal ?? new AbortController().signal, () => {})
       const history = inlineImages(prepared.messages, prepared.versions, connection)
       const body = serialize(options, connection, history, prepared.versions, access)
       const blocks = body.messages.flatMap(message => message.content.flatMap(block => block.type === 'tool_result' ? block.content : [block]))

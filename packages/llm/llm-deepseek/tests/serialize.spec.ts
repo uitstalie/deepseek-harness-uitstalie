@@ -126,8 +126,8 @@ describe('Messages request conversion', () => {
     const store = requestImageStore(async () => version)
     const vision = resolveAdapterOptions({ models: [{ id: MODEL, inputModalities: ['text', 'image'] }] })
     const durable = createUserMessage({ content: input.content, source: { kind: 'user' } })
-    const actual = await prepareImages([input], vision, MODEL, store, () => undefined, new AbortController().signal)
-    const expected = await prepareImages([durable], vision, MODEL, store, () => undefined, new AbortController().signal)
+    const actual = await prepareImages([input], vision, MODEL, store, () => undefined, new AbortController().signal, () => {})
+    const expected = await prepareImages([durable], vision, MODEL, store, () => undefined, new AbortController().signal, () => {})
     expect(serialize(options({ messages: [input] }), vision, actual.messages, actual.versions, () => undefined))
       .toEqual(serialize(options({ messages: [durable] }), vision, expected.messages, expected.versions, () => undefined))
     expect(actual.messages[0]).toBe(input)
@@ -502,13 +502,13 @@ describe('Messages images', () => {
     const failure = new Error('cannot read first image')
     const read = vi.fn(async (_attachment: ImageAttachmentRef) => { throw failure })
     const history = [result('a', [image, { type: 'image', attachment: second }])]
-    await expect(prepareImages(history, connection, model, requestImageStore(read), access, signal)).rejects.toBe(failure)
+    await expect(prepareImages(history, connection, model, requestImageStore(read), access, signal, () => {})).rejects.toBe(failure)
     expect(read.mock.calls.map(([attachment]) => attachment.attachmentId)).toEqual([ref.attachmentId])
   })
 
   it('keeps image bytes inside tool results and deduplicates normalization', async () => {
     const history = [assistant([call()]), result('a', [image, image])]
-    const prepared = await prepareImages(history, connection, model, attachments, access, signal)
+    const prepared = await prepareImages(history, connection, model, attachments, access, signal, () => {})
     expect(prepared.versions.size).toBe(1)
     const request = serialize(options({ model }), connection, prepared.messages, prepared.versions, access)
     expect(request.messages[1]?.content[0]).toMatchObject({ type: 'tool_result', content: [
@@ -524,28 +524,28 @@ describe('Messages images', () => {
     })
     const offloadFailure: unknown = expect.objectContaining({ code: 'IMAGE_OFFLOAD_REQUIRED', offloadImages: 1 })
     const history = [result('a', [image, image])]
-    const prepared = await prepareImages(history, config, model, attachments, access, signal)
+    const prepared = await prepareImages(history, config, model, attachments, access, signal, () => {})
     expect(prepared.messages[0]?.content).toMatchObject([image, image])
     expect(() => inlineImages(prepared.messages, prepared.versions, config)).toThrow(expect.objectContaining({
       failure: offloadFailure,
     }))
     const offloaded: ImageBlock = { ...image, offloaded: true }
-    const retry = await prepareImages([result('a', [offloaded, image])], config, model, attachments, access, signal)
+    const retry = await prepareImages([result('a', [offloaded, image])], config, model, attachments, access, signal, () => {})
     expect(inlineImages(retry.messages, retry.versions, config)[0]?.content).toMatchObject([{ type: 'text' }, { type: 'image' }])
     expect(history[0]?.content).toMatchObject([image, image])
     expect(imagePricing(config, model, access).priceImages([image, image]).map(entry => entry.visualTokens))
       .toEqual([expect.any(Number), expect.any(Number)])
     const large = requestImageStore(async () => ({ ...version, bytes: 30, data: new Uint8Array(30) }))
-    const exact = await prepareImages([result('a', [image])], config, model, large, access, signal)
+    const exact = await prepareImages([result('a', [image])], config, model, large, access, signal, () => {})
     expect(() => inlineImages(exact.messages, exact.versions, config)).toThrow(expect.objectContaining({
       failure: offloadFailure,
     }))
   })
   it('rejects unsupported roles and unavailable image capabilities before HTTP', async () => {
     const history = [result('a', [image])]
-    await expect(prepareImages(history, connection, MODEL, attachments, access, signal)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
-    await expect(prepareImages(history, connection, model, undefined, access, signal)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
-    await expect(prepareImages([assistant([image])], connection, model, attachments, access, signal)).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
+    await expect(prepareImages(history, connection, MODEL, attachments, access, signal, () => {})).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
+    await expect(prepareImages(history, connection, model, undefined, access, signal, () => {})).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
+    await expect(prepareImages([assistant([image])], connection, model, attachments, access, signal, () => {})).rejects.toMatchObject({ code: 'UNSUPPORTED_CONTENT' })
     expect(() => body([result('a', [image])])).toThrow(/image/)
     expect(() => body([assistant([image])])).toThrow(/assistant/)
     // @ts-expect-error -- malformed provider input can carry a retired nested result block.

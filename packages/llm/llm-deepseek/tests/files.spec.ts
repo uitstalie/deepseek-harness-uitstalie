@@ -232,7 +232,7 @@ describe('Messages Files requests', () => {
       { type: 'image', attachment: ref, offloaded: true },
     ] })]
     const prepared = await prepareImages(messages, resolveAdapterOptions({}), 'text-model', undefined,
-      () => ({ readonlyPath: '/workspace/image.png' }), new AbortController().signal)
+      () => ({ readonlyPath: '/workspace/image.png' }), new AbortController().signal, () => {})
     expect(prepared.versions.size).toBe(0)
     expect(prepared.messages[0]?.content).toMatchObject([
       { type: 'text', text: expect.stringContaining('image omitted to fit request image limits') as string },

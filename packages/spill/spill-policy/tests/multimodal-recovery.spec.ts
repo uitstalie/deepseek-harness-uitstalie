@@ -113,7 +113,7 @@ async function setup(mode: 'native' | 'ptc' = 'native', maxInlineTokens = CAP) {
       createToolResultMessage({ callId, content, isError: false }),
       ...contexts,
     ]
-    const prepared = await prepareImages(history, connection, MODEL, ctx.attachments, access, new AbortController().signal)
+    const prepared = await prepareImages(history, connection, MODEL, ctx.attachments, access, new AbortController().signal, () => {})
     const body = serialize({ provider: 'vision', model: MODEL, messages: history }, connection, prepared.messages, prepared.versions, access)
     const blocks = body.messages.flatMap(message => message.content.flatMap(block => block.type === 'tool_result' ? block.content : [block]))
     const images = blocks.filter(block => block.type === 'image')
