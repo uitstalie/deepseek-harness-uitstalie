@@ -489,6 +489,9 @@ async function main(): Promise<void> {
     signal: loginShellRead.signal,
   }).then((result) => {
     for (const failure of result.failures) console.warn(`desktop login shell: ${failure.shell} failed (${failure.reason})`)
+    if (!result.resolved) {
+      console.error('desktop login shell: no candidate produced an environment; the Host keeps the inherited environment')
+    }
     return result.environment
   })
   let hostEnvironment: NodeJS.ProcessEnv = process.env
@@ -1158,25 +1161,49 @@ async function main(): Promise<void> {
   const showConfigurationError = (): Promise<void> => {
     configurationPrompt ??= Promise.resolve().then(async () => {
       while (channelState?.error !== undefined) {
-        const result = await ordinaryMessageBox({ type: 'error', title: locale.messages.updateFailedTitle,
+        const result = await ordinaryMessageBox(({
+          type: 'error',
+          title: locale.messages.updateFailedTitle,
           message: configurationMessage(channelState.error, locale.messages),
-          ...{ detail: channelSettings.path,
-            buttons: [locale.messages.updateReloadSettings, locale.messages.updateShowSettingsFile, locale.messages.updateClose],
-            defaultId: 0, cancelId: 2,
-            keepOpenAction: { index: 1, run: () => { shell.showItemInFolder(channelSettings.path) } },
-            action: { index: 0, run: async () => {
+          detail: channelSettings.path,
+          buttons: [
+            locale.messages.updateReloadSettings,
+            locale.messages.updateShowSettingsFile,
+            locale.messages.updateClose,
+          ],
+          defaultId: 0,
+          cancelId: 2,
+          keepOpenAction: {
+            index: 1,
+            run: () => {
+              shell.showItemInFolder(channelSettings.path)
+            },
+          },
+          action: {
+            index: 0,
+            run: async () => {
               if (channelRequests > 0 || channelState === undefined) return false
               channelRequests++
-              publishChannel({ ...channelState, changing: true })
+              publishChannel({
+                ...channelState,
+                changing: true,
+              })
               try {
                 const loaded = await channelSettings.load()
                 if (loaded.kind === 'error') {
                   configVersion = '0'
-                  publishChannel({ ...channelState, changing: true, error: configurationFailure(loaded.error) })
+                  publishChannel({
+                    ...channelState,
+                    changing: true,
+                    error: configurationFailure(loaded.error),
+                  })
                   return false
                 }
                 configVersion = loaded.configVersion
-                channelState = { ...channelState, unlocked: loaded.unlocked }
+                channelState = {
+                  ...channelState,
+                  unlocked: loaded.unlocked,
+                }
                 await updates.switchChannel(loaded.channel, async () => {})
                 publishChannel({
                   channel: updates.selectedChannel,
@@ -1186,14 +1213,20 @@ async function main(): Promise<void> {
                 return true
               } catch (error) {
                 console.error('desktop update: settings reload failed', error)
-                publishChannel({ ...channelState,
-                  ...(updates.configurationFailure === 'cleanup' ? { error: 'cleanup' as const } : {}) })
+                publishChannel({
+                  ...channelState,
+                  ...updates.configurationFailure === 'cleanup' ? { error: 'cleanup' as const } : {},
+                })
                 return false
               } finally {
-                publishChannel({ ...channelState, changing: --channelRequests > 0 })
+                publishChannel({
+                  ...channelState,
+                  changing: --channelRequests > 0,
+                })
               }
-            } } },
-        }, mandatoryUI?.confirmationWindow ?? currentDialogWindow())
+            },
+          },
+        }), mandatoryUI?.confirmationWindow ?? currentDialogWindow())
         if (result.response !== 0) return
       }
     }).finally(() => { configurationPrompt = undefined })

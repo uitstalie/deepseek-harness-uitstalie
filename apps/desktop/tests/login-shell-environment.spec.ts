@@ -57,12 +57,20 @@ describe('loginShellCandidates', () => {
     [null, ['/bin/zsh', '/bin/bash', '/bin/sh']],
   ])('tries account shell %j before distinct system shells', (shell, candidates) => {
     account.userInfo.mockReturnValueOnce({ shell })
-    expect(loginShellCandidates()).toEqual(candidates)
+    expect(loginShellCandidates({}, () => undefined)).toEqual(candidates)
   })
 
   it('uses only system shells when the account record is unreadable', () => {
     account.userInfo.mockImplementationOnce(() => { throw new Error('ENOENT: no such user') })
-    expect(loginShellCandidates()).toEqual(['/bin/zsh', '/bin/bash', '/bin/sh'])
+    expect(loginShellCandidates({}, () => undefined)).toEqual(['/bin/zsh', '/bin/bash', '/bin/sh'])
+  })
+
+  it('tries $SHELL and the platform shell list before the fixed shells', () => {
+    account.userInfo.mockReturnValueOnce({ shell: '/bin/bash' })
+    expect(loginShellCandidates(
+      { SHELL: '/usr/local/bin/fish' },
+      () => ['/usr/bin/fish', '/bin/bash'],
+    )).toEqual(['/bin/bash', '/usr/local/bin/fish', '/usr/bin/fish', '/bin/zsh', '/bin/sh'])
   })
 })
 
@@ -95,12 +103,13 @@ describe('readDesktopLoginShellEnvironment', () => {
   it('returns the inherited environment on Windows without running a shell', async () => {
     const base = { Path: 'C:\\Windows' }
     await expect(readDesktopLoginShellEnvironment(base, config, { platform: 'win32', shells: [shell('unused', 'exit 1')] }))
-      .resolves.toEqual({ environment: base, failures: [] })
+      .resolves.toEqual({ environment: base, failures: [], resolved: true })
   })
 
   it('records a candidate whose path cannot be passed to spawn', async () => {
     await expect(readDesktopLoginShellEnvironment({}, config, { platform: 'linux', shells: ['/bin/sh\0'] })).resolves.toEqual({
       environment: {}, failures: [{ shell: '/bin/sh\0', reason: expect.stringContaining('null bytes') as string }],
+      resolved: false,
     })
   })
 
@@ -108,7 +117,7 @@ describe('readDesktopLoginShellEnvironment', () => {
     const base = { PATH: '/usr/bin' }
     const signal = AbortSignal.abort()
     await expect(readDesktopLoginShellEnvironment(base, config, { platform: 'darwin', shells: ['/a', '/b'], signal })).resolves
-      .toEqual({ environment: base, failures: [{ shell: '/a', reason: 'aborted' }] })
+      .toEqual({ environment: base, failures: [{ shell: '/a', reason: 'aborted' }], resolved: false })
   })
 })
 
@@ -162,7 +171,7 @@ describe.skipIf(process.platform === 'win32')('readDesktopLoginShellEnvironment 
     const hanging = shell('hanging', `sleep 30 & echo $! > '${pidFile}'; wait`)
     const base = { PATH: '/usr/bin:/bin' }
     const result = await readDesktopLoginShellEnvironment(base, { timeoutMs: 2_000 }, { platform: 'darwin', shells: [hanging] })
-    expect(result).toEqual({ environment: base, failures: [{ shell: hanging, reason: 'timeout' }] })
+    expect(result).toEqual({ environment: base, failures: [{ shell: hanging, reason: 'timeout' }], resolved: false })
     const child = Number(readFileSync(pidFile, 'utf8'))
     await vi.waitFor(() => { expect(exited(child)).toBe(true) })
   })
@@ -181,7 +190,7 @@ describe.skipIf(process.platform === 'win32')('readDesktopLoginShellEnvironment 
       return pid
     })
     controller.abort()
-    await expect(read).resolves.toEqual({ environment: base, failures: [{ shell: hanging, reason: 'aborted' }] })
+    await expect(read).resolves.toEqual({ environment: base, failures: [{ shell: hanging, reason: 'aborted' }], resolved: false })
     await vi.waitFor(() => { expect(exited(child)).toBe(true) })
   })
 })

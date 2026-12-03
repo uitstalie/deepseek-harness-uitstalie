@@ -1,6 +1,7 @@
 /** Login-shell environment for POSIX Desktop launches that inherit only the session manager's environment. */
 
 import { spawn, type ChildProcessByStdio } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { homedir, userInfo } from 'node:os'
 import type { Readable } from 'node:stream'
 import { resolveDurationMs } from './duration-env.ts'
@@ -9,6 +10,8 @@ const DELIMITER = '_DSH_SHELL_ENV_DELIMITER_'
 const MARKER = Buffer.from(`\0${DELIMITER}\0`)
 const DUMP = `printf '\\0%s\\0' '${DELIMITER}'; command env -0 || exit; printf '\\0%s\\0' '${DELIMITER}'; exit`
 const FALLBACK_SHELLS = ['/bin/zsh', '/bin/bash', '/bin/sh'] as const
+/** System file listing the shells the platform considers available on POSIX. */
+const SYSTEM_SHELLS_FILE = '/etc/shells'
 /** Keep oh-my-zsh update prompts and tmux autostart plugins from blocking a non-terminal read. */
 const PROBE_ENVIRONMENT = { DISABLE_AUTO_UPDATE: 'true', ZSH_TMUX_AUTOSTARTED: 'true', ZSH_TMUX_AUTOSTART: 'false' } as const
 /** Variables that describe the probe shell process rather than the user's configuration. */
@@ -37,6 +40,12 @@ export interface DesktopLoginShellResult {
   /** `base` merged with the first successful shell's variables, or `base` itself when none succeeded. */
   readonly environment: NodeJS.ProcessEnv
   readonly failures: readonly DesktopLoginShellFailure[]
+  /**
+   * Whether the environment came from a decided login-shell read: true on Windows (registry
+   * environment) and when a candidate produced variables; false when every candidate failed and
+   * the Host keeps `base`, which is a degradation rather than a resolved read.
+   */
+  readonly resolved: boolean
 }
 
 /** Inputs of {@link readDesktopLoginShellEnvironment} that callers other than tests leave unset. */
@@ -58,14 +67,44 @@ export function resolveDesktopLoginShellConfig(env: NodeJS.ProcessEnv): DesktopL
   return { timeoutMs: resolveDurationMs(env, 'DSH_DESKTOP_LOGIN_SHELL_TIMEOUT_MS', 10_000) }
 }
 
+/** Read the platform's shell list; absent or unreadable means the platform declares none. */
+function systemShells(): readonly string[] | undefined {
+  try {
+    return readFileSync(SYSTEM_SHELLS_FILE, 'utf8')
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line.startsWith('/'))
+  } catch (_error) {
+    // No system shell list on this platform; the fixed candidates still apply.
+    return undefined
+  }
+}
+
 /**
- * Candidate shells in order: the account record's login shell (not `$SHELL`), then fixed system shells.
- * @returns Distinct absolute candidates; only the fixed shells when the account record is unreadable or empty.
+ * Candidate shells in order: the account record's login shell, the inherited `$SHELL`, the
+ * platform's `/etc/shells` entries, then the fixed system shells.
+ *
+ * The account record is the login shell the platform would start for a login; `$SHELL` is the
+ * shell the user is running from, which covers a changed shell before the account record is
+ * updated. The fixed shells remain the last documented fallback for a system that declares
+ * neither.
+ * @param env - inherited environment; defaults to the Desktop process environment.
+ * @param readSystemShells - reads the platform shell list; defaults to `/etc/shells`.
+ * @returns distinct absolute candidates in trial order.
  */
-export function loginShellCandidates(): readonly string[] {
+export function loginShellCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+  readSystemShells: () => readonly string[] | undefined = systemShells,
+): readonly string[] {
   let account: string | null = null
   try { account = userInfo().shell } catch (_error) { /* No account record for this uid: fixed candidates only. */ }
-  return [...new Set([...account === null || account === '' ? [] : [account], ...FALLBACK_SHELLS])]
+  const inherited = env.SHELL?.trim() ?? ''
+  return [...new Set([
+    ...account === null || account === '' ? [] : [account],
+    ...(inherited.startsWith('/') ? [inherited] : []),
+    ...(readSystemShells() ?? []),
+    ...FALLBACK_SHELLS,
+  ])]
 }
 
 /**
@@ -173,13 +212,13 @@ export async function readDesktopLoginShellEnvironment(
   base: NodeJS.ProcessEnv, config: DesktopLoginShellConfig, options: DesktopLoginShellReadOptions = {},
 ): Promise<DesktopLoginShellResult> {
   const { platform = process.platform, shells = loginShellCandidates(), signal } = options
-  if (platform === 'win32') return { environment: base, failures: [] }
+  if (platform === 'win32') return { environment: base, failures: [], resolved: true }
   const failures: DesktopLoginShellFailure[] = []
   for (const shell of shells) {
     const result = await readShell(shell, base, homedir(), config.timeoutMs, signal)
-    if (typeof result !== 'string') return { environment: mergeLoginShellEnvironment(base, result), failures }
+    if (typeof result !== 'string') return { environment: mergeLoginShellEnvironment(base, result), failures, resolved: true }
     failures.push({ shell, reason: result })
     if (result === 'aborted') break
   }
-  return { environment: base, failures }
+  return { environment: base, failures, resolved: false }
 }
