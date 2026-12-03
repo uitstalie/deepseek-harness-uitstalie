@@ -1498,22 +1498,22 @@ describe('web tools offered by route readiness', () => {
     return { ctx, fiber, warn, error, create }
   }
 
-  const rejectedWarning = (session: string) => `tool-web: cannot check whether web_search is available on provider "deepseek-account" (Session ${session}); Agents on that provider do not see it until a later check succeeds. Check that provider's Web credentials and settings: %o`
+  const rejectedWarning = (session: string) => `tool-web: cannot check whether web_search is available on provider "deepseek-account" (Session ${session}); Agents on that provider keep the tool and its calls report the failure. Check that provider's Web credentials and settings: %o`
 
-  it('hides the tool and warns once per provider with the Session and next step when readiness checks reject', async () => {
+  it('keeps the tool visible and warns once per provider when readiness checks reject', async () => {
     const failure = new Error('credential store unavailable')
     const { ctx, warn, error, create } = await controlledReadiness(() => Promise.reject(failure))
     const agent = await create('web-search-rejected')
     const other = await create('web-search-rejected-other')
     ctx.emit('credentials/record-updated', brandString<CredentialKey>('deepseek-account'))
     await settle()
-    expect(ctx.tools.get('web_search', agent)).toBeUndefined()
-    expect(ctx.tools.get('web_search', other)).toBeUndefined()
+    expect(ctx.tools.get('web_search', agent)).toBeDefined()
+    expect(ctx.tools.get('web_search', other)).toBeDefined()
     expect(warn.mock.calls).toEqual([[rejectedWarning('web-search-rejected'), failure]])
     expect(error).not.toHaveBeenCalled()
   })
 
-  it('hides a ready tool when a later check rejects, and warns again after a check succeeds', async () => {
+  it('keeps a ready tool when a later check rejects, and warns again after a check succeeds', async () => {
     const failure = new Error('credential store unavailable')
     let answer: () => Promise<boolean> = () => Promise.resolve(true)
     const { ctx, warn, create } = await controlledReadiness(() => answer())
@@ -1522,7 +1522,7 @@ describe('web tools offered by route readiness', () => {
     answer = () => Promise.reject(failure)
     ctx.emit('credentials/record-updated', brandString<CredentialKey>('deepseek-account'))
     await settle()
-    expect(ctx.tools.get('web_search', agent)).toBeUndefined()
+    expect(ctx.tools.get('web_search', agent)).toBeDefined()
     answer = () => Promise.resolve(true)
     ctx.emit('credentials/record-updated', brandString<CredentialKey>('deepseek-account'))
     await settle()
@@ -1530,7 +1530,7 @@ describe('web tools offered by route readiness', () => {
     answer = () => Promise.reject(failure)
     ctx.emit('credentials/record-updated', brandString<CredentialKey>('deepseek-account'))
     await settle()
-    expect(ctx.tools.get('web_search', agent)).toBeUndefined()
+    expect(ctx.tools.get('web_search', agent)).toBeDefined()
     expect(warn.mock.calls).toEqual([[rejectedWarning('web-search-flapping'), failure], [rejectedWarning('web-search-flapping'), failure]])
   })
 

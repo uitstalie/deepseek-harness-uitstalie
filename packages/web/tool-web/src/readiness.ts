@@ -14,8 +14,9 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
  * when a credential or the set of Web providers changes; and for Agents that
  * exist when the plugin loads. A step that starts while a check runs uses the
  * previous answer, and a newer check for the same Agent discards an older
- * one's answer. A rejected check hides the tool from that Agent and logs one
- * warning per provider until a check for that provider succeeds.
+ * one's answer. A rejected check keeps the tool visible, so a call reports the
+ * failure to the model instead of the tool disappearing, and logs one warning
+ * per provider until a check for that provider succeeds.
  * @param ctx - plugin context owning the registration and its listeners.
  * @param tool - Web tool definition.
  * @param ready - whether the provider's Web backend can authenticate for the route; `provider` is undefined when the Agent has no route.
@@ -45,9 +46,12 @@ export function addWhenRouteReady(
       available = await ready(latest.provider)
       failing.delete(latest.provider)
     } catch (error: unknown) {
+      // The tool stays visible: hiding it would leave the model unable to tell
+      // the user that the provider's credentials or settings are broken.
+      available = true
       if (!failing.has(latest.provider)) {
         failing.add(latest.provider)
-        report('warn', `tool-web: cannot check whether ${tool.name} is available on provider ${JSON.stringify(latest.provider)} (Session ${agent.id}); Agents on that provider do not see it until a later check succeeds. Check that provider's Web credentials and settings`, error)
+        report('warn', `tool-web: cannot check whether ${tool.name} is available on provider ${JSON.stringify(latest.provider)} (Session ${agent.id}); Agents on that provider keep the tool and its calls report the failure. Check that provider's Web credentials and settings`, error)
       }
     }
     if (!closed && checks.get(agent) === latest) registry.set(agent, available ? [tool.name] : [])
