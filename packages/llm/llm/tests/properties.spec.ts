@@ -111,12 +111,15 @@ describe('BlockAssembler properties', () => {
     }))
   })
 
-  it('finish reflects the last finish chunk, or defaults to stop when none arrives', () => {
+  it('finish reflects the last finish chunk, or names a stream closed without one', () => {
     fc.assert(fc.property(streamArb, (chunks) => {
       const a = feed(chunks)
       const finishes = chunks.filter(c => c.type === 'finish')
       if (finishes.length === 0) {
-        expect(a.finish).toEqual({ kind: 'stop' })
+        expect(a.finish).toEqual({
+          kind: 'error',
+          failure: { message: 'model stream ended without a finish chunk', code: 'STREAM_CLOSED' },
+        })
       } else {
         // last-write-wins: the assembler keeps the most recent finish reason.
         const last = finishes[finishes.length - 1]

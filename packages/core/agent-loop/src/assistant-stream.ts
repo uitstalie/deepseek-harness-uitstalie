@@ -134,7 +134,7 @@ export class AssistantStreamAttempt {
     return this.assembler.usage
   }
 
-  /** Terminal reason, defaulting to stop when the stream omitted one. */
+  /** Terminal reason, including an explicit STREAM_CLOSED failure when the stream omitted one. */
   get finish(): FinishReason {
     return this.assembler.finish
   }

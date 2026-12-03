@@ -215,6 +215,24 @@ describe('agent loop', () => {
     ))).toEqual(['assistant/attempt', 'assistant/message'])
   })
 
+  it('reports a stream that closed without a finish chunk as STREAM_CLOSED', async () => {
+    const ctx = await harness(new MockAdapter([textResponse('cut off').slice(0, -1)]))
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('stream-closed'), {
+      provider: 'mock',
+      model: 'mock',
+    })
+    send(agent, 'truncated')
+    await waitForIdle(ctx, agent)
+
+    const events = agent.session.snapshotEvents()
+    expect(events.filter(event => event.type === 'assistant/attempt')).toHaveLength(1)
+    expect(events.some(event => event.type === 'assistant/message')).toBe(false)
+    const turnEnd = events.findLast(event => event.type === 'turn/end')
+    expect(turnEnd?.type === 'turn/end' && turnEnd.data.reason.kind === 'error'
+      ? turnEnd.data.reason.error.code
+      : undefined).toBe('STREAM_CLOSED')
+  })
+
   it('does not emit an end frame when prepared dispatch throws before start', async () => {
     const ctx = await harness(new MockAdapter([]))
     const agent = await ctx.agentLoop.create(brandString<SessionId>('assistant-dispatch-throw'), {

@@ -215,9 +215,16 @@ export class BlockAssembler {
     return this._usage
   }
 
-  /** Finish reason from the `finish` chunk; `{kind: 'stop'}` when the stream ended without one. */
+  /**
+   * Finish reason from the `finish` chunk. A stream that ended without one
+   * reports an explicit `STREAM_CLOSED` failure rather than a fabricated stop,
+   * so the loop can decide whether to degrade or report the truncation.
+   */
   get finish(): FinishReason {
-    return this._finish ?? { kind: 'stop' }
+    return this._finish ?? {
+      kind: 'error',
+      failure: { message: 'model stream ended without a finish chunk', code: 'STREAM_CLOSED' },
+    }
   }
 
   /**

@@ -43,7 +43,10 @@ describe('BlockAssembler', () => {
     const assembler = new BlockAssembler()
     assembler.push({ type: 'text-delta', index: 0, text: 'implicit' })
     expect(assembler.blocks()).toEqual([{ type: 'text', text: 'implicit' }])
-    expect(assembler.finish).toEqual({ kind: 'stop' })
+    expect(assembler.finish).toEqual({
+      kind: 'error',
+      failure: { message: 'model stream ended without a finish chunk', code: 'STREAM_CLOSED' },
+    })
   })
 
   it('returns undefined usage when no usage chunk was received', () => {
