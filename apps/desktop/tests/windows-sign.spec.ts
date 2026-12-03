@@ -7,11 +7,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { validateDesktopPackageEnvironment } from '../scripts/desktop-package-environment.mjs'
 import { createPackagingRun } from '../scripts/packaging-run.mjs'
 import {
+  assertCompleteAuthenticodeDirectory,
   buildWindowsSigningEnvironment,
   createRedactedWindowsSigningError,
   createWindowsTokenSigner,
   installWindowsNsisBootstrapSigner,
-  repairDanglingAuthenticodeDirectory,
   scrubWindowsSigningEnvironment,
 } from '../scripts/windows-sign.mjs'
 
@@ -46,6 +46,21 @@ vi.mock('node:crypto', async importOriginal => ({
 
 const CERTIFICATE_FILE = 'C:\\release\\server.cer'
 const SIGN_SCRIPT = resolve(import.meta.dirname, '../scripts/windows-sign.cmd')
+
+/** A minimal PE32 header whose Authenticode data directory names a certificate table. */
+function peWithCertificateTable(certificateOffset: number, certificateSize: number, fileSize = 512): Buffer {
+  const executable = Buffer.alloc(fileSize)
+  const peOffset = 216
+  const optionalHeaderOffset = peOffset + 24
+  const certificateDirectoryOffset = optionalHeaderOffset + 96 + (4 * 8)
+  executable.write('MZ', 0, 'ascii')
+  executable.writeUInt32LE(peOffset, 60)
+  executable.write('PE\0\0', peOffset, 'ascii')
+  executable.writeUInt16LE(0x10B, optionalHeaderOffset)
+  executable.writeUInt32LE(certificateOffset, certificateDirectoryOffset)
+  executable.writeUInt32LE(certificateSize, certificateDirectoryOffset + 4)
+  return executable
+}
 
 describe('Windows token signing', () => {
   it.each(['invalid-primary', 'timestamp-exhausted', 'timestamp-recovered', 'normalization-corrupt'] as const)(
@@ -188,6 +203,30 @@ describe('Windows token signing', () => {
       expect(records).toContain('sign-failure')
       expect(records).not.toContain('fixture-pin')
       expect(await readFile(join(options.stateDirectory, 'attempt.json'), 'utf8')).toContain(run.directory.replaceAll('\\', '\\\\'))
+    } finally {
+      vi.mocked(execFile).mockReset()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('fails packaging before the hardware signer when the executable was truncated', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-truncated-'))
+    try {
+      const certificateFile = join(directory, 'server.cer')
+      const signTool = join(directory, 'signtool.exe')
+      const path = join(directory, 'application.exe')
+      await writeFile(certificateFile, 'code-signing-certificate-fixture')
+      await writeFile(signTool, 'fixture')
+      const executable = peWithCertificateTable(600, 100)
+      await writeFile(path, executable)
+      const run = createPackagingRun(join(directory, 'records'), {})
+      const sign = createWindowsTokenSigner({ certificateFile, signTool, tokenPin: 'fixture-pin',
+        keyContainer: 'fixture-container', runDirectory: run.directory, stateDirectory: join(directory, 'state') })
+      await expect(sign({ path, hash: 'sha256', isNest: false })).rejects.toThrow(
+        /truncated a signed binary; fix that step instead of signing a corrupt PE/,
+      )
+      expect(execFile).not.toHaveBeenCalled()
+      expect(await readFile(path)).toEqual(executable)
     } finally {
       vi.mocked(execFile).mockReset()
       await rm(directory, { recursive: true, force: true })
@@ -369,26 +408,18 @@ describe('Windows token signing', () => {
     })
   })
 
-  it('clears a certificate table inherited beyond the generated uninstaller', async () => {
+  it('refuses a certificate table inherited beyond the generated uninstaller', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-sign-'))
     const path = join(directory, 'uninstaller.exe')
-    const executable = Buffer.alloc(512)
-    const peOffset = 216
-    const optionalHeaderOffset = peOffset + 24
-    const certificateDirectoryOffset = optionalHeaderOffset + 96 + (4 * 8)
-    executable.write('MZ', 0, 'ascii')
-    executable.writeUInt32LE(peOffset, 60)
-    executable.write('PE\0\0', peOffset, 'ascii')
-    executable.writeUInt16LE(0x10B, optionalHeaderOffset)
-    executable.writeUInt32LE(600, certificateDirectoryOffset)
-    executable.writeUInt32LE(100, certificateDirectoryOffset + 4)
+    const executable = peWithCertificateTable(600, 100)
     await writeFile(path, executable)
     try {
-      await expect(repairDanglingAuthenticodeDirectory(path)).resolves.toBe(true)
-      const repaired = await readFile(path)
-      expect(repaired.readUInt32LE(certificateDirectoryOffset)).toBe(0)
-      expect(repaired.readUInt32LE(certificateDirectoryOffset + 4)).toBe(0)
-      await expect(repairDanglingAuthenticodeDirectory(path)).resolves.toBe(false)
+      await expect(assertCompleteAuthenticodeDirectory(path)).rejects.toThrow(
+        'declares an Authenticode certificate table at offset 600 of 100 bytes, but the file is only 512 bytes',
+      )
+      expect(await readFile(path)).toEqual(executable)
+      await writeFile(path, peWithCertificateTable(400, 100))
+      await expect(assertCompleteAuthenticodeDirectory(path)).resolves.toBeUndefined()
     }
     finally {
       await rm(directory, { recursive: true })

@@ -180,6 +180,7 @@ export function createWindowsTokenSigner(options) {
       }
       if (configuration.isNest) throw new Error('Windows release signing does not support appended signatures')
       if (await options.preserveSignature?.(configuration.path)) return
+      await assertCompleteAuthenticodeDirectory(configuration.path)
       const secrets = [tokenPin]
       const runDirectory = options.runDirectory ?? process.env.DSH_DESKTOP_PACKAGING_RUN_DIR
       if (!runDirectory) throw new Error('Windows hardware signing requires a supervised packaging run')
@@ -194,7 +195,6 @@ export function createWindowsTokenSigner(options) {
             env: scrubWindowsSigningEnvironment(process.env), windowsHide: true, timeout: 60_000,
           }) },
           sign: async (path) => {
-            await repairDanglingAuthenticodeDirectory(path)
             const attempt = beginWindowsSigningAttempt({ runDirectory,
               stateDirectory: options.stateDirectory, target: path })
             let result
@@ -245,21 +245,28 @@ export function createWindowsTokenSigner(options) {
 }
 
 /**
- * Clear a certificate-table entry that points beyond the end of a generated executable.
+ * Refuse a generated executable whose Authenticode certificate table points
+ * outside the file, instead of clearing the entry and signing a truncated PE.
+ * The packaging step that produced the file owns the defect; the signer only
+ * reports the file, the declared table, and the real size.
  *
  * @param {string} path Executable to inspect.
- * @returns {Promise<boolean>} Whether an invalid certificate-table entry was cleared.
+ * @returns {Promise<void>} Resolves for a header whose certificate table, if
+ *   any, lies inside the file.
+ * @throws {Error} when the header declares certificate bytes the file does not hold.
  */
-export async function repairDanglingAuthenticodeDirectory(path) {
-  const file = await open(path, 'r+')
+export async function assertCompleteAuthenticodeDirectory(path) {
+  const file = await open(path, 'r')
   try {
     const { size } = await file.stat()
     const header = Buffer.alloc(Math.min(PE_HEADER_READ_SIZE, size))
     await file.read(header, 0, header.length, 0)
-    const directoryOffset = findDanglingAuthenticodeDirectory(header, size)
-    if (directoryOffset === undefined) return false
-    await file.write(Buffer.alloc(8), 0, 8, directoryOffset)
-    return true
+    const entry = findInvalidAuthenticodeDirectory(header, size)
+    if (entry !== undefined) {
+      throw new Error(
+        `Windows code signing: ${path} declares an Authenticode certificate table at offset ${entry.offset} of ${entry.size} bytes, but the file is only ${size} bytes. The packaging step that produced this executable truncated a signed binary; fix that step instead of signing a corrupt PE.`,
+      )
+    }
   }
   finally {
     await file.close()
@@ -271,9 +278,9 @@ export async function repairDanglingAuthenticodeDirectory(path) {
  *
  * @param {Buffer} header Initial executable bytes.
  * @param {number} fileSize Complete file size.
- * @returns {number | undefined} File offset of the invalid data-directory entry.
+ * @returns {{ offset: number, size: number } | undefined} Declared certificate bytes when they do not fit.
  */
-function findDanglingAuthenticodeDirectory(header, fileSize) {
+function findInvalidAuthenticodeDirectory(header, fileSize) {
   if (header.length < 64 || header.toString('ascii', 0, 2) !== 'MZ') return undefined
   const peOffset = header.readUInt32LE(60)
   const optionalHeaderOffset = peOffset + 24
@@ -295,7 +302,7 @@ function findDanglingAuthenticodeDirectory(header, fileSize) {
     && certificateSize > 0
     && certificateOffset + certificateSize <= fileSize
     ? undefined
-    : certificateDirectoryOffset
+    : { offset: certificateOffset, size: certificateSize }
 }
 
 /**

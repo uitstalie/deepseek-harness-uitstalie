@@ -67,12 +67,13 @@ export function createRedactedWindowsSigningError(
 ): Error
 
 /**
- * Clear a certificate-table entry that points beyond the end of a generated executable.
+ * Refuse a generated executable whose Authenticode certificate table points outside the file.
  *
  * @param path Executable to inspect.
- * @returns Whether an invalid certificate-table entry was cleared.
+ * @returns Nothing; a header whose certificate table, if any, lies inside the file.
+ * @throws When the header declares certificate bytes the file does not hold.
  */
-export function repairDanglingAuthenticodeDirectory(path: string): Promise<boolean>
+export function assertCompleteAuthenticodeDirectory(path: string): Promise<void>
 
 /**
  * Sign electron-builder's temporary NSIS executable before enterprise code integrity evaluates it.
