@@ -92,6 +92,23 @@ describe('declarative preset revisions', () => {
     expect(await ctx.agentPresets.resolve()).toEqual({ id: 'standard' })
   })
 
+  it('announces the roster as definitions join, settle, and leave', async () => {
+    const ctx = await setup()
+    let changes = 0
+    ctx.on('agent-preset/roster', () => { changes++ })
+
+    const definition = await declare(ctx, contribution('standard'))
+    expect(changes).toBe(1)
+    const broken = await declare(ctx, { id: 'broken', plugins: [{ name: 'missing-preset-plugin-for-test' }] })
+    expect(changes).toBe(2)
+    expect(await ctx.agentPresets.list()).toContainEqual(expect.objectContaining({ id: 'broken', broken: expect.any(String) as string }))
+
+    await definition.dispose()
+    await broken.dispose()
+    expect(changes).toBe(4)
+    expect(await ctx.agentPresets.list()).toEqual([])
+  })
+
   it('rebinds a blank scope and preserves a child inheriting its former revision', async () => {
     const ctx = await setup()
     await declare(ctx, contribution('standard'))

@@ -28,6 +28,16 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     agentPresets: AgentPresetRegistry
   }
+
+  interface Events {
+    /**
+     * The preset roster changed: a definition registered or left, or an activation settled, so a read of
+     * {@link AgentPresetRegistry.list} that ran earlier may describe rows that are no longer current. Subscribers
+     * re-read the roster; the event carries no state of its own so a slow subscriber cannot publish a stale copy.
+     * @mode emit
+     */
+    'agent-preset/roster'(): void
+  }
 }
 
 interface Generation {
@@ -230,6 +240,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       if (disposed) return
       disposed = true
       this.definitions.delete(definition.id)
+      this.owner.emit('agent-preset/roster')
       await record.ready
       if (record.generation !== undefined) {
         record.generation.retired = true
@@ -242,6 +253,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     record.ready = this.activate(record)
     await record.ready
     await this.retryOrphanedDerivations(definition.id)
+    this.owner.emit('agent-preset/roster')
     return unregister
   }
 
