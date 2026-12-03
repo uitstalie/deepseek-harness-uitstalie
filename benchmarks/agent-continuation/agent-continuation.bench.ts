@@ -5,7 +5,7 @@ import { availableParallelism, cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
-import { ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
+import { CI_BASELINE_TIME_SCALE, ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
 import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import type { ContinuationReport } from './agent-continuation.worker.ts'
 import type { CatalogReport } from './child-catalog.worker.ts'
@@ -14,7 +14,11 @@ import { WORKLOAD } from './workload.ts'
 
 const ATTEMPTS = 5
 const WORKER_TIMEOUT_MS = 60_000
-/** Checkpoint-enabled two-CPU hosted runs have an upper observed median of 5,432.567 ms. */
+/**
+ * Checkpoint-enabled two-CPU hosted runs have an upper observed median of
+ * 5,432.567 ms. No reference-machine measurement covers the checkpoint-enabled
+ * workload, so this stays a hosted expectation pending a reference-machine run.
+ */
 const EXPECTED_PROFILE_CONTINUATION_CI_MS = 5_500
 /** Apply variance headroom and round up to a whole second; the baseline is already a CI measurement. */
 const PROFILE_CONTINUATION_BUDGET_MS = Math.ceil(
@@ -155,7 +159,7 @@ describe('standard hosted request-history calibration', () => {
     const recordedMedian = median(recorded)
 
     expect(recordedMedian).toBe(183.355397)
-    expect(recordedMedian).toBeGreaterThan(ciTimeBudget(70))
+    expect(recordedMedian).toBeGreaterThan(ciTimeBudget(70, CI_BASELINE_TIME_SCALE))
     assertRequestHistoryBudget(recordedMedian)
     assertRequestHistoryBudget(Math.max(...recorded))
     expect(REQUEST_HISTORY_BUDGET_MS).toBe(297)

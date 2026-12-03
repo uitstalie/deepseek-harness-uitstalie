@@ -7,6 +7,7 @@ import {
   type BuiltBenchmarkWorkerRun,
 } from '../support/built-worker.ts'
 import {
+  CI_BASELINE_TIME_SCALE,
   ciTimeBudget,
   PERFORMANCE_BUDGET_HEADROOM,
 } from '../support/calibration.ts'
@@ -53,7 +54,7 @@ const PTC_CASE: BenchmarkCase = {
  */
 const EXPECTED_PTC_FOLD_MS = 100
 /** Each target folds the same window, so both endpoints share one budget. */
-const PTC_FOLD_BUDGET_MS = ciTimeBudget(EXPECTED_PTC_FOLD_MS)
+const PTC_FOLD_BUDGET_MS = ciTimeBudget(EXPECTED_PTC_FOLD_MS, CI_BASELINE_TIME_SCALE)
 
 /**
  * The large window contains 500,000 streamed deltas compacted into 1,600
@@ -61,7 +62,7 @@ const PTC_FOLD_BUDGET_MS = ciTimeBudget(EXPECTED_PTC_FOLD_MS)
  * per-delta replay that needs hundreds of milliseconds for the same window.
  */
 const EXPECTED_LARGE_FOLD_MS = 16
-const LARGE_FOLD_BUDGET_MS = ciTimeBudget(EXPECTED_LARGE_FOLD_MS)
+const LARGE_FOLD_BUDGET_MS = ciTimeBudget(EXPECTED_LARGE_FOLD_MS, CI_BASELINE_TIME_SCALE)
 
 /**
  * Both windows contain equal event and compact-record counts. A fold over
@@ -173,7 +174,7 @@ describe('preparing tool arguments', () => {
     }
     const medianMs = samples.map(sample => sample.elapsedMs).toSorted((a, b) => a - b)[1]!
     const retainedMb = samples.map(sample => sample.retainedMb).toSorted((a, b) => a - b)[1]!
-    const budgetMs = ciTimeBudget(workload.expectedMs)
+    const budgetMs = ciTimeBudget(workload.expectedMs, CI_BASELINE_TIME_SCALE)
     const budgetMb = workload.expectedMb * PERFORMANCE_BUDGET_HEADROOM
     console.log(JSON.stringify({ benchmark: `conversation-fold/preparing-${workload.tool}`, samples, medianMs, retainedMb, budgetMs, budgetMb }))
     recordTimings({
@@ -205,7 +206,7 @@ describe('live Assistant text publication', () => {
     }
     const median = samples.toSorted((a, b) => a.elapsedMs - b.elapsedMs)[Math.floor(STREAMING_SAMPLES / 2)]!
     const retainedMb = samples.map(sample => sample.retainedMb).toSorted((a, b) => a - b)[Math.floor(STREAMING_SAMPLES / 2)]!
-    const budgetMs = ciTimeBudget(workload.expectedMs)
+    const budgetMs = ciTimeBudget(workload.expectedMs, CI_BASELINE_TIME_SCALE)
     const budgetMb = EXPECTED_STREAMING_RETAINED_MB * PERFORMANCE_BUDGET_HEADROOM
     const benchmarkCase: BenchmarkCase = {
       id: `conversation-fold/streaming-${workload.blockType}-${workload.pattern}-${String(workload.fragments)}`,

@@ -6,7 +6,12 @@ import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
-import { PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
+import {
+  assertReferenceExpectation,
+  CI_TIME_SCALE,
+  ciTimeBudget,
+  PERFORMANCE_BUDGET_HEADROOM,
+} from '../support/calibration.ts'
 import { recordPeakMemory, recordTimings, type BenchmarkCase, type Timing } from '../support/scaling-report.ts'
 import { anchorShape, ANCHOR_COUNT, sessionShape } from './corpus-shape.ts'
 import { subagentRank } from './synthetic-corpus.ts'
@@ -43,28 +48,29 @@ const FORK_P99_RANK = topLevelRank(Math.ceil(0.99 * CORPUS.fork) - 1)
 const FORK_LONGEST_RANK = CORPUS.fork - 1
 const WORKER = join(import.meta.dirname, '..', '.dsh-build', 'session-corpus', 'session-corpus.worker.js')
 
-/** Higher recorded median of the standard EPYC 7763 and EPYC 9V74 hosted runners, per budgeted endpoint. */
-const RECORDED_CI_MS = {
-  listBoot: 2_317.8,
-  listFirst: 3_228.7,
-  listRepeat: 2_636.4,
-  searchFirst: 144_359,
-  searchRepeat: 3_426.3,
-  forkStratumMedian: 95.5,
-  forkP99: 1_066.2,
-  forkLongest: 20_326.7,
+/**
+ * Reference-machine expectations before CI scaling and variance headroom.
+ *
+ * Search is the Apple M5 Pro first/repeat measurement; fork strata and p99 use
+ * the midpoint of their recorded ranges, and the longest fork uses 6,200 ms.
+ */
+const EXPECTED_MS = {
+  searchFirst: 57_000,
+  searchRepeat: 1_046,
+  forkStratumMedian: 30.5,
+  forkP99: 640,
+  forkLongest: 6_200,
 } as const
-/** Hosted CI expectations, rounded above {@link RECORDED_CI_MS} before variance headroom. */
-const EXPECTED_CI_MS = {
+/**
+ * Hosted budgets for list 3,000 only: no reference-machine measurement covers
+ * this corpus size, so these stay at the higher recorded hosted median plus
+ * headroom until one exists. They are excluded from {@link CI_TIME_SCALE}.
+ */
+const PENDING_REFERENCE_HOSTED_MS = {
   listBoot: 2_400,
   listFirst: 3_300,
   listRepeat: 2_700,
-  searchFirst: 145_000,
-  searchRepeat: 3_500,
-  forkStratumMedian: 100,
-  forkP99: 1_100,
-  forkLongest: 20_400,
-} as const satisfies Record<keyof typeof RECORDED_CI_MS, number>
+} as const
 /** Higher recorded peak RSS of the two runner models; memory takes headroom but no time scale. */
 const RECORDED_CI_PEAK_RSS_MB = { list: 742.7, search: 1_197.8, fork: 745.1 } as const
 const EXPECTED_CI_PEAK_RSS_MB = {
@@ -113,6 +119,10 @@ function topLevelRank(rank: number): number {
 
 function budget(expected: number): number {
   return Math.ceil(expected * PERFORMANCE_BUDGET_HEADROOM)
+}
+
+function sessionBudget(expectedMs: number): number {
+  return ciTimeBudget(expectedMs, CI_TIME_SCALE)
 }
 
 /** Test deadline for sequential workers; it outlasts their deadlines, so every child is reaped before cleanup. */
@@ -194,18 +204,58 @@ describe('Session corpus workload', () => {
     expect(sessionShape(FORK_LONGEST_RANK, CORPUS.fork).events).toBe(84_467)
   })
 
-  it('accepts every recorded hosted median and rejects one a quarter above its expectation', () => {
-    const endpoints = [
-      ...(Object.keys(EXPECTED_CI_MS) as (keyof typeof EXPECTED_CI_MS)[])
-        .map(key => [RECORDED_CI_MS[key], EXPECTED_CI_MS[key]] as const),
-      ...(Object.keys(EXPECTED_CI_PEAK_RSS_MB) as (keyof typeof EXPECTED_CI_PEAK_RSS_MB)[])
-        .map(key => [RECORDED_CI_PEAK_RSS_MB[key], EXPECTED_CI_PEAK_RSS_MB[key]] as const),
-    ]
-    expect(endpoints).toHaveLength(11)
-    for (const [recorded, expected] of endpoints) {
-      expect(recorded).toBeLessThanOrEqual(expected)
-      expectWithinBudget(recorded, budget(expected))
-      expect(() => { expectWithinBudget(Math.ceil(expected * 1.26), budget(expected)) }).toThrow()
+  /** Hosted medians recorded in the Agent Note; test evidence, never a budget. */
+  const RECORDED_HOSTED_MEDIAN_MS = {
+    searchFirst: 144_359,
+    searchRepeat: 3_426.3,
+    forkStratumMedian: 95.5,
+    forkP99: 1_066.2,
+    forkLongest: 20_326.7,
+  } as const
+  /** Hosted median divided by the reference expectation, rounded to two decimals. */
+  const RECORDED_RATIO = {
+    searchFirst: 2.53,
+    searchRepeat: 3.28,
+    forkStratumMedian: 3.13,
+    forkP99: 1.67,
+    forkLongest: 3.28,
+  } as const
+  const KEYS = Object.keys(EXPECTED_MS) as (keyof typeof EXPECTED_MS)[]
+
+  it('records every hosted-to-reference ratio', () => {
+    for (const key of KEYS) {
+      expect(RECORDED_HOSTED_MEDIAN_MS[key] / EXPECTED_MS[key]).toBeCloseTo(RECORDED_RATIO[key], 2)
+      assertReferenceExpectation(EXPECTED_MS[key], RECORDED_HOSTED_MEDIAN_MS[key])
+    }
+  })
+
+  it('rejects a hosted median used as the source expectation', () => {
+    for (const key of KEYS) {
+      expect(() => { assertReferenceExpectation(RECORDED_HOSTED_MEDIAN_MS[key], RECORDED_HOSTED_MEDIAN_MS[key]) })
+        .toThrow('hosted median')
+    }
+  })
+
+  it('accepts every recorded median under its reference-calibrated budget', () => {
+    for (const key of KEYS) {
+      const limit = sessionBudget(EXPECTED_MS[key])
+      expectWithinBudget(RECORDED_HOSTED_MEDIAN_MS[key], limit)
+      expect(() => { expectWithinBudget(limit + 1, limit) }).toThrow()
+    }
+  })
+
+  it('keeps the list 3,000 budgets pending a reference-machine measurement', () => {
+    for (const key of Object.keys(PENDING_REFERENCE_HOSTED_MS) as (keyof typeof PENDING_REFERENCE_HOSTED_MS)[]) {
+      const limit = budget(PENDING_REFERENCE_HOSTED_MS[key])
+      expectWithinBudget(PENDING_REFERENCE_HOSTED_MS[key], limit)
+      expect(() => { expectWithinBudget(limit + 1, limit) }).toThrow()
+    }
+  })
+
+  it('accepts every recorded peak RSS under its headroom-only budget', () => {
+    for (const key of Object.keys(EXPECTED_CI_PEAK_RSS_MB) as (keyof typeof EXPECTED_CI_PEAK_RSS_MB)[]) {
+      expect(RECORDED_CI_PEAK_RSS_MB[key]).toBeLessThanOrEqual(EXPECTED_CI_PEAK_RSS_MB[key])
+      expectWithinBudget(RECORDED_CI_PEAK_RSS_MB[key], budget(EXPECTED_CI_PEAK_RSS_MB[key]))
     }
   })
 })
@@ -243,9 +293,9 @@ describe('Session corpus operations', () => {
 
   it(`lists ${String(CORPUS.list)} Sessions after a cold Host boot`, async () => {
     const budgets = {
-      bootMs: budget(EXPECTED_CI_MS.listBoot),
-      firstMs: budget(EXPECTED_CI_MS.listFirst),
-      repeatMs: budget(EXPECTED_CI_MS.listRepeat),
+      bootMs: budget(PENDING_REFERENCE_HOSTED_MS.listBoot),
+      firstMs: budget(PENDING_REFERENCE_HOSTED_MS.listFirst),
+      repeatMs: budget(PENDING_REFERENCE_HOSTED_MS.listRepeat),
       peakRssMb: budget(EXPECTED_CI_PEAK_RSS_MB.list),
     }
     const reports: ListReport[] = []
@@ -272,8 +322,8 @@ describe('Session corpus operations', () => {
 
   it(`searches ${String(CORPUS.search)} Sessions with a cold and then a built content index`, async () => {
     const budgets = {
-      firstMs: budget(EXPECTED_CI_MS.searchFirst),
-      repeatMs: budget(EXPECTED_CI_MS.searchRepeat),
+      firstMs: sessionBudget(EXPECTED_MS.searchFirst),
+      repeatMs: sessionBudget(EXPECTED_MS.searchRepeat),
       peakRssMb: budget(EXPECTED_CI_PEAK_RSS_MB.search),
     }
     // One sample: the cold index build dominates this file's time.
@@ -291,9 +341,9 @@ describe('Session corpus operations', () => {
 
   it(`forks Sessions across the length distribution of ${String(CORPUS.fork)} Sessions`, async () => {
     const budgets = {
-      stratumMedianMs: budget(EXPECTED_CI_MS.forkStratumMedian),
-      p99Ms: budget(EXPECTED_CI_MS.forkP99),
-      longestMs: budget(EXPECTED_CI_MS.forkLongest),
+      stratumMedianMs: sessionBudget(EXPECTED_MS.forkStratumMedian),
+      p99Ms: sessionBudget(EXPECTED_MS.forkP99),
+      longestMs: sessionBudget(EXPECTED_MS.forkLongest),
       peakRssMb: budget(EXPECTED_CI_PEAK_RSS_MB.fork),
     }
     const reports: ForkReport[] = []

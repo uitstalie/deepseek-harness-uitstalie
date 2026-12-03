@@ -13,6 +13,8 @@ import {
   type BuiltBenchmarkWorkerRun,
 } from '../support/built-worker.ts'
 import {
+  assertReferenceExpectation,
+  CI_TIME_SCALE,
   ciTimeBudget,
   PERFORMANCE_BUDGET_HEADROOM,
 } from '../support/calibration.ts'
@@ -51,26 +53,26 @@ const SOURCE_GENERATION_BY_ACCESS = {
 /** Expected durations on the reference machine before CI scaling and variance headroom. */
 const EXPECTED_MS = {
   migrationOpen: 220,
+  reopenOpen: 12,
   read: 8,
   sessionRestore: 24,
   projection: 14,
   firstOpenFirstHistory: 220,
   reopenFirstHistory: 48,
+  firstOpenAgentResume: 180,
   reopenAgentResume: 40,
 } as const
 
-const MIGRATION_OPEN_BUDGET_MS = ciTimeBudget(EXPECTED_MS.migrationOpen)
-/** Standard two-CPU CI reopen samples span 47.4–49.2 ms; 50 ms is the rounded expectation. */
-const EXPECTED_REOPEN_CI_MS = 50
-const REOPEN_OPEN_BUDGET_MS = Math.ceil(EXPECTED_REOPEN_CI_MS * PERFORMANCE_BUDGET_HEADROOM)
-const READ_BUDGET_MS = ciTimeBudget(EXPECTED_MS.read)
-const SESSION_RESTORE_BUDGET_MS = ciTimeBudget(EXPECTED_MS.sessionRestore)
-const PROJECTION_BUDGET_MS = ciTimeBudget(EXPECTED_MS.projection)
-const FIRST_OPEN_FIRST_HISTORY_BUDGET_MS = ciTimeBudget(EXPECTED_MS.firstOpenFirstHistory)
-const REOPEN_FIRST_HISTORY_BUDGET_MS = ciTimeBudget(EXPECTED_MS.reopenFirstHistory)
-/** Reviewed hosted limit: floor(450 × 1.25); calibration records the original reference. */
-const FIRST_OPEN_AGENT_RESUME_BUDGET_MS = 562
-const REOPEN_AGENT_RESUME_BUDGET_MS = ciTimeBudget(EXPECTED_MS.reopenAgentResume)
+const sessionBudget = (expectedMs: number): number => ciTimeBudget(expectedMs, CI_TIME_SCALE)
+const MIGRATION_OPEN_BUDGET_MS = sessionBudget(EXPECTED_MS.migrationOpen)
+const REOPEN_OPEN_BUDGET_MS = sessionBudget(EXPECTED_MS.reopenOpen)
+const READ_BUDGET_MS = sessionBudget(EXPECTED_MS.read)
+const SESSION_RESTORE_BUDGET_MS = sessionBudget(EXPECTED_MS.sessionRestore)
+const PROJECTION_BUDGET_MS = sessionBudget(EXPECTED_MS.projection)
+const FIRST_OPEN_FIRST_HISTORY_BUDGET_MS = sessionBudget(EXPECTED_MS.firstOpenFirstHistory)
+const REOPEN_FIRST_HISTORY_BUDGET_MS = sessionBudget(EXPECTED_MS.reopenFirstHistory)
+const FIRST_OPEN_AGENT_RESUME_BUDGET_MS = sessionBudget(EXPECTED_MS.firstOpenAgentResume)
+const REOPEN_AGENT_RESUME_BUDGET_MS = sessionBudget(EXPECTED_MS.reopenAgentResume)
 /** Historical-reference retained heap before variance headroom. */
 const EXPECTED_AGENT_RETAINED_HEAP_MB = 26.1
 const AGENT_RETAINED_HEAP_BUDGET_MB = Math.ceil(
@@ -310,30 +312,39 @@ function expectOpenWithinBudget(value: number, budget: number): void {
 }
 
 describe('standard hosted reopen calibration', () => {
-  it('accepts the recorded two-CPU samples that exceed the historical budget', () => {
+  const RECORDED_MEDIAN_MS = 48.6
+
+  it('records the hosted-to-reference ratio instead of using it as the expectation', () => {
     const recordedMedian = median([49.2, 47.4, 49.1, 48.6, 48.1])
 
-    expect(recordedMedian).toBe(48.6)
-    expect(() => { expectOpenWithinBudget(recordedMedian, ciTimeBudget(12)) }).toThrow()
-    expectOpenWithinBudget(recordedMedian, REOPEN_OPEN_BUDGET_MS)
-    expect(REOPEN_OPEN_BUDGET_MS).toBe(63)
+    expect(recordedMedian).toBe(RECORDED_MEDIAN_MS)
+    expect(recordedMedian / EXPECTED_MS.reopenOpen).toBeCloseTo(4.05, 2)
+    assertReferenceExpectation(EXPECTED_MS.reopenOpen, recordedMedian)
+    expect(() => { assertReferenceExpectation(recordedMedian, recordedMedian) }).toThrow('hosted median')
+  })
+
+  it('leaves the recorded reopen median above the reference-calibrated budget', () => {
+    expect(REOPEN_OPEN_BUDGET_MS).toBe(40)
+    expect(() => { expectOpenWithinBudget(RECORDED_MEDIAN_MS, REOPEN_OPEN_BUDGET_MS) }).toThrow()
   })
 
   it('rejects synthetic reopen and multi-second first-open regressions', () => {
     const regressionMedian = median([74, 75, 76, 75, 74])
     expect(() => { expectOpenWithinBudget(regressionMedian, REOPEN_OPEN_BUDGET_MS) }).toThrow()
-    expect(MIGRATION_OPEN_BUDGET_MS).toBe(550)
+    expect(MIGRATION_OPEN_BUDGET_MS).toBe(732)
     expect(() => { expectOpenWithinBudget(4_000, MIGRATION_OPEN_BUDGET_MS) }).toThrow()
   })
 })
 
 describe('standard hosted first-open Agent-resume calibration', () => {
-  it('accepts recorded hosted samples while rejecting a material regression', () => {
+  it('records the hosted-to-reference ratio', () => {
     const recordedMedian = median([454.2, 454.8, 455.4, 457.8, 459.8])
 
     expect(recordedMedian).toBe(455.4)
-    expect(() => { expectOpenWithinBudget(recordedMedian, 450) }).toThrow()
+    expect(recordedMedian / EXPECTED_MS.firstOpenAgentResume).toBeCloseTo(2.53, 2)
+    assertReferenceExpectation(EXPECTED_MS.firstOpenAgentResume, recordedMedian)
     expectOpenWithinBudget(recordedMedian, FIRST_OPEN_AGENT_RESUME_BUDGET_MS)
+    expect(FIRST_OPEN_AGENT_RESUME_BUDGET_MS).toBe(599)
     expect(() => { expectOpenWithinBudget(600, FIRST_OPEN_AGENT_RESUME_BUDGET_MS) }).toThrow()
   })
 })

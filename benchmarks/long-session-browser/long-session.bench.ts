@@ -7,7 +7,7 @@ import { chromium, type Page, type CDPSession, type Locator } from 'playwright'
 import { expect, it, vi } from 'vitest'
 import { launchWebScaffold, seedSession, watchConsole, webSnapshotMode } from '../../apps/web/tests/scaffold.ts'
 import { newEnglishPage } from '../../apps/web/tests/support.ts'
-import { ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
+import { CI_BASELINE_TIME_SCALE, ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
 import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import { HISTORY_TURNS, SESSION_ID, FIRST, DONE, DELTAS, PACE_MS, syntheticHistory, syntheticReply } from './synthetic-history.ts'
 
@@ -129,12 +129,12 @@ async function watchInputOverlap(composer: Locator): Promise<void> {
 
 it('accepts recorded hosted open samples and rejects slower endpoints', () => {
   for (const value of [681.276514, 541.051233]) {
-    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(REFERENCE.open)) }).toThrow()
+    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(REFERENCE.open, CI_BASELINE_TIME_SCALE)) }).toThrow()
     expectEndpointWithinBudget(value, OPEN_BUDGET_MS)
   }
   const repeatedMedian = median([875.306861, 1083.683529, 814.700998])
   expect(repeatedMedian).toBe(875.306861)
-  expect(() => { expectEndpointWithinBudget(repeatedMedian, ciTimeBudget(REFERENCE.open)) }).toThrow()
+  expect(() => { expectEndpointWithinBudget(repeatedMedian, ciTimeBudget(REFERENCE.open, CI_BASELINE_TIME_SCALE)) }).toThrow()
   expect(() => { expectEndpointWithinBudget(repeatedMedian, 875) }).toThrow()
   expectEndpointWithinBudget(repeatedMedian, OPEN_BUDGET_MS)
   expect(OPEN_BUDGET_MS).toBe(1125)
@@ -150,7 +150,7 @@ it('accepts recorded hosted paging and Trajectory medians and rejects slower end
   ]
   for (const { samples, reference, budget, expectedBudget } of endpoints) {
     const value = median(samples)
-    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(reference)) }).toThrow()
+    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(reference, CI_BASELINE_TIME_SCALE)) }).toThrow()
     expectEndpointWithinBudget(value, budget)
     expect(budget).toBe(expectedBudget)
     expect(() => { expectEndpointWithinBudget(budget + 1, budget) }).toThrow()
@@ -453,7 +453,7 @@ it('opens, pages, navigates and streams into a 240-turn browser history', async 
   }
   const aggregate = Object.fromEntries(Object.keys(REFERENCE).map(key => [key, median(samples.map(sample => sample[key as keyof typeof REFERENCE]))]))
   const budgets: Record<string, number> = {
-    ...Object.fromEntries(Object.entries(REFERENCE).map(([key, value]) => [key, ciTimeBudget(value) + (key === 'streamWall' ? REPLAY_DURATION_MS : 0)])),
+    ...Object.fromEntries(Object.entries(REFERENCE).map(([key, value]) => [key, ciTimeBudget(value, CI_BASELINE_TIME_SCALE) + (key === 'streamWall' ? REPLAY_DURATION_MS : 0)])),
     open: OPEN_BUDGET_MS, page: PAGE_BUDGET_MS, trajectory: TRAJECTORY_BUDGET_MS,
   }
   console.log(JSON.stringify({ benchmark: 'long-session-browser/median', turns: HISTORY_TURNS, deltas: DELTAS, paceMs: PACE_MS, samples, aggregate, referenceMs: REFERENCE, expectedOpenCiMs: EXPECTED_OPEN_CI_MS, expectedPageCiMs: EXPECTED_PAGE_CI_MS, expectedTrajectoryCiMs: EXPECTED_TRAJECTORY_CI_MS, budgets }))

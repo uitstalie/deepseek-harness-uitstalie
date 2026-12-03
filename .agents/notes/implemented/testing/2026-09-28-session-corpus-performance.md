@@ -51,18 +51,18 @@ Fork workers use a 512 MiB V8 old-space limit so every runner measures the same 
 
 ## Calibration evidence
 
-Budgets use standard two-CPU hosted CI expectations (Linux x64, Node 24.21, PR #5403), rounded above the higher recorded median across the AMD EPYC 7763 and EPYC 9V74 runners and multiplied by the shared 1.25 headroom. Samples varied by up to 15% within one run; the runner models differed by up to 25% per endpoint. The hosted-to-reference ratio is 2.4 to 3.4, above the shared reference scale of 2, so reference-machine scaling would reject ordinary hosted runs.
+Budgets for search and fork use reference-machine expectations from the Apple M5 Pro runs multiplied by the measured 2.66× Session-lane CI time scale and the shared 1.25 headroom. List 3,000 has no reference-machine measurement, so its budgets remain the higher recorded hosted median plus headroom pending a reference run. The hosted-to-reference ratios span 1.67–3.28; the calibrated budgets accept every recorded median, and search repeat and the longest fork sit within 1.5% of their budgets.
 
-| Endpoint (7763 / 9V74) | Hosted medians | Expectation | Budget |
+| Endpoint (7763 / 9V74) | Hosted medians | Reference | Budget |
 |---|---|---:|---:|
-| List 3,000: boot | 2,317.8 / 2,204.5 ms | 2,400 ms | 3,000 ms |
-| List 3,000: first | 3,228.7 / 2,633.6 ms | 3,300 ms | 4,125 ms |
-| List 3,000: repeat | 2,636.4 / 2,235.1 ms | 2,700 ms | 3,375 ms |
-| Search 1,000: first (one sample) | 144,359 / 135,065 ms | 145,000 ms | 181,250 ms |
-| Search 1,000: repeat (one sample) | 3,426.3 / 2,704 ms | 3,500 ms | 4,375 ms |
-| Fork: strata median | 95.5 / 73.5 ms | 100 ms | 125 ms |
-| Fork: p99, rank 988 (7763 only) | 1,066.2 ms | 1,100 ms | 1,375 ms |
-| Fork: longest (one sample) | 19,162.1 / 20,326.7 ms | 20,400 ms | 25,500 ms |
+| List 3,000: boot | 2,317.8 / 2,204.5 ms | pending reference | 3,000 ms |
+| List 3,000: first | 3,228.7 / 2,633.6 ms | pending reference | 4,125 ms |
+| List 3,000: repeat | 2,636.4 / 2,235.1 ms | pending reference | 3,375 ms |
+| Search 1,000: first (one sample) | 144,359 / 135,065 ms | 57,000 ms | 189,525 ms |
+| Search 1,000: repeat (one sample) | 3,426.3 / 2,704 ms | 1,046 ms | 3,478 ms |
+| Fork: strata median | 95.5 / 73.5 ms | 30.5 ms | 102 ms |
+| Fork: p99, rank 988 (7763 only) | 1,066.2 ms | 640 ms | 2,128 ms |
+| Fork: longest (one sample) | 19,162.1 / 20,326.7 ms | 6,200 ms | 20,615 ms |
 | Peak RSS: list / search / fork | 742.7 / 1,197.8 / 745.1 MB (higher model) | 750 / 1,200 / 750 MB | 938 / 1,500 / 938 MB |
 
 With seeding in one process, the complete file took 294.5 s on the EPYC 7763 runner (85 s seeding, 26 s listing, 149 s searching, 34 s forking) and 266.6 s on the 9V74. With parallel preparation it took 276.8 s on the 7763: the two preparation processes took 59 s and 65 s, because they share two CPUs with Zstandard and garbage-collection threads, and writing the corpora took 4.6 s. The other cases varied by less than 3% between runs on one runner model. Each additional 1,000 listed Sessions costs about 9 s, so a larger list corpus would leave less than a tenth of the limit for runner variation.

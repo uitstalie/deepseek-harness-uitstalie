@@ -2,12 +2,12 @@
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
-import { ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
+import { CI_BASELINE_TIME_SCALE, ciTimeBudget, PERFORMANCE_BUDGET_HEADROOM } from '../support/calibration.ts'
 import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import type { ReconnectReport } from './reconnect.worker.client.ts'
 
 const REFERENCE_REPLACE_MS = 50
-const REPLACE_BUDGET_MS = ciTimeBudget(REFERENCE_REPLACE_MS)
+const REPLACE_BUDGET_MS = ciTimeBudget(REFERENCE_REPLACE_MS, CI_BASELINE_TIME_SCALE)
 const REFERENCE_RETAINED_MB = 24
 const SAMPLES = 3
 /** Replacement folds in-memory Client state; no storage access is timed. */
@@ -29,7 +29,7 @@ it('accepts recorded hosted reconnect samples and rejects replacement regression
     [64.954055, 67.441804, 65.694876],
   ]
   const recordedMedians = recordedSamples.map(samples => samples.toSorted((a, b) => a - b)[1]!)
-  expect(() => { expectReplacementWithinBudget(recordedMedians[0]!, ciTimeBudget(16)) }).toThrow()
+  expect(() => { expectReplacementWithinBudget(recordedMedians[0]!, ciTimeBudget(16, CI_BASELINE_TIME_SCALE)) }).toThrow()
   expect(() => { expectReplacementWithinBudget(recordedMedians[2]!, 63) }).toThrow()
   for (const median of recordedMedians) expectReplacementWithinBudget(median, REPLACE_BUDGET_MS)
   expect(REPLACE_BUDGET_MS).toBe(125)
