@@ -7,8 +7,8 @@ import type { DingtalkAccountState, DingtalkCommand, DingtalkOperationKind, Ding
 
 /** `auth login --no-browser` prints the authorization link alone on an indented stderr line. */
 const AUTHORIZATION_LINK = /^\s*(https:\/\/\S+)\s*$/u
-/** `auth status` reasons that dws reports as inconclusive rather than signed out. */
-const INCONCLUSIVE = new Set(['local_state_requires_repair', 'local_state_unreadable', 'ciphertext_key_mismatch', 'dek_missing', 'keychain_unavailable'])
+/** `auth status` reasons that establish a signed-out account rather than an unjudged local state. */
+const SIGNED_OUT = new Set(['token_refresh_failed'])
 const Status = z.object({
   authenticated: z.boolean(),
   reason: z.string().optional(),
@@ -28,7 +28,13 @@ function parseStatus(stdout: string): Status | undefined {
 }
 
 function readAccount(status: Status): DingtalkAccountState {
-  if (!status.authenticated) return { state: status.reason !== undefined && INCONCLUSIVE.has(status.reason) ? 'unverified' : 'signed-out' }
+  // An unrecognized reason is a local state DSH cannot judge, not a sign-out:
+  // showing "signed out" would invite a login that hides the real fault.
+  if (!status.authenticated) {
+    return {
+      state: status.reason === undefined || SIGNED_OUT.has(status.reason) ? 'signed-out' : 'unverified',
+    }
+  }
   return {
     state: 'connected',
     ...status.user_name === undefined ? {} : { userName: status.user_name },

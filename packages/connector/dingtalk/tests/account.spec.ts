@@ -23,6 +23,7 @@ const NAMELESS = status({ authenticated: true })
 const SIGNED_OUT = status({ authenticated: false, message: '未登录' })
 const EXPIRED = status({ authenticated: false, reason: 'token_refresh_failed', message: 'Token 刷新失败' })
 const UNVERIFIED = status({ authenticated: false, reason: 'keychain_unavailable', message: '系统钥匙串不可用' })
+const UNKNOWN_REASON = status({ authenticated: false, reason: 'future_local_state_fault', message: '未知故障' })
 
 type Script = (process: ScriptedProcess) => void
 
@@ -102,6 +103,7 @@ describe('DingTalk account operations', () => {
     ['no sign-in', SIGNED_OUT, { state: 'signed-out' }],
     ['a sign-in whose refresh failed', EXPIRED, { state: 'signed-out' }],
     ['a sign-in dws cannot judge', UNVERIFIED, { state: 'unverified' }],
+    ['an unrecognized local-state reason', UNKNOWN_REASON, { state: 'unverified' }],
   ])('checks %s', async (_name, reply, expected) => {
     script[STATUS] = [SIGNED_OUT, reply]
     await load()
