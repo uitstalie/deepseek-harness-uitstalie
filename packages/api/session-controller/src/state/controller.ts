@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-api-gateway'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
-import type { SessionId } from '@deepseek-ai/dsh-session'
+import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { deadline, MAX_TIMER_DELAY_MS, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
@@ -128,37 +128,42 @@ export class StateController {
   /**
    * @param sessionId - Session to sample.
    * @param signal - read cancellation.
-   * @param retried - whether a live source already redirected this read once.
    * @returns one passive state sample.
    */
-  private async readState(sessionId: SessionId, signal: AbortSignal, retried = false): Promise<SessionState> {
+  private async readState(sessionId: SessionId, signal: AbortSignal): Promise<SessionState> {
     signal.throwIfAborted()
-    const agent = this.ctx.agents.get(sessionId)
-    if (agent !== undefined) {
-      if (agent.session.header.cwd === undefined) rejectNotFound({ kind: 'session', sessionId })
-      return {
-        cursor: agent.session.seq - 1,
-        active: true,
-        running: agent.status === 'running',
-        queue: queueItems(agent),
-        pendingInput: this.pendingInput(agent.session.id),
+    for (;;) {
+      const agent = this.ctx.agents.get(sessionId)
+      if (agent !== undefined) {
+        if (agent.session.header.cwd === undefined) rejectNotFound({ kind: 'session', sessionId })
+        return {
+          cursor: agent.session.seq - 1,
+          active: true,
+          running: agent.status === 'running',
+          queue: queueItems(agent),
+          pendingInput: this.pendingInput(agent.session.id),
+        }
       }
+      const state = await this.historyController.usingObservation({ sessionId, projection: false }, signal, (observation) => {
+        // A live source means the Session attached during this read. A registered Agent,
+        // or an open turn that only an Agent can close, is still arriving: retry rather
+        // than report a running Session as inactive.
+        if (observation.source === 'live'
+          && (this.ctx.agents.get(sessionId) !== undefined || hasOpenTurn(observation.events))) {
+          return undefined
+        }
+        if (observation.header.cwd === undefined) rejectNotFound({ kind: 'session', sessionId })
+        return {
+          cursor: observation.cursor,
+          active: false,
+          running: false,
+          queue: null,
+          pendingInput: this.pendingInput(observation.header.id),
+        }
+      })
+      signal.throwIfAborted()
+      if (state !== undefined) return state
     }
-    const state = await this.historyController.usingObservation({ sessionId, projection: false }, signal, (observation) => {
-      // A live source means the Session attached during this read; report its live state
-      // rather than a live cursor paired with an inactive sample.
-      if (!retried && observation.source === 'live') return undefined
-      if (observation.header.cwd === undefined) rejectNotFound({ kind: 'session', sessionId })
-      return {
-        cursor: observation.cursor,
-        active: false,
-        running: false,
-        queue: null,
-        pendingInput: this.pendingInput(observation.header.id),
-      }
-    })
-    signal.throwIfAborted()
-    return state ?? this.readState(sessionId, signal, true)
   }
 
   private pendingInput(sessionId: SessionId): readonly SessionPendingInput[] {
@@ -169,6 +174,21 @@ export class StateController {
     }
     return [...kinds]
   }
+}
+
+/**
+ * Whether the newest committed turn boundary left a turn open. A live Session
+ * with an open turn has an Agent that is still registering or running.
+ * @param events - committed events in log order.
+ * @returns true when a `turn/start` follows the newest `turn/end`.
+ */
+function hasOpenTurn(events: readonly SessionEvent[]): boolean {
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (event?.type === 'turn/end') return false
+    if (event?.type === 'turn/start') return true
+  }
+  return false
 }
 
 /**

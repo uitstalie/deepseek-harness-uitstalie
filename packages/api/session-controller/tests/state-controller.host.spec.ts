@@ -95,6 +95,19 @@ describe('StateController', () => {
     expect(lookups).toBeGreaterThan(1)
   })
 
+  it('keeps retrying while successive live reads still cannot resolve the Agent', async () => {
+    const f = await fixture()
+    f.session.append('turn/start', { turn: 1 })
+    const agent = f.live('running')
+    const read = vi.spyOn(f.history, 'usingObservation')
+    let lookups = 0
+    // The Agent is invisible to the first two lookups, then arrives on the third.
+    f.get.mockImplementation(() => (lookups++ < 3 ? undefined : agent as never))
+    const state = await f.controller.state(f.request, new AbortController().signal)
+    expect(state).toMatchObject({ active: true, running: true })
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
   it('rejects a live state read whose Session records no cwd', async () => {
     const f = await fixture()
     const session = f.ctx.sessions.create(brandString<SessionId>('no-cwd-live'))
