@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MarketIndexError, marketInstallTarget, parseMarketIndex } from '../src/index.ts'
+import { MarketIndexError, marketInstallTarget, parseMarketIndex, parseMarketPlugin } from '../src/index.ts'
 
 const INDEX_URL = 'https://market.example/dsh/index.json'
 const COMMIT = '3f9c2e1d8a4b6c0e7f1a2b3c4d5e6f708192a3b4'
@@ -43,6 +43,27 @@ function entryRejection(overrides: Record<string, unknown>): string {
 function versionRejection(overrides: Record<string, unknown>): string {
   return entryRejection({ versions: [npmVersion(overrides)] })
 }
+
+describe('parseMarketPlugin', () => {
+  it('validates one entry and keeps the error path relative to it', () => {
+    try {
+      parseMarketPlugin(entry({ versions: [npmVersion({ version: 'v1.2.3' })] }), INDEX_URL)
+      throw new Error('the entry was accepted')
+    } catch (error) {
+      expect(error).toBeInstanceOf(MarketIndexError)
+      expect(error).toMatchObject({ path: '$.versions[0].version', reason: 'must be an exact SemVer version' })
+    }
+    expect(parseMarketPlugin(entry(), INDEX_URL).name).toBe('@scope/dsh-foo')
+  })
+
+  it('checks declared ids against the metadata the caller supplies', () => {
+    expect(() => parseMarketPlugin(entry({ metadata: { labels: ['official'] } }), INDEX_URL))
+      .toThrow('$.metadata.labels[0] references undeclared id "official"')
+    expect(parseMarketPlugin(entry({ metadata: { labels: ['official'] } }), INDEX_URL, {
+      categories: {}, labels: { official: { title: 'Official' } }, sortKeys: {},
+    }).metadata.labels).toEqual(['official'])
+  })
+})
 
 describe('parseMarketIndex', () => {
   it('accepts a complete index, fills absent groups, resolves relative icons, orders versions, and drops unknown members', () => {

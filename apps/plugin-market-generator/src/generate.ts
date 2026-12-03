@@ -1,7 +1,12 @@
 /** Turn a source list into a validated format-1 index, reusing cached results for unchanged releases and commits. */
 import { existsSync } from 'node:fs'
 import { join, posix } from 'node:path'
-import { parseMarketIndex, type MarketSortKeyDeclaration } from '@deepseek-ai/dsh-plugin-market-index'
+import {
+  MarketIndexError,
+  parseMarketIndex,
+  parseMarketPlugin,
+  type MarketSortKeyDeclaration,
+} from '@deepseek-ai/dsh-plugin-market-index'
 import semver from 'semver'
 import { cacheKey, gitRefs, npmPackument, npmTarball, withGitObjects, type FetchLimits, type GitObjects, type GitTransports } from './fetchers.ts'
 import { readJsonFile, writeIfChanged, type PackageFiles } from './files.ts'
@@ -72,14 +77,26 @@ const VALIDATION_URL = 'https://index.invalid/index.json'
 /** Part of every cache key; change it when the way entries are derived changes, so cached results are rebuilt. */
 const CACHE_VERSION = 8
 
-/** Why the index format rejects these plugins, or undefined when it accepts them. */
-function invalid(plugins: unknown): string | undefined {
+/** Why the format rejects one generated entry, or undefined when it accepts it. */
+function pluginProblem(entry: unknown): string | undefined {
   try {
-    parseMarketIndex({ format: 1, title: 'check', plugins }, VALIDATION_URL)
+    parseMarketPlugin(entry, VALIDATION_URL)
     return undefined
-  } catch (error) {
-    return (error as Error).message
+  } catch (error: unknown) {
+    if (!(error instanceof MarketIndexError)) throw error
+    // The parser path is relative to the entry; name the entry without rewriting the message.
+    return `${error.path === '$' ? 'entry' : `entry${error.path.slice(1)}`} ${error.reason}`
   }
+}
+
+/** Why the format rejects these plugins, or undefined when it accepts every entry. */
+function entriesProblem(plugins: unknown): string | undefined {
+  if (!Array.isArray(plugins)) return 'plugins must be an array'
+  for (const entry of plugins) {
+    const problem = pluginProblem(entry)
+    if (problem !== undefined) return problem
+  }
+  return undefined
 }
 
 /** Combine releases of one package into an entry whose display fields come from the highest version. */
@@ -106,7 +123,7 @@ class Cache {
   }
 
   usable(plugins: unknown): plugins is GeneratedEntry[] {
-    return invalid(plugins) === undefined
+    return entriesProblem(plugins) === undefined
       && (plugins as GeneratedEntry[]).every(({ icon }) => icon === undefined || icon.startsWith('data:')
         || (icon.startsWith('icons/') && GENERATED_ICON.test(icon.slice('icons/'.length)) && existsSync(join(this.dir, icon))))
   }
@@ -148,7 +165,7 @@ function releaseOf(
     name,
     version: { version, publishTimestamp, source, ...typeof range === 'string' ? { engines: { dsh: range } } : {} },
   }
-  const problem = range instanceof Error ? range.message : invalid([entryOf(name, [release])])?.replace('$.plugins[0]', 'entry')
+  const problem = range instanceof Error ? range.message : pluginProblem(entryOf(name, [release]))
   if (problem === undefined) return release
   warn(`${name}@${version} skipped: ${problem}`)
   return undefined
@@ -313,7 +330,7 @@ async function headPackages(files: PackageFiles, warn: (message: string) => void
 
 /** Run `work` over `items` with at most `limit` in flight, keeping results in input order. */
 async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array<R>(items.length)
+  const results: R[] = []
   let next = 0
   const worker = async (): Promise<void> => {
     while (next < items.length) {
@@ -333,7 +350,7 @@ async function mapLimited<T, R>(items: readonly T[], limit: number, work: (item:
  */
 export async function generate(options: GenerateOptions): Promise<GenerateResult> {
   const cache = new Cache(options.cacheDir)
-  const failed: (string | undefined)[] = new Array<string | undefined>(options.sources.length)
+  const failed: (string | undefined)[] = []
   const results = await mapLimited(options.sources, options.concurrency, async (source, position) => {
     const lastFile = join(options.cacheDir, 'last', `${cacheKey(JSON.stringify([CACHE_VERSION, options.registry, options.inlineIconBytes, source.line]))}.json`)
     try {

@@ -292,6 +292,30 @@ function plugin(value: unknown, path: string, index: MarketIndexMetadata, indexU
   }
 }
 
+/** Declarations for an entry checked outside a complete index: no category, label, or sort key is declared. */
+const NO_DECLARATIONS: MarketIndexMetadata = { categories: {}, labels: {}, sortKeys: {} }
+
+/**
+ * Validate one plugin entry against the declarations an index provides.
+ *
+ * The error path is relative to the entry, such as `$.versions[0].version`, so a
+ * caller that knows which entry it checked can name that entry beside the path
+ * instead of rewriting the parser's message.
+ * @param value - the candidate plugin entry.
+ * @param indexUrl - absolute URL of the index the entry belongs to; relative icon references resolve against it.
+ * @param metadata - declarations the entry's category, labels, and sort keys must name; absent declares none.
+ * @returns the validated entry, with its versions in descending SemVer precedence.
+ * @throws {MarketIndexError} for the first violated rule.
+ */
+export function parseMarketPlugin(
+  value: unknown,
+  indexUrl: string,
+  metadata: MarketIndexMetadata = NO_DECLARATIONS,
+): MarketPlugin {
+  if (!URL.canParse(indexUrl)) fail('$', `index URL ${JSON.stringify(indexUrl)} must be an absolute URL`)
+  return plugin(value, '$', metadata, new URL(indexUrl))
+}
+
 /**
  * Validate a parsed format-1 index. Members the format does not define are ignored and dropped.
  * Null plugin metadata fields normalize like absent fields; null sort values are omitted, while zero is retained.
