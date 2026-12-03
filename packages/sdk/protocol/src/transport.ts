@@ -1,7 +1,8 @@
 /**
  * Newline-delimited JSON-RPC 2.0 over byte streams. Frames with `id` and
  * `method` are requests, `id` alone is a response, and `method` alone is a
- * notification. Malformed lines are ignored; handler failures become error frames.
+ * notification. A line that is not one of those frames fails the transport;
+ * handler failures become error frames.
  *
  * @module @deepseek-ai/dsh-sdk-protocol/transport
  */
@@ -24,6 +25,27 @@ export class JsonRpcResponseError extends Error {
   constructor(readonly code: number | undefined, message: string, readonly data?: unknown) {
     super(message)
     this.name = 'JsonRpcResponseError'
+  }
+}
+
+/**
+ * A peer wrote a line that is not a JSON-RPC 2.0 frame, or was not JSON at all.
+ *
+ * The transport treats the stream as protocol-only: once a line cannot be
+ * recognized, no later frame can be trusted to pair with a request, so pending
+ * and later requests reject with this error instead of waiting for a response
+ * that may never be framed. The message carries a bounded, JSON-escaped preview
+ * of the offending line so the peer's stray output can be diagnosed without
+ * dumping unbounded or control-character content into an error report.
+ */
+export class JsonRpcProtocolError extends Error {
+  /**
+   * @param detail - what made the line unrecognizable, appended to the message.
+   * @param line - the offending line; it is clipped and JSON-escaped.
+   */
+  constructor(detail: string, line: string) {
+    super(`${detail}: ${previewLine(line)}`)
+    this.name = 'JsonRpcProtocolError'
   }
 }
 
@@ -59,6 +81,8 @@ interface PendingRequest {
  * listeners; {@link close} detaches them and rejects pending requests without
  * destroying the streams. Closure, input end, and input errors permanently reject
  * later outbound requests with the first failure; start does not reset that failure.
+ * Any line that is not a JSON-RPC frame permanently fails the stream the same
+ * way, with {@link JsonRpcProtocolError}.
  * Missing request handlers return `-32601`; handler
  * failures return `-32603`. Notifications without a handler are dropped.
  */
@@ -205,14 +229,21 @@ export class JsonRpcLineTransport implements JsonRpcTransportPeer {
   }
 
   private async handleLine(line: string): Promise<void> {
+    if (this.failure !== undefined) return
     let message: unknown
     try {
       message = JSON.parse(line)
     } catch {
-      // Only JSON syntax errors reach this catch; malformed peer lines are ignored.
+      // stdout is the protocol channel: a line that does not parse means the
+      // peer wrote a log line there, so report it instead of leaving callers
+      // waiting for a response that was never framed.
+      this.failPending(new JsonRpcProtocolError('unrecognized non-JSON line on the protocol stream', line))
       return
     }
-    if (!message || typeof message !== 'object') return
+    if (!message || typeof message !== 'object' || Array.isArray(message)) {
+      this.failPending(new JsonRpcProtocolError('unrecognized JSON value on the protocol stream', line))
+      return
+    }
     const frame = message as Record<string, unknown>
     const id = frame.id
     const method = frame.method
@@ -226,7 +257,9 @@ export class JsonRpcLineTransport implements JsonRpcTransportPeer {
     }
     if (typeof method === 'string') {
       this.notificationHandler?.(method, objectParams(frame.params))
+      return
     }
+    this.failPending(new JsonRpcProtocolError('unrecognized JSON-RPC frame on the protocol stream', line))
   }
 
   private async handleIncomingRequest(id: JsonRpcId, method: string, params: Record<string, unknown>): Promise<void> {
@@ -283,4 +316,10 @@ function objectParams(params: unknown): Record<string, unknown> {
 /** Normalize an abort reason into the rejection Error (a non-Error reason is stringified). */
 function abortError(reason: unknown): Error {
   return reason instanceof Error ? reason : new Error(`JSON-RPC request aborted: ${String(reason)}`)
+}
+
+/** Bound and escape one offending line for an error message. */
+function previewLine(line: string): string {
+  const clipped = line.length > 200 ? `${line.slice(0, 200)}…` : line
+  return JSON.stringify(clipped)
 }

@@ -860,6 +860,33 @@ for line in sys.stdin:
             client.initialize(provider="deepseek-official", cwd="/workspace", model="dsagent")
 
 
+def test_client_fails_a_pending_request_on_an_unrecognized_json_frame(tmp_path: Path) -> None:
+    script = tmp_path / "fake_bridge.py"
+    script.write_text(
+        """
+import json
+import sys
+
+for line in sys.stdin:
+    msg = json.loads(line)
+    if msg.get("method") == "initialize":
+        # stdout is the protocol channel: a parsed JSON value that is not a
+        # request, response, or notification is still a runtime defect.
+        print(json.dumps({"jsonrpc": "2.0", "params": {}}), flush=True)
+    elif msg.get("method") == "shutdown":
+        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {}}), flush=True)
+        break
+""".strip()
+    )
+
+    with HarnessClient(_launch_args=(sys.executable, str(script))) as client:
+        with pytest.raises(
+            SdkProtocolError,
+            match=r"unrecognized JSON-RPC frame to stdout",
+        ):
+            client.initialize(provider="deepseek-official", cwd="/workspace", model="dsagent")
+
+
 def test_client_request_times_out_when_bridge_does_not_respond(tmp_path: Path) -> None:
     script = tmp_path / "fake_bridge.py"
     script.write_text(

@@ -74,7 +74,7 @@ The profile composition owns each root agent's tools. `input`, `output`, and `ex
 
 ### stdout is the protocol
 
-Stdout carries only JSON-RPC frames, so clients can parse every byte; diagnostics belong on stderr. Keep stdout loggers out of the composed tree.
+Stdout carries only JSON-RPC frames, so clients can parse every byte; diagnostics belong on stderr. Keep stdout loggers out of the composed tree. A client that reads a line which is not a frame fails its transport with `JsonRpcProtocolError` instead of ignoring the line, so this rule is enforced at the wire end rather than left to be discovered as a timeout.
 
 ### What SDK clients can do
 
@@ -234,7 +234,7 @@ These limits define when the plugin needs special operational care. They are cur
 
 - **The wire has no per-session close or prompt-cancel method** — SDK-created agents remain live until process shutdown.
 - **There is no per-prompt result** — `MessageId` identifies inbox admission only. Clients that own an automation interval must define and observe it themselves. If a turn fails before the claimed prompt's step starts, the prompt returns to the head of the queue and runs on the next prompt. The wire has no queue-management method to remove it.
-- **stdout purity is deployment-enforced** — a surrounding config can still load a stdout logger and corrupt the JSON-RPC channel; this plugin does not inspect or veto sibling loggers.
+- **stdout purity is deployment-enforced** — a surrounding config can still load a stdout logger and corrupt the JSON-RPC channel; this plugin does not inspect or veto sibling loggers. The client-side transport reports the first non-frame line as `JsonRpcProtocolError`, so the corruption surfaces as a failed request rather than a silent timeout.
 - **Automatic adapter mounting is DeepSeek-specific** — `initialize` can reuse any pre-registered model adapter, but its only fallback mounts the DeepSeek adapter.
 
 <a id="dev-note"></a>

@@ -1,7 +1,7 @@
 import { once } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { JsonRpcLineTransport, JsonRpcResponseError } from '../src/index.ts'
+import { JsonRpcLineTransport, JsonRpcProtocolError, JsonRpcResponseError } from '../src/index.ts'
 
 function transportPair() {
   const aToB = new PassThrough()
@@ -145,7 +145,7 @@ describe('JsonRpcLineTransport', () => {
     b.close()
   })
 
-  it('ignores malformed frames and accepts notifications without params', async () => {
+  it('accepts notifications without params', async () => {
     const { aToB, b } = transportPair()
     const notifications: Record<string, unknown>[] = []
     b.onNotification((method, params) => {
@@ -154,10 +154,6 @@ describe('JsonRpcLineTransport', () => {
     b.start()
     b.start()
 
-    aToB.write('not json\n')
-    aToB.write('\n')
-    aToB.write('null\n')
-    aToB.write('{"jsonrpc":"2.0","params":{}}\n')
     aToB.write('{"jsonrpc":"2.0","method":"tick"}\n')
     aToB.emit('data', '{"jsonrpc":"2.0","method":"string-chunk"}\n')
     await new Promise(resolve => setTimeout(resolve, 10))
@@ -167,6 +163,36 @@ describe('JsonRpcLineTransport', () => {
       { method: 'string-chunk', params: {} },
     ])
     b.close()
+  })
+
+  it('fails the stream when stdout carries a non-JSON line', async () => {
+    const { aToB, b } = transportPair()
+    b.start()
+
+    const pending = b.request('never-replies', {})
+    aToB.write('node warning: experimental loader\n')
+
+    const failure = await pending.then(
+      () => { throw new Error('request unexpectedly succeeded') },
+      (error: unknown) => error,
+    )
+    expect(failure).toBeInstanceOf(JsonRpcProtocolError)
+    expect((failure as Error).message).toContain('unrecognized non-JSON line on the protocol stream')
+    expect((failure as Error).message).toContain('node warning: experimental loader')
+    // The stream is failed permanently: a later request cannot be framed either.
+    await expect(b.request('after-stray-line', {})).rejects.toBeInstanceOf(JsonRpcProtocolError)
+    b.close()
+  })
+
+  it('fails the stream when a JSON line is not a request, response, or notification', async () => {
+    for (const line of ['null', '42', '[]', '{"jsonrpc":"2.0","params":{}}']) {
+      const { aToB, b } = transportPair()
+      b.start()
+      const pending = b.request('never-replies', {})
+      aToB.write(`${line}\n`)
+      await expect(pending).rejects.toBeInstanceOf(JsonRpcProtocolError)
+      b.close()
+    }
   })
 
   it('preserves multibyte UTF-8 characters split across Buffer chunks', async () => {

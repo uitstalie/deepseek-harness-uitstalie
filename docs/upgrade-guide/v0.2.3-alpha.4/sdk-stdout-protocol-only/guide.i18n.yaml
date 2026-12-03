@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/sdk-stdout-protocol-only/guide.md
+/:
+  en: a7c0b35dd739f4c3
+  zh: 7ab28e530ea06350
+/sdk-stdout-must-carry-only-json-rpc-frames:
+  en: e6d54acd2c4bf136
+  zh: 4ed6dd1d8cca2239
+/sdk-stdout-must-carry-only-json-rpc-frames/change:
+  en: a4b7258722c71f1b
+  zh: 4bab0dc1f1d27eaa
+/sdk-stdout-must-carry-only-json-rpc-frames/migration:
+  en: 2c1c9d27cf0c0c66
+  zh: c7767ea03807701c

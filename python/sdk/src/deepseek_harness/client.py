@@ -65,6 +65,7 @@ class HarnessClient:
         self._requests: queue.Queue[IncomingRequest | BaseException] = queue.Queue()
         self._stderr_lines: deque[str] = deque(maxlen=400)
         self._protocol_lines: deque[str] = deque(maxlen=20)
+        self._protocol_failed = False
         self._reader_thread: threading.Thread | None = None
         self._stderr_thread: threading.Thread | None = None
         self._question_tasks: dict[str, tuple[threading.Event, threading.Thread]] = {}
@@ -448,6 +449,8 @@ class HarnessClient:
             for line in proc.stdout:
                 if not line.strip():
                     continue
+                if self._protocol_failed:
+                    continue
                 try:
                     message = json.loads(line)
                 except json.JSONDecodeError:
@@ -469,6 +472,7 @@ class HarnessClient:
         request fails with ``SdkProtocolError``.
         """
         text = line.rstrip("\r\n")
+        self._protocol_failed = True
         self._protocol_lines.append(text)
         proc = self._proc
         _runtime_logger.error(
@@ -478,6 +482,27 @@ class HarnessClient:
         )
         self._fail_waiters(
             SdkProtocolError(f"DeepSeek Harness runtime wrote a non-JSON line to stdout: {text!r}")
+        )
+
+    def _reject_unrecognized_frame(self, message: object) -> None:
+        """Fail pending work on a JSON stdout line that is not a JSON-RPC frame.
+
+        stdout is the protocol channel, so a parsed value that is not a
+        request, response, or notification means the runtime wrote something
+        else there. Ignoring it would hide the defect until a request times out;
+        the line is kept in the diagnostics and every pending request fails.
+        """
+        text = json.dumps(message, separators=(",", ":"))
+        self._protocol_failed = True
+        self._protocol_lines.append(text)
+        proc = self._proc
+        _runtime_logger.error(
+            "dsh runtime[%s] wrote an unrecognized JSON-RPC frame to stdout: %s",
+            None if proc is None else proc.pid,
+            text,
+        )
+        self._fail_waiters(
+            SdkProtocolError(f"DeepSeek Harness runtime wrote an unrecognized JSON-RPC frame to stdout: {text!r}")
         )
 
     def _stderr_loop(self) -> None:
@@ -491,6 +516,7 @@ class HarnessClient:
 
     def _handle_message(self, message: object) -> None:
         if not isinstance(message, dict):
+            self._reject_unrecognized_frame(message)
             return
         msg_id = message.get("id")
         method = message.get("method")
@@ -539,6 +565,8 @@ class HarnessClient:
                     delivered = True
             if not delivered:
                 self._notifications.put(notification)
+            return
+        self._reject_unrecognized_frame(message)
 
     def _fail_waiters(self, exc: BaseException) -> None:
         with self._lock:

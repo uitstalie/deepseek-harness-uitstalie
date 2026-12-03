@@ -74,7 +74,7 @@ profile 组合拥有每个根 agent 的工具。`input`、`output` 与 `exit` �
 
 ### stdout 即协议
 
-Stdout 只承载 JSON-RPC 帧，客户端可以逐字节解析；诊断信息应写入 stderr。请勿在组合的插件树中加入 stdout logger。
+Stdout 只承载 JSON-RPC 帧，客户端可以逐字节解析；诊断信息应写入 stderr。请勿在组合的插件树中加入 stdout logger。客户端读到不是帧的行时会以 `JsonRpcProtocolError` 使传输失败，而不是忽略该行；因此这条规则在协议端就会被强制，而不是留待调用方以超时去发现。
 
 ### SDK 客户端可以做什么
 
@@ -234,7 +234,7 @@ Stdout 只承载 JSON-RPC 帧，客户端可以逐字节解析；诊断信息应
 
 - **协议没有逐会话关闭或提示词取消方法**——SDK 创建的 agent 会一直存活到进程关闭。
 - **没有逐提示词结果**——`MessageId` 只标识 inbox 准入。拥有自动化活动区间的客户端必须自行定义并观察该区间。如果轮次在已领取提示词的步骤开始前失败，提示词回到队首，在下一次提示词到达时运行。协议没有删除它的队列管理方法。
-- **stdout 纯净性由部署保证**——外围配置仍可能加载 stdout logger 并破坏 JSON-RPC 通道；此插件不会检查或否决同级 logger。
+- **stdout 纯净性由部署保证**——外围配置仍可能加载 stdout logger 并破坏 JSON-RPC 通道；此插件不会检查或否决同级 logger。客户端传输会把首个非帧行报告为 `JsonRpcProtocolError`，因此损坏会表现为请求失败，而不是静默超时。
 - **自动挂载适配器仅支持 DeepSeek**——`initialize` 可以复用任何预先注册的模型适配器，但唯一的回退行为是挂载 DeepSeek 适配器。
 
 <a id="dev-note"></a>
