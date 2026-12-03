@@ -454,7 +454,9 @@ describe('lsp-stdio end to end over a fake server', () => {
 
   it('fails the active query when the server crashes on open, and replaces it next query', async () => {
     const ctx = await mount({ LSP_FAKE_CRASH_ON_OPEN: '1', LSP_FAKE_DEF: 'null' }, { shutdownTimeoutMs: 100, killGraceMs: 100 })
+    const warn = vi.spyOn(ctx.logger, 'warn')
     await expect(ctx.lsp.query(query('goToDefinition'))).rejects.toMatchObject({ name: 'LspError', code: 'LSP_SERVER_EXITED' })
+    expect(warn.mock.calls.some(([message]) => String(message).includes('replacing the language-server process'))).toBe(true)
     // A later query starts a fresh process; still crashes, but proves the slot was replaced (no hang).
     await expect(ctx.lsp.query(query('goToDefinition'))).rejects.toMatchObject({ name: 'LspError', code: 'LSP_SERVER_EXITED' })
     await ctx.fiber.dispose()

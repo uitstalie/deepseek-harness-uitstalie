@@ -2,8 +2,8 @@
  * Generic stdio language-server backend for `ctx.lsp`. One plugin instance configures a named table
  * of server commands and registers one isolated provider for each entry. Every provider lazily
  * single-flights one server process per canonical workspace target, serves transient-open queries
- * through it, and replaces a selected transport that fails before or during the next read-only
- * query. Providers read sources through `ctx.fs` and launch servers through
+ * through it, and warns about and replaces a selected transport that fails before or during the
+ * next read-only query. Providers read sources through `ctx.fs` and launch servers through
  * `ctx.subprocess`, so both local and remote implementations share one host.
  *
  * Namespace plugin (named exports, no default export). Lifecycle is effect-scoped: disposal
@@ -171,6 +171,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         resolved,
         executable,
         spec => ctx.subprocess.spawn(spec),
+        (message) => { ctx.logger.warn(message) },
       )
     })
     try {
@@ -248,6 +249,7 @@ class LocalLspProvider implements LspProvider {
     private readonly config: ResolvedServerConfig,
     private readonly executable: string,
     private readonly spawner: ConnectionSpawner,
+    private readonly warn: (message: string) => void,
   ) {
     this.id = brandString<LspProviderId>(providerId)
     this.extensionToLanguage = config.extensionToLanguage
@@ -320,6 +322,11 @@ class LocalLspProvider implements LspProvider {
         if (!canRetryTransport || !instance.isTransportFailure(queryOutcome.reason)) {
           throw queryOutcome.reason
         }
+        // The replacement keeps the tool result usable, so the failure that
+        // caused it would otherwise leave no trace; name it, with the retained
+        // stderr tail, before starting the new process.
+        this.warn(`lsp-stdio(${this.id}): ${messageOf(queryOutcome.reason)}; replacing the language-server process`
+          + ' and retrying the read-only query once')
         canRetryTransport = false
         this.assertActive(querySignal)
         instance = this.instanceFor(workspaceKey, workspace)
