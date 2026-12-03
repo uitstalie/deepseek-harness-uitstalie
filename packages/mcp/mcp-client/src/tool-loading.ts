@@ -12,7 +12,7 @@ import { truncateWithoutSplittingSurrogatePair } from '@deepseek-ai/dsh-output-r
 import { createScope, type Scope } from '@deepseek-ai/dsh-scope'
 import { defineTool, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { McpToolRegistrar } from './status.ts'
-import { publicToolName } from './tools.ts'
+import { McpToolRegistrationError, publicToolName } from './tools.ts'
 
 /** Raw name of the loader tool inside the server's `mcp__<serverName>__` namespace. */
 export const LOADER_RAW_NAME = 'load_tools'
@@ -84,17 +84,40 @@ export class McpToolLoader {
    * Publish one generation: register the loader, then re-register each agent's loaded tools the generation still offers.
    * @param tools - the generation's tool definitions by raw name, without a tool named like the loader.
    * @returns the withdrawal, which unregisters the loader and the loaded tools while keeping the loaded names for the next generation.
-   * @throws when the loader name is already registered; nothing is published then.
+   * @throws {@link McpToolRegistrationError} when the loader or any loaded tool cannot be registered; the whole
+   *   generation is rolled back, nothing stays published, and the loaded names are kept for the next generation.
    */
   publish(tools: ReadonlyMap<string, ToolDefinition>): () => void {
     const unregister = this.registrar.register(this.ctx, this.tool)
-    this.offered = tools
-    for (const loads of this.loads.values()) {
-      for (const name of loads.names) {
-        const definition = tools.get(name)
-        if (definition === undefined) loads.names.delete(name)
-        else this.register(loads, name, definition)
+    const registered: Array<() => void> = []
+    const dropped: Array<{ loads: AgentLoads; name: string }> = []
+    try {
+      this.offered = tools
+      for (const loads of this.loads.values()) {
+        for (const name of loads.names) {
+          const definition = tools.get(name)
+          if (definition === undefined) {
+            loads.names.delete(name)
+            dropped.push({ loads, name })
+            continue
+          }
+          const dispose = this.registrar.register(loads.scope.ctx, definition)
+          loads.registered.set(name, dispose)
+          registered.push(dispose)
+        }
       }
+    } catch (error: unknown) {
+      // One failed restore rolls back the whole generation: a partial set would leave
+      // the prompt catalog and the registered tools disagreeing about what exists.
+      unregister()
+      for (const dispose of registered) dispose()
+      for (const loads of this.loads.values()) loads.registered.clear()
+      this.offered = new Map()
+      for (const { loads, name } of dropped) loads.names.add(name)
+      throw new McpToolRegistrationError(
+        `MCP server ${this.serverName} could not restore its loaded tools for a new generation`,
+        { cause: error },
+      )
     }
     return () => {
       unregister()
@@ -163,13 +186,4 @@ export class McpToolLoader {
     ].join('\n')
   }
 
-  /** Register one loaded tool for one agent; a failure drops only that tool for that agent. */
-  private register(loads: AgentLoads, name: string, definition: ToolDefinition): void {
-    try {
-      loads.registered.set(name, this.registrar.register(loads.scope.ctx, definition))
-    } catch (error) {
-      loads.names.delete(name)
-      this.ctx.logger.error(`mcp-client(${this.serverName}): could not restore loaded tool "${name}" for an agent: ${String(error)}`)
-    }
-  }
 }

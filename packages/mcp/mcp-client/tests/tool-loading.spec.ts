@@ -233,7 +233,7 @@ it('releases an agent\'s loaded tools when the agent is disposed', async () => {
   expect(ctx.tools.get('mcp__srv__search', subject.agent)).toBeUndefined()
 })
 
-it('keeps a failed restore to its own agent', async () => {
+it('rolls back the whole generation when a loaded tool cannot be restored', async () => {
   const ctx = await host()
   const server = await onDemand(ctx)
   await server.sync([{ name: 'search', inputSchema: object }])
@@ -247,14 +247,24 @@ it('keeps a failed restore to its own agent', async () => {
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'squat',
   })
-  createScope(server.owner, blocked.agent).ctx.tools.register(squatter)
-  const error = vi.spyOn(server.owner.logger, 'error')
+  const releaseSquatter = createScope(server.owner, blocked.agent).ctx.tools.register(squatter)
+  const error = vi.spyOn(server.owner.logger, 'error').mockImplementation(() => {})
 
-  await server.sync([{ name: 'search', inputSchema: object }])
-  expect(error).toHaveBeenCalledWith(expect.stringContaining('mcp-client(srv): could not restore loaded tool "search" for an agent'))
+  await expect(server.sync([{ name: 'search', inputSchema: object }])).rejects.toBeInstanceOf(McpToolRegistrationError)
+  expect(error).toHaveBeenCalledWith(expect.stringContaining('mcp-client(srv): tool registration failed, no tools registered'))
+  // Nothing of the failed generation stays: no loader, no catalog, no tool for the sibling agent.
+  expect(ctx.tools.get('mcp__srv__load_tools')).toBeUndefined()
+  expect(server.loader.size).toBe(0)
+  expect(server.loader.catalog()).toBe('')
+  expect(ctx.tools.get('mcp__srv__search', other.agent)).toBeUndefined()
   expect(ctx.tools.get('mcp__srv__search', blocked.agent)).toBe(squatter)
-  expect(ctx.tools.get('mcp__srv__search', other.agent)).toBeDefined()
+
+  // The loaded names survived the rollback, so the next generation restores both agents.
+  releaseSquatter()
+  await server.sync([{ name: 'search', inputSchema: object }])
   expect(ctx.tools.get('mcp__srv__load_tools')).toBeDefined()
+  expect(ctx.tools.get('mcp__srv__search', blocked.agent)).toBeDefined()
+  expect(ctx.tools.get('mcp__srv__search', other.agent)).toBeDefined()
 })
 
 it('leaves a server tool named like the loader out of the catalog', async () => {
