@@ -1618,14 +1618,24 @@ function assertExactArguments(
   if (descriptor.invocation.kind === 'context') expected.add(descriptor.invocation.wire)
   const actual = Reflect.ownKeys(args)
   const extra = actual.filter(key => typeof key !== 'string' || !expected.has(key))
-  // A JSON field may be omitted when the strict descriptor declares absence,
-  // and always under SRC: a weak descriptor reads parameter names from the
-  // JavaScript signature and cannot see which are optional, so LIB is where an
-  // omitted required argument is caught. Lookup ids are never omissible.
-  const acceptsMissing = new Set(descriptor.parameters
-    .filter(parameter => parameter.source === 'json'
-      && (parameter.acceptsUndefined === true || parameter.codec.mode === 'src-json'))
-    .map(parameter => parameter.wire))
+  const acceptsMissing = new Set<string>()
+  descriptor.parameters.forEach((parameter, index) => {
+    if (Object.hasOwn(args, parameter.wire)) return
+    if (parameter.source === 'json' && parameter.acceptsUndefined === true) {
+      acceptsMissing.add(parameter.wire)
+      return
+    }
+    if (parameter.source !== 'json' || parameter.codec.mode !== 'src-json') return
+    // A weak descriptor reads parameter names from the JavaScript signature and
+    // cannot see which are optional. Omitting a trailing run is the only form
+    // an optional call takes, so a gap means a supplied undefined was lost in
+    // serialization. Report it instead of dispatching a shifted argument list.
+    const laterPresent = descriptor.parameters
+      .slice(index + 1)
+      .some(later => Object.hasOwn(args, later.wire))
+    if (!laterPresent) acceptsMissing.add(parameter.wire)
+  })
+  // Lookup ids are never omissible.
   const missing = [...expected].filter(key => !Object.hasOwn(args, key) && !acceptsMissing.has(key))
   if (extra.length === 0 && missing.length === 0) return
   const clauses: string[] = []

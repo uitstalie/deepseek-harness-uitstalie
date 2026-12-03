@@ -536,8 +536,20 @@ class ClientRemoteService extends Service implements ClientRemote {
     descriptor.parameters.forEach((parameter, parameterIndex) => {
       if (parameterIndex === projection?.parameterIndex) return
       const value = values[valueIndex]
-      if (value !== undefined) args[parameter.wire] = value
       valueIndex += 1
+      // JSON cannot carry an explicit `undefined`, so the wire omits the field.
+      // A parameter that declares undefined reads that absence as undefined;
+      // any other parameter receiving undefined is a caller bug the assembly
+      // reports here instead of sending it as an omitted required argument.
+      if (value === undefined) {
+        if (parameter.acceptsUndefined !== true) {
+          throw new Error(
+            `client api: ${endpoint} argument ${JSON.stringify(parameter.name)} does not accept undefined`,
+          )
+        }
+        return
+      }
+      args[parameter.wire] = value
     })
     const callerSignal = hasCallerSignal ? values[expected] as AbortSignal | undefined : undefined
     const signal = callerSignal === undefined

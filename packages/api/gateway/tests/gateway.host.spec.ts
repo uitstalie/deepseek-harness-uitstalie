@@ -93,6 +93,12 @@ class GoalService extends Service {
   }
 
   @Remote
+  passthroughPair(value: unknown, extra: unknown): unknown {
+    this.calls.push('passthroughPair')
+    return { value, extra }
+  }
+
+  @Remote
   maybe(value: string | null | undefined): string | null | undefined {
     this.calls.push('maybe')
     return value
@@ -824,6 +830,25 @@ describe('TypertGatewayService', () => {
       args: [] as unknown as Record<string, unknown>,
     }), 'gateway/arguments-invalid')
     expect(service.calls).toEqual([])
+  })
+
+  it('rejects a weak descriptor argument list that omits a leading field but passes a later one', async () => {
+    const { ctx, service } = await setup()
+
+    await expectCode(ctx.typertGateway.invoke({
+      peer: ownerPeer(ctx),
+      namespace: 'goals',
+      method: 'passthroughPair',
+      args: { extra: 'tail' },
+    }), 'gateway/arguments-invalid')
+    expect(service.calls).toEqual([])
+
+    await expect(ctx.typertGateway.invoke({
+      peer: ownerPeer(ctx),
+      namespace: 'goals',
+      method: 'passthroughPair',
+      args: { value: 'head' },
+    })).resolves.toEqual({ value: 'head', extra: undefined })
   })
 
   it('validates strict input without decoding the business result', async () => {

@@ -866,6 +866,22 @@ describe('Client Typert API', () => {
     await dispose()
   })
 
+  it('rejects an explicit undefined for a required argument instead of sending it as omitted', async () => {
+    const call = vi.fn<ConnectionHandle['rpc']['call']>()
+    const ctx = await bench(call)
+    const dispose = await ctx.remote.$mount({
+      package: '@fixture/probe',
+      descriptors: [directDescriptor()],
+    })
+
+    await expect(ctx.remote.probe.create('agent-1', undefined as never)).rejects.toThrow(
+      'client api: probe/create argument "request" does not accept undefined',
+    )
+    expect(call).not.toHaveBeenCalled()
+
+    await dispose()
+  })
+
   it('projects one direct lookup descriptor onto an Agent-scoped alias', async () => {
     const call = vi.fn<ConnectionHandle['rpc']['call']>()
       .mockResolvedValue({ ok: true, value: { ref: 'goal-2' } })
