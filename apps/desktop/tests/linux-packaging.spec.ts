@@ -45,7 +45,9 @@ describe('Linux package icons', () => {
     expect(config.linux.target).toEqual(['rpm', 'AppImage'])
     expect(config.linux.icon).toMatch(/[\\/]linux-icons$/u)
     expect(config.linux.syncDesktopName).toBe(true)
-    const metadata = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+    const metadata = JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    ) as { readonly desktopName?: string }
     expect(metadata.desktopName).toBe('deepseek-ai-dsh-desktop')
     const posttrans = fileURLToPath(new URL('../packaging/linux/posttrans.sh', import.meta.url))
     expect(config.rpm.fpm).toEqual([

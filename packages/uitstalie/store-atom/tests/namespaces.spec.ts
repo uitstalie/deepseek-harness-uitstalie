@@ -23,19 +23,22 @@ test('does not match a sibling whose name merely starts with memory', () => {
 })
 
 test('a skill with a valid frontmatter block passes the write check', () => {
-  expect(() => validateNamespaceContent('skills/example/SKILL.md', [
-    '---',
-    'name: example',
-    'description: One example skill.',
-    '---',
-    '',
-    'Body.',
-  ].join('\n'))).not.toThrow()
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', [
+      '---',
+      'name: example',
+      'description: One example skill.',
+      '---',
+      '',
+      'Body.',
+    ].join('\n'))
+  }).not.toThrow()
 })
 
 test('a missing frontmatter block is reported as missing, not as a YAML error', () => {
-  expect(() => validateNamespaceContent('skills/example/SKILL.md', 'No frontmatter here.'))
-    .toThrow('starts with a YAML frontmatter block')
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', 'No frontmatter here.')
+  }).toThrow('starts with a YAML frontmatter block')
 })
 
 test('a present but malformed frontmatter block reports the YAML error instead of "missing"', () => {

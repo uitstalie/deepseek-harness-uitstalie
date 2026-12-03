@@ -302,7 +302,7 @@ test('a reload during a running turn keeps the step\'s tools and re-wires once i
   const idle = Promise.withResolvers<undefined>()
   Object.defineProperty(root, 'status', { value: 'running', configurable: true })
   Object.defineProperty(root, 'whenIdle', { value: () => idle.promise, configurable: true })
-  const step = await ctx.tools.resolve({
+  const step = ctx.tools.resolve({
     agent: root,
     modelSelection: { provider: 'probe', model: 'probe' },
     signal: new AbortController().signal,

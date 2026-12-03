@@ -31,7 +31,9 @@ function harness(mode: 'off' | 'enforce') {
   mountReplyGate(ctx as never, { mode })
   const session = { id: 'session-22222222-2222-2222-2222-222222222222' }
   const agent = { session, inbox: { append: (_target: string, message: unknown) => { appended.push(message) } } }
-  const sessionEvent = (event: { type: string; time: number; data: unknown }) => (handlers.get('session/event') as (s: unknown, e: unknown) => void)(session, event)
+  const sessionEvent = (event: { type: string; time: number; data: unknown }) => {
+    (handlers.get('session/event') as (s: unknown, e: unknown) => void)(session, event)
+  }
   return { handlers, appended, sessionEvent, session, agent }
 }
 
@@ -51,9 +53,9 @@ describe('mountReplyGate', () => {
     const stopping = h.handlers.get('agent/turn-stopping') as (p: unknown) => Promise<{ blocked?: string } | undefined>
     expect(await stopping({ agent: h.agent, turn: 7 })).toBeUndefined()
     expect(h.appended).toHaveLength(1)
-    expect(mocks.update).toHaveBeenCalledWith(expect.anything(), 'w1', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { replyRemindedAt: expect.any(String) })
-    expect(await stopping({ agent: h.agent, turn: 7 })).toEqual({ blocked: expect.stringContaining('workspace_message.send') })
-    expect(mocks.update).toHaveBeenLastCalledWith(expect.anything(), 'w1', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { pendingReplyAt: expect.any(String), pendingReplyTurn: 7 })
+    expect(mocks.update).toHaveBeenCalledWith(expect.anything(), 'w1', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { replyRemindedAt: expect.any(String) as string })
+    expect(await stopping({ agent: h.agent, turn: 7 })).toEqual({ blocked: expect.stringContaining('workspace_message.send') as string })
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.anything(), 'w1', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { pendingReplyAt: expect.any(String) as string, pendingReplyTurn: 7 })
     expect(h.appended).toHaveLength(1)
   })
 
@@ -83,6 +85,6 @@ describe('mountReplyGate', () => {
     h.sessionEvent({ type: 'user/message', time: 2_001, data: { content: [{ type: 'text', text: HEADER }] } })
     const stopping = h.handlers.get('agent/turn-stopping') as (p: unknown) => Promise<{ blocked?: string } | undefined>
     await stopping({ agent: h.agent, turn: 10 })
-    expect(mocks.update).toHaveBeenLastCalledWith(expect.anything(), 'w2', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { replyRemindedAt: expect.any(String) })
+    expect(mocks.update).toHaveBeenLastCalledWith(expect.anything(), 'w2', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { replyRemindedAt: expect.any(String) as string })
   })
 })

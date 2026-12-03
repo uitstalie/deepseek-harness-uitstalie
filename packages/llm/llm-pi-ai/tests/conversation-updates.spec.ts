@@ -267,7 +267,7 @@ describe('historical tool availability on the wire', () => {
       input: [
         { type: 'additional_tools', role: 'developer', tools: [{ type: 'function', name: 'read' }] },
         { role: 'user', content: [{ type: 'input_text', text: 'first' }] },
-        { role: 'developer', content: expect.stringContaining('incremental tools update') },
+        { role: 'developer', content: expect.stringContaining('incremental tools update') as string },
         { type: 'additional_tools', role: 'developer', tools: [
           { type: 'function', name: 'search', description: added.description, parameters: added.parameters },
         ] },

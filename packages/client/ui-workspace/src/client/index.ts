@@ -211,8 +211,8 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
     }
   }).dshDesktop
   if (desktopNotifications?.protocolVersion === 1 && desktopNotifications.notifications !== undefined) {
-    const openNotification = desktopNotifications.notifications.onOpen
-    ctx.effect(() => openNotification((target) => {
+    const notifications = desktopNotifications.notifications
+    ctx.effect(() => notifications.onOpen((target) => {
       // The id crossed the preload boundary as text; the Session list is the
       // authority on whether it names a Session this client can open.
       if (target.sessionId === undefined || !Object.hasOwn(sessions.list.getSnapshot().byId, target.sessionId)) return

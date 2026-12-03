@@ -267,13 +267,11 @@ export function report(reports: readonly FaceReport[]): number {
       + ` | removed-provider ${item.orphaned.length}${item.orphaned.length > 0 ? ` (${item.orphaned.join(', ')})` : ''}`
       + ` | hidden-by-face ${item.unused}`)
     const budget = BUDGET_TOKENS[item.id]
-    if (item.tokens !== undefined) {
-      const over = budget !== undefined && item.tokens > budget
-      console.log(`preset budget ${item.id}: ${item.effective} tools ~${String(item.tokens)} tokens`
-        + `${budget === undefined ? '' : ` (budget ${String(budget)})`}${over ? ' — OVER BUDGET' : ''}`
-        + `${item.tokenGaps === undefined ? '' : ` (no catalog entry: ${item.tokenGaps.join(', ')})`}`)
-      if (over) console.warn(`verify-preset-faces: ${item.id} is estimated ${String(item.tokens - (budget ?? 0))} tokens over its budget; not blocking.`)
-    }
+    const over = budget !== undefined && item.tokens > budget
+    console.log(`preset budget ${item.id}: ${item.effective} tools ~${String(item.tokens)} tokens`
+      + `${budget === undefined ? '' : ` (budget ${String(budget)})`}${over ? ' — OVER BUDGET' : ''}`
+      + (item.tokenGaps === undefined ? '' : ` (no catalog entry: ${item.tokenGaps.join(', ')})`))
+    if (over) console.warn(`verify-preset-faces: ${item.id} is estimated ${String(item.tokens - budget)} tokens over its budget; not blocking.`)
   }
   console.log(`verify-preset-faces: ${reports.length} preset(s) reconciled, 0 unsatisfiable name(s).`)
   return 0

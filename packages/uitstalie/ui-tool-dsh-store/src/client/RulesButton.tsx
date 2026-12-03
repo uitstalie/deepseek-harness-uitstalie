@@ -21,7 +21,6 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ClientRemote } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // Type-only: pulls the store's Remote error-code declarations into this program.
 import type {} from '@deepseek-ai/dsh-tool-dsh-store/types'
 import css from './RulesButton.module.css'
@@ -57,7 +56,7 @@ export type SessionRulesMenuItemProps = PropsRuntime<'sidebar.workspaces.session
  * @returns the menu item, or null for an ungrouped Session.
  */
 export function SessionRulesMenuItem({ sessionId, displayTitle, useWorkspaces, useMenuOpenState, ...injected }: SessionRulesMenuItemProps) {
-  const workspace = useWorkspaces(snapshot => snapshot.items.find(item => item.sessionIds.includes(sessionId as SessionId)))
+  const workspace = useWorkspaces(snapshot => snapshot.items.find(item => item.sessionIds.includes(sessionId)))
   if (workspace === undefined) return null
   const [, setMenuOpen] = useMenuOpenState()
   return (

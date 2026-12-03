@@ -870,7 +870,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
     },
     async execute(args, exec) {
       const session = requireCallerSession(exec.agent?.session, 'workspace_sessions')
-      const action = args.action as WorkspaceSessionAction
+      const action = args.action
       if (action === 'list_workspaces') {
         if (args.workspace !== undefined && args.workspace.trim() !== '') {
           throw new ToolArgsError(['workspace_sessions with action "list_workspaces" takes no workspace; it reads the registry index'])
@@ -910,7 +910,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       requireLifecycleRole(exec.agent, action, scope.crossWorkspace)
       const workspace = scope.workspace
       const controller = requireSessionController(ctx)
-      const signal = exec.signal ?? new AbortController().signal
+      const signal = exec.signal
       const requestedDelivery: SessionDeliveryMode = args.delivery === 'interrupt' ? 'interrupt' : 'queue'
 
       if (action === 'start') {
@@ -1108,7 +1108,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         const text = requiredText(args.text, 'text', action)
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        if (target.running !== true) {
+        if (!target.running) {
           throw new WorkspaceSessionError(
             `Session ${sessionId} is idle, so there is nothing to abort; use append or prompt to continue it`,
             'WORKSPACE_SESSION_INVALID',
@@ -1941,12 +1941,12 @@ async function appendTargetOf(
  * @returns the policy to append to the new Session's log.
  */
 function captureDelegatedPermissionPolicy(ctx: Context, caller: Session): DelegatedPermissionPolicy {
-  const preset = lookup<PermissionPresetsLike>(ctx, 'permissionPresets')?.current(caller)
-  const mode = lookup<SandboxPolicyLike>(ctx, 'sandboxPolicy')?.resolve({ session: caller })?.mode
+  const preset = lookup(ctx, 'permissionPresets')?.current(caller)
+  const mode = lookup(ctx, 'sandboxPolicy')?.resolve({ session: caller })?.mode
   return {
     preset: preset === 'auto' || preset === 'danger-full-access' ? preset : undefined,
     mode: mode === 'read-only' || mode === 'workspace-write' || mode === 'danger-full-access' ? mode : undefined,
-    approval: lookup<unknown>(ctx, 'approval') === undefined ? undefined : 'never',
+    approval: lookup(ctx, 'approval') === undefined ? undefined : 'never',
   }
 }
 
@@ -1964,7 +1964,7 @@ function appendDelegatedPermissionPolicy(
   sessionId: string,
   policy: DelegatedPermissionPolicy,
 ): void {
-  const target = lookup<SessionStoreLike>(ctx, 'sessions')?.get(SessionId(sessionId))
+  const target = lookup(ctx, 'sessions')?.get(SessionId(sessionId))
   if (target === undefined || typeof target.append !== 'function') return
   if (policy.mode !== undefined) target.append('sandbox/mode', { mode: policy.mode, source: 'delegation' })
   if (policy.approval !== undefined) target.append('approval/policy', { policy: policy.approval, source: 'delegation' })
@@ -2056,7 +2056,7 @@ function derivedTitle(task: string): string {
  * @returns the meter when it can measure context pressure.
  */
 function tokenMeterOf(ctx: unknown): TokenMeterLike | undefined {
-  const service = lookup<Partial<TokenMeterLike>>(ctx, 'tokenMeter')
+  const service = lookup(ctx, 'tokenMeter')
   return service !== undefined && typeof service.contextPressure === 'function'
     ? service as TokenMeterLike
     : undefined
@@ -2068,7 +2068,7 @@ function tokenMeterOf(ctx: unknown): TokenMeterLike | undefined {
  * @returns the compaction seam when it can compact now.
  */
 function compactionOf(ctx: unknown): CompactionLike | undefined {
-  const service = lookup<Partial<CompactionLike>>(ctx, 'compaction')
+  const service = lookup(ctx, 'compaction')
   return service !== undefined && typeof service.compactNow === 'function'
     ? service as CompactionLike
     : undefined
@@ -2080,7 +2080,7 @@ function compactionOf(ctx: unknown): CompactionLike | undefined {
  * @returns the bridge when it exposes per-Agent preset services.
  */
 function agentPresetsOf(ctx: unknown): AgentPresetsLike | undefined {
-  const service = lookup<AgentPresetsLike>(ctx, 'agentPresets')
+  const service = lookup(ctx, 'agentPresets')
   return service !== undefined && typeof service.serviceFor === 'function' ? service : undefined
 }
 
@@ -2109,10 +2109,17 @@ function presetCompactionOf(ctx: unknown, agent: unknown): CompactionLike | unde
  * @param key - service name.
  * @returns the service, when present.
  */
-function lookup<T>(ctx: unknown, key: string): T | undefined {
+function lookup(ctx: unknown, key: 'permissionPresets'): PermissionPresetsLike | undefined
+function lookup(ctx: unknown, key: 'sandboxPolicy'): SandboxPolicyLike | undefined
+function lookup(ctx: unknown, key: 'sessions'): SessionStoreLike | undefined
+function lookup(ctx: unknown, key: 'tokenMeter'): Partial<TokenMeterLike> | undefined
+function lookup(ctx: unknown, key: 'compaction'): Partial<CompactionLike> | undefined
+function lookup(ctx: unknown, key: 'agentPresets'): AgentPresetsLike | undefined
+function lookup(ctx: unknown, key: string): unknown
+function lookup(ctx: unknown, key: string): unknown {
   const get = (ctx as { get?: (name: string) => unknown } | undefined)?.get
   if (typeof get !== 'function') return undefined
-  return get.call(ctx, key) as T | undefined
+  return get.call(ctx, key)
 }
 
 /** One context measurement with every component present. */

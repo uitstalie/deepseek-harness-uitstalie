@@ -24,7 +24,7 @@ vi.mock('electron', () => {
 
     constructor(options: Record<string, unknown>) {
       this.options = options
-      recorded.push(this as unknown as RecordedNotification)
+      recorded.push(this)
     }
 
     on(event: string, listener: (...args: unknown[]) => void): this {

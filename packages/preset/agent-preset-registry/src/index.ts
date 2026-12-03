@@ -211,9 +211,10 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const declaredRole: unknown = definition.role
     if (declaredRole !== undefined
       && !(typeof declaredRole === 'string' && (PRESET_ROLES as readonly string[]).includes(declaredRole))) {
+      const declaredRoleText = typeof declaredRole === 'string' ? declaredRole : JSON.stringify(declaredRole)
       throw new RemoteError('agent-preset/invalid',
-        `Agent preset ${definition.id} declares unknown role ${String(declaredRole)}; expected one of ${PRESET_ROLES.join(', ')}.`,
-        { agentPreset: definition.id, reason: `unknown role ${String(declaredRole)}` })
+        `Agent preset ${definition.id} declares unknown role ${declaredRoleText}; expected one of ${PRESET_ROLES.join(', ')}.`,
+        { agentPreset: definition.id, reason: `unknown role ${declaredRoleText}` })
     }
     const record: Definition = {
       config: definition,

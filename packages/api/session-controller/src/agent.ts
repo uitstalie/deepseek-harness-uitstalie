@@ -480,11 +480,13 @@ export class ApiSessionAgentController {
     }
     const workspace = await registry.resolveByPath(cwd)
     if (workspace === undefined) return undefined
-    const role = workspace.role
+    // The record's type narrows the role, but this value grants super-agent
+    // authority; validate the runtime value before handing it to Agent options.
+    const role: string = workspace.role
     if (role === 'super' || role === 'agent') return role
     throw new RemoteError(
       'gateway/internal',
-      `workspace "${workspace.id}" records an unrecognized role "${String(role)}"`,
+      `workspace "${workspace.id}" records an unrecognized role "${role}"`,
       {},
     )
   }

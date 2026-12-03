@@ -178,7 +178,7 @@ export class ApiSessionList {
     try {
       return summary()
     } catch (error: unknown) {
-      const failure: SessionRowFailure = { message: `${String(error)}` }
+      const failure: SessionRowFailure = { message: String(error) }
       this.ctx.logger.warn(
         `api-session.list: row "${record.header.id}" failed; serving the header facts with the failure: ${failure.message}`,
       )

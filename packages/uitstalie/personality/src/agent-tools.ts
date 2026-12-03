@@ -254,7 +254,7 @@ export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Pr
         }
       }
       if (args.writingRules !== undefined) {
-        if (args.confirm !== true) {
+        if (!args.confirm) {
           return writingRulesFailure(args.writingRules, 'confirm must be the literal true; the user must explicitly ask to apply')
         }
         const result = await runWritingRuleAction(ctx, args.writingRules, exec.signal)

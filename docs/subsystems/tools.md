@@ -25,7 +25,10 @@ interface ToolOutputDefinition {
 ```ts type-equiv
 /** A registered tool: its schema plus the execution function. */
 interface ToolDefinition extends ToolSchema {
-  /** Compatibility role floor used by branch-local registrations: the minimum Agent role that may see and call this tool, where absence means every role. */
+  /**
+   * Compatibility role floor used by branch-local registrations: the minimum
+   * Agent role that may see and call this tool, where absence means every role.
+   */
   readonly minRole?: AgentRole
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition

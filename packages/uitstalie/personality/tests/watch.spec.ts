@@ -66,7 +66,7 @@ test('does not register a filesystem watcher', async () => {
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
   const watch = vi.spyOn(ctx.fs, 'watch')
-  await ctx.plugin(Personality, {} as never)
+  await ctx.plugin(Personality, {})
   const harness = await mountAgentLoopTestHarness(ctx)
   const root = await harness.create(SessionId('watch-root'), {}, { cwd: project })
   await new Promise<void>((resolve) => { setTimeout(resolve, 0) })
@@ -87,7 +87,7 @@ test('a live agent keeps its bundle and a later agent sees the edited file', asy
   await ctx.plugin(Dafeiyu)
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
-  await ctx.plugin(Personality, {} as never)
+  await ctx.plugin(Personality, {})
   const harness = await mountAgentLoopTestHarness(ctx)
   const first = await harness.create(SessionId('watch-first'), {}, { cwd: project })
   let before = ''

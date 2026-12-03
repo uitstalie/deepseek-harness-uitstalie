@@ -451,7 +451,7 @@ describe('im_read and im_history', () => {
     expect(value(await mounted.call('im_members', {}))).toMatchObject({
       status: 'error',
       code: 'unavailable',
-      message: expect.stringContaining('"bad id"'),
+      message: expect.stringContaining('"bad id"') as string,
     })
   })
 

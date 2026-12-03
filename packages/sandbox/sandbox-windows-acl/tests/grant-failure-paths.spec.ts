@@ -106,17 +106,18 @@ describe('AclWriteGrant failure paths', () => {
 
   it('create allocates only the capability SID and never creates well-known label or world SIDs', () => {
     const createWellKnownSid = vi.fn()
+    const localFree = vi.fn(() => 0n as NativePtr)
     const api = stubBindings({
       convertStringSidToSidW: vi.fn((_sid: string, slot: NativePtr) => {
         koffi.encode(slot, PVOID, 42n)
         return 1
       }),
       createWellKnownSid,
-      localFree: vi.fn(() => 0n as NativePtr),
+      localFree,
     })
     const grant = AclWriteGrant.create('S-1-4-42-42', api)
     expect(createWellKnownSid).not.toHaveBeenCalled()
     grant.dispose()
-    expect(api.localFree).toHaveBeenCalledWith(42n)
+    expect(localFree).toHaveBeenCalledWith(42n)
   })
 })

@@ -87,7 +87,7 @@ async function mount(beforePersonality?: (ctx: Context) => void): Promise<Mounte
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
   beforePersonality?.(ctx)
-  const personalityFiber = await ctx.plugin(Personality, {} as never)
+  const personalityFiber = await ctx.plugin(Personality, {})
   const harness = await mountAgentLoopTestHarness(ctx)
   return { ctx, harness, personalityFiber }
 }

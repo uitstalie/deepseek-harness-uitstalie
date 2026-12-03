@@ -65,7 +65,8 @@ import { tempWriteSid, workspaceWriteSid } from './workspace-sid.ts'
 const RUNNER_SIGNATURE = 'windows-acl-run'
 const RUNNER_FAILURE_EXIT = 127
 const WINDOWS_ACL_DISABLED_MESSAGE = 'Windows ACL sandboxing is disabled: its former workspace Low labels and Everyone delete denies affect ordinary user processes. No replacement filesystem boundary is configured.'
-const WINDOWS_ACL_ENABLED = false
+/** Kill switch for the retired backend; the restricted-token runner body stays for a future process-scoped replacement. */
+const WINDOWS_ACL_ENABLED: boolean = false
 
 class RunnerFailure extends Error {}
 

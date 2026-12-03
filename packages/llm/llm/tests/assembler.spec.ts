@@ -120,11 +120,13 @@ describe('BlockAssembler', () => {
 
   it('refuses a block-end tool call with an empty name', () => {
     const assembler = new BlockAssembler()
-    expect(() => assembler.push({
-      type: 'block-end',
-      index: 0,
-      block: { type: 'tool-call', id: brandString<ToolCallId>('c1'), name: '', arguments: '{}' },
-    })).toThrow('the stream supplied an empty tool name')
+    expect(() => {
+      assembler.push({
+        type: 'block-end',
+        index: 0,
+        block: { type: 'tool-call', id: brandString<ToolCallId>('c1'), name: '', arguments: '{}' },
+      })
+    }).toThrow('the stream supplied an empty tool name')
   })
 
   it('exposes usage via the getter when a usage chunk was received', () => {

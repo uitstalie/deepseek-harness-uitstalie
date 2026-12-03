@@ -35,7 +35,7 @@ describe('resolveAgentRole', () => {
 
   it('a runtime value outside the closed set throws instead of becoming an ordinary Agent', () => {
     // Plugin options and persisted configuration reach this value untyped.
-    const declared: AgentRole = JSON.parse('"owner"')
+    const declared: AgentRole = JSON.parse('"owner"') as AgentRole
     expect(() => resolveAgentRole(declared, {})).toThrow(/unreachable variant in Agent role: "owner"/)
     expect(() => assertAgentRole(declared)).toThrow(/unreachable variant in Agent role/)
   })
@@ -56,7 +56,7 @@ describe('agentRoleOf', () => {
   })
 
   it('an Agent carrying a value outside the closed set throws', () => {
-    const bogus: Pick<Agent, 'id' | 'role'> = { id: SessionId('bogus'), role: JSON.parse('"owner"') }
+    const bogus: Pick<Agent, 'id' | 'role'> = { id: SessionId('bogus'), role: JSON.parse('"owner"') as AgentRole }
     expect(() => agentRoleOf(bogus)).toThrow(/unreachable variant in Agent role/)
   })
 })

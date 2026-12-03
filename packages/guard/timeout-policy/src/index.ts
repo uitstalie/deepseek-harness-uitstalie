@@ -57,8 +57,8 @@ function toolTimeoutResult(timeoutMs: number): ToolExecutionResult {
  * @returns whether the result reports a cancellation.
  */
 function isCancellationResult(result: ToolExecutionResult): boolean {
-  if (result.isError !== true) return false
-  const info = result.error?.info
+  if (!result.isError) return false
+  const info = result.error.info
   if (info === undefined) return false
   return info.name === 'AbortError'
     || typeof info.code === 'string' && /(?:^|_)ABORTED$/u.test(info.code)

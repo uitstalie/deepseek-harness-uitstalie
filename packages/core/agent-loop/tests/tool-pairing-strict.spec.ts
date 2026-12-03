@@ -84,10 +84,10 @@ describe('pairToolCalls output is legal for a strict provider serializer', () =>
       assistant([{ id: 'cut', name: 'pwsh' }]),
       assistant([], 'next'),
     ]
-    expect(() => assertStrictPairing(split)).toThrow(/assistant message/u)
+    expect(() => { assertStrictPairing(split) }).toThrow(/assistant message/u)
     const repaired = pairToolCalls(split)
     expect(repaired.repairs.map(repair => String(repair.callId))).toEqual(['cut'])
-    expect(() => assertStrictPairing(repaired.messages)).not.toThrow()
+    expect(() => { assertStrictPairing(repaired.messages) }).not.toThrow()
     expect(repaired.messages.filter(message => message.role === 'tool').map(message => String(message.toolCallId)))
       .toEqual(['kept', 'cut'])
   })
@@ -99,9 +99,9 @@ describe('pairToolCalls output is legal for a strict provider serializer', () =>
       // The step was interrupted before the executor committed a result.
       user('continue'),
     ]
-    expect(() => assertStrictPairing(interrupted)).toThrow(/user message at 2 while calls aborted are open/u)
+    expect(() => { assertStrictPairing(interrupted) }).toThrow(/user message at 2 while calls aborted are open/u)
     const repaired = pairToolCalls(interrupted)
-    expect(() => assertStrictPairing(repaired.messages)).not.toThrow()
+    expect(() => { assertStrictPairing(repaired.messages) }).not.toThrow()
     const synthesized = repaired.messages[2] as ToolResultMessage
     expect(String(synthesized.toolCallId)).toBe('aborted')
     expect(synthesized.isError).toBe(true)
@@ -116,10 +116,10 @@ describe('pairToolCalls output is legal for a strict provider serializer', () =>
       tool('dup'),
       assistant([], 'done'),
     ]
-    expect(() => assertStrictPairing(duplicated)).toThrow(/answers no open call/u)
+    expect(() => { assertStrictPairing(duplicated) }).toThrow(/answers no open call/u)
     const repaired = pairToolCalls(duplicated)
     expect(repaired.dropped.map(drop => [String(drop.callId), drop.reason])).toEqual([['dup', 'duplicate']])
-    expect(() => assertStrictPairing(repaired.messages)).not.toThrow()
+    expect(() => { assertStrictPairing(repaired.messages) }).not.toThrow()
     expect(repaired.messages.filter(message => message.role === 'tool')).toHaveLength(1)
   })
 
@@ -134,9 +134,9 @@ describe('pairToolCalls output is legal for a strict provider serializer', () =>
       tool('cut'),
       assistant([], 'done'),
     ]
-    expect(() => assertStrictPairing(mixed)).toThrow()
+    expect(() => { assertStrictPairing(mixed) }).toThrow()
     const repaired = pairToolCalls(mixed)
-    expect(() => assertStrictPairing(repaired.messages)).not.toThrow()
+    expect(() => { assertStrictPairing(repaired.messages) }).not.toThrow()
     const answers = repaired.messages.filter(message => message.role === 'tool').map(message => String(message.toolCallId))
     expect(new Set(answers).size).toBe(answers.length)
   })
