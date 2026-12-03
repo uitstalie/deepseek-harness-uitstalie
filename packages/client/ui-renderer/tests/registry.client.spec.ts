@@ -437,6 +437,36 @@ describe('declaration injection', () => {
     expect(setup).not.toHaveBeenCalled()
   })
 
+  it('reports a failed declaration-change setup with its slot key instead of the INACTIVE_EFFECT code', async () => {
+    const bench = await boot()
+    const warn = vi.spyOn(bench.ctx.logger, 'warn').mockImplementation(() => {})
+    const scheduled: Array<() => void> = []
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => { scheduled.push(callback as () => void) })
+    try {
+      // A foreign error carrying the retired code string must not be read as owner death.
+      const failure = Object.assign(new Error('setup boom'), { code: 'INACTIVE_EFFECT' })
+      bench.erased.inject('t.host', () => { throw failure })
+      bench.erased.register({
+        name: 'root', children: { 't.host': { kind: 'single', scope: 'root' } },
+      }, C)
+      expect(warn).toHaveBeenCalledWith(
+        'slots.inject(%s): declaration change failed: %o', JSON.stringify('t.host'), failure,
+      )
+      expect(scheduled.length).toBeGreaterThan(0)
+      expect(scheduled.some((run) => {
+        try {
+          run()
+          return false
+        } catch (thrown) {
+          return thrown === failure
+        }
+      })).toBe(true)
+    } finally {
+      queue.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
   it('rolls back earlier yielded registrations when generator setup fails', async () => {
     const bench = await boot()
     bench.erased.register({

@@ -357,6 +357,35 @@ describe('remote-access whenAccess', () => {
     await access.dispose()
   })
 
+  it('reports a failed installation with its label instead of the INACTIVE_EFFECT code', async () => {
+    const ctx = new Context()
+    let allowed = false
+    const listeners = new Set<() => void>()
+    const answer: HostObservable<boolean> = {
+      getSnapshot: () => allowed,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+    }
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+    const scheduled: Array<() => void> = []
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) => { scheduled.push(callback as () => void) })
+    try {
+      // A foreign error carrying the retired code string must not be read as owner death.
+      const failure = Object.assign(new Error('install boom'), { code: 'INACTIVE_EFFECT' })
+      whenAllowed(ctx, answer, () => { throw failure }, 'test-label')
+      allowed = true
+      for (const listener of listeners) listener()
+      expect(warn).toHaveBeenCalledWith('whenAllowed(%s): installation failed: %o', 'test-label', failure)
+      expect(scheduled).toHaveLength(1)
+      expect(() => scheduled[0]!()).toThrow(failure)
+    } finally {
+      queue.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
   it('disposes a non-owner\'s effects once its stream fails terminally', async () => {
     const access = await mounted(followOn({ kind: 'global' }))
     vi.spyOn(access.ctx.logger, 'error').mockImplementation(() => undefined)
@@ -457,6 +486,7 @@ function drivenAnswer(): { readonly answer: HostObservable<boolean>; set(allowed
     },
     set(next) {
       allowed = next
+      // oxlint-disable-next-line unicorn/no-useless-spread -- a listener may unsubscribe while it is notified
       for (const listener of [...listeners]) listener()
     },
   }

@@ -4,7 +4,7 @@
  * @module @deepseek-ai/dsh-api-remote-access/src/client/when-allowed
  */
 
-import type { Context } from '@deepseek-ai/cordis'
+import { FiberState, type Context } from '@deepseek-ai/cordis'
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots/client'
 
 /** One synchronous effect installed while access holds: a disposer, or disposers installed as one transaction. */
@@ -67,8 +67,11 @@ export function whenAllowed(
         reconcile()
       } catch (error) {
         stop()
-        if ((error as { code?: unknown } | null)?.code === 'INACTIVE_EFFECT') return
+        // The owner going away is the expected lifecycle end; any other failure is
+        // a defect that must stay visible.
+        if (ctx.fiber.state === FiberState.DISPOSED || ctx.fiber.state === FiberState.UNLOADING) return
         const failure = error instanceof Error ? error : new Error(String(error))
+        ctx.logger.warn('whenAllowed(%s): installation failed: %o', label, failure)
         queueMicrotask(() => { throw failure })
       }
     }
