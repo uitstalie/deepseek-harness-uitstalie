@@ -22,6 +22,7 @@ import { stat } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-subprocess'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import { launchedThroughSsh, launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import z from '@deepseek-ai/schemastery'
 import { OPEN_IN_APP_CATALOG, type OpenInAppApp } from './catalog.ts'
@@ -129,10 +130,11 @@ export function apply(ctx: Context, config: Config): void {
     resolveExecutable: async (name) => {
       try {
         return await ctx.subprocess.resolveExecutable(name)
-      } catch {
-        // Swallows the provider's not-found rejection: for detection, a name
-        // that does not resolve has exactly one meaning — unavailable.
-        return null
+      } catch (error) {
+        // Only a name that is not on PATH means the app is unavailable; any
+        // other lookup failure is a broken probe and must reach the caller.
+        if (error instanceof SubprocessExecutableNotFoundError) return null
+        throw error
       }
     },
     ...internals.catalog,

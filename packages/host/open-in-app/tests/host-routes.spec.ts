@@ -19,6 +19,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import WebServer, { type WebRoute } from '@deepseek-ai/dsh-host-webserver'
 import type { NativeCommandRunner } from '@deepseek-ai/dsh-native-command'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import {
   createLaunchEnvironmentSnapshot, DSH_LAUNCH_ENVIRONMENT_KEY, type LaunchEnvironmentLayerInput,
 } from '@deepseek-ai/dsh-launch-environment'
@@ -34,6 +35,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 
 let root: string | undefined
 let context: Context | undefined
+/** Rejection of the composition's PATH resolver in the booted host. */
+let resolveFailure: Error = new SubprocessExecutableNotFoundError('spec host resolves nothing')
 /** Central admission decision until a test changes it. */
 const trust: { rejection: 401 | 403 | undefined } = { rejection: undefined }
 
@@ -44,6 +47,7 @@ afterEach(async () => {
   root = undefined
   internals.catalog = {}
   trust.rejection = undefined
+  resolveFailure = new SubprocessExecutableNotFoundError('spec host resolves nothing')
   vi.unstubAllEnvs()
 })
 
@@ -87,7 +91,7 @@ async function boot(layers: readonly LaunchEnvironmentLayerInput[] = [], access:
   // The plugin resolves PATH names through the composition's subprocess
   // capability; the not-found rejection is the provider's real signal.
   context.provide('subprocess', {
-    resolveExecutable: () => Promise.reject(new Error('spec host resolves nothing')),
+    resolveExecutable: () => Promise.reject(resolveFailure),
   } as never)
   await context.plugin(Loader)
   context.loader.builtins.include = Include
@@ -504,7 +508,7 @@ describe('open-in-app host routes (real Loader composition)', () => {
     expect((await fetch(`${base}/open-in-app/apps`)).status).toBe(200)
   })
 
-  it('resolves PATH names through the composition subprocess capability when the seam does not override it', async () => {
+  it('reads a not-on-PATH name from the composition subprocess capability as unavailable', async () => {
     internals.catalog = {
       platform: 'linux',
       env: { XDG_DATA_DIRS: '/nonexistent-xdg' },
@@ -512,9 +516,21 @@ describe('open-in-app host routes (real Loader composition)', () => {
       run: () => Promise.reject(new Error('fixture rejects')),
     }
     const base = await boot()
-    // The spec host's subprocess stub rejects every lookup, which the plugin
-    // reads as not-on-PATH: the catalog resolves empty instead of failing.
+    // The stub rejects with the provider's not-found error, the one signal that
+    // means a name is absent: the catalog resolves empty instead of failing.
     expect(await (await fetch(`${base}/open-in-app/apps`)).json()).toEqual({ apps: [] })
+  })
+
+  it('surfaces a PATH lookup failure that is not a not-found rejection', async () => {
+    resolveFailure = new Error('PATH lookup failed: EACCES')
+    const base = await boot()
+    const warn = vi.spyOn(context!.logger, 'warn').mockImplementation(() => {})
+    const response = await fetch(`${base}/open-in-app/apps`)
+    // The webserver's last-resort guard answers 400 and logs the failure.
+    expect(response.status).toBe(400)
+    await response.body?.cancel()
+    expect(warn.mock.calls.some(call => call.some(arg => String(arg).includes('PATH lookup failed: EACCES')))).toBe(true)
+    warn.mockRestore()
   })
 
   it('removes all three routes when the plugin row is disposed (HMR safety)', async () => {
