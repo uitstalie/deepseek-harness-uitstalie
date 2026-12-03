@@ -38,9 +38,12 @@ it('closes the pnpm log when the profile manifest cannot be parsed', async () =>
   initProfile(dir, [])
   writeFileSync(join(dir, 'package.json'), '{')
 
-  await expect(runProfilePnpm({ home, profile: 'test', installAnchor, cwd: home }, ['install'], {
+  const failed = runProfilePnpm({ home, profile: 'test', installAnchor, cwd: home }, ['install'], {
     execution: 'service', outputBytes: 100, activateNewBundles: false,
-  })).rejects.toThrow(SyntaxError)
+  })
+  // The read names the manifest it could not parse, and keeps the parser's own error as its cause.
+  await expect(failed).rejects.toThrow(/failed to parse profile manifest/)
+  await expect(failed).rejects.toHaveProperty('cause', expect.any(SyntaxError))
 
   expect(observed.logs).toHaveLength(1)
   const { fd } = observed.logs[0]!

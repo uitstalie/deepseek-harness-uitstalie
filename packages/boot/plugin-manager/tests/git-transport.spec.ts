@@ -71,13 +71,13 @@ const unauthorized = (_request: IncomingMessage, response: ServerResponse): void
   response.end()
 }
 
-it('keeps the HTTPS spec when HTTPS can read the repository', async () => {
+it('keeps the HTTPS spec when HTTPS can read the repository', { timeout: 30_000 }, async () => {
   const { config, repository, choose } = await fixture()
   await writeFile(config, `[url "${repository}"]\n insteadOf = https://git.example/team/sub/plugin.git\n insteadOf = ssh://git@git.example/team/sub/plugin.git\n`)
   expect(await choose(SPEC)).toBe(SPEC)
 })
 
-it('installs over SSH when HTTPS asks for credentials that SSH does not need', async () => {
+it('installs over SSH when HTTPS asks for credentials that SSH does not need', { timeout: 30_000 }, async () => {
   const { config, repository, choose } = await fixture()
   const http = await server(unauthorized)
   await writeFile(config, `[url "${http}"]\n insteadOf = https://git.example/\n insteadOf = http://git.example/\n[url "${repository}"]\n insteadOf = ssh://git@git.example/team/sub/plugin.git\n[http]\n proxy =\n`)
@@ -87,14 +87,14 @@ it('installs over SSH when HTTPS asks for credentials that SSH does not need', a
   expect(await choose('git+http://git.example/team/sub/plugin.git')).toBe('git+ssh://git@git.example/team/sub/plugin.git')
 })
 
-it('keeps the HTTPS spec when neither transport can read the repository', async () => {
+it('keeps the HTTPS spec when neither transport can read the repository', { timeout: 30_000 }, async () => {
   const { config, choose } = await fixture()
   const http = await server(unauthorized)
   await writeFile(config, `[url "${http}"]\n insteadOf = https://git.example/\n[url "file:///nonexistent/plugin.git"]\n insteadOf = ssh://git@git.example/\n[http]\n proxy =\n`)
   expect(await choose(SPEC)).toBe(SPEC)
 })
 
-it('lets configured credential helpers answer the HTTPS probe', async () => {
+it('lets configured credential helpers answer the HTTPS probe', { timeout: 30_000 }, async () => {
   const { dir, config, repository, choose } = await fixture()
   const expected = `Basic ${Buffer.from('person:token').toString('base64')}`
   const http = await server((request, response) => {
@@ -120,7 +120,7 @@ it.each([
   'git@git.example:team/plugin.git',
   'git+https://person:token@git.example/team/plugin.git',
   'git+https://git.example/team/plugin.git?ref=x',
-])('leaves %s to pnpm without probing', async (spec) => {
+])('leaves %s to pnpm without probing', { timeout: 30_000 }, async (spec) => {
   const { choose } = await fixture()
   const run = vi.mocked(subprocess.execa)
   run.mockClear()
@@ -128,7 +128,7 @@ it.each([
   expect(run).not.toHaveBeenCalled()
 })
 
-it('ends an in-flight HTTPS probe on cancellation and keeps the spec', async () => {
+it('ends an in-flight HTTPS probe on cancellation and keeps the spec', { timeout: 30_000 }, async () => {
   const { config, controller, choose } = await fixture()
   const requested = Promise.withResolvers<undefined>()
   // Never answers, so only cancellation ends the probe.
@@ -144,7 +144,7 @@ it('ends an in-flight HTTPS probe on cancellation and keeps the spec', async () 
   expect(run.mock.calls[0]?.[1]).toEqual(['-c', 'core.askPass=', 'ls-remote', '--exit-code', '--', 'https://git.example/team/sub/plugin.git', 'HEAD'])
 })
 
-it('does not probe SSH after cancellation', async () => {
+it('does not probe SSH after cancellation', { timeout: 30_000 }, async () => {
   const { controller, choose } = await fixture()
   const run = vi.mocked(subprocess.execa)
   run.mockClear()

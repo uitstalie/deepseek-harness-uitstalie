@@ -613,7 +613,8 @@ afterAll(() => {
 })
 
 describe('linked resolution differential matrix', { concurrent: false }, () => {
-  it.each(matrixCases())('$id $family $layout $name runtime=$inRuntime declarations=$declarations copies=$copies importer=$importer', async (scenario) => {
+  // Each case sets up three fixtures and resolves through several subprocesses; this whole suite runs beside other gate workers.
+  it.each(matrixCases())('$id $family $layout $name runtime=$inRuntime declarations=$declarations copies=$copies importer=$importer', { timeout: 30_000 }, async (scenario) => {
     const fixtures: MatrixFixture[] = []
     try {
       const baseline = new MatrixFixture(scenario)

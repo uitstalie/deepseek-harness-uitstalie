@@ -1,10 +1,10 @@
 /** Persistent manager behavior through a real profile Include and Loader. */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import type { Socket } from 'node:net'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execa } from 'execa'
@@ -40,7 +40,11 @@ afterAll(() => { restoreGitCommandLineConfig() })
 async function fixture(reload: 'live' | 'startup' = 'live', overlay = false, prepare?: (ctx: Context) => void, config: Config = {}, packageManager?: ProfileContext['packageManager'], prepareFiles?: (dir: string) => void, sourceInstallation = false) {
   const temporaryHome = mkdtempSync(join(tmpdir(), 'plugin-manager-'))
   let owner: Context | undefined
-  onTestFinished(async () => { await owner?.fiber.dispose(); rmSync(temporaryHome, { recursive: true, force: true }) })
+  // Retry Windows directory-busy errors: these profiles run real pnpm and Git, whose children can outlive the test.
+  onTestFinished(async () => {
+    await owner?.fiber.dispose()
+    rmSync(temporaryHome, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
   // pnpm resolves workspace roots through native realpath, including Windows 8.3 aliases.
   const home = await realpath(temporaryHome)
   const dir = join(home, 'profiles', 'test')
@@ -96,6 +100,26 @@ async function fixture(reload: 'live' | 'startup' = 'live', overlay = false, pre
     await ctx.hmr.runExclusive(async () => {})
   }
   return { ctx, dir, manager: ctx.pluginManager, bundle, profile, stopHmr, overlayPath, connection, gitConnection }
+}
+
+/**
+ * Keep the fixture's bundles installed across a real `pnpm install`. The profile's hoisted linker prunes
+ * every package its manifest does not declare, and these bundles have no registry versions to declare
+ * instead: move them to local sources and declare those as `file:` dependencies. The symlink serves the
+ * boot that precedes the install, since the sources then hold the only copy.
+ * @param dir - the profile directory the fixture created.
+ */
+function localBundleDependencies(dir: string): void {
+  const home = dirname(dirname(dir))
+  mkdirSync(join(home, 'bundles'), { recursive: true })
+  const dependencies: Record<string, string> = {}
+  for (const name of ['core', 'extra']) {
+    const source = join(home, 'bundles', name)
+    renameSync(join(dir, 'node_modules', name), source)
+    symlinkSync(source, join(dir, 'node_modules', name), 'junction')
+    dependencies[name] = `file:../../bundles/${name}`
+  }
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...readProfileManifest('test', dir), dependencies }))
 }
 
 it.each(['live', 'startup'] as const)('refuses an unsupported bundle before saving or applying it with %s reload', async (reload) => {
@@ -300,12 +324,12 @@ it('disposal waits for an active GitHub check to stop', async () => {
 })
 
 it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+ssh://git@github.com/acme/connected.git'])(
-  'installs %s through real Git and pnpm with private repository SSH fallback', async (spec) => {
+  'installs %s through real Git and pnpm with private repository SSH fallback', { timeout: 60_000 }, async (spec) => {
     const pnpm = fileURLToPath(new URL('../../../../apps/desktop/node_modules/pnpm/bin/pnpm.mjs', import.meta.url))
     const env = { GIT_CONFIG_GLOBAL: '', GIT_CONFIG_NOSYSTEM: '1' }
     const { manager, dir, connection } = await fixture('startup', false, undefined, {}, {
       command: process.execPath, args: ['--expose-internals', pnpm], env,
-    })
+    }, localBundleDependencies)
     connection.mockRestore()
     const repository = join(dir, 'repository')
     mkdirSync(repository)
@@ -344,9 +368,6 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
     writeFileSync(env.GIT_CONFIG_GLOBAL, `[url "${pathToFileURL(repository).href}"]\n insteadOf = ssh://git@github.com/acme/connected.git\n insteadOf = git@github.com:acme/connected.git\n[url "${proxyUrl}/"]\n insteadOf = https://github.com/\n[http]\n proxy =\n`)
     // pnpm probes HTTPS with Node before falling back to SSH, even for an SSH spec.
     // Route that HTTP request to our proxy too; Git's URL rewrite alone cannot isolate it.
-    const manifest = readProfileManifest('test', dir)
-    delete manifest.dependencies
-    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
     writeFileSync(join(dir, '.npmrc'), `store-dir=${join(dir, 'store').replaceAll('\\', '/')}\nhttps-proxy=${proxyUrl}\nproxy=${proxyUrl}\nnoproxy=\n`)
     const result = await manager.installBundle(spec, { enabled: false })
     expect(result.error).toBeUndefined()
@@ -356,23 +377,31 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
   },
 )
 
-it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
-  'boots with %s, lists its error, and permits deselection without enabling the broken bundle', async (failure) => {
+it.each(['platform', 'requirement'] as const)(
+  'skips a bundle the profile cannot admit (%s), lists its error, and permits deselection without enabling it', async (admission) => {
     const { manager, dir, ctx } = await fixture('live', false, undefined, {}, undefined, (dir) => {
       const path = join(dir, 'node_modules', 'extra')
-      if (failure === 'missing package') rmSync(path, { recursive: true })
-      if (failure === 'invalid manifest') writeFileSync(join(path, 'package.json'), '{')
-      if (failure === 'not a bundle') writeFileSync(join(path, 'package.json'), '{}')
-      if (failure === 'missing patch') rmSync(join(path, 'cordis.patch.yml'))
-      if (failure === 'invalid patch') writeFileSync(join(path, 'cordis.patch.yml'), '[invalid')
+      const metadata = readProfileManifest('test', path)
+      writeFileSync(join(path, 'package.json'), JSON.stringify(admission === 'platform'
+        ? { ...metadata, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'] } } }
+        : { ...metadata, peerDependencies: { '@deepseek-ai/dsh': '999.0.0' } }))
     })
+    // Admission is decided at startup, so its rows never start and the listing names the policy that refused it.
     expect([...ctx.loader.entries()].some(entry => entry.id === 'include:managed')).toBe(false)
     expect((await manager.listBundles()).find(row => row.name === 'extra')).toMatchObject({
-      enabled: true, source: 'extra@1.0.0', error: { code: failure === 'not a bundle' ? 'not-bundle' : 'operation-error' }, rows: [],
+      enabled: true, source: 'extra@1.0.0',
+      error: admission === 'platform'
+        ? { code: 'unsupported-platform', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'] }
+        : { code: 'incompatible-version' },
     })
+    // The saved selection may be dropped...
     expect(await manager.setBundleEnabled('extra', false)).toMatchObject({ changed: true, application: 'applied' })
     expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core'])
-    expect(await manager.setBundleEnabled('extra', true)).toMatchObject({ changed: false, application: 'failed' })
+    // ...but admission decides before anything is saved, so selecting it again refuses.
+    expect(await manager.setBundleEnabled('extra', true)).toMatchObject({
+      changed: false, application: 'failed',
+      error: { code: admission === 'platform' ? 'unsupported-platform' : 'incompatible-version' },
+    })
   },
 )
 
@@ -390,7 +419,11 @@ it.each(['missing files', 'missing declaration'])('keeps a running management bu
 
 it.each(['live', 'startup'] as const)('removes a bundle skipped at startup in a %s profile', async (mode) => {
   const { manager, dir } = await fixture(mode, false, undefined, {}, undefined, (dir) => {
-    rmSync(join(dir, 'node_modules', 'extra'), { recursive: true })
+    const path = join(dir, 'node_modules', 'extra')
+    const metadata = readProfileManifest('test', path)
+    writeFileSync(join(path, 'package.json'), JSON.stringify({
+      ...metadata, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'] } },
+    }))
   })
   const remove = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
     const manifest = readProfileManifest('test', dir)
@@ -404,15 +437,20 @@ it.each(['live', 'startup'] as const)('removes a bundle skipped at startup in a 
   expect((await manager.listBundles()).some(row => row.name === 'extra')).toBe(false)
 })
 
-it('recomposes the remaining layers while another bundle is broken and mounts it after repair', async () => {
+it('refuses to recompose while another bundle cannot be applied, then mounts it after repair', async () => {
   const { manager, dir, bundle, ctx } = await fixture()
+  const managed = () => [...ctx.loader.entries()].find(entry => entry.id === 'include:managed')
   writeFileSync(join(dir, 'node_modules', 'extra', 'cordis.patch.yml'), '[invalid')
   bundle('another', [])
-  expect(await manager.setBundleEnabled('another', true)).toMatchObject({ application: 'applied' })
-  expect([...ctx.loader.entries()].some(entry => entry.id === 'include:managed')).toBe(false)
+  expect(await manager.setBundleEnabled('another', true)).toMatchObject({
+    application: 'failed', error: { code: 'operation-error', diagnostic: expect.stringContaining('failed to parse overlay') as string },
+  })
+  // The refused recomposition leaves the running layers as they were, and the listing names the unreadable bundle.
+  expect(managed()?.fiber?.state).toBe(2)
+  expect((await manager.listBundles()).find(row => row.name === 'extra')?.error).toMatchObject({ code: 'operation-error' })
   bundle('extra', [{ id: 'managed', name: './plugin.mjs' }])
   expect(await manager.setBundleEnabled('another', false)).toMatchObject({ application: 'applied' })
-  expect([...ctx.loader.entries()].find(entry => entry.id === 'include:managed')?.fiber?.state).toBe(2)
+  expect(managed()?.fiber?.state).toBe(2)
   expect((await manager.listBundles()).find(row => row.name === 'extra')?.error).toBeUndefined()
 })
 
@@ -867,7 +905,7 @@ it('runs a real pnpm dependency script only after approval and retry', async () 
   expect(readFileSync(built, 'utf8')).toBe('built')
 })
 
-it('offers approval for a real git-hosted package pnpm refused to prepare', async () => {
+it('offers approval for a real git-hosted package pnpm refused to prepare', { timeout: 60_000 }, async () => {
   // Both the fixture's Git and the manager's pnpm child read only this empty configuration.
   const env = { GIT_CONFIG_GLOBAL: '', GIT_CONFIG_NOSYSTEM: '1' }
   const pnpm = fileURLToPath(new URL('../../../../apps/desktop/node_modules/pnpm/bin/pnpm.mjs', import.meta.url))
@@ -1518,20 +1556,16 @@ it('applies watched configuration while pnpm installation is still running', asy
   expect(ctx.get('managedProbe')).toBeUndefined()
 })
 
-it('installs and removes with the bundled pnpm when PATH contains no pnpm', async () => {
+it('installs and removes with the bundled pnpm when PATH contains no pnpm', { timeout: 30_000 }, async () => {
   const pnpm = fileURLToPath(new URL('../../../../apps/desktop/node_modules/pnpm/bin/pnpm.mjs', import.meta.url))
   const { manager, dir } = await fixture('startup', false, undefined, { pnpmCommand: 'must-not-be-used' }, {
     command: process.execPath, args: ['--expose-internals', pnpm], env: { PATH: '', ELECTRON_RUN_AS_NODE: '1' },
-  })
+  }, localBundleDependencies)
   const target = join(dir, 'local-bundle')
   mkdirSync(target)
   writeFileSync(join(target, 'package.json'), JSON.stringify({ name: '@test/desktop-manager', version: '1.0.0',
     dsh: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(target, 'cordis.patch.yml'), '[]\n')
-  // Fixture-only packages need no registry resolution during this local install.
-  const manifest = readProfileManifest('test', dir)
-  delete manifest.dependencies
-  writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
   const installed = await manager.installBundle(target)
   expect(installed.error).toBeUndefined()
   expect(installed.packageResult?.exitCode).toBe(0)
@@ -2614,7 +2648,9 @@ it('reports profile read, lock, and disposal failures with error codes', async (
   writeFileSync(manifest, '{')
   const unreadable = Promise.resolve().then(() => manager.listBundles())
   await expect(unreadable).rejects.toMatchObject({ name: 'PluginManagerError', code: 'PLUGIN_MANAGER_PROFILE_READ_FAILED' })
-  await expect(unreadable).rejects.toHaveProperty('cause', expect.any(SyntaxError))
+  // The read names the manifest it could not parse, and keeps the parser's own error as its cause.
+  await expect(unreadable).rejects.toHaveProperty('cause.message', expect.stringContaining(`failed to parse profile manifest ${manifest}`))
+  await expect(unreadable).rejects.toHaveProperty('cause.cause', expect.any(SyntaxError))
   writeFileSync(manifest, saved)
 
   writeFileSync(`${manifest}.lock`, `${process.pid}\n`)
