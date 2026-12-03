@@ -105,6 +105,8 @@ export { ResolutionRestartRequired } from './profile-resolution/resolver.ts'
  *   basename.
  * @param cwd - the base a relative `configPath` resolves against.
  * @returns the absolute path of the config to boot.
+ * @throws when replay mode is given a config that is not named `cordis.yml` or
+ *   `cordis.yaml`, which would otherwise run the live config instead of a recording.
  */
 export function resolveConfigPath(
   configPath: string, snapshotMode: string | undefined, cwd: string = process.cwd(),
@@ -112,8 +114,11 @@ export function resolveConfigPath(
   const absolute = resolve(cwd, configPath)
   if (snapshotMode !== 'replay') return absolute
   const dir = dirname(absolute)
-  const replayName = basename(absolute).replace(/cordis\.ya?ml$/, 'cordis.snapshot.yml')
-  return resolve(dir, replayName)
+  const name = basename(absolute)
+  if (name !== 'cordis.yml' && name !== 'cordis.yaml') {
+    throw new Error(`replay mode requires a config named cordis.yml or cordis.yaml; got ${JSON.stringify(name)}`)
+  }
+  return resolve(dir, 'cordis.snapshot.yml')
 }
 
 /**

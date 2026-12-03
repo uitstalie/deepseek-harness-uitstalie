@@ -43,8 +43,8 @@ describe('resolveConfigPath', () => {
     expect(resolveConfigPath('deep/cordis.yaml', 'replay', `${sep}base`)).toBe(resolve(`${sep}base`, 'deep/cordis.snapshot.yml'))
   })
 
-  it('leaves a non-cordis basename alone in replay mode and defaults cwd to the process cwd', () => {
-    expect(resolveConfigPath('custom.yml', 'replay', `${sep}base`)).toBe(resolve(`${sep}base`, 'custom.yml'))
+  it('refuses a replay config that is not a cordis.yml recording and defaults cwd to the process cwd', () => {
+    expect(() => resolveConfigPath('custom.yml', 'replay', `${sep}base`)).toThrow(/replay mode requires a config named cordis\.yml or cordis\.yaml/u)
     expect(resolveConfigPath('./x.yml', undefined)).toBe(resolve(process.cwd(), 'x.yml'))
   })
 })

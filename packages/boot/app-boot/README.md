@@ -209,7 +209,7 @@ These limits describe when this boot library is a poor fit or needs special care
 - **Bundle plugin warnings are printed at launch only** — `reportBundlePluginWarnings` prints `bundlePluginWarnings` when `dsh` starts a profile. A resolution recomputed while the application runs records its warnings without printing them. Rows that a plugin lists under a configuration key other than `config.plugins` are not bound.
 - **Linked scope follows recorded real directories** — a hoisted dependency outside every linked root uses native Node. A peer read never invalidates Node caches or changes which files are watched.
 - **Source launches use an ESM-only hook** — CommonJS requests still need the JavaScript files selected by package exports; resolution does not supply missing build outputs.
-- **Snapshot replay swapping is basename-specific** — only a config ending in `cordis.yml` or `cordis.yaml` maps to the sibling `cordis.snapshot.yml`; custom config names require caller-managed selection.
+- **Snapshot replay swapping is basename-specific** — only a config ending in `cordis.yml` or `cordis.yaml` maps to the sibling `cordis.snapshot.yml`; replay mode fails for any other basename instead of booting the live config.
 - **Environment discovery is launch-scoped** — `loadLayeredEnv` reads only the invocation directory and Harness home once; it does not search parents or follow a workspace selected later. `loadEnv` remains the one-directory helper for non-product bins.
 - **A user patch replaces the whole matched config** — an id-targeted patch does not deep-merge, so a profile override restates the bundle fields it keeps.
 
