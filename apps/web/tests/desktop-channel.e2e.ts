@@ -24,7 +24,7 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       await page.exposeFunction('setChannel', async (channel: 'nightly' | 'stable'): Promise<DesktopChannelChangeResult> => {
         try {
           await settings.save(channel)
-          state = { ...state, channel, unlocked: true, error: undefined }
+          state = { channel, unlocked: true, changing: state.changing }
           return { kind: 'applied', state }
         } catch (_error) { return { kind: 'failed', state, reason: 'format' } }
       })
