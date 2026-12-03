@@ -72,6 +72,8 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 Every write resolves only after the backend acknowledges durability, and each emits one `domain/changed` event in write order. Failures carry stable `DomainError` codes: `already-open` (the name is open or still closing), `facet-unsupported` (the routed backend serves no `kv` facet), `invalid-record` (a stored record or global fails its schema, naming the table and key), `missing-key` (an `update` on an absent record), and `closed` (any use after close). Backend failures such as `version-mismatch` pass through unchanged.
 
+A spec may declare `invalidRecords: 'backup-and-skip'` for disposable derived records. Such an open moves a schema-invalid record aside only when the medium stamped it with an older accepted version; a record stamped by the current version is corruption and still fails with `invalid-record` instead of being hidden as legacy data. The successful open reports the outcome through `Domain.health`: `{ status: 'healthy', skippedRecords: 0 }`, or `{ status: 'degraded', skippedRecords: n }` after n records were backed up and skipped.
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -91,7 +93,7 @@ The domain layer is a single implementation, not an abstracted seam: consumers d
 
 ### Open sequence
 
-`DomainFacility.open(spec)` runs a strict sequence, each step failing the whole call: reject a name already open or still closing (`already-open`); resolve the route (`backend-not-found`); require the `kv` facet (`facet-unsupported`); open the unit (backend `version-mismatch`/`malformed-medium` pass through); load and validate every stored record and the global against the spec's schemas (`invalid-record`); construct the domain. The caller owns the handle; the facility closes any domain left open when it unmounts, and a closed domain's name frees for reopening only after teardown completes.
+`DomainFacility.open(spec)` runs a strict sequence, each step failing the whole call: reject a name already open or still closing (`already-open`); resolve the route (`backend-not-found`); require the `kv` facet (`facet-unsupported`); open the unit (backend `version-mismatch`/`malformed-medium` pass through); load and validate every stored record and the global against the spec's schemas (`invalid-record`, except a predecessor record under `invalidRecords: 'backup-and-skip'`); construct the domain. The caller owns the handle; the facility closes any domain left open when it unmounts, and a closed domain's name frees for reopening only after teardown completes.
 
 ### Source map
 

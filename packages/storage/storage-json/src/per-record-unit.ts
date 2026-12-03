@@ -31,9 +31,9 @@ import { mkdir, readFile, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Dirent } from 'node:fs'
 import { StorageError } from '@deepseek-ai/dsh-storage'
-import type { KvUnit, KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
+import type { KvSnapshot, KvUnit, KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
 import { fsyncDirectory, writeAtomic } from './atomic.ts'
-import { parseRecord, serializeRecord } from './format.ts'
+import { parseStampedRecord, serializeRecord } from './format.ts'
 import type { UnitState } from './format.ts'
 
 /** Keys become path segments in this layout; this set is path-safe on every OS. */
@@ -48,7 +48,6 @@ const SAFE_KEY_RE = /^[a-zA-Z0-9_-]+$/
  * @param onClose - Backend callback releasing the unit's open-slot.
  * @returns the opened unit.
  */
-// oxlint-disable-next-line typescript/require-await -- async keeps both openers' call sites uniform
 export async function openPerRecordUnit(
   descriptor: KvUnitDescriptor,
   root: string,
@@ -73,6 +72,7 @@ async function loadPerRecordState(descriptor: KvUnitDescriptor, dir: string): Pr
     version: descriptor.version,
     global: null,
     tables: new Map(descriptor.tables.map(table => [table, new Map<string, unknown>()])),
+    recordVersions: new Map(descriptor.tables.map(table => [table, new Map<string, number>()])),
   }
   let entries: Dirent[] | undefined
   try {
@@ -87,14 +87,15 @@ async function loadPerRecordState(descriptor: KvUnitDescriptor, dir: string): Pr
     : (await Promise.all(entries.map(async (entry) => {
       if (entry.isDirectory()) {
         const records = state.tables.get(entry.name)
-        if (records !== undefined) {
-          await loadTableRecords(records, versions, join(dir, entry.name))
+        const stamps = state.recordVersions?.get(entry.name)
+        if (records !== undefined && stamps !== undefined) {
+          await loadTableRecords(records, stamps, versions, join(dir, entry.name))
           return true
         }
       }
       if (entry.name === 'global.json' && descriptor.hasGlobal) {
         const global = await readRecord(join(dir, entry.name), versions)
-        if (global !== undefined) state.global = global
+        if (global !== undefined) state.global = global.record
         return true
       }
       return false
@@ -154,6 +155,7 @@ async function bootstrapLegacyUnit(descriptor: KvUnitDescriptor, dir: string, st
       await mkdir(dirname(path), { recursive: true, mode: 0o700 })
       await writeAtomic(path, serializeRecord(descriptor.version, value))
       target.set(key, value)
+      state.recordVersions?.get(table)?.set(key, descriptor.version)
     }
   }
 }
@@ -161,7 +163,12 @@ async function bootstrapLegacyUnit(descriptor: KvUnitDescriptor, dir: string, st
 /**
  * Read one declared table's record documents into `records`.
  */
-async function loadTableRecords(records: Map<string, unknown>, versions: readonly number[], dir: string): Promise<void> {
+async function loadTableRecords(
+  records: Map<string, unknown>,
+  stamps: Map<string, number>,
+  versions: readonly number[],
+  dir: string,
+): Promise<void> {
   const files = await readdir(dir, { withFileTypes: true })
   const loaded = await Promise.all(files.map(async (file) => {
     if (!file.name.endsWith('.json')) return
@@ -171,14 +178,17 @@ async function loadTableRecords(records: Map<string, unknown>, versions: readonl
     if (record !== undefined) return [key, record] as const
   }))
   for (const record of loaded) {
-    if (record !== undefined) records.set(...record)
+    if (record === undefined) continue
+    const [key, stamped] = record
+    records.set(key, stamped.record)
+    stamps.set(key, stamped.version)
   }
 }
 
 /** Read one record document; a foreign (unreadable or stale) one reads as absent. */
-async function readRecord(path: string, versions: readonly number[]): Promise<unknown> {
+async function readRecord(path: string, versions: readonly number[]): Promise<{ version: number; record: unknown } | undefined> {
   try {
-    return parseRecord(await readFile(path, 'utf8'), versions)
+    return parseStampedRecord(await readFile(path, 'utf8'), versions)
   } catch {
     return undefined
   }
@@ -204,14 +214,18 @@ export class PerRecordJsonUnit implements KvUnit {
   ) {}
 
   /** Re-read the tree: the directory is the authoritative state. */
-  async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }> {
+  async loadAll(): Promise<KvSnapshot> {
     this.assertOpen()
     const state = await loadPerRecordState(this.descriptor, this.dir)
     const tables: Record<string, Record<string, unknown>> = {}
     for (const [table, records] of state.tables) {
       tables[table] = Object.fromEntries(records)
     }
-    return { tables, global: state.global }
+    const recordVersions: Record<string, Record<string, number>> = {}
+    for (const [table, stamps] of state.recordVersions ?? []) {
+      recordVersions[table] = Object.fromEntries(stamps)
+    }
+    return { tables, global: state.global, version: this.descriptor.version, recordVersions }
   }
 
   /** Durably replace one record: its own document, atomically. */

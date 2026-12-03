@@ -17,6 +17,11 @@ export interface UnitState {
   version: number
   global: unknown
   tables: Map<string, Map<string, unknown>>
+  /**
+   * Per-record version stamps for the `per-record` layout; absent for
+   * `single`-layout state, where `version` stamps every record.
+   */
+  recordVersions?: Map<string, Map<string, number>>
 }
 
 /**
@@ -112,9 +117,10 @@ export function serializeRecord(version: number, value: unknown): string {
  * @param versions - Accepted unit versions (the current one plus the
  * descriptor's compatibleVersions); any other stamp discards the
  * document.
- * @returns the record value, or `undefined` for a foreign document.
+ * @returns the accepted version stamp with the record value, or `undefined`
+ *   for a foreign document.
  */
-export function parseRecord(text: string, versions: readonly number[]): unknown {
+export function parseStampedRecord(text: string, versions: readonly number[]): { version: number; record: unknown } | undefined {
   let document: unknown
   try {
     document = JSON.parse(text)
@@ -124,5 +130,5 @@ export function parseRecord(text: string, versions: readonly number[]): unknown 
   if (typeof document !== 'object' || document === null) return undefined
   const { version: stamped, record } = document as Record<string, unknown>
   if (typeof stamped !== 'number' || !versions.includes(stamped)) return undefined
-  return record
+  return { version: stamped, record }
 }

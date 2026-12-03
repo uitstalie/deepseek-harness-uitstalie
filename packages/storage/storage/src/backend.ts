@@ -76,6 +76,30 @@ export interface KvUnitDescriptor {
 }
 
 /**
+ * One unit's complete readable state, with the generation each record was
+ * stored under. The generation lets a domain tell a disposable predecessor
+ * record from data written by the current format: a record that fails its
+ * schema at the current version is corruption, not a legacy shape.
+ */
+export interface KvSnapshot {
+  /** Every declared table's raw record values, keyed by table then record key. */
+  tables: Record<string, Record<string, unknown>>
+  /** The global singleton, or `null` when never written or not declared. */
+  global: unknown
+  /**
+   * Unit version stamped on the medium. A newly materialized unit reports the
+   * current descriptor version; a unit-wide layout reports its single stamp.
+   */
+  version: number
+  /**
+   * Per-record version stamps for the `per-record` layout (table → record key →
+   * stamp). Absent for unit-wide layouts, where {@link version} stamps every
+   * record.
+   */
+  recordVersions?: Record<string, Record<string, number>>
+}
+
+/**
  * One opened unit. Values are opaque JSON to this layer: no schema, no
  * events, no domain meaning. The unit does NOT serialize concurrent writes —
  * write ordering is the caller's responsibility (the domain layer runs one
@@ -91,7 +115,7 @@ export interface KvUnit {
    * @returns every table's records keyed by table name, plus the global
    * singleton (`null` when never written or not declared).
    */
-  loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }>
+  loadAll(): Promise<KvSnapshot>
 
   /**
    * Upsert one record durably. Overwrite semantics: an existing key is replaced.

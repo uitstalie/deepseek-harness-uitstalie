@@ -14,7 +14,7 @@ import { DomainError } from './error.ts'
 import { descriptorOf } from './spec.ts'
 import type { DomainSpec } from './spec.ts'
 import { DomainImpl } from './domain.ts'
-import type { Domain } from './domain.ts'
+import type { Domain, DomainHealth } from './domain.ts'
 
 export { DomainError } from './error.ts'
 export type { DomainErrorCode, DomainErrorOptions, InvalidRecordDetail } from './error.ts'
@@ -24,7 +24,7 @@ export type {
   TableKeyOf, TableValueOf, GlobalValueOf,
 } from './spec.ts'
 export type { DomainChanged } from './events.ts'
-export type { Domain, DomainGlobal, DomainGlobalHandleOf, KvTable } from './domain.ts'
+export type { Domain, DomainGlobal, DomainGlobalHandleOf, DomainHealth, KvTable } from './domain.ts'
 
 declare module '@deepseek-ai/dsh-storage' {
   interface StorageForms {
@@ -89,9 +89,10 @@ export class DomainFacility {
    * `version-mismatch`/`malformed-medium` pass through); load and validate
    * every stored record against the spec's zod schemas (`invalid-record`
    * with the offending table and key — unless the spec declares
-   * `invalidRecords: 'backup-and-skip'` and the unit can move documents aside, in
-   * which case the failing record is backed up, logged, and skipped);
-   * construct the domain.
+   * `invalidRecords: 'backup-and-skip'`, the unit can move documents aside, and
+   * the record is stamped under an older accepted version, in which case the
+   * failing record is backed up, logged, and skipped and the domain reports
+   * itself `degraded` through {@link Domain.health}); construct the domain.
    *
    * Lifecycle: the CALLER owns the returned handle and closes it via
    * `Domain.close()` (typically as its own `ctx.effect` disposer) — the
@@ -118,6 +119,7 @@ export class DomainFacility {
       try {
         const snapshot = await unit.loadAll()
         const tables = new Map<string, Map<string, unknown>>()
+        let skippedRecords = 0
         for (const [table, tableSpec] of Object.entries(spec.tables)) {
           const records = new Map<string, unknown>()
           for (const [key, raw] of Object.entries(snapshot.tables[table] ?? {})) {
@@ -126,15 +128,29 @@ export class DomainFacility {
               parsed = parseRecord(spec.name, table, key, () => tableSpec.valueSchema.parse(raw))
             } catch (error) {
               // Backup-and-skip policy (disposable derived data): move the record's
-              // document aside, log the concrete failure, and open without the
-              // record. Backends that cannot move a document keep the loud path.
+              // document aside, log the concrete failure, and open without the record.
+              // Only a record stamped under an older accepted version qualifies: one
+              // stamped by the current version is corrupt, and skipping it would hide
+              // the defect instead of reporting it. Backends that cannot move a
+              // document keep the loud path.
               if (spec.invalidRecords !== 'backup-and-skip' || unit.backupRecord === undefined) throw error
+              const storedVersion = snapshot.recordVersions?.[table]?.[key] ?? snapshot.version
+              if (storedVersion === spec.version) {
+                throw new DomainError(
+                  'invalid-record',
+                  `domain '${spec.name}': stored record '${key}' in table '${table}' was written by the `
+                  + `current version ${spec.version} and does not match its schema; refusing to back it up and skip it`,
+                  { detail: { table, key }, cause: error },
+                )
+              }
               const moved = await unit.backupRecord(table, key)
               // parseRecord always wraps the zod failure as the cause.
               this.ctx.logger.error(
                 `domain '${spec.name}': stored record '${key}' in table '${table}' failed schema validation; `
-                + `moved to '${moved}' and treated as absent. Cause: ${String((error as DomainError).cause)}`,
+                + `moved to '${moved}' and treated as absent (stored version ${storedVersion}, current `
+                + `${spec.version}). Cause: ${String((error as DomainError).cause)}`,
               )
+              skippedRecords += 1
               continue
             }
             records.set(key, parsed)
@@ -152,7 +168,11 @@ export class DomainFacility {
         // The onClosed hook runs strictly after teardown completes: writes
         // landing during the drain still emit domain/changed, and the name
         // frees up for reopening only once the domain is fully closed.
-        const domain: DomainImpl = new DomainImpl(this.ctx, spec, unit, tables, globalValue, () => {
+        const health: DomainHealth = {
+          status: skippedRecords === 0 ? 'healthy' : 'degraded',
+          skippedRecords,
+        }
+        const domain: DomainImpl = new DomainImpl(this.ctx, spec, unit, tables, globalValue, health, () => {
           this.domains.delete(spec.name)
           this.reserved.delete(spec.name)
         })

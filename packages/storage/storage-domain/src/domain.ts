@@ -36,6 +36,20 @@ export interface DomainGlobal<G> {
 }
 
 /**
+ * Open-time health of one domain, including what the `invalidRecords`
+ * policy did to records that failed their schema.
+ */
+export interface DomainHealth {
+  /**
+   * `degraded` when this open backed up and skipped at least one stored
+   * record; the domain still serves the records that validated.
+   */
+  readonly status: 'healthy' | 'degraded'
+  /** Records backed up and skipped by this open; `0` for a healthy domain. */
+  readonly skippedRecords: number
+}
+
+/**
  * Handle on one declared table. Records are plain immutable data: returned
  * values are the stored objects themselves (no defensive copies) and must not
  * be mutated in place — replace via `put`/`update`.
@@ -115,6 +129,8 @@ export type DomainGlobalHandleOf<S extends DomainSpec> =
 export interface Domain<S extends DomainSpec> {
   /** Domain name from the spec. */
   readonly name: string
+  /** Open-time record health, including any backup-and-skip the schema policy performed. */
+  readonly health: DomainHealth
   /** Global singleton handle; a spec without `global` has no usable handle (`never`). */
   readonly global: DomainGlobalHandleOf<S>
   /**
@@ -158,6 +174,8 @@ const noop = () => {}
 export class DomainImpl {
   /** Domain name from the spec. */
   readonly name: string
+  /** Open-time health recorded by the facility. */
+  readonly health: DomainHealth
 
   private readonly tables = new Map<string, KvTableImpl<string, unknown>>()
   private globalValue: unknown
@@ -182,6 +200,7 @@ export class DomainImpl {
    * the spec, so the entry set IS the table set.
    * @param globalValue - Validated stored global, or the spec's `initial`
    * when the medium held none; `undefined` when the spec declares no global.
+   * @param health - Open-time record health from the facility.
    * @param onClosed - Facility hook run once after teardown completes; frees
    * the domain name for a later open.
    */
@@ -191,9 +210,11 @@ export class DomainImpl {
     private readonly unit: KvUnit,
     records: Map<string, Map<string, unknown>>,
     globalValue: unknown,
+    health: DomainHealth,
     private readonly onClosed: () => void,
   ) {
     this.name = spec.name
+    this.health = health
     const host: TableHost = {
       domainName: spec.name,
       unit,

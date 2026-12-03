@@ -30,7 +30,12 @@ const stateSchema: z.ZodType<ForgeChangeRequestListState> = z.object({
   mergeability: z.enum(['mergeable', 'conflicting', 'unknown']),
 }).strict()
 
-/** Stored states keyed by {@link storedKey}; derived data, so a record that fails its schema is set aside. */
+/**
+ * Stored states keyed by {@link storedKey}. Derived data: a predecessor record
+ * (stamped with a declared compatible version) that fails its schema is set
+ * aside, while a record stamped with the current version fails the open as
+ * corruption.
+ */
 export const changeRequestStatesDomain = defineDomain({
   name: 'forge_panel_change_requests',
   version: 1,

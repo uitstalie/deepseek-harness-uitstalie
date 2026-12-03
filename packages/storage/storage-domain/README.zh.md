@@ -72,6 +72,8 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 每次写入都要等后端确认已持久化后才完成，并按写入顺序各发出一次 `domain/changed` 事件。失败携带稳定的 `DomainError` 代码：`already-open`（名称已打开或仍在关闭）、`facet-unsupported`（已路由后端不提供 `kv` 分面）、`invalid-record`（已存记录或全局不符合其 schema，并指明表与键）、`missing-key`（对不存在的记录执行 `update`）与 `closed`（关闭后的任何使用）。`version-mismatch` 等后端失败会原样透传。
 
+声明可以为可丢弃的派生记录设置 `invalidRecords: 'backup-and-skip'`。此时只有介质以更旧且被接受的版本戳写入的 schema 无效记录才会被移到一边；以当前版本戳写入的记录属于损坏，仍以 `invalid-record` 失败，而不是被当作旧格式数据隐藏。打开成功的结果通过 `Domain.health` 暴露：`{ status: 'healthy', skippedRecords: 0 }`，或有 n 条记录被备份并跳过时的 `{ status: 'degraded', skippedRecords: n }`。
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -91,7 +93,7 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 ### 打开顺序
 
-`DomainFacility.open(spec)` 按严格顺序执行，任一步骤失败都会让整个调用失败：拒绝已打开或仍在关闭的名称（`already-open`）；解析路由（`backend-not-found`）；要求 `kv` 分面（`facet-unsupported`）；打开单元（后端 `version-mismatch`／`malformed-medium` 透传）；加载并根据 spec 的 schema 校验每条已存记录与全局（`invalid-record`）；构造领域。调用方持有句柄；设施会在卸载时关闭任何仍打开的领域，已关闭领域的名称只在资源销毁完成后才能重新打开。
+`DomainFacility.open(spec)` 按严格顺序执行，任一步骤失败都会让整个调用失败：拒绝已打开或仍在关闭的名称（`already-open`）；解析路由（`backend-not-found`）；要求 `kv` 分面（`facet-unsupported`）；打开单元（后端 `version-mismatch`／`malformed-medium` 透传）；加载并根据 spec 的 schema 校验每条已存记录与全局（`invalid-record`，`invalidRecords: 'backup-and-skip'` 下的前代记录除外）；构造领域。调用方持有句柄；设施会在卸载时关闭任何仍打开的领域，已关闭领域的名称只在资源销毁完成后才能重新打开。
 
 ### 源码地图
 

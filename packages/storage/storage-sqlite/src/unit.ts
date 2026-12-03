@@ -10,7 +10,7 @@
 
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { StorageError } from '@deepseek-ai/dsh-storage'
-import type { KvUnit, KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
+import type { KvSnapshot, KvUnit, KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
 import { recordTableName } from './schema.ts'
 
 /** Prepared statements for one declared table. */
@@ -30,6 +30,8 @@ export class SqliteKvUnit implements KvUnit {
   private readonly globalUpsert: StatementSync | undefined
   private readonly globalSelect: StatementSync | undefined
   private needsVersionStamp: boolean
+  /** The generation saved on the medium: the stored version until a write stamps the current one. */
+  private version: number
   private closed = false
 
   /**
@@ -49,6 +51,7 @@ export class SqliteKvUnit implements KvUnit {
     private readonly onRollbackFailure: (error: StorageError) => void,
   ) {
     this.needsVersionStamp = storedVersion !== descriptor.version
+    this.version = storedVersion
     for (const table of descriptor.tables) {
       // Both name segments are validated against UNIT_NAME_RE by the backend,
       // so the physical identifier is safe to interpolate into statement text.
@@ -71,7 +74,7 @@ export class SqliteKvUnit implements KvUnit {
       : undefined
   }
 
-  loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }> {
+  loadAll(): Promise<KvSnapshot> {
     return this.settle(() => {
       const tables: Record<string, Record<string, unknown>> = {}
       for (const [name, statements] of this.tables) {
@@ -88,7 +91,7 @@ export class SqliteKvUnit implements KvUnit {
         const row = this.globalSelect.get(this.descriptor.name) as { value: string } | undefined
         if (row !== undefined) global = this.parseValue(row.value, 'global slot')
       }
-      return { tables, global }
+      return { tables, global, version: this.version }
     })
   }
 
@@ -156,7 +159,10 @@ export class SqliteKvUnit implements KvUnit {
         this.db.prepare('UPDATE units SET version = ? WHERE name = ?').run(this.descriptor.version, this.descriptor.name)
       }
       this.db.exec('COMMIT')
-      if (changed) this.needsVersionStamp = false
+      if (changed) {
+        this.needsVersionStamp = false
+        this.version = this.descriptor.version
+      }
     } catch (error) {
       if (this.db.isTransaction) {
         try {

@@ -29,6 +29,9 @@ runKvBackendContract('json', async () => {
 
 describe('json backend specifics', () => {
   const descriptor = { name: 'shape', version: 1, tables: ['t'], hasGlobal: true }
+  /** Whole-unit snapshot: one stamp applies to every record. */
+  const unitSnapshot = (tables: Record<string, Record<string, unknown>>, global: unknown, version: number) =>
+    ({ tables, global, version })
 
   it('publishes a human-readable pretty-printed file', async () => {
     const root = await freshRoot()
@@ -216,7 +219,7 @@ describe('json backend specifics', () => {
     )
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: { k: { hello: 'world' } } }, global: { g: 1 } })
+    expect(await unit.loadAll()).toEqual(unitSnapshot({ t: { k: { hello: 'world' } } }, { g: 1 }, 1))
     await backend.close()
   })
 
@@ -258,13 +261,24 @@ describe('json backend specifics', () => {
 describe('per-record layout', () => {
   const descriptor = { name: 'recs', version: 2, layout: 'per-record' as const, tables: ['t'], hasGlobal: true }
   const recordPath = (root: string, key: string): string => join(root, 'recs', 't', `${key}.json`)
+  /** Per-record snapshot whose documents share one stamp. */
+  const recordSnapshot = (tables: Record<string, Record<string, unknown>>, global: unknown, version: number) =>
+    recordSnapshotWith(tables, global, version, Object.fromEntries(Object.entries(tables)
+      .map(([table, records]) => [table, Object.fromEntries(Object.keys(records).map(key => [key, version]))])))
+  /** Per-record snapshot with explicit document stamps. */
+  const recordSnapshotWith = (
+    tables: Record<string, Record<string, unknown>>,
+    global: unknown,
+    version: number,
+    recordVersions: Record<string, Record<string, number>>,
+  ) => ({ tables, global, version, recordVersions })
 
   it('stores one version-stamped document per record and defers materialization', async () => {
     const root = await freshRoot()
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
     // Missing directory = empty unit; nothing materialized on the medium yet.
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await unit.putRecord('t', 'k1', { v: 1 })
     await unit.putRecord('t', 'k2', { v: 2 })
     await unit.setGlobal('G')
@@ -273,7 +287,7 @@ describe('per-record layout', () => {
     expect((await readdir(join(root, 'recs', 't'))).sort()).toEqual(['k1.json', 'k2.json'])
     expect(JSON.parse(await readFile(join(root, 'recs', 'global.json'), 'utf8')))
       .toEqual({ version: 2, record: 'G' })
-    expect(await unit.loadAll()).toEqual({ tables: { t: { k1: { v: 1 }, k2: { v: 2 } } }, global: 'G' })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: { k1: { v: 1 }, k2: { v: 2 } } }, 'G', 2))
     await backend.close()
   })
 
@@ -286,9 +300,9 @@ describe('per-record layout', () => {
     await unit.deleteRecord('t', 'missing') // idempotent no-op
     await unit.close()
     const unit2 = await backend.kv.open(descriptor)
-    expect(await unit2.loadAll()).toEqual({ tables: { t: { k: { v: 2 } } }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: { k: { v: 2 } } }, null, 2))
     await unit2.deleteRecord('t', 'k')
-    expect(await unit2.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await backend.close()
   })
 
@@ -300,7 +314,7 @@ describe('per-record layout', () => {
     await unit.putRecord('t', 'k2', { v: 2 })
     await unit.putRecord('t', 'k3', { v: 3 })
     await unit.deleteRecords('t', ['k1', 'k3', 'missing', 'k1'])
-    expect(await unit.loadAll()).toEqual({ tables: { t: { k2: { v: 2 } } }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: { k2: { v: 2 } } }, null, 2))
     // The staged documents are unlinked rather than left in the tree.
     expect((await readdir(join(root, 'recs', 't'))).sort()).toEqual(['k2.json'])
     await backend.close()
@@ -318,7 +332,7 @@ describe('per-record layout', () => {
     await mkdir(blocked)
     await writeFile(join(blocked, 'occupied'), '', 'utf8')
     await expect(unit.deleteRecords('t', ['k1', 'k2'])).rejects.toThrow()
-    expect(await unit.loadAll()).toEqual({ tables: { t: { k1: { v: 1 }, k2: { v: 2 } } }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: { k1: { v: 1 }, k2: { v: 2 } } }, null, 2))
     await rm(blocked, { recursive: true })
     // An unsafe key rejects before any document is renamed.
     await expect(unit.deleteRecords('t', ['ok', 'a/b'])).rejects.toThrow(/not path-safe/)
@@ -356,7 +370,7 @@ describe('per-record layout', () => {
     await mkdir(join(root, 'recs', 'stray-dir'), { recursive: true })
     await writeFile(join(root, 'recs', 'stray.txt'), 'ignored', 'utf8')
     const unit2 = await backend.kv.open(descriptor)
-    expect(await unit2.loadAll()).toEqual({ tables: { t: { good: { v: 1 } } }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: { good: { v: 1 } } }, null, 2))
     await backend.close()
   })
 
@@ -395,7 +409,7 @@ describe('per-record layout', () => {
     await mkdir(join(root, 'recs', 't', 'locked.json'), { recursive: true })
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await backend.close()
   })
 
@@ -411,11 +425,11 @@ describe('per-record layout', () => {
     await writeFile(join(root, 'recs.json'), legacy, 'utf8')
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: { old1: { v: 1 }, old2: { v: 2 } } }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: { old1: { v: 1 }, old2: { v: 2 } } }, null, 2))
     await expect(readFile(join(root, 'recs.json'), 'utf8')).resolves.toBe(legacy)
     await unit.close()
     const unit2 = await backend.kv.open(descriptor)
-    expect(await unit2.loadAll()).toEqual({ tables: { t: { old1: { v: 1 }, old2: { v: 2 } } }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: { old1: { v: 1 }, old2: { v: 2 } } }, null, 2))
     await backend.close()
   })
 
@@ -433,7 +447,7 @@ describe('per-record layout', () => {
     await writeFile(join(root, 'recs.json'), legacy, 'utf8')
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(recordPath(root, 'old'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(join(root, 'recs.json'), 'utf8')).resolves.toBe(legacy)
     await unit.close()
@@ -445,7 +459,7 @@ describe('per-record layout', () => {
     const backend2 = new JsonStorageBackend(root2)
     const compat = { ...descriptor, version: 4, compatibleVersions: [3] }
     const unit2 = await backend2.kv.open(compat)
-    expect(await unit2.loadAll()).toEqual({ tables: { t: { old: { v: 1 } } }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: { old: { v: 1 } } }, null, 4))
     // …and the migrated documents are stamped with the CURRENT version.
     expect(JSON.parse(await readFile(join(root2, 'recs', 't', 'old.json'), 'utf8')))
       .toEqual({ version: 4, record: { v: 1 } })
@@ -463,10 +477,10 @@ describe('per-record layout', () => {
     expect(JSON.parse(await readFile(moved, 'utf8'))).toEqual({ version: 2, record: { v: 1 } })
     await expect(readFile(recordPath(root, 'k'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     // The moved file no longer ends in .json, so it reads as absent…
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     // …and the key is free for a fresh write.
     await unit.putRecord('t', 'k', { v: 2 })
-    expect(await unit.loadAll()).toEqual({ tables: { t: { k: { v: 2 } } }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshotWith({ t: { k: { v: 2 } } }, null, 2, { t: { k: 2 } }))
     await expect(unit.backupRecord!('t', 'a/b')).rejects.toThrow(/not path-safe/)
     await unit.close()
     await expect(unit.backupRecord!('t', 'k')).rejects.toMatchObject({ code: 'closed' })
@@ -489,7 +503,12 @@ describe('per-record layout', () => {
     await writeFile(globalPath, global, 'utf8')
     const unit = await backend.kv.open(compat)
     // Version 1 is declared compat and served; version 0 is not and discards.
-    expect(await unit.loadAll()).toEqual({ tables: { t: { oldrec: { v: 'old' }, untouched: { v: 'keep' } } }, global: 'old global' })
+    expect(await unit.loadAll()).toEqual(recordSnapshotWith(
+      { t: { oldrec: { v: 'old' }, untouched: { v: 'keep' } } },
+      'old global',
+      2,
+      { t: { oldrec: 1, untouched: 1 } },
+    ))
     await unit.deleteRecord('t', 'missing')
     await expect(unit.putRecord('t', 'oldrec', { toJSON: () => { throw new Error('serialization failed') } }))
       .rejects.toThrow('serialization failed')
@@ -518,7 +537,7 @@ describe('per-record layout', () => {
     await writeFile(recordPath(root, 'broken'), '{oops', 'utf8')
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(recordPath(root, 'old'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(readFile(join(root, 'recs.json'), 'utf8')).resolves.toBe(legacy)
     await backend.close()
@@ -529,7 +548,7 @@ describe('per-record layout', () => {
     await writeFile(join(root, 'recs.json'), JSON.stringify({ unit: { name: 'other', version: 3 }, tables: {} }), 'utf8')
     const backend = new JsonStorageBackend(root)
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(join(root, 'recs.json'), 'utf8')).resolves.toContain('other')
     await unit.close()
     await backend.close()
@@ -538,7 +557,7 @@ describe('per-record layout', () => {
     await writeFile(join(root2, 'recs.json'), JSON.stringify({ tables: { t: { k: { v: 1 } } } }), 'utf8')
     const backend2 = new JsonStorageBackend(root2)
     const unit2 = await backend2.kv.open(descriptor)
-    expect(await unit2.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit2.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(join(root2, 'recs.json'), 'utf8')).resolves.toContain('tables')
     await backend2.close()
 
@@ -554,7 +573,7 @@ describe('per-record layout', () => {
     await writeFile(join(root4, 'recs.json'), 'not json at all', 'utf8')
     const backend4 = new JsonStorageBackend(root4)
     const unit4 = await backend4.kv.open(descriptor)
-    expect(await unit4.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit4.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(join(root4, 'recs.json'), 'utf8')).resolves.toBe('not json at all')
     await backend4.close()
 
@@ -567,7 +586,7 @@ describe('per-record layout', () => {
     )
     const backend5 = new JsonStorageBackend(root5)
     const unit5 = await backend5.kv.open(descriptor)
-    expect(await unit5.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit5.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await expect(readFile(join(root5, 'recs.json'), 'utf8')).resolves.toContain('not an object')
     await backend5.close()
 
@@ -578,7 +597,7 @@ describe('per-record layout', () => {
     )
     const backend6 = new JsonStorageBackend(root5)
     const unit6 = await backend6.kv.open(descriptor)
-    expect(await unit6.loadAll()).toEqual({ tables: { t: {} }, global: null })
+    expect(await unit6.loadAll()).toEqual(recordSnapshot({ t: {} }, null, 2))
     await backend6.close()
   })
 })

@@ -116,7 +116,7 @@ export function runKvBackendContract(label: string, create: () => Promise<KvBack
       const current = { ...DESCRIPTOR, version: 4, compatibleVersions: [3] }
       const reader = await harness.reopen()
       const unit = await reader.kv!.open(current)
-      expect(await unit.loadAll()).toEqual({ tables: { alpha: { k: { v: 1 } }, beta: {} }, global: { counter: 1 } })
+      expect(await unit.loadAll()).toEqual({ tables: { alpha: { k: { v: 1 } }, beta: {} }, global: { counter: 1 }, version: 3 })
       await reader.close()
 
       const unchanged = await harness.reopen()

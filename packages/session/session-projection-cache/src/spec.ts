@@ -91,11 +91,14 @@ export type CheckpointRecord = z.infer<typeof checkpointRecord>
  * title through the cache service's listing-only hint; this never relaxes the
  * format requirement for hydration or another fold shortcut.
  *
- * `invalidRecords: 'backup-and-skip'`: a stored record that fails the schema
- * anyway is disposable derived data, so it must never cost the boot — the
- * domain layer moves the document aside as `<key>.json.bak.<stamp>`, logs
- * the concrete validation failure, and serves the session as uncached (a
- * cold read rebuilds and rewrites it).
+ * `invalidRecords: 'backup-and-skip'`: a stored predecessor record (stamped
+ * with a declared compatible version) that fails the schema anyway is
+ * disposable derived data, so it must never cost the boot — the domain layer
+ * moves the document aside as `<key>.json.bak.<stamp>`, logs the concrete
+ * validation failure, and serves the session as uncached (a cold read
+ * rebuilds and rewrites it). A record stamped with the current domain version
+ * that fails the schema is corruption, not a legacy shape: the domain rejects
+ * it, and the owner must repair the writer or the record.
  */
 export const projectionCacheDomainSpec = defineDomain({
   name: 'session_projcache',

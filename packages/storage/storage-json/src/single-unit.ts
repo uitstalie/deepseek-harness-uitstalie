@@ -47,9 +47,12 @@ export async function openSingleUnit(
         tables: new Map(descriptor.tables.map(table => [table, new Map<string, unknown>()])),
       }
       : parse(text, descriptor)
+  // The stored stamp is what the medium held before this open; reporting it
+  // lets the domain tell predecessor records from current-format ones.
+  const storedVersion = state.version
   // Opening leaves the file untouched; the next atomic publish uses the current stamp.
   state.version = descriptor.version
-  return new SingleJsonUnit(descriptor, path, state, onClose)
+  return new SingleJsonUnit(descriptor, path, state, storedVersion, onClose)
 }
 
 class SingleJsonUnit implements KvUnit {
@@ -61,17 +64,17 @@ class SingleJsonUnit implements KvUnit {
     private readonly descriptor: KvUnitDescriptor,
     private readonly path: string,
     private readonly state: UnitState,
+    private version: number,
     private readonly onClose: () => void,
   ) {}
 
-  // oxlint-disable-next-line typescript/require-await -- async keeps the closed guard a rejection, not a synchronous throw
-  async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }> {
+  async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown; version: number }> {
     this.assertOpen()
     const tables: Record<string, Record<string, unknown>> = {}
     for (const [table, records] of this.state.tables) {
       tables[table] = Object.fromEntries(records)
     }
-    return { tables, global: this.state.global }
+    return { tables, global: this.state.global, version: this.version }
   }
 
   async putRecord(table: string, key: string, value: unknown): Promise<void> {
@@ -152,6 +155,7 @@ class SingleJsonUnit implements KvUnit {
 
   private async publish(): Promise<void> {
     const write = writeAtomic(this.path, serialize(this.descriptor.name, this.state))
+      .then(() => { this.version = this.descriptor.version })
     this.inFlight.add(write)
     // Swallow only on the tracking branch: the caller still awaits `write`
     // itself, so rejections stay observed exactly once.

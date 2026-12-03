@@ -56,13 +56,24 @@ export class MemoryMediaPool {
 /** In-memory KV unit over one pooled medium. */
 class MemoryKvUnit implements KvUnit {
   private closed = false
+  /** Present only when the backend was built with document backup support. */
+  readonly backupRecord?: (table: string, key: string) => Promise<string>
 
   constructor(
     private readonly pool: MemoryMediaPool,
     private readonly medium: MemoryMedium,
     private readonly descriptor: KvUnitDescriptor,
     private readonly onClose: () => void,
-  ) {}
+    backup: boolean,
+  ) {
+    if (backup) {
+      this.backupRecord = async (table, key) => {
+        this.assertOpen()
+        this.medium.tables.get(table)?.delete(key)
+        return `memory:${table}/${key}.bak`
+      }
+    }
+  }
 
   private assertOpen(): void {
     if (this.closed) {
@@ -70,13 +81,13 @@ class MemoryKvUnit implements KvUnit {
     }
   }
 
-  async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }> {
+  async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown; version: number }> {
     this.assertOpen()
     const tables: Record<string, Record<string, unknown>> = {}
     for (const table of this.descriptor.tables) {
       tables[table] = Object.fromEntries(this.medium.tables.get(table) ?? [])
     }
-    return { tables, global: this.medium.global }
+    return { tables, global: this.medium.global, version: this.pool.versions.get(this.descriptor.name) ?? this.descriptor.version }
   }
 
   async putRecord(table: string, key: string, value: unknown): Promise<void> {
@@ -132,8 +143,11 @@ export class MemoryStorageBackend implements StorageBackend {
 
   /**
    * @param pool - Media shared across instances; a fresh private pool when omitted.
+   * @param options - `backup: true` exposes `KvUnit.backupRecord` (the memory
+   *   medium has no document to move, so it drops the record and reports a
+   *   synthetic path); omitted, the unit has no backup primitive.
    */
-  constructor(readonly pool: MemoryMediaPool = new MemoryMediaPool()) {
+  constructor(readonly pool: MemoryMediaPool = new MemoryMediaPool(), options: { backup?: boolean } = {}) {
     this.kv = {
       open: async (descriptor: KvUnitDescriptor): Promise<KvUnit> => {
         if (this.closed) {
@@ -159,7 +173,13 @@ export class MemoryStorageBackend implements StorageBackend {
           this.pool.media.set(descriptor.name, medium)
         }
         this.openUnits.add(descriptor.name)
-        return new MemoryKvUnit(this.pool, medium, descriptor, () => this.openUnits.delete(descriptor.name))
+        return new MemoryKvUnit(
+          this.pool,
+          medium,
+          descriptor,
+          () => this.openUnits.delete(descriptor.name),
+          options.backup === true,
+        )
       },
     }
   }

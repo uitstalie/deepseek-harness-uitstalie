@@ -129,7 +129,7 @@ describe('DomainFacility.open', () => {
     ctx.storage.backend.register('sparse', {
       kv: {
         open: async () => ({
-          loadAll: async () => ({ tables: {}, global: null }),
+          loadAll: async () => ({ tables: {}, global: null, version: 1 }),
           putRecord: async () => {},
           deleteRecord: async () => {},
           deleteRecords: async () => {},
@@ -158,24 +158,67 @@ describe('DomainFacility.open', () => {
   })
 
   it('keeps the rejecting default under backup-and-skip when the backend cannot move documents', async () => {
-    // The memory backend has no backupRecord, so the declared policy cannot
-    // apply and the open falls back to failing loud.
+    // The record is a predecessor, so the policy would apply; this memory
+    // backend has no backupRecord to move it, so the open fails loud.
     const salvageSpec = defineDomain({
       name: 'salvage',
-      version: 1,
+      version: 2,
+      compatibleVersions: [1],
       invalidRecords: 'backup-and-skip',
       tables: { items: domainTable<string, Item>(itemSchema) },
     })
     const pool = new MemoryMediaPool()
-    {
-      const { facility } = await harness({ pool })
-      await (await facility.open(salvageSpec)).table('items').put('bad', { label: 'x', count: 2 })
-    }
-    pool.media.get('salvage')!.tables.get('items')!.set('bad', { label: 'x', count: 'NaN' })
+    pool.versions.set('salvage', 1)
+    pool.media.set('salvage', {
+      tables: new Map([['items', new Map([['bad', { label: 'x', count: 'NaN' }]])]]),
+      global: null,
+    })
     const { facility } = await harness({ pool })
     await expect(facility.open(salvageSpec)).rejects.toMatchObject({
       code: 'invalid-record',
       detail: { table: 'items', key: 'bad' },
+    })
+  })
+
+  it('backs up a predecessor record and reports degraded health', async () => {
+    const salvageSpec = defineDomain({
+      name: 'salvage',
+      version: 2,
+      compatibleVersions: [1],
+      invalidRecords: 'backup-and-skip',
+      tables: { items: domainTable<string, Item>(itemSchema) },
+    })
+    const pool = new MemoryMediaPool()
+    pool.versions.set('salvage', 1)
+    pool.media.set('salvage', {
+      tables: new Map([['items', new Map([['bad', { label: 'x', count: 'NaN' }]])]]),
+      global: null,
+    })
+    const { facility } = await harness({ pool, backend: new MemoryStorageBackend(pool, { backup: true }) })
+    const domain = await facility.open(salvageSpec)
+    expect(domain.health).toEqual({ status: 'degraded', skippedRecords: 1 })
+    expect(domain.table('items').get('bad')).toBeUndefined()
+  })
+
+  it('refuses a corrupt record stamped by the current version even under backup-and-skip', async () => {
+    const salvageSpec = defineDomain({
+      name: 'salvage',
+      version: 2,
+      compatibleVersions: [1],
+      invalidRecords: 'backup-and-skip',
+      tables: { items: domainTable<string, Item>(itemSchema) },
+    })
+    const pool = new MemoryMediaPool()
+    pool.versions.set('salvage', 2)
+    pool.media.set('salvage', {
+      tables: new Map([['items', new Map([['bad', { label: 'x', count: 'NaN' }]])]]),
+      global: null,
+    })
+    const { facility } = await harness({ pool, backend: new MemoryStorageBackend(pool, { backup: true }) })
+    await expect(facility.open(salvageSpec)).rejects.toMatchObject({
+      code: 'invalid-record',
+      detail: { table: 'items', key: 'bad' },
+      message: expect.stringContaining('refusing to back it up and skip it'),
     })
   })
 

@@ -39,6 +39,17 @@ vi.mock('../src/atomic.ts', async (importOriginal) => {
 
 const DESCRIPTOR = { name: 'batch', version: 1, layout: 'per-record' as const, tables: ['t'], hasGlobal: true }
 
+/** Per-record snapshot whose documents are all stamped with the descriptor version. */
+function snapshot(tables: Record<string, Record<string, unknown>>, global: unknown) {
+  return {
+    tables,
+    global,
+    version: DESCRIPTOR.version,
+    recordVersions: Object.fromEntries(Object.entries(tables)
+      .map(([table, records]) => [table, Object.fromEntries(Object.keys(records).map(key => [key, DESCRIPTOR.version]))])),
+  }
+}
+
 const roots: string[] = []
 async function freshRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'dsh-per-record-batch-'))
@@ -74,9 +85,9 @@ it.each(['deleteRecord', 'deleteRecords'] as const)('restores documents after a 
   await expect(remove()).rejects.toBe(failure)
   expect(syncs).toBe(2)
   expect(await readFile(path, 'utf8')).toBe(before)
-  expect(await unit.loadAll()).toEqual({ tables: { t: { a: { v: 1 }, b: { v: 2 } } }, global: null })
+  expect(await unit.loadAll()).toEqual(snapshot({ t: { a: { v: 1 }, b: { v: 2 } } }, null))
   await remove()
-  expect(await unit.loadAll()).toEqual({ tables: { t: operation === 'deleteRecord' ? { b: { v: 2 } } : {} }, global: null })
+  expect(await unit.loadAll()).toEqual(snapshot({ t: operation === 'deleteRecord' ? { b: { v: 2 } } : {} }, null))
 })
 
 it('quarantines a deletion whose restored directory cannot be synced', async () => {
@@ -119,7 +130,7 @@ it('leaves a failed first staging operation unapplied without syncing', async ()
   gates.renameOverride = () => Promise.reject(failure)
   gates.syncOverride = () => Promise.reject(new Error('unexpected directory sync'))
   await expect(unit.deleteRecords('t', ['a'])).rejects.toBe(failure)
-  expect(await unit.loadAll()).toEqual({ tables: { t: { a: { v: 1 } } }, global: null })
+  expect(await unit.loadAll()).toEqual(snapshot({ t: { a: { v: 1 } } }, null))
 })
 
 it('leaves an unmaterialized tree eligible for bootstrap after serialization fails', async () => {
@@ -152,11 +163,11 @@ it.each(['deleteRecord', 'deleteRecords'] as const)('keeps an emptied tree autho
   } else {
     await unit.deleteRecords('t', ['a', 'b'])
   }
-  expect(await unit.loadAll()).toEqual({ tables: { t: {} }, global: null })
+  expect(await unit.loadAll()).toEqual(snapshot({ t: {} }, null))
   await backend.close()
   const reopened = new JsonStorageBackend(root)
   onTestFinished(() => reopened.close())
-  expect(await (await reopened.kv.open(descriptor)).loadAll()).toEqual({ tables: { t: {} }, global: null })
+  expect(await (await reopened.kv.open(descriptor)).loadAll()).toEqual(snapshot({ t: {} }, null))
   expect(await readFile(legacyPath, 'utf8')).toBe(legacy)
 })
 
@@ -214,7 +225,7 @@ it('waits for the whole batch before close releases the unit', async () => {
 
   // The batch finished before release, so the reopened unit sees no records.
   const reopened = await backend.kv.open(DESCRIPTOR)
-  expect(await reopened.loadAll()).toEqual({ tables: { t: {} }, global: null })
+  expect(await reopened.loadAll()).toEqual(snapshot({ t: {} }, null))
   await backend.close()
 })
 
@@ -249,7 +260,7 @@ it('rejects with unknown-state when a failed batch cannot restore its staged doc
   // A reopened unit reads the partial tree: the staged document is unreadable
   // residue and the second record is still present.
   const reopened = await backend.kv.open(DESCRIPTOR)
-  expect(await reopened.loadAll()).toEqual({ tables: { t: { b: { v: 2 } } }, global: null })
+  expect(await reopened.loadAll()).toEqual(snapshot({ t: { b: { v: 2 } } }, null))
   await reopened.close()
   await backend.close()
 })

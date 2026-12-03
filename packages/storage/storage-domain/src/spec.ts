@@ -58,11 +58,14 @@ export interface DomainSpec {
    * What `open` does with a stored table record that fails its zod schema.
    * Absent (the default), the whole open rejects with `invalid-record` —
    * right for authoritative data. `'backup-and-skip'` is for domains whose
-   * records are disposable derived data: the backend moves the record's
-   * document aside (`KvUnit.backupRecord`), the failure is logged with
-   * its cause, and the open continues with the record absent. A backend
-   * without `backupRecord` (no per-record document to move) falls back
-   * to the rejecting default. The global slot always rejects.
+   * records are disposable derived data, and only a record stamped under an
+   * older accepted version qualifies: the backend moves its document aside
+   * (`KvUnit.backupRecord`), the failure is logged with its cause, and the
+   * open continues with the record absent and {@link Domain.health}
+   * `degraded`. A record stamped by the current version is corrupt, not a
+   * legacy shape, so it still rejects with `invalid-record`; a backend
+   * without `backupRecord` (no per-record document to move) keeps the
+   * rejecting default. The global slot always rejects.
    */
   readonly invalidRecords?: 'backup-and-skip'
   /** Optional global singleton slot. */
