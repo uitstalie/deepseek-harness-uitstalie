@@ -197,7 +197,9 @@ async function namedSpecManifest(
     ...options.signal === undefined ? {} : { cancelSignal: options.signal },
     timeout: options.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS,
   })
-  if (viewed.exitCode !== 0) return undefined
+  if (viewed.exitCode !== 0) {
+    throw new Error(`pnpm view ${spec} exited with code ${String(viewed.exitCode)}${viewed.stderr === '' ? '' : `: ${viewed.stderr.trim()}`}`)
+  }
   const value: unknown = JSON.parse(viewed.stdout)
   return (Array.isArray(value) ? value.at(-1) : value) as object
 }
@@ -361,6 +363,8 @@ export async function runProfilePnpm(
   // An install command names the packages it adds, so their manifests are read and checked before
   // pnpm runs: an incompatible version is never installed, and the one already in use keeps working.
   const preflight: string[] = []
+  /** Lookups that could not judge a spec, reported rather than left as an unmentioned gap. */
+  const unverified: string[] = []
   const exemptions = readProfileVersionExemptions(dir)
   // The run's own registry flags, so the lookup asks the registry the installation will use.
   const registryFlags = args.filter(argument => argument.startsWith('--registry='))
@@ -375,7 +379,15 @@ export async function runProfilePnpm(
         preflight.push(pluginCompatibilityWarning(issue))
         incompatible.push(incompatiblePlugin(issue))
       }
-    } catch (error) { void error; continue }
+    } catch (error) {
+      // A failed lookup is not a compatibility decision; say that this spec stays unchecked.
+      unverified.push(`dsh: warning: compatibility of ${JSON.stringify(raw)} could not be pre-checked: ${String(error)}\n`)
+    }
+  }
+  for (const notice of unverified) {
+    await log.write(notice)
+    options.onOutput?.(notice, 'stderr')
+    append(Buffer.from(notice))
   }
   if (preflight.length > 0) return await rejected(preflight, 'nothing was installed')
   const cancellation = new AbortController()

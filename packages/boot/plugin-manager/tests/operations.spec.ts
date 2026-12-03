@@ -357,8 +357,11 @@ it.each([
   const { dir, context, pnpm } = fixture()
   pnpm.view = () => view
   pnpm.mutate = (target) => { install(target, 'plugin') }
-  expect(await runProfilePnpm(context, ['add', 'plugin'], { execution: 'service', outputBytes: 8192 }))
-    .toMatchObject({ exitCode: 0 })
+  const outcome = await runProfilePnpm(context, ['add', 'plugin'], { execution: 'service', outputBytes: 8192 })
+  expect(outcome).toMatchObject({ exitCode: 0 })
+  // The gate the lookup could not run is named instead of disappearing with the exception.
+  expect(outcome.output).toContain('compatibility of "plugin" could not be pre-checked')
+  expect(readFileSync(outcome.logPath, 'utf8')).toContain('could not be pre-checked')
   // The lookup could not judge the spec, so the run itself is what installs and checks it.
   expect(pnpm.views).toEqual(['plugin'])
   expect(command.run).toHaveBeenCalledTimes(2)

@@ -24,6 +24,7 @@ import {
   setProfileVersionExemption, validatePluginVersionExemption, PROFILE_COMPATIBILITY_FILENAME,
   getDshRuntimeVersion, ResolutionRestartRequired,
   assertBundlePlatform, UnsupportedBundlePlatformError,
+  missingPatchTargets,
 } from '@deepseek-ai/dsh-app-boot'
 import { OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS } from '@deepseek-ai/dsh-official-bundles'
 import type {} from '@deepseek-ai/dsh-hmr'
@@ -394,7 +395,7 @@ export class PluginManager extends TypertRemoteService {
     }
     ctx.effect(() => async () => {
       this.abort.abort()
-      await Promise.allSettled([...this.packageOperations])
+      await Promise.allSettled(this.packageOperations)
     }, 'plugin-manager: package cancellation')
     ctx.effect(() => installPluginReference(
       ctx,
@@ -1390,14 +1391,20 @@ export class PluginManager extends TypertRemoteService {
   /**
    * Apply the saved profile; with HMR it recomposes live, including the runtime resolution.
    * @param requiredIds Entry ids that must start.
-   * @returns Warnings about entries that were already inactive, and why the change waits for a restart, if it does.
+   * @returns Warnings about entries that were already inactive and patch rows that match no composed entry,
+   * and why the change waits for a restart, if it does.
    */
   private async reload(requiredIds: readonly string[] = []): Promise<Reload> {
     const hmr = this.ownerContext.get('hmr')
     if (hmr === undefined) {
       // Startup-only profiles recompose at restart; the saved patches still have to compose.
-      composeEntries([readProfilePatches('dsh', this.profile)])
-      return { warnings: [] }
+      const warnings: string[] = []
+      const patches = readProfilePatches('dsh', this.profile)
+      const entries = composeEntries([patches], warning => warnings.push(warning))
+      for (const { id, name } of missingPatchTargets(patches, entries)) {
+        warnings.push(`patch row ${JSON.stringify(id)}${name === undefined ? '' : ` (${name})`} matches no composed entry`)
+      }
+      return { warnings }
     }
     const { warnings, pending, restartReason } = await hmr.reconcileProfile(requiredIds)
     const restart = restartReason ?? pending[0]?.reason
