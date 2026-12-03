@@ -70,6 +70,9 @@
       "path": "../ui-sidebar"
     },
     {
+      "path": "../navigation"
+    },
+    {
       "path": "../ui-conversation/tsconfig.client.json"
     },
     {

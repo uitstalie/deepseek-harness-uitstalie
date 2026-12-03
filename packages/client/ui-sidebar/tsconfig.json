@@ -36,6 +36,9 @@
       "path": "../ui-layout"
     },
     {
+      "path": "../navigation"
+    },
+    {
       "path": "../locale/tsconfig.client.json"
     },
     {

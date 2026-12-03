@@ -374,6 +374,8 @@
       "@deepseek-ai/dsh-client-config": ["./packages/client/config/src"],
       "@deepseek-ai/dsh-client-config/client": ["./packages/client/config/src/client"],
       "@deepseek-ai/dsh-client-config/types": ["./packages/client/config/src/types.ts"],
+      "@deepseek-ai/dsh-client-navigation": ["./packages/client/navigation/src"],
+      "@deepseek-ai/dsh-client-navigation/client": ["./packages/client/navigation/src/client"],
       "@deepseek-ai/dsh-client-hmr": ["./packages/client/hmr/src"],
       "@deepseek-ai/dsh-client-hmr/client": ["./packages/client/hmr/src/client"],
       "@deepseek-ai/dsh-client-hmr/types": ["./packages/client/hmr/src/types.ts"],

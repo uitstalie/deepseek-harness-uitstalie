@@ -267,6 +267,7 @@ function validCategory(path: string, category: ProductPackagePolicy['category'])
     case 'build': return path === 'packages/typert/generator'
     case 'web-distribution': return path === 'packages/client/web' || path === 'packages/client/ui-dockkit'
     case 'declarations': return path === 'packages/util/package-manifest' || path === 'packages/client/config'
+      || path === 'packages/client/navigation'
     default: return assertNever(category)
   }
 }
