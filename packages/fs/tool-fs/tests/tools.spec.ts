@@ -677,10 +677,12 @@ describe('result-time contextual diff (meta + presentResult)', () => {
     for (const outcome of [read, write, edit]) {
       expect(outcome.isError).toBe(false)
       expect(outcome.value).toMatchObject({ path: '/execution/current/note.txt' })
-      expect(outcome.meta).toMatchObject({ path: '/execution/current/note.txt' })
     }
+    // write records no path of its own: its hunks carry the written path.
+    expect(read.meta).toMatchObject({ path: '/execution/current/note.txt' })
+    expect(edit.meta).toMatchObject({ path: '/execution/current/note.txt' })
+    expect(write.meta).toEqual({ operation: 'update', diffs: [{ path: '/execution/current/note.txt', oldText: 'initial', newText: 'written' }] })
     expect(fs.files.get('key:note.txt')).toBe('edited')
-    expect(write.meta).toMatchObject({ diffs: [{ path: '/execution/current/note.txt' }] })
     expect(edit.meta).toMatchObject({ diffs: [{ path: '/execution/current/note.txt' }] })
   })
 
@@ -717,24 +719,24 @@ describe('result-time contextual diff (meta + presentResult)', () => {
     await call(ctx, 'read', { file_path: 'a.txt' }, { session })
     const result = await call(ctx, 'write', { file_path: 'a.txt', content: 'a\nb\nc\nNEW\nd\ne\nf\n' }, { session })
     expect(result.isError).toBe(false)
-    expect(result.meta).toEqual({ operation: 'update', path: '/abs/a.txt', diffs: [{ path: '/abs/a.txt', oldText: 'a\nb\nc\nOLD\nd\ne\nf', newText: 'a\nb\nc\nNEW\nd\ne\nf' }] })
+    expect(result.meta).toEqual({ operation: 'update', diffs: [{ path: '/abs/a.txt', oldText: 'a\nb\nc\nOLD\nd\ne\nf', newText: 'a\nb\nc\nNEW\nd\ne\nf' }] })
     const view = ctx.tools.get('write')?.presentResult?.({ file_path: 'a.txt', content: 'x' }, result)
     expect(view).toEqual({ card: 'diff', title: 'Write a.txt', diffs: [{ path: '/abs/a.txt', oldText: 'a\nb\nc\nOLD\nd\ne\nf', newText: 'a\nb\nc\nNEW\nd\ne\nf' }] })
   })
 
-  it('write CREATE: an empty applied-diff projection still falls back to the whole-file diff card', async () => {
-    // A create has no prior content, yet the completed replacement view must
-    // remain a diff instead of clobbering the pending new-file diff with text.
+  it('write CREATE: records no hunks and presents the whole-file diff derived from the args', async () => {
+    // A create has no prior content, so it records no hunk and no path; the
+    // completed view still replaces the pending diff card with a whole-file diff.
     const { ctx } = await setup()
     const session = { header: {} }
     const result = await call(ctx, 'write', { file_path: 'new.txt', content: 'fresh\n' }, { session })
     expect(result.isError).toBe(false)
-    expect(result.meta).toEqual({ operation: 'create', path: '/abs/new.txt', diffs: [] })
+    expect(result.meta).toEqual({ operation: 'create', diffs: [] })
     const view = ctx.tools.get('write')?.presentResult?.({ file_path: 'new.txt', content: 'fresh\n' }, result)
-    expect(view).toEqual({ card: 'diff', title: 'Write new.txt', diffs: [{ path: '/abs/new.txt', oldText: null, newText: 'fresh\n' }] })
+    expect(view).toEqual({ card: 'diff', title: 'Write new.txt', diffs: [{ path: 'new.txt', oldText: null, newText: 'fresh\n' }] })
   })
 
-  it('write OVERWRITE with identical content: an empty applied-diff projection falls back to a whole-file diff', async () => {
+  it('write OVERWRITE with identical content: presents no change instead of an all-added diff', async () => {
     const { ctx, fs } = await setup()
     const session = { header: {} }
     fs.files.set('key:a.txt', 'same\n')
@@ -742,9 +744,19 @@ describe('result-time contextual diff (meta + presentResult)', () => {
     const result = await call(ctx, 'write', { file_path: 'a.txt', content: 'same\n' }, { session })
     expect(result.isError).toBe(false)
     // The operation lets a consumer tell this unchanged overwrite from a create with the same empty hunk list.
-    expect(result.meta).toEqual({ operation: 'update', path: '/abs/a.txt', diffs: [] })
+    expect(result.meta).toEqual({ operation: 'update', diffs: [] })
     const view = ctx.tools.get('write')?.presentResult?.({ file_path: 'a.txt', content: 'same\n' }, result)
-    expect(view).toEqual({ card: 'diff', title: 'Write a.txt', diffs: [{ path: '/abs/a.txt', oldText: null, newText: 'same\n' }] })
+    expect(view).toEqual({ card: 'diff', title: 'Write a.txt', diffs: [] })
+  })
+
+  it('write keeps the whole-file diff for result metadata recorded before the operation field', async () => {
+    // A session logged by an earlier release carries only a path (and possibly
+    // hunks) in this metadata; without an operation the replay keeps the
+    // args-derived whole-file diff instead of regressing to no change.
+    const { ctx } = await setup()
+    const legacyMeta = { content: [{ type: 'text' as const, text: 'ok' }], isError: false, meta: { path: '/abs/a.txt', diffs: [] } }
+    const view = ctx.tools.get('write')?.presentResult?.({ file_path: 'a.txt', content: 'same\n' }, legacyMeta)
+    expect(view).toEqual({ card: 'diff', title: 'Write a.txt', diffs: [{ path: 'a.txt', oldText: null, newText: 'same\n' }] })
   })
 
   it('presentResult returns undefined on an error result (nothing applied)', async () => {

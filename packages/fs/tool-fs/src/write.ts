@@ -10,7 +10,7 @@ import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
 import type { DiffCallView, DiffResultView, ToolResult } from '@deepseek-ai/dsh-tools'
 import type { FsWriteOutcome } from '@deepseek-ai/dsh-fs'
 import type {} from '@deepseek-ai/dsh-fs'
-import { computeHunkDiffs, diffsFromMeta, pathFromMeta } from './diff.ts'
+import { computeHunkDiffs, diffsFromMeta, operationFromMeta } from './diff.ts'
 import { remediateFsError } from './error.ts'
 import { mutationResult } from './mutation-result.ts'
 import { sessionResolveOptions } from './session-cwd.ts'
@@ -98,9 +98,11 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withE
         },
       },
       render: (_args, value) => [{ type: 'text', text: formatWriteOutput(value.path, value) }],
+      // The hunks carry the written path themselves, so no separate path is
+      // recorded; `operation` tells a create's empty hunk list from an
+      // unchanged overwrite's.
       presentationMeta: (_args, value) => ({
         operation: value.operation,
-        path: value.path,
         diffs: value.before === null
           ? []
           : computeHunkDiffs(value.path, value.before, value.after)
@@ -141,14 +143,22 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withE
         locations: [{ path: args.file_path }],
       }
     },
-    // Result-time display repeats the diff because completed views replace the
-    // pending view. Overwrites use applied metadata; creates and identical
-    // overwrites use the replay-safe args fallback.
+    // Result-time display repeats the card because completed views replace the
+    // pending view: applied hunks when the file changed, an empty diff when an
+    // update changed nothing, and the args-derived whole-file diff for a create
+    // (which records no before-image) or for metadata that predates `operation`.
     presentResult(args, result: ToolResult): DiffResultView | undefined {
       if (result.isError) return undefined
       const diffs = diffsFromMeta(result.meta)
-        ?? [{ path: pathFromMeta(result.meta) ?? args.file_path, oldText: null, newText: args.content }]
-      return { card: 'diff', title: `Write ${args.file_path}`, diffs }
+      if (diffs !== undefined) return { card: 'diff', title: `Write ${args.file_path}`, diffs }
+      if (operationFromMeta(result.meta) === 'update') {
+        return { card: 'diff', title: `Write ${args.file_path}`, diffs: [] }
+      }
+      return {
+        card: 'diff',
+        title: `Write ${args.file_path}`,
+        diffs: [{ path: args.file_path, oldText: null, newText: args.content }],
+      }
     },
   }))
 }

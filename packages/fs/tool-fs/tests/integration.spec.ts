@@ -628,7 +628,7 @@ describe('current working directory', () => {
         arguments: { file_path: 'created.txt', content: 'new' }, agent,
       })
       expect(write.isError).toBe(false)
-      expect(write.meta).toEqual({ operation: 'create', path: join(current, 'created.txt'), diffs: [] })
+      expect(write.meta).toEqual({ operation: 'create', diffs: [] })
       const edit = await executeToolFixture(ctx, {
         signal: testToolSignal, callId: brandString<ToolCallId>('edit-current'), name: 'edit',
         arguments: { file_path: 'created.txt', old_string: 'new', new_string: 'edited' }, agent,
@@ -661,7 +661,7 @@ describe('current working directory', () => {
       expect(dispatch?.data.meta).toMatchObject({ path: join(current, 'note.txt') })
       await ctx.workingDirectory.set(agent, dir)
       expect(dispatch?.data.meta).toMatchObject({ path: join(current, 'note.txt') })
-      expect(write.meta).toMatchObject({ path: join(current, 'created.txt') })
+      expect(write.meta).toEqual({ operation: 'create', diffs: [] })
       expect(await readFile(join(next, 'created.txt'), 'utf8')).toBe('edited')
       await expect(readFile(join(dir, 'created.txt'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
       expect(ctx.sandboxPolicy.resolve({ session }).workspaceRoot).toBe(ctx.workingDirectory.get(session))

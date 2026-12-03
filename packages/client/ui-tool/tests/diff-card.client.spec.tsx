@@ -138,6 +138,46 @@ describe('diffCardModel', () => {
     })
   })
 
+  it('keeps a create\'s whole-file diff and no path of its own in the metadata', () => {
+    const writeArgs = JSON.stringify({ file_path: 'notes/new.txt', content: 'hello fixture\n' })
+    expect(diffCardModel(settled({
+      call: { name: 'write', argsRaw: writeArgs },
+      meta: { operation: 'create', diffs: [] },
+    }))).toEqual({
+      card: { diffs: [{ path: 'notes/new.txt', oldText: null, newText: 'hello fixture\n' }] },
+    })
+  })
+
+  it('reports no change for a write that recorded an update without applied hunks', () => {
+    const writeArgs = JSON.stringify({ file_path: 'notes/demo.txt', content: 'hello\n' })
+    // The identical overwrite stores an empty hunk list; its arguments still
+    // describe a whole-file replacement, which must not be drawn as one.
+    expect(diffCardModel(settled({
+      call: { name: 'write', argsRaw: writeArgs },
+      meta: { operation: 'update', diffs: [] },
+    }))).toEqual({ card: { diffs: [] }, noChanges: true })
+  })
+
+  it('labels a write\'s applied hunks with the authored path, which its metadata no longer records', () => {
+    const writeArgs = JSON.stringify({ file_path: 'notes/demo.txt', content: 'changed\n' })
+    expect(diffCardModel(settled({
+      call: { name: 'write', argsRaw: writeArgs },
+      meta: { operation: 'update', diffs: [{ path: '/abs/notes/demo.txt', oldText: 'before', newText: 'changed' }] },
+    }))).toEqual({
+      card: { diffs: [{ path: 'notes/demo.txt', oldText: 'before', newText: 'changed' }] },
+    })
+  })
+
+  it('keeps the argument-derived whole-file diff for metadata logged before the operation field', () => {
+    const writeArgs = JSON.stringify({ file_path: 'notes/demo.txt', content: 'same\n' })
+    expect(diffCardModel(settled({
+      call: { name: 'write', argsRaw: writeArgs },
+      meta: { path: '/abs/notes/demo.txt', diffs: [] },
+    }))).toEqual({
+      card: { diffs: [{ path: 'notes/demo.txt', oldText: null, newText: 'same\n' }] },
+    })
+  })
+
   it('returns null for errors, malformed args, unrelated tools, and child dispatches', () => {
     expect(diffCardModel(settled({ call: null, meta: {} }))).toBeNull()
     expect(diffCardModel(settled({ isError: true }))).toBeNull()
@@ -354,7 +394,7 @@ describe('FileMutationRow diff card', () => {
     const writeArgs = '{"file_path":"notes/new.txt","content":"hello fixture\\n"}'
     const view = render(<FileMutationRow {...rowProps(settled({
       call: { name: 'write', argsRaw: writeArgs },
-      meta: { diffs: [] },
+      meta: { operation: 'create', diffs: [] },
     }), 'write')} />)
     // The collapsed row already carries the card's +/- totals beside the path.
     expect(view.container.querySelector('[data-disclosure-row]')?.textContent).toContain('+1 -0')
@@ -362,6 +402,21 @@ describe('FileMutationRow diff card', () => {
     expect(view.getAllByText('+1')).toHaveLength(1)
     expect(view.getAllByText('-0')).toHaveLength(1)
     expect(view.getByText('hello fixture')).toBeTruthy()
+  })
+
+  it('shows no diff and no totals for a write that applied no change', () => {
+    const writeArgs = '{"file_path":"notes/demo.txt","content":"same\\n"}'
+    const view = render(<FileMutationRow {...rowProps(settled({
+      call: { name: 'write', argsRaw: writeArgs },
+      content: [{ type: 'text', text: '<path>notes/demo.txt</path>\n<type>file</type>\n<content>\nUpdated file\n</content>' }],
+      meta: { operation: 'update', diffs: [] },
+    }), 'write')} />)
+    // The identical overwrite must not be drawn as an all-added whole-file diff.
+    expect(view.container.querySelector('[data-disclosure-row]')?.textContent).not.toContain('+')
+    toggleRow(view)
+    expect(view.container.querySelector('[data-diff]')).toBeNull()
+    expect(view.getByText('无改动')).toBeTruthy()
+    expect(view.queryByText('same')).toBeNull()
   })
 
   it('reflects the run state on its leading slot', () => {

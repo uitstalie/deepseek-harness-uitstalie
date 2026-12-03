@@ -300,6 +300,14 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+/* A settled write that applied no change: one muted line in the diff body's
+   place, at the same indent the card bodies use. */
+.diffEmpty {
+  margin: 4px 0 4px 4px;
+  font: var(--dsw-font-xs-13);
+  color: var(--dsw-alias-label-tertiary);
+}
+
 /* The image card's full path and size lines under the gallery, in the small
    code font of the expanded IN/OUT card. When the attachment slot renders
    nothing, these lines are the only evidence an image was returned. pre-wrap

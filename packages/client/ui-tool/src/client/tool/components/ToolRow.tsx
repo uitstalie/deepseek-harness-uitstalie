@@ -232,8 +232,9 @@ export const ToolRow = memo(function ToolRow({
   // Generic failures retain their first result line; command exits keep their description.
   const failureLine = state === 'error' && exitLabel === null ? errorSummary ?? normalSummary : null
   const summaryText = failureLine ?? normalSummary
-  // Diff totals remain visible after the optional summary suffix.
-  const diffStat = useMemo(() => diffBody === null ? null : diffTotals(diffBody.card.diffs), [diffBody])
+  // Diff totals remain visible after the optional summary suffix. A settled
+  // write that applied no change has no counts to show.
+  const diffStat = useMemo(() => diffBody === null || diffBody.noChanges === true ? null : diffTotals(diffBody.card.diffs), [diffBody])
   const settledWithCue = state === 'error' || state === 'stopped'
   const suffix = settledWithCue ? null : summarySuffix ?? null
   const totals = settledWithCue ? null : diffStat
@@ -350,7 +351,9 @@ export const ToolRow = memo(function ToolRow({
           : diffBody !== null
             ? (
               <>
-                <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />
+                {diffBody.noChanges === true
+                  ? <div className={css.diffEmpty}>{t('tool.noChanges')}</div>
+                  : <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />}
                 {state === 'error' && outputText !== null && (
                   <div className={css.ioCard}>
                     <div className={css.ioSection}>

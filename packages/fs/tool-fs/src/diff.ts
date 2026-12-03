@@ -14,10 +14,12 @@ export const DIFF_CONTEXT = 3
  * The `write`/`edit` tools' private `tool/result` `meta` payload: the applied
  * contextual-diff hunks, and for `write` whether the call created or updated
  * the file, which tells an empty hunk list of a create from one of an
- * unchanged overwrite. Attached opaquely (as `unknown`) on the tool result and
- * persisted with the session log — it must be JSON-serializable (the session
- * validates this at `append`), so `presentResult` reproduces the diff card on
- * replay. The producing tool owns and narrows this opaque shape.
+ * unchanged overwrite. `edit` also records the operation-time `path`; `write`
+ * records none, because each of its hunks already names the single file it
+ * wrote. Attached opaquely (as `unknown`) on the tool result and persisted with
+ * the session log — it must be JSON-serializable (the session validates this at
+ * `append`), so `presentResult` reproduces the diff card on replay. The
+ * producing tool owns and narrows this opaque shape.
  */
 export type FsDiffMeta = { diffs: FileDiff[]; operation?: 'create' | 'update' }
 
@@ -91,12 +93,14 @@ export function stoppedFromMeta(meta: unknown): boolean {
 }
 
 /**
- * Read the operation's file path even when the applied diff is empty.
- * @param meta - opaque persisted result metadata.
- * @returns the recorded path, or undefined for old or malformed metadata.
+ * Read whether the operation created or updated its target from persisted
+ * metadata. This is what separates a create's empty hunk list, which has a
+ * whole-file diff to show, from an unchanged overwrite's, which has none.
+ * @param meta - opaque live or replayed result metadata.
+ * @returns the recorded operation, or undefined for old or malformed metadata.
  */
-export function pathFromMeta(meta: unknown): string | undefined {
+export function operationFromMeta(meta: unknown): 'create' | 'update' | undefined {
   if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return undefined
-  const path = (meta as Record<string, unknown>).path
-  return typeof path === 'string' && path.length > 0 ? path : undefined
+  const operation = (meta as Record<string, unknown>).operation
+  return operation === 'create' || operation === 'update' ? operation : undefined
 }

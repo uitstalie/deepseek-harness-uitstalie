@@ -19,6 +19,12 @@ export interface DiffCardModel {
    * neighbouring field into it.
    */
   card: Pick<DiffBlockProps, 'diffs'>
+  /**
+   * A settled write that applied no hunk because the file already held the
+   * written text. The render site shows the localized no-changes line instead
+   * of the diff body and no +/- totals; `card.diffs` is empty.
+   */
+  noChanges?: true
 }
 
 /**
@@ -89,13 +95,26 @@ function appliedDiffs(meta: unknown): DiffHunk[] | 'empty' | null {
 }
 
 /**
+ * Narrow the `write` tool's create/update marker from opaque result metadata.
+ * @param meta - persisted result metadata.
+ * @returns the recorded operation, or undefined for old or malformed metadata.
+ */
+function operationOf(meta: unknown): 'create' | 'update' | undefined {
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return undefined
+  const operation = (meta as Record<string, unknown>).operation
+  return operation === 'create' || operation === 'update' ? operation : undefined
+}
+
+/**
  * Derive running diffs for root write/edit and `str_replace_editor`
  * create/replace calls, plus applied settled diffs for root write/edit calls.
- * A successful write with valid empty metadata uses its argument-derived
- * whole-file diff, matching create and identical-overwrite presentation;
- * `str_replace_editor` settles through Generic because it has no result view.
- * A settled call whose arguments carry no single intended diff, such as a
- * multi-file patch, shows only the applied diffs its result metadata records.
+ * A settled write that recorded an update with no hunks changed nothing, so it
+ * presents the no-changes state instead of the whole-file diff its arguments
+ * imply; a create, and a result logged before `operation` existed, keeps that
+ * arguments-derived whole-file diff. `str_replace_editor` settles through
+ * Generic because it has no result view. A settled call whose arguments carry no
+ * single intended diff, such as a multi-file patch, shows only the applied
+ * diffs its result metadata records.
  * @param block - running or settled Tool block.
  * @returns the diff-card props, or null for the generic path.
  */
@@ -110,10 +129,21 @@ export function diffCardModel(block: ToolCallBlock): DiffCardModel | null {
   if (!('kind' in block)) return { card: { diffs: [intended.diff] } }
   if (intended.tool === 'str_replace_editor') return null
   if (block.isError) return null
-  const applied = appliedDiffs(block.meta)
-  if (applied === null || applied === 'empty') {
-    return intended.tool === 'write' ? { card: { diffs: [intended.diff] } } : null
+  if (intended.tool === 'write') {
+    const applied = appliedDiffs(block.meta)
+    if (applied !== null && applied !== 'empty') {
+      // A write applies at most the one file it names, so every recorded hunk is
+      // this call's: label them with the authored path, which is also the one
+      // the row's title and summary show.
+      return { card: { diffs: applied.map(diff => ({ ...diff, path: intended.diff.path })) } }
+    }
+    if (applied === 'empty' && operationOf(block.meta) === 'update') {
+      return { card: { diffs: [] }, noChanges: true }
+    }
+    return { card: { diffs: [intended.diff] } }
   }
+  const applied = appliedDiffs(block.meta)
+  if (applied === null || applied === 'empty') return null
   const path = recordedAbsolutePath(block.meta, 'path')
   return { card: { diffs: applied.map(diff => diff.path === path ? { ...diff, path: intended.diff.path } : diff) } }
 }

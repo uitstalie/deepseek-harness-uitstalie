@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { computeHunkDiffs, diffsFromMeta, DIFF_CONTEXT } from '../src/diff.ts'
+import { computeHunkDiffs, diffsFromMeta, operationFromMeta, DIFF_CONTEXT } from '../src/diff.ts'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 
 const lines = (n: number): string => Array.from({ length: n }, (_, i) => `line${i + 1}`).join('\n') + '\n'
@@ -109,5 +109,27 @@ describe('diffsFromMeta (defensive narrowing)', () => {
     expect(diffsFromMeta(m({ diffs: [null] }))).toBeUndefined()
     expect(diffsFromMeta(m({ diffs: ['x'] }))).toBeUndefined()
     expect(diffsFromMeta(m({ diffs: [[]] }))).toBeUndefined()
+  })
+})
+
+describe('operationFromMeta (defensive narrowing)', () => {
+  const m = (value: unknown): JsonValue | undefined => value as JsonValue | undefined
+
+  it('reads both recorded operations', () => {
+    expect(operationFromMeta(m({ operation: 'create', diffs: [] }))).toBe('create')
+    expect(operationFromMeta(m({ operation: 'update', diffs: [] }))).toBe('update')
+  })
+
+  it('returns undefined for metadata that records no operation or an unknown one', () => {
+    expect(operationFromMeta(m({ diffs: [] }))).toBeUndefined()
+    expect(operationFromMeta(m({ operation: 'delete', diffs: [] }))).toBeUndefined()
+    expect(operationFromMeta(m({ operation: 1 }))).toBeUndefined()
+  })
+
+  it('returns undefined for absent, non-object, or array metadata', () => {
+    expect(operationFromMeta(undefined)).toBeUndefined()
+    expect(operationFromMeta(null)).toBeUndefined()
+    expect(operationFromMeta(m('update'))).toBeUndefined()
+    expect(operationFromMeta(m([]))).toBeUndefined()
   })
 })
