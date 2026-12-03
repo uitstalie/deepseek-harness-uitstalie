@@ -85,10 +85,35 @@ export function activeCompositionModules(tree: EntryTree): AgentPresetInspection
 }
 
 /**
+ * Evaluate one enablement contribution the way both sides of the inventory
+ * read it. A throw leaves the decision to a mount, so the row is reported
+ * `'conditional'` rather than failing the whole inventory.
+ * @param evaluate - one evaluation of the row's disabled state.
+ * @returns true (disabled), false (enabled), or `'conditional'`.
+ */
+function evaluatedContribution(evaluate: () => unknown): boolean | 'conditional' {
+  try {
+    return Boolean(evaluate())
+  } catch {
+    // The Loader could not evaluate this expression in the current context;
+    // only a real mount decision can answer, so the row stays conditional.
+    return 'conditional'
+  }
+}
+
+/**
+ * Render one disabled contribution as effective enablement.
+ * @param disabled - the contribution from {@link evaluatedContribution} or {@link combineDisabled}.
+ * @returns the row's enablement value.
+ */
+function toEnablement(disabled: boolean | 'conditional'): CompositionRowEnablement {
+  return disabled === true ? false : disabled === 'conditional' ? 'conditional' : true
+}
+
+/**
  * One `disabled` node's contribution to effective enablement, mirroring the
- * Loader's own reading: a `!!js` expression is asked of the evaluator — a
- * refusal (throw) leaves the decision to a mount — and anything else disables
- * exactly when `Boolean(value)` does.
+ * Loader's own reading: a `!!js` expression is asked of the evaluator, and
+ * anything else disables exactly when `Boolean(value)` does.
  * @param value - the raw `disabled` node of one composition row.
  * @param evaluateExpression - the Loader-context evaluator for `!!js` nodes.
  * @returns true (disabled), false (enabled), or `'conditional'`.
@@ -97,15 +122,7 @@ function disabledContribution(
   value: unknown,
   evaluateExpression: DisabledExpressionEvaluator,
 ): boolean | 'conditional' {
-  if (isJsExpr(value)) {
-    try {
-      return Boolean(evaluateExpression(value.__jsExpr))
-    } catch {
-      // The evaluator refused (a malformed or context-dependent expression);
-      // only a real mount decision can answer, so the row stays conditional.
-      return 'conditional'
-    }
-  }
+  if (isJsExpr(value)) return evaluatedContribution(() => evaluateExpression(value.__jsExpr))
   return Boolean(value)
 }
 
@@ -160,7 +177,7 @@ function flattenRows(
     found.push({
       entryId: typeof row.id === 'string' && row.id !== '' ? row.id : null,
       moduleName: row.name,
-      enabled: disabled === true ? false : disabled === 'conditional' ? 'conditional' : true,
+      enabled: toEnablement(disabled),
       ...isJsExpr(row.disabled) ? { condition: row.disabled.__jsExpr } : {},
     })
   }
@@ -189,14 +206,14 @@ export function definitionComposition(
  */
 export function mountedCompositionRows(tree: EntryTree): AgentPresetCompositionRow[] {
   const found: AgentPresetCompositionRow[] = []
-  const owner = tree.ctx.fiber.entry
-  const prefix = owner === undefined ? '' : `${owner.id}:`
   for (const entry of tree.entries()) {
     if (entry.options.group) continue
     found.push({
-      entryId: entry.id.slice(prefix.length),
+      // The declared id, as the unmounted reader reports it, rather than the
+      // Loader path that also carries ancestor group ids.
+      entryId: typeof entry.options.id === 'string' && entry.options.id !== '' ? entry.options.id : null,
       moduleName: entry.options.name,
-      enabled: !entry.disabled,
+      enabled: toEnablement(evaluatedContribution(() => entry.disabled)),
       ...isJsExpr(entry.options.disabled) ? { condition: entry.options.disabled.__jsExpr } : {},
       ...entry.fiber === undefined ? {} : { fiberState: entry.fiber.state },
     })

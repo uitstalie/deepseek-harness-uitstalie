@@ -103,6 +103,16 @@ it('reports grouped and conditional plugin rows from the activated tree', async 
   expect(composition!.rows).toEqual([{ entryId: 'off', moduleName: 'missing', enabled: false, condition: 'true' }])
 })
 
+it('reports the declared id of a child nested in group rows', async () => {
+  const ctx = await harness()
+  onTestFinished(() => ctx.fiber.dispose())
+  await declare(ctx, { id: 'standard', plugins: [{ id: 'outer', name: 'cordis:group', group: true, config: [
+    { id: 'inner', name: 'missing', disabled: true },
+  ] }] })
+  const [composition] = await ctx.agentPresets.compositionInventory()
+  expect(composition!.rows).toEqual([{ entryId: 'inner', moduleName: 'missing', enabled: false }])
+})
+
 it('mounts a profile-denied row disabled and the same row active once exempted', async () => {
   const ctx = await harness()
   onTestFinished(() => ctx.fiber.dispose())
