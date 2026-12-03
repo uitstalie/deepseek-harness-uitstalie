@@ -26,7 +26,7 @@ import {
 } from './domain.ts'
 import { formatScheduleLocalTime } from './domain.ts'
 import { appendDelivery } from './delivery-history.ts'
-import type { ScheduleTask } from './storage.ts'
+import { MAX_DELIVERY_FAILURE_REASON_LENGTH, type ScheduleTask } from './storage.ts'
 import type { DeliveryRetentionBounds, ScheduleDeliveryReceipt, ScheduleId, ScheduleSessionCreateSpec } from './types.ts'
 
 /** Fixed per-task delivery floor interval, timed or manual, of a target other than `new`; it matches the shortest recurrence spacing. */
@@ -58,6 +58,21 @@ export interface ScheduleRuntimeLimits {
   readonly retention: DeliveryRetentionBounds
   /** Delivery floor interval of one task whose every delivery creates a Session. */
   readonly newSessionIntervalMs: number
+  /** Delay from a failed delivery attempt to its stored retry point. */
+  readonly deliveryRetryMs: number
+}
+
+/**
+ * Bounded persisted reason of one failed delivery attempt.
+ * @param error - Failure raised by the attempt.
+ * @returns The trimmed message of the failure, or a fixed text when it carries none, truncated to the stored bound.
+ */
+function deliveryFailureReason(error: unknown): string {
+  const message = (error instanceof Error ? error.message : String(error)).trim()
+  const reason = message === '' ? 'unknown delivery failure' : message
+  return reason.length <= MAX_DELIVERY_FAILURE_REASON_LENGTH
+    ? reason
+    : `${reason.slice(0, MAX_DELIVERY_FAILURE_REASON_LENGTH - 1)}…`
 }
 
 /** Target Session of one delivery and its live Agent. */
@@ -97,7 +112,7 @@ export class ScheduleRuntime {
    * @param transact - Serialize delivery against management writes.
    * @param commit - Persist one task value and publish its change; delivery commits status, target, and receipt together.
    * @param changed - Publish a change that has no task write, such as an execution reaching whole-agent idle.
-   * @param limits - Resolved retention and new-Session admission limits.
+   * @param limits - Resolved retention, new-Session admission, and delivery-retry limits.
    * @param resolveAgent - Host fallback after embedding activation handlers delegate.
    * @param sessionController - Acquire the creation provider, awaiting its binding and retaining it for this transaction.
    */
@@ -232,26 +247,26 @@ export class ScheduleRuntime {
 
   private async drive(): Promise<void> {
     this.time.arm(undefined)
-    const failed = new Set<ScheduleId>()
+    const unarmed = new Set<ScheduleId>()
     const handled = new Set<ScheduleId>()
     const scanNow = Date.now()
     const due = this.tasks().filter(task => task.status === 'active'
       && !this.executing.has(task.record.id)
-      && Date.parse(task.record.scheduledAt) <= scanNow)
+      && this.dueAt(task) <= scanNow)
     for (const task of due) {
       if (this.stopping) return
       if (handled.has(task.record.id)) continue
       const session = batchSessionOf(task)
       const group = session === undefined ? [task] : due.filter(candidate => batchSessionOf(candidate) === session)
       for (const member of group) handled.add(member.record.id)
-      for (const id of await this.deliverDue(group, session !== undefined)) failed.add(id)
+      for (const id of await this.deliverDue(group, session !== undefined)) unarmed.add(id)
     }
     if (this.stopping) return
     const next = this.tasks().filter(task => task.status === 'active'
-      && !failed.has(task.record.id)
+      && !unarmed.has(task.record.id)
       && !this.executing.has(task.record.id))
       .reduce<number | undefined>((at, task) => {
-        const target = Math.max(Date.parse(task.record.scheduledAt), this.nextAdmissionAt(task))
+        const target = Math.max(this.dueAt(task), this.nextAdmissionAt(task))
         return at === undefined ? target : Math.min(at, target)
       }, undefined)
     this.time.arm(next)
@@ -261,7 +276,8 @@ export class ScheduleRuntime {
    * Deliver one due group in one message and advance each committed member.
    * @param group - One task, or the due recurring tasks of one target Session.
    * @param batch - Whether the message uses the batch framing.
-   * @returns Members that remain due after a failure; the timer skips them until the next drive request.
+   * @returns Members whose failed attempt could not be stored, so the timer keeps no obligation for them until the
+   * next drive request.
    */
   private async deliverDue(group: readonly ScheduleTask[], batch: boolean): Promise<readonly ScheduleId[]> {
     let admitted = group
@@ -269,23 +285,21 @@ export class ScheduleRuntime {
     try {
       const candidates: ScheduleTask[] = []
       for (const member of group) {
-        if (this.nextAdmissionAt(member) > Date.now() || await this.recoverOutstandingExecution(member)) continue
+        if (this.dueAt(member) > Date.now()
+          || this.nextAdmissionAt(member) > Date.now() || await this.recoverOutstandingExecution(member)) continue
         candidates.push(member)
       }
-      // The check precedes target resolution, so a target made future by clock rollback creates no Session.
+      // The checks precede target resolution, so a member made future by clock rollback creates no Session.
       const checkedAt = Date.now()
-      admitted = candidates.filter(member => Date.parse(member.record.scheduledAt) <= checkedAt)
+      admitted = candidates.filter(member => this.dueAt(member) <= checkedAt)
       const first = admitted[0]
       if (first === undefined) return []
       const target = await this.resolveTarget(first)
       if (this.stopping) return []
       const now = Date.now()
       // Session restoration can span a wall-clock rollback; future members keep their timer obligation.
-      admitted = admitted.filter(member => Date.parse(member.record.scheduledAt) <= now)
-      const deliveries = admitted.map(task => ({
-        task, occurrence: isRecurringScheduleRecord(task.record)
-          ? resolveRecurringOccurrence(task.record, now) : { occurrenceAt: task.record.scheduledAt },
-      }))
+      admitted = admitted.filter(member => this.dueAt(member) <= now)
+      const deliveries = admitted.map(task => ({ task, occurrence: this.occurrenceOf(task, now) }))
       const single = deliveries[0]
       if (single === undefined) return []
       const text = batch
@@ -308,13 +322,65 @@ export class ScheduleRuntime {
       }
       return []
     } catch (error: unknown) {
-      // Successful commits and targets made future by clock rollback keep their timer obligation.
+      // Successful commits keep their receipts; every uncommitted member gains a stored retry point.
       const pending = admitted.filter(member => !committed.has(member.record.id))
       const failedAt = Date.now()
       const ids = pending.map(member => member.record.id)
       this.ctx.logger.warn(`schedule: reminders ${JSON.stringify(ids)} were not acknowledged: ${String(error)}`)
-      return pending.filter(member => Date.parse(member.record.scheduledAt) <= failedAt).map(member => member.record.id)
+      return this.recordFailure(pending, failedAt, error)
     }
+  }
+
+  /**
+   * Occurrence that one admitted member delivers.
+   * @param task - Member of the group.
+   * @param acceptedAt - Decision time that selected the admitted group.
+   * @returns For a recurring rule, the latest due occurrence of a first attempt or the stored occurrence of a retry;
+   * a one-shot keeps its stored occurrence.
+   */
+  private occurrenceOf(task: ScheduleTask, acceptedAt: number): RecurringOccurrence {
+    if (!isRecurringScheduleRecord(task.record)) return { occurrenceAt: task.record.scheduledAt }
+    // A retried occurrence is resolved at its own target so the rule cannot advance past the attempt that failed.
+    return resolveRecurringOccurrence(task.record,
+      task.lastDeliveryFailure === undefined ? acceptedAt : Date.parse(task.record.scheduledAt))
+  }
+
+  /**
+   * Store the failure and explicit retry point of every member whose delivery attempt failed.
+   * @param pending - Members that the attempt left uncommitted.
+   * @param failedAt - Wall-clock instant of the failed attempt.
+   * @param error - Failure raised by the attempt.
+   * @returns Members whose failure state could not be stored; their task keeps its occurrence for the next drive.
+   */
+  private async recordFailure(
+    pending: readonly ScheduleTask[], failedAt: number, error: unknown,
+  ): Promise<readonly ScheduleId[]> {
+    const failure = {
+      failedAt: new Date(failedAt).toISOString(),
+      reason: deliveryFailureReason(error),
+      nextAttemptAt: new Date(failedAt + this.limits.deliveryRetryMs).toISOString(),
+    }
+    const unarmed: ScheduleId[] = []
+    for (const member of pending) {
+      // Target resolution can commit a destination reservation before the attempt fails; keep that stored state.
+      const current = this.tasks().find(candidate => candidate.record.id === member.record.id) ?? member
+      try {
+        await this.commit({ ...current, lastDeliveryFailure: failure })
+      } catch (commitError: unknown) {
+        // Without the stored retry point the timer cannot arm, so a repeated attempt waits for the next drive request.
+        this.ctx.logger.warn(`schedule: the delivery failure of task "${member.record.id}" was not stored: ${String(commitError)}`)
+        unarmed.push(member.record.id)
+      }
+    }
+    return unarmed
+  }
+
+  /** Earliest wall-clock instant at which this task's next delivery attempt is due. */
+  private dueAt(task: ScheduleTask): number {
+    const failure = task.lastDeliveryFailure
+    return failure === undefined
+      ? Date.parse(task.record.scheduledAt)
+      : Math.max(Date.parse(task.record.scheduledAt), Date.parse(failure.nextAttemptAt))
   }
 
   /** Earliest wall-clock instant at which this task may admit another delivery. */
@@ -433,6 +499,7 @@ export class ScheduleRuntime {
         task.updatedAt === undefined ? Date.parse(receipt.deliveredAt) : Date.parse(task.updatedAt) + 1,
       )).toISOString(),
       pendingDelivery: undefined,
+      lastDeliveryFailure: undefined,
       ...appendDelivery(task, receipt, this.limits.retention),
     }
   }

@@ -22,7 +22,7 @@ const tests: Awaited<ReturnType<typeof harness>>[] = []
 const runtimes: ScheduleRuntime[] = []
 const beforeDispose: Array<() => Promise<void>> = []
 const ORIGINAL = brandString<SessionId>('original')
-const LIMITS = { retention: { days: 30, records: 200 }, newSessionIntervalMs: 3_600_000 }
+const LIMITS = { retention: { days: 30, records: 200 }, newSessionIntervalMs: 3_600_000, deliveryRetryMs: 60_000 }
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-16T00:00:00Z')) })
 afterEach(async () => {
   try {
@@ -154,7 +154,7 @@ it('appends after stored history in arrival order and keeps the change time mono
 })
 
 describe('Host Schedule timer', () => {
-  it('keeps reminders unacknowledged when no Session activation provider is mounted', async () => {
+  it('keeps reminders unacknowledged with their stored retry point when no Session activation provider is mounted', async () => {
     const tasks = [task(createAfterScheduleRecord(brandString<ScheduleId>('unavailable'), 'Remember', 2, Date.now(), 'Remember'))]
     const test = await setup(tasks, { sessionController: false })
     const warn = vi.spyOn(test.ctx.logger, 'warn').mockImplementation(() => {})
@@ -163,8 +163,14 @@ describe('Host Schedule timer', () => {
       await vi.advanceTimersByTimeAsync(2000)
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('no Session activation provider'))
       expect(test.followup).not.toHaveBeenCalled()
-      expect(test.commit).not.toHaveBeenCalled()
-      expect(tasks[0]?.status).toBe('active')
+      expect(tasks[0]).toMatchObject({
+        status: 'active',
+        lastDeliveryFailure: {
+          failedAt: '2026-09-16T00:00:02.000Z', reason: 'schedule: no Session activation provider',
+          nextAttemptAt: '2026-09-16T00:01:02.000Z',
+        },
+      })
+      expect(tasks[0]?.lastDelivery).toBeUndefined()
     } finally { warn.mockRestore() }
   })
 
@@ -239,8 +245,15 @@ describe('Host Schedule timer', () => {
     test.runtime.requestDrive()
     await vi.advanceTimersByTimeAsync(2000)
     expect(test.followup).not.toHaveBeenCalled()
+    // The failed attempt keeps the occurrence's obligation at the later of it and the stored retry point.
+    expect(tasks[0]).toMatchObject({
+      status: 'active',
+      lastDeliveryFailure: {
+        failedAt: '2026-09-16T00:00:00.000Z', reason: 'Session unavailable', nextAttemptAt: '2026-09-16T00:01:00.000Z',
+      },
+    })
     expect(vi.getTimerCount()).toBe(1)
-    await vi.advanceTimersByTimeAsync(1999)
+    await vi.advanceTimersByTimeAsync(59_999)
     expect(test.resolve).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1)
     expect(test.followup).toHaveBeenCalledTimes(1)
@@ -299,16 +312,22 @@ describe('Host Schedule timer', () => {
     expect(test.commit).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps a failed enqueue without a retry timer', async () => {
+  it('keeps a failed enqueue and arms its stored retry point', async () => {
     const tasks = [task(createAfterScheduleRecord(brandString<ScheduleId>('failed'), 'Retry on restart', 1, Date.now() - 2000, 'Retry on restart'))]
     const test = await setup(tasks)
     test.followup.mockImplementation(() => { throw new Error('unavailable') })
     test.runtime.requestDrive()
     await vi.advanceTimersByTimeAsync(0)
-    expect(test.commit).not.toHaveBeenCalled()
-    expect(tasks).toHaveLength(1)
-    await vi.advanceTimersByTimeAsync(86_400_000)
-    expect(test.followup).toHaveBeenCalledTimes(1)
+    expect(test.commit).toHaveBeenCalledOnce()
+    expect(tasks[0]).toMatchObject({
+      status: 'active',
+      lastDeliveryFailure: {
+        failedAt: '2026-09-16T00:00:00.000Z', reason: 'unavailable', nextAttemptAt: '2026-09-16T00:01:00.000Z',
+      },
+    })
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(test.followup).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the task when Session durability fails after enqueue', async () => {
@@ -318,8 +337,10 @@ describe('Host Schedule timer', () => {
     test.runtime.requestDrive()
     await vi.advanceTimersByTimeAsync(0)
     expect(test.followup).toHaveBeenCalledTimes(1)
-    expect(test.commit).not.toHaveBeenCalled()
-    expect(tasks).toHaveLength(1)
+    expect(tasks[0]).toMatchObject({
+      status: 'active', lastDeliveryFailure: { failedAt: '2026-09-16T00:00:00.000Z', reason: 'disk failure' },
+    })
+    expect(tasks[0]?.lastDelivery).toBeUndefined()
   })
 
   it.each(['flush', 'commit'] as const)('preserves the previous daily target, status, and receipt when %s fails', async (failure) => {
@@ -344,12 +365,20 @@ describe('Host Schedule timer', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(test.followup).toHaveBeenCalledTimes(1)
     expect(test.flush).toHaveBeenCalledTimes(1)
-    expect(test.commit).toHaveBeenCalledTimes(failure === 'flush' ? 0 : 1)
-    expect(records).toEqual([original])
-    expect(vi.getTimerCount()).toBe(0)
-    await vi.advanceTimersByTimeAsync(86_400_000)
-    expect(test.followup).toHaveBeenCalledTimes(1)
-    expect(records).toEqual([original])
+    // The failed attempt keeps the stored occurrence, destination, status, and previous receipt, and stores its retry point.
+    expect(records[0]).toEqual({
+      ...original,
+      lastDeliveryFailure: {
+        failedAt: '2026-09-16T00:00:00.000Z',
+        reason: failure === 'flush' ? 'Session disk failure' : 'Schedule disk failure',
+        nextAttemptAt: '2026-09-16T00:01:00.000Z',
+      },
+    })
+    expect(vi.getTimerCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(test.followup).toHaveBeenCalledTimes(2)
+    expect(records[0]?.lastDeliveryFailure).toBeUndefined()
+    expect(records[0]?.status).toBe('active')
   })
 
   it('publishes a daily advance only after the Session flush completes', async () => {
@@ -582,8 +611,9 @@ describe('Schedule dispatch failures and concurrent changes', () => {
     test.runtime.requestDrive()
     await vi.advanceTimersByTimeAsync(0)
     expect(test.followup).not.toHaveBeenCalled()
-    expect(test.commit).not.toHaveBeenCalled()
-    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      status: 'active', lastDeliveryFailure: { reason: 'missing Session', nextAttemptAt: '2026-09-16T00:01:00.000Z' },
+    })
   })
 
   it('keeps an enqueued task when the Session reports no durability acknowledgment', async () => {
@@ -594,10 +624,9 @@ describe('Schedule dispatch failures and concurrent changes', () => {
       test.runtime.requestDrive()
       await vi.advanceTimersByTimeAsync(0)
       expect(test.followup).toHaveBeenCalledTimes(1)
-      expect(test.commit).not.toHaveBeenCalled()
-      expect(records).toHaveLength(1)
       expect(records[0]?.status).toBe('active')
       expect(records[0]?.lastDelivery).toBeUndefined()
+      expect(records[0]?.lastDeliveryFailure?.reason).toBe('Session persistence did not acknowledge the reminder')
     } finally {
       flush.mockRestore()
     }

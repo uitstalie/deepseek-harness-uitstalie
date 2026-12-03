@@ -21,23 +21,26 @@
   en: 2eff756820c6825c
   zh: df7fab103eeb9545
 /deepseek-ai-dsh-schedule/understand-the-implementation/configuration-and-management-api:
-  en: 27110a754a4e6b96
-  zh: f9680531aef71650
+  en: bee6563d602e134b
+  zh: ec525044e7e22ec2
 /deepseek-ai-dsh-schedule/understand-the-implementation/storage-format-and-upgrades:
-  en: ef3d3bc02b5edb29
-  zh: 820b13f2d28e4df6
+  en: 71cedc0c0934cbb5
+  zh: 5c7104b96995aa61
 /deepseek-ai-dsh-schedule/understand-the-implementation/storage-format-and-upgrades/timing-record-fields:
   en: 93d9eb94a142fc0c
   zh: c997efbe182ab062
 /deepseek-ai-dsh-schedule/understand-the-implementation/storage-format-and-upgrades/when-stored-tasks-upgrade:
-  en: 11bb6b4934f12479
-  zh: f84ba5dcd2eee489
+  en: 64e93057cb1be014
+  zh: 585db012a436fce8
 /deepseek-ai-dsh-schedule/understand-the-implementation/storage-format-and-upgrades/future-versions:
-  en: 3f70e357501fad06
-  zh: 430d24e125268650
+  en: d670e6d63f02f377
+  zh: aab7a6c8df67ff8f
 /deepseek-ai-dsh-schedule/understand-the-implementation/dispatch-and-lifecycle:
-  en: f47adc80c003cd44
-  zh: 44ccf60741ef2604
+  en: a9d7515767f6ceca
+  zh: 2fdd5743fe5bc447
+/deepseek-ai-dsh-schedule/understand-the-implementation/dispatch-and-lifecycle/failed-timed-delivery-and-its-retry-point:
+  en: 726834e93fe0b6a1
+  zh: bafead4a71a3e4e6
 /deepseek-ai-dsh-schedule/understand-the-implementation/source-delivery:
   en: abadb5b03969d038
   zh: c4ba34710df23151
@@ -63,8 +66,8 @@
   en: 2a940dee68296bc7
   zh: 5ad3f71bd69b3c4c
 /deepseek-ai-dsh-schedule/model-experience/tool-results-after-management-calls/what-the-model-sees:
-  en: 888f50167c074ba1
-  zh: ddd2643d505c26e0
+  en: f5b33626f39182bf
+  zh: 489a7cd23e338fd9
 /deepseek-ai-dsh-schedule/model-experience/tool-results-after-management-calls/token-effect:
   en: b538367888e60b2a
   zh: 04aa3dd1ba691aec
@@ -117,8 +120,8 @@
   en: ded4518f433d2ed9
   zh: 8a9fb97f9926189c
 /deepseek-ai-dsh-schedule/known-limitations-and-deferred-work:
-  en: 04c9146348ff703d
-  zh: c2e6775c965d8548
+  en: 05507fe45bd39594
+  zh: ad66f1981e1bdaf0
 /deepseek-ai-dsh-schedule/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: e88aeb617ffb74ea

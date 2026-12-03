@@ -36,6 +36,20 @@ const deliveryReceiptSchema = z.object({
   targetSessionId: sessionIdSchema.optional(),
 }).strict()
 
+/** Largest persisted text of one delivery-failure reason, in UTF-16 code units. */
+export const MAX_DELIVERY_FAILURE_REASON_LENGTH = 512
+
+/** Stored failure of one timed delivery attempt and its explicit retry point; it carries no stack. */
+const deliveryFailureSchema = z.object({
+  failedAt: instantSchema,
+  reason: z.string().min(1).max(MAX_DELIVERY_FAILURE_REASON_LENGTH).refine(value => value.trim() === value, {
+    message: 'Expected a delivery-failure reason without surrounding whitespace',
+  }),
+  nextAttemptAt: instantSchema,
+}).strict().refine(failure => Date.parse(failure.nextAttemptAt) >= Date.parse(failure.failedAt), {
+  message: 'A delivery retry must not be due before its failed attempt',
+})
+
 const deliveryHistorySchema = z.object({
   records: z.array(deliveryReceiptSchema.extend({ prompt: z.string().exactOptional() }).strict()),
   earlierRecordsUnavailable: z.boolean(),
@@ -61,7 +75,7 @@ function defaultSessionId(id: ScheduleId): SessionId {
 }
 
 /**
- * Version-2 task schema accepting version-1 rows. New metadata is optional on disk. An explicit target
+ * Version-3 task schema accepting version-1 and version-2 rows. New metadata is optional on disk. An explicit target
  * ignores the former Session binding; a missing target uses that binding or a stable create-once destination.
  * Normal decoding does not write. The next edit or delivery writes this current shape without `sessionId`.
  */
@@ -74,6 +88,7 @@ export const scheduleTaskSchema = z.object({
   createdAt: instantSchema.optional(),
   updatedAt: instantSchema.optional(),
   lastDelivery: deliveryReceiptSchema.optional(),
+  lastDeliveryFailure: deliveryFailureSchema.optional(),
   deliveryHistory: deliveryHistorySchema.optional(),
   pendingDelivery: z.object({ targetSessionId: sessionIdSchema }).strict().optional(),
 }).strict().transform(({ sessionId, target: savedTarget, lastDelivery, deliveryHistory, ...task }, context) => {
@@ -131,8 +146,8 @@ export const scheduleTaskSchema = z.object({
 /** Persistent task value; a delivery receipt does not record model execution completion. */
 export type ScheduleTask = z.infer<typeof scheduleTaskSchema>
 
-/** Authoritative Host tasks retain their domain, backend routing, and envelope; v2 also reads v1 without startup writes. */
+/** Authoritative Host tasks retain their domain, backend routing, and envelope; v3 also reads v1 and v2 without startup writes. */
 export const scheduleDomain = defineDomain({
-  name: 'schedule', version: 2, compatibleVersions: [1],
+  name: 'schedule', version: 3, compatibleVersions: [1, 2],
   tables: { tasks: domainTable<ScheduleId, ScheduleTask>(scheduleTaskSchema) },
 })

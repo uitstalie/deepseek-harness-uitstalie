@@ -417,6 +417,16 @@ export interface ScheduleDeliveryRecord extends ScheduleDeliveryReceipt {
   readonly prompt?: string
 }
 
+/** Persisted failure of one timed delivery attempt and the explicit instant of its retry. */
+export interface ScheduleDeliveryFailure {
+  /** Canonical UTC instant of the failed attempt. */
+  readonly failedAt: string
+  /** Failure message of that attempt, bounded and trimmed; it never carries a stack. */
+  readonly reason: string
+  /** Canonical UTC instant at which the Host retries this occurrence; never before `failedAt`. */
+  readonly nextAttemptAt: string
+}
+
 /** Bounded newest-first query over the saved deliveries of one task. */
 export interface ScheduleDeliveryHistoryRequest {
   /** Task whose saved deliveries are read. */
@@ -478,6 +488,11 @@ export type ScheduleCatalogEntry = ScheduleRecord & {
   readonly deliveryFloorEndsAt?: string
   /** Most recent durably acknowledged inbox delivery, when available. */
   readonly lastDelivery?: ScheduleDeliveryReceipt
+  /**
+   * Latest timed delivery attempt that failed, with the stored instant of its retry; absent once a delivery
+   * succeeds. A task with a failure retries that occurrence instead of its next one.
+   */
+  readonly lastDeliveryFailure?: ScheduleDeliveryFailure
 }
 
 /** Host task creation request. */

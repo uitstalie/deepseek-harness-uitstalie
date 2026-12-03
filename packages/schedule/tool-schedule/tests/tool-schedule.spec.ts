@@ -459,6 +459,22 @@ describe('Schedule model tools', () => {
     expect(await call(test, 'schedule_view', { id: 'missing' })).toEqual({ id: 'missing', code: 'schedule_not_found' })
   })
 
+  it('views the stored failure and retry point of a task whose timed delivery failed', async () => {
+    const test = await setup()
+    const task = await createTask(test)
+    const failure = {
+      failedAt: '2026-09-16T01:00:00.000Z', reason: 'missing Session', nextAttemptAt: '2026-09-16T01:01:00.000Z',
+    }
+    // Every Session resolution of this fixture fails, so the due occurrence stores its retry point.
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    await vi.waitFor(async () => {
+      expect(await test.service.view({ id: brandString<ScheduleId>(task.id) })).toMatchObject({ lastDeliveryFailure: failure })
+    })
+    const viewed = await call(test, 'schedule_view', { id: task.id })
+    expect(viewed).toEqual(await stored(test, task.id))
+    expect(viewed).toMatchObject({ status: 'active', lastDeliveryFailure: failure })
+  })
+
   it('views the latest delivery of a task', async () => {
     const test = await setup()
     test.resolve.mockResolvedValue({ agent: test.agent })

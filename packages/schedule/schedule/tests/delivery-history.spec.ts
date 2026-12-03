@@ -173,7 +173,7 @@ it.each(['every', 'daily'] as const)('retains real %s receipts and immutable pro
   })
 })
 
-it.each(['flush-false', 'flush-reject', 'put'] as const)('publishes no additional history or notification after %s failure', async (failure) => {
+it.each(['flush-false', 'flush-reject', 'put'] as const)('publishes no additional history after %s failure', async (failure) => {
   const test = await setup()
   const agent = agentFor(test.ctx, sessionId)
   const followup = vi.spyOn(agent, 'followup')
@@ -182,7 +182,6 @@ it.each(['flush-false', 'flush-reject', 'put'] as const)('publishes no additiona
   await vi.advanceTimersByTimeAsync(300_000)
   const before = await test.service.history({ id: record.id, limit: 100 })
   const catalog = await test.service.catalog()
-  const disk = structuredClone(storedTask(test, record.id))
   const changed = vi.fn()
   test.ctx.on('schedule/changed', changed)
   if (failure === 'flush-false') vi.spyOn(test.ctx.sessions, 'flush').mockResolvedValueOnce(false)
@@ -191,10 +190,15 @@ it.each(['flush-false', 'flush-reject', 'put'] as const)('publishes no additiona
   await vi.advanceTimersByTimeAsync(300_000)
   expect(followup).toHaveBeenCalledTimes(2)
   expect(await test.service.history({ id: record.id, limit: 100 })).toEqual(before)
-  expect(await test.service.catalog())
-    .toMatchObject(catalog.map(({ deliveryFloorEndsAt: _floor, executionActive: _execution, ...entry }) => entry))
-  expect(storedTask(test, record.id)).toEqual(disk)
-  expect(changed).not.toHaveBeenCalled()
+  // The failed attempt adds no saved delivery and keeps the previous receipt; it stores only the retry point.
+  const entries = catalog.map(({ deliveryFloorEndsAt: _floor, executionActive: _execution, ...entry }) => entry)
+  expect(await test.service.catalog()).toMatchObject(entries.map(entry => ({
+    ...entry,
+    lastDeliveryFailure: {
+      failedAt: '2026-09-16T00:10:00.000Z', reason: expect.any(String) as string, nextAttemptAt: '2026-09-16T00:11:00.000Z',
+    },
+  })))
+  expect(changed).toHaveBeenCalledOnce()
 })
 
 it('deletes an ended task together with its complete history', async () => {

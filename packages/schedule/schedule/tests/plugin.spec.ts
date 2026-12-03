@@ -64,6 +64,9 @@ describe('shared Schedule management', () => {
       expect(agent.followup).not.toHaveBeenCalled()
       const first = await test.ctx.plugin(controller)
       await vi.advanceTimersByTimeAsync(0)
+      // The failure stored while no provider was mounted arms the next attempt at its retry point.
+      expect(agent.followup).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60_000)
       expect(agent.followup).toHaveBeenCalledOnce()
       expect((await test.service.list({ active: true })).items).toEqual([])
 
@@ -73,6 +76,7 @@ describe('shared Schedule management', () => {
       expect(agent.followup).toHaveBeenCalledOnce()
       await test.ctx.plugin(controller)
       await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(60_000)
       expect(agent.followup).toHaveBeenCalledTimes(2)
       expect((await test.service.list({ active: true })).items).toEqual([])
     } finally { warn.mockRestore() }
@@ -463,7 +467,7 @@ describe('retained Schedule delivery', () => {
     expect(third.resolve).not.toHaveBeenCalled()
   })
 
-  it.each(['flush', 'write'] as const)('keeps an active task without a receipt or change notification after %s failure', async (failure) => {
+  it.each(['flush', 'write'] as const)('keeps an active task without a receipt but with its stored failure after %s failure', async (failure) => {
     const test = await setup()
     const sessionId = brandString<SessionId>('failed-delivery')
     const agent = agentFor(test.ctx, sessionId)
@@ -477,12 +481,20 @@ describe('retained Schedule delivery', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(followup).toHaveBeenCalledTimes(1)
     expect(test.flush).toHaveBeenCalledTimes(1)
-    expect(changed).not.toHaveBeenCalled()
-    expect(await test.service.catalog()).toEqual([record])
-    expect((await test.service.list({ active: true })).items).toEqual([record])
-    expect(storedValue(test.pool, record.id)).toEqual(createdValue(sessionId, record))
-    await vi.advanceTimersByTimeAsync(86_400_000)
-    expect(followup).toHaveBeenCalledTimes(1)
+    const failed = {
+      lastDeliveryFailure: {
+        failedAt: '2026-09-16T00:00:01.000Z',
+        reason: failure === 'flush' ? 'flush failed' : 'injected write failure',
+        nextAttemptAt: '2026-09-16T00:01:01.000Z',
+      },
+    }
+    // The stored retry point is one durable change; the failed attempt stores no receipt.
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(await test.service.catalog()).toMatchObject([{ ...recordOf(record), ...failed }])
+    expect((await test.service.list({ active: true })).items).toMatchObject([{ ...recordOf(record), ...failed }])
+    expect(storedValue(test.pool, record.id)).toEqual({ ...createdValue(sessionId, record), ...failed })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(followup).toHaveBeenCalledTimes(2)
   })
 })
 

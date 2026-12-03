@@ -27,7 +27,7 @@ import {
 } from '@deepseek-ai/dsh-schedule'
 import type { ScheduleId } from '@deepseek-ai/dsh-schedule/client'
 import type {
-  InternalScheduleError, ScheduleEditRequest, ScheduleTargetRequest, ScheduleToolError,
+  InternalScheduleError, ScheduleDeliveryFailure, ScheduleEditRequest, ScheduleTargetRequest, ScheduleToolError,
   ScheduleCatalogEntry, ScheduleDeliveryReceipt, ScheduleRecord, SubagentSessionError,
 } from '@deepseek-ai/dsh-schedule'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -89,6 +89,16 @@ const DELIVERY_SCHEMA = {
   },
 } as const
 
+const DELIVERY_FAILURE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    failedAt: { type: 'string', required: true },
+    reason: { type: 'string', required: true },
+    nextAttemptAt: { type: 'string', required: true },
+  },
+} as const
+
 const TASK_PROPERTIES = {
   type: 'object',
   additionalProperties: false,
@@ -102,6 +112,7 @@ const TASK_PROPERTIES = {
     status: { type: 'string', required: true, enum: ['active', 'paused', 'ended'] },
     updatedAt: { type: 'string' },
     lastDelivery: DELIVERY_SCHEMA,
+    lastDeliveryFailure: DELIVERY_FAILURE_SCHEMA,
   },
 } as const
 
@@ -268,17 +279,19 @@ function renderValue(_args: unknown, value: unknown): ContentBlock[] {
 type ModelTask = ScheduleRecord & Pick<ScheduleCatalogEntry, 'target' | 'status' | 'updatedAt'> & {
   readonly scheduledAtLocal: string
   readonly lastDelivery?: Pick<ScheduleDeliveryReceipt, 'scheduledAt' | 'deliveredAt' | 'targetSessionId'>
+  readonly lastDeliveryFailure?: ScheduleDeliveryFailure
 }
 
 /** Preserve timing, destination, and edit revision while withholding Host bookkeeping. */
 function modelTask(task: ScheduleCatalogEntry): ModelTask {
   const { involvedSessionIds: _involved, createdAt: _created, executionActive: _execution,
-    deliveryFloorEndsAt: _floor, lastDelivery, ...record } = task
+    deliveryFloorEndsAt: _floor, lastDelivery, lastDeliveryFailure, ...record } = task
   return {
     ...record, scheduledAtLocal: formatScheduleLocalTime(task, task.scheduledAt),
     ...lastDelivery === undefined ? {} : { lastDelivery: {
       scheduledAt: lastDelivery.scheduledAt, deliveredAt: lastDelivery.deliveredAt, targetSessionId: lastDelivery.targetSessionId,
     } },
+    ...lastDeliveryFailure === undefined ? {} : { lastDeliveryFailure },
   }
 }
 

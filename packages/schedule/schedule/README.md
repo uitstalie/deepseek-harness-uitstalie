@@ -57,6 +57,7 @@ The service requires `agents`, `sessions`, `storageDomain`, and `sessionPersiste
 | `deliveryHistoryDays` | `30` | Retain 1–3650 days of receipts, measured back from each appended delivery. |
 | `deliveryHistoryRecords` | `200` | Retain the newest 1–10,000 receipts per task. |
 | `newSessionIntervalSeconds` | `60` | Delivery floor for `new` targets, from 60 through 604,800 seconds. |
+| `deliveryRetrySeconds` | `60` | Delay from a failed timed delivery to its stored retry point, from 1 through 604,800 seconds. |
 
 The [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-schedule) defines all fields. Remote `deliveryLimits()` exposes the effective new-Session interval for UI hints.
 
@@ -79,7 +80,7 @@ The `session` target reuses an existing, unarchived, non-delegated Session; unlo
 <a id="storage-format"></a>
 ### Storage format and upgrades
 
-The `schedule` domain declares `version: 2, compatibleVersions: [1]` and uses the configured backend with a whole-unit layout. JSON uses `<DSH_HOME>/storages/schedule.json`. SQLite stores the complete task below as JSON text in `u_schedule_tasks.value`, with its id in the primary-key column `key`. It keeps physical schema version **1** (`PRAGMA user_version`) and the same tables; only the `schedule` row in `units.version` changes to **2** on the first successful write. No SQL DDL migration is needed.
+The `schedule` domain declares `version: 3, compatibleVersions: [1, 2]` and uses the configured backend with a whole-unit layout. JSON uses `<DSH_HOME>/storages/schedule.json`. SQLite stores the complete task below as JSON text in `u_schedule_tasks.value`, with its id in the primary-key column `key`. It keeps physical schema version **1** (`PRAGMA user_version`) and the same tables; only the `schedule` row in `units.version` changes to **3** on the first successful write. No SQL DDL migration is needed.
 
 Schedule loads and validates all tasks into memory at Host open. Task lookup, filtering by activity, due time, or target, sorting, pagination, and history queries use that memory. SQLite does not query inside the JSON or maintain separate timing, status, or target columns; its task operations are an initial full-table read and key-based writes/deletes. Pagination limits the response, not the stored rows loaded. The task decoder enforces the JSON fields below; SQLite treats `value` as opaque text.
 
@@ -87,7 +88,7 @@ One current JSON task has this envelope; the table key must equal `record.id`:
 
 ```json
 {
-  "unit": { "name": "schedule", "version": 2 },
+  "unit": { "name": "schedule", "version": 3 },
   "global": null,
   "tables": { "tasks": { "deploy-check": {
     "record": {
@@ -110,13 +111,14 @@ One current JSON task has this envelope; the table key must equal `record.id`:
 |---|---|
 | `record` | Required common fields and exactly the selected kind's fields, as defined below. All seven kinds remain first-class. |
 | `target` | Existing `session`, reserved-and-reused `new_once`, or per-delivery `new`. Without it, a stored top-level `sessionId` supplies the existing destination; without either, reserve a deterministic `new_once` destination. An explicit target ignores the old binding. |
-| `status` | `active`, `paused`, or `ended`; omission means `active`, and old `inactive` means `ended`. |
+| `status` | `active`, `paused`, or `ended`; omission means `active`, and old `inactive` means `ended`. A stored delivery failure does not change it. |
 | `involvedSessionIds` | Notification destinations; omission starts with the reusable/reserved target or `[]` for `new`. |
 | `createdAt`, `updatedAt` | Optional known timestamps. Unknown historical values stay absent. |
 | `lastDelivery`, `deliveryHistory` | Optional receipt and history. A missing history exposes the latest receipt and marks earlier records unavailable; no stored instruction snapshot or destination is invented. [Saved deliveries](../../../docs/subsystems/schedule.md#saved-delivery-records) defines receipt fields and retention. |
+| `lastDeliveryFailure` | Optional `{ failedAt, reason, nextAttemptAt }` of the latest failed timed delivery attempt: the failure instant, the trimmed failure message (at most 512 characters and never a stack), and the stored instant of its retry, which never precedes `failedAt`. A successful delivery removes it. |
 | `pendingDelivery` | Optional `{ targetSessionId }` reservation before creating a per-delivery Session. |
 
-Current writers store explicit target, status, involvement, and history, omit top-level `sessionId`, and keep timestamps absent when unknown. Both versions decode into one task type using optional fields and defaults, without row-level versions. Existing timing kinds and committed occurrences are preserved. Custom text starting with `DTSTART` selects RRULE; other text selects Cron with the chosen zone, and the Host validates it. Model authoring tools expose RRULE only; user labels say Custom/Customize.
+Current writers store explicit target, status, involvement, and history, omit top-level `sessionId`, and keep timestamps absent when unknown. Every accepted version decodes into one task type using optional fields and defaults, without row-level versions. Existing timing kinds and committed occurrences are preserved. Custom text starting with `DTSTART` selects RRULE; other text selects Cron with the chosen zone, and the Host validates it. Model authoring tools expose RRULE only; user labels say Custom/Customize.
 
 #### Timing record fields
 
@@ -153,22 +155,22 @@ For example, the Cron record in the envelope above can instead be an RRULE recor
 
 #### When stored tasks upgrade
 
-`compatibleVersions: [1]` admits v1 alongside v2, then the current task decoder validates and normalizes each row in memory. No separate migration command is needed. Unknown versions reject before tasks activate; invalid input does not change the saved bytes.
+`compatibleVersions: [1, 2]` admits v1 and v2 alongside v3, then the current task decoder validates and normalizes each row in memory. No separate migration command is needed. Unknown versions reject before tasks activate; invalid input does not change the saved bytes.
 
 | Operation | Persistent effect |
 |---|---|
 | Open, catalog, or view | Decode once at Host open; later reads use normalized memory. No file write or Session activation. |
-| Save/edit, including an equivalent Save | Write the edited row in current format and atomically stamp the unit v2. Unchanged rows keep their saved fields. |
-| Fire or run now | Normal delivery commits write current task state, including destination reservations and receipts. No additional migration pass. |
+| Save/edit, including an equivalent Save | Write the edited row in current format and atomically stamp the unit v3. Unchanged rows keep their saved fields. |
+| Fire or run now | Normal delivery commits write current task state, including destination reservations, receipts, and stored delivery failures. No additional migration pass. |
 | Delete | Remove the row through the same durable API; a successful write uses the current unit version. |
 
 Normalization walks the task and retained receipts; it neither enumerates missed occurrences nor resolves Sessions. Open cost grows with stored data. SQLite writes one row, with the initial version update in the same transaction; JSON atomically republishes the complete unit, so its write cost grows with the file. Viewing a task does not add an I/O operation. Successful edits and delivery perform the necessary write already, so normalization adds no extra write.
 
 #### Future versions
 
-A compatible v3 uses `version: 3, compatibleVersions: [1, 2]`, extends this decoder/defaults, and writes current rows on edits or deliveries. Keep one task type and management API. No startup script or v1→v2→v3 conversion chain is required. A current unit stamp can contain untouched older rows, so retain their decoding until all affected rows are rewritten and validated. If the same saved fields acquire a different meaning, use an explicit discriminator or a recoverable complete upgrade. The storage domain has no incompatible-value migration runner today; Session-log migrations and SQLite physical-layout versions have separate owners. See the shared [domain version policy](../../../docs/subsystems/storage.md#domain-versioning).
+A compatible v4 uses `version: 4, compatibleVersions: [1, 2, 3]`, extends this decoder/defaults, and writes current rows on edits or deliveries. Keep one task type and management API. No startup script or v1→v2→v3→v4 conversion chain is required. A current unit stamp can contain untouched older rows, so retain their decoding until all affected rows are rewritten and validated. If the same saved fields acquire a different meaning, use an explicit discriminator or a recoverable complete upgrade. The storage domain has no incompatible-value migration runner today; Session-log migrations and SQLite physical-layout versions have separate owners. See the shared [domain version policy](../../../docs/subsystems/storage.md#domain-versioning).
 
-A v1 binary rejects a store after a v2 write. Invalid or ambiguous receipts reject rather than inventing their historical destination.
+An older v2 binary refuses the unit with `version-mismatch` before its strict task decoder sees `lastDeliveryFailure`, so an upgraded store reports a version skew rather than one invalid record. Invalid or ambiguous receipts reject rather than inventing their historical destination.
 
 ### Dispatch and lifecycle
 
@@ -181,6 +183,13 @@ Management and delivery writes share one Host FIFO. Mutations recheck cancellati
 Unloading only the Session-controller provider blocks new uses of that provider. A first use joins Schedule's current controller-injection lifecycle before reading its binding; an absent provider still fails without waiting for a future installation. An operation that already borrowed it keeps that reference, and Schedule's dependency cleanup waits for the operation to settle, including any Session flush and task write it reaches. This wait does not keep the provider context active or guarantee successful creation. If independent provider unload interrupts creation, the failure propagates without a receipt for that creation; the task and its reserved destination identity remain stored for an explicit later attempt. Unrelated management writes and deliveries still waiting in the FIFO do not delay that unload. When Schedule itself unloads, it stops new work, drains work already in the FIFO and queued notices, attempts to close storage, and attempts to release its Session-controller dependency even if that close fails. A close failure remains the original reported error; if remaining cleanup also fails, `SOURCE_DISPOSAL_FAILED` retains both failures in its aggregate cause. A failed close does not establish that storage was released. Time inputs refused by shutdown perform no scan and produce no dispatch warning; other dispatch failures remain reported.
 
 History stays with the task and is pruned only on append. Missing old history keeps the latest receipt and marks earlier records unavailable. Historical Session-log `schedule/change` events retain their frozen types as recorded data; Schedule does not interpret them, warn about them, or import them into the Host store.
+
+<a id="delivery-failure-and-retry"></a>
+#### Failed timed delivery and its retry point
+
+A timed attempt that commits no delivery receipt leaves the occurrence in place and stores `lastDeliveryFailure` on the task, then reports the failure. `failedAt` is the failure instant, `reason` is the trimmed failure message bounded to 512 characters, and `nextAttemptAt` is that instant plus `deliveryRetrySeconds`; it never precedes `failedAt`. The stored point is the whole retry obligation. The timer arms it, a drive request before it scans the task without attempting it, and no other retry loop exists. A recurring task repeats the occurrence that failed before its rule advances; a one-shot repeats its scheduled occurrence. A successful delivery removes the field, and a failed retry replaces it with a later point, so an unreachable destination is retried at that spacing while the Host runs. When the inbox accepted the message but the receipt write failed, the retry sends that occurrence again, because the inbox write and the receipt are separate commits.
+
+Because the point is part of the stored task, it survives a restart: the next Host retries at the stored instant without a management change or an external wake. `catalog`, `list`, and `view` expose the stored failure, and `status` keeps its `active`, `paused`, and `ended` meaning. The failure is not completion: a saved receipt acknowledges inbox persistence, and `lastDeliveryFailure` records that the attempt committed no receipt. Manual `run` and source delivery report their failures to the caller and store no retry point, so a Source that requires one submits again at its own pace.
 
 `archiveAdmission()` reports active tasks whose `session` or reserved `new_once` target has the matching Session id. Stop deletes the set in one domain batch inside the same FIFO. A rejected batch announces `schedule/changed` so observers read the catalog again; an `unknown-state` failure quarantines the domain until it is reopened. Delivery refuses archived destination Sessions, including reserved retries. Reads and deletion never activate Sessions.
 
@@ -259,7 +268,7 @@ Unchanged schemas preserve their repeated prefix. Loading, unloading, or changin
 
 #### What the model sees
 
-Each tool returns one JSON text block, and the [tool-schedule README](../tool-schedule/README.md#model-experience) lists each result. A task carries its typed timing record, target, and latest receipt. A rejected call returns `code` and `message`; an undeclared failure returns `internal_error` with `"The schedule operation failed."`. Results can include every Host task.
+Each tool returns one JSON text block, and the [tool-schedule README](../tool-schedule/README.md#model-experience) lists each result. A task carries its typed timing record, target, latest receipt, and, while one is stored, the `lastDeliveryFailure` with the instant of its retry. A rejected call returns `code` and `message`; an undeclared failure returns `internal_error` with `"The schedule operation failed."`. Results can include every Host task.
 
 #### Token effect
 
@@ -337,7 +346,7 @@ Notices append at the next step boundary and preserve the existing request prefi
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The Host must be running. Failed restore, creation, enqueue, or writes retain the task and warn; there is no retry loop. A later management change, wake, or restart can retry it.
+- The Host must be running. A failed timed delivery retains the task, stores its failure with a retry point, and retries at that point; a manual or source delivery reports its failure to the caller without one. When the failure itself cannot be stored, the task keeps its occurrence and waits for the next drive request.
 - Session flush and task acknowledgment are separate commits, so delivery is at least once. Graceful Agent disposal can discard queued input after a receipt was saved; receipts establish inbox persistence, not execution.
 - Deletion removes saved task history and stops future delivery, retaining Sessions and messages. Session-log reminders require explicit recreation; missing historical instruction snapshots and timestamps cannot be recovered.
 - Management is Host-wide, without task-level authorization. The model tool layer refuses delegated callers; Schedule refuses delegated Session targets. Reads and deletion remain available for unavailable targets.

@@ -100,6 +100,11 @@ export interface Config {
    * creates a Session at every delivery; omission defaults to 60. Timed and manual deliveries both wait for it.
    */
   newSessionIntervalSeconds?: number
+  /**
+   * Delay, in seconds, from a failed timed delivery attempt to its stored retry point; omission defaults to 60.
+   * The retry never precedes the failed instant, and one stored point schedules one attempt.
+   */
+  deliveryRetrySeconds?: number
 }
 
 /** Retained delivery-history window applied when the deployment states none. */
@@ -110,6 +115,9 @@ const DEFAULT_DELIVERY_HISTORY_RECORDS = 200
 
 /** Spacing between Session-creating deliveries of one task applied when the deployment states none. */
 const DEFAULT_NEW_SESSION_INTERVAL_SECONDS = 60
+
+/** Delay from a failed delivery attempt to its retry point applied when the deployment states none. */
+const DEFAULT_DELIVERY_RETRY_SECONDS = 60
 
 /** Page size of a task list request that states none. */
 export const DEFAULT_LIST_LIMIT = 100
@@ -235,6 +243,7 @@ export class ScheduleService extends TypertRemoteService {
     deliveryHistoryRecords: z.number().step(1).min(1).max(10_000).default(DEFAULT_DELIVERY_HISTORY_RECORDS),
     newSessionIntervalSeconds: z.number().step(1).min(MIN_EVERY_INTERVAL_SECONDS).max(604_800)
       .default(DEFAULT_NEW_SESSION_INTERVAL_SECONDS),
+    deliveryRetrySeconds: z.number().step(1).min(1).max(604_800).default(DEFAULT_DELIVERY_RETRY_SECONDS),
   })
 
   /** Resolved retention and admission limits shared with the runtime that appends acknowledgments. */
@@ -254,7 +263,7 @@ export class ScheduleService extends TypertRemoteService {
 
   /**
    * @param ctx - Host services owning storage, dispatch, and Session restoration.
-   * @param config - Validated delivery-history retention and new-Session admission configuration.
+   * @param config - Validated delivery-history retention, new-Session admission, and delivery-retry configuration.
    */
   constructor(ctx: Context, config: Config) {
     super(ctx, 'schedule')
@@ -277,6 +286,7 @@ export class ScheduleService extends TypertRemoteService {
         records: config.deliveryHistoryRecords ?? DEFAULT_DELIVERY_HISTORY_RECORDS,
       },
       newSessionIntervalMs: (config.newSessionIntervalSeconds ?? DEFAULT_NEW_SESSION_INTERVAL_SECONDS) * 1_000,
+      deliveryRetryMs: (config.deliveryRetrySeconds ?? DEFAULT_DELIVERY_RETRY_SECONDS) * 1_000,
     }
     this.ready = ctx.storageDomain.open(scheduleDomain).then(async (domain) => {
       try {
@@ -739,6 +749,7 @@ export class ScheduleService extends TypertRemoteService {
       ...(this.runtime?.isExecutionActive(task.record.id) === true ? { executionActive: true as const } : {}),
       ...(floorEnd === undefined ? {} : { deliveryFloorEndsAt: new Date(floorEnd).toISOString() }),
       ...(task.lastDelivery === undefined ? {} : { lastDelivery: task.lastDelivery }),
+      ...(task.lastDeliveryFailure === undefined ? {} : { lastDeliveryFailure: task.lastDeliveryFailure }),
     }
   }
 

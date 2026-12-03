@@ -16,7 +16,7 @@ import type { ScheduleTask } from '../src/storage.ts'
 import { seededTask } from './harness.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
-const LIMITS = { retention: { days: 30, records: 200 }, newSessionIntervalMs: 3_600_000 }
+const LIMITS = { retention: { days: 30, records: 200 }, newSessionIntervalMs: 3_600_000, deliveryRetryMs: 60_000 }
 
 class HangingAdapter extends LlmAdapter {
   readonly requests: GenerateOptions[] = []

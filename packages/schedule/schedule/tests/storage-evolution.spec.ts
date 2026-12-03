@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
+import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
+import { z } from 'zod'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   createAfterScheduleRecord,
@@ -59,7 +61,7 @@ it.each([
   const edited = await first.service.edit({ id, action: 'update', patch: { title: record.title }, expectedUpdatedAt: null })
   expect(edited).toMatchObject(record)
   const document = storedUnit(await readFile(saved.file, 'utf8'))
-  expect(document.unit).toEqual({ name: 'schedule', version: 2 })
+  expect(document.unit).toEqual({ name: 'schedule', version: 3 })
   expect(document.global).toBeNull()
   const row = document.tables.tasks[id]!
   expect(row.record).toEqual(record)
@@ -131,7 +133,7 @@ it('delivers an existing Cron rule normally with Vixie day-of-month/day-of-week 
     expect(await test.service.view({ id })).toMatchObject({ kind: 'cron', expression: cron.expression, timeZone: 'UTC', scheduledAt: '2026-10-05T09:00:00.000Z' })
   })
   const document = storedUnit(await readFile(saved.file, 'utf8'))
-  expect(document.unit).toEqual({ name: 'schedule', version: 2 })
+  expect(document.unit).toEqual({ name: 'schedule', version: 3 })
   expect(document.tables.tasks[id]).not.toHaveProperty('sessionId')
   expect(document.tables.tasks[id]?.record.kind).toBe('cron')
 })
@@ -149,7 +151,7 @@ it('keeps v1 bytes after an invalid timing replacement and upgrades on a valid S
   }
   await test.service.edit({ id, action: 'update', patch: { title: cron.title }, expectedUpdatedAt: null })
   const document = storedUnit(await readFile(saved.file, 'utf8'))
-  expect(document.unit).toEqual({ name: 'schedule', version: 2 })
+  expect(document.unit).toEqual({ name: 'schedule', version: 3 })
   expect(document.tables.tasks[id]?.record).toEqual(cron)
 })
 
@@ -162,7 +164,7 @@ it('recognizes inactive rows as ended and resumes Cron through its normal evalua
     .toMatchObject({ kind: 'cron', status: 'active', expression: cron.expression, scheduledAt: '2026-10-05T09:00:00.000Z' })
 })
 
-it.each([0, 3])('rejects an unsupported envelope version %s without modifying the old store', async (version) => {
+it.each([0, 4])('rejects an unsupported envelope version %s without modifying the old store', async (version) => {
   const saved = await store({ record: cron, sessionId: 'original' }, version)
   await expect(saved.open()).rejects.toThrow()
   expect(await readFile(saved.file, 'utf8')).toBe(saved.bytes)
@@ -200,7 +202,7 @@ it('normalizes the edited row while leaving another old row untouched in the sam
   })
   await reopened.service.edit({ id: brandString<ScheduleId>('untouched'), action: 'update', patch: { title: 'Now edited' } })
   const current = storedUnit(await readFile(saved.file, 'utf8'))
-  expect(current.unit).toEqual({ name: 'schedule', version: 2 })
+  expect(current.unit).toEqual({ name: 'schedule', version: 3 })
   expect(current.tables.tasks.untouched).not.toHaveProperty('sessionId')
   expect(current.tables.tasks.untouched?.target).toEqual({ kind: 'session', sessionId: 'other' })
 })
@@ -217,3 +219,66 @@ it.each([cron, createRRuleScheduleRecord(id, 'Audit', 'Audit', 'DTSTART:20260916
     expect(storedUnit(await readFile(saved.file, 'utf8')).tables.tasks[id]?.record).toEqual({ ...record, title: 'Current' })
   },
 )
+
+const FAILURE = {
+  failedAt: '2026-09-15T23:00:00.000Z', reason: 'missing Session', nextAttemptAt: '2026-09-15T23:01:00.000Z',
+}
+
+/** Task reader of a version-2 harness: strict, and unaware of the version-3 delivery failure. */
+const version2TaskSchema = z.unknown().transform((value, context) => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || 'lastDeliveryFailure' in value) {
+    context.addIssue({ code: 'custom', message: 'Unrecognized key(s) in object: lastDeliveryFailure' })
+    return z.NEVER
+  }
+  return value
+})
+
+/** Domain declaration that a version-2 harness opened the same unit with. */
+const version2Domain = defineDomain({
+  name: 'schedule', version: 2, compatibleVersions: [1],
+  tables: { tasks: domainTable<ScheduleId, unknown>(version2TaskSchema) },
+})
+
+/** Open one stored unit with the version-2 domain through the fixture facility and return its refusal, if any. */
+async function refuseAsVersion2(root: string): Promise<unknown> {
+  let refusal: unknown
+  const test = await harness({
+    backend: new JsonStorageBackend(root), onContext: ctx => contexts.push(ctx),
+    beforeService: async (_ctx, facility) => {
+      refusal = await facility.open(version2Domain).then(() => undefined, (error: unknown) => error)
+    },
+  })
+  contexts.push(test.ctx)
+  return refusal
+}
+
+it('reads a version-2 row with a stored delivery failure and writes version 3 without touching another row', async () => {
+  const failed = { record: cron, sessionId: 'original', lastDeliveryFailure: FAILURE }
+  const untouched = { record: { ...cron, id: 'untouched-v2' }, sessionId: 'other' }
+  const saved = await store(failed, 2)
+  await writeFile(saved.file, JSON.stringify({ unit: { name: 'schedule', version: 2 }, global: null,
+    tables: { tasks: { [id]: failed, 'untouched-v2': untouched } } }))
+  const bytes = await readFile(saved.file, 'utf8')
+  const test = await saved.open()
+  expect(await test.service.view({ id })).toMatchObject({
+    target: { kind: 'session', sessionId: 'original' }, lastDeliveryFailure: FAILURE,
+  })
+  expect(await readFile(saved.file, 'utf8')).toBe(bytes)
+  await test.service.edit({ id, action: 'update', patch: { title: 'After failure' } })
+  const document = storedUnit(await readFile(saved.file, 'utf8'))
+  expect(document.unit).toEqual({ name: 'schedule', version: 3 })
+  expect(document.tables.tasks[id]).toMatchObject({ lastDeliveryFailure: FAILURE, record: { ...cron, title: 'After failure' } })
+  expect(document.tables.tasks['untouched-v2']).toEqual(untouched)
+})
+
+it('refuses a version-3 unit with the version-2 reader as a version mismatch, not an invalid record', async () => {
+  const row = { record: cron, sessionId: 'original', lastDeliveryFailure: FAILURE }
+  const current = await store(row, 3)
+  const older = await store(row, 2)
+  // The v3 stamp makes an older harness refuse the unit before its strict row reader sees the new member.
+  expect(await refuseAsVersion2(current.root)).toMatchObject({ code: 'version-mismatch' })
+  // Under the earlier stamp the same row is an invalid record instead, which hides why the store was written.
+  expect(await refuseAsVersion2(older.root)).toMatchObject({ code: 'invalid-record', detail: { table: 'tasks', key: id } })
+  expect(await readFile(current.file, 'utf8')).toBe(current.bytes)
+  expect(await readFile(older.file, 'utf8')).toBe(older.bytes)
+})

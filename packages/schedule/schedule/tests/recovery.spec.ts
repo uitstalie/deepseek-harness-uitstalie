@@ -68,7 +68,7 @@ const repairedTask = {
 
 it.each([
   ['{broken json', 'malformed-medium'],
-  [encoded({ 'a-good': oldTask, 'z-broken': repairedTask }, 3), 'version-mismatch'],
+  [encoded({ 'a-good': oldTask, 'z-broken': repairedTask }, 4), 'version-mismatch'],
   [encoded({ 'a-good': oldTask, 'z-broken': { invalid: true } }), 'invalid-record'],
 ])('rejects startup on an invalid store without writes and reads it after repair %#', async (broken, code) => {
   const { root, path } = await rootWith({}, broken)
@@ -114,7 +114,7 @@ it.each([
 
 it.each([
   ['{broken json', 'malformed-medium'],
-  [3, 'version-mismatch'],
+  [4, 'version-mismatch'],
   [{ status: 'inactive' }, 'invalid-record'],
 ] as const)('rejects startup on an invalid task file without rewriting it and starts after repair %#', async (
   broken,
@@ -312,6 +312,41 @@ it('does not start dispatch when storage opens after its owner begins unloading'
     release.resolve(undefined)
     await settled
   }
+})
+
+it('resumes a stored delivery failure at its persisted retry point after a restart', async () => {
+  const retryId = brandString<ScheduleId>('retry-after-restart')
+  const stored = {
+    sessionId: 'original',
+    record: {
+      id: retryId, kind: 'after', title: 'Retry after restart', prompt: 'Retry after restart', afterSeconds: 60,
+      scheduledAt: '2026-09-15T23:59:59.000Z',
+    },
+    lastDeliveryFailure: {
+      failedAt: '2026-09-15T23:59:59.000Z', reason: 'missing Session', nextAttemptAt: '2026-09-16T00:10:00.000Z',
+    },
+  }
+  const bytes = encoded({ [retryId]: stored }, 3)
+  const { root, path } = await rootWith({}, bytes)
+  const test = await harness({ backend: new JsonStorageBackend(root), onContext: ctx => contexts.push(ctx) })
+  expect(await test.service.view({ id: retryId })).toMatchObject({
+    status: 'active', target: { kind: 'session', sessionId: 'original' }, lastDeliveryFailure: stored.lastDeliveryFailure,
+  })
+  // The retry point is read, not recomputed, and the read writes nothing.
+  expect(await readFile(path, 'utf8')).toBe(bytes)
+  const agent = agentFor(test.ctx, 'original')
+  test.resolve.mockResolvedValue({ agent })
+  await vi.advanceTimersByTimeAsync(Date.parse(stored.lastDeliveryFailure.nextAttemptAt) - Date.now() - 1)
+  expect(test.resolve).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(agent.followup).toHaveBeenCalledOnce()
+  await vi.waitFor(async () => {
+    expect(await test.service.view({ id: retryId })).toMatchObject({
+      status: 'ended', lastDelivery: { scheduledAt: stored.record.scheduledAt, targetSessionId: 'original' },
+    })
+  })
+  expect(await test.service.view({ id: retryId })).not.toHaveProperty('lastDeliveryFailure')
+  expect(storedUnit(await readFile(path, 'utf8')).unit).toEqual({ name: 'schedule', version: 3 })
 })
 
 it('reads a hand-authored earlier daily alias, pinned target, and receipt without rewriting bytes', async () => {

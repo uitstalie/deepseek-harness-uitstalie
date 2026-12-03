@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/schedule-delivery-failure-retry/guide.md
+/:
+  en: 39c61e4d4b2ca201
+  zh: 5986da78a8414e1a
+/a-failed-schedule-delivery-stores-its-retry-point:
+  en: ee7498cc3b1cc231
+  zh: 4717233a3a82c829
+/a-failed-schedule-delivery-stores-its-retry-point/change:
+  en: 83d1a89139144372
+  zh: 82000eef1cbaba8f
+/a-failed-schedule-delivery-stores-its-retry-point/migration:
+  en: c51651192aeb327d
+  zh: 90068945db0c621c
