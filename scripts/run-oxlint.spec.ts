@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveOxlintInvocation } from './run-oxlint.ts'
+import { resolveOxlintInvocation, runFixThenReport } from './run-oxlint.ts'
 
 describe('Oxlint invocation', () => {
   it('keeps Oxlint\'s own worker default in CI', () => {
@@ -51,5 +51,66 @@ describe('Oxlint invocation', () => {
   it('rejects a competing direct worker bound', () => {
     expect(() => resolveOxlintInvocation(['.', '--threads=2'], { DSH_OXLINT_THREADS: '4' }))
       .toThrow('use DSH_OXLINT_THREADS instead')
+  })
+})
+
+describe('Oxlint fix order', () => {
+  it('applies the bounded fix passes, then reports the fixed tree without another rewrite', () => {
+    const calls: { args: readonly string[]; stdio: string }[] = []
+    const statuses = [1, 0, 0]
+    let call = 0
+    const result = runFixThenReport(
+      { args: ['.', '--fix', '--threads=4'], env: { PATH: '/bin' } },
+      (args, _env, stdio) => {
+        calls.push({ args, stdio })
+        return { signal: null, status: statuses[call++] ?? 0 }
+      },
+    )
+
+    expect(calls).toEqual([
+      { args: ['.', '--fix', '--threads=4'], stdio: 'pipe' },
+      { args: ['.', '--fix', '--threads=4'], stdio: 'pipe' },
+      { args: ['.', '--threads=4'], stdio: 'inherit' },
+    ])
+    expect(result).toEqual({ signal: null, status: 0 })
+  })
+
+  it('keeps the report exit code when the fix pass already succeeded', () => {
+    const statuses = [0, 1]
+    let call = 0
+    const result = runFixThenReport(
+      { args: ['.', '--fix-suggestions'], env: {} },
+      (_args, _env, _stdio) => ({ signal: null, status: statuses[call++] ?? 0 }),
+    )
+
+    expect(result).toEqual({ signal: null, status: 1 })
+  })
+
+  it('reports a non-fix invocation once, with standard output', () => {
+    const calls: string[] = []
+    const result = runFixThenReport(
+      { args: ['.'], env: {} },
+      (_args, _env, stdio) => {
+        calls.push(stdio)
+        return { signal: null, status: 0 }
+      },
+    )
+
+    expect(calls).toEqual(['inherit'])
+    expect(result).toEqual({ signal: null, status: 0 })
+  })
+
+  it('does not report after a fix pass that was killed', () => {
+    const calls: string[] = []
+    const result = runFixThenReport(
+      { args: ['.', '--fix'], env: {} },
+      (_args, _env, stdio) => {
+        calls.push(stdio)
+        return { signal: 'SIGINT', status: null }
+      },
+    )
+
+    expect(calls).toEqual(['pipe'])
+    expect(result).toEqual({ signal: 'SIGINT', status: null })
   })
 })
