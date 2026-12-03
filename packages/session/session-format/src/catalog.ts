@@ -196,6 +196,10 @@ class CurrentSessionFormatRestore implements SessionFormatRestore {
       events: this.collector.values,
     }), this.currentVersion)
   }
+
+  committedIssue(): Error | undefined {
+    return this.decoder.committedIssue?.()
+  }
 }
 
 class MigratingSessionFormatRestore implements
@@ -248,6 +252,10 @@ class MigratingSessionFormatRestore implements
       )
     }
     return restoreCurrentVersion(restored, this.currentVersion)
+  }
+
+  committedIssue(): Error | undefined {
+    return this.decoder.committedIssue?.()
   }
 }
 

@@ -290,6 +290,30 @@ describe.each(modes)('EOF migration refusal ($compression, $access)', ({ compres
     }
   })
 
+  it.each([
+    {
+      name: 'a V2 committed row the released decoder refuses',
+      version: 2 as const,
+      rows: [...prefix, { type: 'user/message', data: question, surfaceOp: 'append', unexpected: 'field' }],
+    },
+    {
+      name: 'a V3 committed row whose semantic envelope is invalid',
+      version: 3 as const,
+      rows: [...releasedPrefix, { type: 'user/message', data: question }],
+    },
+  ])('refuses $name instead of publishing the shortened prefix', async ({ version, rows }) => {
+    const path = await store(version, compression, rows)
+    const original = await observe(path)
+    const ctx = await mount(compression)
+    const opened = ctx.sessionPersistence.open(id, access).then(async (handle) => { await handle.close() })
+    await expect(opened).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
+    await expect(opened).rejects.toThrow('stored log is corrupt')
+    expect(await observe(path)).toEqual(original)
+    await expectOnlyGenerations([path])
+    await expect(stat(generationLogPath(root, undefined, id, SESSION_FORMAT_VERSION, compression)))
+      .rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it('refuses a V3 watermark claiming V4 without publishing a successor', async () => {
     const marker = { type: 'session-log-deepseek/delivery-accepted', data: {
       sessionId: id, throughSeq: 0, sessionFormatVersion: 4,

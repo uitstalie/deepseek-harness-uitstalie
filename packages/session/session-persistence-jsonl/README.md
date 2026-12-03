@@ -80,6 +80,8 @@ A session is materialized lazily: `create(header)` writes nothing and returns th
 
 The current-generation scanner treats every newline-terminated record as committed. A record the current codec owner’s structural admission or decoder refuses makes the file corrupt (`SessionPersistenceCorruptionError`) instead of a truncatable tail, so valid records after the bad row are never discarded; only a final fragment without its newline is a torn tail. Retired required PTC tags and `request/header.header.system` refuse the file the same way.
 
+Historical generation migration applies the same premise: a row a released decoder refused in recoverable mode is reported through the restore's committed-row failure, so the migration parser neither advances its committed byte frontier past that row nor publishes a shortened successor.
+
 Unloading the backend waits for the consumer unloads it triggers through `sessionPersistence` injection before removing live-event listeners and draining and closing remaining handles. Consumers must register cleanup in that injecting scope; unrelated scopes and explicit Session or handle closure have their own lifetimes. Programmatic mounting uses the plugin namespace (`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`) with `ctx.plugin`; access storage through `ctx.sessionPersistence`.
 
 ### Reading the logs

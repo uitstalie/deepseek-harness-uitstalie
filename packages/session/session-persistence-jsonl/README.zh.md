@@ -80,6 +80,8 @@ JSONL fork 创建会把提供的子会话历史复制到子文件，再返回写
 
 当前代际扫描器把每条以换行结尾的记录都视为已提交：当前编解码器所有者的结构准入或解码拒绝该记录时，文件以损坏（`SessionPersistenceCorruptionError`）拒绝，而不是当作可截断的尾部，因此坏行之后的有效记录不会再被丢弃；只有末尾没有换行的残片才是撕裂尾部。已退役的必需 PTC 标签与 `request/header.header.system` 同样导致文件被拒绝。
 
+历史代际迁移采用同一前提：已发布解码器在可恢复模式下拒绝的行通过恢复器的已提交行失败上报，因此迁移解析器既不会让已提交字节前沿越过该行，也不会发布缩短的后继。
+
 卸载后端时，会先等待经由 `sessionPersistence` 注入所触发的消费者卸载，再移除实时事件监听器、排空并关闭剩余句柄。消费者必须在该注入作用域中注册清理；无依赖关系的作用域，以及显式关闭的 Session 或句柄，各自遵循其生命周期。通过代码挂载时，使用插件命名空间（`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`）调用 `ctx.plugin`，并通过 `ctx.sessionPersistence` 访问存储。
 
 ### 读取日志

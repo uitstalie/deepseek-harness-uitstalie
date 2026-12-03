@@ -111,6 +111,13 @@ export interface SessionFormatArtifactDecoder {
   ): void
   /** Finish row validation and return the exact inherited cut. */
   finish(context: SessionFormatMigrationContext): number
+  /**
+   * The first committed row this decoder refused while continuing in recoverable mode.
+   * A caller that verifies byte completeness must stop at this row: the decoder did not
+   * accept it, so no artifact cut may cover it.
+   * @returns the recorded row failure, or `undefined` when every supplied row decoded.
+   */
+  committedIssue?(): Error | undefined
 }
 
 /** Stateless physical record encoder for the installed current format. */
@@ -227,4 +234,9 @@ export interface SessionFormatRestore {
   decodeRow(rowValue: unknown): void
   /** Finish every decoder and migration stage and return the current artifact. */
   finish(): SessionFormatArtifact
+  /**
+   * The first committed physical row this restore refused in recoverable mode.
+   * @returns the recorded row failure, or `undefined` when every supplied row decoded.
+   */
+  committedIssue?(): Error | undefined
 }

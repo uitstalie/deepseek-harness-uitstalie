@@ -126,6 +126,9 @@ function createDecoder(
       }
       return inheritedEventCount ?? 0
     },
+    committedIssue() {
+      return issue
+    },
   }
 }
 

@@ -20,7 +20,6 @@ export const releasedV3SessionFormatCodec = Object.freeze({
   createDecoder(value, recovery) {
     const decoder = releasedV2SessionFormatCodec.createDecoder(v2PhysicalHeader(value), recovery)
     let issue: SessionFormatError | undefined
-    let acceptedInheritedCut: number | undefined
     return {
       header: { ...decoder.header, version: 3 },
       decodeRow(row, context) {
@@ -43,21 +42,20 @@ export const releasedV3SessionFormatCodec = Object.freeze({
               if (event.type === 'turn/end') throw issue
               return
             }
-            if (event.type === 'session/end-seed' && isSessionFormatJsonObject(event.data)
-              && event.data['inherited'] === true) acceptedInheritedCut = event.seq
             context.emitEvent(event)
           },
         })
       },
       finish(context) {
-        if (issue === undefined) return decoder.finish(context)
-        if (decoder.header.isSeeded && acceptedInheritedCut === undefined) {
-          throw new SessionFormatError('format v3 seeded Session lacks an accepted inherited end-seed marker')
-        }
-        if (!decoder.header.isSeeded && acceptedInheritedCut !== undefined) {
-          throw new SessionFormatError('format v3 unseeded Session contains an inherited end-seed marker')
-        }
-        return acceptedInheritedCut ?? 0
+        // The released V2 decoder owns the inherited-cut invariant; this layer adds only
+        // the V3 semantic refusal once that cut is settled, and never recomputes a cut
+        // from a partially decoded stream.
+        const cut = decoder.finish(context)
+        if (issue !== undefined) throw issue
+        return cut
+      },
+      committedIssue() {
+        return issue ?? decoder.committedIssue?.()
       },
     }
   },

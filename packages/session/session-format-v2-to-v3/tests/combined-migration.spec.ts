@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { v3Catalog as sessionFormatCatalog } from './catalog.ts'
-import { SessionFormatEventCollector, SessionFormatUnsupportedMigrationError } from '@deepseek-ai/dsh-session-format'
+import { SessionFormatError, SessionFormatEventCollector, SessionFormatUnsupportedMigrationError } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatEvent, SessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
 import { releasedV3SessionFormatCodec, restoreReleasedV3Artifact } from '../src/index.ts'
 
@@ -123,7 +123,7 @@ describe('combined structural, canonical-envelope and PTC catalog migration', ()
       .toThrow(SessionFormatUnsupportedMigrationError)
   })
 
-  it('withholds a malformed canonical tail without advancing the accepted inherited cut', () => {
+  it('refuses a malformed canonical tail instead of returning the accepted inherited cut', () => {
     const decoder = releasedV3SessionFormatCodec.createDecoder({ ...header, version: 3, isSeeded: true }, 'recoverable')
     const output = new SessionFormatEventCollector()
     const first = event('external/event', 0, {}, { ignorable: true })
@@ -132,7 +132,8 @@ describe('combined structural, canonical-envelope and PTC catalog migration', ()
     decoder.decodeRow(marker, output)
     decoder.decodeRow({ ...source[9]!, seq: 2, sourceEventSeqs: [0], surfaceOp: { op: 'replace', start: 0, end: 0 } }, output)
     decoder.decodeRow(event('session/end-seed', 3, { inherited: true }), output)
-    expect(decoder.finish(output)).toBe(1)
+    expect(() => decoder.finish(output)).toThrow(/exact replace fields/)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([first, marker])
     expect(() => { decoder.decodeRow(event('turn/end', 4, { turn: 1, reason: { kind: 'completed' } }), output) }).toThrow(/exact replace fields/)
   })

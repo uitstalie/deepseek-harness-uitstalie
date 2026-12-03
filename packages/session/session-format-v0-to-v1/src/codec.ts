@@ -62,6 +62,7 @@ function createReleasedCodec(version: 0 | 1) {
           scanner.finish(physical.inheritedEventCount)
           return physical.inheritedEventCount
         },
+        committedIssue: () => scanner.committedIssue(),
       } satisfies SessionFormatArtifactDecoder
     },
   } satisfies SessionFormatCodec)
@@ -75,6 +76,7 @@ function scanRows(
     context: SessionFormatMigrationContext,
   ): void
   finish(inheritedEventCount: number): void
+  committedIssue(): SessionFormatError | undefined
 } {
   let rowIndex = 0
   let eventCount = 0
@@ -131,6 +133,9 @@ function scanRows(
       if (inheritedEventCount > eventCount) {
         throw new SessionFormatError('Session inheritedEventCount exceeds its event count')
       }
+    },
+    committedIssue() {
+      return issue
     },
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSessionFormatCatalog, SessionFormatEventCollector } from '@deepseek-ai/dsh-session-format'
+import { createSessionFormatCatalog, SessionFormatError, SessionFormatEventCollector } from '@deepseek-ai/dsh-session-format'
 import type {
   SessionFormatArtifact,
   SessionFormatEvent,
@@ -379,14 +379,15 @@ describe('native V3 physical admission', () => {
     expect(() => { reader.decodeRow(invalid) }).toThrow(message)
   })
 
-  it.each(invalidRows)('discards an incomplete invalid tail containing %s', (_name, invalid) => {
+  it.each(invalidRows)('refuses an incomplete invalid tail containing %s instead of returning a shortened cut', (_name, invalid, message) => {
     const decoder = releasedV3SessionFormatCodec.createDecoder(physicalHeader, 'recoverable')
     const output = new SessionFormatEventCollector()
     const opening = event('turn/start', 0, { turn: 1 })
     decoder.decodeRow(opening, output)
     decoder.decodeRow(invalid, output)
     decoder.decodeRow(user(2), output)
-    expect(decoder.finish(output)).toBe(0)
+    expect(() => decoder.finish(output)).toThrow(message)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([opening])
   })
 
@@ -399,7 +400,7 @@ describe('native V3 physical admission', () => {
       .toThrow(message)
   })
 
-  it('retains the accepted seeded cut before a discarded invalid marker', () => {
+  it('refuses a discarded invalid marker even when an accepted inherited marker precedes it', () => {
     const decoder = releasedV3SessionFormatCodec.createDecoder({ ...physicalHeader, isSeeded: true }, 'recoverable')
     const output = new SessionFormatEventCollector()
     const first = event('external/event', 0, {}, { ignorable: true })
@@ -408,7 +409,8 @@ describe('native V3 physical admission', () => {
     decoder.decodeRow(marker, output)
     decoder.decodeRow(event('session/end-seed', 2, { inherited: true }, { surfaceOp: 'append' }), output)
     decoder.decodeRow(user(3), output)
-    expect(decoder.finish(output)).toBe(1)
+    expect(() => decoder.finish(output)).toThrow(SessionFormatError)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([first, marker])
   })
 
@@ -416,18 +418,20 @@ describe('native V3 physical admission', () => {
     const decoder = releasedV3SessionFormatCodec.createDecoder({ ...physicalHeader, isSeeded: true }, 'recoverable')
     const output = new SessionFormatEventCollector()
     decoder.decodeRow(event('session/end-seed', 0, { inherited: true }, { surfaceOp: 'append' }), output)
-    expect(() => decoder.finish(output)).toThrow(/lacks an accepted inherited end-seed marker/)
+    expect(() => decoder.finish(output)).toThrow(/unexpected field surfaceOp/)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([])
   })
 
-  it('ignores a discarded inherited marker in an unseeded semantic tail', () => {
+  it('refuses an unseeded semantic tail that would hide a discarded inherited marker', () => {
     const decoder = releasedV3SessionFormatCodec.createDecoder(physicalHeader, 'recoverable')
     const output = new SessionFormatEventCollector()
     const first = event('external/event', 0, {}, { ignorable: true })
     decoder.decodeRow(first, output)
     decoder.decodeRow(user(1, {}), output)
     decoder.decodeRow(event('session/end-seed', 2, { inherited: true }), output)
-    expect(decoder.finish(output)).toBe(0)
+    expect(() => decoder.finish(output)).toThrow(/unseeded Session contains an inherited end-seed marker/)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([first])
   })
 
@@ -440,13 +444,14 @@ describe('native V3 physical admission', () => {
     expect(() => decoder.finish(output)).toThrow(/unseeded Session contains an inherited end-seed marker/)
   })
 
-  it('preserves ordinary untagged markers during recovery', () => {
+  it('refuses a semantic tail after an ordinary untagged marker instead of returning its prefix', () => {
     const decoder = releasedV3SessionFormatCodec.createDecoder(physicalHeader, 'recoverable')
     const output = new SessionFormatEventCollector()
     const marker = event('session/end-seed', 0, {})
     decoder.decodeRow(marker, output)
     decoder.decodeRow(user(1, {}), output)
-    expect(decoder.finish(output)).toBe(0)
+    expect(() => decoder.finish(output)).toThrow(/surfaceOp/)
+    expect(decoder.committedIssue()).toBeInstanceOf(SessionFormatError)
     expect(output.values).toEqual([marker])
   })
 

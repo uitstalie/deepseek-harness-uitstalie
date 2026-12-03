@@ -383,6 +383,14 @@ class MigratingJsonlRows {
       this.issue ??= asError(error)
       return
     }
+    // A recoverable decoder keeps scanning after a refused row but still hands back the
+    // prefix. That row is committed corruption, not a torn tail, so the byte frontier must
+    // not advance past it and the generation must not be published from a shortened prefix.
+    const refused = this.restore.committedIssue?.()
+    if (refused !== undefined) {
+      this.issue ??= asError(refused)
+      return
+    }
     this.committedBytes = endByte
   }
 }
