@@ -127,7 +127,7 @@ it('drops reads a revoked grant started, and the next grant shows no account sec
   const guards: Guard[] = []
   const registered = new Map<string, number>()
   let operations: AccountSectionInjected | undefined
-  const profile = Promise.withResolvers<{ ok: true; value: { status: 'failed' } }>()
+  const profile = Promise.withResolvers<{ ok: true; value: { status: 'failed'; reason: 'network' } }>()
   const firstFrames: { release: () => void; accepted: Promise<undefined> }[] = []
   const lifetime: (() => void)[] = []
   const ctx = {
@@ -195,7 +195,7 @@ it('drops reads a revoked grant started, and the next grant shows no account sec
     // The profile read started under the first grant settles only after the revocation.
     revoke(guards)
     expect(operations!.hooks.account.getSnapshot()).toMatchObject({ view: undefined, details: undefined })
-    profile.resolve({ ok: true, value: { status: 'failed' } })
+    profile.resolve({ ok: true, value: { status: 'failed', reason: 'network' } })
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(operations!.hooks.account.getSnapshot().details).toBeUndefined()
 

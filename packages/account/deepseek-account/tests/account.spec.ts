@@ -550,7 +550,7 @@ it('retains profile data when balance fails instead of reporting a zero balance'
   const f = await fixture()
   await storeAccount(f)
   f.failSummary()
-  expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed' } })
+  expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed', reason: 'protocol' } })
 })
 
 it('publishes sign-out only after local grant removal and refuses token resolution while removing', async () => {
@@ -683,7 +683,7 @@ it.each(['NaN', 'Infinity', '-Infinity', '1e', 'e5', '1.2.3', '', ' 1', '+1', '0
     const f = await fixture()
     await storeAccount(f)
     f.normalWallets([{ currency: 'CNY', balance }])
-    expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed' } })
+    expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed', reason: 'protocol' } })
   },
 )
 
@@ -691,7 +691,7 @@ it('rejects malformed wallet data independently of the profile response', async 
   const f = await fixture()
   await storeAccount(f)
   f.invalidateSummary()
-  expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed' } })
+  expect(await readDetails(f.account)).toMatchObject({ profile: { status: 'ready' }, balance: { status: 'failed', reason: 'protocol' } })
 })
 
 it.each([
@@ -924,7 +924,7 @@ it('fails a balance query after its configured deadline while profile queries re
   await storeAccount(f)
   f.holdBalance()
   try {
-    expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed' })
+    expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed', reason: 'network' })
     expect(await f.account.getProfile(clientMetadata())).toMatchObject({ status: 'ready' })
   } finally { f.release.resolve(undefined) }
 })
@@ -1059,7 +1059,7 @@ it('preserves a matching issuer and its grant when a balance request fails', asy
     }))
   })
   f.failSummary()
-  expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed' })
+  expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed', reason: 'protocol' })
   expect((await f.account.getState()).status).toBe('credential-stored')
   expect(await f.ctx.credentials.readRecord(accountKey)).toMatchObject({ kind: 'grant', payload: { token: 'retained-token' } })
   expect(f.logoutCount()).toBe(0)
@@ -1176,7 +1176,7 @@ it('retains successful profile data on current failure only for the same credent
   await f.ctx.credentials.modifyRecord(key, () => Promise.resolve({
     kind: 'grant', payload: { version: 1, issuer: f.origin, token: 'replacement-token' },
   }))
-  expect(await f.account.getProfile(clientMetadata())).toEqual({ status: 'failed' })
+  expect(await f.account.getProfile(clientMetadata())).toEqual({ status: 'failed', reason: 'protocol' })
   await f.account.signOut(clientMetadata())
   expect(await f.account.getProfile(clientMetadata())).toBeNull()
 })
@@ -1193,7 +1193,7 @@ it.each([undefined, [{ currency: 'EUR', balance: '1' }], [{ currency: 'CNY', bal
     const f = await fixture()
     await storeAccount(f)
     f.bonusWallets(wallets)
-    expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed' })
+    expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed', reason: 'protocol' })
   },
 )
 
@@ -1245,7 +1245,7 @@ it.each([403, 500])('retains the account grant after HTTP %s', async (status) =>
   const f = await fixture()
   await storeAccount(f)
   f.detailStatus(status)
-  expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed' })
+  expect(await f.account.getBalance(clientMetadata())).toEqual({ status: 'failed', reason: 'network' })
   expect(await f.account.getState()).toMatchObject({ status: 'credential-stored' })
 })
 
@@ -1652,7 +1652,7 @@ it.each([false, true])('notifies only identity-enabled watchers on profile ident
   const f = await fixture()
   f.failProfile(true)
   await storeAccount(f)
-  expect(await f.account.getProfile(clientMetadata())).toEqual({ status: 'failed' })
+  expect(await f.account.getProfile(clientMetadata())).toEqual({ status: 'failed', reason: 'protocol' })
   const lifetime = new AbortController()
   const states: Awaited<ReturnType<DeepSeekAccount['getState']>>[] = []
   const watching = (async () => {

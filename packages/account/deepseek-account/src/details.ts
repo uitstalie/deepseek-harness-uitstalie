@@ -74,6 +74,11 @@ export async function readAccountDetail<K extends keyof AccountDetails>(field: K
   try { return query.parse(await requestAccount(origin, query.path, token, signal, headers)) }
   catch (error) {
     if (error instanceof AccountUnauthorizedError) throw error
-    return { status: 'failed' }
+    if (!(error instanceof PlatformAuthError)) throw error
+    if (error.code === 'expired') throw error
+    return {
+      status: 'failed',
+      reason: error.code === 'protocol' ? 'protocol' : error.code === 'storage' ? 'storage' : 'network',
+    }
   }
 }

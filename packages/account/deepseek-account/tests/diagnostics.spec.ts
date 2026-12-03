@@ -197,7 +197,7 @@ it.each([
   { stage: 'fetch', code: 'no-response' },
   { stage: 'unauthorized', code: 'expired' },
   { stage: 'http', code: 'network' },
-  { stage: 'body', code: 'protocol' },
+  { stage: 'body', code: 'no-response' },
 ])('keeps caller cancellation silent during $stage', async ({ stage, code }) => {
   const output = vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const fetcher = vi.spyOn(globalThis, 'fetch')
@@ -242,7 +242,7 @@ it('keeps cancellation with a non-error reason silent', async () => {
   cancellation.abort('private-cancel-reason')
   try {
     expect(await readAccountDetail('profile', 'https://platform.deepseek.com', 'private-token',
-      cancellation.signal, {})).toEqual({ status: 'failed' })
+      cancellation.signal, {})).toEqual({ status: 'failed', reason: 'network' })
     expect(output).not.toHaveBeenCalled()
   } finally {
     fetcher.mockRestore()
@@ -272,7 +272,7 @@ it.each(['fetch', 'body'] as const)('reports request timeouts during %s once wit
       timeout.abort(new DOMException('private-timeout-message', 'TimeoutError'))
       body!.error(timeout.signal.reason)
     }
-    expect(await request).toEqual({ status: 'failed' })
+    expect(await request).toEqual({ status: 'failed', reason: 'network' })
     expect(output).toHaveBeenCalledOnce()
     expect(JSON.stringify(output.mock.calls)).not.toContain('private-')
   } finally {
@@ -289,7 +289,7 @@ it('reports invalid profile fields once without logging profile values', async (
   })))
   try {
     expect(await readAccountDetail('profile', 'https://platform.deepseek.com', 'private-token',
-      new AbortController().signal, {})).toEqual({ status: 'failed' })
+      new AbortController().signal, {})).toEqual({ status: 'failed', reason: 'protocol' })
     expect(output).toHaveBeenCalledOnce()
     expect(output.mock.calls[0]?.[0]).toBe('[deepseek-account] profile schema rejected')
     const logged = JSON.stringify(output.mock.calls)

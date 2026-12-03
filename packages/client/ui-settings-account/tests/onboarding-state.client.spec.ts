@@ -121,7 +121,7 @@ describe('desktop onboarding lifecycle', () => {
     h.account.set({ ...h.account.getSnapshot(), details: { balance: { status: 'ready', bonusWallets: [], value: [{ currency: 'USD', balance: '0.01' }] } } })
     await h.controller.update({ step: 'credit' })
     expect(h.controller.state.getSnapshot()).toMatchObject({ progress: { step: 'credit' }, creditFunded: true })
-    h.account.set({ ...h.account.getSnapshot(), details: { balance: { status: 'failed' } } })
+    h.account.set({ ...h.account.getSnapshot(), details: { balance: { status: 'failed', reason: 'network' } } })
     await h.controller.update({ step: 'purpose' })
     await h.controller.update({ step: 'credit' })
     expect(h.controller.state.getSnapshot()).toMatchObject({ progress: { step: 'credit' }, creditFunded: true })

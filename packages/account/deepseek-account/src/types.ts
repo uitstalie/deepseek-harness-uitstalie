@@ -65,9 +65,16 @@ export interface AccountWallet {
 }
 /** Independent query outcomes allow profile and balance failures to render separately. */
 export interface AccountDetails {
-  readonly profile: { readonly status: 'ready'; readonly value: AccountProfile } | { readonly status: 'failed' }
-  readonly balance: { readonly status: 'ready'; readonly value: readonly AccountWallet[]; readonly bonusWallets: readonly AccountWallet[] } | { readonly status: 'failed' }
+  readonly profile: { readonly status: 'ready'; readonly value: AccountProfile } | { readonly status: 'failed'; readonly reason: AccountDetailFailureReason }
+  readonly balance: { readonly status: 'ready'; readonly value: readonly AccountWallet[]; readonly bonusWallets: readonly AccountWallet[] } | { readonly status: 'failed'; readonly reason: AccountDetailFailureReason }
 }
+
+/**
+ * Why one Platform account query failed: `network` when no HTTP response or a
+ * non-2xx reply arrived, `protocol` when a reply failed validation, and
+ * `storage` when the local credential could not be read.
+ */
+export type AccountDetailFailureReason = 'network' | 'protocol' | 'storage'
 
 /** Opaque string notification identity; stable across devices, sign-ins, and languages. */
 export type AccountNotificationId = Branded<'AccountNotificationId'>

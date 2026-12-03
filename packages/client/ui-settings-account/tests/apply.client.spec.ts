@@ -271,7 +271,7 @@ it('keeps successful account refreshes silent and reports only failed reads', as
   for (const spy of [output, info, log]) {
     expect(spy.mock.calls.filter(call => String(call[0]).startsWith('[deepseek-account]'))).toEqual([])
   }
-  c.mock.remote.account.getProfile.mockResolvedValueOnce(ok({ status: 'failed' }))
+  c.mock.remote.account.getProfile.mockResolvedValueOnce(ok({ status: 'failed', reason: 'protocol' }))
   c.mock.remote.account.getBalance.mockRejectedValueOnce(new Error('private-transport-detail'))
   await actions.refreshAccount()
   expect(output).toHaveBeenCalledWith('[deepseek-account] account read failed', expect.objectContaining({
@@ -312,7 +312,12 @@ it('coalesces refreshes, publishes independent failures, and rejects stale respo
   c.mock.remote.account.getProfile.mockResolvedValueOnce({ ok: false, error: new RemoteError('gateway/internal', 'offline', {}) })
   c.mock.remote.account.getBalance.mockRejectedValueOnce(new Error('offline'))
   c.mock.streams.push('account/watch', { type: 'snapshot', state: stored })
-  await vi.waitFor(() => { expect(actions.hooks.account.getSnapshot().details).toEqual({ profile: { status: 'failed' }, balance: { status: 'failed' } }) })
+  await vi.waitFor(() => {
+    expect(actions.hooks.account.getSnapshot().details).toEqual({
+      profile: { status: 'failed', reason: 'network' },
+      balance: { status: 'failed', reason: 'network' },
+    })
+  })
   const pendingAgain = Promise.withResolvers<ReturnType<typeof ok<AccountDetails['profile'] | null>>>()
   c.mock.remote.account.getProfile.mockReturnValueOnce(pendingAgain.promise)
   const request = actions.refreshAccount()

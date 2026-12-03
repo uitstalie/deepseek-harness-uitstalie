@@ -86,7 +86,7 @@ export function apply(ctx: Context): void {
       query: () => Promise<AccountDetails[K] | null>) => {
       let value: AccountDetails[K] | null
       try { value = await query() }
-      catch { value = { status: 'failed' } }
+      catch { value = { status: 'failed', reason: 'network' } }
       if (value?.status === 'failed') console.error('[deepseek-account] account read failed', { field })
       if (generation === revision && value !== null) publish({ ...snapshot, details: { ...snapshot.details, [field]: value } })
     }

@@ -254,7 +254,8 @@ async function platformRequest(url: string, init: RequestInit, signal: AbortSign
       errorCode: error instanceof PlatformAuthError ? error.code : 'protocol',
     })
     if (error instanceof PlatformAuthError) throw error
-    throw new PlatformAuthError('protocol')
+    // An aborted body read is a transport failure: no complete response arrived.
+    throw new PlatformAuthError(signal.aborted ? 'no-response' : 'protocol')
   } finally {
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()

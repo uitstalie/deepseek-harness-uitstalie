@@ -255,7 +255,7 @@ it('publishes a failed balance from a Settings entry without dropping the bonus 
   c.mock.streams.push('account/watch', { type: 'snapshot', state: stored })
   await vi.waitFor(() => { expect(c.mock.remote.account.getNotifications).toHaveBeenCalledTimes(1) })
   await actions.refreshAccount()
-  expect(actions.hooks.account.getSnapshot().details?.balance).toEqual({ status: 'failed' })
+  expect(actions.hooks.account.getSnapshot().details?.balance).toEqual({ status: 'failed', reason: 'network' })
   // The bonus read still ran: a failed wallet read does not cancel it.
   expect(c.mock.remote.account.getNotifications).toHaveBeenCalledTimes(2)
 }, 60_000)
