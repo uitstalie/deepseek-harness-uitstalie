@@ -32,7 +32,7 @@ import type {} from '@deepseek-ai/dsh-agent'
 // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
 import {
   HOME_WRITE_ENABLED, SandboxInvalidRootError, SandboxPreparationError,
-  assertSandboxModeEnabled, homeWriteRoots, normalizeSandboxMode,
+  SandboxSessionCwdError, assertSandboxModeEnabled, homeWriteRoots, normalizeSandboxMode,
 } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type { Session } from '@deepseek-ai/dsh-session'
@@ -138,8 +138,9 @@ export interface Config {
   /** File-sandbox mode a session starts from (default: `read-only`). */
   mode?: SandboxMode | 'non-critical-write'
   /**
-   * Absolute fallback root for agentless calls and sessions without a cwd (default:
-   * `process.cwd()`). Normal agent calls use their session cwd instead.
+   * Absolute root for agentless calls (default: `process.cwd()`). Every Session call
+   * uses its own working directory; a Session without one fails with
+   * `SANDBOX_SESSION_CWD_MISSING` instead of borrowing this root.
    */
   workspaceRoot?: string
   /**
@@ -341,15 +342,17 @@ export class SandboxPolicyService extends Service {
    * Resolve the complete policy for one capability call. An approved explicit
    * mode outranks the session's last `sandbox/mode` event, which outranks the
    * deployment default. A session cwd is its workspace-write boundary; the
-   * configured root is the fallback for agentless calls and sessions without a
-   * cwd. Configured extra roots, this Session's active registrations, and
+   * configured root is the fallback for agentless calls only: a live Session
+   * without a recorded cwd fails resolution instead of being confined to a
+   * boundary it never chose. Configured extra roots, this Session's active registrations, and
    * capability-registered fs-only grants are snapshotted together, so the
    * in-process filesystem fence can receive directories that process
    * confinement deliberately does not; existing operations and processes keep
    * their policy.
    * @param request - optional session and approved mode override.
    * @returns the fully resolved per-call mode and absolute workspace root.
-   * @throws `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when the session's recorded cwd is
+   * @throws `SandboxSessionCwdError` (`SANDBOX_SESSION_CWD_MISSING`) when the session has no
+   *   recorded cwd, and `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when that cwd is
    *   relative or contains a NUL byte.
    */
   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
@@ -380,11 +383,11 @@ export class SandboxPolicyService extends Service {
     }
   }
 
-  /** The session's recorded cwd, or the configured root, as the workspace-write boundary. */
+  /** The session's recorded cwd as the workspace-write boundary; agentless calls use the configured root. */
   private sessionWorkspaceRoot(session: Session | undefined): string {
     if (session === undefined) return this.workspaceRoot
     const cwd = this.ctx.get('workingDirectory')?.get(session) ?? session.header.cwd
-    if (cwd === undefined) return this.workspaceRoot
+    if (cwd === undefined) throw new SandboxSessionCwdError(session.id)
     if (!isExecutionWorldPath(cwd)) {
       throw new SandboxInvalidRootError(cwd, 'the Session working directory must be an absolute execution-world path without NUL bytes', 'sandbox workspace root')
     }

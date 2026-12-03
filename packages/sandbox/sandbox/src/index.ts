@@ -37,6 +37,7 @@ export {
   workspaceWritableRoots,
   writableRoots,
   SandboxInvalidRootError,
+  SandboxSessionCwdError,
 } from './roots.ts'
 export {
   SandboxHomeWriteUnavailableError,

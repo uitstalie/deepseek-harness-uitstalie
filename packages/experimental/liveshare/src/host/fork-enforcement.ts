@@ -650,8 +650,7 @@ async function installForThisAgent(
     childSessionId,
     childContext,
     childScope,
-    // The granted root is the child's own session workspace, resolved by the deployment's policy: the
-    // owner's fallback root is what a session without a cwd would get, not what was shared.
+    // The granted root is the child's own session workspace, resolved by the deployment's policy.
     grantedRoot: await fs.resolve(sandboxPolicy.resolve({ session }).workspaceRoot),
     resolvePolicy: () => sandboxPolicy.resolve({ session }),
     cwd,

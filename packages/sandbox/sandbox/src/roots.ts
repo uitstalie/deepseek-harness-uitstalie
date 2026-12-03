@@ -33,6 +33,28 @@ export class SandboxInvalidRootError extends HarnessError {
   }
 }
 
+/**
+ * A live Session has no recorded working directory, so the policy cannot pick
+ * the boundary its filesystem operations are confined to.
+ *
+ * Substituting the deployment root would enforce a boundary the Session never
+ * chose and hide that its working directory is unknown; only an agentless call
+ * (no Session) uses the configured root.
+ */
+export class SandboxSessionCwdError extends HarnessError {
+  /**
+   * @param sessionId - the Session whose working directory is missing.
+   */
+  constructor(sessionId: string) {
+    super(
+      `Session ${JSON.stringify(sessionId)} has no recorded working directory, so the sandbox policy `
+      + 'cannot choose a workspace root. Set the working directory for that Session or start a new Session.',
+      'SANDBOX_SESSION_CWD_MISSING',
+    )
+    this.name = 'SandboxSessionCwdError'
+  }
+}
+
 /** Resolve existing directories, rejecting aliases that differ under the host's path comparison. */
 function additionalRoot(path: string): string {
   let physical: string

@@ -193,9 +193,17 @@ describe('SandboxPolicyService', () => {
     })
   })
 
-  it('uses the configured root when a session has no cwd', async () => {
+  it('refuses a live session without a recorded cwd instead of substituting the deployment root', async () => {
     const ctx = await mounted({ workspaceRoot: '/fallback' })
-    expect(ctx.sandboxPolicy.resolve({ session: session('sess-no-cwd') }).workspaceRoot).toBe('/fallback')
+    try {
+      expect(() => ctx.sandboxPolicy.resolve({ session: session('sess-no-cwd') })).toThrow(expect.objectContaining({
+        name: 'SandboxSessionCwdError',
+        code: 'SANDBOX_SESSION_CWD_MISSING',
+        message: 'Session "sess-no-cwd" has no recorded working directory, so the sandbox policy cannot choose a workspace root. Set the working directory for that Session or start a new Session.',
+      }))
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 
   it('refuses the disabled home-write mode at load, including the folded alias and its root keys', async () => {
@@ -246,7 +254,7 @@ describe('SandboxPolicyService', () => {
     await ctx.plugin(SystemPrompt)
     const fiber = await ctx.plugin(SandboxPolicyService, {})
     expect(ctx.sandboxPolicy).toBeDefined()
-    expect(await policyContext(ctx, session('sess-hmr'))).toContain('read-only')
+    expect(await policyContext(ctx, session('sess-hmr', '/workspace'))).toContain('read-only')
     await fiber.dispose()
     expect(ctx.get('sandboxPolicy')).toBeUndefined()
     expect((await ctx.systemPrompt.assemble()).contexts.find(context => context.name === 'sandbox:policy')).toBeUndefined()
@@ -279,7 +287,7 @@ describe('session writable-root registrations', () => {
   it('keeps duplicate grants independently owned across plugin unload and explicit disposal', async ({ onTestFinished }) => {
     const ctx = await mounted({ mode: 'workspace-write', additionalWritableRoots: ['/shared'] })
     onTestFinished(() => ctx.fiber.dispose())
-    const active = session('duplicates')
+    const active = session('duplicates', '/workspace')
     const fiber = await ctx.plugin({
       inject: ['sandboxPolicy'],
       apply(scope: Context) {
@@ -303,7 +311,7 @@ describe('session writable-root registrations', () => {
   it.each(['relative/memory', '/memory\0invalid'])('rejects an invalid directory without installing a grant: %j', async (directory) => {
     const ctx = await mounted()
     try {
-      const active = session('invalid')
+      const active = session('invalid', '/workspace')
       expect(() => ctx.sandboxPolicy.registerWritableRoot(active, directory)).toThrow('absolute execution-world paths')
       expect(ctx.sandboxPolicy.resolve({ session: active }).additionalWritableRoots).toBeUndefined()
     } finally {
