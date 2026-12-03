@@ -82,7 +82,7 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
       ctx.logger.warn(`llm-deepseek: history for route "${provider}/${model}" references attachment "${attachmentId}" missing from the attachment store; sending a text placeholder instead`)
     },
     resolveAttachments: () => ctx.get('attachments'),
-    resolveFiles: () => new DeepSeekFileStore({ report: message => ctx.logger.warn(message) }),
+    resolveFiles: () => new DeepSeekFileStore({ report: (message) => { ctx.logger.warn(message) } }),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
       attachments, hostPath => ctx.get('fs')?.processPathFromHostPath(hostPath), ref,
     ),
