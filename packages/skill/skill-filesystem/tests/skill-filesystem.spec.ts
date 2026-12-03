@@ -394,6 +394,27 @@ describe('FileSystemSkillProvider', () => {
     expect((await ctx.skills.list()).map(skill => skill.name)).toEqual(['good-skill'])
   })
 
+  it('reports an unparseable skill entry in the provider observation', async () => {
+    const home = await tempDir('skill-invalid-observation')
+    const root = join(home, 'skills')
+    await writeSkill(root, 'good-skill', 'Good skill')
+    const invalid = join(root, 'bad-yaml.md')
+    await writeFile(invalid, '---\nname: bad-yaml\ndescription: [unclosed\n---\n\nBad body.\n')
+    const ctx = new Context()
+    const provider = new SkillFileSystem.FileSystemSkillProvider(ctx, {
+      signal: new AbortController().signal, invalidate: () => {},
+    }, { includeDefaultRoots: false, customSkillDirs: [root], watch: false })
+    onTestFinished(() => provider.dispose())
+
+    const observation = await provider.list({})
+
+    expect(observation).toMatchObject({
+      complete: false,
+      failures: [{ path: invalid, message: expect.stringContaining('invalid YAML frontmatter') }],
+    })
+    expect('candidates' in observation && observation.candidates.map(candidate => candidate.name)).toEqual(['good-skill'])
+  })
+
   it('supports CRLF frontmatter and ignores delimiter-looking text inside YAML values', async () => {
     const home = await tempDir('skill-frontmatter-crlf')
     const root = join(home, '.dsh/skills')

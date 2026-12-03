@@ -25,6 +25,7 @@ import {
   SkillError,
   type SkillCandidate,
   type SkillDefinition,
+  type SkillDiscoveryFailure,
   type SkillInvocationPolicy,
   type SkillLookupOptions,
   type SkillProvider,
@@ -181,7 +182,8 @@ export class FileSystemSkillProvider implements SkillProvider {
    * Discover local skill summaries for a cwd-sensitive workspace.
    * @param options - lookup options; `cwd` selects the project roots to scan.
    * @returns candidates from readable roots with stable ranks. Failed roots are
-   *   logged and omitted; root or watcher failures make the observation incomplete.
+   *   logged and omitted; root or watcher failures make the observation incomplete,
+   *   and an entry that cannot be parsed is listed in `failures`.
    */
   async list(options: SkillLookupOptions): Promise<SkillCandidate[] | SkillProviderObservation> {
     const roots = await this.roots(options.cwd)
@@ -193,19 +195,24 @@ export class FileSystemSkillProvider implements SkillProvider {
       complete = false
     }
     const candidates: SkillCandidate[] = []
+    const failures: SkillDiscoveryFailure[] = []
     for (const root of roots) {
       options.signal?.throwIfAborted()
       try {
         const discovered = await discoverRoot(root, this.ctx, this.name)
         options.signal?.throwIfAborted()
-        candidates.push(...discovered)
+        candidates.push(...discovered.skills)
+        failures.push(...discovered.failures)
       } catch (error) {
         options.signal?.throwIfAborted()
         complete = false
         this.ctx.logger.warn(`skill root "${root.path}" skipped: ${errorMessage(error)}. Other roots remain available; check this directory's permissions and symlinks. Discovery retries on the next lookup.`)
       }
     }
-    return complete ? candidates : { candidates, complete }
+    if (failures.length > 0) complete = false
+    return complete && failures.length === 0
+      ? candidates
+      : { candidates, complete, ...failures.length === 0 ? {} : { failures } }
   }
 
   /**
@@ -735,8 +742,11 @@ function hasErrorCode(error: unknown, code: string): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code
 }
 
-async function discoverRoot(root: SkillRoot, ctx: Context, provider: string): Promise<SkillCandidate[]> {
+async function discoverRoot(
+  root: SkillRoot, ctx: Context, provider: string,
+): Promise<{ skills: SkillCandidate[]; failures: SkillDiscoveryFailure[] }> {
   const skills: SkillCandidate[] = []
+  const failures: SkillDiscoveryFailure[] = []
   const entries = await listSkillRootEntries(root, ctx)
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (root.skipSystem && entry.name === '.system') continue
@@ -746,7 +756,9 @@ async function discoverRoot(root: SkillRoot, ctx: Context, provider: string): Pr
         ? { path: entry.path, directory: root.path }
         : undefined
     if (locator === undefined) continue
-    const parsed = await parseSkillFile(locator.path, ctx, undefined, root.trustedHost === true)
+    const parsed = await parseSkillFile(locator.path, ctx, undefined, root.trustedHost === true, (message) => {
+      failures.push({ path: locator.path, message })
+    })
     if (parsed === undefined) continue
     skills.push({
       name: parsed.name,
@@ -762,7 +774,7 @@ async function discoverRoot(root: SkillRoot, ctx: Context, provider: string): Pr
       ...parsed.metadata !== undefined ? { metadata: parsed.metadata } : {},
     })
   }
-  return skills
+  return { skills, failures }
 }
 
 async function listSkillRootEntries(root: SkillRoot, ctx: Context): Promise<SkillRootEntry[]> {
@@ -809,39 +821,42 @@ async function listSkillRootEntriesFromNode(root: SkillRoot, ctx: Context): Prom
   return result
 }
 
-async function parseSkillFile(path: string, ctx: Context, signal?: AbortSignal, trustedHost = false): Promise<ParsedSkill | undefined> {
+async function parseSkillFile(
+  path: string, ctx: Context, signal?: AbortSignal, trustedHost = false, onInvalid?: (reason: string) => void,
+): Promise<ParsedSkill | undefined> {
   const raw = await readSkillText(ctx, path, signal, trustedHost)
   signal?.throwIfAborted()
   if (raw === undefined) {
+    return undefined
+  }
+  /** Log the skipped entry and report the same reason to the caller collecting discovery failures. */
+  const invalid = (reason: string): undefined => {
+    ctx.logger.warn(`skill file ${path} ignored: ${reason}`)
+    onInvalid?.(reason)
     return undefined
   }
   let parsed
   try {
     parsed = parseFrontmatter(raw.content)
   } catch (error) {
-    ctx.logger.warn(`skill file ${path} ignored: invalid YAML frontmatter: ${errorMessage(error)}`)
-    return undefined
+    return invalid(`invalid YAML frontmatter: ${errorMessage(error)}`)
   }
   if (!parsed) {
-    ctx.logger.warn(`skill file ${path} ignored: missing YAML frontmatter`)
-    return undefined
+    return invalid('missing YAML frontmatter')
   }
   const name = stringField(parsed.data, 'name')
   const description = stringField(parsed.data, 'description')
   if (name === undefined || description === undefined) {
-    ctx.logger.warn(`skill file ${path} ignored: frontmatter requires name and description`)
-    return undefined
+    return invalid('frontmatter requires name and description')
   }
   if (!isSkillName(name)) {
-    ctx.logger.warn(`skill file ${path} ignored: invalid skill name "${name}"`)
-    return undefined
+    return invalid(`invalid skill name "${name}"`)
   }
   let invocation
   try {
     invocation = parseInvocationPolicy(parsed.data)
   } catch (error) {
-    ctx.logger.warn(`skill file ${path} ignored: invalid invocation frontmatter: ${errorMessage(error)}`)
-    return undefined
+    return invalid(`invalid invocation frontmatter: ${errorMessage(error)}`)
   }
   return {
     name,

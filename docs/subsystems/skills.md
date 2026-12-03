@@ -14,7 +14,17 @@ The registry is host+per-scope layered, the shape the [tools registry](tools.md)
 
 Within one layer, duplicate names resolve by rank, provider order, then local order; summaries sort by name. A rejected `list()` is logged and omitted from an incomplete observation, while an explicit incomplete observation contributes usable candidates without making the result cacheable; malformed candidates fail fast as `SkillError` with `SKILL_INVALID_DEFINITION`. Each provider factory receives a registration-scoped control whose `invalidate()` clears completed catalogs only while that exact registration remains active and whose signal aborts on failed registration or disposal. An in-flight discovery retries once when its provider generation changes; a second change returns the latest candidates incomplete and uncached. Provider and runtime mutations emit the unfiltered `skills/change` invalidation event; it carries no diff, so consumers refetch `snapshot()` with their own lookup options.
 
-An array returned by `SkillProvider.list()` is complete-discovery shorthand. `SkillProviderObservation` lets a provider expose candidates that remain directly loadable while reporting that the observation is not authoritative.
+An array returned by `SkillProvider.list()` is complete-discovery shorthand. `SkillProviderObservation` lets a provider expose candidates that remain directly loadable while reporting that the observation is not authoritative; `failures` lists the entries discovery could not parse and itself makes the observation incomplete.
+
+```ts type-equiv
+/** One skill entry a provider could not turn into a candidate. */
+interface SkillDiscoveryFailure {
+  /** Path of the skipped entry. */
+  readonly path: string
+  /** Why the provider skipped it, as diagnostic text. */
+  readonly message: string
+}
+```
 
 ```ts type-equiv
 /** Provider candidates plus whether the current discovery is authoritative. */
@@ -23,6 +33,11 @@ interface SkillProviderObservation {
   readonly candidates: readonly SkillCandidate[]
   /** Whether discovery completed and these candidates may be cached. */
   readonly complete: boolean
+  /**
+   * Entries discovery skipped because they could not be parsed. Present only when
+   * at least one entry failed; such an observation is never complete.
+   */
+  readonly failures?: readonly SkillDiscoveryFailure[]
 }
 ```
 

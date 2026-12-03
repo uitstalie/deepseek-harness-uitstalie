@@ -238,12 +238,25 @@ export interface SkillCatalogSnapshot {
   readonly complete: boolean
 }
 
+/** One skill entry a provider could not turn into a candidate. */
+export interface SkillDiscoveryFailure {
+  /** Path of the skipped entry. */
+  readonly path: string
+  /** Why the provider skipped it, as diagnostic text. */
+  readonly message: string
+}
+
 /** Provider candidates plus whether the current discovery is authoritative. */
 export interface SkillProviderObservation {
   /** Candidates available from the current provider discovery. */
   readonly candidates: readonly SkillCandidate[]
   /** Whether discovery completed and these candidates may be cached. */
   readonly complete: boolean
+  /**
+   * Entries discovery skipped because they could not be parsed. Present only when
+   * at least one entry failed; such an observation is never complete.
+   */
+  readonly failures?: readonly SkillDiscoveryFailure[]
 }
 
 /** Provider interface for one source of skills, such as local directories or a remote registry. */
@@ -599,7 +612,9 @@ export class SkillRegistry extends Service {
       })
       runtimeOrder += 1
     }
-    for (const { provider, order } of [...layer.providers.values()]) {
+    // Provider `list()` awaits, during which registrations may change; iterate a snapshot.
+    const providerSnapshot = [...layer.providers.values()]
+    for (const { provider, order } of providerSnapshot) {
       let localOrder = 0
       let output: unknown
       try {
