@@ -8,6 +8,7 @@ import { getOrCreateAnonymousUserId, type AnonymousUserId } from '@deepseek-ai/d
 import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
 import { DeepSeekAdapter } from './adapter.ts'
 import type { DeepSeekAdapterOptions, DeepSeekConnectionOptions } from './types.ts'
+import { DeepSeekFileStore } from './file-store.ts'
 import { requestModelListing } from './listing.ts'
 import { ModelListingCache, type ListingCacheDependencies } from './listing-cache.ts'
 
@@ -81,6 +82,7 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
       ctx.logger.warn(`llm-deepseek: history for route "${provider}/${model}" references attachment "${attachmentId}" missing from the attachment store; sending a text placeholder instead`)
     },
     resolveAttachments: () => ctx.get('attachments'),
+    resolveFiles: () => new DeepSeekFileStore({ report: message => ctx.logger.warn(message) }),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
       attachments, hostPath => ctx.get('fs')?.processPathFromHostPath(hostPath), ref,
     ),

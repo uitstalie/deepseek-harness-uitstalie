@@ -106,6 +106,8 @@ Messages 和 Files 请求通过 `x-dsh-auth-token` 发送账号 token，不加 B
 
 缓存 id 按端点与凭据限定作用域，在到期前刷新，根据提供方的陈旧文件错误失效，并通过带等待方局部取消的 singleflight 解析。上传通过 `expires_after[anchor]=created_at` 与 `expires_after[seconds]` 请求过期。Messages 文件元数据不含远端过期时间，因此本地复用期限使用原始上传时间加 `fileExpiresAfterSeconds`；这不保证远端文件删除。每个请求并发解析不同图片。上传收到 429 时可在单图期限内重试，等待时间达到或超过剩余期限时，立即改用内联图片。同一端点和凭据下的多个上传同时遇到存储配额错误时，每次重试使用一个已删除文件腾出的名额。名额用完后，才会再删除一批最旧的 harness 文件。
 
+损坏的上传索引绝不当成空索引：读取或更新会以 `UploadIndexError` 失败，并点名索引路径与失败证据的字节偏移。随后文件存储执行一次显式 `rebuild()`：把损坏文件隔离为 `<索引>.corrupt-<时间戳>`，以告警报告此次重建丢掉的映射数，再从空索引重试。由更新格式写出的索引会被拒绝而不是重建，文件保持原样。
+
 Files 模式通过 `maxRequestFilesBytes` 与 `maxImagesPerRequest` 限制保留请求版本；内联回退有独立 base64 预算。两种模式都按配置的字节或数量量子移除最旧前缀。每张省略图片都有自己的模型可见占位符，包含显示名或附件 id，以及可用时的规范化尺寸、媒体类型与当前只读路径。分阶高水位策略避免每新增一张图片都改写旧请求前缀。
 
 `reasoningEffort` 选择公布的默认值。当部署策略允许 thinking 时，确切模型元数据会按强度递增顺序公开 `off`、`low`、`high` 与 `max` 及选择指引。`low`、`high` 与 `max` 启用 thinking，并以 `output_config.effort` 序列化，适配器自有的 `off` 则发送 `thinking.type: disabled`。不支持的取值会在网络 I/O 前以 `UNSUPPORTED_REASONING_EFFORT` 失败；`thinking: disabled` 会在插件加载时拒绝任何非 `off` 强度。适配器转发显式 `temperature`；DeepSeek 在启用 thinking 时接受该参数，但忽略其值。

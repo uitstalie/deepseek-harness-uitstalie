@@ -7,7 +7,7 @@ import { LlmError } from '@deepseek-ai/dsh-llm'
 import { DeepSeekFilesClient, DeepSeekFilesError, isFilesQuotaError } from './files-api.ts'
 import type { DeepSeekFileId } from './file-id.ts'
 import { messagesApiRoot } from './messages-api.ts'
-import { deepSeekFileScope, DeepSeekUploadIndex } from './upload-index.ts'
+import { deepSeekFileScope, DeepSeekUploadIndex, UploadIndexError } from './upload-index.ts'
 import { serializeAuthHeaders } from './auth-headers.ts'
 import type { DeepSeekUploadRecord } from './upload-index.ts'
 
@@ -55,6 +55,8 @@ interface FileStoreOptions {
   index?: DeepSeekUploadIndex
   now?: () => number
   fetch?: typeof fetch
+  /** Host diagnostic sink for a repaired index; omission leaves the repair silent to callers. */
+  report?: (message: string) => void
 }
 
 /** Timeout decision shared by all cache misses in one model request on the same endpoint and credential. */
@@ -147,6 +149,7 @@ export class DeepSeekFileStore {
   private readonly index: DeepSeekUploadIndex
   private readonly now: () => number
   private readonly fetchImpl: typeof fetch | undefined
+  private readonly report: ((message: string) => void) | undefined
   private readonly backoffs = new Map<DeepSeekUploadRecord['scope'], UploadBackoff>()
   private readonly inflight = new Map<string, SharedUpload>()
   /** Unclaimed slots from the preceding cleanup in each active Files namespace. */
@@ -159,6 +162,28 @@ export class DeepSeekFileStore {
     this.index = options.index ?? new DeepSeekUploadIndex()
     this.now = options.now ?? Date.now
     this.fetchImpl = options.fetch
+    this.report = options.report
+  }
+
+  /**
+   * Run one index operation, repairing a damaged index once through its explicit rebuild.
+   * The corruption is reported with the exact path, offset, quarantine file, and the
+   * number of mappings the rebuild discarded; a newer stored format is rethrown instead.
+   * @param operation - index call to run again after an explicit rebuild.
+   * @returns the operation result.
+   */
+  private async withIndex<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation()
+    } catch (error: unknown) {
+      if (!(error instanceof UploadIndexError) || !error.rebuildable) throw error
+      const rebuilt = await this.index.rebuild()
+      this.report?.(
+        `${error.message}; quarantined the damaged file to "${rebuilt.quarantinedPath ?? '(absent)'}" `
+        + `and rebuilt the index, losing ${String(rebuilt.lostEntries)} mapping(s)`,
+      )
+      return await operation()
+    }
   }
 
   private client(connection: DeepSeekFileConnection): DeepSeekFilesClient {
@@ -193,7 +218,7 @@ export class DeepSeekFileStore {
     const scope = fileScope(connection)
     const marginMs = policy.refreshMarginSeconds * 1_000
     const startedAt = this.now()
-    const cached = await this.index.get(scope, version.variantId, startedAt, marginMs, signal)
+    const cached = await this.withIndex(() => this.index.get(scope, version.variantId, startedAt, marginMs, signal))
       .catch((error: unknown) => { throw uploadFailure(error) })
     signal?.throwIfAborted()
     if (cached) return { record: cached, uploaded: false }
@@ -302,7 +327,7 @@ export class DeepSeekFileStore {
         }
       }
     }
-    const committed = await this.index.commit(candidate, this.now(), marginMs)
+    const committed = await this.withIndex(() => this.index.commit(candidate, this.now(), marginMs))
     if (!committed.accepted) {
       try {
         await client.delete(candidate.fileId, signal)
@@ -344,7 +369,7 @@ export class DeepSeekFileStore {
     generations: readonly Pick<DeepSeekUploadRecord, 'variantId' | 'fileId'>[],
     connection: DeepSeekFileConnection,
   ): Promise<void> {
-    await this.index.remove(fileScope(connection), generations)
+    await this.withIndex(() => this.index.remove(fileScope(connection), generations))
   }
 
   /**
@@ -362,15 +387,15 @@ export class DeepSeekFileStore {
     signal?: AbortSignal,
   ): Promise<boolean> {
     const scope = fileScope(connection)
-    const record = await this.index.get(
+    const record = await this.withIndex(() => this.index.get(
       scope,
       version.variantId,
       this.now(),
       policy.refreshMarginSeconds * 1_000,
-    )
+    ))
     if (record === undefined) return false
     await this.client(connection).delete(record.fileId, signal)
-    await this.index.remove(scope, [{ variantId: version.variantId, fileId: record.fileId }])
+    await this.withIndex(() => this.index.remove(scope, [{ variantId: version.variantId, fileId: record.fileId }]))
     return true
   }
 
@@ -422,7 +447,7 @@ export class DeepSeekFileStore {
       total += deleted
       if (deleted < 1_000) break
     }
-    await this.index.clear(fileScope(connection))
+    await this.withIndex(() => this.index.clear(fileScope(connection)))
     return total
   }
 }

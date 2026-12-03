@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { setTimeout as wait } from 'node:timers/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -76,6 +76,29 @@ function uploadFetch(now: () => number = () => NOW) {
 }
 
 describe('DeepSeekFileStore', () => {
+  it('reports a corrupt upload index once, quarantines it, and uploads from the rebuilt index', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-files-index-repair-'))
+    roots.push(dir)
+    const path = join(dir, 'index.json')
+    await writeFile(path, '{bad', 'utf8')
+    const { fetchImpl } = uploadFetch()
+    const report = vi.fn()
+    const store = new DeepSeekFileStore({
+      index: new DeepSeekUploadIndex(path), now: () => NOW, fetch: fetchImpl, report,
+    })
+
+    await expect(store.ensureUploaded(VERSION, CONNECTION, POLICY)).resolves.toMatchObject({ uploaded: true })
+    await expect(store.ensureUploaded(VERSION, CONNECTION, POLICY)).resolves.toMatchObject({ uploaded: false })
+    expect(report).toHaveBeenCalledOnce()
+    const message = report.mock.calls[0]?.[0] as string
+    expect(message).toContain(`upload index at "${path}" is corrupt (byte 1)`)
+    expect(message).toContain('losing 0 mapping(s)')
+    expect(await readdir(dir)).toEqual(expect.arrayContaining([
+      'index.json',
+      expect.stringMatching(/^index\.json\.corrupt-\d+$/u),
+    ]))
+  })
+
   it('skips 1, 2, 4 and 8 upload-bearing requests between timeouts, and resets after an upload', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-files-backoff-'))
     roots.push(dir)

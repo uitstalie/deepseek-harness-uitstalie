@@ -33,8 +33,8 @@ export { DeepSeekFilesClient, MAX_FILE_EXPIRY_SECONDS, MAX_FILE_UPLOAD_BYTES, MA
 export type { DeepSeekFileObject, DeepSeekFilePage } from './files-api.ts'
 export { DeepSeekFileId } from './file-id.ts'
 export type { DeepSeekFileId as DeepSeekFileIdType } from './file-id.ts'
-export { DeepSeekUploadIndex, deepSeekFileScope } from './upload-index.ts'
-export type { DeepSeekUploadRecord } from './upload-index.ts'
+export { DeepSeekUploadIndex, deepSeekFileScope, UploadIndexError } from './upload-index.ts'
+export type { DeepSeekUploadRecord, UploadIndexRebuild } from './upload-index.ts'
 export type { RequestDefaults } from './types.ts'
 
 export { catalogModelInfo } from './model-info.ts'

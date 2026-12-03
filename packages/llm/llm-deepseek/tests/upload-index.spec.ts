@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { AttachmentId, ImageVariantId } from '@deepseek-ai/dsh-attachment/types'
 import type { DeepSeekFileId } from '../src/file-id.ts'
-import { deepSeekFileScope, DeepSeekUploadIndex } from '../src/upload-index.ts'
+import { deepSeekFileScope, DeepSeekUploadIndex, UploadIndexError } from '../src/upload-index.ts'
 
 const ATTACHMENT = brandString<AttachmentId>(`sha256:${'a'.repeat(64)}`)
 const VARIANT = brandString<ImageVariantId>(`sha256:${'b'.repeat(64)}`)
@@ -87,27 +87,80 @@ describe('DeepSeekUploadIndex', () => {
     await expect(index.get(scope, third.variantId, 2, 1)).resolves.toEqual(third)
   })
 
-  it('treats a corrupt upload cache as empty and repairs it on the next commit', async () => {
+  it('reports a corrupt upload index with its path and byte instead of treating it as empty', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-upload-index-'))
     roots.push(dir)
     const path = join(dir, 'index.json')
     await writeFile(path, '{bad', 'utf8')
     const index = new DeepSeekUploadIndex(path)
     const scope = deepSeekFileScope('https://api.deepseek.com', 'key')
-    const record = {
-      scope,
-      attachmentId: ATTACHMENT,
-      variantId: VARIANT,
-      fileId: brandString<DeepSeekFileId>('file-api-repaired'),
-      bytes: 3,
-      createdAt: 1,
-      expiresAt: 10_000,
-    }
 
-    await expect(index.get(scope, VARIANT, 1, 1)).resolves.toBeUndefined()
-    await expect(index.commit(record, 1, 1)).resolves.toEqual({ record, accepted: true })
-    await expect(index.get(scope, VARIANT, 1, 1)).resolves.toEqual(record)
+    const failure = await index.get(scope, VARIANT, 1, 1).then(() => undefined, (error: unknown) => error)
+    expect(failure).toBeInstanceOf(UploadIndexError)
+    expect(failure).toMatchObject({ path, kind: 'corrupt', offset: 1 })
+    expect((failure as UploadIndexError).rebuildable).toBe(true)
+    expect((failure as Error).message).toContain(`upload index at "${path}" is corrupt (byte 1)`)
+    await expect(index.commit({
+      scope, attachmentId: ATTACHMENT, variantId: VARIANT,
+      fileId: brandString<DeepSeekFileId>('file-api-repaired'), bytes: 3, createdAt: 1, expiresAt: 10_000,
+    }, 1, 1)).rejects.toBeInstanceOf(UploadIndexError)
+    expect(await readFile(path, 'utf8')).toBe('{bad')
+  })
+
+  it('rebuilds only when asked, quarantining the damaged file and reporting the lost entries', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-upload-index-'))
+    roots.push(dir)
+    const path = join(dir, 'index.json')
+    const scope = deepSeekFileScope('https://api.deepseek.com', 'key')
+    const valid = {
+      scope, attachmentId: ATTACHMENT, variantId: VARIANT,
+      fileId: brandString<DeepSeekFileId>('file-api-one'), bytes: 3, createdAt: 1, expiresAt: 10_000,
+    }
+    await writeFile(path, JSON.stringify({ formatVersion: 3, records: [valid, { ...valid, fileId: '' }] }), 'utf8')
+    const index = new DeepSeekUploadIndex(path)
+
+    const failure = await index.get(scope, VARIANT, 1, 1).then(() => undefined, (error: unknown) => error)
+    expect(failure).toBeInstanceOf(UploadIndexError)
+    expect((failure as UploadIndexError).offset).toBeGreaterThan(0)
+
+    const rebuilt = await index.rebuild()
+    expect(rebuilt.lostEntries).toBe(2)
+    expect(rebuilt.quarantinedPath).toBeDefined()
+    expect(await readFile(rebuilt.quarantinedPath as string, 'utf8')).toContain('"formatVersion":3')
+    await expect(readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(index.commit(valid, 1, 1)).resolves.toEqual({ record: valid, accepted: true })
+  })
+
+  it('refuses to quarantine a valid index and reports an absent one as nothing to rebuild', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-upload-index-'))
+    roots.push(dir)
+    const path = join(dir, 'index.json')
+    const index = new DeepSeekUploadIndex(path)
+    await expect(index.rebuild()).resolves.toEqual({ quarantinedPath: undefined, lostEntries: 0 })
+
+    const scope = deepSeekFileScope('https://api.deepseek.com', 'key')
+    await index.commit({
+      scope, attachmentId: ATTACHMENT, variantId: VARIANT,
+      fileId: brandString<DeepSeekFileId>('file-api-valid'), bytes: 3, createdAt: 1, expiresAt: 10_000,
+    }, 1, 1)
+    await expect(index.rebuild()).rejects.toThrow(/is valid; refusing to rebuild/)
     expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({ formatVersion: 3 })
+  })
+
+  it('refuses a newer stored format and never quarantines it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-upload-index-'))
+    roots.push(dir)
+    const path = join(dir, 'index.json')
+    await writeFile(path, '{"formatVersion":4,"records":[]}', 'utf8')
+    const index = new DeepSeekUploadIndex(path)
+    const scope = deepSeekFileScope('https://api.deepseek.com', 'key')
+
+    const failure = await index.get(scope, VARIANT, 1, 1).then(() => undefined, (error: unknown) => error)
+    expect(failure).toBeInstanceOf(UploadIndexError)
+    expect(failure).toMatchObject({ path, kind: 'unsupported-version' })
+    expect((failure as UploadIndexError).rebuildable).toBe(false)
+    await expect(index.rebuild()).rejects.toBeInstanceOf(UploadIndexError)
+    expect(await readFile(path, 'utf8')).toBe('{"formatVersion":4,"records":[]}')
   })
 
   it.each([
@@ -160,15 +213,18 @@ describe('DeepSeekUploadIndex', () => {
       scope: 'a'.repeat(64), attachmentId: ATTACHMENT, variantId: VARIANT,
       fileId: 'file-api-one', bytes: 3, createdAt: 1, expiresAt: 1.5,
     })}]}`,
-  ])('treats an invalid persisted index as empty %#', async (text) => {
+  ])('reports an invalid persisted index with its path and byte %#', async (text) => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-upload-index-'))
     roots.push(dir)
     const path = join(dir, 'index.json')
     await writeFile(path, text, 'utf8')
     const index = new DeepSeekUploadIndex(path)
-    await expect(index.get(
+    const failure = await index.get(
       deepSeekFileScope('https://api.deepseek.com', 'key'), VARIANT, 1, 1,
-    )).resolves.toBeUndefined()
+    ).then(() => undefined, (error: unknown) => error)
+    expect(failure).toBeInstanceOf(UploadIndexError)
+    expect(failure).toMatchObject({ path, kind: 'corrupt' })
+    expect((failure as UploadIndexError).offset).toBeGreaterThanOrEqual(0)
   })
 
   it('rejects duplicate persisted mappings as a corrupt cache', async () => {
@@ -182,7 +238,7 @@ describe('DeepSeekUploadIndex', () => {
     }
     await writeFile(path, JSON.stringify({ formatVersion: 3, records: [record, record] }), 'utf8')
     const index = new DeepSeekUploadIndex(path)
-    await expect(index.get(scope, VARIANT, 1, 1)).resolves.toBeUndefined()
+    await expect(index.get(scope, VARIANT, 1, 1)).rejects.toBeInstanceOf(UploadIndexError)
   })
 
   it('drops expired records on commit and clears only the selected namespace', async () => {
