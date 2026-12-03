@@ -406,7 +406,7 @@ describe('Remote Agent and Session lookup policy', () => {
     await ctx.fiber.dispose()
   })
 
-  it('keeps queue-item-not-found for a cold session when no persistence backend is composed', async () => {
+  it('reports the missing Session itself when no persistence backend is composed', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
@@ -423,7 +423,7 @@ describe('Remote Agent and Session lookup policy', () => {
     }))
 
     expect(response.ok).toBe(false)
-    if (!response.ok) expect(response.error.code).toBe('session/queue-item-not-found')
+    if (!response.ok) expect(response.error.code).toBe('session/not-found')
   })
 
   it('deduplicates a cold resume across Agent and Session parameters', async () => {

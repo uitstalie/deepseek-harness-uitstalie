@@ -192,7 +192,7 @@ describe('Session queue commands', () => {
     expect(inbox.nextTurn[0]?.content).toEqual([{ type: 'text', text: 'queued' }])
     await expectFailure(Promise.resolve().then(() => controller.updateQueue({
       sessionId: brandString<SessionId>('missing'), itemId: queued.id, action: { kind: 'remove' },
-    })), 'session/queue-item-not-found')
+    })), 'session/not-found')
     await expectFailure(Promise.resolve().then(() => controller.updateQueue({
       sessionId: agent.id, itemId: brandString<MessageId>('missing'), action: { kind: 'remove' },
     })), 'session/queue-item-not-found')

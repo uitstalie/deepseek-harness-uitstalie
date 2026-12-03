@@ -490,8 +490,8 @@ export class SessionCommandController {
     if (agent === undefined) {
       const found = await this.agents.resolveAgent(request.sessionId)
       if ('error' in found) {
-        if (found.error.code !== 'session/not-found') throw found.error
-        throw new RemoteError('session/queue-item-not-found', 'queued item is no longer pending', { itemId: request.itemId })
+        // A Session that does not exist is not a consumed queue row; the client must not retire its row for it.
+        throw found.error
       }
       agent = found.agent
     }
