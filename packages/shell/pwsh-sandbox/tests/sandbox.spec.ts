@@ -40,6 +40,14 @@ function pwshAvailable(): boolean {
   return spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
 }
 
+const hasPwsh = pwshAvailable()
+if (!hasPwsh) {
+  // The coverage gate keeps these sources under per-file 100%, so this skip
+  // surfaces as uncovered files on a host without PowerShell instead of
+  // removing the threshold.
+  console.warn('pwsh-sandbox: no PowerShell found; the confinement cases skip and coverage reports them uncovered')
+}
+
 const spillDir = mkdtempSync(join(tmpdir(), 'dsh-pwsh-sandbox-spec-'))
 
 /** One recorded provider call: the argv handed over and the policy it rode with. */
@@ -249,7 +257,7 @@ describe('SandboxPwshExecutor asynchronous confinement', () => {
   })
 })
 
-describe.skipIf(!pwshAvailable())('SandboxPwshExecutor', () => {
+describe.skipIf(!hasPwsh)('SandboxPwshExecutor', () => {
   // Denial device for the POSIX classification cases: a mode-0555 directory
   // INSIDE a temp scratch tree (the same device as bash-sandbox's suites) —
   // unit tests never attempt writes outside the system temp directory. On

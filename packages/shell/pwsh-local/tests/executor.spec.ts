@@ -72,6 +72,12 @@ function commandBarrier() {
 // The probe follows the executor's own resolution (Program Files installs on
 // Windows are found even when bare `pwsh` is not on PATH).
 const hasPwsh = spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
+if (!hasPwsh) {
+  // The coverage gate keeps these sources under per-file 100%, so this skip
+  // surfaces as uncovered files on a host without PowerShell instead of
+  // removing the threshold.
+  console.warn('pwsh-local executor: no PowerShell found; the run/start/lifecycle cases skip and coverage reports them uncovered')
+}
 
 /** Normalize PowerShell's platform line endings (CRLF on Windows, LF elsewhere). */
 const lf = (text: string): string => text.replace(/\r\n/g, '\n')
