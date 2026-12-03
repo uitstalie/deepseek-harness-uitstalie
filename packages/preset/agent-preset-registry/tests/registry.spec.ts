@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import AgentRegistry, { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import { entryListProblem } from '../src/index.ts'
@@ -464,6 +467,25 @@ describe('preset inheritance', () => {
     expect(await ctx.agentPresets.resolve('derived')).toEqual({ id: 'derived' })
     const agent = await agentOn(ctx, 'late-base', 'derived')
     expect(ctx.tools.getAll(agent).map(row => row.name)).toEqual(['base'])
+  })
+
+  it('activates a derived preset at registration without waiting for a read', async () => {
+    const ctx = await setup()
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-preset-marker-'))
+    const marker = join(dir, 'mounted.txt')
+    try {
+      await declare(ctx, {
+        id: 'base',
+        plugins: [{ id: 'marker', name: plugin('marker'), config: { path: marker } }],
+      })
+      expect(readFileSync(marker, 'utf8')).toBe('mounted\n')
+      rmSync(marker)
+      await declare(ctx, { id: 'derived', extends: 'base' })
+      // The derived revision mounts its base rows while registering, before any read.
+      expect(readFileSync(marker, 'utf8')).toBe('mounted\n')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('reports a missing base with its own code and lists the declared presets', async () => {

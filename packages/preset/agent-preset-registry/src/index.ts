@@ -46,7 +46,7 @@ interface Definition {
   broken: string | undefined
   /** In-flight activation; concurrent readers share it instead of mounting again. */
   activating: Promise<void> | undefined
-  /** Inheritance failure: a coded error a later read retries once its base appears. */
+  /** Inheritance failure a later definition registration retries once the missing base appears. */
   failure: RemoteError | undefined
 }
 interface Binding {
@@ -236,10 +236,12 @@ export class AgentPresetRegistry extends TypertRemoteService {
         await this.collect(record.generation)
       }
     }
-    // A derived preset resolves its base when it is first read: sibling preset
-    // declarations activate concurrently, so the base may not be registered yet.
-    record.ready = definition.extends === undefined ? this.activate(record) : Promise.resolve()
+    // Activation starts here for every declaration. A derived preset whose base
+    // has not registered yet records the failure, and that base's registration
+    // retries it; reads never retry.
+    record.ready = this.activate(record)
     await record.ready
+    await this.retryOrphanedDerivations(definition.id)
     return unregister
   }
 
@@ -330,8 +332,9 @@ export class AgentPresetRegistry extends TypertRemoteService {
 
   /**
    * Activate a definition once, sharing an in-flight attempt with concurrent
-   * readers. A failed inheritance attempt is retried on the next read so a base
-   * declared later in the same composition still takes effect.
+   * readers. A failed inheritance attempt is retried when another definition
+   * registers, so a base declared later in the same composition still takes
+   * effect without waiting for a read.
    * @param record - the definition to activate.
    */
   private async ensure(record: Definition): Promise<void> {
@@ -340,8 +343,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       await inFlight
       return
     }
-    const retryable = record.failure !== undefined
-    if (record.generation !== undefined || (!retryable && record.broken !== undefined)) return
+    if (record.generation !== undefined || record.broken !== undefined) return
     record.broken = undefined
     record.failure = undefined
     const attempt = this.activate(record)
@@ -350,6 +352,22 @@ export class AgentPresetRegistry extends TypertRemoteService {
       await attempt
     } finally {
       record.activating = undefined
+    }
+  }
+
+  /**
+   * Retry derived definitions whose inheritance failed because their base was
+   * not registered yet. A missing base stays reported until a definition
+   * registers, rather than being retried on every read.
+   * @param registeredId - the definition that just finished registering.
+   */
+  private async retryOrphanedDerivations(registeredId: string): Promise<void> {
+    for (const record of this.definitions.values()) {
+      if (record.config.id === registeredId) continue
+      if (record.failure?.code !== 'agent-preset/extends-missing') continue
+      record.failure = undefined
+      record.broken = undefined
+      await this.ensure(record)
     }
   }
 
