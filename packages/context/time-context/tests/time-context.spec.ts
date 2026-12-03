@@ -287,7 +287,7 @@ describe('durable step context', () => {
     )
   })
 
-  it('injects after backward wall-clock movement and clamps elapsed time to zero', async () => {
+  it('treats backward wall-clock movement as an already-applied injection interval', async () => {
     const { ctx } = await mount({ refreshIntervalMs: 60_000 })
     const session = Session.create(brandString<SessionId>('backward'))
     const agent = sessionAgent(session)
@@ -297,8 +297,23 @@ describe('durable step context', () => {
 
     await fire(ctx, agent, 1, 2)
 
+    expect(contextTexts(session)).toHaveLength(1)
+  })
+
+  it('names a backward clock reading instead of rendering a plausible zero elapsed time', async () => {
+    const { ctx } = await mount({ refreshIntervalMs: 0 })
+    const session = Session.create(brandString<SessionId>('backward-visible'))
+    const agent = sessionAgent(session)
+    openMessageTurn(session, 1)
+    await fire(ctx, agent, 1, 1)
+    vi.setSystemTime(BASE - 5_000)
+
+    await fire(ctx, agent, 1, 2)
+
     expect(contextTexts(session)).toHaveLength(2)
-    expect(contextTexts(session)[1]).toContain('Elapsed since the preceding step context: 0s.')
+    expect(contextTexts(session)[1]).toContain(
+      'Elapsed since the preceding step context: unavailable (the clock moved backwards).',
+    )
   })
 
   it.each([

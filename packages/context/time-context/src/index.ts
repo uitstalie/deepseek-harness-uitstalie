@@ -64,12 +64,13 @@ export const Config: z<Config> = z.object({
  * Format a non-negative elapsed millisecond count as compact whole-second units.
  *
  * A backward wall-clock reading is a property of the clock rather than of the
- * span, so it clamps to zero here; the shared span type then supplies the whole
- * parts, and this package keeps the wording.
+ * span; callers render it explicitly instead of clamping it to a plausible zero.
+ * @param elapsedMs - non-negative span between two recorded readings.
+ * @returns the span in compact whole-second units.
  */
 function formatDuration(elapsedMs: number): string {
   const { days, hours, minutes, seconds } = Duration
-    .fromMilliseconds(Math.max(0, elapsedMs))
+    .fromMilliseconds(elapsedMs)
     .decompose()
   const parts: string[] = []
   if (days > 0) parts.push(`${days}d`)
@@ -88,7 +89,9 @@ function renderText(
   timeZone: string,
   browserContext: BrowserTimeZoneContext,
 ): string {
-  const elapsed = previous === undefined ? 'unavailable' : formatDuration(now - previous)
+  const elapsed = previous === undefined
+    ? 'unavailable'
+    : now < previous ? 'unavailable (the clock moved backwards)' : formatDuration(now - previous)
   const baseline = step === 1 ? 'model-visible message' : 'step context'
   const browserText = renderBrowserTimeZoneContext(browserContext)
   return `Time sampled while preparing turn ${turn}, step ${step}: ${formatTimestamp(now, formatter, timeZone)}\n`
@@ -192,9 +195,9 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     const state = timeContextProjectionHandle.stateOf(agent.session)
     if (refreshIntervalMs > 0) {
       const lastInjection = state.lastInjectionTime
+      // A backward reading is not a reason to inject again: the recorded injection is still the latest.
       if (lastInjection != null
-        && now >= lastInjection
-        && now - lastInjection < refreshIntervalMs) return decision
+        && (now < lastInjection || now - lastInjection < refreshIntervalMs)) return decision
     }
     /* v8 ignore next 3 -- every later step follows a recorded injection in the same turn */
     const previous = step === 1
