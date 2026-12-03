@@ -606,12 +606,19 @@ describe('LocalSubprocessRuntime', () => {
       waitForExit: vi.fn(async () => {}),
       terminateForHostExit: vi.fn(),
     }
-    const launcherStates: boolean[] = []
+    const launcherStates: string[] = []
     const bindOwner = vi.fn((direct: { running(): boolean; signal(signal: 'SIGTERM' | 'SIGKILL'): boolean; settled: Promise<unknown> }) => {
       launcherRunning = () => direct.running()
       launcherSignal = signal => direct.signal(signal)
       launcherSettlement = direct.settled
-      launcherStates.push(direct.running())
+      // Binding happens before the handle exists: the direct range must say so
+      // rather than answer "running" from an unpublished handle.
+      try {
+        direct.running()
+        launcherStates.push('answered')
+      } catch (error) {
+        launcherStates.push((error as Error).message)
+      }
       return owner
     })
     const prepareLinuxTerminalScope = vi.fn(() => ({
@@ -682,7 +689,7 @@ describe('LocalSubprocessRuntime', () => {
         expect.objectContaining({ rows: 24, cols: 80, cwd: '/bootstrap', env: { BOOTSTRAP: 'yes' } }),
       )
       expect(bindOwner).toHaveBeenCalledOnce()
-      expect(launcherStates).toEqual([true])
+      expect(launcherStates).toEqual(['subprocess-local: the terminal owner was queried before its handle was published'])
       expect(launcherRunning?.()).toBe(true)
       expect(launcherSignal?.('SIGTERM')).toBe(false)
       expect(terminalKill).not.toHaveBeenCalled()

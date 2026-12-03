@@ -334,7 +334,7 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
       if (scope !== undefined) { options.cwd = scope.cwd; options.env = scope.env }
       terminal = loadNodePty().spawn(
         scope?.command ?? file,
-        scope?.args ?? [...launch.argv.slice(1)],
+        scope?.args ?? launch.argv.slice(1),
         options,
       )
     } catch (error) {
@@ -346,7 +346,12 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
     let handle: LocalTerminalHandle | undefined
     const directSettlement = Promise.withResolvers<void>()
     const owner = scope?.bindOwner({
-      running: () => handle?.running ?? true,
+      running: () => {
+        // The handle is published synchronously after the owner binds; a query
+        // before then has no observed state and must not be guessed.
+        if (handle === undefined) throw new Error('subprocess-local: the terminal owner was queried before its handle was published')
+        return handle.running
+      },
       settled: directSettlement.promise,
       // node-pty swallows signal errors; the scope owner requires their delivery result.
       signal: signal => signalLinuxDirectProcess(terminal.pid, () => process.kill(terminal.pid, signal)),
