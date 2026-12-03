@@ -382,10 +382,9 @@ test('anthropic-messages: an unrecognized event fails the stream instead of endi
     maxTokens: 1024,
   })
 
-  expect(chunks.at(-1)).toMatchObject({
-    type: 'finish',
-    reason: { kind: 'error', failure: { message: expect.stringContaining('unrecognized event') } },
-  })
+  const finish = chunks.at(-1) as { type?: string; reason?: { kind?: string; failure?: { message?: string } } } | undefined
+  expect(finish).toMatchObject({ type: 'finish', reason: { kind: 'error' } })
+  expect(finish?.reason?.failure?.message).toContain('unrecognized event')
 })
 
 const GEMINI_SSE = [

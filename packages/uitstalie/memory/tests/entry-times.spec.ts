@@ -4,6 +4,7 @@
  * substituted silently.
  */
 import { expect, test, vi } from 'vitest'
+import type { MockInstance } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import { collectMemoryEntryTimes } from '../src/entry-times.ts'
@@ -25,12 +26,12 @@ function documentFor(sessionId: string): MemoryDocument {
 }
 
 /** A context whose session query rejects every observation with one failure. */
-function contextFailingWith(error: unknown): { ctx: Context; warn: ReturnType<typeof vi.spyOn> } {
+function contextFailingWith(error: Error): { ctx: Context; warn: MockInstance } {
   const ctx = new Context()
   ctx.provide('sessionQuery' as never, {
     observeSession: () => Promise.reject(error),
   } as never)
-  const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
+  const warn: MockInstance = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
   return { ctx, warn }
 }
 
