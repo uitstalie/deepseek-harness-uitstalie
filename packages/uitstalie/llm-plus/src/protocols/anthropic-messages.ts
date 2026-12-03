@@ -252,9 +252,15 @@ class AnthropicTranslator extends BaseTranslator {
         // anthropic 的错误事件（如 overloaded）——抛出让 runtime 归一化为 error finish
         throw new Error(`anthropic stream error: ${event.data}`)
       }
-      // message_stop / ping 等无 chunk 产出的帧（含缺席的 event 名）
-      default: {
+      // message_stop / ping 是无数据帧产出的已知事件，必须显式列举。
+      case 'message_stop':
+      case 'ping': {
         break
+      }
+      default: {
+        // 未知事件名说明协议已经漂移。吸收它就等于让一个未关闭的 block 或未翻译的
+        // 增量被 end() 补成一帧 stop，最后的产物看起来正常却没有内容。
+        throw new Error(`anthropic stream: unrecognized event ${JSON.stringify(event.event ?? null)}`)
       }
     }
     return out

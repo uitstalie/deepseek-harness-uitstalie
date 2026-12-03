@@ -184,6 +184,24 @@ const OPENAI_TRAILING_USAGE_SSE = [
   '',
 ].join('\n')
 
+const OPENAI_OVERSIZED_CACHE_SSE = [
+  'data: {"choices":[{"delta":{"content":"你好"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":9}}}',
+  '',
+  'data: [DONE]',
+  '',
+].join('\n')
+
+test('openai-completions: a cached count above the prompt cannot make input tokens negative', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_OVERSIZED_CACHE_SSE]]
+
+  const chunks = await collect(ctx, { provider: 'ds-plus', model: 'deepseek-v4-flash', messages: [userMessage('hi')] })
+
+  expect(chunks.find(chunk => chunk.type === 'usage')).toMatchObject({
+    usage: { inputTokens: 0, cacheReadTokens: 4, outputTokens: 3 },
+  })
+})
+
 test('openai-completions: a usage-only frame after finish still lands before finish', async () => {
   const ctx = await mount()
   sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_TRAILING_USAGE_SSE]]
@@ -341,6 +359,33 @@ test('anthropic-messages: signature captured into replayState and replayed into 
   await collect(ctx, { provider: 'claude-plus', model: 'claude-sonnet-5', messages: [assistantMessage('oa-plus', 'm', foreignEnvelope), userMessage('继续')] })
   const degraded = lastFetch!.body.messages as { role: string; content: { type: string }[] }[]
   expect(degraded[0]!.content.some(block => block.type === 'thinking')).toBe(false)
+})
+
+test('anthropic-messages: an unrecognized event fails the stream instead of ending as a normal stop', async () => {
+  const ctx = await mount()
+  sseByUrl = [['http://test.local/anthropic/v1/messages', [
+    'event: message_start',
+    'data: {"message":{"usage":{"input_tokens":3,"output_tokens":0}}}',
+    '',
+    'event: content_block_start_v2',
+    'data: {"index":0,"content_block":{"type":"text"}}',
+    '',
+    'event: message_stop',
+    'data: {}',
+    '',
+  ].join('\n')]]
+
+  const chunks = await collect(ctx, {
+    provider: 'claude-plus',
+    model: 'claude-sonnet-5',
+    messages: [userMessage('hi')],
+    maxTokens: 1024,
+  })
+
+  expect(chunks.at(-1)).toMatchObject({
+    type: 'finish',
+    reason: { kind: 'error', failure: { message: expect.stringContaining('unrecognized event') } },
+  })
 })
 
 const GEMINI_SSE = [
