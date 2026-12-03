@@ -377,10 +377,11 @@ export function apply(ctx: Context, config: Config = {}): void {
       let view: JobView
       try {
         view = await registry.wait(attached.id, timeoutMs, owner, exec.signal)
-      } catch {
-        // A wait on the caller's own live job rejects only for the caller's
-        // abort: the model's call is over, so the command goes with it, as
-        // under the deadline kill.
+      } catch (error: unknown) {
+        // Only the caller's own abort ends this call; anything else (a lost
+        // record, a registry defect) is reported as itself instead of being
+        // rewritten into "aborted", whose guidance says not to retry.
+        if (!exec.signal.aborted) throw error
         await stop('tool call aborted')
         throw toolAborted()
       }

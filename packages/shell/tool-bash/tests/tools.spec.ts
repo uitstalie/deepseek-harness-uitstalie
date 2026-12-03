@@ -937,6 +937,18 @@ describe('sandbox escalation through the generic task producer', () => {
     expect(started).not.toHaveBeenCalled()
   })
 
+  it('surfaces a job registry wait failure instead of reporting an abort', async () => {
+    const ctx = await setupWithJobs()
+    const agent = await registerFakeAgent(ctx, 'registry-wait-failure')
+    vi.spyOn(ctx.jobs, 'wait').mockRejectedValueOnce(new Error('job registry lost the record'))
+
+    const result = await call(ctx, 'bash', { command: 'true', description: 'ordinary command' }, agent)
+
+    expect(result.isError).toBe(true)
+    expect(text(result)).toContain('job registry lost the record')
+    expect(result.error?.info?.code).not.toBe(TOOL_ABORTED)
+  })
+
   it('uses the session override for ordinary calls and evaluates widening against it', async () => {
     const { ctx, bash } = await setupSandboxed(true)
     const agent = sandboxAgent('workspace-write')

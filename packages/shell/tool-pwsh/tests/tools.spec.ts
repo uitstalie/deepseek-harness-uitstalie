@@ -597,6 +597,19 @@ describe('execution through the bash seam', () => {
     expect(result.isError).toBe(true)
     expect(result.error).toMatchObject({ info: { name: 'AbortError', code: TOOL_ABORTED } })
   })
+
+  it('surfaces a job registry wait failure instead of reporting an abort', async () => {
+    const { ctx, bash } = await setupWithJobs()
+    bash.handler = () => runResult('done')
+    const agent = await registerFakeAgent(ctx, 'registry-wait-failure')
+    vi.spyOn(ctx.jobs, 'wait').mockRejectedValueOnce(new Error('job registry lost the record'))
+
+    const result = await call(ctx, 'pwsh', { command: 'Write-Output hi', description: 'ordinary command' }, agent)
+
+    expect(result.isError).toBe(true)
+    expect(text(result)).toContain('job registry lost the record')
+    expect(result.error?.info?.code).not.toBe(TOOL_ABORTED)
+  })
 })
 
 describe('per-call sandbox policy resolution', () => {
