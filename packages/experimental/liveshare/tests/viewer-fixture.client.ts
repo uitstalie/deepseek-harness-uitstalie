@@ -1340,9 +1340,11 @@ function tokenUsageOf(log: readonly SessionEvent[]): FixtureTokenUsageProjection
   for (const event of log) {
     const sample = usageSampleOf(event)
     if (sample === undefined) continue
+    const { inputTokens, outputTokens } = sample.usage
+    if (inputTokens === undefined || outputTokens === undefined) continue
     const buckets: FixtureTokenUsageProjection = {
-      uncachedInputTokens: sample.usage.inputTokens,
-      outputTokens: sample.usage.outputTokens,
+      uncachedInputTokens: inputTokens,
+      outputTokens,
       cacheReadTokens: sample.usage.cacheReadTokens ?? 0,
       cacheWriteTokens: sample.usage.cacheWriteTokens ?? 0,
     }
