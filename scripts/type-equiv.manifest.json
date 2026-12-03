@@ -1485,6 +1485,11 @@
     },
     {
       "doc": "docs/subsystems/skills.md",
+      "symbol": "SkillDiscoveryFailure",
+      "source": "packages/skill/skill/src/index.ts"
+    },
+    {
+      "doc": "docs/subsystems/skills.md",
       "symbol": "SkillProvider",
       "source": "packages/skill/skill/src/index.ts"
     },

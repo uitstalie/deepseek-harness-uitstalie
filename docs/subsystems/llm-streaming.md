@@ -422,7 +422,11 @@ declare class BlockAssembler {
   interruptedReplayState(): ReplayEnvelope | undefined;
   /** Usage from the `usage` chunk; undefined until one arrives. */
   get usage(): TokenUsage | undefined;
-  /** Finish reason from the `finish` chunk; `{kind: 'stop'}` when the stream ended without one. */
+  /**
+   * Finish reason from the `finish` chunk. A stream that ended without one
+   * reports an explicit `STREAM_CLOSED` failure rather than a fabricated stop,
+   * so the loop can decide whether to degrade or report the truncation.
+   */
   get finish(): FinishReason;
   /**
    * Replay metadata from the terminal finish chunk, if any, with per-block
