@@ -636,8 +636,10 @@ export class TypertGatewayService extends Service implements TypertGateway {
           `api-gateway: Remote event ${JSON.stringify(source.event)}`,
         )
         releaseContext = () => { void dispose() }
-      } catch {
-        source.resolve({ kind: 'next' })
+      } catch (error) {
+        // A registration failure means no client will ever answer this waterfall; report it rather than
+        // letting the Host treat the approval or question as unanswered.
+        source.reject(error)
         return
       }
       const signals = new Set(projected.signal === undefined ? [] : [projected.signal])
@@ -710,7 +712,7 @@ export class TypertGatewayService extends Service implements TypertGateway {
 
   private removeRemoteEventClient(client: RemoteEventClient): void {
     this.remoteEventClients.delete(client.id)
-    for (const pending of [...client.deliveries.values()]) this.removeRemoteEventDelivery(pending, client)
+    for (const pending of client.deliveries.values()) this.removeRemoteEventDelivery(pending, client)
     client.queue.end()
   }
 
@@ -739,10 +741,10 @@ export class TypertGatewayService extends Service implements TypertGateway {
   }
 
   private closeRemoteEvents(reason: unknown): void {
-    for (const pending of [...this.pendingRemoteEvents.values()]) {
+    for (const pending of this.pendingRemoteEvents.values()) {
       this.cancelRemoteEvent(pending, reason)
     }
-    for (const client of [...this.remoteEventClients.values()]) client.queue.end()
+    for (const client of this.remoteEventClients.values()) client.queue.end()
   }
 
   private async invokeRpc(

@@ -191,16 +191,22 @@ export class ClientRemoteEvents {
   ): Promise<void> {
     const adapter = this.ownerCtx.typert.contexts.getClient('agent')
     let resolved: Context | TypertOwnedValue<Context> | undefined
+    let resolutionError: unknown
     try {
       resolved = adapter?.resolve(frame.agentId)
     } catch (error) {
+      resolutionError = error
       this.reportError(frame.event, error)
     }
     const owned = isTypertOwnedValue(resolved) ? resolved : undefined
     try {
       const target = isTypertOwnedValue(resolved) ? resolved.value : resolved
-      let outcome: RemoteEventReplyOutcome = { kind: 'next' }
-      if (target !== undefined) {
+      // A failed Context resolution is not "no listener": the Host would take the default branch of an
+      // approval or question waterfall that this client was supposed to answer.
+      let outcome: RemoteEventReplyOutcome = resolutionError === undefined
+        ? { kind: 'next' }
+        : { kind: 'rejected', error: projectRemoteEventRejection(resolutionError) }
+      if (resolutionError === undefined && target !== undefined) {
         try {
           outcome = await this.dispatchWaterfall(target, frame, signal)
         } catch (error) {

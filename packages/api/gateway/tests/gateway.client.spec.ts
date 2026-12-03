@@ -1618,7 +1618,7 @@ describe('Client Typert API', () => {
     await client.dispose()
   })
 
-  it('reports Agent Context resolution failures and delegates', async () => {
+  it('reports Agent Context resolution failures as a rejection instead of delegating them', async () => {
     const { ctx, client, carrier, call } = await eventBench()
     ctx.typert.contexts.registerClient('agent', {
       identity: () => undefined,
@@ -1639,7 +1639,7 @@ describe('Client Typert API', () => {
           args: {
             clientId: 'event-client-1',
             eventId: 'event-resolve-error',
-            outcome: { kind: 'next' },
+            outcome: { kind: 'rejected', error: { name: 'Error', message: 'fixture Context lookup failed' } },
           },
         },
         expect.any(AbortSignal),

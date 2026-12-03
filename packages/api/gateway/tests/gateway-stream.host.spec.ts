@@ -1229,7 +1229,7 @@ describe('Typert Remote streams', () => {
     client.socket.close()
   })
 
-  it('rejects malformed scoped invocations and delegates a released Context', async () => {
+  it('rejects malformed scoped invocations and reports a released Context instead of delegating it', async () => {
     const { ctx } = await setup(false)
     const source = new RemoteEventSourceProbe()
     const unregister = ctx.typertGateway.registerRemoteEvents(source.source, REMOTE_HOST)
@@ -1270,8 +1270,10 @@ describe('Typert Remote streams', () => {
     await staleFiber.dispose()
     const stale = pendingInvocation(selected, undefined, 'ship', agentId('agent-stale'))
     source.push(stale.dispatch)
-    await expect(stale.outcome).resolves.toEqual({ kind: 'next' })
-    expect(stale.reject).not.toHaveBeenCalled()
+    // A released Agent Context cannot answer the waterfall; the Host must see the failure, not "no listener".
+    await expect(stale.outcome).rejects.toThrow()
+    expect(stale.reject).toHaveBeenCalledTimes(1)
+    expect(stale.resolve).not.toHaveBeenCalled()
 
     selected = ctx.extend()
     const abort = new AbortController()
