@@ -8,7 +8,7 @@ import type {
 
 function jsonFixture(value: unknown): JsonValue {
   if (!isJsonValue(value)) throw new Error('tool event fixture must be lossless JSON')
-  return value as JsonValue
+  return value
 }
 
 /** Build the canonical Chat slice consumed by Tool rows and details tests. */

@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto'
 import { isExpired } from './fork-policy.ts'
 import { base64Url } from './base64-url.ts'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
-import { isJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
+import { isJsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ShareRpcActor } from '@deepseek-ai/dsh-experimental-liveshare-protocol'
 import type { Workspace } from '@deepseek-ai/dsh-workspace/types'
 import type {
@@ -105,7 +105,7 @@ function readShareAudit(body: string): ShareAudit | undefined {
       action: entry.action,
       createdAt: entry.createdAt,
       ...(typeof entry.actor === 'string' ? { actor: entry.actor } : {}),
-      ...(detail === undefined ? {} : { detail: detail as JsonValue }),
+      ...(detail === undefined ? {} : { detail }),
     })
   }
   return { events }
