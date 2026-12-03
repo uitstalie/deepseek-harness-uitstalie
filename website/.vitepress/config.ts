@@ -7,9 +7,10 @@ import type { DefaultTheme, PageData, SiteConfig } from 'vitepress'
 import type { ViteDevServer } from 'vite'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 import { codeGroupFallbackHead, isolateCodeGroupRadios } from './code-groups.ts'
-import { landingLink, localeCollections, orderedPages, routeLink, sectionSpec, type DocsLocale, type DocsPage, type DocsSidebar } from '../docs.ts'
+import { docsPages, landingLink, localeCollections, orderedPages, routeLink, sectionSpec, type DocsLocale, type DocsPage, type DocsSidebar } from '../docs.ts'
 import { docsSourceFiles, emitRawMarkdownPages, llmsTxt, projectDocs } from '../../scripts/project-doc-site.ts'
 import { rawMarkdownMiddleware } from '../raw-markdown.ts'
+import { assertRenderedVueBraces } from '../vue-braces.ts'
 
 projectDocs()
 
@@ -125,8 +126,19 @@ function serveRawMarkdown(server: ViteDevServer): void {
   server.middlewares.use(rawMarkdownMiddleware(base, () => llmsTxt({ base, ...siteIdentity })))
 }
 
-function escapeVueInterpolation(html: string): string {
-  return html.replaceAll('{{', '&#123;&#123;').replaceAll('}}', '&#125;&#125;')
+/**
+ * Mark one rendered Markdown fragment as literal instead of Vue template text.
+ *
+ * VitePress compiles every page as a Vue template, where `{{ … }}` is an
+ * interpolation. `v-pre` keeps the compiler off the fragment while the page
+ * still carries the braces exactly as written. Code fences are already handled
+ * this way by VitePress; text and inline code need the marker themselves.
+ *
+ * @param html - Rendered text or inline-code HTML.
+ * @returns The fragment wrapped in `v-pre` when it contains braces.
+ */
+function protectVueInterpolation(html: string): string {
+  return html.includes('{{') || html.includes('}}') ? `<span v-pre>${html}</span>` : html
 }
 
 const sharedTheme: Pick<DefaultTheme.Config, 'search' | 'socialLinks' | 'editLink'> = {
@@ -274,6 +286,7 @@ export default withMermaid({
   buildEnd(siteConfig: SiteConfig) {
     emitRawMarkdownPages(siteConfig.outDir)
     writeFileSync(resolve(siteConfig.outDir, 'llms.txt'), llmsTxt({ base, ...siteIdentity }))
+    assertRenderedVueBraces(resolve(import.meta.dirname, '..'), siteConfig.outDir, docsPages)
   },
   head: [
     // VitePress leaves head hrefs untouched, so the base belongs here explicitly.
@@ -371,8 +384,8 @@ export default withMermaid({
       if (renderText === undefined) throw new Error('VitePress Markdown renderer is missing the text rendering rule.')
       if (renderCode === undefined) throw new Error('VitePress Markdown renderer is missing the inline-code rendering rule.')
       if (renderFence === undefined) throw new Error('VitePress Markdown renderer is missing the fence rendering rule.')
-      md.renderer.rules.text = (...args) => escapeVueInterpolation(renderText(...args))
-      md.renderer.rules.code_inline = (...args) => escapeVueInterpolation(renderCode(...args))
+      md.renderer.rules.text = (...args) => protectVueInterpolation(renderText(...args))
+      md.renderer.rules.code_inline = (...args) => protectVueInterpolation(renderCode(...args))
       const renderedFences = new Map<string, string>()
       md.renderer.rules.fence = (...args) => {
         const [tokens, index] = args
