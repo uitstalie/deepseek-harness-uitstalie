@@ -195,11 +195,14 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
   const cached = typeof promptDetails?.cached_tokens === 'number' ? promptDetails.cached_tokens : undefined
   const completionDetails = raw.completion_tokens_details as Record<string, unknown> | undefined
   const reasoning = typeof completionDetails?.reasoning_tokens === 'number' ? completionDetails.reasoning_tokens : undefined
+  // cached 是 prompt 的子集。网关偶尔回报大于 prompt 的 cached 值，直接相减会得到
+  // 负的 inputTokens 并让 token-meter 的压力计算反向。
+  const cacheRead = cached === undefined ? 0 : Math.min(prompt, cached)
   return {
-    inputTokens: prompt - (cached ?? 0),
+    inputTokens: prompt - cacheRead,
     outputTokens: completion,
     ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
-    ...(cached === undefined ? {} : { cacheReadTokens: cached }),
+    ...(cached === undefined ? {} : { cacheReadTokens: cacheRead }),
     ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
   }
 }
@@ -211,7 +214,7 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
 async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
   const json = await getJson(
     `${baseURL.replace(/\/+$/, '')}/models`,
-    { ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    (apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
     signal,
   )
   const data = (json as { data?: { id?: unknown }[] }).data ?? []
