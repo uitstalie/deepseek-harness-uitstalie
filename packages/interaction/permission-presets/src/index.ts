@@ -143,6 +143,21 @@ const permissionStateSchema: zod.ZodType<PermissionProjectionState> = zod.object
 const EMPTY_KNOBS: KnobState = { preset: null, sandbox: null, approval: null }
 
 /**
+ * The permission facts a Session's log actually records, plus whether they are
+ * complete enough to derive a preset.
+ */
+interface EffectivePermission {
+  /** Derived preset identity; `custom` when the pair matches no entry or a knob is missing. */
+  readonly preset: string
+  /** Recorded sandbox mode, absent when the log never recorded one. */
+  readonly sandbox?: SandboxMode
+  /** Recorded approval policy, absent when the log never recorded one. */
+  readonly approval?: ApprovalPolicy
+  /** True when a knob is absent: the permission needs its initial pin before it is usable. */
+  readonly needsRepair: boolean
+}
+
+/**
  * One-event permission-state transition (the projection unit's `apply`). Unrelated
  * events return the same reference — the registry's change gate.
  * @param state - the folded knob state before `event`.
@@ -265,7 +280,11 @@ export class PermissionPresetService extends TypertRemoteService {
     if (ctx.shell.sandboxMode === undefined) {
       throw new Error('permission: the mounted bash executor does not confine (no sandboxMode) — presets bundle a sandbox mode, so composing this plugin over an unconfined executor is a misconfiguration')
     }
-    const inferredDefault = this.derive(EMPTY_KNOBS)
+    const inferredDefault = this.derive(
+      this.ctx.shell.sandboxMode as SandboxMode,
+      this.ctx.approval.config.policy ?? 'ask',
+      null,
+    )
     const defaultPreset = config.defaultPreset.get() ?? inferredDefault
     if (defaultPreset === CUSTOM_PRESET) {
       throw new Error('permission: composed sandbox and approval defaults match no preset; configure defaultPreset explicitly')
@@ -285,19 +304,24 @@ export class PermissionPresetService extends TypertRemoteService {
     }, { prepend: true })
     const selectionSchema = zod.object({
       currentValue: zod.string().min(1),
-      sandboxMode: zod.string().min(1),
-      approvalPolicy: zod.string().min(1),
+      sandboxMode: zod.string().min(1).optional(),
+      approvalPolicy: zod.string().min(1).optional(),
+      needsRepair: zod.boolean(),
     }) as zod.ZodType<PermissionSelection>
     this.permissionProjectionHandle = await ctx.sessionProjections.register({
       key: 'permissions',
-      stateVersion: 3,
+      stateVersion: 4,
       stateSchema: permissionStateSchema,
       init: () => ({ ...EMPTY_KNOBS, seeded: false, explicit: false }),
       apply: applyPermissionEvent,
       wire: { viewSchema: selectionSchema, view: (state) => {
-        const sandboxMode = state.sandbox ?? this.ctx.shell.sandboxMode as SandboxMode
-        const approvalPolicy = state.approval ?? this.ctx.approval.config.policy ?? 'ask'
-        return { currentValue: this.derive(state), sandboxMode, approvalPolicy }
+        const effective = this.effectivePermission(state)
+        return {
+          currentValue: effective.preset,
+          ...effective.sandbox === undefined ? {} : { sandboxMode: effective.sandbox },
+          ...effective.approval === undefined ? {} : { approvalPolicy: effective.approval },
+          needsRepair: effective.needsRepair,
+        }
       } },
     })
     for (const agent of ctx.agents.list()) {
@@ -452,29 +476,30 @@ export class PermissionPresetService extends TypertRemoteService {
   }
 
   /**
-   * Resolve the preset matching the effective knob values. A still-matching
-   * last selection wins shared-bundle ties, and a still-selected Auto also
-   * matches the `never` approval policy; otherwise the first configured
-   * match wins. Returns
-   * {@link CUSTOM_PRESET} when no available preset matches.
+   * Resolve the preset matching the recorded knob values. A Session with a
+   * missing knob is a repair state and reports {@link CUSTOM_PRESET}; it never
+   * borrows the deployment default. A still-matching last selection wins
+   * shared-bundle ties, and a still-selected Auto also matches the `never`
+   * approval policy; otherwise the first configured match wins.
    * @param session - the session whose knob state is read.
-   * @returns the effective preset name, or `custom` when nothing matches.
+   * @returns the current preset name, or `custom` when nothing matches or a knob is missing.
    */
   current(session: Session): string {
-    return this.derive(this.permissionState(session))
+    return this.effectivePermission(this.permissionState(session)).preset
   }
 
   /**
-   * Read the preset identity and both effective knobs from one projection snapshot.
+   * Read the preset identity and the recorded knobs from one projection snapshot.
    * @param session - the Session whose permission is read.
-   * @returns the current preset and the sandbox/approval values enforcement will use.
+   * @returns the current preset, the recorded knobs, and whether a knob is missing.
    */
   selection(session: Session): PermissionSelection {
-    const state = this.permissionState(session)
+    const effective = this.effectivePermission(this.permissionState(session))
     return {
-      currentValue: this.derive(state),
-      sandboxMode: state.sandbox ?? this.ctx.shell.sandboxMode as SandboxMode,
-      approvalPolicy: state.approval ?? this.ctx.approval.config.policy ?? 'ask',
+      currentValue: effective.preset,
+      ...effective.sandbox === undefined ? {} : { sandboxMode: effective.sandbox },
+      ...effective.approval === undefined ? {} : { approvalPolicy: effective.approval },
+      needsRepair: effective.needsRepair,
     }
   }
 
@@ -492,15 +517,31 @@ export class PermissionPresetService extends TypertRemoteService {
     return this.permissionState(session).explicit
   }
 
-  /** Resolve the preset for one folded knob state (the shared mathematics of `current` and the projection unit). */
-  private derive(state: KnobState): string {
-    const sandbox = state.sandbox ?? this.ctx.shell.sandboxMode
-    const approval = state.approval ?? this.ctx.approval.config.policy ?? 'ask'
+  /** The recorded facts of one folded knob state; a missing knob is a repair state, never a borrowed default. */
+  private effectivePermission(state: KnobState): EffectivePermission {
+    if (state.sandbox === null || state.approval === null) {
+      return {
+        preset: CUSTOM_PRESET,
+        ...state.sandbox === null ? {} : { sandbox: state.sandbox },
+        ...state.approval === null ? {} : { approval: state.approval },
+        needsRepair: true,
+      }
+    }
+    return {
+      preset: this.derive(state.sandbox, state.approval, state.preset),
+      sandbox: state.sandbox,
+      approval: state.approval,
+      needsRepair: false,
+    }
+  }
+
+  /** Resolve the preset for one complete knob pair (the shared mathematics of `current` and the projection unit). */
+  private derive(sandbox: SandboxMode, approval: ApprovalPolicy, preset: string | null): string {
     const matches = (spec: PresetSpec): boolean => spec.sandbox === sandbox && spec.approval === approval
-    if (state.preset !== null) {
-      const spec = this.specOf(state.preset)
-      if (spec !== undefined && matches(spec)) return state.preset
-      if (state.preset === AUTO_PRESET && spec?.sandbox === sandbox && approval === 'never') return AUTO_PRESET
+    if (preset !== null) {
+      const spec = this.specOf(preset)
+      if (spec !== undefined && matches(spec)) return preset
+      if (preset === AUTO_PRESET && spec?.sandbox === sandbox && approval === 'never') return AUTO_PRESET
     }
     for (const [name, spec] of Object.entries(this.presets)) {
       if (matches(spec)) return name
@@ -564,12 +605,7 @@ export class PermissionPresetService extends TypertRemoteService {
   ): void {
     const spec = this.resolve(name)
     if (name === AUTO_PRESET) this.autoAdmit?.()
-    const knobs = this.permissionState(session)
-    const before = {
-      preset: this.derive(knobs),
-      sandbox: knobs.sandbox ?? this.ctx.shell.sandboxMode as SandboxMode,
-      approval: knobs.approval ?? this.ctx.approval.config.policy ?? 'ask',
-    }
+    const before = this.effectivePermission(this.permissionState(session))
     try {
       if (before.preset !== name) {
         session.append('permission/preset', {
@@ -581,24 +617,30 @@ export class PermissionPresetService extends TypertRemoteService {
       if (spec.approval !== before.approval) setApproval(spec.approval)
     } catch (error: unknown) {
       const compensationErrors: string[] = []
+      const current = (): EffectivePermission => this.effectivePermission(this.permissionState(session))
       const compensate = (label: string, write: () => void): void => {
         try { write() } catch (compensationError: unknown) {
           compensationErrors.push(`${label}: ${String(compensationError)}`)
         }
       }
-      if (this.permissionState(session).preset !== before.preset) {
+      // A repair state records no preset identity and no missing knob values, so
+      // there is nothing to restore for them: writing the borrowed deployment
+      // default (or a `custom` identity) would commit a choice the Session never made.
+      if (!before.needsRepair && current().preset !== before.preset) {
         compensate('preset', () => {
           session.append('permission/preset', { preset: before.preset, reason: 'compensate a failed permission switch' })
         })
       }
-      if (this.permissionState(session).sandbox !== before.sandbox) {
+      if (before.sandbox !== undefined && current().sandbox !== before.sandbox) {
         compensate('sandbox', () => { setSandboxMode(session, before.sandbox) })
       }
-      if (this.permissionState(session).approval !== before.approval) {
+      if (before.approval !== undefined && current().approval !== before.approval) {
         compensate('approval', () => { setApproval(before.approval) })
       }
       const detail = compensationErrors.length === 0
-        ? 'the previous permission was restored through compensating events'
+        ? before.needsRepair
+          ? 'the previous permission state was already incomplete and remains a repair state'
+          : 'the previous permission was restored through compensating events'
         : `compensation failed (${compensationErrors.join('; ')}); read the effective permission before continuing`
       throw new Error(`permission: could not select "${name}": ${String(error)}; ${detail}`, { cause: error })
     }
@@ -631,15 +673,19 @@ export class PermissionPresetService extends TypertRemoteService {
       return
     }
 
-    const effective = this.derive(state)
+    // The repair point: an incomplete Session gains its missing knobs from the
+    // deployment defaults here, explicitly and with `source: 'default'`.
+    const sandboxMode = sandbox ?? this.ctx.shell.sandboxMode as SandboxMode
+    const approvalPolicy = approval ?? this.ctx.approval.config.policy ?? 'ask'
+    const effective = this.derive(sandboxMode, approvalPolicy, preset)
     if (preset === null && effective !== CUSTOM_PRESET) {
       session.append('permission/preset', { preset: effective, source: 'default' })
     }
     if (sandbox === null) {
-      setSandboxMode(session, this.ctx.shell.sandboxMode as SandboxMode, 'default')
+      setSandboxMode(session, sandboxMode, 'default')
     }
     if (approval === null) {
-      setApprovalPolicy(session, this.ctx.approval.config.policy ?? 'ask', 'default')
+      setApprovalPolicy(session, approvalPolicy, 'default')
     }
   }
 

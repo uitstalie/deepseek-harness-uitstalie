@@ -35,16 +35,24 @@ export interface PermissionCatalog {
 }
 
 /**
- * Whole `permissions` Session projection: the effective current preset, sandbox mode, and approval
- * policy after composition defaults apply.
+ * Whole `permissions` Session projection: the current preset and the knobs the
+ * Session log actually records.
+ *
+ * A Session whose log lacks a sandbox or approval knob is a repair state: the
+ * projection reports `currentValue: 'custom'` and `needsRepair: true`, and
+ * omits the missing knob instead of substituting the deployment default. The
+ * owner pins every knob when it creates the Agent, so a live Session reaches
+ * this state only before that pin or after damage.
  */
 export interface PermissionSelection {
-  /** The effective current value: a configured preset key, `auto`, or `custom`. */
+  /** The current value: a configured preset key, `auto`, or `custom` for a repair state or an unmatched pair. */
   currentValue: string
-  /** The effective sandbox mode after composition defaults apply. */
-  sandboxMode: string
-  /** The effective approval policy after composition defaults apply. */
-  approvalPolicy: string
+  /** The recorded sandbox mode; absent when the log never recorded one. */
+  sandboxMode?: string
+  /** The recorded approval policy; absent when the log never recorded one. */
+  approvalPolicy?: string
+  /** Whether a knob is missing, so the permission needs repair before it is usable. */
+  needsRepair: boolean
 }
 
 /**

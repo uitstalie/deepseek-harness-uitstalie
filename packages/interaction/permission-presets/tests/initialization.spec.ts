@@ -58,7 +58,10 @@ describe('permission admission during activation', () => {
 
     release.resolve(undefined)
     await fiber
-    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+    // A session created outside an Agent never received its initial pin: it is a
+    // repair state, not the deployment default.
+    expect(ctx.permissionPresets.current(session)).toBe('custom')
+    expect(ctx.permissionPresets.selection(session)).toMatchObject({ needsRepair: true })
     expect(ctx.approval.overrideOf(session)).toBeUndefined()
     expect(session.snapshotEvents()).toEqual([])
   })

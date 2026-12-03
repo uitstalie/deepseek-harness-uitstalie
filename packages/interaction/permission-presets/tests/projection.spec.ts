@@ -63,7 +63,9 @@ describe('permissions projection unit', () => {
   it('serves only the pinned new-session current value', async () => {
     const { ctx, session } = await harness()
     const value = ctx.sessionProjections.snapshot(session).values.permissions
-    expect(value).toEqual({ currentValue: 'workspace-write', sandboxMode: 'workspace-write', approvalPolicy: 'ask' })
+    expect(value).toEqual({
+      currentValue: 'workspace-write', sandboxMode: 'workspace-write', approvalPolicy: 'ask', needsRepair: false,
+    })
     expect(value).not.toHaveProperty('options')
   })
 
@@ -85,7 +87,9 @@ describe('permissions projection unit', () => {
     const { ctx, session } = await harness()
     session.append('sandbox/mode', { mode: 'read-only' })
     const value = ctx.sessionProjections.snapshot(session).values.permissions
-    expect(value).toEqual({ currentValue: 'custom', sandboxMode: 'read-only', approvalPolicy: 'ask' })
+    expect(value).toEqual({
+      currentValue: 'custom', sandboxMode: 'read-only', approvalPolicy: 'ask', needsRepair: false,
+    })
   })
 
   it('publishes Auto only through the process catalog and never changes Session seq or projection', async () => {

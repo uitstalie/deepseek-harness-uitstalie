@@ -148,11 +148,12 @@ describe('PermissionPresetService', () => {
     const ctx = await mounted()
     let admissions = 0
     await mountAuto(ctx, () => { admissions += 1 })
-    const session = freshSession('sess-auto-admit')
+    const session = (await ctx.agents.create({ sessionId: brandString<SessionId>('sess-auto-admit') })).agent.session
+    const baseline = session.snapshotEvents().length
 
     ctx.permissionPresets.set(session, AUTO_PRESET)
     expect(admissions).toBe(1)
-    expect(session.snapshotEvents().map(event => [event.type, event.data])).toEqual([
+    expect(session.snapshotEvents().slice(baseline).map(event => [event.type, event.data])).toEqual([
       ['permission/preset', { preset: AUTO_PRESET }],
       ['sandbox/mode', { mode: 'danger-full-access' }],
     ])
@@ -160,7 +161,7 @@ describe('PermissionPresetService', () => {
 
     ctx.permissionPresets.set(session, AUTO_PRESET)
     expect(admissions).toBe(2)
-    expect(session.snapshotEvents()).toHaveLength(2)
+    expect(session.snapshotEvents()).toHaveLength(baseline + 2)
   })
 
   it('leaves the session untouched when dynamic admission rejects a selection', async () => {
@@ -215,7 +216,7 @@ describe('PermissionPresetService', () => {
       ['approval/policy', { policy: 'never' }],
     ])
     expect(ctx.permissionPresets.selection(session)).toEqual({
-      currentValue: 'danger-full-access', sandboxMode: 'danger-full-access', approvalPolicy: 'never',
+      currentValue: 'danger-full-access', sandboxMode: 'danger-full-access', approvalPolicy: 'never', needsRepair: false,
     })
 
     interceptAppend(session, (type, data) =>
@@ -223,7 +224,7 @@ describe('PermissionPresetService', () => {
     expect(() => { ctx.permissionPresets.set(session, 'workspace-write', 'restore confinement') })
       .toThrow(/previous permission was restored through compensating events/)
     expect(ctx.permissionPresets.selection(session)).toEqual({
-      currentValue: 'danger-full-access', sandboxMode: 'danger-full-access', approvalPolicy: 'never',
+      currentValue: 'danger-full-access', sandboxMode: 'danger-full-access', approvalPolicy: 'never', needsRepair: false,
     })
     expect(session.snapshotEvents().map(event => event.type)).toEqual([
       'permission/preset', 'sandbox/mode', 'approval/policy',
@@ -240,10 +241,11 @@ describe('PermissionPresetService', () => {
     expect(session.snapshotEvents().at(-1)?.type).toBe('permission/preset')
   })
 
-  it('current() derives from the effective knobs: composition defaults hit workspace-write, a switch hits its preset', async () => {
+  it('reports an unpinned Session as a repair state, then the switched preset', async () => {
     const ctx = await mounted()
     const session = freshSession('sess-current')
-    expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
+    expect(ctx.permissionPresets.current(session)).toBe(CUSTOM_PRESET)
+    expect(ctx.permissionPresets.selection(session)).toEqual({ currentValue: CUSTOM_PRESET, needsRepair: true })
     ctx.permissionPresets.set(session, 'danger-full-access')
     expect(ctx.permissionPresets.current(session)).toBe('danger-full-access')
   })
@@ -294,9 +296,10 @@ describe('PermissionPresetService', () => {
 
   it('set() to the current preset is a no-op when the knobs already match (clicks are not switches)', async () => {
     const ctx = await mounted()
-    const session = freshSession('sess-noop')
+    const session = (await ctx.agents.create({ sessionId: brandString<SessionId>('sess-noop') })).agent.session
+    const baseline = session.snapshotEvents().length
     ctx.permissionPresets.set(session, 'workspace-write')
-    expect(session.snapshotEvents()).toHaveLength(0)
+    expect(session.snapshotEvents()).toHaveLength(baseline)
   })
 
   it('re-asserting a preset from a drifted (custom) state re-records the choice and repairs the knob', async () => {
@@ -352,9 +355,10 @@ describe('PermissionPresetService', () => {
 
   it('reads a schema-less approval stand-in as the ask default', async () => {
     const ctx = await mounted({ approvalDefault: undefined })
-    const session = freshSession('sess-standin')
+    const session = (await ctx.agents.create({ sessionId: brandString<SessionId>('sess-standin') })).agent.session
+    const baseline = session.snapshotEvents().length
     ctx.permissionPresets.set(session, 'workspace-write')
-    expect(session.snapshotEvents()).toHaveLength(0)
+    expect(session.snapshotEvents()).toHaveLength(baseline)
     expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
   })
 })
@@ -590,7 +594,9 @@ describe('PermissionPresetService.setPreset', () => {
     expect(ctx.permissionPresets.current(session)).toBe('workspace-write')
 
     expect(ctx.permissionPresets.setPreset({ sessionId: session.id, preset: 'danger-full-access' }))
-      .toEqual({ currentValue: 'danger-full-access' })
+      .toEqual({
+        currentValue: 'danger-full-access', sandboxMode: 'danger-full-access', approvalPolicy: 'never', needsRepair: false,
+      })
     expect(ctx.permissionPresets.current(session)).toBe('danger-full-access')
     expect(session.snapshotEvents().at(-1)).toMatchObject({ type: 'approval/policy', data: { policy: 'never' } })
   })
@@ -601,7 +607,9 @@ describe('PermissionPresetService.setPreset', () => {
     const before = session.snapshotEvents().length
 
     expect(ctx.permissionPresets.setPreset({ sessionId: session.id, preset: 'workspace-write' }))
-      .toEqual({ currentValue: 'workspace-write' })
+      .toEqual({
+        currentValue: 'workspace-write', sandboxMode: 'workspace-write', approvalPolicy: 'ask', needsRepair: false,
+      })
     expect(session.snapshotEvents()).toHaveLength(before)
   })
 
