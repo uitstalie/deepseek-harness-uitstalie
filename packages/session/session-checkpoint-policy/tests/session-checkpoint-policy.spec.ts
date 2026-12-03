@@ -88,15 +88,15 @@ describe('session-checkpoint-policy request boundary', () => {
     expect(order).toEqual(['adapter'])
   })
 
-  it('delegates an already-detached session id without checkpointing', async () => {
+  it('refuses an unknown session id instead of dispatching without a checkpoint', async () => {
     const ctx = await setup()
     const order: string[] = []
     ctx.on('session/flush', () => { order.push('flush') })
     ctx.llm.registerAdapter(['mock'], new RecordingAdapter(order))
-    await drain(ctx.llm.stream({
+    expect(() => ctx.llm.stream({
       provider: 'mock', model: 'mock', messages: [], sessionId: brandString<SessionId>('detached'),
-    }))
-    expect(order).toEqual(['adapter'])
+    })).toThrow('no live session resolves')
+    expect(order).toEqual([])
   })
 
   it('does not dispatch the adapter when the checkpoint rejects', async () => {

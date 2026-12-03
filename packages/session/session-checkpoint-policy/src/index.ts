@@ -64,7 +64,10 @@ export function apply(ctx: Context): void {
   ctx.on('llm/stream', (options, next): AsyncIterable<StreamChunk> => {
     if (options.sessionId === undefined) return next()
     const session = ctx.sessions.get(options.sessionId)
-    return session === undefined ? next() : afterCheckpoint(ctx, session, next)
+    if (session === undefined) {
+      throw new Error(`session-checkpoint-policy: model request names Session "${options.sessionId}" but no live session resolves; refusing to dispatch without a durability checkpoint`)
+    }
+    return afterCheckpoint(ctx, session, next)
   })
 
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
