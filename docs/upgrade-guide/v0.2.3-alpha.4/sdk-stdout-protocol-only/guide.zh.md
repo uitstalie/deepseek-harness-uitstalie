@@ -21,4 +21,4 @@ TypeScript SDK 传输过去会忽略任何不是 JSON-RPC 帧的 stdout 行，�
 2. 在自定义运行时或包装进程中检查没有启动横幅、弃用警告或 `console.log` 到达 `process.stdout`；把它们移到 `process.stderr`。
 3. 用 SDK 客户端确认：`initialize`（以及后续请求）成功；故意打印一行杂散 stdout 会让下一次请求以点名该行的协议错误失败。
 
-[协议参考](../../../packages/sdk/protocol/README.md) 拥有帧与错误语义；[服务插件](../../../packages/sdk/server/README.md#stdout-is-the-protocol) 拥有部署规则。
+[协议参考](../../../../packages/sdk/protocol/README.zh.md) 拥有帧与错误语义；[服务插件](../../../../packages/sdk/server/README.zh.md) 拥有部署规则。

@@ -21,4 +21,4 @@ Affected: clients and SDK consumers that read the `permissions` projection or `p
 2. Do not persist or echo a default for a missing knob from the projection; ask the host to create or repair the Session instead.
 3. Confirm with a Session created through an Agent: the projection has both fields and `needsRepair: false`. A Session created directly through the Session store reports `custom` with `needsRepair: true` until an Agent pins it.
 
-The [permission-presets subsystem reference](../../subsystems/permission-presets.md) owns the projection contract.
+The [permission-presets subsystem reference](../../../subsystems/permission-presets.md) owns the projection contract.

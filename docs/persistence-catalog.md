@@ -881,7 +881,7 @@ Source: [`packages/sandbox/sandbox-policy/src/session-mode.ts:37`](../packages/s
 
 Types: [ScheduleChange](subsystems/schedule.md)
 
-Source: [`packages/schedule/schedule/src/types.ts:631`](../packages/schedule/schedule/src/types.ts)
+Source: [`packages/schedule/schedule/src/types.ts:646`](../packages/schedule/schedule/src/types.ts)
 
 ### `session/*`
 
@@ -5058,7 +5058,7 @@ One of:
 
 SHA-256: `1edf8cc2457bc1b08d0da6487ecb32b4d20d5852b2e7f54528a352e144c38d0c`
 
-Sources: [`packages/sandbox/sandbox/src/index.ts:67`](../packages/sandbox/sandbox/src/index.ts)
+Sources: [`packages/sandbox/sandbox/src/index.ts:68`](../packages/sandbox/sandbox/src/index.ts)
 
 One of:
 

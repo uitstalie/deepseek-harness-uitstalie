@@ -883,7 +883,7 @@ export type SessionEvent<T extends SessionEventType = SessionEventType> = {
 
 类型：[ScheduleChange](subsystems/schedule.zh.md)
 
-来源：[`packages/schedule/schedule/src/types.ts:631`](../packages/schedule/schedule/src/types.ts)
+来源：[`packages/schedule/schedule/src/types.ts:646`](../packages/schedule/schedule/src/types.ts)
 
 ### `session/*`
 
@@ -5060,7 +5060,7 @@ SHA-256: `530da6c0267813bb4511af72883cc518834e624e3b3220a7062955fd57a788a6`
 
 SHA-256: `1edf8cc2457bc1b08d0da6487ecb32b4d20d5852b2e7f54528a352e144c38d0c`
 
-来源：[`packages/sandbox/sandbox/src/index.ts:67`](../packages/sandbox/sandbox/src/index.ts)
+来源：[`packages/sandbox/sandbox/src/index.ts:68`](../packages/sandbox/sandbox/src/index.ts)
 
 以下类型之一：
 

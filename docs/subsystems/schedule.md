@@ -23,7 +23,7 @@ Malformed storage, invalid rows, mismatched task keys, and unsupported versions 
 <a id="storage-versioning"></a>
 ## Storage versioning
 
-The README defines [when tasks upgrade](../../packages/schedule/schedule/README.md#storage-format), SQLite's unchanged physical schema, mutation costs, and a future compatible v3. `compatibleVersions` admits old unit stamps for current decoding; normal edits and delivery persist current rows. Reads leave storage unchanged. The shared [domain version policy](storage.md#domain-versioning) applies to both JSON and SQLite.
+The README defines [when tasks upgrade](../../packages/schedule/schedule/README.md#storage-format), SQLite's unchanged physical schema, mutation costs, and the current third task format. `compatibleVersions` admits old unit stamps for current decoding; normal edits and delivery persist current rows. Reads leave storage unchanged. The shared [domain version policy](storage.md#domain-versioning) applies to both JSON and SQLite.
 
 <a id="recurrence-rules"></a>
 ## Recurrence rules
@@ -136,6 +136,8 @@ History follows append order despite clock rollback. Acknowledgment appends and 
 One Host timer drives active tasks. Runtime and management writes share one FIFO. Existing and reserved Sessions resolve through `schedule/resolve-agent`, so the embedding owns activation and the injected Web controller is the fallback. Reused-Session tasks hold their execution slot until the target Agent becomes idle; intervening occurrences coalesce. A `new` target permits executions beside one another. Due recurring records targeting the same existing Session share one message; `after` and `at` deliver separately.
 
 Timed, manual, and source deliveries share a per-task minimum interval of 60 seconds. `newSessionIntervalSeconds` can raise it for `new` targets, up to one week. The floor uses the last receipt's `scheduledAt` when the task's stored occurrence preserves the interval, otherwise the last acknowledgment, so delivery latency does not shift the recurrence schedule. A manual or source delivery can delay the next timed delivery without changing its stored occurrence. Reads expose `executionActive` and `deliveryFloorEndsAt` only while applicable.
+
+A timed attempt that fails leaves the occurrence in place and stores `lastDeliveryFailure` on the task: `failedAt`, the trimmed failure message of at most 512 characters, and `nextAttemptAt`, which `deliveryRetrySeconds` sets after that instant. The timer arms that stored point; a drive request before it attempts nothing, a recurring task repeats the failed occurrence before its rule advances, and a successful delivery clears the field. The stored task carries the point, so a restart retries it without an external wake. Management reads expose the failure; `status` keeps its existing values. Manual and source delivery report failures to their caller and store no retry point. See the package README for the [recovery semantics](../../packages/schedule/schedule/README.md#delivery-failure-and-retry).
 
 Session inbox persistence precedes the task receipt write, so a crash between stores can repeat a delivery. The Host must be running. An active task targeting a Session contributes archive-admission activity; an archive stop deletes those active tasks.
 

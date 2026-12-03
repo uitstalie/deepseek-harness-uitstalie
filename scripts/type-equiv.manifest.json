@@ -1945,6 +1945,11 @@
     },
     {
       "doc": "docs/subsystems/storage.md",
+      "symbol": "DomainHealth",
+      "source": "packages/storage/storage-domain/src/domain.ts"
+    },
+    {
+      "doc": "docs/subsystems/storage.md",
       "symbol": "DomainChangedBase",
       "source": "packages/storage/storage-domain/src/events.ts"
     },

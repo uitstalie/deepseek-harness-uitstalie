@@ -22,4 +22,4 @@ Affected: the `session_projcache` domain (the Session projection cache) and any 
 3. Confirm the application starts. For a domain that still salvaged predecessor records, inspect `domain.health` (for example `{ status: 'degraded', skippedRecords: 1 }`) to see how many records were backed up.
 4. If the failure repeats, the writer that produced the record is defective; report it rather than deleting the record on every start.
 
-See the [domain contract](../../../packages/storage/storage-domain/README.md) for the open sequence.
+See the [domain contract](../../../../packages/storage/storage-domain/README.md) for the open sequence.

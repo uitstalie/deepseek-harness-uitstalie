@@ -313,15 +313,17 @@ The sandbox-policy service (`ctx.sandboxPolicy`). Owns the deployment default mo
  * Resolve the complete policy for one capability call. An approved explicit
  * mode outranks the session's last `sandbox/mode` event, which outranks the
  * deployment default. A session cwd is its workspace-write boundary; the
- * configured root is the fallback for agentless calls and sessions without a
- * cwd. Configured extra roots, this Session's active registrations, and
+ * configured root is the fallback for agentless calls only: a live Session
+ * without a recorded cwd fails resolution instead of being confined to a
+ * boundary it never chose. Configured extra roots, this Session's active registrations, and
  * capability-registered fs-only grants are snapshotted together, so the
  * in-process filesystem fence can receive directories that process
  * confinement deliberately does not; existing operations and processes keep
  * their policy.
  * @param request - optional session and approved mode override.
  * @returns the fully resolved per-call mode and absolute workspace root.
- * @throws `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when the session's recorded cwd is
+ * @throws `SandboxSessionCwdError` (`SANDBOX_SESSION_CWD_MISSING`) when the session has no
+ *   recorded cwd, and `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when that cwd is
  *   relative or contains a NUL byte.
  */
 resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy

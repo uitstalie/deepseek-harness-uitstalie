@@ -21,4 +21,4 @@ Web 终端卡片过去通过从模型可见文本末尾解析 `[exit code: N]` �
 2. 对于旧 Session，从卡片输出末尾的 `[exit code: N]` 或 `[killed by signal: X]` 行读取退出状态；状态标签缺失是因为该状态从未被结构化记录。
 3. 若需要该命令的状态标签，请在新的一轮中重新运行它。不要依赖卡片重建旧的退出状态。
 
-结果元数据见 [shell 工具契约](../../../packages/shell/tool-bash/README.md)。
+结果元数据见 [shell 工具契约](../../../../packages/shell/tool-bash/README.zh.md)。

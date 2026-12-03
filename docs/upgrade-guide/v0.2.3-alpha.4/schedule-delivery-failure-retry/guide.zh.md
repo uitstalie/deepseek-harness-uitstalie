@@ -24,4 +24,4 @@ schedule 域现在为版本 3，`compatibleVersions: [1, 2]`。版本 1 与版�
 3. 投递失败后，通过 `schedule_view` 或 `schedule_list`（或 `catalog`）读取任务：`lastDeliveryFailure.failedAt` 点名失败时间，`reason` 是有界原因，`nextAttemptAt` 是下一次尝试的时点。重启会沿用该存储时点，不重新计算。
 4. 确认成功的重试会清除 `lastDeliveryFailure`；持续失败的任务在每次失败后显示更晚的 `nextAttemptAt`。
 
-重试与恢复语义见 [schedule 契约](../../../packages/schedule/schedule/README.md)。
+重试与恢复语义见 [schedule 契约](../../../../packages/schedule/schedule/README.zh.md)。

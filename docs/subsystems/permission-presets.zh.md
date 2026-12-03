@@ -150,20 +150,20 @@ Owns the deployment's configured permission presets, the fixed Auto integration 
 registerAuto(admit: () => void): () => Promise<void>
 
 /**
- * Resolve the preset matching the effective knob values. A still-matching
- * last selection wins shared-bundle ties, and a still-selected Auto also
- * matches the `never` approval policy; otherwise the first configured
- * match wins. Returns
- * {@link CUSTOM_PRESET} when no available preset matches.
+ * Resolve the preset matching the recorded knob values. A Session with a
+ * missing knob is a repair state and reports {@link CUSTOM_PRESET}; it never
+ * borrows the deployment default. A still-matching last selection wins
+ * shared-bundle ties, and a still-selected Auto also matches the `never`
+ * approval policy; otherwise the first configured match wins.
  * @param session - the session whose knob state is read.
- * @returns the effective preset name, or `custom` when nothing matches.
+ * @returns the current preset name, or `custom` when nothing matches or a knob is missing.
  */
 current(session: Session): string
 
 /**
- * Read the preset identity and both effective knobs from one projection snapshot.
+ * Read the preset identity and the recorded knobs from one projection snapshot.
  * @param session - the Session whose permission is read.
- * @returns the current preset and the sandbox/approval values enforcement will use.
+ * @returns the current preset, the recorded knobs, and whether a knob is missing.
  */
 selection(session: Session): PermissionSelection
 

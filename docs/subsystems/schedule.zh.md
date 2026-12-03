@@ -23,7 +23,7 @@ Schedule 在修改 FIFO 内检查准入，确认 Session 收件箱 flush 及持�
 <a id="storage-versioning"></a>
 ## 存储版本
 
-README 定义[任务何时升级](../../packages/schedule/schedule/README.zh.md#storage-format)、SQLite 不变的物理 schema、修改成本以及未来兼容 v3。`compatibleVersions` 允许旧单元版本戳进入当前解码；正常编辑与投递持久化当前行。读取保持存储不变。共享的[领域版本策略](storage.zh.md#domain-versioning)同时适用于 JSON 和 SQLite。
+README 定义[任务何时升级](../../packages/schedule/schedule/README.zh.md#storage-format)、SQLite 不变的物理 schema、修改成本以及当前第三版任务格式。`compatibleVersions` 允许旧单元版本戳进入当前解码；正常编辑与投递持久化当前行。读取保持存储不变。共享的[领域版本策略](storage.zh.md#domain-versioning)同时适用于 JSON 和 SQLite。
 
 <a id="recurrence-rules"></a>
 ## 重复规则
@@ -136,6 +136,8 @@ Remote 路由提供 `create`、`list`、`catalog`、`view`、`history`、`edit`�
 一个 Host 定时器驱动活动任务。运行时与管理写入共用一个 FIFO。已有和预留 Session 通过 `schedule/resolve-agent` 解析，由嵌入环境拥有激活，已注入的 Web 控制器作为后备。复用 Session 的任务占用执行槽，直到目标 Agent 空闲；期间发生的时点会合并。`new` 目标允许多个执行并行。到期且投向相同已有 Session 的重复记录共享一条消息；`after` 和 `at` 单独投递。
 
 定时、手动与 source 投递共用单任务 60 秒最小间隔。`newSessionIntervalSeconds` 可为 `new` 目标提高间隔，最多一周。任务已存发生时点保持间隔时，下界从最新回执的 `scheduledAt` 计算；否则从上次确认计算，因此投递延迟不会改变重复计划。手动或 source 投递可以延迟下一次定时投递，但不改变其已存发生时点。读取仅在适用时暴露 `executionActive` 和 `deliveryFloorEndsAt`。
+
+失败的定时尝试保留发生时点，并在任务上保存 `lastDeliveryFailure`：`failedAt`、裁剪后至多 512 字符的失败消息，以及 `deliveryRetrySeconds` 在该时刻之后设定的 `nextAttemptAt`。定时器按这一已存点唤醒；早于该点的 drive 请求不尝试任何投递，重复任务在规则推进前重试失败的那次发生时点，成功投递清除该字段。该点属于已存任务，因此重启后无需外部唤醒即可重试。管理读取暴露该失败；`status` 保持既有取值。手动与 source 投递把失败返回调用方，不保存重试点。恢复语义见包 README 的[投递失败与重试](../../packages/schedule/schedule/README.zh.md#delivery-failure-and-retry)。
 
 Session 收件箱持久化先于任务回执写入，因此两份存储之间崩溃可能重复投递。Host 必须运行。指向某 Session 的活动任务会参与其归档准入；归档停止操作会删除这些活动任务。
 

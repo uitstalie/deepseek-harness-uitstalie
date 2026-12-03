@@ -21,4 +21,4 @@ description: "permissions Session 投影现在把未固定的 Session 报告为 
 2. 不要从投影中为缺失的旋钮持久化或回显默认值；应让宿主创建或修复该 Session。
 3. 用通过 Agent 创建的 Session 确认：投影包含两个字段且 `needsRepair: false`。直接通过 Session store 创建的 Session 在 Agent 固定之前报告 `custom` 与 `needsRepair: true`。
 
-投影契约见 [permission-presets 子系统参考](../../subsystems/permission-presets.md)。
+投影契约见 [permission-presets 子系统参考](../../../subsystems/permission-presets.zh.md)。

@@ -21,4 +21,4 @@ description: "没有记录工作目录的 live Session 现在会以 SANDBOX_SESS
 2. 在运行受限工具前，通过工作目录服务（SDK：`session/working-directory/set`）或宿主 UI 为该 Session 设置工作目录，或者在新目录中新建 Session。
 3. 确认受限调用成功，且 `sandbox:policy` 上下文点名所选目录。无 agent 调用仍报告配置的 `workspaceRoot`。
 
-解析顺序见 [sandbox-policy 契约](../../../packages/sandbox/sandbox-policy/README.md)。
+解析顺序见 [sandbox-policy 契约](../../../../packages/sandbox/sandbox-policy/README.zh.md)。

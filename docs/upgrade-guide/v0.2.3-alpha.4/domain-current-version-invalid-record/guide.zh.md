@@ -22,4 +22,4 @@ description: "携带当前域版本、却通不过 schema 的 storage-domain 记
 3. 确认应用能够启动。对于仍抢救了前代记录的域，检查 `domain.health`（例如 `{ status: 'degraded', skippedRecords: 1 }`）了解备份了多少条记录。
 4. 如果失败反复出现，说明产生该记录的写入方有缺陷；应报告它，而不是每次启动都删除记录。
 
-打开顺序见[域契约](../../../packages/storage/storage-domain/README.md)。
+打开顺序见[域契约](../../../../packages/storage/storage-domain/README.zh.md)。

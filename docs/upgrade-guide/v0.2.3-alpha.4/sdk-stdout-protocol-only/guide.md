@@ -21,4 +21,4 @@ Affected: SDK clients of a runtime whose composed profile writes anything but pr
 2. In a custom runtime or wrapper process, check that no startup banner, deprecation warning, or `console.log` reaches `process.stdout`; move it to `process.stderr`.
 3. Confirm with an SDK client: `initialize` (and later requests) succeed, and a deliberately printed stray stdout line fails the next request with the protocol error naming that line.
 
-The [protocol reference](../../../packages/sdk/protocol/README.md) owns the frame and error semantics; the [serving plugin](../../../packages/sdk/server/README.md#stdout-is-the-protocol) owns the deployment rule.
+The [protocol reference](../../../../packages/sdk/protocol/README.md) owns the frame and error semantics; the [serving plugin](../../../../packages/sdk/server/README.md) owns the deployment rule.

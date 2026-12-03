@@ -21,4 +21,4 @@ Affected: the Web terminal card for a shell result recorded before this change. 
 2. For an older Session, read the exit status from the trailing `[exit code: N]` or `[killed by signal: X]` line in the card's output; the pill is absent because the status was never recorded structurally.
 3. To get the pill for that command, run it again in a new turn. Do not rely on the card to reconstruct old exit statuses.
 
-See the [shell tool contract](../../../packages/shell/tool-bash/README.md) for the result metadata.
+See the [shell tool contract](../../../../packages/shell/tool-bash/README.md) for the result metadata.

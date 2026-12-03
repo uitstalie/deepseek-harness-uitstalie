@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/spill-root-removed-explicit-failure/guide.md
+/:
+  en: f15fdf99b908fd7e
+  zh: 87a75f7fd880edd7
+/a-removed-spill-root-fails-the-write:
+  en: 6273fb31c5356239
+  zh: a8a219ceb9b6b51d
+/a-removed-spill-root-fails-the-write/change:
+  en: 78c924dc3ef4eaac
+  zh: 68f537f9f706698c
+/a-removed-spill-root-fails-the-write/migration:
+  en: c46aa529c5b05290
+  zh: 35a417b044c8cdce

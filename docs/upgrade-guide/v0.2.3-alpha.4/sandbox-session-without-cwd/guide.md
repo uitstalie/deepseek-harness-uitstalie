@@ -21,4 +21,4 @@ Affected: persisted, seeded, or forked Sessions whose header carries no `cwd`, a
 2. Set the working directory for that Session before running confined tools, through the working-directory service (SDK: `session/working-directory/set`) or the host UI, or start a new Session in the intended directory.
 3. Confirm a confined call succeeds and the `sandbox:policy` context names the chosen directory. An agentless call still reports the configured `workspaceRoot`.
 
-See the [sandbox-policy contract](../../../packages/sandbox/sandbox-policy/README.md) for the resolution order.
+See the [sandbox-policy contract](../../../../packages/sandbox/sandbox-policy/README.md) for the resolution order.

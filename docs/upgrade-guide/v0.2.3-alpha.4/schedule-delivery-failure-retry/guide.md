@@ -24,4 +24,4 @@ Affected: stored schedule tasks and their read model; a deployment that rolls ba
 3. After a failed delivery, read the task through `schedule_view` or `schedule_list` (or `catalog`): `lastDeliveryFailure.failedAt` names the failure, `reason` is the bounded cause, and `nextAttemptAt` is when the next attempt fires. A restart resumes that stored point without recomputing it.
 4. Confirm a successful retry clears `lastDeliveryFailure`; a task whose failure persists shows a later `nextAttemptAt` after each failed attempt.
 
-See the [schedule contract](../../../packages/schedule/schedule/README.md) for the retry and recovery semantics.
+See the [schedule contract](../../../../packages/schedule/schedule/README.md) for the retry and recovery semantics.

@@ -78,11 +78,14 @@ interface DomainSpec {
    * What `open` does with a stored table record that fails its zod schema.
    * Absent (the default), the whole open rejects with `invalid-record` —
    * right for authoritative data. `'backup-and-skip'` is for domains whose
-   * records are disposable derived data: the backend moves the record's
-   * document aside (`KvUnit.backupRecord`), the failure is logged with
-   * its cause, and the open continues with the record absent. A backend
-   * without `backupRecord` (no per-record document to move) falls back
-   * to the rejecting default. The global slot always rejects.
+   * records are disposable derived data, and only a record stamped under an
+   * older accepted version qualifies: the backend moves its document aside
+   * (`KvUnit.backupRecord`), the failure is logged with its cause, and the
+   * open continues with the record absent and {@link Domain.health}
+   * `degraded`. A record stamped by the current version is corrupt, not a
+   * legacy shape, so it still rejects with `invalid-record`; a backend
+   * without `backupRecord` (no per-record document to move) keeps the
+   * rejecting default. The global slot always rejects.
    */
   readonly invalidRecords?: 'backup-and-skip'
   /** Optional global singleton slot. */
@@ -114,10 +117,30 @@ Keep a consistent backup before writing a new format if return to an older reade
 ## The open domain
 
 ```ts type-equiv
+/**
+ * Open-time health of one domain, including what the `invalidRecords`
+ * policy did to records that failed their schema.
+ */
+interface DomainHealth {
+  /**
+   * `degraded` when this open backed up and skipped at least one stored
+   * record; the domain still serves the records that validated.
+   */
+  readonly status: 'healthy' | 'degraded'
+  /** Records backed up and skipped by this open; `0` for a healthy domain. */
+  readonly skippedRecords: number
+}
+
+```
+
+```ts type-equiv
+
 /** One open domain, typed by its spec. */
 interface Domain<S extends DomainSpec> {
   /** Domain name from the spec. */
   readonly name: string
+  /** Open-time record health, including any backup-and-skip the schema policy performed. */
+  readonly health: DomainHealth
   /** Global singleton handle; a spec without `global` has no usable handle (`never`). */
   readonly global: DomainGlobalHandleOf<S>
   /**
@@ -218,9 +241,10 @@ The mounted domain facility. Opens declared domains over routed backends; one fa
  * `version-mismatch`/`malformed-medium` pass through); load and validate
  * every stored record against the spec's zod schemas (`invalid-record`
  * with the offending table and key — unless the spec declares
- * `invalidRecords: 'backup-and-skip'` and the unit can move documents aside, in
- * which case the failing record is backed up, logged, and skipped);
- * construct the domain.
+ * `invalidRecords: 'backup-and-skip'`, the unit can move documents aside, and
+ * the record is stamped under an older accepted version, in which case the
+ * failing record is backed up, logged, and skipped and the domain reports
+ * itself `degraded` through {@link Domain.health}); construct the domain.
  *
  * Lifecycle: the CALLER owns the returned handle and closes it via
  * `Domain.close()` (typically as its own `ctx.effect` disposer) — the

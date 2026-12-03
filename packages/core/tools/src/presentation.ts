@@ -185,7 +185,11 @@ export interface DiffResultView {
   card: 'diff'
   /** Replacement title for the completed call. Omit to keep the pending-state title. */
   title?: string
-  /** The change to show, in file order — applied contextual hunks, or a whole-file diff when there is no before-image. */
+  /**
+   * The change to show, in file order — applied contextual hunks, a whole-file
+   * diff when there is no before-image, or empty for a mutation that applied no
+   * change (a UI then presents its own no-change state).
+   */
   diffs: FileDiff[]
 }
 

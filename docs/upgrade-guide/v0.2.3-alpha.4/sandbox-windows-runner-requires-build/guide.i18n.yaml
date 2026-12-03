@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/sandbox-windows-runner-requires-build/guide.md
+/:
+  en: ab382f65f2d7e74f
+  zh: 59df0c3c6066fa0a
+/the-windows-acl-sandbox-runner-must-be-built:
+  en: c93fe7db69e4619d
+  zh: 9b6336b652fa7366
+/the-windows-acl-sandbox-runner-must-be-built/change:
+  en: b4cebc1383ab589a
+  zh: 2c3e095b0c08870f
+/the-windows-acl-sandbox-runner-must-be-built/migration:
+  en: 60cb0d4609bbfc58
+  zh: d854a1e58a66e333

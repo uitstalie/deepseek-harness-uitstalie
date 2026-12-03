@@ -186,8 +186,8 @@
   en: e5b55405bd2b69f5
   zh: e5b55405bd2b69f5
 /session-persistence-event-catalog/events/schedule/schedule-change-log-only:
-  en: 4dafad40db44e9a6
-  zh: 6ea8fd8a4a59cbbf
+  en: 421029018167a823
+  zh: 2858d4ac2576f764
 /session-persistence-event-catalog/events/session:
   en: a1ac8f2660a4f61e
   zh: a1ac8f2660a4f61e
@@ -1314,8 +1314,8 @@
   en: 02c54d34018e369c
   zh: 5a0cc15a40b46c28
 /session-persistence-event-catalog/resolved-persistence-types/sandboxmode:
-  en: 40d2a937d7a1bc3e
-  zh: 2495b14cb40fa4e7
+  en: c5cdf04b04f32fad
+  zh: 4f4c1386727880c7
 /session-persistence-event-catalog/resolved-persistence-types/schedulechange:
   en: b20a355fde48f699
   zh: 5d0fd858e2dbff06
