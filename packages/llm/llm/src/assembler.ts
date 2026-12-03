@@ -133,22 +133,30 @@ export class BlockAssembler {
    * The one shared keep/drop decision over all seen blocks: max-token
    * truncation drops tool calls that cannot be executed safely. Emitted blocks
    * and replay metadata both derive from this result, so they cannot disagree.
+   * The decision precedes assembly because a dropped tool call may have no
+   * `block-end`, and assembling it would throw instead of dropping it.
    */
   private assembled(): { blocks: ContentBlock[]; replay: ReplayEnvelope | undefined } {
-    const all = this.order.map(index => this.assemble(this.mustGet(index), index))
-    const kept = this.finish.kind === 'max-tokens'
-      ? all.map(block => block.type !== 'tool-call')
-      : undefined
-    const blocks = kept === undefined ? all : all.filter((_, position) => kept[position])
+    const kept = this.order.map(index => this.keepWhenTruncated(index))
+    const blocks = this.order
+      .filter((_, position) => kept[position])
+      .map(index => this.assemble(this.mustGet(index), index))
     const envelope = this._replayState
     if (envelope?.blocks === undefined) return { blocks, replay: envelope }
-    if (envelope.blocks.length !== all.length) return { blocks, replay: undefined }
+    if (envelope.blocks.length !== this.order.length) return { blocks, replay: undefined }
     return {
       blocks,
-      replay: kept === undefined || blocks.length === all.length
+      replay: blocks.length === this.order.length
         ? envelope
         : { response: envelope.response, blocks: envelope.blocks.filter((_, position) => kept[position]) },
     }
+  }
+
+  /** Whether one seen block survives max-token truncation, before it is assembled. */
+  private keepWhenTruncated(index: number): boolean {
+    if (this.finish.kind !== 'max-tokens') return true
+    const partial = this.mustGet(index)
+    return (partial.block?.type ?? partial.blockType) !== 'tool-call'
   }
 
   /**

@@ -108,6 +108,16 @@ describe('BlockAssembler', () => {
     expect(() => assembler.blocks()).toThrow('cannot assemble tool call at index 0: the stream ended without a block-end')
   })
 
+  it('drops an open truncated tool call under a max-tokens finish without assembling it', () => {
+    const assembler = new BlockAssembler()
+    assembler.push({ type: 'block-end', index: 0, block: { type: 'text', text: 'lead' } })
+    assembler.push({ type: 'block-start', index: 1, blockType: 'tool-call' })
+    assembler.push({ type: 'tool-call-delta', index: 1, id: brandString<ToolCallId>('c1'), name: 'echo', argumentsDelta: '{"text"' })
+    assembler.push({ type: 'finish', reason: { kind: 'max-tokens' } })
+
+    expect(assembler.blocks()).toEqual([{ type: 'text', text: 'lead' }])
+  })
+
   it('refuses a block-end tool call with an empty name', () => {
     const assembler = new BlockAssembler()
     expect(() => assembler.push({
