@@ -59,8 +59,7 @@ export interface ExtraParamsConfig {
   }>
 }
 
-/** 插件配置（全部可选；缺省值由 schema 的 .default() 在 cordis 校验期物化，
- *  直接 ctx.plugin 的调用方由构造器的 ?? 兜底——两条路径产物一致）。 */
+/** 插件配置（全部可选；缺省值由 {@link ModelsDevCatalog.Config} 在 cordis 校验期物化）。 */
 export interface Config {
   /** 数据集源 URL；file:// 读磁盘。 */
   sourceUrl?: string
@@ -78,6 +77,22 @@ export interface Config {
   routeAliases?: Record<string, string>
   /** 额外请求参数写入位置，键为 models.dev provider id。 */
   extraParams?: Record<string, ExtraParamsConfig>
+}
+
+/** Config schema 物化后的生效配置：每个字段都有值，构造器只接收这个类型。 */
+export interface ResolvedConfig {
+  /** 数据集源 URL。 */
+  readonly sourceUrl: string
+  /** 磁盘缓存文件路径。 */
+  readonly cachePath: string
+  /** 缓存新鲜度窗口（毫秒）。 */
+  readonly cacheTtlMs: number
+  /** 单次拉取超时（毫秒）。 */
+  readonly timeoutMs: number
+  /** harness provider 路由 → models.dev provider id 的映射。 */
+  readonly routeAliases: Record<string, string>
+  /** 额外请求参数写入位置；未配置时缺席。 */
+  readonly extraParams?: Record<string, ExtraParamsConfig>
 }
 
 /** 当前服务的目录来自哪里。'none' 表示空目录（网络与缓存都不可用）。 */
@@ -103,23 +118,6 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** 物化后的生效配置（全部字段有值）。 */
-interface ResolvedConfig {
-  sourceUrl: string
-  cachePath: string
-  cacheTtlMs: number
-  timeoutMs: number
-  routeAliases: Record<string, string>
-  extraParams?: Record<string, ExtraParamsConfig>
-}
-
-/** 校验正整数配置字段（毫秒数/字节数这类），不合法即构造期 fail loud。 */
-function assertPositiveInteger(label: string, value: number): void {
-  if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`models-dev: ${label} must be a positive integer`)
-  }
-}
-
 /**
  * 校验 extraParams 的结构（用户配置边界）。
  * schemastery 只能把它声明为 dict(any)（键与嵌套形状是运行时数据），
@@ -142,15 +140,16 @@ function assertExtraParamsShape(extraParams: Record<string, unknown>): void {
 
 /**
  * The models.dev catalog service, mounted as a default-exported service class:
- * the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which
- * registers `modelsDev` on the context and removes it with the fiber.
+ * the Loader materializes `Config` through the static schema and instantiates it
+ * with the resulting {@link ResolvedConfig}, which registers `modelsDev` on the
+ * context and removes it with the fiber.
  *
  * Three state fields move together — `data` (the served catalog), `origin`
  * (where it came from), and `fetchedAt` (when) — and only `adopt()` replaces
  * them, so a reader always sees one consistent set.
  */
 export default class ModelsDevCatalog extends TypertRemoteService {
-  static Config: z<Config> = z.object({
+  static Config: z<Config, ResolvedConfig> = z.object({
     sourceUrl: z.string().default(DEFAULT_SOURCE_URL),
     cachePath: z.string().default(dshHomePath('cache', 'models-dev.json')),
     cacheTtlMs: z.number().step(1).min(1).default(3_600_000),
@@ -175,28 +174,13 @@ export default class ModelsDevCatalog extends TypertRemoteService {
   /** 在途的 refresh()；并发 refresh 共享同一个 promise（防抖）。 */
   private refreshing: Promise<void> | undefined
 
-  constructor(ctx: Context, config: Config) {
+  constructor(ctx: Context, config: ResolvedConfig) {
     // super() 即完成 ctx.modelsDev 注册（Service 基类契约），后续行注册失败会留下
     // 半注册状态——所以所有可能抛错的校验都放在 super 之后、异步加载开始之前
     super(ctx, 'modelsDev')
-    const rawConfig: unknown = config
-    if (rawConfig === null || typeof rawConfig !== 'object') {
-      throw new Error('models-dev: configuration is required')
-    }
-    // 物化默认值：cordis 校验路径由 schema 的 .default() 完成；直接
-    // ctx.plugin 的调用方绕过 schema，由这里的 ?? 兜底（两条路径产物一致）
-    const resolved: ResolvedConfig = {
-      sourceUrl: config.sourceUrl ?? DEFAULT_SOURCE_URL,
-      cachePath: config.cachePath ?? dshHomePath('cache', 'models-dev.json'),
-      cacheTtlMs: config.cacheTtlMs ?? 3_600_000,
-      timeoutMs: config.timeoutMs ?? 10_000,
-      routeAliases: config.routeAliases ?? { 'deepseek-official': 'deepseek' },
-      ...(config.extraParams === undefined ? {} : { extraParams: config.extraParams }),
-    }
-    assertPositiveInteger('cacheTtlMs', resolved.cacheTtlMs)
-    assertPositiveInteger('timeoutMs', resolved.timeoutMs)
-    assertExtraParamsShape(resolved.extraParams ?? {})
-    this.config = Object.freeze(resolved)
+    assertExtraParamsShape(config.extraParams ?? {})
+    // 不重建对象：schema 物化后的值就是生效配置，重建会把 schema 保留的未知字段丢掉。
+    this.config = Object.freeze(config)
     // 启动加载不阻塞构造（插件激活不等网络）；依赖方用 whenReady() 对齐
     this.ready = this.load()
     ctx.effect(() => async () => {

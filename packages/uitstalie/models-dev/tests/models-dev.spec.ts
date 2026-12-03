@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
+import ModelsDevCatalog, { type ResolvedConfig } from '@deepseek-ai/dsh-models-dev'
 import * as extraParams from '../src/deepseek-extra-params.ts'
 import { DeepSeekLlmApiExtensionRegistry } from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 
@@ -17,7 +17,7 @@ const FIXTURE_URL = pathToFileURL(fileURLToPath(new URL('./fixtures/api.json', i
 
 /** 挂载带用户 extraParams 配置的目录服务，等首次加载完成后返回服务实例。 */
 async function mountCatalog(ctx: Context) {
-  await ctx.plugin(ModelsDevCatalog, {
+  await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({
     sourceUrl: FIXTURE_URL,
     extraParams: {
       deepseek: {
@@ -31,7 +31,7 @@ async function mountCatalog(ctx: Context) {
         },
       },
     },
-  })
+  }))
   const catalog = ctx[Context.root].modelsDev
   await catalog.whenReady()
   return catalog
@@ -46,6 +46,21 @@ test('loads the file:// fixture and serves provider/model queries', async () => 
   expect(catalog.listProviders().sort()).toEqual(['deepseek', 'partial'])
   // partial 里的 bad-model 被丢弃，good-model 保留
   expect(Object.keys(catalog.getProvider('partial')!.models)).toEqual(['good-model'])
+})
+
+test('the Config schema materializes defaults and keeps fields it does not declare', () => {
+  const input = { sourceUrl: FIXTURE_URL, deploymentNote: 'kept' }
+  const resolved = ModelsDevCatalog.Config(input) as ResolvedConfig & { deploymentNote?: string }
+
+  // 默认值只有 schema 一份：构造器不再自己补 ??，schema 物化后的对象就是生效配置。
+  expect(resolved).toMatchObject({
+    sourceUrl: FIXTURE_URL,
+    cacheTtlMs: 3_600_000,
+    timeoutMs: 10_000,
+    routeAliases: { 'deepseek-official': 'deepseek' },
+  })
+  // schema 校验保留未知字段；构造器不重建对象，所以它们不会在解析边界被静默丢掉。
+  expect(resolved.deploymentNote).toBe('kept')
 })
 
 test('maps model defaults to harness shape with route alias resolution', async () => {
@@ -120,7 +135,7 @@ test('injects configured body fields into DeepSeek requests via the api-extensio
 
 test('catalog service is removed with its fiber', async () => {
   const ctx = new Context()
-  const fiber = ctx.plugin(ModelsDevCatalog, { sourceUrl: FIXTURE_URL })
+  const fiber = ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: FIXTURE_URL }))
   await fiber
   await fiber.dispose()
   expect(ctx[Context.root].get('modelsDev', false)).toBeUndefined()
@@ -167,7 +182,7 @@ test('a corrupt cache is reported and replaced by a successful fetch instead of 
   vi.stubGlobal('fetch', async () => new Response(fixture, { status: 200 }))
 
   const ctx = new Context()
-  await ctx.plugin(ModelsDevCatalog, { sourceUrl: 'http://test.local/models.json', cachePath })
+  await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: 'http://test.local/models.json', cachePath }))
   const catalog = ctx[Context.root].modelsDev
   // 坏缓存不能让首次加载失败：ready settle，目录来自重新拉取
   await expect(catalog.whenReady()).resolves.toBeUndefined()
@@ -186,7 +201,7 @@ test('a corrupt cache with a failed fetch leaves the catalog empty without rejec
   vi.stubGlobal('fetch', async () => { throw new Error('network down') })
 
   const ctx = new Context()
-  await ctx.plugin(ModelsDevCatalog, { sourceUrl: 'http://test.local/models.json', cachePath })
+  await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: 'http://test.local/models.json', cachePath }))
   const catalog = ctx[Context.root].modelsDev
   await expect(catalog.whenReady()).resolves.toBeUndefined()
   expect(catalog.source).toBe('none')

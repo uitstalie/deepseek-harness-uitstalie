@@ -74,10 +74,10 @@ async function mount(options?: { withCatalog?: boolean }): Promise<Context> {
   })
   await ctx.plugin(LlmRuntime)
   if (options?.withCatalog) {
-    await ctx.plugin(ModelsDevCatalog, {
+    await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({
       sourceUrl: FIXTURE_URL,
       extraParams: { deepseek: { body: { thinking: { type: 'enabled' } } } },
-    })
+    }))
   }
   await ctx.plugin(llmPlus, {
     routes: {
@@ -810,7 +810,7 @@ test('oauth route with availableModelIds lists the account-enabled set enriched 
     }),
   })
   await ctx.plugin(LlmRuntime)
-  await ctx.plugin(ModelsDevCatalog, { sourceUrl: FIXTURE_URL })
+  await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: FIXTURE_URL }))
   await ctx.plugin(llmPlus, {
     routes: {
       'copilot-plus': {
