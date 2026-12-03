@@ -1,6 +1,6 @@
 /** Released V3 plugin-source conversion and declared message traversal. */
 
-import { SessionFormatError, isSessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
+import { SessionFormatError, SessionFormatUnsupportedMigrationError, isSessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
 import type { SessionFormatEvent, SessionFormatJsonObject, SessionFormatJsonValue } from '@deepseek-ai/dsh-session-format'
 
 /**
@@ -55,13 +55,24 @@ const RELEASED_SAME_NAME_PRODUCERS: ReadonlySet<string> = new Set([
   'dsh-session-title-llm',
 ])
 
-/** Resolve the current producer kind for one released V3 plugin string. */
-function producerKind(plugin: string, role: SessionFormatJsonValue | undefined): string {
+/**
+ * Resolve the current producer kind for one released V3 plugin string.
+ * The released tables are the only producer identities this edge can attest; an unlisted
+ * plugin has no current producer kind, and inventing one would publish a source no
+ * installed plugin owns.
+ * @param plugin - released V3 plugin attribution.
+ * @param role - carried message role for role-sensitive renames.
+ * @param seq - event seq for diagnostics.
+ * @returns the current producer-owned kind.
+ */
+function producerKind(plugin: string, role: SessionFormatJsonValue | undefined, seq: number): string {
   if (plugin === '@deepseek-ai/dsh-system-prompt' && role === 'system') return 'system-prompt'
   const renamed = Object.hasOwn(RENAMED_PRODUCERS, plugin) ? RENAMED_PRODUCERS[plugin] : undefined
   if (renamed !== undefined) return renamed
   if (RELEASED_SAME_NAME_PRODUCERS.has(plugin)) return plugin
-  return `plugin:${plugin}`
+  throw new SessionFormatUnsupportedMigrationError(
+    `plugin source at seq ${seq} names ${JSON.stringify(plugin)}, which has no current producer kind`,
+  )
 }
 
 /**
@@ -82,7 +93,7 @@ export function rewritePluginSource(
       `plugin source at seq ${seq} is not canonical: plugin requires a string`,
     )
   }
-  const kind = producerKind(plugin, role)
+  const kind = producerKind(plugin, role, seq)
   if (Object.keys(source).length === 2) return { kind }
   return Object.fromEntries(Object.entries(source)
     .filter(([key]) => key !== 'plugin')

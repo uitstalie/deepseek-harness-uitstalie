@@ -117,7 +117,7 @@ The [message walker](src/sources.ts) visits only these payload positions. It con
 | `session/title-llm-request` | Each `data.messages[]` member |
 | `developer/message` | Native walker only; an unknown ignorable V3 event is namespaced and its payload is not visited |
 
-A plugin source requires a string `plugin`, including the empty string. Conversion removes that property, replaces `kind`, and preserves every other own JSON property. Direct source kinds must be nonempty strings. Conversion does not infer missing metadata from message text, tool arguments, configuration, or current files.
+A plugin source requires a string `plugin`, including the empty string. Conversion removes that property, replaces `kind`, and preserves every other own JSON property. A plugin name the released producer tables do not list is refused as unsupported migration: this edge writes only a producer kind some installed producer owns, never an invented `plugin:<name>`. Direct source kinds must be nonempty strings. Conversion does not infer missing metadata from message text, tool arguments, configuration, or current files.
 
 | Exact V3 `plugin` | V4 `kind` |
 |---|---|
@@ -127,11 +127,11 @@ A plugin source requires a string `plugin`, including the empty string. Conversi
 | `@deepseek-ai/dsh-system-prompt`, on a system-role message | `system-prompt` |
 | `@deepseek-ai/dsh-system-prompt`, on another role | `runtime-context` |
 | Same-name first-party producers listed below | The exact plugin string |
-| Any other plugin name | `plugin:` followed by the complete original name |
+| Any other plugin name | Refused as unsupported migration |
 
 The same-name producers are `agent-instructions`, `session-reference`, `team-message`, `goal`, `skill-invocation`, `skill-catalog`, `coordinator`, `subagent-report`, `subagent-settled`, `webhook`, `agent-message`, `model-selection`, `plan-mode`, `time-context`, `tmux-context`, `user-approval`, `repeat-tool-reminder`, `tool-cordis`, `cordis-host-runner`, `tool-goal`, `tool-jobs`, `hooks-codex`, `hooks-claude-code`, `schedule`, and `dsh-session-title-llm`.
 
-The complete plugin string is retained after `plugin:`: a plugin named `acme` becomes `plugin:acme`. Direct sources, including unknown and already-prefixed kinds, keep their original kind and every own JSON field.
+Direct sources, including unknown and already-prefixed kinds, keep their original kind and every own JSON field; that open vocabulary belongs to native V4 producers, not to this historical conversion.
 
 There is no recursive source search. Captured request text, assistant replay state and streams, tool arguments/content metadata, Team payloads, and arbitrary nested objects remain unchanged unless another explicitly named rule applies.
 

@@ -117,7 +117,7 @@ V3 未知内容标签变为 `plugin:<original-type>`，其他字段原样保留�
 | `session/title-llm-request` | 每个 `data.messages[]` 成员 |
 | `developer/message` | 仅由原生遍历器处理；未知可忽略 V3 事件被命名空间化，其 payload 不被访问 |
 
-插件来源要求字符串 `plugin`，允许空字符串。转换移除该属性、替换 `kind`，并保留其他所有自有 JSON 属性。直接来源 kind 必须为非空字符串。转换不从消息文本、工具参数、配置或当前文件推断缺失元数据。
+插件来源要求字符串 `plugin`，允许空字符串。转换移除该属性、替换 `kind`，并保留其他所有自有 JSON 属性。已发布生产者映射表未列出的插件名以不支持的迁移拒绝：本边只写入某个在装生产者拥有的 producer kind，绝不凭空写出 `plugin:<name>`。直接来源 kind 必须为非空字符串。转换不从消息文本、工具参数、配置或当前文件推断缺失元数据。
 
 | 精确的 V3 `plugin` | V4 `kind` |
 |---|---|
@@ -127,11 +127,11 @@ V3 未知内容标签变为 `plugin:<original-type>`，其他字段原样保留�
 | system 角色消息中的 `@deepseek-ai/dsh-system-prompt` | `system-prompt` |
 | 其他角色中的 `@deepseek-ai/dsh-system-prompt` | `runtime-context` |
 | 下文列出的同名第一方生产者 | 精确的 plugin 字符串 |
-| 其他任何插件名 | `plugin:` 后接完整的原始名称 |
+| 其他任何插件名 | 以不支持的迁移拒绝 |
 
 同名生产者为 `agent-instructions`、`session-reference`、`team-message`、`goal`、`skill-invocation`、`skill-catalog`、`coordinator`、`subagent-report`、`subagent-settled`、`webhook`、`agent-message`、`model-selection`、`plan-mode`、`time-context`、`tmux-context`、`user-approval`、`repeat-tool-reminder`、`tool-cordis`、`cordis-host-runner`、`tool-goal`、`tool-jobs`、`hooks-codex`、`hooks-claude-code`、`schedule` 和 `dsh-session-title-llm`。
 
-完整的插件字符串保留在 `plugin:` 之后：名为 `acme` 的插件变为 `plugin:acme`。直接来源保留原 kind 和每个自有 JSON 字段，包括未知或已有前缀的 kind。
+直接来源保留原 kind 和每个自有 JSON 字段，包括未知或已有前缀的 kind；这套开放词汇属于原生 V4 生产者，不属于本历史转换。
 
 来源查找不递归进行。捕获的请求文本、assistant 回放状态与流、工具参数／内容元数据、Team 载荷以及任意嵌套对象均保留，除非另有明确命名的规则适用。
 

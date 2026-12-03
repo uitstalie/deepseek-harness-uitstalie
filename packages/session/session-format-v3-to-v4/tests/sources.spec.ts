@@ -59,7 +59,7 @@ describe('rewritePluginSource', () => {
     expect(rewritePluginSource({ kind: 'plugin', plugin: 'tools-code-mode' }, 1, 'user')).toEqual({ kind: 'ptc-mode' })
     expect(rewritePluginSource({ kind: 'plugin', plugin: '@deepseek-ai/dsh-system-prompt' }, 1, 'system')).toEqual({ kind: 'system-prompt' })
     expect(rewritePluginSource({ kind: 'plugin', plugin: '@deepseek-ai/dsh-system-prompt' }, 1, 'user')).toEqual({ kind: 'runtime-context' })
-    expect(rewritePluginSource({ kind: 'plugin', plugin: 'external', extra: true }, 1, 'user')).toEqual({ kind: 'plugin:external', extra: true })
+    expect(rewritePluginSource({ kind: 'plugin', plugin: 'tool-jobs', extra: true }, 1, 'user')).toEqual({ kind: 'tool-jobs', extra: true })
   })
 
   it('refuses a plugin field that is not a string', () => {
@@ -69,10 +69,14 @@ describe('rewritePluginSource', () => {
     }
   })
 
-  it('namespaces external plugin names while retaining released first-party producers', () => {
-    for (const plugin of ['plugin', 'user', 'model', 'tool', 'system-prompt', 'runtime-context', 'compact-checkpoint', 'ptc-mode', 'compact-basic', 'auto-review']) {
-      expect(rewritePluginSource({ kind: 'plugin', plugin }, 3, 'user')).toEqual({ kind: `plugin:${plugin}` })
+  it('refuses an unlisted plugin name instead of inventing a producer kind', () => {
+    for (const plugin of ['plugin', 'user', 'model', 'tool', 'system-prompt', 'runtime-context', 'compact-checkpoint', 'ptc-mode', 'compact-basic', 'auto-review', 'external']) {
+      expect(() => rewritePluginSource({ kind: 'plugin', plugin }, 3, 'user'))
+        .toThrow(`plugin source at seq 3 names ${JSON.stringify(plugin)}, which has no current producer kind`)
     }
+  })
+
+  it('retains released first-party producers and their metadata', () => {
     expect(rewritePluginSource({ kind: 'plugin', plugin: 'agent-instructions', form: 'instructions', changes: [] }, 3, 'user'))
       .toEqual({ kind: 'agent-instructions', form: 'instructions', changes: [] })
     expect(rewritePluginSource({ kind: 'plugin', plugin: 'tool-jobs' }, 3, 'user')).toEqual({ kind: 'tool-jobs' })
@@ -81,8 +85,9 @@ describe('rewritePluginSource', () => {
 })
 
 describe('external V3 source identities', () => {
-  it.each(['', 'acme', 'plugin:x', 'source:x', 'message', 'x/y', '\ud800', '__proto__'])('prefixes the complete plugin name %j', (name) => {
-    expect(rewritePluginSource({ kind: 'plugin', plugin: name }, 1, 'user')).toEqual({ kind: `plugin:${name}` })
+  it.each(['', 'acme', 'plugin:x', 'source:x', 'message', 'x/y', '\ud800', '__proto__'])('refuses the unattributed plugin name %j', (name) => {
+    expect(() => rewritePluginSource({ kind: 'plugin', plugin: name }, 1, 'user'))
+      .toThrow(`plugin source at seq 1 names ${JSON.stringify(name)}, which has no current producer kind`)
   })
 
   it.each(['acme', 'plugin:acme', 'source:acme', 'message', 'x/y', '\ud800', '__proto__'])('preserves direct source kind %j and its metadata', (kind) => {
