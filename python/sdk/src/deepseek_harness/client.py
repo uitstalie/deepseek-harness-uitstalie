@@ -64,6 +64,7 @@ class HarnessClient:
         self._session_parents: dict[str, str] = {}
         self._requests: queue.Queue[IncomingRequest | BaseException] = queue.Queue()
         self._stderr_lines: deque[str] = deque(maxlen=400)
+        self._protocol_lines: deque[str] = deque(maxlen=20)
         self._reader_thread: threading.Thread | None = None
         self._stderr_thread: threading.Thread | None = None
         self._question_tasks: dict[str, tuple[threading.Event, threading.Thread]] = {}
@@ -450,12 +451,34 @@ class HarnessClient:
                 try:
                     message = json.loads(line)
                 except json.JSONDecodeError:
+                    self._reject_non_protocol_line(line)
                     continue
                 self._handle_message(message)
         except BaseException as exc:
             self._fail_waiters(exc)
         finally:
             self._fail_waiters(self._runtime_closed_error("DeepSeek Harness runtime stdout closed"))
+
+    def _reject_non_protocol_line(self, line: str) -> None:
+        """Fail pending work on a stdout line outside the JSON-RPC protocol.
+
+        stdout is the protocol channel, so a line that does not parse means the
+        runtime wrote a log line there, encoded a frame differently, or wrote a
+        partial frame. Dropping it would leave callers waiting until a timeout
+        with no clue; the line is kept in the diagnostics and every pending
+        request fails with ``SdkProtocolError``.
+        """
+        text = line.rstrip("\r\n")
+        self._protocol_lines.append(text)
+        proc = self._proc
+        _runtime_logger.error(
+            "dsh runtime[%s] wrote a non-protocol stdout line: %s",
+            None if proc is None else proc.pid,
+            text,
+        )
+        self._fail_waiters(
+            SdkProtocolError(f"DeepSeek Harness runtime wrote a non-JSON line to stdout: {text!r}")
+        )
 
     def _stderr_loop(self) -> None:
         proc = self._proc
@@ -605,6 +628,8 @@ class HarnessClient:
                 parts.append(f"exit code: {exit_code}")
         if self._stderr_lines:
             parts.append("stderr tail:\n" + "\n".join(self._stderr_lines))
+        if self._protocol_lines:
+            parts.append("non-protocol stdout:\n" + "\n".join(self._protocol_lines))
         return "\n".join(parts)
 
     def _default_launch_args(self, env: dict[str, str]) -> tuple[str, ...]:

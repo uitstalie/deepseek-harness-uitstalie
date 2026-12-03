@@ -833,19 +833,19 @@ for line in sys.stdin:
         assert notification.payload["result"]["content_blocks"][0]["text"] == "done"
 
 
-def test_client_ignores_non_json_stdout_lines(tmp_path: Path) -> None:
+def test_client_fails_a_pending_request_on_a_non_json_stdout_line(tmp_path: Path) -> None:
     script = tmp_path / "fake_bridge.py"
     script.write_text(
         """
 import json
-import logging
 import sys
 
-print("node warning: experimental loader", flush=True)
 for line in sys.stdin:
     msg = json.loads(line)
     if msg.get("method") == "initialize":
-        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {"serverInfo": {"name": "fake-dsh"}}}), flush=True)
+        # stdout is the protocol channel: this line can only be a runtime defect,
+        # and answering the request would hide it.
+        print("node warning: experimental loader", flush=True)
     elif msg.get("method") == "shutdown":
         print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": {}}), flush=True)
         break
@@ -853,8 +853,11 @@ for line in sys.stdin:
     )
 
     with HarnessClient(_launch_args=(sys.executable, str(script))) as client:
-        init = client.initialize(provider="deepseek-official", cwd="/workspace", model="dsagent")
-        assert init.serverInfo.name == "fake-dsh"
+        with pytest.raises(
+            SdkProtocolError,
+            match=r"non-JSON line to stdout: 'node warning: experimental loader'",
+        ):
+            client.initialize(provider="deepseek-official", cwd="/workspace", model="dsagent")
 
 
 def test_client_request_times_out_when_bridge_does_not_respond(tmp_path: Path) -> None:
