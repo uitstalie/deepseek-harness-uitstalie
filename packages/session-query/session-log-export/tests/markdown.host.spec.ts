@@ -673,7 +673,7 @@ describe('formatSessionMarkdown', () => {
     expect(markdown).toContain('Final')
   })
 
-  it('renders an orphan tool result without inventing a call name', () => {
+  it('marks an orphan tool result as a missing call instead of inventing one', () => {
     const markdown = renderWithTitle({
       title: 'Orphan',
       events: [
@@ -685,7 +685,9 @@ describe('formatSessionMarkdown', () => {
       ],
     })
 
-    expect(markdown).toContain('**Tool: `unknown`**')
+    expect(markdown).toContain('**Tool result without a recorded call**')
+    expect(markdown).toContain('`missing-call`')
+    expect(markdown).not.toContain('**Tool: `unknown`**')
     expect(markdown).toContain('orphan output')
     expect(markdown).toContain('<details><summary>1 previous message</summary>')
   })

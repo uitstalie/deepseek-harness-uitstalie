@@ -34,6 +34,12 @@ interface ToolEntry {
   result: ToolResult | undefined
 }
 
+interface MissingCallEntry {
+  readonly kind: 'missing-call'
+  readonly callId: string
+  result: ToolResult | undefined
+}
+
 interface ToolResult {
   readonly text: string
   readonly isError: boolean
@@ -45,12 +51,12 @@ interface UserSegment {
   readonly text: string
 }
 
-type TurnEntry = AssistantEntry | ToolEntry
+type TurnEntry = AssistantEntry | ToolEntry | MissingCallEntry
 type TurnSegment = UserSegment | TurnEntry
 
 interface Turn {
   readonly segments: TurnSegment[]
-  readonly calls: Map<string, ToolEntry>
+  readonly calls: Map<string, ToolEntry | MissingCallEntry>
 }
 
 /**
@@ -149,7 +155,9 @@ function collectTurns(events: readonly SessionEvent[]): Turn[] {
         const callId = String(event.data.message.toolCallId)
         let entry = turn.calls.get(callId)
         if (entry === undefined) {
-          entry = { kind: 'tool', name: 'unknown', arguments: '', result: undefined }
+          // Fabricating a tool named "unknown" hides that the log lost the call.
+          // Mark the missing call so the reader sees the gap in the transcript.
+          entry = { kind: 'missing-call', callId, result: undefined }
           turn.segments.push(entry)
           turn.calls.set(callId, entry)
         }
@@ -182,11 +190,18 @@ function renderEntry(entry: TurnEntry): string {
     )
     return `**Assistant**\n\n${text}`
   }
+  if (entry.kind === 'missing-call') {
+    return '**Tool result without a recorded call**\n\nThe Session log carries a result for call '
+      + `\`${escapeWrapperTags(entry.callId)}\` but no matching tool call.\n\n${renderResult(entry.result)}`
+  }
   const heading = `**Tool: \`${escapeWrapperTags(entry.name)}\`**`
   const argumentsText = entry.arguments === ''
     ? '(no arguments)'
     : fenced(jsonArguments(entry.arguments), 'json')
-  const result = entry.result
+  return `${heading}\n\n${argumentsText}\n\n${renderResult(entry.result)}`
+}
+
+function renderResult(result: ToolResult | undefined): string {
   const resultHeading = result?.isError === true ? '**Result (error)**' : '**Result**'
   let resultBody = ''
   if (result === undefined) {
@@ -199,7 +214,7 @@ function renderEntry(entry: TurnEntry): string {
   } else {
     resultBody = fenced(result.text)
   }
-  return `${heading}\n\n${argumentsText}\n\n${resultHeading}\n\n${resultBody}`
+  return `${resultHeading}\n\n${resultBody}`
 }
 
 function visibleContent(content: UserMessage['content']): string {
