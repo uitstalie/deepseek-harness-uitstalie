@@ -336,6 +336,28 @@ describe('Windows token signing', () => {
     }
   })
 
+  it('requires a command interpreter instead of guessing the system drive', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-sign-comspec-'))
+    const certificateFile = join(directory, 'server.cer')
+    const signTool = join(directory, 'signtool.exe')
+    await writeFile(certificateFile, 'code-signing-certificate-fixture')
+    await writeFile(signTool, 'fixture')
+    const previous = process.env.ComSpec
+    try {
+      delete process.env.ComSpec
+      expect(() => createWindowsTokenSigner({
+        certificateFile,
+        signTool,
+        tokenPin: 'token-secret!',
+        keyContainer: 'te-container',
+      })).toThrow(/requires ComSpec/u)
+    }
+    finally {
+      if (previous !== undefined) process.env.ComSpec = previous
+      await rm(directory, { recursive: true })
+    }
+  })
+
   it('removes inherited credentials and redacts SignTool process failures', () => {
     expect(scrubWindowsSigningEnvironment({
       SystemRoot: 'C:\\Windows',

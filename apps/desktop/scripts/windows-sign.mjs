@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { X509Certificate } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import wineVmModule from 'app-builder-lib/out/vm/WineVm.js'
@@ -160,6 +160,23 @@ export function buildWindowsSigningEnvironment(environment, input) {
 }
 
 /**
+ * Resolve the command interpreter that runs each SignTool call.
+ *
+ * @param {string | undefined} configured Release-configured interpreter.
+ * @returns {string} The interpreter to execute.
+ * @throws {Error} when neither the release configuration nor the environment names one.
+ */
+function resolveCommandInterpreter(configured) {
+  const resolved = configured ?? process.env.ComSpec
+  if (resolved === undefined || resolved === '') {
+    // CMD can live on any drive, so a guessed C:\Windows path would either fail
+    // later as a confusing SignTool error or run an unrelated cmd.exe.
+    throw new Error('Windows release signing requires ComSpec (or commandInterpreter) to reach SignTool')
+  }
+  return resolved
+}
+
+/**
  * Serialize SafeNet signing and stop all queued tasks after the first failure.
  *
  * @param {{ certificateFile?: string, signTool?: string, tokenPin?: string, keyContainer?: string, commandInterpreter?: string, runDirectory?: string, stateDirectory?: string, preserveSignature?: (path: string) => Promise<boolean> }} options Release identity, supervised run, verified-copy preservation, and test-only isolated interlock directory.
@@ -169,9 +186,7 @@ export function createWindowsTokenSigner(options) {
   const { path: certificateFile, certificate } = resolveCertificateFile(options.certificateFile)
   const signTool = resolveSignTool(options.signTool)
   const { keyContainer, tokenPin } = resolveTokenIdentity(options)
-  const commandInterpreter = options.commandInterpreter
-    ?? process.env.ComSpec
-    ?? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe')
+  const commandInterpreter = resolveCommandInterpreter(options.commandInterpreter)
   let pending = Promise.resolve()
   return (configuration) => {
     pending = pending.then(async () => {
