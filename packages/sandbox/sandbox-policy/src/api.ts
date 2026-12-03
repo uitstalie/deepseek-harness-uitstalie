@@ -30,7 +30,10 @@ import { homeWriteTool } from './home-write-tool.ts'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent'
 // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
-import { HOME_WRITE_ENABLED, SandboxInvalidRootError, assertSandboxModeEnabled, homeWriteRoots, normalizeSandboxMode } from '@deepseek-ai/dsh-sandbox'
+import {
+  HOME_WRITE_ENABLED, SandboxInvalidRootError, SandboxPreparationError,
+  assertSandboxModeEnabled, homeWriteRoots, normalizeSandboxMode,
+} from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
@@ -421,10 +424,11 @@ export class SandboxPolicyService extends Service {
 
   /**
    * Register one session-scoped filesystem-fence grant. The provider is
-   * consulted on every resolution; a failing provider is logged and ignored so
-   * a broken capability cannot take the whole tool surface down. Only absolute
-   * entries are kept, and duplicates are dropped. The grant never reaches a
-   * process sandbox: see {@link SandboxExecutionPolicy.fsAdditionalWritableRoots}.
+   * consulted on every resolution. A provider that throws fails that resolution
+   * as `SANDBOX_PREPARATION_FAILED`: dropping the grant would turn its defect into
+   * a sandbox denial later. Only absolute entries are kept, and duplicates are
+   * dropped. The grant never reaches a process sandbox: see
+   * {@link SandboxExecutionPolicy.fsAdditionalWritableRoots}.
    * @param provider - the session → extra directories function.
    * @returns the exact disposer that removes the provider.
    */
@@ -446,8 +450,12 @@ export class SandboxPolicyService extends Service {
       try {
         contributed = provider(session)
       } catch (error: unknown) {
-        this.ctx.logger.warn('sandbox-policy: an fs writable-roots provider failed: %s', String(error))
-        continue
+        throw new SandboxPreparationError(
+          `sandbox-policy: an fs writable-roots provider failed for session "${session.id}"; `
+          + 'refusing to resolve a policy that would be missing its grant',
+          'SANDBOX_PREPARATION_FAILED',
+          { cause: error },
+        )
       }
       for (const root of contributed ?? []) {
         if (!isAbsolute(root) || root.includes('\0') || roots.includes(root)) continue

@@ -113,6 +113,16 @@ describe('SandboxPolicyService', () => {
     expect(ctx.sandboxPolicy.resolve({ session: superSession }).fsAdditionalWritableRoots).toBeUndefined()
   })
 
+  it('fails resolution instead of dropping the grant when a provider throws', async () => {
+    const ctx = await mounted({ mode: 'workspace-write', workspaceRoot: '/fallback' })
+    const broken = session('sess-broken', '/projects/broken')
+    ctx.sandboxPolicy.registerFsWritableRoots(() => { throw new Error('grant lookup failed') })
+
+    expect(() => ctx.sandboxPolicy.resolve({ session: broken })).toThrow(
+      expect.objectContaining({ name: 'SandboxPreparationError', code: 'SANDBOX_PREPARATION_FAILED' }),
+    )
+  })
+
   it('rejects a relative additional writable root at load', async () => {
     const ctx = new Context()
     try {
