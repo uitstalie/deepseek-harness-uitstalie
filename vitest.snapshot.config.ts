@@ -2,6 +2,7 @@ import { availableParallelism } from 'node:os'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { defineConfig } from 'vitest/config'
 import { standardDecoratorPlugin, vitestExecArgv } from './vitest.shared.ts'
+import { planWebSnapshotAdapters, webSnapshotAdapterFiles } from './scripts/snapshot-web-adapters.ts'
 
 const DEFAULT_SNAPSHOT_MAX_CONCURRENCY = 5
 
@@ -26,6 +27,12 @@ if (skipWebAdaptersRaw !== undefined && skipWebAdaptersRaw !== '' && skipWebAdap
   throw new Error(`DSH_SNAPSHOT_SKIP_WEB_ADAPTERS must be 1 when set, got ${JSON.stringify(skipWebAdaptersRaw)}`)
 }
 const skipWebAdapters = skipWebAdaptersRaw === '1'
+const webAdapters = planWebSnapshotAdapters({
+  mode: process.env.DSH_EXAMPLE_MODE === 'lib' ? 'lib' : 'source',
+  skip: skipWebAdapters,
+  files: webSnapshotAdapterFiles(import.meta.dirname),
+})
+if (webAdapters.notice !== undefined) console.warn(webAdapters.notice)
 
 const snapshotMaxWorkers = process.env.DSH_SNAPSHOT_MAX_WORKERS
   ? positiveIntFromEnv('DSH_SNAPSHOT_MAX_WORKERS', availableParallelism())
@@ -58,9 +65,8 @@ export default defineConfig({
       'scripts/session-snapshot-corpus.corpus.ts',
       // The assembled Web snapshot executes generated client bundles; source
       // mode remains the zero-build path, while lib mode requires a prior build.
-      // DSH_SNAPSHOT_SKIP_WEB_ADAPTERS=1 (only unset or 1) drops them for a CI
-      // lane whose web snapshot shards already run these files.
-      ...(process.env.DSH_EXAMPLE_MODE === 'lib' && !skipWebAdapters ? ['apps/web/tests/**/*.snapshot.ts'] : []),
+      // A deferring lane prints every file it hands to the Web snapshot lane.
+      ...webAdapters.include,
       'snapshots/**/*.snapshot.ts',
     ],
     // Replay never writes committed outputs and every scenario owns its
