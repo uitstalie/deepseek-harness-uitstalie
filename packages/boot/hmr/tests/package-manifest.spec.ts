@@ -242,6 +242,16 @@ describe('package manifest invalidation', { concurrent: false }, () => {
     expect(failure).toHaveProperty('code', 'ERR_INVALID_PACKAGE_CONFIG')
     expect(failure).toHaveProperty('message', expect.stringContaining(base))
   })
+
+  it('reports an unreadable manifest instead of answering that none exists', async () => {
+    const f = fixture()
+    // A directory where a file is expected fails the read without being absent.
+    mkdirSync(f.manifest, { recursive: true })
+    await f.invalidate(f.manifest)
+    const failure = outcome(() => reader.read(f.manifest))
+    // A missing manifest answers exists:false; an unreadable one must fail the read instead.
+    expect(failure).toHaveProperty('code')
+  })
 })
 
 function outcome(run: () => unknown): unknown {
