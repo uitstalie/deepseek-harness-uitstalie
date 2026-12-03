@@ -327,7 +327,7 @@ describe('ImOutputRegistry buttons', () => {
     expect(warn.mock.calls.some(([fmt, label]) => String(fmt).includes('IM %s was not handled') && label === 'select')).toBe(true)
     // The click's chat receives a reply, so the user is not left with a silently dead control.
     expect(harness.sender.sends).toMatchObject([{
-      chat: chatOf(),
+      chat: chatOf().key,
       content: 'That button action could not be completed. The failure was logged.',
     }])
     warn.mockRestore()

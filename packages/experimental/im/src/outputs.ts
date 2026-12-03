@@ -128,7 +128,7 @@ export class ImOutputRegistry implements ImOutputs {
     const chat = this.deps.im.chat(ImChatKey(button.bot.id, button.chat.id))
     if (chat === undefined) return
     this.ctx.logger.warn('IM button click failed in chat %s: %s', chat.key, failure.message)
-    void this.deps.sender.send(chat, BUTTON_FAILURE_REPLY).catch((error: unknown) => {
+    void this.deps.sender.send(chat.key, BUTTON_FAILURE_REPLY).catch((error: unknown) => {
       this.ctx.logger.warn('IM button failure could not be sent to chat %s: %s', chat.key, String(error))
     })
   }
