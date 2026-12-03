@@ -300,14 +300,21 @@ export class RemoteProcesses {
    * Observe the native managed range used for termination.
    * @param id - the started process reservation.
    * @param signal - cancellation of this observation, leaving ownership intact.
-   * @returns whether the owned process range is empty.
+   * @returns whether the owned process range was observed empty, false when the observation was
+   *   cancelled, and null when the reservation owns a terminal whose managed range this helper
+   *   cannot observe.
    */
-  async wait(id: SshProcessId, signal?: AbortSignal): Promise<boolean> {
+  async wait(id: SshProcessId, signal?: AbortSignal): Promise<boolean | null> {
     if (this.completed.has(id)) return true
     const record = this.record(id)
     await record.start
     if (record.ordinary !== undefined) return record.ordinary.waitForExit(signal)
-    if (record.terminal !== undefined) { await record.terminal.terminate(); return true }
+    if (record.terminal !== undefined) {
+      await record.terminal.terminate()
+      // The PTY exposes the top-level exit only; the terminal session's remaining
+      // members are provider-owned, so emptiness is not observable here.
+      return null
+    }
     throw new Error('SSH process was not started')
   }
 

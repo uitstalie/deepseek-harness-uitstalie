@@ -108,7 +108,8 @@ describe.skipIf(process.platform === 'win32')('SSH helper process settlement', (
         expect(await test.owner.terminal(run.id, 'inspect')).toEqual({ processGroupId: 42, inputWaiting: true })
         expect(await test.owner.terminal(run.id, 'signal', 'SIGINT')).toBe(42)
         expect(child.signalForeground).toHaveBeenCalledWith('SIGINT')
-        expect(await test.owner.wait(run.id)).toBe(true)
+        // The PTY's managed range is not observable here; emptiness is undeterminable.
+        expect(await test.owner.wait(run.id)).toBeNull()
         await expect(test.owner.done(run.id)).resolves.toEqual({ outcome, spills: {}, collected: {} })
         await vi.waitFor(async () => { expect(await readdir(test.root)).toEqual([]) })
         expect(await test.owner.done(run.id)).toEqual({ outcome, spills: {}, collected: {} })

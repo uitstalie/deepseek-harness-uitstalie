@@ -195,9 +195,11 @@ class RemoteProcess implements SubprocessHandle {
       return true
     }
     if (this.termination !== undefined) { await this.termination; return true }
-    const result = await this.ssh.request('process.wait', { id: this.id }, z.boolean(), signal, true)
-    if (result) { this.quiescent = true; this.detachAbort() }
-    return result
+    // null means the helper owns a terminal whose managed range it cannot observe:
+    // report the emptiness as unconfirmed rather than claiming it.
+    const result = await this.ssh.request('process.wait', { id: this.id }, z.boolean().nullable(), signal, true)
+    if (result === true) { this.quiescent = true; this.detachAbort() }
+    return result === true
   }
 
   private async drainOutput(): Promise<void> {
