@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import { expect } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import AgentRegistry, { agentEvents } from '@deepseek-ai/dsh-agent'
+import AgentRegistry, { AgentBusyError, agentEvents } from '@deepseek-ai/dsh-agent'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createInboxStub, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import ForgeService, { changeRequestKey } from '@deepseek-ai/dsh-experimental-forge'
@@ -421,7 +421,7 @@ export function testAgent(ctx: Context, session: Session): TestAgent {
       while (maintenance !== undefined) await maintenance.done
     },
     runMaintenance(task) {
-      if (maintenance !== undefined) throw new Error(`agent "${session.id}" already has active work`)
+      if (maintenance !== undefined) throw new AgentBusyError(session.id)
       const current: Maintenance = { abort: new AbortController(), latched: false, disposed: false, done: Promise.resolve() }
       maintenance = current
       const running = task(current.abort.signal).finally(() => {

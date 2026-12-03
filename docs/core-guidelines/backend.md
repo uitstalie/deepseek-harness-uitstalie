@@ -66,7 +66,7 @@ The `turn/end` event names the turn it ends and why. The listener is an effect o
 - Work before a model request: register an `agent/pre-step` listener.
 - Work when the Agent becomes idle or starts running: listen to `agent/status`.
 - Cleanup of resources owned by one Agent: register it with `agent.ctx.effect()`, which runs the disposer when the Agent scope unwinds. A listener on `agent.ctx` is removed before `agent/disposed` is emitted, so only a longer-lived context, such as the plugin context, can observe `agent/disposed`.
-- Work that must run while the Agent is idle and keep new turns from starting: call `runMaintenance()` synchronously from the listener that observes idleness, such as `agent/status` with `idle`. It throws when other work already owns the Agent.
+- Work that must run while the Agent is idle and keep new turns from starting: call `runMaintenance()` synchronously from the listener that observes idleness, such as `agent/status` with `idle`. It throws `AgentBusyError` when other work already owns the Agent.
 - No event reports the transition you need: add the lifecycle event or API to the package that owns the state, and update its documentation, instead of observing that state from outside.
 
 ### Exception

@@ -3,7 +3,7 @@
  * metadata-only listing, Agent-free history reads, subagent ownership
  * isolation, and prompt failure mapping.
  */
-import { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
 import { SESSION_FORMAT_VERSION, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
@@ -997,14 +997,12 @@ describe('sessions.prompt synchronous rejection', () => {
     await ctx.fiber.dispose()
   })
 
-  it('maps a synchronous send throw (disposed/invalid input) to agent-busy with the reason attached', async () => {
+  it('maps a synchronous AgentBusyError to agent-busy with the reason attached', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
     const session = ctx.sessions.create(sid('session-throwing'))
-    // A live structural stub whose delivery verbs throw synchronously, the
-    // shape a disposed loop presents at this gateway boundary.
     await ctx.agents.register({
       id: session.id,
       session,
@@ -1016,8 +1014,8 @@ describe('sessions.prompt synchronous rejection', () => {
       cancel: vi.fn(), whenIdle: () => Promise.resolve(),
       runMaintenance: async () => { throw new Error('unexpected maintenance') },
       send: vi.fn(), inject: vi.fn(),
-      followup: () => { throw new Error('agent "session-throwing" lifecycle disposed') },
-      steer: () => { throw new Error('agent "session-throwing" lifecycle disposed') },
+      followup: () => { throw new AgentBusyError(session.id) },
+      steer: () => { throw new AgentBusyError(session.id) },
     })
     const remote = await createSessionTestRemote(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
 
@@ -1028,11 +1026,42 @@ describe('sessions.prompt synchronous rejection', () => {
       expect(response.ok).toBe(false)
       if (!response.ok) {
         expect(response.error.code).toBe('session/agent-busy')
-        expect(response.error.message).toBe('prompt rejected: Error: agent "session-throwing" lifecycle disposed')
+        expect(response.error.message).toBe('prompt rejected: agent "session-throwing" already has active work')
         expect(response.error.details).toEqual({
-          reason: 'Error: agent "session-throwing" lifecycle disposed',
+          reason: 'agent "session-throwing" already has active work',
         })
       }
+    }
+  })
+
+  it('propagates a synchronous send failure that is not an AgentBusyError', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(AgentRegistry)
+    const session = ctx.sessions.create(sid('session-throwing-defect'))
+    await ctx.agents.register({
+      id: session.id,
+      session,
+      model: await modelFor(ctx, session),
+      inbox: inboxFor(),
+      status: 'idle',
+      ctx,
+      options: { provider: 'p', model: 'm' },
+      cancel: vi.fn(), whenIdle: () => Promise.resolve(),
+      runMaintenance: async () => { throw new Error('unexpected maintenance') },
+      send: vi.fn(), inject: vi.fn(),
+      followup: () => { throw new Error('admission defect') },
+      steer: () => { throw new Error('admission defect') },
+    })
+    const remote = await createSessionTestRemote(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
+
+    for (const mode of ['queue', 'steer'] as const) {
+      const response = await remote.prompt(promptRequest({
+        sessionId: session.id, mode, content: [{ type: 'text' as const, text: 'x' }],
+      }))
+      expect(response.ok).toBe(false)
+      if (!response.ok) expect(response.error.code).toBe('gateway/internal')
     }
   })
 

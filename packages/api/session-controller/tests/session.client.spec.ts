@@ -1055,6 +1055,18 @@ describe('prompt and cancel errors', () => {
     })
   })
 
+  it('recognizes a legacy agent-busy rejection by its code, not its free-text reason', async ({ mock, start }) => {
+    const session = await sessionBench(mock, start, SID)
+    session.handleBlank(true)
+    // A Host predating typed busy folds any admission failure into this code with a free-text reason.
+    mock.remote.session.prompt.mockResolvedValue(err(
+      new RemoteError('session/agent-busy', 'prompt rejected: Error: busy', { reason: 'Error: busy' }),
+    ))
+    const result = await session.prompt([{ type: 'text', text: '失败的' }], 'queue')
+    expect(result.ok).toBe(false)
+    expect(session.getSnapshot().promptError).toMatchObject({ op: 'send', error: { code: 'session/agent-busy' } })
+  })
+
   it('receives a carrier throw while cancelling as the client\'s gateway/internal fold, landing op=stop', async ({ mock, start }) => {
     const session = await sessionBench(mock, start, SID)
     mock.remote.session.cancel.mockImplementation(() => Promise.reject(new Error('cancel transport down')))

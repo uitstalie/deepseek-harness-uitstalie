@@ -13,7 +13,7 @@ import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { CONTEXT_WINDOW_EXCEEDED_CODE, LlmError } from '@deepseek-ai/dsh-llm'
 import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
-import type { Agent, ModelSelection, PreStepDecision } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, type Agent, type ModelSelection, type PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
@@ -561,6 +561,7 @@ export class BasicCompactionEngine extends CompactionEngine {
         }
       })
     } catch (error: unknown) {
+      if (!(error instanceof AgentBusyError)) throw error
       throw new ManualCompactionError(
         'busy',
         'manual compaction requires an idle agent with no waking queued work',

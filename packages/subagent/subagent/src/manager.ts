@@ -11,7 +11,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { FiberState, type Context } from '@deepseek-ai/cordis'
-import type { Agent, AgentOptions, CreateAgentOptions, ModelSelection } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, type Agent, type AgentOptions, type CreateAgentOptions, type ModelSelection } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { contentHasImage, createUserMessage, errorChain } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock, MessageId, MessageSource } from '@deepseek-ai/dsh-llm'
@@ -805,6 +805,7 @@ export class SubagentManager {
           }
         })
       } catch (error: unknown) {
+        if (!(error instanceof AgentBusyError)) throw error
         // Restoration ends its own maintenance first, so a wake requested during `agent/created` starts a turn.
         throw new SubagentError(
           `subagent "${activation.childId}" received input while restored for model selection; continue it before changing its model`,
@@ -1404,6 +1405,7 @@ export class SubagentManager {
             })
           } catch (_error: unknown) {
             // Another activity already owns the Agent's idle phase.
+            if (!(_error instanceof AgentBusyError)) throw _error
             return Promise.resolve('retry')
           }
           return Promise.resolve({ done })

@@ -891,7 +891,7 @@ describe('Web session model selection', () => {
     saveMode = 'error'
     expect(await remote.prompt(promptRequest({
       sessionId, mode: 'queue', content: [image],
-    }))).toMatchObject({ ok: false, error: { code: 'session/agent-busy' } })
+    }))).toMatchObject({ ok: false, error: { code: 'gateway/internal' } })
     saveMode = 'remote'
     expect(await remote.prompt(promptRequest({
       sessionId, mode: 'queue', content: [image],

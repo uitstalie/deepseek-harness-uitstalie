@@ -7,7 +7,7 @@ import { modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import type { Agent, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, type Agent, type ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
 import { AttachmentError } from '@deepseek-ai/dsh-attachment'
 import type {
   AttachmentAdmissionPart,
@@ -356,8 +356,12 @@ export class SessionCommandController {
         })
       } catch (error: unknown) {
         if (remoteErrorOf(error) !== undefined) throw error
-        const reason = String(error)
-        throw new RemoteError('session/agent-busy', `generation continuation was not accepted: ${reason}`, { reason })
+        if (error instanceof AgentBusyError) {
+          throw new RemoteError('session/agent-busy', `generation continuation was not accepted: ${error.message}`, {
+            reason: error.message,
+          })
+        }
+        throw error
       }
     }
     const admission = resolvePromptFileReceipts(
@@ -402,8 +406,10 @@ export class SessionCommandController {
         if (error instanceof AttachmentError) {
           throw new RemoteError('session/attachment-invalid', error.message, { reason: error.code })
         }
-        const reason = String(error)
-        throw new RemoteError('session/agent-busy', `prompt rejected: ${reason}`, { reason })
+        if (error instanceof AgentBusyError) {
+          throw new RemoteError('session/agent-busy', `prompt rejected: ${error.message}`, { reason: error.message })
+        }
+        throw error
       }
       return { accepted: true }
     }

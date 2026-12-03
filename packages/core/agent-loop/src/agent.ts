@@ -18,7 +18,7 @@ import type {
   PreStepDecision,
   RequestErrorAction,
 } from '@deepseek-ai/dsh-agent'
-import { AgentModel, agentEvents, assembleContextFor, resolveAgentRole } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, AgentModel, agentEvents, assembleContextFor, resolveAgentRole } from '@deepseek-ai/dsh-agent'
 import type { GenerateOptions, LlmCallConfig, Message, PreparedLlmCall } from '@deepseek-ai/dsh-llm'
 import {
   LlmError,
@@ -210,7 +210,7 @@ export class ReactLoopAgent implements Agent {
   }
 
   runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    if (this.phase.kind !== 'idle') throw new Error(`agent "${this.id}" already has active work`)
+    if (this.phase.kind !== 'idle') throw new AgentBusyError(this.id)
     const done = Promise.withResolvers<void>()
     const maintenance: Phase = {
       kind: 'maintenance',

@@ -9,7 +9,7 @@ import SessionStore, { type SessionId, TurnEndReason } from '@deepseek-ai/dsh-se
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-import AgentRegistry, { type Agent, type AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
+import AgentRegistry, { AgentBusyError, type Agent, type AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
 
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 
@@ -365,6 +365,7 @@ describe('agent loop', () => {
     })
     await started.promise
 
+    expect(() => agent.runMaintenance(async () => {})).toThrow(AgentBusyError)
     expect(() => agent.runMaintenance(async () => {})).toThrow('already has active work')
 
     finish.resolve(undefined)

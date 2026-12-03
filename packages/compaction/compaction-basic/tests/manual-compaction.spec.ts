@@ -27,7 +27,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, type Agent } from '@deepseek-ai/dsh-agent'
 import type {
   SummarizationInput,
   SummaryResult,
@@ -214,7 +214,7 @@ function fakeAgent(
     options: { provider: MODEL, model: MODEL },
     runMaintenance<T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> {
       const release = reserve()
-      if (release === undefined) throw new Error('agent already has active work')
+      if (release === undefined) throw new AgentBusyError(session.id)
       return task(maintenanceSignal).finally(release)
     },
   } as unknown as Agent

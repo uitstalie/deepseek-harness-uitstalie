@@ -22,6 +22,7 @@ import { turnBoundaryProjectionDefinition } from './projection.ts'
 export * from './runtime-types.ts'
 export * from './types.ts'
 
+export { AgentBusyError } from './error.ts'
 export { agentRoleOf, assertAgentRole, resolveAgentRole } from './role.ts'
 export type { AgentLineage } from './role.ts'
 export { AgentModel, modelSelectionProjectionDefinition, installModelSelection } from './model-selection.ts'

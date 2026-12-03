@@ -1,4 +1,4 @@
-import { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { Context, FiberState } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
@@ -706,7 +706,7 @@ describe('Session file uploads', () => {
     const { controller, uploads, agent, followup } = await uploadHarness()
     const receipt = await uploads.upload(agent, { data: 'AAAA' }, new AbortController().signal)
     await controller.prompt(promptRequest([{ type: 'file', receiptId: receipt.receiptId }]), USER_SOURCE)
-    followup.mockImplementationOnce(() => { throw new Error('busy') })
+    followup.mockImplementationOnce(() => { throw new AgentBusyError(agent.id) })
     await expect(controller.prompt({
       ...promptRequest([{ type: 'file', receiptId: receipt.receiptId }]),
       requestId: 'req-2' as SessionRequestId,
@@ -718,7 +718,7 @@ describe('Session file uploads', () => {
   it('restores an unbound receipt after prompt delivery fails', async () => {
     const { controller, uploads, agent, followup } = await uploadHarness()
     const receipt = await uploads.upload(agent, { data: 'AAAA' }, new AbortController().signal)
-    followup.mockImplementationOnce(() => { throw new Error('busy') })
+    followup.mockImplementationOnce(() => { throw new AgentBusyError(agent.id) })
     await expect(controller.prompt(promptRequest([
       { type: 'file', receiptId: receipt.receiptId },
     ]), USER_SOURCE)).rejects.toMatchObject({ code: 'session/agent-busy' })

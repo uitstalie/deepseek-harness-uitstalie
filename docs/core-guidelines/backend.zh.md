@@ -66,7 +66,7 @@ export function watchSummaries(agent: Agent): void {
 - 在模型请求之前执行的工作：注册 `agent/pre-step` 监听器。
 - 在 Agent 变为空闲或开始运行时执行的工作：监听 `agent/status`。
 - 清理单个 Agent 拥有的资源：用 `agent.ctx.effect()` 注册清理，Agent scope 展开时会执行其 disposer。注册在 `agent.ctx` 上的监听器在 `agent/disposed` 发出之前就已移除，因此只有寿命更长的上下文（例如插件上下文）才能观察到 `agent/disposed`。
-- 必须在 Agent 空闲时运行并阻止新轮次开始的工作：在观察到空闲的监听器中同步调用 `runMaintenance()`，例如 `status` 为 `idle` 的 `agent/status`。其他工作已占用该 Agent 时，它会抛出异常。
+- 必须在 Agent 空闲时运行并阻止新轮次开始的工作：在观察到空闲的监听器中同步调用 `runMaintenance()`，例如 `status` 为 `idle` 的 `agent/status`。其他工作已占用该 Agent 时，它会抛出 `AgentBusyError`。
 - 没有事件报告所需的状态转换：在拥有该状态的包中添加对应的生命周期事件或 API，并更新其文档，而不是从外部观察该状态。
 
 ### 例外
