@@ -124,6 +124,26 @@ describe('ConfigFormController', () => {
     expect(scope.getSnapshot()).toMatchObject({ status: 'invalid', value: undefined, revision: 2 })
   })
 
+  it('refuses writes under an undecodable revision until a section decodes again', async () => {
+    const describeCall = vi.fn()
+      .mockResolvedValueOnce(described({ preference: 'dark' }, 3))
+      .mockResolvedValueOnce(described({ preference: 'sepia' }, 4))
+      .mockResolvedValueOnce(described({ preference: 'dark' }, 5))
+    const mutate = vi.fn().mockResolvedValueOnce(ok(view({ preference: 'light' }, 5)))
+    const { mirror, scope } = derivedScope({ describe: describeCall, mutate })
+    await mirror.load()
+    await mirror.load()
+    expect(scope.getSnapshot()).toMatchObject({ status: 'invalid', value: { preference: 'dark' }, revision: 4 })
+
+    await expect(scope.set('preference', 'light')).resolves.toBe(false)
+    await expect(scope.mutate([{ op: 'set', path: ['preference'], value: 'light' }])).resolves.toBe(false)
+    expect(mutate).not.toHaveBeenCalled()
+
+    await mirror.load()
+    await expect(scope.set('preference', 'light')).resolves.toBe(true)
+    expect(mutate).toHaveBeenCalledWith('ui-test', [{ op: 'set', path: ['preference'], value: 'light' }], 5)
+  })
+
   it('reports an unexposed namespace as unavailable and recovers when it reappears', async () => {
     const describeCall = vi.fn()
       .mockResolvedValueOnce(described({ preference: 'light' }, 1))
