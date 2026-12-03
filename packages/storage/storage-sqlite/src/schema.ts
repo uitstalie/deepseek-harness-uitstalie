@@ -49,7 +49,8 @@ async function createDatabaseFile(path: string): Promise<void> {
 }
 
 /**
- * Open the database and apply its schema and pragmas. Missing directories and
+ * Open the database and apply its schema and pragmas, then verify the journal
+ * mode SQLite actually runs. Missing directories and
  * database files are created owner-only (`:memory:` skips filesystem setup).
  * A zero `user_version` is stamped with {@link STORAGE_SQLITE_SCHEMA_VERSION};
  * every other non-current version rejects rather than being migrated in place.
@@ -76,7 +77,21 @@ export async function openDatabase(path: string, journalMode: JournalMode): Prom
 function configureDatabase(db: DatabaseSync, path: string, journalMode: JournalMode): void {
   db.exec('PRAGMA foreign_keys = ON')
   // The validated union is safe to interpolate into a non-bindable PRAGMA.
-  db.exec(`PRAGMA journal_mode = ${journalMode.toUpperCase()}`)
+  const requested = journalMode.toUpperCase()
+  db.exec(`PRAGMA journal_mode = ${requested}`)
+  // SQLite keeps the old mode on media that cannot host the requested one
+  // (network mounts, missing shared memory), so read back what actually runs.
+  // An in-memory database has no journal and always reports `memory`.
+  if (path !== ':memory:') {
+    const { journal_mode: applied } = db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }
+    /* v8 ignore next 6 -- a medium that refuses the requested mode is not reproducible in the test sandbox */
+    if (applied.toUpperCase() !== requested) {
+      throw new StorageError(
+        'journal-mode',
+        `storage database at "${path}" runs journal mode "${applied}", not the requested "${requested}"`,
+      )
+    }
+  }
   // `PRAGMA user_version` always returns exactly one row { user_version }.
   const { user_version: onDisk } = db.prepare('PRAGMA user_version').get() as { user_version: number }
   if (onDisk !== 0 && onDisk !== STORAGE_SQLITE_SCHEMA_VERSION) {

@@ -63,6 +63,18 @@ describe('sqlite backend specifics', () => {
     await backend.close()
   })
 
+  it('runs and verifies the configured WAL journal mode instead of discarding the pragma result', async () => {
+    const path = await freshDbPath()
+    const backend = backendAt(path)
+    await backend.kv.open(DESCRIPTOR)
+    const db = new DatabaseSync(path)
+    try {
+      expect(db.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' })
+    } finally {
+      db.close()
+    }
+  })
+
   it.each(['ABORT', 'ROLLBACK'])('restores a batch delete after SQLite %s', async (action) => {
     const path = await freshDbPath()
     const backend = backendAt(path)
