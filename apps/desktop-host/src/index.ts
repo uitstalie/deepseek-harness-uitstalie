@@ -1,8 +1,7 @@
 /** Launch the Desktop profile through the Web application and report its URL to Electron. */
 
-import { delimiter, isAbsolute, join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { createRequire } from 'node:module'
-import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import type { PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 import { formatFatalDiagnostic } from './fatal-diagnostic.ts'
@@ -22,6 +21,7 @@ import { installOperationDiagnostics } from './operation-diagnostics.ts'
 import { runStartupSelfCheck } from './startup-self-check.ts'
 import { DesktopAuthenticationEnd, receiveDesktopSecret } from './authentication.ts'
 import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop'
+import { parseDesktopHostLaunch } from './launch-arguments.ts'
 
 async function main(): Promise<void> {
   const runId = randomUUID() as PluginOperationRunId
@@ -43,17 +43,8 @@ async function main(): Promise<void> {
     if (process.connected) process.disconnect()
     return
   }
-  const runtimeDir = process.argv[2] as string
-  const projectDir = process.argv[3] as string
-  const { values, positionals: [pnpm, nodeBin] } = parseArgs({
-    args: process.argv.slice(5),
-    allowPositionals: true,
-    options: { 'frame-receiver-path': { type: 'string' } },
-  })
-  const receiverPath = values['frame-receiver-path']
-  if (receiverPath !== undefined && !isAbsolute(receiverPath)) throw new Error('--frame-receiver-path must be absolute')
-  // Set before the launch-environment snapshot and profile evaluation; empty means the payload sits beside the runtime directory.
-  const primaryRuntime = process.argv[4] || join(runtimeDir, '..', 'runtime', 'primary-runtime')
+  const { runtimeDir, projectDir, primaryRuntime, packageManager, frameReceiverPath } = parseDesktopHostLaunch(process.argv.slice(2))
+  // Set before the launch-environment snapshot and profile evaluation.
   process.env.DSH_PRIMARY_RUNTIME = primaryRuntime
   const installAnchor = join(runtimeDir, 'node_modules', '@deepseek-ai', 'dsh', 'package.json')
   const profile = loadProfileDirectory('dsh', projectDir, installAnchor)
@@ -81,14 +72,14 @@ async function main(): Promise<void> {
     resolvedProfile: { profile, installAnchor },
     patchFiles: [],
     args: ['--no-open', '--host', '127.0.0.1', '--port', '0'],
-    ...(pnpm === undefined ? {} : {
+    ...(packageManager === undefined ? {} : {
       packageManager: {
         command: process.execPath,
-        args: ['--expose-internals', pnpm],
+        args: ['--expose-internals', packageManager.pnpm],
         env: {
           ELECTRON_RUN_AS_NODE: '1',
           DSH_DESKTOP_NODE_EXECUTABLE: process.execPath,
-          PATH: `${nodeBin ?? ''}${delimiter}${process.env.PATH ?? ''}`,
+          PATH: `${packageManager.nodeBin}${delimiter}${process.env.PATH ?? ''}`,
         },
       },
     }),
@@ -183,7 +174,7 @@ async function main(): Promise<void> {
   installOperationDiagnostics(ctx, record => send({ type: 'plugin-operation', record }), 32, runId)
   control.updateTasks = installDesktopUpdateTaskControl(ctx)
   control.quitInspection = installDesktopQuitInspection(ctx)
-  if (receiverPath !== undefined) ctx.provide('desktopFrameReceiver', { path: receiverPath })
+  if (frameReceiverPath !== undefined) ctx.provide('desktopFrameReceiver', { path: frameReceiverPath })
   await ctx.plugin(sharedTexture)
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })

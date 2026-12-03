@@ -214,7 +214,7 @@ export interface DesktopHostProcessOptions {
   /** Environment inherited by the Host and its plugin subprocesses. Defaults to the current process environment. */
   readonly environment?: NodeJS.ProcessEnv
   /** Dependency payload exposed to the profile as `DSH_PRIMARY_RUNTIME`. */
-  readonly primaryRuntime?: string
+  readonly primaryRuntime: string
   /** Bundled pnpm entry and Node launcher directory, scoped to package operations. */
   readonly packageManager?: { readonly pnpm: string; readonly nodeBin: string }
   /** Absolute path of the receiver preinstalled by Desktop. */
@@ -263,7 +263,7 @@ export class DesktopHostProcess {
     private readonly node: string,
     private readonly runtimeDir: string,
     private readonly projectDir: string,
-    private readonly options: DesktopHostProcessOptions = {},
+    private readonly options: DesktopHostProcessOptions,
   ) {}
 
   /**
@@ -280,8 +280,7 @@ export class DesktopHostProcess {
       entry,
       this.runtimeDir,
       this.projectDir,
-      // Empty asks the Host for the payload beside its runtime directory, so that layout has one owner.
-      primaryRuntime ?? '',
+      primaryRuntime,
       ...packageManager === undefined ? [] : [packageManager.pnpm, packageManager.nodeBin],
       ...(frameReceiverPath === undefined ? [] : ['--frame-receiver-path', frameReceiverPath]),
     ], {
