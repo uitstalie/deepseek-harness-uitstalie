@@ -73,11 +73,13 @@ function degradeMissingImages(
  * @param attachments - mounted attachment store, required only for image requests.
  * @param access - current execution-world path resolver.
  * @param signal - request cancellation.
+ * @param onMissingImage - reports each retained attachment whose bytes are gone before its placeholder replaces it.
  * @returns projected history and prepared image bytes keyed by attachment id.
  */
 export async function prepareImages(
   history: readonly RequestMessage[], connection: Connection, modelId: string,
   attachments: AttachmentStore | undefined, access: ImageAttachmentAccessResolver, signal: AbortSignal,
+  onMissingImage: (attachmentId: ImageAttachmentRef['attachmentId']) => void,
 ): Promise<{ messages: readonly RequestMessage[]; versions: Map<ImageAttachmentRef['attachmentId'], RequestImageAttachment> }> {
   const versions = new Map<ImageAttachmentRef['attachmentId'], RequestImageAttachment>()
   let messages = projectOffloadedImages(history, ref => offloadedImageText(ref, access(ref)))
@@ -97,6 +99,7 @@ export async function prepareImages(
     } catch (error) {
       if (!isMissingAttachment(error)) throw error
       missing.add(ref.attachmentId)
+      onMissingImage(ref.attachmentId)
     }
   }
   if (missing.size > 0) messages = degradeMissingImages(messages, missing)

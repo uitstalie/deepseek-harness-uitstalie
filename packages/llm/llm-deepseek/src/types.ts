@@ -114,6 +114,8 @@ export interface DeepSeekAdapterOptions<Connection extends DeepSeekConnectionOpt
   onExtensionsOmitted?: (detail: { provider: string; model: string; fields: readonly string[]; error: unknown }) => void
   /** Report an extension acceptance failure after HTTP 2xx; the request continues. */
   onExtensionsUnaccepted?: (detail: { provider: string; model: string; error: unknown }) => void
+  /** Report a retained image whose attachment bytes are gone; the request continues with a text placeholder. */
+  onImageMissing?: (detail: { provider: string; model: string; attachmentId: string }) => void
   /** Provider label for selectors; omission uses the protocol family name. */
   providerName?: string
   /** Provider-owned catalog availability; omission exposes no discovery entries. */

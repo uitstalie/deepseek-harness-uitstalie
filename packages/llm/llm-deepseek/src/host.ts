@@ -52,6 +52,7 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
   const degradedReplays = new Set<string>()
   const omittedRoutes = new Set<string>()
   const unacceptedRoutes = new Set<string>()
+  const missingImages = new Set<string>()
   const adapter = new DeepSeekAdapter({
     ...dependencies,
     resolveUserId: () => userId ??= getOrCreateAnonymousUserId(),
@@ -72,6 +73,12 @@ export function registerDeepSeekProvider<C extends DeepSeekConnectionOptions>(
       if (unacceptedRoutes.has(route)) return
       unacceptedRoutes.add(route)
       ctx.logger.warn(`llm-deepseek: route "${route}" request extension acceptance failed; contributors resend on a later request: %o`, error)
+    },
+    onImageMissing: ({ provider, model, attachmentId }) => {
+      const key = `${provider}/${model}\u0000${attachmentId}`
+      if (missingImages.has(key)) return
+      missingImages.add(key)
+      ctx.logger.warn(`llm-deepseek: history for route "${provider}/${model}" references attachment "${attachmentId}" missing from the attachment store; sending a text placeholder instead`)
     },
     resolveAttachments: () => ctx.get('attachments'),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(

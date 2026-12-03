@@ -28,13 +28,19 @@ function store(missingIds: ReadonlySet<string>, failure: 'missing' | 'corrupt' =
   }))
 }
 
-const prepare = (refs: readonly ImageAttachmentRef[], attachments: ReturnType<typeof store>) =>
+const prepare = (
+  refs: readonly ImageAttachmentRef[],
+  attachments: ReturnType<typeof store>,
+  onMissingImage = vi.fn(),
+) =>
   prepareImages(messages(refs), resolveAdapterOptions({}), 'deepseek-flash', attachments,
-    () => ({ readonlyPath: '/workspace/image.png' }), new AbortController().signal)
+    () => ({ readonlyPath: '/workspace/image.png' }), new AbortController().signal, onMissingImage)
 
 describe('missing retained images', () => {
   it('replaces only the reference whose bytes are gone and keeps the readable one', async () => {
-    const prepared = await prepare([present, missing], store(new Set([missing.attachmentId])))
+    const onMissingImage = vi.fn()
+    const prepared = await prepare([present, missing], store(new Set([missing.attachmentId])), onMissingImage)
+    expect(onMissingImage).toHaveBeenCalledExactlyOnceWith(missing.attachmentId)
     expect([...prepared.versions.keys()]).toEqual([present.attachmentId])
     expect(prepared.messages[0]?.content).toMatchObject([
       { type: 'image', attachment: present },
@@ -43,7 +49,9 @@ describe('missing retained images', () => {
   })
 
   it('keeps a request whose images are all gone rather than failing the turn', async () => {
-    const prepared = await prepare([missing], store(new Set([missing.attachmentId])))
+    const onMissingImage = vi.fn()
+    const prepared = await prepare([missing], store(new Set([missing.attachmentId])), onMissingImage)
+    expect(onMissingImage).toHaveBeenCalledExactlyOnceWith(missing.attachmentId)
     expect(prepared.versions.size).toBe(0)
     expect(prepared.messages[0]?.content).toEqual([
       { type: 'text', text: `[image unavailable: attachment ${missing.attachmentId} is missing from the attachment store]` },
@@ -51,8 +59,10 @@ describe('missing retained images', () => {
   })
 
   it('still fails the request on a damaged attachment object', async () => {
-    await expect(prepare([missing], store(new Set([missing.attachmentId]), 'corrupt')))
+    const onMissingImage = vi.fn()
+    await expect(prepare([missing], store(new Set([missing.attachmentId]), 'corrupt'), onMissingImage))
       .rejects.toMatchObject({ code: 'ATTACHMENT_CORRUPT' })
+    expect(onMissingImage).not.toHaveBeenCalled()
   })
 
   it('still fails the request on a store that reports nothing for the reference', async () => {
