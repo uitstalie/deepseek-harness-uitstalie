@@ -14,6 +14,7 @@ import type {
   InboxTarget,
   InboxWireState,
 } from '@deepseek-ai/dsh-agent'
+import { isJsonValue, type JsonValue } from '@deepseek-ai/dsh-util-values'
 import { z } from 'zod'
 
 const messages = z.array(z.custom<UserMessage>(
@@ -29,6 +30,16 @@ const inboxProjectionSchema = z.object({
 const inboxClaimSchema = z.object({
   pending: messages,
   interrupted: messages,
+}).readonly()
+
+/** Pending messages cross the typed Remote face as validated JSON values, never as the fold's `UserMessage`. */
+const wireMessages = z.array(z.custom<JsonValue>(
+  value => typeof value === 'object' && value !== null && typeof Reflect.get(value, 'id') === 'string',
+)).readonly()
+
+const inboxWireSchema = z.object({
+  'next-turn': wireMessages,
+  'next-step': wireMessages,
 }).readonly()
 
 /** `queues` is the wire view; one object lets the view reuse its reference across claim-only changes. */
@@ -85,9 +96,31 @@ function foldInboxSplice(state: InboxProjectionState, event: SessionEvent<'agent
   }
 }
 
-/** The Session log stores losslessly serializable messages. Reuse the queue object for wire change detection. */
+/** One pending message as the wire view; a value the Session log could not hold losslessly fails here. */
+function toWireMessage(message: UserMessage): JsonValue {
+  if (!isJsonValue(message)) {
+    /* v8 ignore next -- Session.append rejects non-JSON splice data, so a folded message is always lossless */
+    throw new Error(`pending inbox message "${message.id}" is not losslessly JSON-serializable`)
+  }
+  return message
+}
+
+/**
+ * Wire projections keyed by the immutable `queues` object, so a claim-only state
+ * change reuses the previous wire value and publishes no change.
+ */
+const wireStates = new WeakMap<InboxState, InboxWireState>()
+
+/** Explicit JSON projection of both queues, so the typed Remote face receives only values its schema accepts. */
 function toInboxWireState(state: InboxState): InboxWireState {
-  return state as unknown as InboxWireState
+  const cached = wireStates.get(state)
+  if (cached !== undefined) return cached
+  const view: InboxWireState = {
+    'next-turn': state['next-turn'].map(toWireMessage),
+    'next-step': state['next-step'].map(toWireMessage),
+  }
+  wireStates.set(state, view)
+  return view
 }
 
 /** Reconstruct the queues and claim settlement from the same validated splices. */
@@ -122,7 +155,7 @@ export const inboxProjectionDefinition = {
     }
   },
   wire: {
-    viewSchema: inboxProjectionSchema as unknown as z.ZodType<InboxWireState>,
+    viewSchema: inboxWireSchema,
     view: ({ queues }) => toInboxWireState(queues),
   },
   stateVersion: 3,

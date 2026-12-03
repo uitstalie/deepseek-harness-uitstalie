@@ -177,9 +177,9 @@ export function snapshotJsonValue<T>(value: T): T | undefined {
 /**
  * Test the same lossless JSON rules as {@link snapshotJsonValue} without detaching the value.
  * @param value - candidate value to test.
- * @returns whether the value survives a JSON round trip without loss.
+ * @returns whether the value survives a JSON round trip without loss; narrows the value to {@link JsonValue}.
  */
-export function isJsonValue(value: unknown): boolean {
+export function isJsonValue(value: unknown): value is JsonValue {
   return walkJsonValue(value, false) === true
 }
 

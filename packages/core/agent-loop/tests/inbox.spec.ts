@@ -9,6 +9,13 @@ import { describe, expect, it, onTestFinished } from 'vitest'
 import { inboxProjectionDefinition, ReactLoopInbox } from '../src/inbox.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    /** Source carrying a value the Session log cannot hold as lossless JSON. */
+    'test-opaque': { kind: 'test-opaque'; value: unknown }
+  }
+}
+
 function unsupportedInbox(): Agent['inbox'] {
   const rejectMutation = (): never => {
     throw new Error('this test Agent does not support Inbox mutations')
@@ -117,6 +124,16 @@ describe('ReactLoopInbox', () => {
     first.clear()
     expect(second.nextTurn).toEqual([])
     expect(ctx.sessionProjections.snapshot(session).values.inbox).toBeUndefined()
+  })
+
+  it('depends on the log rejecting non-JSON splice data before the wire projection', async () => {
+    const { session } = await inboxAgent('inbox-wire-json')
+    expect(() => session.append('agent/inbox/spliced', {
+      target: 'next-turn', start: 0, inserted: [createUserMessage({
+        content: [{ type: 'text', text: 'opaque' }],
+        source: { kind: 'test-opaque', value: new Date(0) },
+      })],
+    })).toThrow('carries non-JSON-serializable data')
   })
 
   it('rejects invalid durable coordinates and duplicate identities during reconstruction', async () => {
