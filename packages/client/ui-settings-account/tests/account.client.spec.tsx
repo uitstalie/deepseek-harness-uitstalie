@@ -559,7 +559,7 @@ it.each(['failed', 'expired'] as const)('allows a new sign-in after the attempt 
 
 it('shows unavailable details and keeps external Platform links usable in a browser', () => {
   mount({ status: 'credential-stored', attempt: null }, en, {
-    profile: { status: 'failed' }, balance: { status: 'failed' },
+    profile: { status: 'failed', reason: 'network' }, balance: { status: 'failed', reason: 'network' },
   })
   expect(screen.getByText(en.profileUnavailable)).toBeTruthy()
   // The failed read keeps its copy in both balance rows, now as links into Platform.
@@ -576,7 +576,7 @@ it('shows unavailable details and keeps external Platform links usable in a brow
 it('opens the embedded Platform page from a failed balance row on Desktop', async () => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   const platform: PlatformBridge = { open: vi.fn(async () => {}), setBounds: vi.fn(async () => {}), close: vi.fn(async () => {}) }
-  mount({ status: 'credential-stored', attempt: null }, en, { balance: { status: 'failed' } }, platform)
+  mount({ status: 'credential-stored', attempt: null }, en, { balance: { status: 'failed', reason: 'network' } }, platform)
   // Both failed rows reach the same destination as the Usage action, so the user can
   // inspect the balance the Harness could not load without leaving the app.
   await act(async () => { fireEvent.click(screen.getAllByRole('link', { name: en.balanceUnavailable })[0]!) })
@@ -606,7 +606,7 @@ it('reports a rejected settings login and disables login while initial state is 
 })
 
 it('dismisses a collapsed menu and hands its login dialog to the API-key onboarding step', async () => {
-  const operations = mount({ status: 'credential-stored', attempt: null }, en, { profile: { status: 'failed' } })
+  const operations = mount({ status: 'credential-stored', attempt: null }, en, { profile: { status: 'failed', reason: 'network' } })
   cleanup()
   const { AccountMenu } = await import('../src/client/AccountMenu.tsx')
   const openOnboarding = vi.fn()

@@ -155,7 +155,7 @@ describe('the agent-preset roster store', () => {
   })
 
   it('treats an unmounted namespace as an empty roster', async () => {
-    const controller = derivedController({ get: () => undefined, remote: {} } as ClientContext)
+    const controller = derivedController({ get: () => undefined, remote: {} } as never)
 
     await controller.load()
 
