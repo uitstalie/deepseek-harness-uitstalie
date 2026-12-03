@@ -311,10 +311,11 @@ describe('render', () => {
   })
 
   const noImages = officeToolError('MODEL_DOES_NOT_SUPPORT_IMAGES')
+  const unknownModalities = officeToolError('MODEL_MODALITIES_UNKNOWN')
 
   it.each([
     ['a text-only model', { model: 'text' }, 'model "text" does not accept images', noImages],
-    ['a model without declared input modalities', { model: 'legacy' }, 'model "legacy" does not accept images', noImages],
+    ['a model without declared input modalities', { model: 'legacy' }, 'model "legacy" does not declare its input modalities', unknownModalities],
     ['an unresolved route', { model: undefined }, 'the current model route could not be resolved', contextUnavailable],
     ['no attachment service', { attachments: false }, 'no attachment service is mounted', contextUnavailable],
     ['no model runtime', { llm: false }, 'the current model route could not be resolved', contextUnavailable],

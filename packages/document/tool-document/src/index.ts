@@ -329,7 +329,8 @@ function officeFailure(verb: string, path: string, error: unknown, renderer?: Do
 
 /**
  * Require the calling model route to declare image input. The route is the Session's latest request header
- * configuration, falling back to the agent options; a model whose capability is unknown is refused.
+ * configuration, falling back to the agent options. A route that declares no modalities at all is refused as
+ * `MODEL_MODALITIES_UNKNOWN`, distinct from a declared route without image input.
  */
 async function assertRenderRoute(ctx: Context, agent: Agent, signal: AbortSignal, displayPath: string): Promise<void> {
   const llm = ctx.get('llm')
@@ -339,7 +340,13 @@ async function assertRenderRoute(ctx: Context, agent: Agent, signal: AbortSignal
   if (llm === undefined || provider === undefined || model === undefined) {
     throw new ToolContextUnavailableError(`cannot render "${displayPath}": the current model route could not be resolved`)
   }
-  const { inputModalities = [] } = await llm.resolveModelInfo(provider, model, signal)
+  const { inputModalities } = await llm.resolveModelInfo(provider, model, signal)
+  if (inputModalities === undefined) {
+    throw new OfficeToolError(
+      `cannot render "${displayPath}": model "${model}" does not declare its input modalities`,
+      'MODEL_MODALITIES_UNKNOWN',
+    )
+  }
   if (!inputModalities.includes('image')) {
     throw new OfficeToolError(`cannot render "${displayPath}": model "${model}" does not accept images`, 'MODEL_DOES_NOT_SUPPORT_IMAGES')
   }

@@ -23,6 +23,8 @@ import type { OfficeKitErrorCode } from '@deepseek-ai/dsh-office-kit'
  * - `MODEL_DOES_NOT_SUPPORT_IMAGES`: the calling model route does not declare image input, so `document_render` cannot
  *   return images; switch to an image-capable model. The value matches the attachment refusal reason of the same
  *   name.
+ * - `MODEL_MODALITIES_UNKNOWN`: the model metadata does not declare its input modalities, so this tool cannot tell
+ *   whether `document_render` may return images; the model information table is incomplete, not the model.
  */
 export const OFFICE_TOOL_ERROR_CODES = [
   'OFFICE_UNAVAILABLE',
@@ -38,6 +40,7 @@ export const OFFICE_TOOL_ERROR_CODES = [
   'OFFICE_CONVERSION_FAILED',
   'OFFICE_UNSUPPORTED_REMOTE_WORKSPACE',
   'MODEL_DOES_NOT_SUPPORT_IMAGES',
+  'MODEL_MODALITIES_UNKNOWN',
 ] as const
 
 /** One Office tool failure code. */
