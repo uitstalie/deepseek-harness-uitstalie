@@ -238,9 +238,12 @@ export class SessionProjectionCache extends Service {
         events,
         SessionLogOffset(0),
       )
-    } catch {
-      // Cached rows are disposable derived data. Retry from the exact log so a
-      // stale schema cannot make a valid Session unreadable.
+    } catch (error) {
+      // Cached rows are disposable derived data, but a schema-wide mismatch must stay visible:
+      // otherwise every Session silently pays a full-log refold and nobody repairs the unit schema.
+      this.ctx.logger.warn(
+        `session projection cache: cached rows for "${session.id}" (format ${String(record.identity.formatVersion)}, inherited cut ${String(record.identity.inheritedEventCount ?? 0)}) could not hydrate; refolding from the log: ${String(error)}`,
+      )
       return this.ctx.sessionProjections.hydrate(session, {}, events, SessionLogOffset(0))
     }
   }

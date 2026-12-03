@@ -820,7 +820,8 @@ describe('SessionProjectionCache cold-read seeding', () => {
     await seedRecord(root, 'prepared-fallback', {
       'cache-test/marks': { ver: 1, seq: SessionSeq(1), val: { marks: 'malformed' } },
     })
-    const { cache } = await harness({ root })
+    const { cache, ctx } = await harness({ root })
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
     const events = storedLog([['fresh']])
 
     // A matching row hydrates the prepared Session without a persistence read.
@@ -839,6 +840,9 @@ describe('SessionProjectionCache cold-read seeding', () => {
       asOfSeq: 2,
       values: { 'cache-test/marks': { marks: ['fresh'] } },
     })
+    // The discarded cache row is reported with its identity, not silently refolded.
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('cached rows for "prepared-fallback"'))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('format 4'))
 
     // No row at all: hydrate from init over the exact log.
     const bare = headerOf(brandString<SessionId>('prepared-bare'))
