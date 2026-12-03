@@ -631,11 +631,13 @@ export class PermissionPresetService extends TypertRemoteService {
           session.append('permission/preset', { preset: before.preset, reason: 'compensate a failed permission switch' })
         })
       }
-      if (before.sandbox !== undefined && current().sandbox !== before.sandbox) {
-        compensate('sandbox', () => { setSandboxMode(session, before.sandbox) })
+      const previousSandbox = before.sandbox
+      if (previousSandbox !== undefined && current().sandbox !== previousSandbox) {
+        compensate('sandbox', () => { setSandboxMode(session, previousSandbox) })
       }
-      if (before.approval !== undefined && current().approval !== before.approval) {
-        compensate('approval', () => { setApproval(before.approval) })
+      const previousApproval = before.approval
+      if (previousApproval !== undefined && current().approval !== previousApproval) {
+        compensate('approval', () => { setApproval(previousApproval) })
       }
       const detail = compensationErrors.length === 0
         ? before.needsRepair
