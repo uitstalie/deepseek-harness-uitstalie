@@ -1,58 +1,43 @@
 from __future__ import annotations
 
-import json
 import os
 import platform
 import runpy
 import stat
+import sys
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
-def _load_platforms() -> dict[str, tuple[str, str]]:
-    """Load and validate the platform manifest inside an isolated wheel build."""
-    path = Path(__file__).with_name("platforms.json")
-    try:
-        payload = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as error:
-        raise RuntimeError(f"could not read runtime platform manifest from {path}") from error
-    if not isinstance(payload, dict) or not payload:
-        raise RuntimeError(f"{path} must contain a non-empty platform object")
-    platforms: dict[str, tuple[str, str]] = {}
-    for name, raw in payload.items():
-        if (
-            not isinstance(name, str)
-            or not isinstance(raw, dict)
-            or set(raw) != {"tag", "executable"}
-            or not isinstance(raw["tag"], str)
-            or not isinstance(raw["executable"], str)
-        ):
-            raise RuntimeError(f"{path} platform entries must contain string tag and executable fields")
-        platforms[name] = (raw["tag"], raw["executable"])
-    return platforms
+# The manifest loader lives in the package that ships it, so the build hook,
+# the release staging script, and the installed runtime share one table.
+_MANIFEST = runpy.run_path(
+    str(Path(__file__).resolve().parent / "src" / "deepseek_harness_runtime" / "_manifest.py")
+)
+_PLATFORMS = _MANIFEST["load_platforms"]()
+_HOST_PLATFORM = _MANIFEST["host_platform"]
 
 
-_PLATFORMS = _load_platforms()
-
-
-def _host_platform_tag() -> str:
-    machine = platform.machine().lower()
-    arch = "arm64" if machine in {"arm64", "aarch64"} else "x64" if machine in {"x86_64", "amd64"} else machine
-    system = platform.system().lower()
-    key = (
-        f"macos-{arch}"
-        if system == "darwin"
-        else f"linux-{arch}"
-        if system == "linux"
-        else f"win-{arch}"
-        if system == "windows"
-        else system
-    )
-    try:
-        return _PLATFORMS[key][0]
-    except KeyError as exc:
-        raise RuntimeError(f"unsupported deepseek-harness-runtime-bin build platform: {key}") from exc
+def _build_platform():
+    """Select the wheel target from the requested tag or the building host."""
+    requested = os.environ.get("DSH_RUNTIME_PLATFORM_TAG")
+    if requested:
+        for entry in _PLATFORMS.values():
+            if entry.tag == requested:
+                return entry
+        supported = ", ".join(sorted(entry.tag for entry in _PLATFORMS.values()))
+        raise RuntimeError(
+            f"unsupported DSH_RUNTIME_PLATFORM_TAG {requested!r}; expected one of {supported}"
+        )
+    entry = _HOST_PLATFORM(sys.platform, platform.machine())
+    if entry is None:
+        supported = ", ".join(sorted(_PLATFORMS))
+        raise RuntimeError(
+            "unsupported deepseek-harness-runtime-bin build platform: "
+            f"sys.platform={sys.platform!r}, machine={platform.machine()!r}; supported: {supported}"
+        )
+    return entry
 
 
 class RuntimeBuildHook(BuildHookInterface):
@@ -66,15 +51,10 @@ class RuntimeBuildHook(BuildHookInterface):
                 "deepseek-harness-runtime-bin is wheel-only; build and publish platform wheels only."
             )
 
-        platform_tag = os.environ.get("DSH_RUNTIME_PLATFORM_TAG") or _host_platform_tag()
-        matches = [value for value in _PLATFORMS.values() if value[0] == platform_tag]
-        if len(matches) != 1:
-            supported = ", ".join(value[0] for value in _PLATFORMS.values())
-            raise RuntimeError(
-                f"unsupported DSH_RUNTIME_PLATFORM_TAG {platform_tag!r}; expected one of {supported}"
-            )
-        expected_executable = matches[0][1]
-        target = next(name for name, value in _PLATFORMS.items() if value[0] == platform_tag)
+        entry = _build_platform()
+        platform_tag = entry.tag
+        expected_executable = entry.executable
+        target = entry.name
         runtime_dir = Path(self.root) / "src" / "deepseek_harness_runtime" / "runtime"
         runtime_files = sorted(
             (path for path in runtime_dir.iterdir() if path.name != "node") if runtime_dir.is_dir() else []
@@ -84,7 +64,7 @@ class RuntimeBuildHook(BuildHookInterface):
             if expected_executable.endswith(".exe")
             else [expected_executable, f"{expected_executable}-rg"]
         )
-        if "-macos-" in expected_executable:
+        if entry.system == "darwin":
             expected_files.append(f"{expected_executable}-spawn-helper")
         resources = runtime_dir / target
         expected_files.append(resources.name)

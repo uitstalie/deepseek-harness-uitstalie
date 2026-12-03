@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = runpy.run_path(str(ROOT / "scripts" / "build-python-release.py"))
 MACOS_PLATFORMS = {
-    name: details[0]
-    for name, details in RELEASE["PLATFORMS"].items()
+    name: platform.tag
+    for name, platform in RELEASE["PLATFORMS"].items()
     if name.startswith("macos-")
 }
 

@@ -57,7 +57,7 @@ describe('verifyRuntimeClosure', () => {
   it('requires only plugins active for each published target', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: { '@scope/shared': 'workspace:^' } },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
       'preset:standard': `
 - id: tools
   name: cordis:group
@@ -90,7 +90,7 @@ describe('verifyRuntimeClosure', () => {
   it('treats an unsupported disabled expression as active on every target', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: {} },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
       'preset:standard': `
 - id: conditional
   name: '@scope/conditional'
@@ -108,7 +108,7 @@ describe('verifyRuntimeClosure', () => {
   it('does not interpret an ordinary plugin array config as nested Loader entries', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: { '@scope/plugin': 'workspace:^' } },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
       'preset:standard': `
 - id: plugin
   name: '@scope/plugin'
@@ -125,7 +125,7 @@ describe('verifyRuntimeClosure', () => {
   it('requires preset plugins to be linked from the workspace', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: { '@scope/plugin': '1.2.3' } },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
       'preset:standard': `
 - id: plugin
   name: '@scope/plugin'
@@ -142,7 +142,7 @@ describe('verifyRuntimeClosure', () => {
   it('fails when no shipped preset is discovered', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: {} },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
     })
 
     const result = await verifyRuntimeClosure(root)
@@ -156,21 +156,21 @@ describe('verifyRuntimeClosure', () => {
   it('fails when the runtime platform manifest has no targets', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: {} },
-      'python/sdk-runtime/platforms.json': {},
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': {},
       'preset:standard': '[]\n',
     })
 
     const result = await verifyRuntimeClosure(root)
 
     expect(result.failures).toEqual([
-      'python/sdk-runtime/platforms.json defines no runtime targets',
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json defines no runtime targets',
     ])
   })
 
   it('retains the required workspace-peer closure check', async () => {
     const root = fixture({
       'python/sdk-runtime/package.json': { name: 'runtime', dependencies: { '@scope/root': 'workspace:^' } },
-      'python/sdk-runtime/platforms.json': platforms,
+      'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json': platforms,
       'preset:minimal': '[]\n',
     })
     workspace(root, '@scope/root', {

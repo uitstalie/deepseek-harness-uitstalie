@@ -28,14 +28,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from ._manifest import host_platform, load_platforms, platform as declared_platform
 from ._resources import validate_downloads, validate_resources, office_launch_args
 
 PACKAGE_METADATA_FILENAME = "deepseek-harness-runtime.json"
 
 RUNTIME_MODE_ENV_VAR = "DSH_RUNTIME_MODE"
-
-_PLATFORM_TAGS = {"linux": "linux", "darwin": "macos", "win32": "win"}
-_ARCH_TAGS = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}
 
 _EXE_ACQUISITION_HINT = (
     "Two ways to get the executable: run `scripts/build-exe-for-python-sdk.ts` (via tsx) in a "
@@ -44,6 +43,14 @@ _EXE_ACQUISITION_HINT = (
     "against a repo source build, explicitly select the dev-only node carrier with "
     f"{RUNTIME_MODE_ENV_VAR}=node (or resolve_bundled_launch_args('node'))."
 )
+
+
+class UnsupportedPlatformError(FileNotFoundError):
+    """No runtime wheel is published for the current host.
+
+    Subclasses ``FileNotFoundError`` because the carrier is unavailable, and
+    keeps that case distinct from a wheel whose declared payload is missing.
+    """
 
 
 def bundled_package_dir() -> Path:
@@ -58,25 +65,26 @@ def bundled_package_dir() -> Path:
 def bundled_runtime_path() -> Path:
     """Absolute path of the bundled single-file runtime executable for the current platform.
 
-    Raises FileNotFoundError when the platform is unsupported, the executable
-    has not been placed into this package, the ripgrep sidecar or download
-    manifest is missing, or the required macOS spawn helper is missing.
-    Invalid download metadata raises ValueError. Missing executable messages name
-    the acquisition routes (acquisition strategy is deliberately separate from
-    this lookup interface, so an on-demand download can replace it without
-    touching callers).
+    Raises UnsupportedPlatformError when the packaged platform manifest does not
+    name this host, and FileNotFoundError when the executable has not been
+    placed into this package, the ripgrep sidecar or download manifest is
+    missing, or the required macOS spawn helper is missing. Invalid download
+    metadata raises ValueError. Missing executable messages name the acquisition
+    routes (acquisition strategy is deliberately separate from this lookup
+    interface, so an on-demand download can replace it without touching
+    callers).
     """
     tag = _current_platform_tag()
-    extension = ".exe" if tag.startswith("win-") else ""
-    path = bundled_package_dir() / "runtime" / f"deepseek-harness-sdk-runtime-{tag}{extension}"
+    entry = declared_platform(tag)
+    path = bundled_package_dir() / "runtime" / entry.executable
     if not path.is_file():
         raise FileNotFoundError(
             f"deepseek-harness-runtime-bin is missing the runtime executable at {path}. "
             + _EXE_ACQUISITION_HINT
         )
     ripgrep = (
-        path.with_name(f"{path.stem}-rg.exe")
-        if tag.startswith("win-")
+        path.with_name(f"{path.name.removesuffix('.exe')}-rg.exe")
+        if entry.executable.endswith(".exe")
         else Path(f"{path}-rg")
     )
     if not ripgrep.is_file():
@@ -84,7 +92,7 @@ def bundled_runtime_path() -> Path:
             f"deepseek-harness-runtime-bin is missing the ripgrep sidecar at {ripgrep}. "
             + _EXE_ACQUISITION_HINT
         )
-    if tag.startswith("macos-"):
+    if entry.system == "darwin":
         helper = Path(f"{path}-spawn-helper")
         if not helper.is_file():
             raise FileNotFoundError(
@@ -119,19 +127,15 @@ def resolve_bundled_launch_args(mode: str | None = None) -> tuple[str, ...]:
 
 
 def _current_platform_tag() -> str:
-    plat = _PLATFORM_TAGS.get(sys.platform)
-    arch = _ARCH_TAGS.get(platform.machine().lower())
-    if (
-        plat is None
-        or arch is None
-        or (plat == "win" and arch != "x64")
-    ):
-        raise FileNotFoundError(
+    entry = host_platform(sys.platform, platform.machine())
+    if entry is None:
+        supported = ", ".join(sorted(load_platforms()))
+        raise UnsupportedPlatformError(
             "no bundled DeepSeek Harness SDK runtime exists for this platform "
             f"(sys.platform={sys.platform!r}, machine={platform.machine()!r}); supported: "
-            "Linux x64/arm64, macOS x64/arm64, and Windows x64. " + _EXE_ACQUISITION_HINT
+            f"{supported}. " + _EXE_ACQUISITION_HINT
         )
-    return f"{plat}-{arch}"
+    return entry.name
 
 
 def _node_launch_args() -> tuple[str, str]:
@@ -212,6 +216,7 @@ def main() -> None:
 __all__ = [
     "PACKAGE_METADATA_FILENAME",
     "RUNTIME_MODE_ENV_VAR",
+    "UnsupportedPlatformError",
     "bundled_package_dir",
     "bundled_runtime_path",
     "download_office",

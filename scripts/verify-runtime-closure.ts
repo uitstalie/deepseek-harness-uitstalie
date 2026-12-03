@@ -54,7 +54,9 @@ export async function verifyRuntimeClosure(
   const runtimeName = runtimeManifest.name ?? manifestPath
   const workspace = await loadWorkspacePackages(root)
   const runtimeDependencies = runtimeManifest.dependencies ?? {}
-  const platforms = includePresets ? await loadJson<RuntimePlatformManifest>(resolve(root, 'python/sdk-runtime/platforms.json')) : {}
+  const platforms = includePresets
+    ? await loadJson<RuntimePlatformManifest>(resolve(root, 'python/sdk-runtime/src/deepseek_harness_runtime/platforms.json'))
+    : {}
   const presetPaths = includePresets ? globSync(AGENT_PRESET_GLOB, { cwd: root }).sort() : []
   const targets = Object.keys(platforms).sort()
   const parents = new Map<string, string | undefined>()
@@ -68,7 +70,9 @@ export async function verifyRuntimeClosure(
 
   const failures: string[] = []
   if (includePresets && presetPaths.length === 0) failures.push(`no agent presets matched ${AGENT_PRESET_GLOB}`)
-  if (includePresets && targets.length === 0) failures.push('python/sdk-runtime/platforms.json defines no runtime targets')
+  if (includePresets && targets.length === 0) {
+    failures.push('python/sdk-runtime/src/deepseek_harness_runtime/platforms.json defines no runtime targets')
+  }
   failures.push(...await missingPresetPlugins(root, runtimeDependencies, presetPaths, targets))
   for (let index = 0; index < queue.length; index += 1) {
     const packageName = queue[index]

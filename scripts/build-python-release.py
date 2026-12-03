@@ -20,30 +20,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SDK_DISTRIBUTION = "deepseek-harness-sdk"
 RUNTIME_DISTRIBUTION = "deepseek-harness-runtime-bin"
-PLATFORM_MANIFEST = ROOT / "python" / "sdk-runtime" / "platforms.json"
+PLATFORM_MANIFEST = ROOT / "python" / "sdk-runtime" / "src" / "deepseek_harness_runtime" / "platforms.json"
 
-
-def load_platforms(path: Path = PLATFORM_MANIFEST) -> dict[str, tuple[str, str]]:
-    """Load the release platform tag and executable pairs from the build manifest."""
-    try:
-        payload = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as error:
-        raise ValueError(f"could not read runtime platform manifest from {path}") from error
-    if not isinstance(payload, dict) or not payload:
-        raise ValueError(f"{path} must contain a non-empty platform object")
-    platforms: dict[str, tuple[str, str]] = {}
-    for name, raw in payload.items():
-        if (
-            not isinstance(name, str)
-            or not isinstance(raw, dict)
-            or set(raw) != {"tag", "executable"}
-            or not isinstance(raw["tag"], str)
-            or not isinstance(raw["executable"], str)
-        ):
-            raise ValueError(f"{path} platform entries must contain string tag and executable fields")
-        platforms[name] = (raw["tag"], raw["executable"])
-    return platforms
-
+# Validation and host matching live with the manifest that ships in the wheel.
+_MANIFEST = runpy.run_path(str(PLATFORM_MANIFEST.with_name("_manifest.py")))
+load_platforms = _MANIFEST["load_platforms"]
+Platform = _MANIFEST["Platform"]
 
 PLATFORMS = load_platforms()
 
@@ -85,8 +67,9 @@ def main() -> None:
             environment = None
             expected = output_dir / f"deepseek_harness_sdk-{wheel_version}-py3-none-any.whl"
         else:
-            platform_tag, executable_name = PLATFORMS[args.platform]
-            stage_runtime(staging, wheel_version, args.runtime_exe.resolve(), executable_name)
+            platform = PLATFORMS[args.platform]
+            stage_runtime(staging, wheel_version, args.runtime_exe.resolve(), platform.executable)
+            platform_tag = platform.tag
             environment = {"DSH_RUNTIME_PLATFORM_TAG": platform_tag}
             expected = output_dir / f"deepseek_harness_runtime_bin-{wheel_version}-py3-none-{platform_tag}.whl"
         command = ["uv", "build", "--wheel", "--out-dir", str(output_dir), str(staging)]
@@ -233,11 +216,11 @@ def verify_wheel(
     wheel: Path,
     package: str,
     version: str,
-    platform: tuple[str, str] | None,
+    platform: Platform | None,
 ) -> None:
     if wheel.stat().st_size > 100_000_000:
         raise RuntimeError(f"{wheel} is {wheel.stat().st_size} bytes and exceeds the PyPI single-file limit of 100000000 bytes")
-    expected_tag = "py3-none-any" if platform is None else f"py3-none-{platform[0]}"
+    expected_tag = "py3-none-any" if platform is None else f"py3-none-{platform.tag}"
     expected_distribution = SDK_DISTRIBUTION if package == "sdk" else RUNTIME_DISTRIBUTION
     dist_info = f"{expected_distribution.replace('-', '_')}-{version}.dist-info"
     with zipfile.ZipFile(wheel) as archive:
@@ -268,23 +251,39 @@ def verify_wheel(
         ]
         if package == "runtime":
             assert platform is not None
-            resources = platform[1].removeprefix("deepseek-harness-sdk-runtime-").removesuffix(".exe")
-            expected_files = sorted((*runtime_filenames(platform[1]), resources))
+            manifest_name = "deepseek_harness_runtime/platforms.json"
+            if manifest_name not in archive.namelist():
+                raise RuntimeError(f"{wheel} is missing the packaged platform manifest {manifest_name}")
+            packaged_manifest = json.loads(archive.read(manifest_name))
+            if packaged_manifest != json.loads(PLATFORM_MANIFEST.read_text(encoding="utf-8")):
+                raise RuntimeError(f"{wheel} carries a platform manifest that differs from {PLATFORM_MANIFEST}")
+            declared = packaged_manifest[platform.name]
+            resources = declared["executable"].removeprefix("deepseek-harness-sdk-runtime-").removesuffix(".exe")
+            expected_files = sorted((*runtime_filenames(declared["executable"]), resources))
             found_files = sorted({name.split("/runtime/", 1)[1].split("/", 1)[0] for name in runtime_payload})
             if found_files != expected_files:
                 raise RuntimeError(f"{wheel} runtime payload must be {expected_files}, found {found_files}")
             validate = runpy.run_path(str(ROOT / "python/sdk-runtime/src/deepseek_harness_runtime/_resources.py"))["validate_downloads"]
-            target = next(name for name, value in PLATFORMS.items() if value == platform)
-            validate(zipfile.Path(archive, f"deepseek_harness_runtime/runtime/{resources}/"), target)
+            validate(zipfile.Path(archive, f"deepseek_harness_runtime/runtime/{resources}/"), platform.name)
             for runtime_file in runtime_payload:
                 if "/" in runtime_file.split("/runtime/", 1)[1]:
                     continue
                 mode = archive.getinfo(runtime_file).external_attr >> 16
-                if platform[0] != "win_amd64" and mode & stat.S_IXUSR == 0:
+                if platform.tag != "win_amd64" and mode & stat.S_IXUSR == 0:
                     raise RuntimeError(f"{wheel} runtime executable lost its executable bit: {runtime_file}")
         elif runtime_payload:
             raise RuntimeError(f"SDK wheel unexpectedly contains runtime files: {runtime_payload}")
         if package == "sdk":
+            source_root = ROOT / "python" / "sdk" / "src"
+            missing_modules = [
+                name for name in (
+                    path.relative_to(source_root).as_posix()
+                    for path in (source_root / "deepseek_harness").rglob("*.py")
+                )
+                if name not in archive.namelist()
+            ]
+            if missing_modules:
+                raise RuntimeError(f"{wheel} is missing SDK modules: {missing_modules}")
             requirements = metadata.get_all("Requires-Dist") or []
             expected_requirement = f"{RUNTIME_DISTRIBUTION}=={version}"
             if expected_requirement not in requirements:

@@ -161,7 +161,7 @@ def test_current_platform_supports_windows_x64_only(monkeypatch: pytest.MonkeyPa
     assert runtime._current_platform_tag() == "win-x64"
 
     monkeypatch.setattr(runtime.platform, "machine", lambda: "ARM64")
-    with pytest.raises(FileNotFoundError, match="Windows x64"):
+    with pytest.raises(runtime.UnsupportedPlatformError, match="supported: .*win-x64"):
         runtime._current_platform_tag()
 
 
@@ -170,6 +170,18 @@ def test_current_platform_supports_macos_x64(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(runtime.platform, "machine", lambda: "x86_64")
 
     assert runtime._current_platform_tag() == "macos-x64"
+
+
+def test_missing_executable_is_not_reported_as_an_unsupported_platform(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runtime, "bundled_package_dir", lambda: tmp_path)
+    monkeypatch.setattr(runtime, "_current_platform_tag", lambda: "linux-x64")
+
+    with pytest.raises(FileNotFoundError, match="missing the runtime executable") as failure:
+        runtime.bundled_runtime_path()
+
+    assert not isinstance(failure.value, runtime.UnsupportedPlatformError)
 
 
 def test_runtime_requires_ripgrep_sidecar(
