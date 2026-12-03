@@ -313,7 +313,7 @@ describe('ImOutputRegistry buttons', () => {
     })
   })
 
-  it('catches and logs a thrown listener failure from interaction/button and interaction/select', async () => {
+  it('reports a thrown button listener failure as a chat reply and logs both interaction failures', async () => {
     const harness = booted()
     harness.host({ output: 'probe' })
     const warn = vi.spyOn(harness.ctx.logger, 'warn').mockImplementation(() => {})
@@ -323,8 +323,13 @@ describe('ImOutputRegistry buttons', () => {
     harness.ctx.emit('interaction/button', click('dsh:plain'))
     harness.ctx.emit('interaction/select', pick('sel-size', ['l']))
     await flush()
-    expect(warn.mock.calls.some(([fmt]) => String(fmt).includes('IM button click was not handled'))).toBe(true)
-    expect(warn.mock.calls.some(([fmt]) => String(fmt).includes('IM %s was not handled'))).toBe(true)
+    expect(warn.mock.calls.some(([fmt, label]) => String(fmt).includes('IM %s was not handled') && label === 'button click')).toBe(true)
+    expect(warn.mock.calls.some(([fmt, label]) => String(fmt).includes('IM %s was not handled') && label === 'select')).toBe(true)
+    // The click's chat receives a reply, so the user is not left with a silently dead control.
+    expect(harness.sender.sends).toMatchObject([{
+      chat: chatOf(),
+      content: 'That button action could not be completed. The failure was logged.',
+    }])
     warn.mockRestore()
   })
 

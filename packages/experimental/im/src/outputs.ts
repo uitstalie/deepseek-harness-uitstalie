@@ -34,6 +34,9 @@ export const NO_OUTPUT = 'none'
 /** Maximum recent reaction event ids kept for platform redelivery deduplication. */
 const MAX_REACTION_EVENTS = 1000
 
+/** User-visible reply when an `im/button` listener fails; the details stay in the Host log. */
+const BUTTON_FAILURE_REPLY = 'That button action could not be completed. The failure was logged.'
+
 /** The IM host slice one rendered turn reads: the chat of a session, its admitting source and its history tail. */
 export interface ImOutputHost {
   chat(key: ImChatKey): ImChat | undefined
@@ -77,11 +80,7 @@ export class ImOutputRegistry implements ImOutputs {
   start(): void {
     this.ctx.on('im/activity', (activity, change) => { this.activity(activity, change) })
     this.ctx.on('interaction/button', (session) => {
-      try {
-        this.button(session)
-      } catch (error: unknown) {
-        this.ctx.logger.warn('IM button click was not handled: %s', String(error))
-      }
+      this.guarded('button click', () => { this.button(session) }, (failure) => { this.reportButtonFailure(session, failure) })
     })
     this.ctx.on('interaction/select', (session) => {
       this.guarded('select', () => { this.select(session) })
@@ -101,13 +100,37 @@ export class ImOutputRegistry implements ImOutputs {
    * Run one synchronous interaction handler, reporting a thrown failure here instead of letting it escape the emit.
    * @param label - what the handler does, for the log line.
    * @param handle - the handler body.
+   * @param onFailure - optional user-visible report of the same failure.
    */
-  private guarded(label: string, handle: () => void): void {
+  private guarded(label: string, handle: () => void, onFailure?: (failure: Error) => void): void {
     try {
       handle()
     } catch (error: unknown) {
       this.ctx.logger.warn('IM %s was not handled: %s', label, String(error))
+      if (onFailure === undefined) return
+      try {
+        onFailure(error instanceof Error ? error : new Error(String(error)))
+      } catch (reportError: unknown) {
+        this.ctx.logger.warn('IM %s failure could not be reported: %s', label, String(reportError))
+      }
     }
+  }
+
+  /**
+   * Tell the chat of a failed button click that the action failed; a platform
+   * refusal only warns, because the log already holds the original failure.
+   * @param session - the interaction session whose listener threw.
+   * @param failure - the thrown failure, named in the log through the caller.
+   */
+  private reportButtonFailure(session: Session, failure: Error): void {
+    const button = session.button
+    if (button === undefined) return
+    const chat = this.deps.im.chat(ImChatKey(button.bot.id, button.chat.id))
+    if (chat === undefined) return
+    this.ctx.logger.warn('IM button click failed in chat %s: %s', chat.key, failure.message)
+    void this.deps.sender.send(chat, BUTTON_FAILURE_REPLY).catch((error: unknown) => {
+      this.ctx.logger.warn('IM button failure could not be sent to chat %s: %s', chat.key, String(error))
+    })
   }
 
   register(renderer: ImOutputRenderer): () => void {
@@ -284,7 +307,7 @@ export class ImOutputRegistry implements ImOutputs {
 
   /** End every open turn output (service shutdown). */
   async dispose(): Promise<void> {
-    await Promise.allSettled([...this.chains.values()])
+    await Promise.allSettled(this.chains.values())
     const open = [...this.open.values()]
     this.open.clear()
     this.seenReactions.clear()
