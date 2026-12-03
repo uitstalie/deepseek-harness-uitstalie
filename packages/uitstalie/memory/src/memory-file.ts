@@ -32,6 +32,7 @@ import {
   resolveMemoryEntries,
 } from './cleanup.ts'
 import { classifySummaryFailure } from './failure.ts'
+import type { MemorySummaryFailureCode } from './failure.ts'
 import type { MemoryCleanupNewerEntry, MemoryResolveFilter } from './cleanup.ts'
 import { collectMemoryEntryTimes } from './entry-times.ts'
 import { errorMessage } from './text.ts'
@@ -349,6 +350,8 @@ export interface MemoryTurnSummariesResult {
   readonly turns: readonly { readonly turn: number; readonly entries: number }[]
   /** Entries this write evicted or archived. */
   readonly evictions: readonly MemoryEvictionRecord[]
+  /** Present when automatic cleanup failed; the entries were kept and the append still succeeded. */
+  readonly cleanup?: MemoryCleanupFailure
 }
 
 /** Result of one turn-summary append. */
@@ -363,6 +366,8 @@ export interface MemoryTurnSummaryResult {
   readonly entries: number
   /** Entries this write evicted to stay inside the body budget. */
   readonly evictions: readonly MemoryEvictionRecord[]
+  /** Present when automatic cleanup failed; the entries were kept and the append still succeeded. */
+  readonly cleanup?: MemoryCleanupFailure
 }
 
 /**
@@ -445,6 +450,22 @@ export interface MemoryAppendResult {
   readonly kind: MemoryEntryKind
   /** Entries this write evicted to stay inside the body budget. */
   readonly evictions: readonly MemoryEvictionRecord[]
+  /** Present when automatic cleanup failed; the entries were kept and the append still succeeded. */
+  readonly cleanup?: MemoryCleanupFailure
+}
+
+/**
+ * Automatic cleanup that could not run during an append.
+ *
+ * The append still wrote the new entries and kept the existing ones. Callers
+ * that render an append result to a person or a model report this failure
+ * instead of leaving it to the logs.
+ */
+export interface MemoryCleanupFailure {
+  /** Stable failure code from the shared memory classification. */
+  readonly code: MemorySummaryFailureCode
+  /** Raw cause message, so the report does not point at a log the caller may not see. */
+  readonly detail: string
 }
 
 /** Result of one read. */
@@ -1310,7 +1331,7 @@ async function archiveWrite(
  * @param options - TTL and supersession settings.
  * @param signal - cancellation for the best-effort log reads.
  * @param newer - the just-appended entry, when it may supersede older siblings.
- * @returns the cleaned document and archive records.
+ * @returns the cleaned document, archive records, and the failure when the planner threw.
  */
 async function cleanupForAppend(
   ctx: Context,
@@ -1319,7 +1340,11 @@ async function cleanupForAppend(
   options: MemoryAppendOptions,
   signal: AbortSignal | undefined,
   newer?: MemoryCleanupNewerEntry,
-): Promise<{ readonly document: MemoryDocument; readonly records: readonly MemoryArchiveRecord[] }> {
+): Promise<{
+  readonly document: MemoryDocument
+  readonly records: readonly MemoryArchiveRecord[]
+  readonly failure?: MemoryCleanupFailure
+}> {
   const openTtlDays = options.openTtlDays ?? DEFAULT_MEMORY_OPEN_TTL_DAYS
   const filesTtlDays = options.filesTtlDays ?? DEFAULT_MEMORY_FILES_TTL_DAYS
   if (openTtlDays <= 0 && filesTtlDays <= 0 && newer === undefined) {
@@ -1352,11 +1377,14 @@ async function cleanupForAppend(
     })
     return { document: cleaned.document, records: cleaned.records }
   } catch (error: unknown) {
-    // Cleanup is auxiliary: a planner failure must not turn a valid memory write into a failure.
+    // Cleanup is auxiliary: a planner failure must not turn a valid memory write into a failure,
+    // but it must not disappear into the log either: the append result carries it to the caller.
     const failure = classifySummaryFailure(error, 1)
     ctx.logger.warn('memory: automatic cleanup failed [%s]: %s; keeping active entries', failure.code, failure.detail)
     ctx.logger.debug('memory: automatic cleanup failure detail: %o', error)
-    return { document, records: [] }
+    // The result carries the failure so a caller does not have to find a log line to learn
+    // that cleanup did not run; the append itself still succeeds with the entries kept.
+    return { document, records: [], failure: { code: failure.code, detail: errorMessage(error) } }
   }
 }
 
@@ -1374,7 +1402,8 @@ async function cleanupForAppend(
  * @param entry - the entry and the turn it summarizes.
  * @param signal - cancellation for the store read and write.
  * @param options - window thresholds, body budget, and cleanup settings.
- * @returns the written path, the new version, the entry kind, and every removal.
+ * @returns the written path, the new version, the entry kind, every removal, and the cleanup
+ *   failure when automatic cleanup could not run.
  * @throws MemoryDocumentError `budget-exceeded` when the body would exceed the budget.
  * @throws FsError when the guarded write fails twice or the store refuses the write.
  */
@@ -1419,6 +1448,7 @@ export async function appendMemoryEntry(
       kind,
       evictions,
       ...written.version === undefined ? {} : { version: written.version },
+      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
     }
   }
   try {
@@ -1442,7 +1472,8 @@ export async function appendMemoryEntry(
  * @param summaries - validated entry groups for the batch turns.
  * @param signal - cancellation for the reads and write.
  * @param options - window thresholds, body budget, and cleanup settings.
- * @returns the written path, version, per-turn counts, and removals.
+ * @returns the written path, version, per-turn counts, removals, and the cleanup failure when
+ *   automatic cleanup could not run.
  * @throws MemoryDocumentError when the batch is empty, has duplicate turns, or has no entries.
  * @throws FsError when the guarded write fails twice or the store refuses the write.
  */
@@ -1504,6 +1535,7 @@ export async function appendTurnSummaries(
       turns: prepared.map(item => ({ turn: item.summary.turn, entries: item.entries.length })),
       evictions,
       ...written.version === undefined ? {} : { version: written.version },
+      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
     }
   }
   try {
@@ -1529,7 +1561,8 @@ export async function appendTurnSummaries(
  * @param summary - the turn, its seq range, and its validated entries.
  * @param signal - cancellation for the store read and write.
  * @param options - window thresholds for a new document and the body budget.
- * @returns the written path, the new version, and the entry count.
+ * @returns the written path, the new version, the entry count, and the cleanup failure when
+ *   automatic cleanup could not run.
  * @throws MemoryDocumentError `empty-summary` when no entries are supplied,
  *   `unknown-kind` for an invalid entry kind, or `budget-exceeded` when the body
  *   would exceed the budget.
@@ -1577,6 +1610,7 @@ export async function appendTurnSummary(
       entries: entries.length,
       evictions,
       ...written.version === undefined ? {} : { version: written.version },
+      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
     }
   }
   try {

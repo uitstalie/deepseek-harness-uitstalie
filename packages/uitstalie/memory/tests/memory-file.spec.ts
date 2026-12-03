@@ -43,6 +43,11 @@ import { cleanupMemoryDocument } from '../src/cleanup.ts'
 import { appendMemoryArchive, readMemoryArchive } from '../src/archive.ts'
 import type { MemoryDocument, MemoryWindow } from '../src/memory-file.ts'
 
+vi.mock('../src/cleanup.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/cleanup.ts')>()
+  return { ...actual, cleanupMemoryDocument: vi.fn(actual.cleanupMemoryDocument) }
+})
+
 let project: string
 let ctx: Context
 let store: DshStore
@@ -1052,6 +1057,20 @@ test('an archive write failure rolls back TTL cleanup but still commits the new 
   const parsed = parseMemoryDocument(await readFile(memoryFile(), 'utf8'))
   expect(parsed.sections.flatMap(section => section.entries).map(entry => entry.text))
     .toEqual(['expired but unarchivable', 'new fact'])
+})
+
+test('a cleanup planner failure is reported in the append result and the entry is still written', async () => {
+  vi.mocked(cleanupMemoryDocument).mockImplementationOnce(() => {
+    throw new Error('planner exploded')
+  })
+  const written = await appendMemoryEntry(ctx, session, {
+    kind: 'open', text: 'still recorded', turn: 1, seq: [1, 2],
+  }, undefined, { openTtlDays: 3, filesTtlDays: 14 })
+
+  expect(written.cleanup).toEqual({ code: 'UNKNOWN', detail: 'planner exploded' })
+  const parsed = parseMemoryDocument(await readFile(memoryFile(), 'utf8'))
+  expect(parsed.sections.flatMap(section => section.entries).map(entry => entry.text))
+    .toEqual(['still recorded'])
 })
 
 test('the default body budget admits more than the former 4 KiB before refusing', async () => {

@@ -99,6 +99,7 @@ export type {
   MemoryAppendOptions,
   MemoryAppendResult,
   MemoryArchiveRecord,
+  MemoryCleanupFailure,
   MemoryDocument,
   MemoryDocumentErrorCode,
   MemoryDocumentRead,
