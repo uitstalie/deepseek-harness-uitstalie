@@ -6,6 +6,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import type { SubagentListEntry } from './control-types.ts'
 import { SubagentError } from './error.ts'
 import { isAgentName, joinAgentPath } from './names.ts'
@@ -43,9 +44,7 @@ export async function listChildren(
       'SUBAGENT_CONTROL_QUERY_UNAVAILABLE',
     )
   }
-  using parent = await query.observeSession(parentSessionId, {
-    ...signal === undefined ? {} : { signal },
-  })
+  using parent = await query.observeSession(parentSessionId, signal === undefined ? {} : { signal })
   const entries = parent.projections?.values.subagentCatalog
   if (entries === undefined) {
     throw new SubagentError(
@@ -105,10 +104,12 @@ export async function listDescendants(
       children = entry.mode === 'external' ? [] : await readChildren(entry.id)
     } catch (error) {
       if (error instanceof SubagentError) throw error
-      const code = error instanceof Error && 'code' in error ? error.code : undefined
       result.push({
         kind: 'diagnostic', id: entry.id, ...at,
-        reason: code === 'SESSION_QUERY_CORRUPT_SESSION' || code === 'SESSION_QUERY_SOURCE_CONFLICT'
+        // Only this package's own error type can name a corrupt branch; a foreign
+        // error that happens to carry the same string is an unknown failure.
+        reason: error instanceof SessionQueryError
+          && (error.code === 'SESSION_QUERY_CORRUPT_SESSION' || error.code === 'SESSION_QUERY_SOURCE_CONFLICT')
           ? 'corrupt' : 'unavailable',
       })
       continue

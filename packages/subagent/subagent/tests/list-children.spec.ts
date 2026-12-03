@@ -14,6 +14,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { generationLogPath } from '../../../session/session-persistence-jsonl/src/format.ts'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import type { SubagentCatalogEntry } from '@deepseek-ai/dsh-subagent'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
@@ -385,8 +386,9 @@ describe('SubagentRuntime.listDescendants', () => {
   })
 
   it.each([
-    ['corrupt', Object.assign(new Error('corrupt branch'), { code: 'SESSION_QUERY_CORRUPT_SESSION' })],
-    ['corrupt', Object.assign(new Error('conflicting branch'), { code: 'SESSION_QUERY_SOURCE_CONFLICT' })],
+    ['corrupt', new SessionQueryError('corrupt branch', 'SESSION_QUERY_CORRUPT_SESSION')],
+    ['corrupt', new SessionQueryError('conflicting branch', 'SESSION_QUERY_SOURCE_CONFLICT')],
+    ['unavailable', Object.assign(new Error('foreign corrupt code'), { code: 'SESSION_QUERY_CORRUPT_SESSION' })],
     ['unavailable', new Error('unavailable branch')],
     ['unavailable', 'unavailable branch'],
   ] as const)('contains a %s branch read failure and continues with siblings', async (reason, failure) => {
