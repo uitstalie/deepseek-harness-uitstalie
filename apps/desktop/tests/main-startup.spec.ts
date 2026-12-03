@@ -183,7 +183,7 @@ const harness = await vi.hoisted(async () => {
     })
     constructor(
       readonly node: string, readonly runtime: string, readonly profile: string,
-      readonly options: DesktopHostProcessOptions = {},
+      readonly options: DesktopHostProcessOptions = { primaryRuntime: profile },
     ) { hosts.push(this) }
   }
   const app = Object.assign(new EventEmitter(), {
@@ -206,7 +206,7 @@ const harness = await vi.hoisted(async () => {
       const event = { preventDefault: vi.fn() }
       app.emit('before-quit', event)
       if (event.preventDefault.mock.calls.length === 0) {
-        if (closeWindowsOnQuit) for (const window of [...windows]) if (!window.isDestroyed()) window.close()
+        if (closeWindowsOnQuit) for (const window of windows) if (!window.isDestroyed()) window.close()
         if (!closeWindowsOnQuit || windows.every(window => window.isDestroyed())) quitCompleted.resolve()
       }
     }),

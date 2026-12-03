@@ -30,7 +30,7 @@ function hostWith(
   writeFileSync(join(packageRoot, 'package.json'), '{"name":"@deepseek-ai/dsh-desktop-host","type":"module"}\n')
   writeFileSync(join(packageRoot, 'lib', 'index.js'), source)
   const host = new DesktopHostProcess(process.execPath, runtime, runtime, {
-    onFailure, channels: [createSharedTextureChannel(handle)],
+    primaryRuntime: runtime, onFailure, channels: [createSharedTextureChannel(handle)],
   })
   hosts.push(host)
   return host
