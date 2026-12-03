@@ -25,7 +25,12 @@ import { parse as parseYaml } from 'yaml'
 import type { StoreWriteOptions } from '@deepseek-ai/dsh-store-atom'
 import { appendMemoryArchive } from './archive.ts'
 import { replaceSurfaceRange } from './checkpoint.ts'
-import { cleanupMemoryDocument, resolveMemoryEntries } from './cleanup.ts'
+import {
+  cleanupMemoryDocument,
+  DEFAULT_MEMORY_FILES_TTL_DAYS,
+  DEFAULT_MEMORY_OPEN_TTL_DAYS,
+  resolveMemoryEntries,
+} from './cleanup.ts'
 import { classifySummaryFailure } from './failure.ts'
 import type { MemoryCleanupNewerEntry, MemoryResolveFilter } from './cleanup.ts'
 import { collectMemoryEntryTimes } from './entry-times.ts'
@@ -1315,8 +1320,8 @@ async function cleanupForAppend(
   signal: AbortSignal | undefined,
   newer?: MemoryCleanupNewerEntry,
 ): Promise<{ readonly document: MemoryDocument; readonly records: readonly MemoryArchiveRecord[] }> {
-  const openTtlDays = options.openTtlDays ?? 3
-  const filesTtlDays = options.filesTtlDays ?? 14
+  const openTtlDays = options.openTtlDays ?? DEFAULT_MEMORY_OPEN_TTL_DAYS
+  const filesTtlDays = options.filesTtlDays ?? DEFAULT_MEMORY_FILES_TTL_DAYS
   if (openTtlDays <= 0 && filesTtlDays <= 0 && newer === undefined) {
     return { document, records: [] }
   }
