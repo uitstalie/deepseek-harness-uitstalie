@@ -48,12 +48,12 @@ const SAFE_KEY_RE = /^[a-zA-Z0-9_-]+$/
  * @param onClose - Backend callback releasing the unit's open-slot.
  * @returns the opened unit.
  */
-export async function openPerRecordUnit(
+export function openPerRecordUnit(
   descriptor: KvUnitDescriptor,
   root: string,
   onClose: () => void,
 ): Promise<KvUnit> {
-  return new PerRecordJsonUnit(descriptor, join(root, descriptor.name), onClose)
+  return Promise.resolve(new PerRecordJsonUnit(descriptor, join(root, descriptor.name), onClose))
 }
 
 /**

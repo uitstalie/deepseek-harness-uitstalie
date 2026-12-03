@@ -486,8 +486,8 @@ function drivenAnswer(): { readonly answer: HostObservable<boolean>; set(allowed
     },
     set(next) {
       allowed = next
-      // oxlint-disable-next-line unicorn/no-useless-spread -- a listener may unsubscribe while it is notified
-      for (const listener of [...listeners]) listener()
+      // A listener may unsubscribe while it is notified.
+      for (const listener of Array.from(listeners)) listener()
     },
   }
 }

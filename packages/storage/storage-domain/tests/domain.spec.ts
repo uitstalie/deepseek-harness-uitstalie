@@ -215,11 +215,15 @@ describe('DomainFacility.open', () => {
       global: null,
     })
     const { facility } = await harness({ pool, backend: new MemoryStorageBackend(pool, { backup: true }) })
-    await expect(facility.open(salvageSpec)).rejects.toMatchObject({
+    const failure = await facility.open(salvageSpec).then(
+      () => { throw new Error('the open unexpectedly succeeded') },
+      (error: unknown) => error,
+    )
+    expect(failure).toMatchObject({
       code: 'invalid-record',
       detail: { table: 'items', key: 'bad' },
-      message: expect.stringContaining('refusing to back it up and skip it'),
     })
+    expect((failure as Error).message).toContain('refusing to back it up and skip it')
   })
 
   it('rejects a stored global that fails its schema with the global marker', async () => {

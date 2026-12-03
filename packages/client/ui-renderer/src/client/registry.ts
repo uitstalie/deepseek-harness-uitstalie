@@ -604,8 +604,8 @@ export class SlotRegistry extends Service {
       copyUnique('prop', props, contribution.props, finalProps, name => name)
     }
     this._rootBinding = { key: undefined, hooks, keyedHooks, props }
-    // oxlint-disable-next-line unicorn/no-useless-spread -- a listener may unsubscribe while it is notified
-    for (const listener of [...this._rootListeners]) {
+    // A listener may unsubscribe while it is notified.
+    for (const listener of Array.from(this._rootListeners)) {
       try {
         listener()
       } catch (error) {
@@ -617,8 +617,8 @@ export class SlotRegistry extends Service {
   /** Publish one installed-scope roster transition after the map is authoritative. */
   private publishScopeRevision(): void {
     this._scopeRevision += 1
-    // oxlint-disable-next-line unicorn/no-useless-spread -- a listener may unsubscribe while it is notified
-    for (const listener of [...this._scopeListeners]) {
+    // A listener may unsubscribe while it is notified.
+    for (const listener of Array.from(this._scopeListeners)) {
       try {
         listener()
       } catch (error) {

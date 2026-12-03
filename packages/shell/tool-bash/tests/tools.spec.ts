@@ -1703,18 +1703,19 @@ describe('result presentation metadata', () => {
   it('projects the launch directory alone for a background start and a promotion', async () => {
     const ctx = await setup()
     try {
-      const project = ctx.tools.get('bash')!.output.presentationMeta!
+      const bash = ctx.tools.get('bash')!
       const foreground = {
         kind: 'foreground', cwd: '/w', exitCode: 0, signal: null, timedOut: false, aborted: false, timeoutMs: 1000,
         stdout: { text: 'ok\n', truncated: false }, stderr: { text: '', truncated: false },
       }
-      expect(project({}, foreground)).toEqual({ cwd: '/w', output: 'ok\n', exitCode: 0 })
-      expect(project({}, { ...foreground, exitCode: null, signal: 'SIGKILL' }))
+      expect(bash.output.presentationMeta!({}, foreground)).toEqual({ cwd: '/w', output: 'ok\n', exitCode: 0 })
+      expect(bash.output.presentationMeta!({}, { ...foreground, exitCode: null, signal: 'SIGKILL' }))
         .toEqual({ cwd: '/w', output: 'ok\n', signal: 'SIGKILL' })
       // Neither path settles the process its call carries, so neither records an
       // exit status a terminal card could show.
-      expect(project({}, { kind: 'background', jobId: 'bash-1', cwd: '/w' })).toEqual({ cwd: '/w' })
-      expect(project({}, { kind: 'promoted', cwd: '/w', jobId: 'bash-1', timeoutMs: 100, output: 'partial' })).toEqual({ cwd: '/w' })
+      expect(bash.output.presentationMeta!({}, { kind: 'background', jobId: 'bash-1', cwd: '/w' })).toEqual({ cwd: '/w' })
+      expect(bash.output.presentationMeta!({}, { kind: 'promoted', cwd: '/w', jobId: 'bash-1', timeoutMs: 100, output: 'partial' }))
+        .toEqual({ cwd: '/w' })
     } finally {
       await ctx.fiber.dispose()
     }

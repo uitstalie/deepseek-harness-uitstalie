@@ -35,6 +35,7 @@ const selectionOf = (currentValue: string): PermissionSelection => ({
   currentValue,
   sandboxMode: currentValue === 'read-only' ? 'read-only' : currentValue === 'custom' ? 'workspace-write' : 'danger-full-access',
   approvalPolicy: currentValue === 'danger-full-access' ? 'never' : 'ask',
+  needsRepair: false,
 })
 
 function setup(options: {
