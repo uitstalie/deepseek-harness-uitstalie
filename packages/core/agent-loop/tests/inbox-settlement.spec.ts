@@ -134,23 +134,6 @@ describe('inbox settlement over the loop', () => {
     expect(agent.inbox.nextTurn).toEqual([])
   })
 
-  it('returns the claim when the selected route has no adapter', async () => {
-    const { agent } = await harness()
-    agent.model.select({ provider: 'missing', model: 'missing' })
-    const pending = message('needs an adapter')
-    agent.followup(pending)
-    await agent.whenIdle()
-
-    const events = agent.session.snapshotEvents()
-    expect(events.some(event => event.type === 'step/start')).toBe(false)
-    expect(events.some(event => event.type === 'user/message')).toBe(false)
-    expect(agent.inbox.nextTurn).toEqual([pending])
-    const turnEnd = events.findLast(event => event.type === 'turn/end')
-    expect(turnEnd?.type === 'turn/end' && turnEnd.data.reason.kind === 'error'
-      ? turnEnd.data.reason.error.message
-      : undefined).toBe('no adapter registered for provider "missing"')
-  })
-
   it('returns a prompt on every failure so it runs once the cause is fixed', async () => {
     const adapter = new MockAdapter([textResponse('first'), textResponse('second'), textResponse('third')])
     const { ctx, agent } = await harness(adapter)

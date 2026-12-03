@@ -298,16 +298,11 @@ export class ReactLoopAgent implements Agent {
     /* v8 ignore next -- private callers establish the running phase before proposing a step */
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
     const signal = this.phase.abort.signal
+    const claimed = this.inbox.claim(target, position.turn)
     const selection = this.model.current()
     if (selection === undefined) {
       throw new Error(`agent "${this.id}" has no provider/model: set AgentOptions.provider and AgentOptions.model or record a model selection`)
     }
-    // A route without an adapter can never dispatch. Refuse it before claiming, so the
-    // pending input stays in the inbox instead of being lost at `step/start`.
-    if (!this.loopCtx.llm.listProviders().some(entry => entry.id === selection.provider)) {
-      throw new LlmError(`no adapter registered for provider "${selection.provider}"`, 'NO_ADAPTER')
-    }
-    const claimed = this.inbox.claim(target, position.turn)
     const toolStep = ToolStep.capture(this.loopCtx.tools, this)
     const assembly = await this.loopCtx.systemPrompt.assemble({ ...assembleContextFor(this, signal), modelSelection: selection, toolStep })
     signal.throwIfAborted()
@@ -644,10 +639,18 @@ export class ReactLoopAgent implements Agent {
     if (proposedConfig.reasoningEffort !== selection.reasoningEffort) {
       throw new Error(`agent "${this.id}": agent/request proposed reasoning effort "${proposedConfig.reasoningEffort ?? 'adapter default'}" after step preparation fixed "${selection.reasoningEffort ?? 'adapter default'}"; use agent.model.select() before step preparation`)
     }
-    // Terminal dispatch requires an adapter; a route that lost its adapter since pre-step fails here.
-    const preparedCall = await this.loopCtx.llm.prepareCall(proposedConfig, signal)
+    let config: LlmCallConfig
+    let preparedCall: PreparedLlmCall | undefined
+    try {
+      preparedCall = await this.loopCtx.llm.prepareCall(proposedConfig, signal)
+      config = preparedCall.config
+    } catch (error: unknown) {
+      // Middleware may serve an unregistered route; terminal dispatch still requires an adapter.
+      if (!(error instanceof LlmError) || error.code !== 'NO_ADAPTER') throw error
+      config = proposedConfig
+    }
     signal.throwIfAborted()
-    return { config: preparedCall.config, preparedCall }
+    return { config, ...preparedCall === undefined ? {} : { preparedCall } }
   }
 
   /** Log the resolved envelope and derive a frozen request from the admitted surface. */
