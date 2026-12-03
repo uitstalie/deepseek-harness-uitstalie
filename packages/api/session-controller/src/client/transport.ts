@@ -119,15 +119,14 @@ export function createSessionControlStream(
   remote: SessionRemotes,
   options: SessionControlStreamOptions,
 ): SessionControlStream {
-  const stream = remote.$stream<SessionControlFrame>({
+  return new RemoteSnapshotStream(() => remote.$stream<SessionControlFrame>({
     name: 'session control stream',
     open: signal => remote.session.control(signal),
     ended: accepted => accepted
       ? new RemoteStreamCarrierError('session control stream ended without a terminal result')
       : new Error('session control stream ended before its opening snapshot'),
     ...(options.carrierFailed === undefined ? {} : { carrierFailed: options.carrierFailed }),
-  })
-  return new RemoteSnapshotStream(stream, {
+  }), {
     name: 'session control stream',
     isSnapshot: (frame): frame is SessionControlBaselineFrame => frame.type === 'baseline',
     replace: options.accept,

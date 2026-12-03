@@ -149,14 +149,13 @@ function createAccessStream(
   state: ClientAccessState,
   logger: Context['logger'],
 ): RemoteSnapshotStream<Baseline, IncrementFrame> {
-  const stream = remote.$stream<RemoteAccessFrame>({
+  return new RemoteSnapshotStream<Baseline, IncrementFrame>(() => remote.$stream<RemoteAccessFrame>({
     name: 'Remote access stream',
     open: signal => remote.remoteAccess.follow(signal),
     ended: accepted => accepted
       ? new RemoteStreamCarrierError('Remote access stream ended without a terminal result')
       : new Error('Remote access stream ended before its opening snapshot'),
-  })
-  return new RemoteSnapshotStream<Baseline, IncrementFrame>(stream, {
+  }), {
     name: 'Remote access stream',
     isSnapshot: (frame): frame is Baseline => frame.type === 'baseline',
     replace: (frame) => { state.replace(frame) },

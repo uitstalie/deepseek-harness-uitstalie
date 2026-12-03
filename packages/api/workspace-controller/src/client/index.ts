@@ -80,15 +80,14 @@ export function createWorkspaceStateStream(
   remote: ClientRemote,
   options: WorkspaceStateStreamOptions,
 ): WorkspaceStateStream {
-  const stream = remote.$stream<WorkspaceFollowFrame>({
+  return new RemoteSnapshotStream<WorkspaceBaselineFrame, WorkspaceFollowIncrement>(() => remote.$stream<WorkspaceFollowFrame>({
     name: 'Workspace state stream',
     open: signal => remote.workspace.follow(signal),
     ended: accepted => accepted
       ? new RemoteStreamCarrierError('Workspace state stream ended without a terminal result')
       : new Error('Workspace state stream ended before its opening snapshot'),
     ...(options.carrierFailed === undefined ? {} : { carrierFailed: options.carrierFailed }),
-  })
-  return new RemoteSnapshotStream<WorkspaceBaselineFrame, WorkspaceFollowIncrement>(stream, {
+  }), {
     name: 'Workspace state stream',
     isSnapshot: (frame): frame is WorkspaceBaselineFrame => frame.type === 'baseline',
     replace: (frame) => { options.accept.replaceBaseline(frame.value) },

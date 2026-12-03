@@ -29,29 +29,38 @@ export interface RemoteSnapshotStreamOptions<Snapshot, Delta> {
  * replacement becomes accepted only after the domain owner applies it successfully.
  */
 export class RemoteSnapshotStream<Snapshot, Delta> {
-  private started = false
+  private stream: RemoteStream<Snapshot | Delta> | undefined
+  private active: Promise<void> | undefined
   private disposed = false
-  private done: Promise<void> | undefined
 
   /**
-   * @param stream - reconnecting physical-generation stream.
+   * @param openStream - creates one fresh reconnecting physical-generation stream;
+   *   a terminal failure retires the current one, so reopening needs a new stream.
    * @param options - frame discriminator and domain state destinations.
    */
   constructor(
-    private readonly stream: RemoteStream<Snapshot | Delta>,
+    private readonly openStream: () => RemoteStream<Snapshot | Delta>,
     private readonly options: RemoteSnapshotStreamOptions<Snapshot, Delta>,
   ) {}
 
-  /** Start the single consumer; repeated calls are inert. */
+  /**
+   * Start the single consumer. A call while a consumer is running is inert; a
+   * call after a terminal failure opens a fresh stream, which is how a consumer
+   * recovers a stream the Host ended rather than retried.
+   */
   start(): void {
-    if (this.started) return
-    this.started = true
-    this.done = this.consume()
+    if (this.disposed || this.active !== undefined) return
+    const stream = this.openStream()
+    this.stream = stream
+    const active = this.consume(stream).finally(() => {
+      if (this.active === active) this.active = undefined
+    })
+    this.active = active
   }
 
   /** Replace the active physical generation without discarding the published snapshot. */
   restart(): void {
-    this.stream.restart()
+    this.stream?.restart()
   }
 
   /**
@@ -60,15 +69,15 @@ export class RemoteSnapshotStream<Snapshot, Delta> {
    */
   async dispose(): Promise<void> {
     this.disposed = true
-    await this.stream.dispose()
-    await this.done
+    await this.stream?.dispose()
+    await this.active
   }
 
-  private async consume(): Promise<void> {
+  private async consume(stream: RemoteStream<Snapshot | Delta>): Promise<void> {
     let generation = 0
     let snapshotSeen = false
     try {
-      for await (const item of this.stream) {
+      for await (const item of stream) {
         if (item.generation !== generation) {
           generation = item.generation
           snapshotSeen = false
@@ -88,6 +97,9 @@ export class RemoteSnapshotStream<Snapshot, Delta> {
         this.options.update(item.value)
       }
     } catch (error) {
+      // Release the consumer slot before publishing: a failure handler that
+      // reopens the stream synchronously must not be read as a repeated start.
+      this.active = undefined
       if (!this.disposed) this.options.failed(error)
     }
   }

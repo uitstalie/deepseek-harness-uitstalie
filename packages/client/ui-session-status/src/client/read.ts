@@ -32,15 +32,14 @@ export function installReading(ctx: Context, status: UiSessionStatus): void {
     const token = {}
     active = token
     const current = (): boolean => active === token
-    const stream = ctx.remote.$stream<SessionReadFrame>({
+    const control = new RemoteSnapshotStream<SessionReadBaseline, SessionReadChange>(() => ctx.remote.$stream<SessionReadFrame>({
       name: 'Session reading state',
       open: signal => ctx.remote.sessionStatus.follow(signal),
       carrierFailed: () => { reading.disconnected() },
       ended: (): RemoteStreamCarrierFailure => Object.assign(
         new Error('Session reading state stream ended'), { code: CARRIER_LOST },
       ),
-    })
-    const control = new RemoteSnapshotStream<SessionReadBaseline, SessionReadChange>(stream, {
+    }), {
       name: 'Session reading state',
       isSnapshot: (frame): frame is SessionReadBaseline => frame.type === 'baseline',
       replace: (frame) => { if (current()) reading.replace(frame.items) },

@@ -82,7 +82,10 @@ export class FixtureSession implements SessionFace {
       },
       set: (key: string, value: unknown) => {
         values.set(key, value)
-        for (const fn of [...(listeners.get(key) ?? [])]) fn()
+        // Pin the listeners notified for this value: one subscribed during the
+        // notification must not receive it.
+        const notifying = [...(listeners.get(key) ?? [])]
+        for (const fn of notifying) fn()
       },
     }
     Object.assign(this, overrides)
@@ -332,7 +335,7 @@ export class TestSessions implements ISessions {
    */
   constructor(private readonly stabilize: Stabilizer, private readonly rootCtx: Context) {
     this.list = createSnapshotStore<SessionListState>({
-      ids: [], byId: {}, phase: 'ready', projectionsBySession: {},
+      ids: [], byId: {}, phase: 'ready', state: 'idle', error: null, projectionsBySession: {},
     })
     rootCtx.effect(() => async () => {
       this.closed = true
@@ -818,7 +821,7 @@ export class TestSessions implements ISessions {
   }
 
   private async drainDrops(): Promise<void> {
-    while (this.pendingDrops.size !== 0) await Promise.all([...this.pendingDrops])
+    while (this.pendingDrops.size !== 0) await Promise.all(this.pendingDrops)
   }
 
   private require(id: string): SessionRecord {

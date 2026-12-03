@@ -104,7 +104,8 @@ class ScriptedSessionRemote implements SessionTransportRemote {
   constructor(
     private readonly generations: FollowGeneration[],
     private readonly pages: RemoteResult<SessionEventsPage>[],
-    private readonly controlFrames: readonly SessionControlFrame[] = [],
+    /** One entry per requested physical control generation. */
+    private readonly controlGenerations: (readonly SessionControlFrame[])[] = [],
     private readonly holdControl = true,
   ) {}
 
@@ -139,7 +140,7 @@ class ScriptedSessionRemote implements SessionTransportRemote {
   }
 
   private async *controlSequence(signal: AbortSignal): AsyncIterable<SessionControlFrame> {
-    for (const frame of this.controlFrames) yield frame
+    for (const frame of this.controlGenerations.shift() ?? []) yield frame
     if (this.holdControl && !signal.aborted) {
       await new Promise<void>((resolve) => {
         signal.addEventListener('abort', () => { resolve() }, { once: true })
@@ -672,7 +673,7 @@ describe('Session Client stream adapters', () => {
     const update: SessionControlFrame = {
       type: 'projection', sessionId: 'session-1' as never, changes: [{ key: 'title', val: 'updated' }], seq: 1,
     }
-    const remote = new ScriptedSessionRemote([], [], [baseline, update])
+    const remote = new ScriptedSessionRemote([], [], [[baseline, update]])
     const accept = vi.fn<(frame: SessionControlFrame) => void>()
     const stream = createSessionControlStream(sessionClient(remote), {
       accept,
@@ -690,7 +691,7 @@ describe('Session Client stream adapters', () => {
   it('classifies control streams that end before and after their opening baseline', async () => {
     const beforeFailed = vi.fn()
     const before = createSessionControlStream(
-      sessionClient(new ScriptedSessionRemote([], [], [], false)),
+      sessionClient(new ScriptedSessionRemote([], [], [[]], false)),
       { accept: vi.fn(), failed: beforeFailed },
     )
     before.start()
@@ -706,7 +707,7 @@ describe('Session Client stream adapters', () => {
     }
     const carrierFailed = vi.fn()
     const failed = vi.fn()
-    const afterRemote = new ScriptedSessionRemote([], [], [baseline], false)
+    const afterRemote = new ScriptedSessionRemote([], [], [[baseline]], false)
     const after = createSessionControlStream(sessionClient(afterRemote), {
       accept: vi.fn(),
       carrierFailed: (error) => {
@@ -722,5 +723,28 @@ describe('Session Client stream adapters', () => {
     })
     expect(failed).not.toHaveBeenCalled()
     await after.dispose()
+  })
+
+  it('reopens a control stream after a terminal failure and accepts the replacement baseline', async () => {
+    const baseline: SessionControlFrame = {
+      type: 'baseline',
+      value: { projections: {} },
+    }
+    const failed = vi.fn()
+    const accept = vi.fn<(frame: SessionControlFrame) => void>()
+    // The first generation opens twice; the second is the reopened stream.
+    const remote = new ScriptedSessionRemote([], [], [[baseline, baseline], [baseline]])
+    const stream = createSessionControlStream(sessionClient(remote), { accept, failed })
+
+    stream.start()
+    await vi.waitFor(() => { expect(failed).toHaveBeenCalledOnce() })
+    expect(failed.mock.calls[0]?.[0]).toMatchObject({
+      message: 'session control stream emitted more than one opening snapshot',
+    })
+
+    // A failed control stream is retired; starting again opens a fresh one.
+    stream.start()
+    await vi.waitFor(() => { expect(accept).toHaveBeenCalledTimes(2) })
+    await stream.dispose()
   })
 })

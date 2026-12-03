@@ -138,9 +138,8 @@ export function apply(ctx: Context): void {
     accept: (frame) => { sessions.handleControlFrame(frame) },
     failed: (error) => {
       sessions.handleControlFailure(error)
-      // The terminal stream cannot resume on its own; reopen it once the
-      // failure is visible instead of holding the last projection forever.
-      control.restart()
+      // A terminal stream is retired, so `start` opens a fresh one; the
+      // failure stays on the list until a replacement baseline arrives.
       control.start()
     },
   })

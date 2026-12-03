@@ -91,6 +91,22 @@ describe('list store projection', () => {
     })
   })
 
+  it('publishes a control-stream failure on the list store and clears it with the replacement baseline', async ({ bench }) => {
+    const b = bench()
+    b.svc.handleControlFailure(new RemoteError('gateway/internal', 'control stream exploded', {}))
+    await Promise.resolve()
+    const failed = b.svc.list.getSnapshot()
+    expect(failed.state).toBe('error')
+    expect(failed.error).toMatchObject({ message: 'control stream exploded' })
+
+    // A replacement baseline proves the reopened stream is live again and
+    // clears only the failure that stream set.
+    b.svc.handleControlFrame({ type: 'baseline', value: { projections: {} } })
+    await Promise.resolve()
+    const healed = b.svc.list.getSnapshot()
+    expect(healed).toMatchObject({ state: 'idle', error: null })
+  })
+
   it('publishes format-status changes and preserves a newer update over an in-flight list', async ({ bench }) => {
     const b = bench()
     const historical = {

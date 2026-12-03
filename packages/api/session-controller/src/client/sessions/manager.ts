@@ -110,6 +110,8 @@ export class SessionManager {
   /** Arrival phase; the pending → ready edge fires on the first successful pull (see SessionListPhase). */
   private listPhase: SessionListPhase = 'pending'
   private listError: RemoteFailure | null = null
+  /** The failure the current list error came from when it was the control stream. */
+  private controlFailure: RemoteFailure | null = null
   private listInflight: Promise<void> | null = null
   /** Active list request's mutation log; its identity also fences completion after reconnect. */
   private listMutations: SessionListMutation[] | null = null
@@ -642,6 +644,13 @@ export class SessionManager {
       const asOfSeq = sessionSeqCursor(block.asOfSeq)
       store.seed({ ...block, asOfSeq })
     }
+    // A replacement baseline is the reopened stream's proof of life: the rows
+    // it refreshes stop reading as stale because of a control failure.
+    if (this.controlFailure !== null && this.listError === this.controlFailure) {
+      this.controlFailure = null
+      this.listState = 'idle'
+      this.listError = null
+    }
     this.notifier.markDirty()
   }
 
@@ -737,10 +746,12 @@ export class SessionManager {
    * @param error - the terminal business or protocol failure.
    */
   handleControlFailure(error: unknown): void {
-    this.listState = 'error'
-    this.listError = isRemoteFailure(error)
+    const failure = isRemoteFailure(error)
       ? error
       : new RemoteError('gateway/internal', `session control stream failed: ${String(error)}`, {})
+    this.controlFailure = failure
+    this.listState = 'error'
+    this.listError = failure
     this.notifier.markDirty()
   }
 

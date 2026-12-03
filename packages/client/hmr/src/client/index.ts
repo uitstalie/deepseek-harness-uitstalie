@@ -62,13 +62,12 @@ function followPluginEvents(ctx: Context, sinks: PluginEventSinks): () => Promis
   // than through a declared injection.
   const namespace = ctx.get('remote.pluginEvents') as PluginEventsNamespace | undefined
   if (namespace === undefined) throw new Error('client-hmr: the mounted pluginEvents namespace is not registered')
-  const stream = ctx.remote.$stream<PluginsEventFrame>({
+  const control = new RemoteSnapshotStream<PluginsEventBaseline, PluginsEventIncrement>(() => ctx.remote.$stream<PluginsEventFrame>({
     name: 'Plugin events',
     open: signal => reconnectWhileReloading(() => namespace.follow(signal)),
     // A Host-side end (the service restarting) reconnects rather than ending the logical stream.
     ended: (): RemoteStreamCarrierFailure => Object.assign(new Error('Plugin events stream ended'), { code: CARRIER_LOST }),
-  })
-  const control = new RemoteSnapshotStream<PluginsEventBaseline, PluginsEventIncrement>(stream, {
+  }), {
     name: 'Plugin events',
     isSnapshot: (frame): frame is PluginsEventBaseline => frame.type === 'baseline',
     replace: sinks.baseline,
