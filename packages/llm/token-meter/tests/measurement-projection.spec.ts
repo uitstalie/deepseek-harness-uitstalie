@@ -67,10 +67,16 @@ describe('measurement recovery facts', () => {
     const session = ctx.sessions.create()
     const changed: string[] = []
     ctx.sessionProjections.onChanged((_session, key) => { changed.push(key) })
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
     session.append('assistant/message', {
       turn: 1, step: 1, stream: [], usage: { inputTokens: 1000, outputTokens: 10 },
       message: createAssistantMessage({ content: [{ type: 'text', text: 'answer' }], source: { provider: 'test', model: 'test' } }),
     }, { surfaceOp: 'append' })
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('token meter: measurement stopped at session'),
+      String(session.id),
+      session.seq - 1,
+    )
     expect(changed).toContain('tokenUsage')
     expect(() => ctx.sessionProjections.snapshot(session)).not.toThrow()
     const checkpoint = ctx.sessionProjections.checkpoint(session)
@@ -82,6 +88,7 @@ describe('measurement recovery facts', () => {
     session.append('step/start', { turn: 2, step: 1 })
     expect(() => ctx.sessionProjections.checkpoint(session)).not.toThrow()
     expect(() => ctx.tokenMeter.measure(session)).toThrow('no matching step/start event')
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   it('round-trips provider usage without imposing new value or field restrictions', () => {

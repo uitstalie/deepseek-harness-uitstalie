@@ -88,6 +88,8 @@ export const measurementProjectionDefinition = {
   stateSchema: measurementStateSchema,
   init: (): MeasurementState => ({ headerSeq: null, stepStart: null, anchor: null, invalidSeq: null }),
   apply: (state, event) => {
+    // The agent loop appends `assistant/message` only inside an open step; this
+    // guard keeps one malformed history from blocking every other projection.
     if (state.invalidSeq !== null) return state
     try {
       return advanceMeasurement(state, event)

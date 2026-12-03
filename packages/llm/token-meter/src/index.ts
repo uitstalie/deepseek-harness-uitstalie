@@ -92,6 +92,8 @@ export class TokenMeter extends Service {
   static inject = ['sessionProjections']
 
   private readonly states = new WeakMap<Session, ReplayState>()
+  /** Last reported invalid measurement seq per Session, so one freeze warns once. */
+  private readonly reportedInvalid = new WeakMap<Session, number>()
   private measurementProjectionHandle: ProjectionHandle<MeasurementState> | undefined
   private contextPressureProjectionHandle!: ProjectionHandle<ContextPressureState>
 
@@ -110,8 +112,31 @@ export class TokenMeter extends Service {
     // Readers catch up independently, while eager observation bounds ordinary
     // read latency without creating state for sessions no consumer has read.
     ctx.on('session/event', (session) => {
-      if (this.states.has(session)) this._sync(session)
+      try {
+        if (this.states.has(session)) this._sync(session)
+      } catch (error: unknown) {
+        // The fold is frozen at this event; measure() repeats it there to report the original failure.
+        void error
+      }
+      this.reportMeasurementFailure(session)
     })
+  }
+
+  /**
+   * Publish a frozen measurement fold instead of leaving it silent. The fold
+   * stops at the first event it cannot read; `measure()` still throws that
+   * event's original error on request.
+   * @param session - Session whose measurement fold was advanced.
+   */
+  private reportMeasurementFailure(session: Session): void {
+    const invalid = this.measurementProjectionHandle?.stateOf(session).invalidSeq
+    if (invalid === null || invalid === undefined) return
+    if (this.reportedInvalid.get(session) === invalid) return
+    this.reportedInvalid.set(session, invalid)
+    this.ctx.logger.warn(
+      'token meter: measurement stopped at session %s seq %d; measure() reports the original failure there',
+      String(session.id), invalid,
+    )
   }
 
   /**
