@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/damaged-history-migration-refusal/guide.md
+/:
+  en: a2b0b7f2b32b4f28
+  zh: 430a9f6fb33279ff
+/a-damaged-historical-generation-is-refused-not-migrated-lossily:
+  en: 84ffffe977cb10e8
+  zh: 7200b852d4813b24
+/a-damaged-historical-generation-is-refused-not-migrated-lossily/change:
+  en: 4e340f90514cdd8a
+  zh: be0b05f160841472
+/a-damaged-historical-generation-is-refused-not-migrated-lossily/migration:
+  en: bbb772e1b26d9da9
+  zh: 0bd5e657ad94e3e6
