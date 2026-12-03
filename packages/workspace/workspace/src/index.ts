@@ -858,11 +858,17 @@ export class WorkspaceRegistry extends Service {
       this.sessionPaths.set(header.id, path)
       this.invalidSessionPaths.delete(header.id)
     } catch (error) {
-      if (fullyQualifiedWorkspacePath(header.cwd)
-        && error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      const code = error instanceof Error && 'code' in error && typeof error.code === 'string'
+        ? error.code : undefined
+      // Only a directory that is genuinely absent is a missing-directory
+      // candidate. A permission or I/O failure keeps its code in the note, so
+      // the filtered-session warning distinguishes it from a deleted directory.
+      if (fullyQualifiedWorkspacePath(header.cwd) && code === 'ENOENT') {
         this.missingSessionPaths.add(header.id)
       }
-      this.invalidSessionPaths.set(header.id, `cwd '${header.cwd}' does not resolve`)
+      this.invalidSessionPaths.set(header.id, code === undefined
+        ? `cwd '${header.cwd}' does not resolve`
+        : `cwd '${header.cwd}' does not resolve (${code})`)
     }
   }
 

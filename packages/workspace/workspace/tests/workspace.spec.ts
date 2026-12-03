@@ -40,12 +40,18 @@ interface HarnessOptions {
   liveSessions?: SessionHeader[]
   sessionStore?: boolean
   backend?: StorageBackend
+  /** Collects the warnings the registry emits while it boots. */
+  warn?: (message: string) => void
 }
 
 /** Boot the real storage/domain/registry composition over controllable header-only peers. */
 async function harness(options: HarnessOptions = {}) {
   const pool = options.pool ?? new MemoryMediaPool()
   const ctx = new Context()
+  if (options.warn !== undefined) {
+    const collect = options.warn
+    vi.spyOn(ctx.logger, 'warn').mockImplementation((message: string) => { collect(message) })
+  }
   await ctx.plugin(Storage)
   ctx.storage.backend.register('memory', options.backend ?? new MemoryStorageBackend(pool))
   const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} })
@@ -877,10 +883,12 @@ describe('header-validated membership projection', () => {
     const pool = storedPool([[id, record(dir, ['invalid'])]], { initialized: true, workspaceIds: [id] })
     const spy = vi.spyOn(workspacePaths, 'realpathNormalize').mockRejectedValue(Object.assign(new Error(code), { code }))
     onTestFinished(() => { spy.mockRestore() })
-    const result = await harness({ pool, sessions: [header('invalid', dir)] })
+    const warnings: string[] = []
+    const result = await harness({ pool, sessions: [header('invalid', dir)], warn: (message) => { warnings.push(message) } })
     onTestFinished(() => result.ctx.fiber.dispose())
     const workspace = result.registry.get(id)!
     expect(workspace.sessionIds).toEqual([])
+    expect(warnings.some(message => message.includes(`does not resolve (${code})`))).toBe(true)
     await workspace.setTitle('Pruned')
     expect(storedRecord(pool, id).sessionIds).toEqual([])
   })
