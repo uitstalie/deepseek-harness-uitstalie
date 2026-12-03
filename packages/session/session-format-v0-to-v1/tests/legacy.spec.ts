@@ -94,7 +94,7 @@ describe('released v0 legacy normalization', () => {
       { type: 'turn/start', seq: 10, time: 11, data: { turn: 5, trigger: { kind: 'message' } } },
       {
         type: 'turn/end', seq: 11, time: 12,
-        data: { turn: 5, reason: { kind: 'error', step: 1, message: 'thrown' } },
+        data: { turn: 5, reason: { kind: 'error', step: 1, message: 'thrown', code: 'THROWN' } },
       },
       { type: 'turn/start', seq: 12, time: 13, data: { turn: 6, trigger: { kind: 'message' } } },
       {
@@ -132,7 +132,7 @@ describe('released v0 legacy normalization', () => {
       { turn: 2, reason: { kind: 'error', error: { message: 'provider', code: 'SERVER' } } },
       { turn: 3, reason: { kind: 'aborted', reason: { kind: 'legacy' } } },
       { turn: 4, reason: { kind: 'aborted', reason: { kind: 'disposed' } } },
-      { turn: 5, reason: { kind: 'error', error: { message: 'thrown', code: 'UNKNOWN' } } },
+      { turn: 5, reason: { kind: 'error', error: { message: 'thrown', code: 'THROWN' } } },
       {
         turn: 6,
         reason: {
@@ -145,6 +145,24 @@ describe('released v0 legacy normalization', () => {
       },
       { turn: 7, reason: { kind: 'error', error: { message: 'coded', code: 'CODED' } } },
     ])
+  })
+
+  it('refuses a legacy turn/end error without a code instead of fabricating UNKNOWN', () => {
+    const event = {
+      type: 'turn/end', seq: 0, time: 1,
+      data: { turn: 1, reason: { kind: 'error', step: 1, message: 'thrown' } },
+    }
+    let failure: unknown
+    try {
+      migrate([event])
+    } catch (error: unknown) {
+      failure = error
+    }
+    if (!(failure instanceof Error)) throw new Error('expected the migration to refuse the row')
+    expect(failure).toBeInstanceOf(SessionFormatUnsupportedMigrationError)
+    expect(failure.message).toContain('released v0 turn/end error at seq 0 has no code')
+    expect(failure.message).toContain(JSON.stringify(event))
+    expect(failure).toMatchObject({ cause: { event, sessionId: 'legacy' } })
   })
 
   it.each([

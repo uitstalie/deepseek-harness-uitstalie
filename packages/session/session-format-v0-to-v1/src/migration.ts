@@ -301,7 +301,7 @@ function normalizeLegacyTurnEnd(event: SessionFormatEvent, sessionId: string): S
       break
     case 'error':
       if (Object.hasOwn(reason, 'error')) return event
-      current = normalizeLegacyErrorReason(reason, event.seq, sessionId)
+      current = normalizeLegacyErrorReason(reason, event, sessionId)
       break
     default:
       return event
@@ -311,9 +311,10 @@ function normalizeLegacyTurnEnd(event: SessionFormatEvent, sessionId: string): S
 
 function normalizeLegacyErrorReason(
   reason: Record<string, SessionFormatJsonValue>,
-  seq: number,
+  event: SessionFormatEvent,
   sessionId: string,
 ): SessionFormatJsonObject {
+  const seq = event.seq
   sessionFormatCount(reason['step'], `turn/end ${seq} error step`)
   const failure = reason['failure']
   if (failure !== undefined) {
@@ -335,12 +336,19 @@ function normalizeLegacyErrorReason(
     || (reason['code'] !== undefined && typeof reason['code'] !== 'string')) {
     throw malformedLegacy(sessionId, 'turn/end', seq)
   }
+  if (typeof reason['code'] !== 'string') {
+    // The released v0 error code was optional. Fabricating a current code value would
+    // claim the source recorded a classification it never carried, so refuse and keep
+    // the exact source row for the diagnostic.
+    throw new SessionFormatUnsupportedMigrationError(
+      `released v0 turn/end error at seq ${seq} has no code; refusing to fabricate one `
+      + `(raw row: ${JSON.stringify(event)})`,
+      { cause: { event, sessionId } },
+    )
+  }
   return {
     kind: 'error',
-    error: {
-      message: reason['message'],
-      code: typeof reason['code'] === 'string' ? reason['code'] : 'UNKNOWN',
-    },
+    error: { message: reason['message'], code: reason['code'] },
   }
 }
 
