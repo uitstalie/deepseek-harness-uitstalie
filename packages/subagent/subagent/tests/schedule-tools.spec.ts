@@ -1,7 +1,8 @@
 import { mountWorkingDirectoryFixture } from './working-directory-fixture.ts'
 /**
- * A preset-mounted Schedule tool reaches a delegated child, and the tool
- * refuses the child's call before the Host Schedule service stores a task.
+ * The role gate keeps preset-mounted Schedule tools out of a delegated child's
+ * tool face, and a call to one fails at dispatch before the Host Schedule
+ * service stores a task.
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -93,7 +94,7 @@ function toolResultTexts(agent: Agent): string[] {
 }
 
 describe('a delegated child under a preset that mounts the Schedule tools', () => {
-  it('sees the four tools and is refused with subagent_session without storing a task', async () => {
+  it('cannot see or call the four tools, and stores no task', async () => {
     const { ctx, parent, dispatched } = await setupScheduleHost()
     const run = await ctx.subagents.startActivation({
       provider: 'spawn',
@@ -106,13 +107,12 @@ describe('a delegated child under a preset that mounts the Schedule tools', () =
     const child = ctx.agents.get(run.childId)
     if (child === undefined) throw new Error('the child run published no agent')
     expect(child.session.header.origin).toBe('subagent')
-    expect(ctx.tools.getAll(child).map(schema => schema.name)).toEqual(expect.arrayContaining([
-      'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-    ]))
+    for (const name of ['schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view']) {
+      expect(ctx.tools.getAll(child).map(schema => schema.name)).not.toContain(name)
+      expect(ctx.tools.get(name, child)).toBeUndefined()
+    }
     await run.result
-    expect(toolResultTexts(child)).toContain(
-      '{"code":"subagent_session","message":"A delegated subagent cannot use scheduled tasks."}',
-    )
+    expect(toolResultTexts(child).some(text => text.includes('unknown tool "schedule_create"'))).toBe(true)
     expect(await ctx.schedule.list({})).toMatchObject({ items: [], total: 0 })
     expect(dispatched).not.toHaveBeenCalled()
     await run.dispose()
