@@ -40,6 +40,8 @@ export interface SessionListEntry {
    * `TitledSessionSummary.projectionValues`.
    */
   projectionValues?: Readonly<Partial<SessionProjectionSummaryValues>>
+  /** Host-reported row failure; the row's summary columns are absent when present. */
+  failure?: SessionSummary['failure']
   /** Lineage indent depth: root = 0; the UI just multiplies by the indent width. */
   depth: number
 }

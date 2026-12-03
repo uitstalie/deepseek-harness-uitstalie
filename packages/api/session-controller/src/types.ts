@@ -142,6 +142,16 @@ export type QueueAction =
   | { readonly kind: 'remove' }
   | { readonly kind: 'steer' }
 
+/**
+ * One Session-list row whose summary could not be computed. The row still
+ * names its Session and keeps the header-derived fields, so the listing
+ * degrades that row instead of failing every row.
+ */
+export interface SessionRowFailure {
+  /** Caller-visible cause; the Host keeps the failing read's diagnostic here. */
+  readonly message: string
+}
+
 /** One Session list entry. */
 export interface SessionSummary {
   /** Whether this Session currently owns a live Agent. */
@@ -156,6 +166,8 @@ export interface SessionSummary {
   readonly origin?: SessionOrigin
   readonly cwd?: string
   readonly projections?: SessionProjectionHints
+  /** Present when this row's summary or projection read failed; `projections` is then absent. */
+  readonly failure?: SessionRowFailure
 }
 
 /** One session-content search result. */

@@ -60,6 +60,7 @@ type FeedRow = {
   origin?: 'subagent'
   running?: boolean
   blank?: boolean
+  failure?: { readonly message: string }
   projections?: import('../src/types.ts').SessionProjectionValues
 }
 
@@ -70,6 +71,7 @@ async function feedList(b: Bench, rows: FeedRow[]): Promise<void> {
       ...(r.cwd !== undefined ? { cwd: r.cwd } : {}),
       ...(r.parentId !== undefined ? { parentSessionId: sid(r.parentId) } : {}),
       ...(r.origin !== undefined ? { origin: r.origin } : {}),
+      ...(r.failure === undefined ? {} : { failure: r.failure }),
       ...(r.projections === undefined
         ? {}
         : { projections: { kind: 'sequenced' as const, asOfSeq: 0, values: r.projections } }),
@@ -80,6 +82,15 @@ async function feedList(b: Bench, rows: FeedRow[]): Promise<void> {
 }
 
 describe('list store projection', () => {
+  it('carries a Host row failure onto the list row', async ({ bench }) => {
+    const b = bench()
+    await feedList(b, [{ id: 'broken', failure: { message: 'Error: unit exploded' } }])
+    expect(b.svc.list.getSnapshot().byId[sid('broken')]).toMatchObject({
+      displayTitle: 'broken',
+      failure: { message: 'Error: unit exploded' },
+    })
+  })
+
   it('publishes format-status changes and preserves a newer update over an in-flight list', async ({ bench }) => {
     const b = bench()
     const historical = {

@@ -230,7 +230,7 @@ export class SessionManager {
 
   private async drainSessionDisposals(): Promise<void> {
     while (this.sessionDisposals.size > 0) {
-      await Promise.allSettled([...this.sessionDisposals])
+      await Promise.allSettled(this.sessionDisposals)
     }
   }
 
@@ -792,6 +792,7 @@ export class SessionManager {
         && prev.parentSessionId === entry.parentSessionId && prev.cwd === entry.cwd
         && prev.origin === entry.origin && prev.title === entry.title && prev.depth === entry.depth
         && prev.formatStatus === entry.formatStatus
+        && prev.failure?.message === entry.failure?.message
         && prev.projectionValues === entry.projectionValues
       ) return prev
       this.entryCache.set(entry.sessionId, entry)

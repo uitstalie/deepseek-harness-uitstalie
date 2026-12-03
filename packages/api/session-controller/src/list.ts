@@ -17,7 +17,7 @@ import {
 } from './types.ts'
 import type {
   SessionListMetadata, SessionProjectionHints, SessionSearchItem,
-  SessionSearchValue, SessionSummary,
+  SessionRowFailure, SessionSearchValue, SessionSummary,
 } from './types.ts'
 
 const SEARCH_PROVIDER_CALL_LIMIT = 100
@@ -119,7 +119,7 @@ export class ApiSessionList {
       signal?.throwIfAborted()
       const live = this.ctx.sessions.get(record.header.id)
       if (live !== undefined) {
-        items.push(this.summaryFor(live))
+        items.push(this.rowOf(record, live, () => this.summaryFor(live)))
       } else if (record.header.cwd !== undefined) {
         cold.push(record)
       }
@@ -131,7 +131,7 @@ export class ApiSessionList {
     }
     for (const record of cold) {
       signal?.throwIfAborted()
-      items.push(this.summarizeCold(record))
+      items.push(this.rowOf(record, undefined, () => this.summarizeCold(record)))
       if (performance.now() >= yieldDeadline) {
         await scheduler.yield()
         signal?.throwIfAborted()
@@ -156,6 +156,43 @@ export class ApiSessionList {
       blank: metadata?.blank ?? false,
       ...listFields(header),
       ...(projections === undefined ? {} : { projections }),
+    }
+  }
+
+  /**
+   * Build one row, degrading only that row when its summary read fails.
+   * A failed projection read cannot serve the row's columns, so the row keeps
+   * the header facts and carries the failure instead; other rows and the
+   * listing itself stay available.
+   * @param record - persistence record naming the row's header.
+   * @param session - attached Session for a live row, undefined for a cold one.
+   * @param summary - the complete summary read for that record.
+   * @returns the complete summary, or the degraded row carrying its failure.
+   */
+  private rowOf(
+    record: SessionRecord,
+    session: Session | undefined,
+    summary: () => SessionSummary,
+  ): SessionSummary {
+    try {
+      return summary()
+    } catch (error: unknown) {
+      const failure: SessionRowFailure = { message: `${String(error)}` }
+      this.ctx.logger.warn(
+        `api-session.list: row "${record.header.id}" failed; serving the header facts with the failure: ${failure.message}`,
+      )
+      const agent = session === undefined ? undefined : this.ctx.agents.get(session.id)
+      return {
+        sessionId: record.header.id,
+        updatedAt: record.header.createdAt,
+        agentAvailable: session !== undefined && agent?.session === session,
+        ...(record.formatStatus === undefined ? {} : { formatStatus: record.formatStatus }),
+        running: agent?.status === 'running',
+        // Unknown content stays visible rather than reading as an empty Session.
+        blank: false,
+        ...listFields(record.header),
+        failure,
+      }
     }
   }
 
@@ -275,9 +312,9 @@ export class ApiSessionList {
     // The registry derives the summary key set from its registrations and
     // hands back one stable set until the key table changes; both faces below
     // serve only those keys, so a list row cannot carry a unit that declares
-    // itself summary-excluded. A projection failure fails the list rather than
-    // serving a row whose columns silently disagree with the same Session's
-    // row on another read.
+    // itself summary-excluded. A projection failure degrades that row instead
+    // of serving columns that silently disagree with the same Session's row on
+    // another read; {@link rowOf} carries the failure on the row.
     const keys = this.ctx.sessionProjections.summaryKeys()
     if (session !== undefined) {
       // The live registry computes the block for this Session: its watermark

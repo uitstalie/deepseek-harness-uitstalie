@@ -5,6 +5,7 @@ import { SessionSeq, type SessionId, type SessionOrigin } from '@deepseek-ai/dsh
 import { workspaceTitleOf } from '@deepseek-ai/dsh-util-workspace-path'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { SESSION_SEARCH_RESULT_LIMIT } from '../../types.ts'
+import type { SessionRowFailure } from '../../types.ts'
 import type { SessionProjectionSummaryValues } from '@deepseek-ai/dsh-session-projection/types'
 import {
   createSnapshotStore, notifySubscribers, type ObservableSnapshot, type SnapshotStore,
@@ -56,6 +57,8 @@ export interface SessionSummary {
    * its control/follow baseline; those are outside the list contract.
    */
   projectionValues?: Readonly<Partial<SessionProjectionSummaryValues>>
+  /** Present when the Host could not compute this row's summary; its columns are then absent. */
+  failure?: SessionRowFailure
 }
 
 /** Catalog metadata and local source counts; catalog membership owns no Client generation. */
@@ -685,6 +688,7 @@ export class ClientSessions implements ISessions {
         ...(entry.cwd !== undefined ? { cwd: entry.cwd } : {}),
         ...(entry.parentSessionId !== undefined ? { parentId: entry.parentSessionId } : {}),
         ...(entry.origin !== undefined ? { origin: entry.origin } : {}),
+        ...(entry.failure === undefined ? {} : { failure: entry.failure }),
       }
     }
     for (const [parentId, projection] of Object.entries(projectionsBySession)) {
@@ -752,7 +756,7 @@ export class ClientSessions implements ISessions {
 
   private async drainScopeDrops(): Promise<void> {
     while (this.scopeDrops.size > 0) {
-      await Promise.allSettled([...this.scopeDrops])
+      await Promise.allSettled(this.scopeDrops)
     }
   }
 

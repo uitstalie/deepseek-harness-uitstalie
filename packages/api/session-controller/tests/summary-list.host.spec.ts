@@ -146,7 +146,7 @@ describe('session.list summary payload', () => {
     }
   })
 
-  it('fails the list when a projection row cannot be computed instead of serving it without columns', async () => {
+  it('degrades a row whose projection cannot be computed and keeps the listing', async () => {
     const { ctx } = await harness()
     // An empty list is a valid answer, so a failure below is distinguishable from it.
     const empty = await (await remote(ctx)).list({})
@@ -158,11 +158,11 @@ describe('session.list summary payload', () => {
     vi.spyOn(ctx.sessionProjections, 'snapshot').mockImplementation(() => { throw failure })
 
     const response = await (await remote(ctx)).list({})
-    expect(response.ok).toBe(false)
-    if (response.ok) throw new Error('unreachable')
-    expect(response.error).toMatchObject({
-      code: 'gateway/internal',
-      message: expect.stringContaining('projection snapshot failed') as string,
+    if (!response.ok) throw new Error('unreachable')
+    expect(response.value.items).toHaveLength(1)
+    expect(response.value.items[0]).toMatchObject({
+      failure: { message: 'Error: projection snapshot failed' },
     })
+    expect(response.value.items[0]).not.toHaveProperty('projections')
   })
 })

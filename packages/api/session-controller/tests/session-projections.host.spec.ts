@@ -737,8 +737,9 @@ describe('session.list projections column', () => {
     expect(row !== undefined && 'projections' in row).toBe(false)
   })
 
-  it('fails the list when a projection column throws instead of serving the row without it', async () => {
+  it('degrades a row whose projection column throws and keeps the listing', async () => {
     const { ctx, session } = await harness(true)
+    const other = ctx.sessions.create(brandString<SessionId>('healthy-row'), { meta: { cwd: '/workspace' } })
     await ctx.sessionProjections.register({
       ...lastUserUnit(),
       wire: {
@@ -748,9 +749,20 @@ describe('session.list projections column', () => {
     })
     seedMessages(session, 1)
     const response = await (await remote(ctx)).list(request({}))
-    expect(response.ok).toBe(false)
-    if (response.ok) throw new Error('unreachable')
-    expect(response.error).toMatchObject({ code: 'gateway/internal', message: 'unit exploded' })
+    if (!response.ok) throw new Error('unreachable')
+    // The listing survives; each row names the failure instead of serving
+    // columns that disagree with another read of the same Session.
+    expect(response.value.items.map(item => item.sessionId)).toEqual(
+      expect.arrayContaining([session.id, other.id]),
+    )
+    const row = response.value.items.find(item => item.sessionId === session.id)
+    expect(row).toMatchObject({
+      sessionId: session.id,
+      cwd: '/workspace',
+      blank: false,
+      failure: { message: 'Error: unit exploded' },
+    })
+    expect(row !== undefined && 'projections' in row).toBe(false)
   })
 })
 
