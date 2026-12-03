@@ -2,19 +2,24 @@
  * Tests for the LOCAL spill backend: `saveText` writes a session-scoped file and
  * returns a locator + byte length + retrieval hint, filename sanitization
  * neutralizes traversal, the configured `root` is honored (and the private
- * default when omitted), and a storage failure rejects. The startup cleanup
- * sweep expires old files, prunes stale roots, skips symlinks/unknown entries,
- * discovers prior default roots, contains filesystem failures, and is awaited on
- * disposal without blocking activation. The Cordis-free store and cleanup
- * helpers are exercised directly for their edge cases.
+ * default when omitted), and a storage failure rejects. Root ownership is pinned
+ * here too: each process records an owner marker in every root it uses, an
+ * externally removed root is reported instead of recreated, and a real child
+ * process proves one process deleting the shared root fails the other's save.
+ * The startup cleanup sweep expires old files, prunes stale roots, skips
+ * symlinks/unknown entries, discovers prior default roots, contains filesystem
+ * failures, and is awaited on disposal without blocking activation. The
+ * Cordis-free store and cleanup helpers are exercised directly for their edge
+ * cases.
  */
 
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { spawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, join, normalize } from 'node:path'
+import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -27,10 +32,15 @@ import LocalSpillStore, {
   privateRoot,
   saveTextFile,
   sessionDir,
+  SpillRootRemovedError,
   sweepSpillRoots,
 } from '@deepseek-ai/dsh-spill-local'
 import type { SweepRoot } from '@deepseek-ai/dsh-spill-local'
 import { gatherSweepRoots } from '../src/cleanup.ts'
+// The reset seam belongs to the store module, so this suite reaches the private
+// root through the same module instance (the package entry is a second one under
+// the resolver) and never resets a root another module copy is using.
+import { ownerMarkerPath, privateRoot as storePrivateRoot, resetPrivateRoot } from '../src/store.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -58,6 +68,70 @@ function request(overrides: Partial<SaveTextSpill> = {}): SaveTextSpill {
     content: 'the full body',
     ...overrides,
   }
+}
+
+/** One decoded owner marker body. */
+interface MarkerRecord {
+  pid: number
+  startedAt: string
+}
+
+/** This process's owner marker leaf name inside a spill root. */
+const ownMarkerName = `.owner-${String(process.pid)}.json`
+
+/** Read one owner marker, rejecting a body that is not a marker record. */
+function readMarker(path: string): MarkerRecord {
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  if (typeof parsed !== 'object' || parsed === null
+    || !('pid' in parsed) || typeof parsed.pid !== 'number'
+    || !('startedAt' in parsed) || typeof parsed.startedAt !== 'string') {
+    throw new Error(`unexpected owner marker body at ${path}`)
+  }
+  return { pid: parsed.pid, startedAt: parsed.startedAt }
+}
+
+/** The fixture that shares one spill root from a second process, then deletes it. */
+const REMOVE_ROOT_FIXTURE = join(import.meta.dirname, 'fixtures', 'remove-spill-root.mjs')
+
+/**
+ * Await one save that must fail because its root is gone.
+ *
+ * @param save The save to run.
+ * @returns The typed failure, for asserting its fields.
+ */
+async function expectRemovedRoot(save: () => Promise<unknown>): Promise<SpillRootRemovedError> {
+  const failure: unknown = await save().then(() => undefined, (error: unknown) => error)
+  expect(failure).toBeInstanceOf(SpillRootRemovedError)
+  if (!(failure instanceof SpillRootRemovedError)) throw new Error(`expected SpillRootRemovedError, got ${String(failure)}`)
+  return failure
+}
+
+/**
+ * Launch the second process on `sharedRoot`: it writes its own owner marker
+ * beside this process's, reports every marker it found, and deletes the root.
+ *
+ * @param sharedRoot The spill root both processes use.
+ * @returns The owner marker names that existed in the root.
+ */
+async function deleteRootInChildProcess(sharedRoot: string): Promise<string[]> {
+  const child = spawn(process.execPath, [REMOVE_ROOT_FIXTURE, sharedRoot], { stdio: ['ignore', 'pipe', 'pipe'] })
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8')
+  child.stdout.on('data', (chunk: string) => { stdout += chunk })
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk: string) => { stderr += chunk })
+  const exitCode = await new Promise<number | null>((settle, fail) => {
+    // The spec owns the child: a wedged fixture is killed rather than left behind.
+    const deadline = setTimeout(() => {
+      child.kill()
+      fail(new Error(`spill root fixture did not exit; stderr: ${stderr}`))
+    }, 20_000)
+    child.once('error', (spawnFailed) => { clearTimeout(deadline); fail(spawnFailed) })
+    child.once('exit', (code) => { clearTimeout(deadline); settle(code) })
+  })
+  expect(exitCode, `spill root fixture stderr: ${stderr}`).toBe(0)
+  return stdout.split('\n').map(line => line.trim()).filter(line => line.length > 0)
 }
 
 describe('encodeSegment', () => {
@@ -135,6 +209,155 @@ describe('privateRoot', () => {
     expect(isAbsolute(first)).toBe(true)
     expect(privateRoot()).toBe(first)
   })
+
+  it('records this process marker on creation and re-creates the root after a reset', () => {
+    const first = storePrivateRoot()
+    expect(existsSync(ownerMarkerPath(first))).toBe(true)
+    resetPrivateRoot()
+    // Resetting again is a no-op: the default root is already forgotten.
+    resetPrivateRoot()
+    const second = storePrivateRoot()
+    try {
+      expect(second).not.toBe(first)
+      expect(existsSync(ownerMarkerPath(second))).toBe(true)
+      expect(readMarker(ownerMarkerPath(second)).pid).toBe(process.pid)
+    } finally {
+      resetPrivateRoot()
+      rmSync(first, { recursive: true, force: true })
+      rmSync(second, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('root ownership', () => {
+  /** A root under the per-test temp dir that no earlier test established. */
+  const freshRoot = (name: string): string => join(root, name)
+
+  it('establishes the root and this process owner marker on first use', async () => {
+    const fresh = freshRoot('first-use')
+    expect(existsSync(fresh)).toBe(false)
+    const saved = await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    expect(readFileSync(saved.path, 'utf8')).toBe('x')
+    const marker = readMarker(ownerMarkerPath(fresh))
+    expect(marker.pid).toBe(process.pid)
+    expect(Number.isNaN(Date.parse(marker.startedAt))).toBe(false)
+  })
+
+  it('keeps another process marker in a shared root untouched', async () => {
+    const fresh = freshRoot('shared')
+    const foreign = ownerMarkerPath(fresh, 424_242)
+    const foreignBody = '{"pid":424242,"startedAt":"2020-01-01T00:00:00.000Z"}\n'
+    mkdirSync(fresh, { recursive: true })
+    writeFileSync(foreign, foreignBody)
+    await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    expect(existsSync(ownerMarkerPath(fresh))).toBe(true)
+    expect(readFileSync(foreign, 'utf8')).toBe(foreignBody)
+  })
+
+  it('reports a root removed after establishment and never recreates it', async () => {
+    const fresh = freshRoot('removed')
+    await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    rmSync(fresh, { recursive: true, force: true })
+    const removed = () => saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    const failure = await expectRemovedRoot(removed)
+    expect(failure.code).toBe('SPILL_ROOT_REMOVED')
+    expect(failure.root).toBe(fresh)
+    expect(failure.message).toContain(fresh)
+    expect(failure.message).toContain('removed externally')
+    // A second attempt reports the same removal: the root is never rebuilt.
+    await expectRemovedRoot(removed)
+    expect(existsSync(fresh)).toBe(false)
+  })
+
+  it('re-creates only a missing session directory under an intact root', async () => {
+    const fresh = freshRoot('intact')
+    const first = await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'a.txt', content: 'a' })
+    rmSync(dirname(first.path), { recursive: true, force: true })
+    const again = await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'b.txt', content: 'b' })
+    expect(readFileSync(again.path, 'utf8')).toBe('b')
+    expect(existsSync(ownerMarkerPath(fresh))).toBe(true)
+  })
+
+  it('establishes the configured root at construction and recovers through a fresh store', async () => {
+    const configured = freshRoot('configured')
+    const ctx = new Context()
+    await ctx.plugin(LocalSpillStore, { root: configured, cleanupPeriodDays: 0 })
+    const store = ctx.spillStore as LocalSpillStore
+    expect(existsSync(configured)).toBe(true)
+    expect(existsSync(ownerMarkerPath(configured))).toBe(true)
+    expect(readFileSync((await store.saveText(request())).locator, 'utf8')).toBe('the full body')
+
+    rmSync(configured, { recursive: true, force: true })
+    await expectRemovedRoot(() => store.saveText(request()))
+    expect(existsSync(configured)).toBe(false)
+
+    // A new plugin instance is the sanctioned way to reinitialize: it establishes
+    // the root again, and the new root holds this process's marker.
+    const restored = new Context()
+    try {
+      await restored.plugin(LocalSpillStore, { root: configured, cleanupPeriodDays: 0 })
+      const ref = await (restored.spillStore as LocalSpillStore).saveText(request())
+      expect(readFileSync(ref.locator, 'utf8')).toBe('the full body')
+      expect(existsSync(ownerMarkerPath(configured))).toBe(true)
+    } finally {
+      await restored.fiber.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('refuses to write through an unusable marker and repairs it on re-establishment', async () => {
+    const fresh = freshRoot('corrupt')
+    await saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    const save = () => saveTextFile({ root: fresh, sessionId: 'sess-1', suggestedName: 'r.txt', content: 'x' })
+    // Every way this process's own marker can stop being a marker record: an
+    // unparsable body, valid JSON that is not a record, a record missing either
+    // field, and a well-formed record that names another pid.
+    const bodies = [
+      'not a marker',
+      '"text"',
+      'null',
+      '{"pid":"1"}',
+      '{"pid":1}',
+      '{"pid":1,"startedAt":2}',
+      '{"pid":424242,"startedAt":"2020-01-01T00:00:00.000Z"}',
+    ]
+    for (const body of bodies) {
+      writeFileSync(ownerMarkerPath(fresh), body)
+      const failure = await expectRemovedRoot(save)
+      expect(failure.message, `marker body ${JSON.stringify(body)}`).toContain(fresh)
+    }
+
+    const ctx = new Context()
+    try {
+      // Re-establishment rewrites this process's own marker, which is the repair.
+      await ctx.plugin(LocalSpillStore, { root: fresh, cleanupPeriodDays: 0 })
+      const ref = await (ctx.spillStore as LocalSpillStore).saveText(request())
+      expect(readFileSync(ref.locator, 'utf8')).toBe('the full body')
+      expect(readMarker(ownerMarkerPath(fresh)).pid).toBe(process.pid)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('a second process deleting the shared root fails the next save and does not recreate it', async () => {
+    const shared = freshRoot('two-process')
+    const ctx = new Context()
+    const fiber = await ctx.plugin(LocalSpillStore, { root: shared, cleanupPeriodDays: 0 })
+    const store = ctx.spillStore as LocalSpillStore
+    const first = await store.saveText(request())
+    expect(readFileSync(first.locator, 'utf8')).toBe('the full body')
+
+    const markers = await deleteRootInChildProcess(shared)
+    // Both processes held a marker in the one root, and neither removed the other's.
+    expect(markers).toContain(ownMarkerName)
+    expect(markers).toHaveLength(2)
+
+    const failure = await expectRemovedRoot(() => store.saveText(request()))
+    expect(failure.code).toBe('SPILL_ROOT_REMOVED')
+    expect(failure.root).toBe(shared)
+    expect(existsSync(shared)).toBe(false)
+    await fiber.dispose()
+  }, 40_000)
 })
 
 describe('LocalSpillStore service', () => {
@@ -151,9 +374,19 @@ describe('LocalSpillStore service', () => {
   })
 
   it('resolves a relative configured root to absolute', async () => {
+    // A relative root inside the fixture directory keeps the marker out of the
+    // process working directory; on a different volume `relative` yields the
+    // absolute target, which still exercises the resolution.
+    const configured = relative(process.cwd(), join(root, 'relative-root'))
     const ctx = new Context()
-    await ctx.plugin(LocalSpillStore, { root: '.', cleanupPeriodDays: 0 })
-    expect(isAbsolute((ctx.spillStore as LocalSpillStore).root)).toBe(true)
+    const fiber = await ctx.plugin(LocalSpillStore, { root: configured, cleanupPeriodDays: 0 })
+    try {
+      const store = ctx.spillStore as LocalSpillStore
+      expect(isAbsolute(store.root)).toBe(true)
+      expect(store.root).toBe(resolve(configured))
+    } finally {
+      await fiber.dispose()
+    }
   })
 
   it('falls back to the private root when none is configured', async () => {
@@ -390,6 +623,29 @@ describe('startup cleanup sweep', () => {
     })
     expect(existsSync(dir)).toBe(false)
     expect(existsSync(root)).toBe(true)
+  })
+
+  it('keeps an owner marker at the root, so a root that holds one is never pruned', async () => {
+    // An expired marker is not a spill file: the sweep leaves it, and because it
+    // is not a `session-*` entry the discovered root is not pruned either — a
+    // root another live process still owns must survive the sweep.
+    const prior = mkdtempSync(join(tmpdir(), 'dsh-spill-'))
+    const ownMarker = ownerMarkerPath(prior)
+    const foreignMarker = ownerMarkerPath(prior, 424_242)
+    writeAged(ownMarker, '{"pid":1,"startedAt":"2020-01-01T00:00:00.000Z"}\n', 400)
+    writeAged(foreignMarker, '{"pid":424242,"startedAt":"2020-01-01T00:00:00.000Z"}\n', 400)
+    const dir = sessionDir(prior, 'old-sess')
+    mkdirSync(dir, { recursive: true })
+    writeAged(join(dir, 'old.txt'), 'x', 40)
+    try {
+      await runSweep([{ path: prior, pruneWhenEmpty: true }])
+      expect(existsSync(ownMarker)).toBe(true)
+      expect(existsSync(foreignMarker)).toBe(true)
+      expect(existsSync(dir)).toBe(false)
+      expect(existsSync(prior)).toBe(true)
+    } finally {
+      rmSync(prior, { recursive: true, force: true })
+    }
   })
 
   it('does NOT prune a discovered root that still holds a fresh file', async () => {

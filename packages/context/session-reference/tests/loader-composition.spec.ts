@@ -137,7 +137,10 @@ describe('session-reference real Loader composition', () => {
     ])
     expect(transcript).not.toContain('NESTED_REFERENCE_MUST_NOT_PROPAGATE')
     expect(transcript).not.toContain('PRIVATE_REASONING_MUST_NOT_PROPAGATE')
-    expect(await readdir(spillRoot)).toEqual([dirname(notice.fullSnapshot.locator).split(/[\\/]/).at(-1)])
+    // The root also holds this process's owner marker; session directories are
+    // the only other entries.
+    expect((await readdir(spillRoot)).filter(name => !name.startsWith('.owner-')))
+      .toEqual([dirname(notice.fullSnapshot.locator).split(/[\\/]/).at(-1)])
 
     const captured = target.deriveMessages()
     ctx.sessions.get(brandString<SessionId>('reference-source'))!.append('user/message', createUserMessage({

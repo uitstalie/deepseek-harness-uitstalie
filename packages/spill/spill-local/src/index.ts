@@ -1,10 +1,10 @@
 /**
  * `LocalSpillStore`: the host-filesystem implementation of the
  * `@deepseek-ai/dsh-spill` storage seam. Persists oversized text to a
- * private, session-scoped file (see `./store.ts` for the traversal-safe naming
- * and exclusive owner-only write) and returns a path locator plus local
- * read/grep retrieval guidance. After activation it runs one best-effort
- * startup sweep that reclaims spill files older than `cleanupPeriodDays`.
+ * private, session-scoped file (see `./store.ts` for the traversal-safe naming,
+ * this process's owner marker, and the exclusive owner-only write) and returns
+ * a path locator plus local read/grep retrieval guidance. After activation it
+ * runs one best-effort startup sweep that reclaims spill files older than `cleanupPeriodDays`.
  *
  * @module @deepseek-ai/dsh-spill-local
  */
@@ -18,11 +18,11 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SaveTextSpill, SpillRef } from '@deepseek-ai/dsh-spill'
 import { gatherSweepRoots, sweepSpillRoots } from './cleanup.ts'
 import type { SweepRoot, WarnFn } from './cleanup.ts'
-import { privateRoot, saveTextFile } from './store.ts'
+import { establishSpillRoot, privateRoot, saveTextFile } from './store.ts'
 
 export { discoverDefaultRoots, sweepSpillRoots } from './cleanup.ts'
 export type { SweepOptions, SweepRoot, WarnFn } from './cleanup.ts'
-export { DEFAULT_ROOT_PREFIX, encodeSegment, isErrno, privateRoot, saveTextFile, sessionDir } from './store.ts'
+export { DEFAULT_ROOT_PREFIX, encodeSegment, isErrno, privateRoot, saveTextFile, sessionDir, SpillRootRemovedError } from './store.ts'
 export type { SavedText, SaveTextOptions } from './store.ts'
 
 /** Milliseconds in one day — converts the `cleanupPeriodDays` config to the sweep cutoff. */
@@ -56,7 +56,10 @@ type ResolvedConfig = Required<Omit<Config, 'root'>> & Pick<Config, 'root'>
  * Local-filesystem spill backend. Files land under `<root>/session-<hash>/…`
  * with unpredictable names, an exclusive owner-only (0600) write, and a private
  * (0700) root — a spilled tool result must not be readable by other local users
- * or redirectable via a planted symlink.
+ * or redirectable via a planted symlink. Construction also writes this process's
+ * owner marker into the root, so a root that another process removes afterwards
+ * makes the next {@link saveText} reject with {@link SpillRootRemovedError}
+ * instead of being silently recreated.
  *
  * After activation it launches ONE best-effort cleanup sweep (see
  * {@link cleanupPeriodDays}) that reclaims expired spill files without delaying
@@ -87,6 +90,15 @@ export class LocalSpillStore extends SpillStore {
     // cast records that runtime fact for exactOptionalPropertyTypes.
     this.config = config as ResolvedConfig
     this.root = config.root !== undefined ? resolve(config.root) : privateRoot()
+    // Establish this process's owner marker in the root before any write, so the
+    // root this store writes into is recorded as used here. A root removed after
+    // that is reported by the next save instead of being rebuilt.
+    try {
+      establishSpillRoot(this.root)
+    } catch (_rootNotReady) {
+      // The first save re-runs this establishment and rejects with that same
+      // filesystem error, so plugin load does not depend on the root existing.
+    }
 
     // One best-effort startup sweep, owned by the fiber. The generator body runs
     // at activation but does NOT await the sweep — it launches it and yields an

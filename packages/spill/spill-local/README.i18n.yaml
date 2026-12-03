@@ -24,14 +24,14 @@
   en: c8aca7d0d3fe321e
   zh: b7f7a168d3ca78e0
 /deepseek-ai-dsh-spill-local/use-this-package/where-files-land:
-  en: 32262a03c40c49df
-  zh: 9a028fff66aed750
+  en: 3e8c96777948923c
+  zh: 496b8bdea54491ba
 /deepseek-ai-dsh-spill-local/use-this-package/startup-cleanup:
-  en: 33c695953619df83
-  zh: a72ad3865baed8ac
+  en: 4426502d1db7f25c
+  zh: a0430e492e0d0732
 /deepseek-ai-dsh-spill-local/use-this-package/failures-and-recovery:
-  en: 910bbe363921952d
-  zh: 1c21b9ca1d050a1e
+  en: ec806271b78d35de
+  zh: 74bfd0099de5465e
 /deepseek-ai-dsh-spill-local/understand-the-implementation:
   en: deb655b3b1860576
   zh: d83d8a3c24a71a16
@@ -39,11 +39,14 @@
   en: 905f7242345308cd
   zh: 66907177a6dd4b94
 /deepseek-ai-dsh-spill-local/understand-the-implementation/source-map:
-  en: 4396717876acc2be
-  zh: a08321bdb3768143
+  en: 3964e9e362d13ae7
+  zh: 434b5b790075b568
 /deepseek-ai-dsh-spill-local/understand-the-implementation/file-naming-and-write:
-  en: cb92a60310c465a8
-  zh: ce474c16abd2df5d
+  en: 1d35034f330e1a27
+  zh: 0100f46bd229ca0e
+/deepseek-ai-dsh-spill-local/understand-the-implementation/root-ownership:
+  en: 0362fb2e07b65451
+  zh: 476cb050f595d2f1
 /deepseek-ai-dsh-spill-local/further-exploration:
   en: 8651e6ea70f0564d
   zh: ec0bed43293ac04b
@@ -54,8 +57,8 @@
   en: 40294c1c31b74824
   zh: 6b9a967b5b4765e4
 /deepseek-ai-dsh-spill-local/known-limitations-and-deferred-work:
-  en: 363cf4b1b822e043
-  zh: c28e52f67ef21400
+  en: a46751716263b1f2
+  zh: 5a7bc8413b1f685d
 /deepseek-ai-dsh-spill-local/known-limitations-and-deferred-work/dev-note:
   en: a63e51f03bdb279f
   zh: 191a48d3bfc4a792

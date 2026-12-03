@@ -53,16 +53,20 @@ Each `saveText` call writes the full text to a fresh file and returns three fiel
 
 Files are stored at `<root>/session-<hash>/<random>-<safeName>`, where `session-<hash>` is a short hash of the owning session id (so one session's files group together) and `<random>-<safeName>` pairs an unpredictable hex prefix with the caller's suggested name sanitized to one safe path segment. A relative `root` resolves from the process working directory.
 
+Each root also holds one owner marker per process that uses it: `.owner-<pid>.json`, recording that pid and the time it started. The marker is written when the store is constructed (or when the private default root is created), so a configured root shared by several processes carries one marker per process, and no process writes or removes another process's marker.
+
 <a id="startup-cleanup"></a>
 ### Startup cleanup
 
 One best-effort sweep starts after activation without delaying service availability. It scans the configured root and prior default `dsh-spill-*` roots under the OS temp directory, deletes regular files whose modification time is strictly older than the configured cutoff, prunes empty session directories, and removes only empty prior-default roots. A long-lived process does not sweep again until restart. Disposal waits for the sweep, and a concurrent write recreates a session directory if cleanup removes it.
 
-The sweep resolves filesystem identities, never follows or deletes symlinks, and skips unrelated entries. On POSIX it admits only roots and session directories owned by the current user, not writable by group or others, and protected from replacement through their ancestor path; writable sticky temporary directories such as `/tmp` are permitted. Unsafe paths produce a warning and remain untouched. Filesystem and warning-sink failures are contained, so cleanup cannot fail activation or a concurrent spill write.
+The sweep resolves filesystem identities, never follows or deletes symlinks, and skips unrelated entries. Owner markers are not spill files: the sweep never deletes one, and a root that holds one is therefore never pruned. On POSIX it admits only roots and session directories owned by the current user, not writable by group or others, and protected from replacement through their ancestor path; writable sticky temporary directories such as `/tmp` are permitted. Unsafe paths produce a warning and remain untouched. Filesystem and warning-sink failures are contained, so cleanup cannot fail activation or a concurrent spill write.
 
 ### Failures and recovery
 
 A real storage failure — permissions, no space left, an unwritable root — rejects the `saveText` call; the caller decides how to degrade. The shipped policy treats the rejection as best-effort and keeps the original inline result.
+
+A root that this process established and that another process then removes is not recreated. The next `saveText` finds the root or its owner marker gone and rejects with `SpillRootRemovedError` (`code: 'SPILL_ROOT_REMOVED'`), whose message names the root and states that the store must be reinitialized; mounting a new plugin instance or starting a new process establishes a fresh root. A session directory that disappears under an intact root is still recreated, and an owner marker that was corrupted externally refuses writes until that re-establishment repairs it.
 
 -----
 
@@ -84,11 +88,15 @@ The backend owns storage details only, on one principle: **a spilled artifact mu
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: `Config`, the `LocalSpillStore` service, cleanup lifecycle, locator and retrieval-hint assembly |
 | [`src/cleanup.ts`](src/cleanup.ts) | One-shot age sweep, filesystem-identity checks, symlink and ownership safeguards |
-| [`src/store.ts`](src/store.ts) | Cordis-free storage mechanics: private root, session directory, safe-name encoding, exclusive write |
+| [`src/store.ts`](src/store.ts) | Cordis-free storage mechanics: private root, owner marker, session directory, safe-name encoding, exclusive write |
 
 ### File naming and write
 
 `suggestedName` is untrusted input, so `encodeSegment` escapes every character outside `[A-Za-z0-9._-]` (and `~` itself) into a `~XXXX` form, making the mapping injective over all JS strings: separators, `../`, NUL, and absolute paths can never escape one segment, and the whole-segment tokens `.`/`..` are escaped too. The write is `open(path, 'wx', 0o600)` — it fails on any existing path, symlink or not, so a pre-planted target cannot redirect it. Two saves of the same suggested name get distinct random prefixes.
+
+### Root ownership
+
+The store module keeps the process-wide record of the roots this process established, keyed by resolved path, because the marker that proves ownership is process-wide too: a second store sharing a configured root reuses the marker this process already wrote instead of claiming a second one. A save verifies the marker immediately before `mkdir` — `mkdir` recreates the whole chain, so an unchecked save would rebuild a removed root — and a marker that is missing, unreadable, foreign, or corrupt rejects the save with `SpillRootRemovedError`. Only re-establishment (constructing a store, which rewrites this process's own marker) recreates the root.
 
 </details>
 
@@ -124,6 +132,7 @@ No direct invalidation; the named consumer owns any request-prefix changes.
 These limits define when the local backend is a poor fit or needs operational care. They are current package constraints.
 
 - **A long-lived deployment is not swept until restart** — the one-shot sweep runs only after activation, so files that cross the age cutoff during a run are reclaimed on the next start.
+- **A default root that still holds an owner marker is not pruned** — the sweep cannot prove another process is gone, so default roots from earlier runs stay under the temp directory until someone removes them.
 - **Locators require a co-located filesystem consumer** — a remote or virtual deployment needs another `SpillStore` backend whose locator and retrieval hint are meaningful there.
 
 <a id="dev-note"></a>
