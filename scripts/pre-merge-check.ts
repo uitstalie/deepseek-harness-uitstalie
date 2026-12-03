@@ -98,8 +98,8 @@ export function failureDecision(mode: CheckMode, reason: string): FailureDecisio
 export interface PreMergeOptions {
   /** Sink for the check's own lines. */
   readonly report?: (line: string) => void
-  /** Steps to run; the repository's own steps when absent. */
-  readonly steps?: readonly PreMergeStep[]
+  /** Steps to run. The caller owns the base commit the upgrade-guide step needs. */
+  readonly steps: readonly PreMergeStep[]
 }
 
 /** What the check decided. */
@@ -133,11 +133,11 @@ function run(step: PreMergeStep, root: string): Promise<string | undefined> {
  * @param options - Sink for the check's own lines, and the steps to run.
  * @returns Whether the tree passed, with the reason when it did not.
  */
-export async function preMergeCheck(root: string, options: PreMergeOptions = {}): Promise<PreMergeOutcome> {
+export async function preMergeCheck(root: string, options: PreMergeOptions): Promise<PreMergeOutcome> {
   const report = options.report ?? ((line: string): void => {
     process.stdout.write(`${line}\n`)
   })
-  for (const step of options.steps ?? preMergeSteps(root)) {
+  for (const step of options.steps) {
     report(`pre-merge-check: running ${step.name}`)
     const failure = await run(step, root)
     if (failure !== undefined) return { ok: false, reason: failure }
