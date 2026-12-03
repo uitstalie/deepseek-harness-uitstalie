@@ -388,6 +388,21 @@ export function renderContextSnapshot(assembly: PromptAssembly): string {
 }
 
 /**
+ * Neutralize the `<system-reminder>` frame delimiters a provider contribution may contain.
+ *
+ * The runtime context owns the only reminder frame around the joined sections, so
+ * contribution text must not open or close one. A backslash after `<` or `</`
+ * makes the sequence plain text rather than a tag. Idempotent: an escaped
+ * delimiter no longer matches.
+ * @param text - contribution text that may carry a structural tag.
+ * @returns the text with both reminder delimiters escaped.
+ */
+export function neutralizeSystemReminder(text: string): string {
+  return text.replace(/<(\/?)(system-reminder)(\s*>)/gi, (_match, slash: string, name: string, tail: string) =>
+    `<\\${slash}${name}${tail}`)
+}
+
+/**
  * The model-facing snapshot text for an already-rendered section list.
  *
  * A caller that also needs the sections renders them once and joins here, so a
@@ -415,7 +430,9 @@ export function renderContextSections(assembly: PromptAssembly): ContextSnapshot
   return assembly.contexts
     .map(context => ({
       name: context.name,
-      text: context.interpolate === false ? context.text : interpolate(context, assembly.variables, 'context'),
+      text: neutralizeSystemReminder(
+        context.interpolate === false ? context.text : interpolate(context, assembly.variables, 'context'),
+      ),
     }))
     .filter(section => section.text.length > 0)
 }

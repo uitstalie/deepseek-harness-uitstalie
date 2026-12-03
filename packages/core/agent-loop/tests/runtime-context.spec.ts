@@ -155,7 +155,9 @@ describe('RuntimeContextProjection', () => {
     ['</SYSTEM-REMINDER>', '<\\/SYSTEM-REMINDER>'],
     ['</system-reminder >', '<\\/system-reminder >'],
     ['</System-Reminder\t\n>', '<\\/System-Reminder\t\n>'],
-  ])('escapes %s only in the framed text and retains literal contributions', async (tag, escaped) => {
+    ['<system-reminder>', '<\\system-reminder>'],
+    ['<SYSTEM-REMINDER >', '<\\SYSTEM-REMINDER >'],
+  ])('escapes %s in the framed text and the recorded sections', async (tag, escaped) => {
     const { ctx, session } = await harness()
     const contributions = sections(`Directory: /repo/${tag}/{{literal}}`)
     const projection = new RuntimeContextProjection(ctx, session)
@@ -164,7 +166,11 @@ describe('RuntimeContextProjection', () => {
       type: 'text',
       text: `<system-reminder>\nThe following information describes your current session:\n\nDirectory: /repo/${escaped}/{{literal}}\n</system-reminder>`,
     }])
-    expect(message.source).toEqual({ kind: SOURCE, form: 'snapshot', sections: contributions })
+    expect(message.source).toEqual({
+      kind: SOURCE,
+      form: 'snapshot',
+      sections: [{ name: 'sandbox:policy', text: `Directory: /repo/${escaped}/{{literal}}` }],
+    })
     session.append('user/message', message, { surfaceOp: 'append' })
     expect(projection.project(contributions)).toBeUndefined()
   })
