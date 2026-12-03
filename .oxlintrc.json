@@ -2,7 +2,26 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [],
   "categories": {
-    "correctness": "off"
+    "correctness": "error"
+  },
+  "rules": {
+    // Correctness batch 1: the category is on, and these rules stay off only
+    // until their current violations are fixed. Counts were measured on
+    // 2026-12-03 at 269 errors; each entry names the rule and its count so the
+    // debt is a list to burn down, not an invisible category switch. Removing
+    // a line here turns that rule on everywhere, including benchmarks/ and native/.
+    "no-unsafe-optional-chaining": "off", // 115: optional chains whose result is used where a value is required.
+    "require-yield": "off", // 43: generators whose protocol contract is the interface, not a yielded value.
+    "no-control-regex": "off", // 32: protocol and terminal patterns deliberately match control characters.
+    "no-useless-escape": "off", // 25: hand-written protocol and shell patterns keep escapes for readability.
+    "no-unsafe-finally": "off", // 23: cleanup paths return from finally to report the owned failure.
+    "no-unused-vars": "off", // 13 outside the strict overrides, which re-enable it with the option set below.
+    "no-eval": "off", // 7: fixture and probe code evaluates generated source deliberately.
+    "no-useless-rename": "off", // 3.
+    "no-constant-condition": "off", // 2: loops whose exit is an awaited signal.
+    "no-sparse-arrays": "off", // 2.
+    "no-irregular-whitespace": "off", // 2: fixture text contains the characters under test.
+    "no-empty-pattern": "off" // 2: destructuring deliberately ignores a matched surface.
   },
   "options": {
     "reportUnusedDisableDirectives": "warn",
@@ -25,7 +44,6 @@
     "website/.generated/**",
     "vendor/**", // Vendored source keeps upstream style and idioms.
     "packages/experimental/claude-code-mods/examples/*/{hooks,tests,types}/**", // Claude Code's published example mods and their tests keep the upstream style; see the headers.
-    "native/**", // The imported landlock-run subtree has its own gates; see native/README.md.
     "**/*.js",
     "**/*.mjs",
     "**/*.config.ts", // Tool and app configs are outside the repository TypeScript programs.
@@ -41,7 +59,9 @@
         "apps/*/tests/**/*.{ts,tsx}",
         "examples/**/*.{ts,tsx}",
         "scripts/**/*.{ts,tsx}",
-        "website/**/*.{ts,tsx}"
+        "website/**/*.{ts,tsx}",
+        "benchmarks/**/*.{ts,tsx}",
+        "native/**/*.{ts,tsx}"
       ],
       "rules": {
         "no-var": "error",
@@ -202,7 +222,8 @@
         "packages/*/*/tests/**/*.{ts,tsx}",
         "apps/*/tests/**/*.{ts,tsx}",
         "examples/*/tests/**/*.{ts,tsx}",
-        "scripts/**/*.spec.{ts,tsx}"
+        "scripts/**/*.spec.{ts,tsx}",
+        "benchmarks/**/*.{ts,tsx}"
       ],
       "rules": {
         // Session assertions inspect the log; other deprecated APIs remain errors.

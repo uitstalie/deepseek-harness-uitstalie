@@ -77,7 +77,7 @@ function vocabularyWord(rank: number): string {
   let word = ''
   const letters = 'etaoinsrhdlucmfywgpbvkxqjz'
   while (value > 0) {
-    word += letters[value % letters.length]
+    word += letters.charAt(value % letters.length)
     value = Math.floor(value / letters.length)
   }
   return word

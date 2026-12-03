@@ -33,7 +33,15 @@ const CASE: BenchmarkCase = {
 
 async function painted(page: Page): Promise<void> {
   // Two rAF callbacks include a rendering opportunity, not a GPU presentation timestamp.
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await page.evaluate(() => {
+    return new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          resolve()
+        })
+      })
+    })
+  })
 }
 
 async function measure(page: Page, action: () => Promise<void>, now = () => performance.now()): Promise<number> {
@@ -121,17 +129,17 @@ async function watchInputOverlap(composer: Locator): Promise<void> {
 
 it('accepts recorded hosted open samples and rejects slower endpoints', () => {
   for (const value of [681.276514, 541.051233]) {
-    expect(() => expectEndpointWithinBudget(value, ciTimeBudget(REFERENCE.open))).toThrow()
+    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(REFERENCE.open)) }).toThrow()
     expectEndpointWithinBudget(value, OPEN_BUDGET_MS)
   }
   const repeatedMedian = median([875.306861, 1083.683529, 814.700998])
   expect(repeatedMedian).toBe(875.306861)
-  expect(() => expectEndpointWithinBudget(repeatedMedian, ciTimeBudget(REFERENCE.open))).toThrow()
-  expect(() => expectEndpointWithinBudget(repeatedMedian, 875)).toThrow()
+  expect(() => { expectEndpointWithinBudget(repeatedMedian, ciTimeBudget(REFERENCE.open)) }).toThrow()
+  expect(() => { expectEndpointWithinBudget(repeatedMedian, 875) }).toThrow()
   expectEndpointWithinBudget(repeatedMedian, OPEN_BUDGET_MS)
   expect(OPEN_BUDGET_MS).toBe(1125)
-  expect(() => expectEndpointWithinBudget(OPEN_BUDGET_MS + 1, OPEN_BUDGET_MS)).toThrow()
-  expect(() => expectEndpointWithinBudget(2000, OPEN_BUDGET_MS)).toThrow()
+  expect(() => { expectEndpointWithinBudget(OPEN_BUDGET_MS + 1, OPEN_BUDGET_MS) }).toThrow()
+  expect(() => { expectEndpointWithinBudget(2000, OPEN_BUDGET_MS) }).toThrow()
 })
 
 it('accepts recorded hosted paging and Trajectory medians and rejects slower endpoints', () => {
@@ -142,10 +150,10 @@ it('accepts recorded hosted paging and Trajectory medians and rejects slower end
   ]
   for (const { samples, reference, budget, expectedBudget } of endpoints) {
     const value = median(samples)
-    expect(() => expectEndpointWithinBudget(value, ciTimeBudget(reference))).toThrow()
+    expect(() => { expectEndpointWithinBudget(value, ciTimeBudget(reference)) }).toThrow()
     expectEndpointWithinBudget(value, budget)
     expect(budget).toBe(expectedBudget)
-    expect(() => expectEndpointWithinBudget(budget + 1, budget)).toThrow()
+    expect(() => { expectEndpointWithinBudget(budget + 1, budget) }).toThrow()
   }
 })
 
@@ -312,7 +320,7 @@ it('rejects older-page rendering beyond the unchanged paging ceiling', async () 
     const outcome = await operation
     if ('error' in outcome) throw outcome.error
     expect(outcome.value).toBe(PAGE_BUDGET_MS + 1)
-    expect(() => expectEndpointWithinBudget(outcome.value, PAGE_BUDGET_MS)).toThrow()
+    expect(() => { expectEndpointWithinBudget(outcome.value, PAGE_BUDGET_MS) }).toThrow()
   } finally {
     try { await browser.close() } finally {
       try { await operation } finally { vi.restoreAllMocks() }
@@ -429,7 +437,7 @@ it('opens, pages, navigates and streams into a 240-turn browser history', async 
           await page.keyboard.type('!')
           const lateInputOverlapped = await composer.getAttribute('data-benchmark-input-overlap') === 'true'
           expect(await composer.getAttribute('data-benchmark-input-witness')).toBe(JSON.stringify({ trusted: true, first: true, done: true }))
-          expect(() => expectInputOverlap(lateInputOverlapped)).toThrow()
+          expect(() => { expectInputOverlap(lateInputOverlapped) }).toThrow()
           expect(consoleWatch.pageErrors).toEqual([])
           expect(consoleWatch.warnings).toEqual([])
         } catch (error) { failures.push(error) } finally {

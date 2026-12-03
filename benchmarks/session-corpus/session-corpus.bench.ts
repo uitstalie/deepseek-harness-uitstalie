@@ -205,7 +205,7 @@ describe('Session corpus workload', () => {
     for (const [recorded, expected] of endpoints) {
       expect(recorded).toBeLessThanOrEqual(expected)
       expectWithinBudget(recorded, budget(expected))
-      expect(() => expectWithinBudget(Math.ceil(expected * 1.26), budget(expected))).toThrow()
+      expect(() => { expectWithinBudget(Math.ceil(expected * 1.26), budget(expected)) }).toThrow()
     }
   })
 })

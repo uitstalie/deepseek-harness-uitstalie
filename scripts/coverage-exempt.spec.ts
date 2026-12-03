@@ -74,9 +74,9 @@ describe('coverage-exempt roster', () => {
 
   it('fails instead of skipping when a built lane promised artifacts and none exist', () => {
     const env = { DSH_COVERAGE_EXEMPT_REQUIRE_BUILD: '1' }
-    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, env))
+    expect(() => { requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, env) })
       .toThrow(/workspace artifacts are missing/)
-    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', true, env)).not.toThrow()
-    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, {})).not.toThrow()
+    expect(() => { requireBuiltArtifacts('packages/x/tests/y.spec.ts', true, env) }).not.toThrow()
+    expect(() => { requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, {}) }).not.toThrow()
   })
 })

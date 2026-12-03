@@ -90,7 +90,7 @@ describe('checkpoint-enabled SDK-minimal hosted calibration', () => {
     const recordedMedian = median([4_182.691, 5_946.326875, 5_581.127338, 5_432.567004, 4_362.941759])
 
     expect(recordedMedian).toBe(5_432.567004)
-    expect(() => expectTotalWithinBudget(recordedMedian, 4_250)).toThrow()
+    expect(() => { expectTotalWithinBudget(recordedMedian, 4_250) }).toThrow()
     expectTotalWithinBudget(recordedMedian, PROFILE_CONTINUATION_BUDGET_MS)
     expect(PROFILE_CONTINUATION_BUDGET_MS).toBe(7_000)
   })
@@ -99,7 +99,7 @@ describe('checkpoint-enabled SDK-minimal hosted calibration', () => {
     const regressionMedian = median([7_600, 7_900, 8_000, 7_700, 7_800])
 
     expect(regressionMedian).toBe(7_800)
-    expect(() => expectTotalWithinBudget(regressionMedian, PROFILE_CONTINUATION_BUDGET_MS)).toThrow()
+    expect(() => { expectTotalWithinBudget(regressionMedian, PROFILE_CONTINUATION_BUDGET_MS) }).toThrow()
   })
 })
 
@@ -108,7 +108,7 @@ describe('standard hosted catalog calibration', () => {
     const recordedMedian = median([797.373945, 883.157358, 858.363927, 790.568538, 904.5785669999999])
 
     expect(recordedMedian).toBe(858.363927)
-    expect(() => expectTotalWithinBudget(recordedMedian, 800)).toThrow()
+    expect(() => { expectTotalWithinBudget(recordedMedian, 800) }).toThrow()
     expectTotalWithinBudget(recordedMedian, CATALOG_BUDGET_MS)
     expect(CATALOG_BUDGET_MS).toBe(1_125)
   })
@@ -117,7 +117,7 @@ describe('standard hosted catalog calibration', () => {
     const regressionMedian = median([1_380, 1_400, 1_420, 1_410, 1_390])
 
     expect(regressionMedian).toBe(1_400)
-    expect(() => expectTotalWithinBudget(regressionMedian, CATALOG_BUDGET_MS)).toThrow()
+    expect(() => { expectTotalWithinBudget(regressionMedian, CATALOG_BUDGET_MS) }).toThrow()
   })
 })
 
@@ -126,10 +126,10 @@ describe('standard hosted tool-continuation calibration', () => {
     const recordedMedian = median([917.006744, 892.091482, 887.838867, 905.6594390000001, 898.2517579999999])
 
     expect(recordedMedian).toBe(898.2517579999999)
-    expect(() => expectTotalWithinBudget(recordedMedian, 850)).toThrow()
+    expect(() => { expectTotalWithinBudget(recordedMedian, 850) }).toThrow()
     expectTotalWithinBudget(recordedMedian, TOOL_CONTINUATION_BUDGET_MS)
     expect(TOOL_CONTINUATION_BUDGET_MS).toBe(1_125)
-    expect(() => expectTotalWithinBudget(1_400, TOOL_CONTINUATION_BUDGET_MS)).toThrow()
+    expect(() => { expectTotalWithinBudget(1_400, TOOL_CONTINUATION_BUDGET_MS) }).toThrow()
   })
 })
 
@@ -138,10 +138,10 @@ describe('standard hosted baseline request-history calibration', () => {
     const recordedMedian = median([618.598065, 618.606407, 582.0351149999999, 582.303506, 581.8318300000001])
 
     expect(recordedMedian).toBe(582.303506)
-    expect(() => expectTotalWithinBudget(recordedMedian, 550)).toThrow()
+    expect(() => { expectTotalWithinBudget(recordedMedian, 550) }).toThrow()
     expectTotalWithinBudget(recordedMedian, BASELINE_REQUEST_BUDGET_MS)
     expect(BASELINE_REQUEST_BUDGET_MS).toBe(750)
-    expect(() => expectTotalWithinBudget(900, BASELINE_REQUEST_BUDGET_MS)).toThrow()
+    expect(() => { expectTotalWithinBudget(900, BASELINE_REQUEST_BUDGET_MS) }).toThrow()
   })
 })
 
@@ -163,7 +163,7 @@ describe('standard hosted request-history calibration', () => {
 
   it('rejects a synthetic material request-history regression', () => {
     const regressionMedian = median([308, 310, 312, 311, 309])
-    expect(() => assertRequestHistoryBudget(regressionMedian)).toThrow()
+    expect(() => { assertRequestHistoryBudget(regressionMedian) }).toThrow()
   })
 
   it('accepts the observed slower hosted runners', () => {
@@ -173,7 +173,7 @@ describe('standard hosted request-history calibration', () => {
     ].map(median)
     expect(recordedMedians).toEqual([265.796833, 263.17839100000003])
     for (const recordedMedian of recordedMedians) {
-      expect(() => expectTotalWithinBudget(recordedMedian, 238)).toThrow()
+      expect(() => { expectTotalWithinBudget(recordedMedian, 238) }).toThrow()
       assertRequestHistoryBudget(recordedMedian)
     }
   })

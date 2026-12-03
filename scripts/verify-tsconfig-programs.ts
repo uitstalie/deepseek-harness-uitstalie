@@ -71,7 +71,8 @@ export function programFiles(configPath: string, root: string): string[] {
 export function literalIncludes(configPath: string): string[] {
   const read = ts.readConfigFile(configPath, file => ts.sys.readFile(file))
   if (read.error !== undefined) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'))
-  const include: unknown = read.config.include
+  const config = read.config as { readonly include?: readonly unknown[] }
+  const include = config.include
   return Array.isArray(include) ? include.filter((entry): entry is string => typeof entry === 'string') : []
 }
 

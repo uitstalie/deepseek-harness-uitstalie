@@ -257,15 +257,15 @@ async function measureFixedColumn(browser: Browser, url: string): Promise<void> 
 it('accepts recorded restyle ratios and rejects a drag that restyles the transcript every frame', () => {
   // 200-turn local samples: 1,479,947 and 1,909,568 elements restyled beside 28,895 before the width axis
   // kept resize inputs on the Conversation body; 2,622 and 3,368 after.
-  for (const restyled of [1_479_947, 1_909_568]) expect(() => expectRestylesWithinBudget(restyled / 28_895)).toThrow()
+  for (const restyled of [1_479_947, 1_909_568]) expect(() => { expectRestylesWithinBudget(restyled / 28_895) }).toThrow()
   for (const restyled of [2_622, 3_368]) expectRestylesWithinBudget(restyled / 28_895)
   expectRestylesWithinBudget(RESTYLE_BUDGET)
-  expect(() => expectRestylesWithinBudget(RESTYLE_BUDGET + 0.01)).toThrow()
+  expect(() => { expectRestylesWithinBudget(RESTYLE_BUDGET + 0.01) }).toThrow()
 })
 
 it('rejects the fixed-column drag that restyled the transcript when reserve room flipped', () => {
   const elements = 18_428
-  expect(() => expectRestylesWithinBudget(18_239 / elements, FIXED_RESTYLE_BUDGET)).toThrow()
+  expect(() => { expectRestylesWithinBudget(18_239 / elements, FIXED_RESTYLE_BUDGET) }).toThrow()
   for (const restyled of [380, 379]) expectRestylesWithinBudget(restyled / elements, FIXED_RESTYLE_BUDGET)
 })
 
@@ -301,7 +301,7 @@ it('distinguishes one oversized style pass from the same total work spread over 
     expectRestylesWithinBudget(result.styledElements / elements, FIXED_RESTYLE_BUDGET)
   }
   expectFixedPeakWithinBudget(distributed.peakStyledElements)
-  expect(() => expectFixedPeakWithinBudget(spike.peakStyledElements)).toThrow()
+  expect(() => { expectFixedPeakWithinBudget(spike.peakStyledElements) }).toThrow()
 })
 
 it('counts each layout enclosed by script on the same thread once, including frame callbacks', () => {

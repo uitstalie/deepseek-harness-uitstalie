@@ -29,12 +29,12 @@ it('accepts recorded hosted reconnect samples and rejects replacement regression
     [64.954055, 67.441804, 65.694876],
   ]
   const recordedMedians = recordedSamples.map(samples => samples.toSorted((a, b) => a - b)[1]!)
-  expect(() => expectReplacementWithinBudget(recordedMedians[0]!, ciTimeBudget(16))).toThrow()
-  expect(() => expectReplacementWithinBudget(recordedMedians[2]!, 63)).toThrow()
+  expect(() => { expectReplacementWithinBudget(recordedMedians[0]!, ciTimeBudget(16)) }).toThrow()
+  expect(() => { expectReplacementWithinBudget(recordedMedians[2]!, 63) }).toThrow()
   for (const median of recordedMedians) expectReplacementWithinBudget(median, REPLACE_BUDGET_MS)
   expect(REPLACE_BUDGET_MS).toBe(125)
-  expect(() => expectReplacementWithinBudget(150, REPLACE_BUDGET_MS)).toThrow()
-  expect(() => expectReplacementWithinBudget(REPLACE_BUDGET_MS + 1, REPLACE_BUDGET_MS)).toThrow()
+  expect(() => { expectReplacementWithinBudget(150, REPLACE_BUDGET_MS) }).toThrow()
+  expect(() => { expectReplacementWithinBudget(REPLACE_BUDGET_MS + 1, REPLACE_BUDGET_MS) }).toThrow()
 })
 
 it('reconstructs a 100000-delta live prefix within baseline time and retained-memory budgets', async () => {
