@@ -308,7 +308,7 @@ describe('SSH configuration changes through Loader', () => {
     await change(join(directory, '.ssh', 'unrelated'), '', listed(ctx, []))
   })
 
-  it('keeps the previous aliases while the configuration cannot be read, and reports why', async () => {
+  it('withdraws the aliases while the configuration cannot be read, and reports stale source', async () => {
     const { ctx, file, directory } = await boot()
     await contribute(ctx, { file, debounceMs: 10, ssh: shared })
     for (const [text, reason] of [
@@ -317,12 +317,14 @@ describe('SSH configuration changes through Loader', () => {
     ] as const) {
       const warning = warned(ctx, reason)
       await change(file, text, warning)
-      expect(await warning).toMatch(/^Keeping the SSH Host aliases discovered before the last change: /)
-      expect(handles(ctx)).toEqual(['ssh-build', 'ssh-test'])
+      expect(await warning).toMatch(/is stale after a failed rediscovery; its aliases are withdrawn/)
+      await poll(() => handles(ctx).length === 0)
     }
     const missing = warned(ctx, /ENOENT/)
     await rm(file)
     await change(join(directory, 'unrelated'), '', missing)
+    expect(await missing).toMatch(/is stale after a failed rediscovery/)
+    // Restoring the source restores the aliases it proves.
     await change(file, 'Host build\n', listed(ctx, ['ssh-build']))
   })
 

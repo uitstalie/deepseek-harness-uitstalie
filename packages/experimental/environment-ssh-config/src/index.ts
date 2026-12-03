@@ -114,7 +114,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   }
   await reconcile(select(aliases), true)
 
-  /** Discover again; a failure keeps the current aliases and adds the directories it reached to the watched set. */
+  /** Discover again; a failure withdraws the aliases it can no longer prove and keeps the directories it reached watched. */
   async function reload(): Promise<void> {
     const found = new Set<string>()
     let current: readonly string[] | undefined
@@ -125,7 +125,15 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       failure = error
     }
     if (disposed) return
-    if (current === undefined) ctx.logger.warn('Keeping the SSH Host aliases discovered before the last change: %s', failure)
+    if (current === undefined) {
+      // The source is stale: withdraw every alias it supplied instead of
+      // continuing to offer destinations the configuration no longer proves.
+      for (const [host, child] of children) {
+        children.delete(host)
+        await child.dispose()
+      }
+      ctx.logger.warn('SSH configuration source "%s" is stale after a failed rediscovery; its aliases are withdrawn until discovery succeeds: %s', file, failure)
+    }
     watched = current === undefined ? new Set([...watched, ...found]) : found
     const rewatched = await watches.update(watched)
     try {
