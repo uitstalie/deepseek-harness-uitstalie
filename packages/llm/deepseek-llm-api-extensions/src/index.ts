@@ -66,6 +66,9 @@ async function acceptAll(callbacks: readonly (() => void | Promise<void>)[]): Pr
 
 /** Stop awaiting provider work when the containing model request is cancelled. */
 async function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  // An already-cancelled request returns below without racing this work; its failure is the
+  // cancellation's outcome, so keep that rejection observed rather than reporting it twice.
+  void work.catch(() => {})
   signal.throwIfAborted()
   const aborted = Promise.withResolvers<never>()
   const onAbort = (): void => { aborted.reject(signal.reason) }
@@ -82,8 +85,6 @@ async function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 /** Registry of independently owned top-level fields and request headers for official DeepSeek requests. */
 export class DeepSeekLlmApiExtensionRegistry extends Service {
   private readonly providers = new Map<string, ErasedProvider>()
-  /** Fields whose preparation failure was already logged; later failures stay silent. */
-  private readonly warnedFields = new Set<string>()
   private readonly headerProviders = new Map<string, ErasedHeaderProvider>()
   /** Headers whose omission was already logged; later omissions stay silent. */
   private readonly warnedHeaders = new Set<string>()
@@ -122,26 +123,20 @@ export class DeepSeekLlmApiExtensionRegistry extends Service {
 
   /**
    * Prepare every currently registered field from one immutable base request.
-   * A provider whose preparation throws, or whose value cannot be cloned, is omitted
-   * from this request; the first such failure per field is logged. Only cancellation rejects. Field values are cloned
-   * and frozen; providers retain no mutable alias to the outgoing request.
+   * A provider whose preparation throws, or whose value cannot be cloned, fails the whole
+   * preparation: the adapter reports it as a `REQUEST_EXTENSION` failure instead of sending a
+   * request that silently lacks its field. Field values are cloned and frozen; providers retain
+   * no mutable alias to the outgoing request.
    * @param request - exact serialized request facts before extension fields.
    * @returns detached fields and their idempotent joint acceptance transaction.
+   * @throws the provider failure, the non-JSON value, or the request cancellation reason.
    */
   async prepare(request: DeepSeekLlmApiExtensionRequest): Promise<PreparedDeepSeekLlmApiExtensions> {
     request.signal.throwIfAborted()
     const entries = [...this.providers.entries()]
     const prepared = await abortable(Promise.all(entries.map(async ([field, provider]) => {
-      try {
-        const result = await provider.prepare(request)
-        return result === undefined ? undefined : { field, value: freezeJson(structuredClone(result.value)), result }
-      } catch (error) {
-        if (!request.signal.aborted && !this.warnedFields.has(field)) {
-          this.warnedFields.add(field)
-          this.ctx.logger.warn(`deepseek-llm-api-extensions: omitting field ${JSON.stringify(field)} from this request because its preparation failed: %o`, error)
-        }
-        return undefined
-      }
+      const result = await provider.prepare(request)
+      return result === undefined ? undefined : { field, value: freezeJson(structuredClone(result.value)), result }
     })), request.signal)
     const fields: Record<string, DeepSeekLlmApiJson> = Object.create(null) as Record<string, DeepSeekLlmApiJson>
     const callbacks: Array<() => void | Promise<void>> = []

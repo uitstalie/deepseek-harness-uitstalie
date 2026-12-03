@@ -24,7 +24,7 @@ kind: "package-reference"
 ## 服务
 
 - `register(field, provider)` 为调用 fiber 保留一个字段。重复或格式错误的名称会同步失败；dispose（资源释放）该注册后，后续提供方可以再次认领。
-- `prepare(request)` 对已注册提供方取快照，并发准备贡献，克隆并冻结返回的 JSON 值，然后返回 `{ fields, accept }`。某个提供方准备时抛错，注册表会省略其字段，其余字段照常返回，且只记录该字段的首次失败；请求取消会使 `prepare` 拒绝，即使某个提供方忽略信号，注册表也会停止等待。
+- `prepare(request)` 对已注册提供方取快照，并发准备贡献，克隆并冻结返回的 JSON 值，然后返回 `{ fields, accept }`。某个提供方准备时抛错或返回值不是 JSON，整次准备失败，由适配器上报 `REQUEST_EXTENSION`，而不是发出缺少该字段的请求；请求取消会使 `prepare` 拒绝，即使某个提供方忽略信号，注册表也会停止等待。
 - `accept()` 对每个捕获的 2xx 后回调只运行一次。并发调用会等待同一次结算，所有回调都在报告失败前完成，多个失败会合并为一个 `AggregateError`。
 - `registerHeader(name, provider)` 为调用 fiber 保留一个经声明合并的请求标头。名称以 `x-deepseek-harness-` 开头，后接以连字符分隔的小写 ASCII 字母与数字。格式错误、重复或与适配器内置标头重名时，注册会同步失败。dispose 该注册后，其他插件可以认领该名。
 - `headers(request)` 同步调用每个已注册的标头提供方，并返回冻结的非 `undefined` 值。提供方抛错，或返回的值不是两端无空白的非空可打印 ASCII 时，本次请求省略该标头，且只记录其首次省略。
