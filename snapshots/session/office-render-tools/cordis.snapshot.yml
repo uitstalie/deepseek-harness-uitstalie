@@ -38,12 +38,14 @@
             models:
               - id: deepseek-v4-flash
                 toolUpdate: in-history
+                inputModalities: [text]
               - id: deepseek-v4-pro
           - id: deepseek-messages
             name: DeepSeek Messages
             models:
               - id: deepseek-v4-flash
                 toolUpdate: in-history
+                inputModalities: [text]
               - id: deepseek-v4-pro
 
 - insert:
