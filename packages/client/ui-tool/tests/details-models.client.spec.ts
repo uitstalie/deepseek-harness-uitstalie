@@ -345,3 +345,153 @@ describe('detailsCardModel fallback contract', () => {
     expect(trace?.items[0]?.fields).toContainEqual({ label: 'Time', value: '1970-01-01T00:00:00.000Z' })
   })
 })
+
+describe('persisted job and terminal receipts', () => {
+  /** One recorded result carrying tool-owned metadata. */
+  function meta(name: string, text: string, value: Record<string, unknown>, args: Record<string, unknown> = {}) {
+    return detailsCardModel({ ...output(name, text, args), meta: value }, t, 'en')
+  }
+
+  it('renders a job read from its receipt while the result wording is unreadable', () => {
+    const model = meta('job_output', 'Collected the output of the background job.', {
+      job: { id: 'job-1', status: 'completed', detail: 'exit code: 0' }, output: 'hello\nworld',
+    }, { job_id: 'job-1' })
+    expect(model).toEqual({
+      summary: 'job-1 · Completed',
+      expandedSummary: 'job-1',
+      caption: 'Recorded result',
+      empty: 'No results',
+      items: [{
+        title: 'job-1', badge: { label: 'Completed', tone: 'success' },
+        description: 'exit code: 0', fields: [], code: { text: 'hello\nworld' },
+      }],
+    })
+    expect(meta('job_output', 'still running', { job: { id: 'job-1', status: 'running' }, output: '' })?.items[0])
+      .toEqual({ title: 'job-1', badge: { label: 'Running', tone: 'info' }, fields: [], code: { text: '' } })
+  })
+
+  it('renders a terminal page from its receipt while the result wording is unreadable', () => {
+    const model = meta('terminal_read', 'Here are the most recent lines of that terminal.', {
+      sessionId: 'pty-1', begin: 3, end: 9, total: 12, output: 'line three\nline four', truncated: true,
+    }, { sessionId: 'pty-1' })
+    expect(model).toEqual({
+      summary: 'pty-1',
+      caption: 'Recorded result',
+      empty: 'No results',
+      items: [{
+        title: 'pty-1', subtitle: 'Lines 3–9 of 12', fields: [],
+        code: { text: 'line three\nline four' }, description: 'Output truncated',
+      }],
+    })
+    expect(meta('terminal_read', 'kept', {
+      sessionId: 'pty-1', begin: 0, end: 0, total: 0, output: '', truncated: false,
+    })?.items[0]).toEqual({ title: 'pty-1', subtitle: 'Lines 0–0 of 0', fields: [] })
+  })
+
+  it('renders both kill outcomes from the receipt while the result wording is unreadable', () => {
+    const requested = meta('job_kill', 'No further progress is expected.', {
+      outcome: 'cancellation-requested', job: { id: 'job-1' },
+    }, { job_id: 'job-1', reason: 'superseded' })
+    expect(requested).toEqual({
+      summary: 'job-1 · Cancellation requested',
+      expandedSummary: 'job-1',
+      caption: 'Recorded result',
+      empty: 'No results',
+      items: [{ title: 'job-1', badge: { label: 'Cancellation requested', tone: 'warning' }, fields: [], description: 'superseded' }],
+    })
+    expect(meta('job_kill', 'Nothing to cancel any more.', {
+      outcome: 'already-finished', job: { id: 'job-2' },
+    })?.summary).toBe('job-2 · Already finished')
+  })
+
+  it('renders the listing receipts without their one-line text form', () => {
+    expect(meta('job_list', 'Two jobs are tracked.', {
+      jobs: [{ id: 'job-1', kind: 'bash', label: 'pnpm test', status: 'running' }],
+    })).toMatchObject({
+      summary: '1 background jobs',
+      items: [{ title: 'pnpm test', subtitle: 'job-1', badge: { label: 'Running', tone: 'info' }, fields: [{ label: 'Type', value: 'bash' }] }],
+    })
+    expect(meta('job_list', 'none', { jobs: [] })).toMatchObject({ items: [], empty: 'No results' })
+    expect(meta('terminal_list', 'Sessions were listed.', { terminals: [] })).toMatchObject({ items: [] })
+    expect(meta('terminal_list', 'Sessions were listed.', {
+      terminals: [
+        { id: 'pty-1', type: 'shell', state: 'running', pid: 42 },
+        { id: 'pty-2', name: 'done', type: 'shell', pid: 4, state: 'exited', exitCode: 0, signal: 'SIGTERM' },
+        { id: 'pty-3', type: 'shell', state: 'exited', exitCode: null, signal: null },
+        { id: 'pty-4', type: 'shell', state: 'failed', message: 'output transport failed' },
+      ],
+    })).toMatchObject({
+      summary: '4 terminals',
+      items: [
+        { title: 'pty-1', badge: { label: 'Running', tone: 'info' }, fields: [{ label: 'Type', value: 'shell' }, { label: 'Process ID', value: '42' }] },
+        { title: 'done', subtitle: 'pty-2', badge: { label: 'Exited', tone: 'success' }, fields: [
+          { label: 'Type', value: 'shell' }, { label: 'Process ID', value: '4' }, { label: 'Exit code', value: '0' }, { label: 'Signal', value: 'SIGTERM' },
+        ] },
+        { title: 'pty-3', badge: { label: 'Exited', tone: 'neutral' }, fields: [{ label: 'Type', value: 'shell' }, { label: 'Exit code', value: 'null' }] },
+        { title: 'pty-4', badge: { label: 'Failed', tone: 'error' }, fields: [{ label: 'Type', value: 'shell' }, { label: 'Message', value: 'output transport failed' }] },
+      ],
+    })
+  })
+
+  it('renders open, signal, and close receipts from their metadata', () => {
+    expect(meta('terminal_open', 'The terminal is ready.', {
+      sessionId: 'pty-1', name: 'main', type: 'shell', output: 'ready',
+    })).toMatchObject({
+      summary: 'main',
+      items: [{ title: 'main', subtitle: 'pty-1', badge: { label: 'Started', tone: 'info' }, fields: [{ label: 'Type', value: 'shell' }], code: { text: 'ready' } }],
+    })
+    expect(meta('terminal_open', 'quiet', { sessionId: 'pty-2', type: 'shell', output: '' })?.items[0])
+      .toEqual({ title: 'pty-2', badge: { label: 'Started', tone: 'info' }, fields: [{ label: 'Type', value: 'shell' }] })
+    expect(meta('terminal_signal', 'The interrupt was delivered.', {
+      sessionId: 'pty-1', signal: 'SIGINT', processGroup: 12,
+    })).toMatchObject({
+      summary: 'pty-1 · Signal delivered',
+      items: [{ fields: [{ label: 'Signal', value: 'SIGINT' }, { label: 'Process group', value: '12' }] }],
+    })
+    expect(meta('terminal_close', 'The session is gone.', { sessionId: 'pty-1', state: 'closed' })?.summary).toBe('pty-1 · Closed')
+    expect(meta('terminal_close', 'The session is gone.', { sessionId: 'pty-1', state: 'closing' })?.summary).toBe('pty-1 · Closing')
+  })
+
+  it.each([
+    ['job_output', null], ['job_output', []], ['job_output', {}], ['job_output', { job: 'job-1' }],
+    ['job_output', { job: { id: '', status: 'running' }, output: '' }],
+    ['job_output', { job: { id: 'job-1', status: 'running' }, output: 1 }],
+    ['job_output', { job: { id: 'job-1', status: 'running', detail: ' ' }, output: '' }],
+    ['job_list', {}], ['job_list', { jobs: 'job-1' }], ['job_list', { jobs: [{ id: 'job-1' }] }],
+    ['job_kill', {}], ['job_kill', { job: {} }], ['job_kill', { job: { id: 'job-1' }, outcome: 'unknown' }],
+    ['terminal_open', {}], ['terminal_open', { sessionId: 'pty-1', type: 'shell' }],
+    ['terminal_open', { sessionId: 'pty-1', type: '', output: '' }],
+    ['terminal_open', { sessionId: 'pty-1', type: 'shell', output: '', name: ' ' }],
+    ['terminal_read', {}], ['terminal_read', { sessionId: 'pty-1', output: '', truncated: false, begin: 0, end: 0 }],
+    ['terminal_read', { sessionId: 'pty-1', output: '', truncated: false, begin: 0, end: 0, total: '2' }],
+    ['terminal_signal', {}], ['terminal_signal', { sessionId: 'pty-1', signal: '', processGroup: 1 }],
+    ['terminal_signal', { sessionId: 'pty-1', signal: 'SIGINT', processGroup: '1' }],
+    ['terminal_close', {}], ['terminal_close', { sessionId: '' }], ['terminal_close', { sessionId: 'pty-1', state: 'open' }],
+    ['terminal_list', {}], ['terminal_list', { terminals: 'pty-1' }], ['terminal_list', { terminals: [null] }],
+    ['terminal_list', { terminals: [{ id: '', type: 'shell', state: 'running' }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: '', state: 'running' }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'running', name: ' ' }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'running', pid: '42' }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'idle' }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'exited', exitCode: '0', signal: null }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'exited', exitCode: 0, signal: 1 }] }],
+    ['terminal_list', { terminals: [{ id: 'pty-1', type: 'shell', state: 'failed' }] }],
+  ])('keeps metadata it cannot read on the generic path (%s %j)', (name, value) => {
+    expect(meta(name, 'unusable', value as Record<string, unknown>, { job_id: 'job-1', sessionId: 'pty-1' })).toBeNull()
+  })
+
+  it('leaves other tools on their own readers when metadata is present', () => {
+    expect(meta('list_agents', 'lead [running] — root agent', { anything: true })?.summary).toBe('1 agents')
+    expect(meta('send_message', '{"status":"queued"}', { anything: true }, { agent: 'reviewer' })?.summary).toBe('reviewer · Queued')
+  })
+
+  it('keeps the historical text readers for results recorded without a receipt', () => {
+    const outputWithStatus = `hello\n${statusLine({ status: 'completed', detail: 'exit code: 0' })}`
+    expect(details('job_output', outputWithStatus, { job_id: 'job-1' })).toMatchObject({
+      summary: 'job-1 · Completed',
+      items: [{ title: 'job-1', code: { text: 'hello' }, description: 'exit code: 0' }],
+    })
+    const readText = renderRead({ text: 'line', totalLines: 2, lineBegin: 0, lineEnd: 1, truncated: false }, 1000)
+    expect(details('terminal_read', readText, { sessionId: 'pty-1' })?.items[0]?.subtitle).toBe('Lines 0–1 of 2')
+  })
+})

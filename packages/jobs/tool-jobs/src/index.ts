@@ -456,6 +456,16 @@ export function apply(ctx: Context, config: Config): void {
         const separator = body.endsWith('\n') ? '' : '\n'
         return [{ type: 'text', text: `${body}${separator}${statusLine(value.job)}` }]
       },
+      // The read body and the job state a card shows; the status line itself is
+      // model-facing text a card must not parse back out of.
+      presentationMeta: (_args, value) => ({
+        job: {
+          id: value.job.id,
+          status: value.job.status,
+          ...value.job.detail === undefined ? {} : { detail: value.job.detail },
+        },
+        output: value.text,
+      }),
     },
     async execute(args, exec) {
       const id = validateJobId(args.job_id)
@@ -560,6 +570,10 @@ export function apply(ctx: Context, config: Config): void {
           ? '(no background jobs)'
           : jobs.map(t => `${t.id} [${t.kind}] ${t.status} — ${t.label}`).join('\n'),
       }],
+      // The listed rows a card shows, without re-reading the one-line listing.
+      presentationMeta: (_args, jobs) => ({
+        jobs: jobs.map(job => ({ id: job.id, kind: job.kind, label: job.label, status: job.status })),
+      }),
     },
     execute(_args, exec) {
       const jobs = ctx.jobs.list(exec.agent?.id)
@@ -595,6 +609,8 @@ export function apply(ctx: Context, config: Config): void {
           ? `job ${value.job.id} had already finished ${statusLine(value.job)}`
           : `requested cancellation of job ${value.job.id}`,
       }],
+      // The cancellation outcome and the job it names; the reason stays an argument.
+      presentationMeta: (_args, value) => ({ outcome: value.outcome, job: { id: value.job.id } }),
     },
     execute(args, exec) {
       const id = validateJobId(args.job_id)

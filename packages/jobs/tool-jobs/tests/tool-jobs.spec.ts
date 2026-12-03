@@ -751,6 +751,33 @@ describe('tool-owned UI presentation (presentCall)', () => {
   })
 })
 
+describe('tool-owned UI presentation (presentationMeta)', () => {
+  it('persists the read body and job state a card renders', async () => {
+    const { ctx } = await setup()
+    const p = producer()
+    ctx.jobs.start(p.spec)
+    p.append('line one\n')
+    const reading = await call(ctx, 'job_output', { job_id: startedId(ctx, 'bash-1') })
+    expect(reading.meta).toEqual({ job: { id: startedId(ctx, 'bash-1'), status: 'running' }, output: 'line one\n' })
+    p.progress('3/10 files')
+    // An empty delta stays empty: `(no new output)` is wording only the model sees.
+    expect((await call(ctx, 'job_output', { job_id: startedId(ctx, 'bash-1') })).meta)
+      .toEqual({ job: { id: startedId(ctx, 'bash-1'), status: 'running', detail: '3/10 files' }, output: '' })
+    expect(reading.meta).not.toHaveProperty('job.owner')
+  })
+
+  it('persists the cancellation outcome and the listed rows', async () => {
+    const { ctx } = await setup()
+    ctx.jobs.start(producer().spec)
+    // The reason is an argument, not a result fact: `presentationMeta` omits it.
+    expect((await call(ctx, 'job_kill', { job_id: startedId(ctx, 'bash-1'), reason: 'superseded' })).meta)
+      .toEqual({ outcome: 'cancellation-requested', job: { id: startedId(ctx, 'bash-1') } })
+    expect((await call(ctx, 'job_list', {})).meta).toEqual({
+      jobs: [{ id: startedId(ctx, 'bash-1'), kind: 'bash', label: 'sleep 60', status: 'stopping' }],
+    })
+  })
+})
+
 describe('completion notices across scoped mounts', () => {
   /**
    * Two agent presets mounting `tool-jobs` over ONE host registry: each mount

@@ -547,6 +547,36 @@ describe('tool-terminal task integration', () => {
   })
 })
 
+describe('terminal result metadata (presentationMeta)', () => {
+  it('persists the session facts each card renders', async () => {
+    const { ctx, agent } = await setup(false)
+    expect((await call(ctx, 'terminal_open', { type: 'stub', name: 'main' }, agent)).meta)
+      .toEqual({ sessionId: 'pty-1', name: 'main', type: 'stub', output: 'stub prompt' })
+    expect((await call(ctx, 'terminal_list', {}, agent)).meta)
+      .toEqual({ terminals: [{ id: 'pty-1', name: 'main', type: 'stub', pid: 42, state: 'running' }] })
+    expect((await call(ctx, 'terminal_read', { sessionId: 'pty-1' }, agent)).meta)
+      .toEqual({ sessionId: 'pty-1', begin: 0, end: 1, total: 1, output: 'history', truncated: false })
+    expect((await call(ctx, 'terminal_signal', { sessionId: 'pty-1', signal: 'SIGINT' }, agent)).meta)
+      .toEqual({ sessionId: 'pty-1', signal: 'SIGINT', processGroup: 10 })
+    expect((await call(ctx, 'terminal_close', { sessionId: 'pty-1' }, agent)).meta)
+      .toEqual({ sessionId: 'pty-1', state: 'closed' })
+    expect((await call(ctx, 'terminal_list', {}, agent)).meta).toEqual({ terminals: [] })
+  })
+
+  it('persists the ended rows and the already-closing receipt', async () => {
+    const { ctx, agent, stub } = await setup(false)
+    await call(ctx, 'terminal_open', { type: 'stub' }, agent)
+    stub.sessions[0]!.statusValue = { kind: 'exited', exitCode: 0, signal: null }
+    expect((await call(ctx, 'terminal_list', {}, agent)).meta)
+      .toEqual({ terminals: [{ id: 'pty-1', type: 'stub', pid: 42, state: 'exited', exitCode: 0, signal: null }] })
+    stub.sessions[0]!.statusValue = { kind: 'failed', message: 'output transport failed' }
+    expect((await call(ctx, 'terminal_list', {}, agent)).meta)
+      .toEqual({ terminals: [{ id: 'pty-1', type: 'stub', pid: 42, state: 'failed', message: 'output transport failed' }] })
+    expect(ctx.tools.get('terminal_close')?.output.presentationMeta?.({ sessionId: 'pty-1' }, { sessionId: 'pty-1', outcome: 'already-closing' }))
+      .toEqual({ sessionId: 'pty-1', state: 'closing' })
+  })
+})
+
 describe('tool-terminal plugin shape', () => {
   it('is a named function plugin with no default export', () => {
     expect('default' in ToolPty).toBe(false)

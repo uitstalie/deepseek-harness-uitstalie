@@ -35,6 +35,8 @@ kind: "package-reference"
 
 三个工具依次返回 `{ text, job }`、`PublicJobSnapshot[]` 与 `{ outcome: 'cancellation-requested' | 'already-finished', job }`。公共快照携带 id、kind、label、带实时进度行或终态 detail 的状态，以及开始／结束时间，并省略归属与环偏移。三个工具都通过通用 UI 卡片渲染：output 和 list 用 `read`，kill 用 `execute`。
 
+每个工具还会把 Web 卡片所需的事实持久化为结果元数据（`presentationMeta`），卡片因此无需再读面向模型的文案：`job_output` 记录 `{ job: { id, status, detail? }, output }`，`job_list` 记录 `{ jobs: [{ id, kind, label, status }] }`，`job_kill` 记录 `{ outcome, job: { id } }`——可选原因仍留在记录下来的参数中。在此元数据存在之前记录的结果仍从其文本读取。
+
 `job_list` 选择与同批并行安全调用并发调度，因为它读取的是状态快照。`job_output` 仍按独占方式执行，因为每次读取都会消费流游标和一次性的结果投递；`job_kill` 仍按独占方式执行，因为它会请求取消。
 
 ### 完成通知

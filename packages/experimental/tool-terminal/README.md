@@ -40,6 +40,8 @@ Enable these tools when the composition mounts a terminal backend and the model 
 | `terminal_close` | Closes a session and waits for its process tree to end | Closed or already-closing outcome |
 | `terminal_list` | Lists the caller's live sessions | Owner-scoped session summaries |
 
+Every tool also persists the facts a Web card renders as result metadata (`presentationMeta`), so the card never re-reads the model-facing wording: `terminal_open` records `{ sessionId, name?, type, output }`, `terminal_read` records `{ sessionId, begin, end, total, output, truncated }`, `terminal_signal` records `{ sessionId, signal, processGroup }`, `terminal_close` records `{ sessionId, state }` where `state` is `closed` or `closing`, `terminal_list` records `{ terminals: [{ id, name?, type, pid?, state, exitCode?, signal?, message? }] }`, and `terminal_send` records its foreground viewport, wait reason, session status, and truncation flag. A result recorded before this metadata existed is still read from its text.
+
 ### Composition
 
 ```yaml

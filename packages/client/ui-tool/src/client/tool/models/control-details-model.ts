@@ -57,6 +57,12 @@ function agentList(text: string, json: unknown, t: DetailTranslate): ToolDetails
   return { ...detailList(items, t('detail.agents.count', { count: items.length }), t), compact: true }
 }
 
+/**
+ * Read the historical one-job-per-line listing recorded before the tool persisted its receipt.
+ * @param text - Successful recorded result text.
+ * @param t - Conversation translator.
+ * @returns The listed jobs, or null when a line is not a listing row.
+ */
 function jobList(text: string, t: DetailTranslate): ToolDetailsModel | null {
   if (text === '(no background jobs)') return detailList([], t('detail.jobs.count', { count: 0 }), t)
   const items: DetailItem[] = []
@@ -70,6 +76,85 @@ function jobList(text: string, t: DetailTranslate): ToolDetailsModel | null {
   return detailList(items, t('detail.jobs.count', { count: items.length }), t)
 }
 
+/** Recorded facts one `job_output` card shows. */
+interface JobOutputFacts {
+  readonly id: string
+  readonly status: string
+  readonly detail?: string
+  readonly output: string
+}
+
+/**
+ * Read the `job_output` receipt persisted with the result.
+ * @param meta - Tool-owned result metadata.
+ * @returns The recorded facts, or null when the record cannot describe a card.
+ */
+function jobOutputFacts(meta: unknown): JobOutputFacts | null {
+  if (!detailRecord(meta) || !detailRecord(meta.job)) return null
+  const { id, status, detail } = meta.job
+  if (!nonempty(id) || !nonempty(status)) return null
+  if (detail !== undefined && !nonempty(detail)) return null
+  if (typeof meta.output !== 'string') return null
+  return { id, status, ...detail === undefined ? {} : { detail }, output: meta.output }
+}
+
+/**
+ * Derive a read card from the `job_output` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded card, or null when the receipt is not usable.
+ */
+function jobOutputDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  const facts = jobOutputFacts(meta)
+  if (facts === null) return null
+  const badge = detailBadge(facts.status, t)
+  return {
+    ...detailList([{
+      title: facts.id, badge, fields: [], code: { text: facts.output },
+      ...facts.detail === undefined ? {} : { description: facts.detail },
+    }], `${facts.id} · ${badge.label}`, t),
+    expandedSummary: facts.id,
+  }
+}
+
+/**
+ * Derive a listing card from the `job_list` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded rows, or null when the receipt is not usable.
+ */
+function jobListDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !Array.isArray(meta.jobs)) return null
+  const items: DetailItem[] = []
+  for (const job of meta.jobs) {
+    if (!detailRecord(job) || !nonempty(job.id) || !nonempty(job.kind) || !nonempty(job.label) || !nonempty(job.status)) return null
+    items.push({ title: job.label, subtitle: job.id, badge: detailBadge(job.status, t), fields: [{ label: t('detail.field.type'), value: job.kind }] })
+  }
+  return detailList(items, t('detail.jobs.count', { count: items.length }), t)
+}
+
+/**
+ * Derive a cancellation receipt from the `job_kill` receipt. The reason is an
+ * argument the model supplied, so the recorded arguments keep it.
+ * @param meta - Tool-owned result metadata.
+ * @param args - Parsed recorded arguments.
+ * @param t - Conversation translator.
+ * @returns The recorded receipt, or null when the receipt is not usable.
+ */
+function jobKillDetails(meta: unknown, args: Record<string, unknown>, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !detailRecord(meta.job) || !nonempty(meta.job.id)) return null
+  const id = meta.job.id
+  if (meta.outcome === 'cancellation-requested') return receipt(id, { label: t('detail.receipt.cancel'), tone: 'warning' }, t, [], arg(args, 'reason'))
+  if (meta.outcome === 'already-finished') return receipt(id, { label: t('detail.receipt.alreadyFinished'), tone: 'neutral' }, t)
+  return null
+}
+
+/**
+ * Read the historical one-session-per-line listing recorded before the tool persisted its receipt.
+ * @param text - Successful recorded result text.
+ * @param t - Conversation translator.
+ * @returns The listed sessions, or null when a line is not a listing row.
+ */
 function terminalList(text: string, t: DetailTranslate): ToolDetailsModel | null {
   if (text === '(no terminal sessions)') return detailList([], t('detail.terminals.count', { count: 0 }), t)
   const items: DetailItem[] = []
@@ -86,6 +171,121 @@ function terminalList(text: string, t: DetailTranslate): ToolDetailsModel | null
       title: name ?? id, ...(name === undefined ? {} : { subtitle: id }),
       badge: state === 'running' ? detailBadge('running', t) : { label: t('detail.status.exited'), tone: exitCode === '0' ? 'success' : 'neutral' }, fields,
     })
+  }
+  return detailList(items, t('detail.terminals.count', { count: items.length }), t)
+}
+
+/**
+ * Derive the opening card from the `terminal_open` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded card, or null when the receipt is not usable.
+ */
+function terminalOpenDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !nonempty(meta.sessionId) || !nonempty(meta.type) || typeof meta.output !== 'string') return null
+  const name = nonempty(meta.name) ? meta.name : undefined
+  if (meta.name !== undefined && name === undefined) return null
+  const title = name ?? meta.sessionId
+  return detailList([{
+    title, ...name === undefined ? {} : { subtitle: meta.sessionId },
+    badge: { label: t('detail.receipt.started'), tone: 'info' },
+    fields: [{ label: t('detail.field.type'), value: meta.type }],
+    ...meta.output === '' ? {} : { code: { text: meta.output } },
+  }], title, t)
+}
+
+/**
+ * Derive a page card from the `terminal_read` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded card, or null when the receipt is not usable.
+ */
+function terminalReadDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !nonempty(meta.sessionId) || typeof meta.output !== 'string' || typeof meta.truncated !== 'boolean') return null
+  const { begin, end, total } = meta
+  if (typeof begin !== 'number' || typeof end !== 'number' || typeof total !== 'number') return null
+  return detailList([{
+    title: meta.sessionId,
+    subtitle: t('detail.output.lines', { begin, end, total }),
+    fields: [],
+    ...meta.output === '' ? {} : { code: { text: meta.output } },
+    ...meta.truncated ? { description: t('detail.output.truncated') } : {},
+  }], meta.sessionId, t)
+}
+
+/**
+ * Derive the signal receipt from the `terminal_signal` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded receipt, or null when the receipt is not usable.
+ */
+function terminalSignalDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !nonempty(meta.sessionId) || !nonempty(meta.signal) || typeof meta.processGroup !== 'number') return null
+  return receipt(meta.sessionId, { label: t('detail.receipt.signal'), tone: 'success' }, t, [
+    { label: t('detail.field.signal'), value: meta.signal },
+    { label: t('detail.field.processGroup'), value: String(meta.processGroup) },
+  ])
+}
+
+/**
+ * Derive the close receipt from the `terminal_close` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded receipt, or null when the receipt is not usable.
+ */
+function terminalCloseDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !nonempty(meta.sessionId)) return null
+  if (meta.state === 'closed') return receipt(meta.sessionId, { label: t('detail.receipt.closed'), tone: 'neutral' }, t)
+  if (meta.state === 'closing') return receipt(meta.sessionId, { label: t('detail.receipt.closing'), tone: 'neutral' }, t)
+  return null
+}
+
+/**
+ * Read one `terminal_list` row persisted with the result.
+ * @param value - One recorded row.
+ * @param t - Conversation translator.
+ * @returns The row as the list card shows it, or null for a row without a usable state.
+ */
+function terminalRow(value: unknown, t: DetailTranslate): DetailItem | null {
+  if (!detailRecord(value) || !nonempty(value.id) || !nonempty(value.type)) return null
+  const { id, name, type, pid, state, message } = value
+  if (name !== undefined && !nonempty(name)) return null
+  if (pid !== undefined && typeof pid !== 'number') return null
+  const fields = [{ label: t('detail.field.type'), value: type }]
+  if (typeof pid === 'number') fields.push({ label: t('detail.field.pid'), value: String(pid) })
+  let badge: NonNullable<DetailItem['badge']>
+  if (state === 'running') {
+    badge = detailBadge('running', t)
+  } else if (state === 'exited') {
+    const exitCode = value.exitCode
+    const signal = value.signal
+    if (typeof exitCode !== 'number' && exitCode !== null) return null
+    if (signal !== null && typeof signal !== 'string') return null
+    fields.push({ label: t('detail.field.exitCode'), value: String(exitCode) })
+    if (signal !== null) fields.push({ label: t('detail.field.signal'), value: signal })
+    badge = { label: t('detail.status.exited'), tone: exitCode === 0 ? 'success' : 'neutral' }
+  } else if (state === 'failed') {
+    if (!nonempty(message)) return null
+    fields.push({ label: t('detail.field.message'), value: message })
+    badge = detailBadge('failed', t)
+  } else return null
+  const label = nonempty(name) ? name : undefined
+  return { title: label ?? id, ...label === undefined ? {} : { subtitle: id }, badge, fields }
+}
+
+/**
+ * Derive a listing card from the `terminal_list` receipt.
+ * @param meta - Tool-owned result metadata.
+ * @param t - Conversation translator.
+ * @returns The recorded rows, or null when the receipt is not usable.
+ */
+function terminalListDetails(meta: unknown, t: DetailTranslate): ToolDetailsModel | null {
+  if (!detailRecord(meta) || !Array.isArray(meta.terminals)) return null
+  const items: DetailItem[] = []
+  for (const terminal of meta.terminals) {
+    const item = terminalRow(terminal, t)
+    if (item === null) return null
+    items.push(item)
   }
   return detailList(items, t('detail.terminals.count', { count: items.length }), t)
 }
@@ -158,11 +358,14 @@ export function subagentDetails(
  * @param args - Parsed recorded arguments.
  * @param text - Successful recorded result text.
  * @param json - Parsed whole-result JSON, or undefined for non-JSON text.
+ * @param meta - Tool-owned result metadata; only absent metadata permits the
+ *   historical text readers below, which decode results recorded before the job
+ *   and terminal tools persisted their receipts.
  * @param t - Conversation translator.
  * @returns Compact details, or null when the output format is not recognized.
  */
 export function controlDetails(
-  name: string, args: Record<string, unknown>, text: string, json: unknown, t: DetailTranslate,
+  name: string, args: Record<string, unknown>, text: string, json: unknown, meta: unknown, t: DetailTranslate,
 ): ToolDetailsModel | null {
   // Historical `send_message` and `interrupt_agent` records name their target with `agent_id`.
   const target = arg(args, 'target') || arg(args, 'agent') || arg(args, 'agent_id') || arg(args, 'sessionId') || arg(args, 'job_id')
@@ -172,8 +375,6 @@ export function controlDetails(
       return receipt(arg(args, 'session_id'), detailBadge('accepted', t), t,
         [{ label: t('detail.field.messageId'), value: json.message_id }], arg(args, 'message'))
     case 'list_agents': return agentList(text, json, t)
-    case 'job_list': return jobList(text, t)
-    case 'terminal_list': return terminalList(text, t)
     case 'lsp': return lspDetails(args, text, t)
     case 'spawn_teammate':
       if (!detailRecord(json) || !detailRecord(json.member)) return null
@@ -219,7 +420,13 @@ export function controlDetails(
       })
       return detailList(items, arg(args, 'model') || arg(args, 'provider') || t('detail.models.title'), t)
     }
+    case 'job_list':
+      return meta === undefined ? jobList(text, t) : jobListDetails(meta, t)
+    case 'terminal_list':
+      return meta === undefined ? terminalList(text, t) : terminalListDetails(meta, t)
     case 'job_output': {
+      if (meta !== undefined) return jobOutputDetails(meta, t)
+      // Historical results carry the output and status as text only.
       const match = /\n\[status: ([^,\]\n]+)(?:, ([^\]\n]+))?\]$/u.exec(text)
       if (match === null || match[1] === undefined) return null
       const output = text.slice(0, match.index)
@@ -233,25 +440,33 @@ export function controlDetails(
       }
     }
     case 'job_kill':
+      if (meta !== undefined) return jobKillDetails(meta, args, t)
       if (text === `requested cancellation of job ${target}`) return receipt(target, { label: t('detail.receipt.cancel'), tone: 'warning' }, t, [], arg(args, 'reason'))
       if (text.startsWith(`job ${target} had already finished `)) return receipt(target, { label: t('detail.receipt.alreadyFinished'), tone: 'neutral' }, t)
       return null
     case 'terminal_open': {
+      if (meta !== undefined) return terminalOpenDetails(meta, t)
+      // Historical results carry the session acknowledgement as text only.
       const match = /^started terminal session (\S+)(?: \((.*?)\))? \[type: ([^\]]+)\]\n([\s\S]*)$/u.exec(text)
       if (match === null || match[1] === undefined || match[3] === undefined || match[4] === undefined) return null
       return detailList([{ title: match[2] ?? match[1], ...(match[2] === undefined ? {} : { subtitle: match[1] }), badge: { label: t('detail.receipt.started'), tone: 'info' }, fields: [{ label: t('detail.field.type'), value: match[3] }], code: { text: match[4] } }], match[2] ?? match[1], t)
     }
     case 'terminal_read': {
+      if (meta !== undefined) return terminalReadDetails(meta, t)
+      // Historical results carry the page and its pagination as text only.
       const match = /\n\[lines: (\d+)-(\d+) of (\d+)\](\n\[output truncated\])?$/u.exec(text)
       if (match === null) return null
       return detailList([{ title: target, subtitle: t('detail.output.lines', { begin: match[1] ?? '', end: match[2] ?? '', total: match[3] ?? '' }), fields: [], code: { text: text.slice(0, match.index) }, ...(match[4] === undefined ? {} : { description: t('detail.output.truncated') }) }], target, t)
     }
     case 'terminal_signal': {
+      if (meta !== undefined) return terminalSignalDetails(meta, t)
+      // Historical results carry the delivery receipt as text only.
       const match = /^delivered (\S+) to foreground process group (\d+)$/u.exec(text)
       if (match === null || match[1] === undefined || match[2] === undefined) return null
       return receipt(target, { label: t('detail.receipt.signal'), tone: 'success' }, t, [{ label: t('detail.field.signal'), value: match[1] }, { label: t('detail.field.processGroup'), value: match[2] }])
     }
     case 'terminal_close':
+      if (meta !== undefined) return terminalCloseDetails(meta, t)
       if (text === `closed terminal session ${target}`) return receipt(target, { label: t('detail.receipt.closed'), tone: 'neutral' }, t)
       if (text === `terminal session ${target} was already closing`) return receipt(target, { label: t('detail.receipt.closing'), tone: 'neutral' }, t)
       return null

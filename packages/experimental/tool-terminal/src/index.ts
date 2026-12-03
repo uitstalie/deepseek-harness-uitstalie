@@ -197,6 +197,14 @@ export function apply(ctx: Context, config: Config = {}): void {
         },
       },
       render: (_args, value) => [{ type: 'text', text: renderSpawn(value, maxResultBytes) }],
+      // The session identity and its captured startup output, the facts the card
+      // shows; the acknowledgement line itself is model-facing text.
+      presentationMeta: (_args, value) => ({
+        sessionId: value.sessionId,
+        ...value.name === undefined ? {} : { name: value.name },
+        type: value.type,
+        output: value.motd,
+      }),
     },
     async execute(args: SpawnArgs, exec) {
       if (args.type.length === 0) throw new ToolArgsError(['type must be a non-empty string'])
@@ -341,6 +349,16 @@ export function apply(ctx: Context, config: Config = {}): void {
         },
       },
       render: (_args, value) => [{ type: 'text', text: renderRead(value, maxResultBytes) }],
+      // The recorded page and its pagination, so a card never re-reads the
+      // `[lines: …]` suffix or the truncation marker.
+      presentationMeta: (args, value) => ({
+        sessionId: args.sessionId,
+        begin: value.lineBegin,
+        end: value.lineEnd,
+        total: value.totalLines,
+        output: value.text,
+        truncated: value.truncated,
+      }),
     },
     execute(args: ReadArgs, exec) {
       const result = ctx.terminals.read(requireAgent(exec.agent), sessionId(args), {
@@ -370,6 +388,13 @@ export function apply(ctx: Context, config: Config = {}): void {
         },
       },
       render: (args, value) => [{ type: 'text', text: `delivered ${args.signal} to foreground process group ${value.targetPgid}` }],
+      // The delivered signal and its target group; the receipt sentence itself is
+      // model-facing text.
+      presentationMeta: (args, value) => ({
+        sessionId: args.sessionId,
+        signal: args.signal,
+        processGroup: value.targetPgid,
+      }),
     },
     async execute(args: SignalArgs, exec) {
       return ctx.terminals.signal(requireAgent(exec.agent), sessionId(args), args.signal)
@@ -399,6 +424,11 @@ export function apply(ctx: Context, config: Config = {}): void {
           ? `closed terminal session ${value.sessionId}`
           : `terminal session ${value.sessionId} was already closing`,
       }],
+      // The session and which close outcome it reached, without the sentence.
+      presentationMeta: (_args, value) => ({
+        sessionId: value.sessionId,
+        state: value.outcome === 'closed' ? 'closed' as const : 'closing' as const,
+      }),
     },
     async execute(args: SessionArgs, exec) {
       const id = sessionId(args)
@@ -416,6 +446,20 @@ export function apply(ctx: Context, config: Config = {}): void {
     output: {
       schema: { type: 'array', items: SESSION_SNAPSHOT_SCHEMA },
       render: (_args, value) => [{ type: 'text', text: renderList(value, maxResultBytes) }],
+      // The listed sessions a card shows, without re-parsing the one-line listing.
+      presentationMeta: (_args, value) => ({
+        terminals: value.map(session => ({
+          id: session.sessionId,
+          ...session.name === undefined ? {} : { name: session.name },
+          type: session.type,
+          ...session.pid === undefined ? {} : { pid: session.pid },
+          state: session.status.kind,
+          ...session.status.kind === 'exited'
+            ? { exitCode: session.status.exitCode, signal: session.status.signal }
+            : {},
+          ...session.status.kind === 'failed' ? { message: session.status.message } : {},
+        })),
+      }),
     },
     execute(_args: Record<string, never>, exec) {
       return Promise.resolve(ctx.terminals.list(requireAgent(exec.agent)))

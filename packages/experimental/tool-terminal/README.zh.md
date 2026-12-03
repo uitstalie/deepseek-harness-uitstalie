@@ -40,6 +40,8 @@ kind: "package-reference"
 | `terminal_close` | 关闭会话并等待其进程树结束 | 已关闭或正在关闭的结果 |
 | `terminal_list` | 列出调用方的活跃会话 | 限定所有者范围的会话摘要 |
 
+每个工具还会把 Web 卡片所需的事实持久化为结果元数据（`presentationMeta`），卡片因此无需再读面向模型的文案：`terminal_open` 记录 `{ sessionId, name?, type, output }`，`terminal_read` 记录 `{ sessionId, begin, end, total, output, truncated }`，`terminal_signal` 记录 `{ sessionId, signal, processGroup }`，`terminal_close` 记录 `{ sessionId, state }`（`state` 为 `closed` 或 `closing`），`terminal_list` 记录 `{ terminals: [{ id, name?, type, pid?, state, exitCode?, signal?, message? }] }`，`terminal_send` 记录其前台视口、等待原因、会话状态与截断标志。在此元数据存在之前记录的结果仍从其文本读取。
+
 ### 组合方式
 
 ```yaml

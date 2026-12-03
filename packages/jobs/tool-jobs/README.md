@@ -35,6 +35,8 @@ Load this plugin in any composition where the agent should start, observe, and s
 
 The three tools return `{ text, job }`, `PublicJobSnapshot[]`, and `{ outcome: 'cancellation-requested' | 'already-finished', job }` respectively. A public snapshot carries id, kind, label, status with the live progress line or the terminal detail, and start/finish times, and omits ownership and ring offsets. All three render through generic UI cards: `read` for output and list, `execute` for kill.
 
+Each tool also persists the facts a Web card renders as result metadata (`presentationMeta`), so the card never re-reads the model-facing wording: `job_output` records `{ job: { id, status, detail? }, output }`, `job_list` records `{ jobs: [{ id, kind, label, status }] }`, and `job_kill` records `{ outcome, job: { id } }` — its optional reason stays in the recorded arguments. A result recorded before this metadata existed is still read from its text.
+
 `job_list` opts into concurrent scheduling with sibling parallel-safe calls because it reads a status snapshot. `job_output` stays exclusive because each read consumes the stream cursor and the one-time result delivery, and `job_kill` stays exclusive because it requests cancellation.
 
 ### Completion notices
