@@ -64,7 +64,7 @@ seam 本身不是执行器：每个组合只挂载一个提供方，工具即可
 
 ### 共享的退出状态约定
 
-工具结果以机器可读的退出标记结尾——`[exit code: N]` 或 `[killed by signal: X]`——模型因此总能知道命令如何结束。seam 拥有该标记格式，以及把渲染结果拆回输出正文与结构化退出状态的 `parseExitStatus` 辅助函数，使 `bash` 与 `pwsh` 两个工具永远不会在此漂移。
+工具结果以机器可读的退出标记结尾——`[exit code: N]` 或 `[killed by signal: X]`——模型因此总能知道命令如何结束。seam 拥有该标记格式，以及把渲染结果拆回输出正文与结构化退出状态的 `parseExitStatus` 辅助函数，使 `bash` 与 `pwsh` 两个工具永远不会在此漂移。当前 shell 结果还会把退出状态与输出一起持久化到 `tool/result` 元数据中，Web 终端卡片读取这份结构化记录；`parseExitStatus` 仍是该元数据出现之前所记录结果的 Host 呈现路径。
 
 -----
 
@@ -89,7 +89,7 @@ seam 本身不是执行器：每个组合只挂载一个提供方，工具即可
 |---|---|
 | [`src/index.ts`](src/index.ts) | 插件入口：抽象 `ShellExecutor` 服务与共享设置命名空间 |
 | [`src/types.ts`](src/types.ts) | 请求/spec 词汇、`ShellExecution`、`ShellRunResult` 与沙箱事实 |
-| [`src/render.ts`](src/render.ts) | `parseExitStatus`：shell 工具共享的退出状态标记约定 |
+| [`src/render.ts`](src/render.ts) | `parseExitStatus`：shell 工具共享的退出状态标记约定，也是结构化状态出现之前所记录结果的 Host 解析路径 |
 
 ### 设置命名空间
 

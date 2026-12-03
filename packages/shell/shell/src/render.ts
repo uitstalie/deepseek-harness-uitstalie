@@ -1,8 +1,9 @@
 /**
  * Shared rendering helpers for the shell tools (`dsh-tool-bash`,
  * `dsh-tool-pwsh`): the exit-status marker contract the tools' renderers emit,
- * Host `presentResult` implementations parse here, and the Web terminal card
- * model mirrors without importing Host code.
+ * and the Host `presentResult` parse for a result recorded before the tools
+ * projected a structured exit status into `tool/result` metadata. The Web
+ * terminal card reads those persisted fields instead of mirroring this marker.
  * @module @deepseek-ai/dsh-shell/render
  */
 
@@ -26,8 +27,10 @@ export type ParsedExitStatus =
  * would render the exit twice. Other markers (timeout, sandbox denial) carry
  * facts no pill shows, so they stay in the body.
  *
- * Replay only retains the rendered content text, not the original
- * `ShellRunResult`, so terminal presentation must recover the exit pill here.
+ * A result recorded before the shell tools persisted a structured status keeps
+ * only its rendered content text, so Host terminal presentation recovers the
+ * exit pill here; current results carry `{ output, exitCode | signal }` in their
+ * persisted metadata and the caller reads those fields first.
  * Requiring a leading newline and the end of the string keeps ordinary output
  * that merely ends with marker-like text from matching unless the final line
  * is indistinguishable from a real marker.

@@ -64,7 +64,7 @@ The seam is not an executor: mount exactly one provider per composition, and the
 
 ### The shared exit-status contract
 
-Tool results end with a machine-readable exit marker — `[exit code: N]` or `[killed by signal: X]` — so the model can always tell how a command ended. The seam owns that marker format and the `parseExitStatus` helper that splits a rendered result back into its output body and structured exit status, keeping the `bash` and `pwsh` tools from drifting on it.
+Tool results end with a machine-readable exit marker — `[exit code: N]` or `[killed by signal: X]` — so the model can always tell how a command ended. The seam owns that marker format and the `parseExitStatus` helper that splits a rendered result back into its output body and structured exit status, keeping the `bash` and `pwsh` tools from drifting on it. Current shell results also persist the exit status with their output in `tool/result` metadata, and the Web terminal card reads that structured record; `parseExitStatus` remains the Host presentation path for a result recorded before that metadata existed.
 
 -----
 
@@ -89,7 +89,7 @@ The package is one role of a standard capability seam: the Service Definition th
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: abstract `ShellExecutor` service and the shared settings namespace |
 | [`src/types.ts`](src/types.ts) | Request/spec vocabulary, `ShellExecution`, `ShellRunResult`, and sandbox facts |
-| [`src/render.ts`](src/render.ts) | `parseExitStatus`: the exit-status marker contract the shell tools share |
+| [`src/render.ts`](src/render.ts) | `parseExitStatus`: the exit-status marker contract the shell tools share, and the Host parse for results recorded before structured status |
 
 ### Settings namespace
 

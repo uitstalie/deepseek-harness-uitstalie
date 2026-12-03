@@ -34,9 +34,11 @@ interface PwshLoaderReport {
   promptHasMarkerSection: boolean
   foregroundText: string
   foregroundCwd: string
-  foregroundMeta: { cwd: string }
+  /** A settled foreground run records its launch directory, output body, and exit status. */
+  foregroundMeta: { cwd: string; output: string; exitCode: number }
   backgroundText: string
   backgroundCwd: string
+  /** A background acknowledgement settles no process, so it records the launch directory alone. */
   backgroundMeta: { cwd: string }
 }
 
@@ -60,7 +62,10 @@ describe.skipIf(!hasPwsh)('tool-pwsh through a real Loader composition', () => {
         report = JSON.parse(await readFile(join(cwd, 'pwsh-loader-report.json'), 'utf8')) as PwshLoaderReport
         const expectedCwd = await realpath(cwd)
         expect(await realpath(report.foregroundCwd)).toBe(expectedCwd)
-        expect(report.foregroundMeta).toEqual({ cwd: report.foregroundCwd })
+        expect(report.foregroundMeta).toMatchObject({ cwd: report.foregroundCwd, exitCode: 0 })
+        // The recorded body is the same text the model saw, minus the newline
+        // normalization this report applies to the rendered text.
+        expect(report.foregroundMeta.output.replace(/\r\n/g, '\n')).toBe(report.foregroundText)
         expect(await realpath(report.backgroundCwd)).toBe(expectedCwd)
         expect(report.backgroundMeta).toEqual({ cwd: report.backgroundCwd })
       },

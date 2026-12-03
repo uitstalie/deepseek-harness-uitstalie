@@ -30,7 +30,7 @@ import { DSH_ENV_PREFIX } from '@deepseek-ai/dsh-shell'
 import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
 import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
 import type { ProcessJobHooks } from './background.ts'
-import { parseExitStatus, renderJobRead, renderPromoted, renderResult } from './render.ts'
+import { parseExitStatus, renderJobRead, renderPromoted, renderResult, renderResultBody, shellResultMeta } from './render.ts'
 
 export const name = 'tool-bash'
 export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
@@ -157,6 +157,9 @@ function presentBashCall(args: BashCallArgs): GenericCallView | TerminalCallView
 /**
  * Present completed foreground output as a terminal; background acknowledgements
  * and execution errors use generic fenced output without an exit-status pill.
+ * The exit status comes from the metadata the result persisted, so a command
+ * whose own output ends in marker-like text keeps it; a result recorded before
+ * those fields existed falls back to parsing the marker from the text.
  */
 function presentBashResult(args: unknown, result: ToolResult): ToolResultView | undefined {
   const block = result.content.length === 1 ? result.content[0] : undefined
@@ -167,6 +170,18 @@ function presentBashResult(args: unknown, result: ToolResult): ToolResultView | 
   // Background acknowledgements, promotions, and errors have no terminal exit status.
   if (isBackground || isPromoted || result.isError) {
     return { card: 'generic', content: [{ type: 'text', text: `\`\`\`console\n${raw.replace(/\n+$/, '')}\n\`\`\`` }] }
+  }
+  const recorded = shellResultMeta(result.meta)
+  if (recorded !== undefined) {
+    // The recorded exit status becomes the card's pill, so the marker leaves the
+    // output body. A `null` exit code has no pill field, so the card reports none.
+    const { output, exitCode, signal } = recorded
+    return {
+      card: 'terminal',
+      output,
+      ...exitCode === undefined || exitCode === null ? {} : { exitCode },
+      ...signal === undefined ? {} : { signal },
+    }
   }
   // The exit marker becomes the card's exit pill, so it leaves the output body.
   const { body, ...exit } = parseExitStatus(raw)
@@ -520,7 +535,17 @@ export function apply(ctx: Context, config: Config = {}): void {
               ? renderPromoted(value)
               : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
         }],
-        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+        // A settled foreground run records the output body and how the process
+        // ended, so a terminal card replays the same output and exit pill without
+        // re-parsing the model-facing text. Background and promoted results settle
+        // no process, so they carry only the launch directory.
+        presentationMeta: (_args, value) => value.kind === 'foreground'
+          ? {
+            cwd: value.cwd,
+            output: renderResultBody(value.stdout, value.stderr),
+            ...value.signal !== null ? { signal: value.signal } : { exitCode: value.exitCode },
+          }
+          : { cwd: value.cwd },
       },
       async execute(args: BashToolArgs, exec) {
         // Description is display metadata; workdir defaults to the caller's session.

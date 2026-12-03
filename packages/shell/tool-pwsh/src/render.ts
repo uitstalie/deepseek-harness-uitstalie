@@ -36,6 +36,30 @@ export interface RenderablePwshResult {
 }
 
 /**
+ * Shape the marker-free output body of one finished run: stdout, then the
+ * marked stderr section, or `(no output)`. Truncation notices stay inside their
+ * own stream. {@link renderPwshResult} appends the status markers to this body,
+ * and the tool's persisted presentation metadata records it, so a terminal card
+ * shows the bytes the model saw without re-deriving them from the markers.
+ * @param stdout - the run's stdout, with its truncation state.
+ * @param stderr - the run's stderr, with its truncation state.
+ * @returns the output body, without any exit-status marker.
+ */
+export function renderPwshResultBody(stdout: CollectedOutput, stderr: CollectedOutput): string {
+  const out = streamText(stdout)
+  const err = streamText(stderr)
+
+  let body = out
+  if (err.length > 0) {
+    // Single newline between sections (stdout usually ends with one already).
+    if (body.length > 0 && !body.endsWith('\n')) body += '\n'
+    body += `[stderr]\n${err}`
+  }
+  if (body.length === 0) body = '(no output)'
+  return body
+}
+
+/**
  * Shape one finished run into the text the model sees: stdout, then a marked
  * stderr section, then exit-status markers, matching the bash tool's story —
  * a clean exit (0, no signal) produces no marker.
@@ -49,16 +73,7 @@ export function renderPwshResult(
   result: RenderablePwshResult,
   escalationModes: readonly SandboxMode[] = [],
 ): string {
-  const out = streamText(result.stdout)
-  const err = streamText(result.stderr)
-
-  let body = out
-  if (err.length > 0) {
-    // Single newline between sections (stdout usually ends with one already).
-    if (body.length > 0 && !body.endsWith('\n')) body += '\n'
-    body += `[stderr]\n${err}`
-  }
-  if (body.length === 0) body = '(no output)'
+  let body = renderPwshResultBody(result.stdout, result.stderr)
 
   const markers: string[] = []
   // Keep the exit marker last because parseExitStatus anchors there.
@@ -83,6 +98,41 @@ export function renderPwshResult(
 
   if (!body.endsWith('\n')) body += '\n'
   return body + markers.join('\n')
+}
+
+/**
+ * The terminal fields one settled foreground run records in its persisted
+ * presentation metadata: the marker-free output body and how the process ended.
+ */
+export interface PwshResultMeta {
+  /** The output body {@link renderPwshResultBody} produced for this run. */
+  output: string
+  /** The process exit code, `null` when it ended without one; absent for a signal kill. */
+  exitCode?: number | null
+  /** The signal that killed the process; absent for an exit. */
+  signal?: string
+}
+
+/**
+ * Narrow a settled result's persisted presentation metadata to its terminal
+ * fields. Presentation reads them instead of re-parsing the model-facing text,
+ * so a command whose own output ends in a marker-like line keeps that line.
+ * @param meta - the tool result's persisted `meta` payload.
+ * @returns the recorded output and exit status, or `undefined` for metadata
+ *   recorded before these fields existed or with a malformed payload, where
+ *   presentation falls back to the model-facing text and no exit pill.
+ */
+export function pwshResultMeta(meta: unknown): PwshResultMeta | undefined {
+  if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return undefined
+  const { output, exitCode, signal } = meta as Record<string, unknown>
+  if (typeof output !== 'string') return undefined
+  // The projection records exactly one of the two: a signal kill has no exit
+  // code, and an exit has no signal.
+  if (typeof signal === 'string') return exitCode === undefined ? { output, signal } : undefined
+  if (signal !== undefined) return undefined
+  if (typeof exitCode === 'number' && Number.isInteger(exitCode)) return { output, exitCode }
+  if (exitCode === null) return { output, exitCode }
+  return undefined
 }
 
 /**

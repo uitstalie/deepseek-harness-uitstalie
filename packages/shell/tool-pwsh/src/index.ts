@@ -14,8 +14,10 @@
  * (`sandbox_permissions` + `justification` resolved through
  * `ctx.approval`), and the bash marker/truncation rendering story. UI
  * presentation mirrors the bash tool's too: a completed foreground call is
- * a terminal card with the parsed exit-status pill, using the shared
- * exit-status parse from `@deepseek-ai/dsh-shell`.
+ * a terminal card whose output and exit-status pill come from the fields the
+ * result records in `output.presentationMeta`; a result recorded before those
+ * fields existed still renders through the shared exit-status parse from
+ * `@deepseek-ai/dsh-shell`.
  *
  * @module @deepseek-ai/dsh-tool-pwsh
  */
@@ -39,7 +41,7 @@ import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellRunResult } 
 import { parseExitStatus } from '@deepseek-ai/dsh-shell'
 import { processJob, processOutcome, processSources, ringDelta } from './background.ts'
 import type { ProcessJobHooks } from './background.ts'
-import { renderPwshJobRead, renderPwshPromoted, renderPwshResult } from './render.ts'
+import { pwshResultMeta, renderPwshJobRead, renderPwshPromoted, renderPwshResult, renderPwshResultBody } from './render.ts'
 import type { RenderablePwshResult } from './render.ts'
 
 declare module '@deepseek-ai/dsh-jobs' {
@@ -550,7 +552,17 @@ export function apply(ctx: Context, config: Config = {}): void {
               ? renderPwshPromoted(value)
               : renderPwshResult(value as RenderablePwshResult, escalationModes),
         }],
-        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+        // A settled foreground run records the output body and how the process
+        // ended, so a terminal card replays the same output and exit pill without
+        // re-parsing the model-facing text. Background and promoted results settle
+        // no process, so they carry only the launch directory.
+        presentationMeta: (_args, value) => value.kind === 'foreground'
+          ? {
+            cwd: value.cwd,
+            output: renderPwshResultBody(value.stdout, value.stderr),
+            ...value.signal !== null ? { signal: value.signal } : { exitCode: value.exitCode },
+          }
+          : { cwd: value.cwd },
       },
       /* jscpd:ignore-start -- the execute path mirrors dsh-tool-bash's by design (see the pwsh-tool-and-executor Agent Note). */
       async execute(args: PwshToolArgs, exec) {
@@ -635,6 +647,10 @@ export function apply(ctx: Context, config: Config = {}): void {
       },
       /* jscpd:ignore-end */
       /* jscpd:ignore-start -- the completed-result presentation mirrors presentBashResult's by design (Agent Note). */
+      /* Presentation mirrors the bash tool's: the recorded exit status becomes
+       * the pill, so a command whose own output ends in marker-like text keeps
+       * it; a result recorded before those fields existed falls back to the
+       * marker parse. */
       presentResult: (args: unknown, result: ToolResult): ToolResultView | undefined => {
         const block = result.content.length === 1 ? result.content[0] : undefined
         if (block === undefined || block.type !== 'text') return undefined
@@ -644,6 +660,16 @@ export function apply(ctx: Context, config: Config = {}): void {
         // Background acknowledgements, promotions, and errors have no terminal exit status.
         if (isBackground || isPromoted || result.isError) {
           return { card: 'generic', content: [{ type: 'text', text: `\`\`\`console\n${raw.replace(/\n+$/, '')}\n\`\`\`` }] }
+        }
+        const recorded = pwshResultMeta(result.meta)
+        if (recorded !== undefined) {
+          const { output, exitCode, signal } = recorded
+          return {
+            card: 'terminal',
+            output,
+            ...exitCode === undefined || exitCode === null ? {} : { exitCode },
+            ...signal === undefined ? {} : { signal },
+          }
         }
         // The exit marker becomes the card's exit pill, so it leaves the output body.
         const { body, ...exit } = parseExitStatus(raw)

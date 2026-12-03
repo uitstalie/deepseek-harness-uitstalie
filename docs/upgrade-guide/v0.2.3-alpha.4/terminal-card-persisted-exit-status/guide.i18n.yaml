@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/terminal-card-persisted-exit-status/guide.md
+/:
+  en: 8fbc1d9c715e8526
+  zh: a470c1825fb995bf
+/terminal-cards-read-the-persisted-exit-status:
+  en: d0cc506cf7b77c5d
+  zh: 7e735733085b875a
+/terminal-cards-read-the-persisted-exit-status/change:
+  en: ec8d7f294f9fa5c0
+  zh: 410b1663d428501b
+/terminal-cards-read-the-persisted-exit-status/migration:
+  en: 2d78eba17e757a2a
+  zh: 242761af458d64d2

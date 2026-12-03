@@ -76,7 +76,7 @@ A composition with no PowerShell executor never activates the tool, and the inje
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-Structured foreground and background results expose `cwd`, the executor-resolved launch directory. Persisted presentation metadata carries the same value so settled cards retain the directory used by that call. A command’s own `cd` does not change this launch value; native result text remains stdout, stderr, and status markers.
+Structured foreground and background results expose `cwd`, the executor-resolved launch directory. Persisted presentation metadata records it so settled cards retain the directory used by that call; a settled foreground result also records its marker-free output body and the one way the process ended — `exitCode`, or `signal` for a kill. A terminal card renders that recorded output and exit status, so a live card and its replay agree without reading the result text back. A command’s own `cd` does not change this launch value; native result text remains stdout, stderr, and status markers.
 
 This section explains the design decisions behind the tool and points at the code that realizes them; the observable behavior is fully covered in [Use this package](#use-this-package).
 
@@ -97,7 +97,7 @@ This section explains the design decisions behind the tool and points at the cod
 
 ### Rendering and exit markers
 
-The renderer shares the bash tool's structure and the `parseExitStatus` marker contract from `dsh-shell`: a clean exit (0, no signal) produces no marker; the UI card consumes the exit marker as its exit-status pill. Windows forced termination settles as exit 1 without a signal, so `[killed by signal: …]` is POSIX-only there. The `tool:pwsh` prompt section (first-party order 1010) teaches the exit-marker convention and the Windows exit-1-after-interruption reading.
+The renderer shares the bash tool's structure and the `parseExitStatus` marker contract from `dsh-shell`: a clean exit (0, no signal) produces no marker. The result metadata persists the same output body and the exit code or signal, so a terminal card shows its pill from recorded fields rather than consuming the marker; `parseExitStatus` stays the fallback for results recorded before those fields existed. Windows forced termination settles as exit 1 without a signal, so `[killed by signal: …]` is POSIX-only there. The `tool:pwsh` prompt section (first-party order 1010) teaches the exit-marker convention and the Windows exit-1-after-interruption reading.
 
 </details>
 

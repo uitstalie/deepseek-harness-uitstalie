@@ -68,7 +68,10 @@ const settled = (over?: Partial<ToolResultNode>): ToolResultNode => {
 
 describe('terminalCardModel', () => {
   it.each([1, -1])('preserves signed exit code %s in the localized capsule', (code) => {
-    const card = terminalCardModel(settled({ content: [{ type: 'text', text: `failed\n[exit code: ${code}]` }] }))
+    const card = terminalCardModel(settled({
+      content: [{ type: 'text', text: `failed\n[exit code: ${code}]` }],
+      meta: { output: 'failed', exitCode: code },
+    }))
     expect(card?.card).toMatchObject({ output: 'failed', exitCode: code })
     expect(terminalExitLabel(card, enT)).toBe(`exit code ${code}`)
     expect(terminalExitLabel(card, t)).toBe(`退出码 ${code}`)
@@ -78,7 +81,7 @@ describe('terminalCardModel', () => {
     expect(terminalExitLabel(null, enT)).toBeNull()
     expect(terminalExitLabel(undefined, enT)).toBeNull()
     expect(terminalExitLabel(terminalCardModel(running()), enT)).toBeNull()
-    expect(terminalExitLabel(terminalCardModel(settled()), enT)).toBeNull()
+    expect(terminalExitLabel(terminalCardModel(settled({ meta: { output: 'ok\n', exitCode: 0 } })), enT)).toBeNull()
     expect(terminalExitLabel(terminalCardModel(settled({
       call: { name: 'terminal_send', argsRaw: JSON.stringify({ sessionId: 'term-1', text: 'hello' }) },
     })), enT)).toBeNull()
@@ -86,7 +89,10 @@ describe('terminalCardModel', () => {
   })
 
   it('names a recorded signal without substituting an exit code', () => {
-    const model = terminalCardModel(settled({ content: [{ type: 'text', text: 'gone\n[killed by signal: SIGTERM]' }] }))
+    const model = terminalCardModel(settled({
+      content: [{ type: 'text', text: 'gone\n[killed by signal: SIGTERM]' }],
+      meta: { output: 'gone', signal: 'SIGTERM' },
+    }))
     expect(terminalExitLabel(model, enT)).toBe('signal SIGTERM')
   })
 
@@ -94,6 +100,7 @@ describe('terminalCardModel', () => {
     const model = terminalCardModel(settled({
       call: { name, argsRaw: ARGS },
       content: [{ type: 'text', text: '(no output)\n[timed out after 100ms]\n[exit code: null]' }],
+      meta: { output: '(no output)\n[timed out after 100ms]', exitCode: null },
     }))!
     expect(model.card).toMatchObject({ output: '(no output)\n[timed out after 100ms]', exitCode: null })
     expect(terminalFailed(model)).toBe(true)
@@ -111,10 +118,11 @@ describe('terminalCardModel', () => {
     })
   })
 
-  it('derives a settled standard-shell card and removes its final exit marker', () => {
+  it('derives a settled standard-shell card from its recorded output and exit status', () => {
     expect(terminalCardModel(settled({
       call: { name: 'bash', argsRaw: shellArgs({ workdir: '/projects/app' }) },
       content: [{ type: 'text', text: 'boom\n[exit code: 2]' }],
+      meta: { output: 'boom', exitCode: 2 },
     }))).toEqual({
       copy: { kind: 'shell', command: 'ls -la', description: 'List files' },
       card: {
@@ -124,6 +132,7 @@ describe('terminalCardModel', () => {
     })
     expect(terminalCardModel(settled({
       content: [{ type: 'text', text: 'gone\n[killed by signal: SIGTERM]' }],
+      meta: { output: 'gone', signal: 'SIGTERM' },
     }))?.card).toMatchObject({ output: 'gone', signal: 'SIGTERM' })
   })
 
@@ -132,21 +141,72 @@ describe('terminalCardModel', () => {
     // data), so this predicate is the row's only failure signal.
     expect(terminalFailed(terminalCardModel(settled({
       content: [{ type: 'text', text: 'boom\n[exit code: 2]' }],
+      meta: { output: 'boom', exitCode: 2 },
     }))!)).toBe(true)
     expect(terminalFailed(terminalCardModel(settled({
       content: [{ type: 'text', text: 'gone\n[killed by signal: SIGTERM]' }],
+      meta: { output: 'gone', signal: 'SIGTERM' },
     }))!)).toBe(true)
-    expect(terminalFailed(terminalCardModel(settled())!)).toBe(false)
+    expect(terminalFailed(terminalCardModel(settled({ meta: { output: 'ok\n', exitCode: 0 } }))!)).toBe(false)
     expect(terminalFailed(terminalCardModel(running())!)).toBe(false)
   })
 
-  it('keeps status text that has no terminal pill and requires a leading newline', () => {
+  it('reads the recorded status instead of the last line of the text', () => {
+    // No marker at all in the model-facing text: the pill still comes from the
+    // recorded exit code.
+    const markerless = terminalCardModel(settled({
+      content: [{ type: 'text', text: 'boom' }],
+      meta: { output: 'boom', exitCode: 3 },
+    }))
+    expect(markerless?.card).toMatchObject({ output: 'boom', exitCode: 3 })
+    expect(terminalExitLabel(markerless, enT)).toBe('exit code 3')
+    // A command that printed a marker-like last line keeps it in the output, and
+    // the recorded exit code — not that line — decides the pill.
+    const reworded = terminalCardModel(settled({
+      content: [{ type: 'text', text: 'ok\n[exit code: 5]' }],
+      meta: { output: 'ok\n[exit code: 5]', exitCode: 0 },
+    }))
+    expect(reworded?.card).toEqual({
+      cwd: undefined, output: 'ok\n[exit code: 5]', exitCode: 0, signal: undefined, running: false,
+    })
+    expect(terminalFailed(reworded!)).toBe(false)
+    expect(terminalExitLabel(reworded, enT)).toBeNull()
+    // A recorded signal wins over text that ends in an exit marker, and the
+    // reverse.
     expect(terminalCardModel(settled({
-      content: [{ type: 'text', text: 'timed out\n[timed out after 1000ms]\n[exit code: 2]' }],
-    }))?.card).toMatchObject({ output: 'timed out\n[timed out after 1000ms]', exitCode: 2 })
+      content: [{ type: 'text', text: 'gone\n[exit code: 0]' }],
+      meta: { output: 'gone', signal: 'SIGKILL' },
+    }))?.card).toMatchObject({ output: 'gone', exitCode: undefined, signal: 'SIGKILL' })
+  })
+
+  it('renders a result recorded without structured metadata verbatim, without an exit pill', () => {
+    // A result recorded before the tool projected its output and exit status
+    // keeps its trailing marker as text: the card cannot vouch for a status it
+    // was not told.
+    const historical = terminalCardModel(settled({
+      content: [{ type: 'text', text: 'boom\n[exit code: 2]' }],
+    }))
+    expect(historical?.card).toEqual({
+      cwd: undefined, output: 'boom\n[exit code: 2]', exitCode: undefined, signal: undefined, running: false,
+    })
+    expect(terminalFailed(historical!)).toBe(false)
+    expect(terminalExitLabel(historical, enT)).toBeNull()
     expect(terminalCardModel(settled({
-      content: [{ type: 'text', text: '[exit code: 5]' }],
-    }))?.card).toMatchObject({ output: '[exit code: 5]', exitCode: 0 })
+      content: [{ type: 'text', text: 'gone\n[killed by signal: SIGTERM]' }],
+    }))?.card).toMatchObject({ output: 'gone\n[killed by signal: SIGTERM]', signal: undefined })
+    // A malformed payload degrades the same way instead of throwing.
+    for (const meta of [
+      null, [], 'text', 7,
+      { cwd: '/w' },
+      { cwd: '/w', output: 7 },
+      { cwd: '/w', output: 'out', exitCode: 'two' },
+      { cwd: '/w', output: 'out', exitCode: 1, signal: 'SIGKILL' },
+    ]) {
+      expect(terminalCardModel(settled({
+        content: [{ type: 'text', text: 'out\n[exit code: 4]' }],
+        meta,
+      }))?.card).toMatchObject({ output: 'out\n[exit code: 4]', exitCode: undefined, signal: undefined })
+    }
   })
 
   it('resolves the raw workdir against the session workspace', () => {
@@ -241,10 +301,11 @@ describe('terminalCardModel', () => {
     expect(terminalCardModel(settled({ call: { name: 'pwsh', argsRaw: persistent } }))).toBeNull()
   })
 
-  it('derives the standard pwsh card from the same raw status markers', () => {
+  it('derives the standard pwsh card from the same recorded status fields', () => {
     expect(terminalCardModel(settled({
       call: { name: 'pwsh', argsRaw: ARGS },
       content: [{ type: 'text', text: 'failed\n[exit code: 3]' }],
+      meta: { output: 'failed', exitCode: 3 },
     }))).toMatchObject({
       copy: { kind: 'shell', command: 'ls -la', description: 'List files' },
       card: { output: 'failed', exitCode: 3, running: false },
@@ -488,6 +549,7 @@ describe('chat row terminal body', () => {
   it('a failing exit status surfaces as the collapsed row\'s error state', () => {
     const view = render(<GenericToolCard {...ownerProps(settled({
       content: [{ type: 'text', text: 'boom\n[exit code: 2]' }],
+      meta: { output: 'boom', exitCode: 2 },
     }))} />)
     expect(view.container.querySelector('[data-state]')?.getAttribute('data-state')).toBe('error')
     expect(view.getByText('退出码 2')).toBeTruthy()
@@ -548,6 +610,7 @@ describe('BashRow terminal card', () => {
   it('a failing exit status surfaces as the collapsed row\'s error state', () => {
     const view = render(<BashRow {...rowProps(settled({
       content: [{ type: 'text', text: 'boom\n[exit code: 2]' }],
+      meta: { output: 'boom', exitCode: 2 },
     }))} />)
     expect(view.container.querySelector('[data-variant="bash"]')?.getAttribute('data-state')).toBe('error')
     expect(view.container.querySelector('[class*="_errorSummary_"]')).toBeNull()
@@ -685,6 +748,7 @@ describe('BashRow terminal card', () => {
     const props = rowProps(settled({
       call: { name: 'bash', argsRaw: shellArgs({ command }) },
       content: [{ type: 'text', text: `${output}\n[exit code: 0]` }],
+      meta: { output, exitCode: 0 },
     }))
     vi.useFakeTimers()
     try {

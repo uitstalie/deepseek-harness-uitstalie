@@ -36,7 +36,7 @@ import { escalationHintMarker, sandboxDenialMarker } from '@deepseek-ai/dsh-sand
 import * as ToolPwsh from '@deepseek-ai/dsh-tool-pwsh'
 import * as BashEnvPlugin from '@deepseek-ai/dsh-shell-env'
 import { processOutcome } from '../src/background.ts'
-import { renderPwshJobRead, renderPwshResult } from '../src/render.ts'
+import { pwshResultMeta, renderPwshJobRead, renderPwshResult } from '../src/render.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 /** Empty offset readers for fakes that never produce output. */
@@ -1153,6 +1153,44 @@ describe('UI presentation', () => {
     expect(sig).toEqual({ card: 'terminal', output: '[killed by signal: SIGKILL]', exitCode: 0 })
   })
 
+  it('presentResult: the recorded exit status decides the pill over the text', async () => {
+    const { ctx } = await setup()
+    const args = { command: 'Write-Output "[exit code: 5]"', description: 'print' }
+    // A marker-like last line the command printed stays in the body of a result
+    // that recorded its own status, which decides the pill.
+    expect(ctx.tools.get('pwsh')!.presentResult!(args, {
+      content: [{ type: 'text', text: '[exit code: 5]\n' }],
+      isError: false,
+      meta: { cwd: '/w', output: '[exit code: 5]\n', exitCode: 0 },
+    })).toEqual({ card: 'terminal', output: '[exit code: 5]\n', exitCode: 0 })
+    // A recorded status wins even when the text carries no marker at all.
+    expect(ctx.tools.get('pwsh')!.presentResult!(args, {
+      content: [{ type: 'text', text: 'ok\n' }],
+      isError: false,
+      meta: { cwd: '/w', output: 'ok\n', exitCode: 4 },
+    })).toEqual({ card: 'terminal', output: 'ok\n', exitCode: 4 })
+    // A recorded signal replaces the exit pill, and a null exit code has no pill.
+    expect(ctx.tools.get('pwsh')!.presentResult!(args, {
+      content: [{ type: 'text', text: 'gone\n[killed by signal: SIGKILL]' }],
+      isError: false,
+      meta: { cwd: '/w', output: 'gone', signal: 'SIGKILL' },
+    })).toEqual({ card: 'terminal', output: 'gone', signal: 'SIGKILL' })
+    expect(ctx.tools.get('pwsh')!.presentResult!(args, {
+      content: [{ type: 'text', text: '(no output)\n[exit code: null]' }],
+      isError: false,
+      meta: { cwd: '/w', output: '(no output)', exitCode: null },
+    })).toEqual({ card: 'terminal', output: '(no output)' })
+  })
+
+  it('presentResult: a result recorded without metadata still parses its marker', async () => {
+    const { ctx } = await setup()
+    const args = { command: 'x', description: 'x' }
+    // Historical results carry no recorded fields, so the marker parse stays their
+    // path to a pill.
+    expect(ctx.tools.get('pwsh')!.presentResult!(args, { content: [{ type: 'text', text: 'oops\n[exit code: 3]' }], isError: false }))
+      .toEqual({ card: 'terminal', output: 'oops', exitCode: 3 })
+  })
+
   it('presentResult: a run_in_background ack is a generic card and carries no exit pill', async () => {
     const { ctx } = await setup()
     const result = ctx.tools.get('pwsh')!.presentResult!(
@@ -1327,7 +1365,10 @@ describe('resolved launch directory metadata', () => {
       expect(result.isError).toBe(false)
       if (result.isError) throw new Error('expected shell success')
       expect(result.value).toMatchObject({ cwd: directory })
-      expect(result.meta).toEqual({ cwd: directory })
+      // A settled foreground run also records the output body and how the process
+      // ended; a background acknowledgement settles no process, so it records the
+      // launch directory alone.
+      expect(result.meta).toEqual(background ? { cwd: directory } : { cwd: directory, output: 'metadata-ok', exitCode: 0 })
       expect(resolving).toHaveBeenCalledOnce()
       expect(resolving).toHaveBeenCalledWith(expect.objectContaining({ workdir: workdir === undefined ? current : join(current, workdir) }))
       expect(launch).toHaveBeenCalledWith(expect.objectContaining({ workdir: directory }))
@@ -1340,6 +1381,102 @@ describe('resolved launch directory metadata', () => {
       await ctx.fiber.dispose()
       rmSync(directory, { recursive: true, force: true })
     }
+  })
+})
+
+describe('result presentation metadata', () => {
+  it.each([
+    { outcome: 'a non-zero exit', run: runResult('boom\n', { exitCode: 3 }), expected: { output: 'boom\n', exitCode: 3 } },
+    { outcome: 'a terminating signal', run: runResult('gone\n', { exitCode: null, signal: 'SIGTERM' }), expected: { output: 'gone\n', signal: 'SIGTERM' } },
+    { outcome: 'no exit code', run: runResult('', { exitCode: null, timedOut: true }), expected: { output: '(no output)', exitCode: null } },
+  ])('records the output body and $outcome for a settled foreground run', async ({ run, expected }) => {
+    const { ctx, bash } = await setup()
+    bash.handler = () => run
+    const directory = mkdtempSync(join(tmpdir(), 'dsh-pwsh-result-meta-'))
+    tempDirs.push(directory)
+    const ensure = vi.spyOn(ctx.workingDirectory, 'ensure').mockResolvedValue(directory)
+    try {
+      const owner = await registerFakeAgent(ctx, 'result-metadata')
+      const result = await call(ctx, 'pwsh', { command: 'Write-Output x', description: 'Record result metadata' }, owner)
+      expect(result.isError, text(result)).toBe(false)
+      // The recorded fields are the model-facing bytes without their exit-status
+      // markers, plus the one way this process ended.
+      expect(result.meta).toEqual({ cwd: directory, ...expected })
+    } finally {
+      ensure.mockRestore()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('keeps marker-like output in the recorded body instead of parsing it', async () => {
+    const { ctx, bash } = await setup()
+    // A clean exit whose own output is marker-like text: the recorded body is
+    // what the model saw, and the recorded status is the process's, not the text's.
+    bash.handler = () => runResult('[exit code: 5]\n', { exitCode: 0 })
+    try {
+      const result = await call(ctx, 'pwsh', { command: 'Write-Output "[exit code: 5]"', description: 'Print marker-like text' })
+      expect(result.isError, text(result)).toBe(false)
+      expect(result.meta).toEqual({ cwd: process.cwd(), output: '[exit code: 5]\n', exitCode: 0 })
+      expect(text(result)).toBe('[exit code: 5]\n')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('records only the launch directory for a background start and a promotion', async () => {
+    const { ctx, bash } = await setupWithJobs()
+    const directory = mkdtempSync(join(tmpdir(), 'dsh-pwsh-jobs-meta-'))
+    tempDirs.push(directory)
+    const ensure = vi.spyOn(ctx.workingDirectory, 'ensure').mockResolvedValue(directory)
+    bash.backgroundHandler = () => killableProcess()
+    try {
+      const owner = await registerFakeAgent(ctx, 'jobs-metadata')
+      // Neither path settles the process this call carries, so neither records an
+      // exit status the terminal card could show.
+      const background = await call(ctx, 'pwsh', { command: 'Start-Sleep -Seconds 60', description: 'Start in background', run_in_background: true }, owner)
+      expect(background.isError, text(background)).toBe(false)
+      expect(background.meta).toEqual({ cwd: directory })
+
+      const promoted = await call(ctx, 'pwsh', { command: 'Start-Sleep -Seconds 60', description: 'Stop waiting', timeoutMs: 250 }, owner)
+      expect(promoted.isError, text(promoted)).toBe(false)
+      expect(promoted.value).toMatchObject({ kind: 'promoted' })
+      expect(promoted.meta).toEqual({ cwd: directory })
+
+      // Leave no running job behind: the kill settles the scripted handle.
+      for (const job of ctx.jobs.list(owner.id)) {
+        await call(ctx, 'job_kill', { job_id: job.id }, owner)
+        await call(ctx, 'job_output', { job_id: job.id, wait: true }, owner)
+      }
+    } finally {
+      ensure.mockRestore()
+      await ctx.fiber.dispose()
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('result presentation metadata reader', () => {
+  it('narrows a recorded foreground result to its terminal fields', () => {
+    expect(pwshResultMeta({ output: 'out\n', exitCode: 0 })).toEqual({ output: 'out\n', exitCode: 0 })
+    expect(pwshResultMeta({ cwd: '/w', output: 'out\n', exitCode: null })).toEqual({ output: 'out\n', exitCode: null })
+    expect(pwshResultMeta({ output: 'gone', signal: 'SIGTERM' })).toEqual({ output: 'gone', signal: 'SIGTERM' })
+  })
+
+  it.each([
+    ['absent metadata', undefined],
+    ['null metadata', null],
+    ['array metadata', []],
+    ['non-object metadata', 'text'],
+    ['missing output', { cwd: '/w' }],
+    ['non-string output', { output: 7, exitCode: 0 }],
+    ['both statuses', { output: 'x', exitCode: 1, signal: 'SIGKILL' }],
+    ['non-string signal', { output: 'x', signal: 7 }],
+    ['non-numeric exit code', { output: 'x', exitCode: 'two' }],
+    ['fractional exit code', { output: 'x', exitCode: 1.5 }],
+    ['no status at all', { output: 'x' }],
+  ])('declines %s', (_label, meta) => {
+    // Presentation then keeps the model-facing text and shows no pill.
+    expect(pwshResultMeta(meta)).toBeUndefined()
   })
 })
 

@@ -76,7 +76,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节——点击展开</summary>
 
-前台与后台的结构化结果均包含 `cwd`，即执行器解析后的启动目录。持久化展示元数据携带同一值，使已结束的调用卡片保留该次调用使用的目录。命令内部的 `cd` 不会改变这个启动值；原生结果文本仍由 stdout、stderr 与状态标记组成。
+前台与后台的结构化结果均包含 `cwd`，即执行器解析后的启动目录。持久化展示元数据记录该值，使已结束的调用卡片保留该次调用使用的目录；已结束的前台结果还记录不含标记的输出正文，以及进程结束的唯一方式——`exitCode`，或被信号终止时的 `signal`。terminal 卡片渲染这些已记录的输出与退出状态，因此实时卡片与回放结果一致，无需再回读结果文本。命令内部的 `cd` 不会改变这个启动值；原生结果文本仍由 stdout、stderr 与状态标记组成。
 
 本节解释工具背后的设计决策，并指出实现它们的代码位置；可观察行为已在[使用本包](#use-this-package)中完整说明。
 
@@ -97,7 +97,7 @@ kind: "package-reference"
 
 ### 渲染与退出标记
 
-渲染器共享 bash 工具的结构与来自 `dsh-shell` 的 `parseExitStatus` 标记约定：干净退出（0、无信号）不产生标记；UI 卡片把退出标记消费为退出状态 pill。Windows 强制终止以 exit 1 结算且没有信号，因此 `[killed by signal: …]` 仅适用于 POSIX。`tool:pwsh` 提示词区段（first-party 顺序 1010）教授退出标记约定与「中断后 exit 1」的 Windows 解读。
+渲染器共享 bash 工具的结构与来自 `dsh-shell` 的 `parseExitStatus` 标记约定：干净退出（0、无信号）不产生标记。结果元数据持久化同一份输出正文与退出码或信号，因此 terminal 卡片从已记录字段显示 pill，而不消费该标记；`parseExitStatus` 仍是缺少这些字段的旧结果的回退路径。Windows 强制终止以 exit 1 结算且没有信号，因此 `[killed by signal: …]` 仅适用于 POSIX。`tool:pwsh` 提示词区段（first-party 顺序 1010）教授退出标记约定与「中断后 exit 1」的 Windows 解读。
 
 </details>
 

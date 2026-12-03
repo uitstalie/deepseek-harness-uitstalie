@@ -173,7 +173,14 @@ describe.each([
       const { block, saves } = await executeShell(original, nested, name)
       expect(saves).toHaveLength(0)
       expect(block.content).toEqual([{ type: 'text', text: original }])
-      expect(terminalCardModel(block)?.card).toMatchObject({ output: 'short output', exitCode: 7 })
+      // The shell tools project the marker-free body and the exit status into the
+      // result's metadata; this fixture declares no projector, so the same fields
+      // are attached by hand.
+      const projected = { ...block, meta: { cwd: process.cwd(), output: 'short output', exitCode: 7 } }
+      expect(terminalCardModel(projected)?.card).toMatchObject({ output: 'short output', exitCode: 7 })
+      // A result without them renders its text verbatim, trailing marker included,
+      // and reports no status it was not told.
+      expect(terminalCardModel(block)?.card).toMatchObject({ output: original, exitCode: undefined, signal: undefined })
       expect(isSpilledShellCall(block)).toBe(false)
     })
   })

@@ -285,25 +285,50 @@ function terminalSendCall(name: string, args: Record<string, unknown>): Terminal
 }
 
 /**
- * Parse the marker literals owned by `@deepseek-ai/dsh-shell/render` without
- * importing that Host-only package into the Client dependency graph.
- * @param text - rendered shell result text.
- * @returns output with a trailing exit-code or signal marker extracted.
+ * The terminal fields a settled foreground shell result records in its
+ * persisted `meta`: the output body the model-facing text also starts with,
+ * and one of the two ways the process ended.
  */
-function parseExitStatus(text: string): { output: string; exitCode?: number | null; signal?: string } {
-  const signal = /\n\[killed by signal: ([^\]\n]+)\]$/.exec(text)
-  if (signal?.[1] !== undefined) return { output: text.slice(0, signal.index), signal: signal[1] }
-  const exit = /\n\[exit code: (-?\d+|null)\]$/.exec(text)
-  if (exit?.[1] !== undefined) return { output: text.slice(0, exit.index), exitCode: exit[1] === 'null' ? null : Number(exit[1]) }
-  return { output: text, exitCode: 0 }
+interface ShellResultMeta {
+  /** The marker-free output body the model saw, minus the exit-status marker. */
+  output: string
+  /** The process exit code, `null` when it ended without one; absent for a signal kill. */
+  exitCode?: number | null
+  /** The signal that killed the process; absent for an exit. */
+  signal?: string
+}
+
+/**
+ * Read the exit status and output body a settled shell result recorded, instead
+ * of re-deriving them from the model-facing text: a command whose own output
+ * ends in a marker-like line keeps that line, and a card never invents a status
+ * it was not told.
+ * @param meta - the settled tool result's persisted presentation metadata.
+ * @returns the recorded output and exit status, or `undefined` when the result
+ *   carries none (a result recorded before these fields existed, or a malformed
+ *   payload), which renders its model-facing text verbatim without an exit pill.
+ */
+function shellResultMeta(meta: unknown): ShellResultMeta | undefined {
+  if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return undefined
+  const { output, exitCode, signal } = meta as Record<string, unknown>
+  if (typeof output !== 'string') return undefined
+  // The producer records exactly one of the two: a signal kill has no exit code,
+  // and an exit has no signal.
+  if (typeof signal === 'string') return exitCode === undefined ? { output, signal } : undefined
+  if (signal !== undefined) return undefined
+  if (typeof exitCode === 'number' && Number.isInteger(exitCode)) return { output, exitCode }
+  if (exitCode === null) return { output, exitCode }
+  return undefined
 }
 
 /**
  * Derive terminal props for supported shell and terminal-send calls, including
- * nested PTC dispatch calls. Standard shell results parse their final status
- * marker. Successful background shell launches retain only their command after
- * settlement; persistent shell results, spill previews, background terminal sends,
- * errors, and malformed input use the generic path. {@link isSettledPersistentShellCall} lets that generic
+ * nested PTC dispatch calls. A settled shell result takes its output body and
+ * exit status from the fields it recorded in `meta`, so the exit-status pill is
+ * never reverse-engineered from the model-facing text. Successful background
+ * shell launches retain only their command after settlement; persistent shell
+ * results, spill previews, background terminal sends, errors, and malformed
+ * input use the generic path. {@link isSettledPersistentShellCall} lets that generic
  * persistent result remain expandable without inventing one process status.
  * @param block - running or settled Tool block.
  * @param sessionCwd - original workspace root used only for old results without recorded cwd.
@@ -344,16 +369,20 @@ export function terminalCardModel(
   if (call.kind === 'shell' && call.background) {
     return { copy, card: { cwd, running: false, background: call.background } }
   }
-  const output = singleResultText(block)
-  if (output === undefined) return null
-  const status = call.kind === 'terminal-send' ? { output } : parseExitStatus(output)
+  const text = singleResultText(block)
+  if (text === undefined) return null
+  // A terminal send has no process of its own: its text is the whole result. A
+  // shell result renders the recorded output and exit status; the one recorded
+  // without them keeps its text verbatim, trailing marker included, and reports
+  // no pill it could only guess at.
+  const recorded = call.kind === 'shell' ? shellResultMeta(block.meta) : undefined
   return {
     copy,
     card: {
       cwd,
-      output: status.output,
-      exitCode: status.exitCode,
-      signal: status.signal,
+      output: recorded?.output ?? text,
+      exitCode: recorded?.exitCode,
+      signal: recorded?.signal,
       running: false,
     },
   }

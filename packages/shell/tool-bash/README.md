@@ -81,7 +81,7 @@ A composition with no executor provider never activates the tool. Background cal
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-Structured foreground and background results expose `cwd`, the executor-resolved launch directory. Persisted presentation metadata carries the same value so settled cards retain the directory used by that call. A command’s own `cd` does not change this launch value; native result text remains stdout, stderr, and status markers.
+Structured foreground and background results expose `cwd`, the executor-resolved launch directory. Persisted presentation metadata records it so settled cards retain the directory used by that call; a settled foreground result also records its marker-free output body and the one way the process ended — `exitCode`, or `signal` for a kill. A terminal card renders that recorded output and exit status, so a live card and its replay agree without reading the result text back. A command’s own `cd` does not change this launch value; native result text remains stdout, stderr, and status markers.
 
 This section explains the design decisions behind the tool and points at the code that realizes them; the observable behavior is fully covered in [Use this package](#use-this-package).
 
@@ -106,7 +106,7 @@ The tool resolves the workdir before `ctx.shell.resolve()` runs: an explicit rel
 
 ### Rendering story
 
-The result text is stdout, then a marked `[stderr]` section, then conditional markers: truncation notice, sandbox denial (plus the same-turn escalation hint when the composition advertises escalation), timeout, signal, and exit code — each on its own line. The exit marker doubles as the UI card's exit-status pill: the shared `parseExitStatus` from `dsh-shell` consumes it from the output body, so replay shows the pill without duplicating the marker.
+The result text is stdout, then a marked `[stderr]` section, then conditional markers: truncation notice, sandbox denial (plus the same-turn escalation hint when the composition advertises escalation), timeout, signal, and exit code — each on its own line. The exit marker is the model's copy of the status: the result metadata persists the same output body and the exit code or signal, so a terminal card shows the pill from recorded fields instead of consuming the marker. The shared `parseExitStatus` from `dsh-shell` stays the fallback for results recorded before those fields existed.
 
 </details>
 
@@ -213,7 +213,7 @@ Append-only; newly visible content follows the reusable request prefix and does 
 
 These limits define when the tool is a poor fit or needs special care. They are current package constraints, not a task backlog.
 
-- **Replay exit pills parse from result text** — output whose final line happens to be exactly `[exit code: N]` / `[killed by signal: …]` shows a wrong pill on session replay and loses that line from the card body, because the parse treats it as the marker it consumes; a display-only known residual.
+- **Results recorded before the exit-status metadata render their marker as text** — a settled result without the persisted `output`/`exitCode`/`signal` fields keeps its full text, trailing marker included, and shows no exit pill; the card does not reverse-engineer a status from the text. Sessions recorded from now on read the recorded fields instead.
 - **The `bash` tool opts out of `timeout-policy` budgets** — it keeps the executor-owned `BASH_TIMEOUT` path, per [the tool-call timeout-policy Agent Note](../../../.agents/notes/implemented/architecture/2026-07-07-tool-call-timeout-policy.md).
 - **Background processes have no executor timeout** — callers must use `job_kill`, or rely on owner/service disposal, when work no longer matters; a foreground command registered as a job has none either, since its timeout bounds only the wait.
 - **The job list shows every foreground command while it runs** — a settled one leaves with its result, but the Web task list does not yet mark which running rows a tool call is still waiting on.

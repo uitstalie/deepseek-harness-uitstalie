@@ -27,7 +27,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as ToolBash from '@deepseek-ai/dsh-tool-bash'
 import * as BashEnvPlugin from '@deepseek-ai/dsh-shell-env'
 import { processOutcome } from '../src/background.ts'
-import { renderJobRead, renderResult } from '../src/render.ts'
+import { renderJobRead, renderResult, shellResultMeta } from '../src/render.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 /** Use the newest id returned by the real registry, including settled jobs. */
@@ -1292,6 +1292,44 @@ describe('tool-owned UI presentation (presentCall / presentResult)', () => {
     }
   })
 
+  it('bash presentResult: the recorded exit status decides the pill over the text', async () => {
+    const ctx = await setup()
+    const args = { command: 'printf "[exit code: 5]"', description: 'print' }
+    // A marker-like last line the command printed stays in the body of a result
+    // that recorded its own status, which decides the pill.
+    expect(ctx.tools.get('bash')!.presentResult!(args, {
+      content: [{ type: 'text', text: '[exit code: 5]\n' }],
+      isError: false,
+      meta: { cwd: '/w', output: '[exit code: 5]\n', exitCode: 0 },
+    })).toEqual({ card: 'terminal', output: '[exit code: 5]\n', exitCode: 0 })
+    // A recorded status wins even when the text carries no marker at all.
+    expect(ctx.tools.get('bash')!.presentResult!(args, {
+      content: [{ type: 'text', text: 'ok\n' }],
+      isError: false,
+      meta: { cwd: '/w', output: 'ok\n', exitCode: 4 },
+    })).toEqual({ card: 'terminal', output: 'ok\n', exitCode: 4 })
+    // A recorded signal replaces the exit pill, and a null exit code has no pill.
+    expect(ctx.tools.get('bash')!.presentResult!(args, {
+      content: [{ type: 'text', text: 'gone\n[killed by signal: SIGKILL]' }],
+      isError: false,
+      meta: { cwd: '/w', output: 'gone', signal: 'SIGKILL' },
+    })).toEqual({ card: 'terminal', output: 'gone', signal: 'SIGKILL' })
+    expect(ctx.tools.get('bash')!.presentResult!(args, {
+      content: [{ type: 'text', text: '(no output)\n[exit code: null]' }],
+      isError: false,
+      meta: { cwd: '/w', output: '(no output)', exitCode: null },
+    })).toEqual({ card: 'terminal', output: '(no output)' })
+  })
+
+  it('bash presentResult: a result recorded without metadata still parses its marker', async () => {
+    const ctx = await setup()
+    const args = { command: 'x', description: 'x' }
+    // Historical results carry no recorded fields, so the marker parse stays their
+    // path to a pill.
+    expect(ctx.tools.get('bash')!.presentResult!(args, { content: [{ type: 'text', text: 'oops\n[exit code: 3]' }], isError: false }))
+      .toEqual({ card: 'terminal', output: 'oops', exitCode: 3 })
+  })
+
   it('bash presentResult: a clean exit-0 whose output ENDS in marker-like text is NOT read as a failure', async () => {
     const ctx = await setup()
     const args = { command: 'printf "[exit code: 5]"', description: 'print' }
@@ -1585,7 +1623,10 @@ describe('resolved launch directory metadata', () => {
       expect(result.isError).toBe(false)
       if (result.isError) throw new Error('expected shell success')
       expect(result.value).toMatchObject({ cwd: directory })
-      expect(result.meta).toEqual({ cwd: directory })
+      // A settled foreground run also records the output body and how the process
+      // ended; a background acknowledgement settles no process, so it records the
+      // launch directory alone.
+      expect(result.meta).toEqual(background ? { cwd: directory } : { cwd: directory, output: 'metadata-ok', exitCode: 0 })
       expect(resolving).toHaveBeenCalledOnce()
       expect(resolving).toHaveBeenCalledWith(expect.objectContaining({ workdir: workdir === undefined ? current : join(current, workdir) }))
       expect(launch).toHaveBeenCalledWith(expect.objectContaining({ workdir: directory }))
@@ -1598,6 +1639,110 @@ describe('resolved launch directory metadata', () => {
       await ctx.fiber.dispose()
       rmSync(directory, { recursive: true, force: true })
     }
+  })
+})
+
+describe('result presentation metadata', () => {
+  const run = (stdout: string, over: Partial<ShellRunResult> = {}): ShellRunResult => ({
+    exitCode: 0,
+    signal: null,
+    timedOut: false,
+    aborted: false,
+    timeoutMs: 1000,
+    stdout: { text: stdout, truncated: false },
+    stderr: { text: '', truncated: false },
+    ...over,
+  })
+
+  /** Settle the next foreground call with `settled`, without a real process. */
+  function scriptRun(ctx: Context, settled: ShellRunResult): void {
+    vi.spyOn(ctx.shell, 'execute').mockResolvedValue(fakeExecution({
+      status: 'completed',
+      exitCode: settled.exitCode,
+      signal: settled.signal,
+      done: Promise.resolve(),
+      readOutput: () => ({ delta: '', lossy: false }),
+      observed: { stdout: silentReader, stderr: silentReader },
+      kill: () => false,
+    }, () => Promise.resolve(settled)))
+  }
+
+  it.each([
+    { outcome: 'a non-zero exit', settled: run('boom\n', { exitCode: 3 }), expected: { output: 'boom\n', exitCode: 3 } },
+    { outcome: 'a terminating signal', settled: run('gone\n', { exitCode: null, signal: 'SIGTERM' }), expected: { output: 'gone\n', signal: 'SIGTERM' } },
+    { outcome: 'no exit code', settled: run('', { exitCode: null, timedOut: true }), expected: { output: '(no output)', exitCode: null } },
+  ])('records the output body and $outcome for a settled foreground run', async ({ settled, expected }) => {
+    const ctx = await setup()
+    try {
+      scriptRun(ctx, settled)
+      const result = await call(ctx, 'bash', { command: 'run', description: 'Record result metadata' })
+      expect(result.isError, text(result)).toBe(false)
+      // The recorded fields are the model-facing bytes without their exit-status
+      // markers, plus the one way this process ended.
+      expect(result.meta).toEqual({ cwd: process.cwd(), ...expected })
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('keeps marker-like output in the recorded body instead of parsing it', async () => {
+    const ctx = await setup()
+    try {
+      // A clean exit whose own output is marker-like text: the recorded body is
+      // what the model saw, and the recorded status is the process's.
+      scriptRun(ctx, run('[exit code: 5]\n'))
+      const result = await call(ctx, 'bash', { command: 'printf "[exit code: 5]"', description: 'Print marker-like text' })
+      expect(result.isError, text(result)).toBe(false)
+      expect(result.meta).toEqual({ cwd: process.cwd(), output: '[exit code: 5]\n', exitCode: 0 })
+      expect(text(result)).toBe('[exit code: 5]\n')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('projects the launch directory alone for a background start and a promotion', async () => {
+    const ctx = await setup()
+    try {
+      const project = ctx.tools.get('bash')!.output.presentationMeta!
+      const foreground = {
+        kind: 'foreground', cwd: '/w', exitCode: 0, signal: null, timedOut: false, aborted: false, timeoutMs: 1000,
+        stdout: { text: 'ok\n', truncated: false }, stderr: { text: '', truncated: false },
+      }
+      expect(project({}, foreground)).toEqual({ cwd: '/w', output: 'ok\n', exitCode: 0 })
+      expect(project({}, { ...foreground, exitCode: null, signal: 'SIGKILL' }))
+        .toEqual({ cwd: '/w', output: 'ok\n', signal: 'SIGKILL' })
+      // Neither path settles the process its call carries, so neither records an
+      // exit status a terminal card could show.
+      expect(project({}, { kind: 'background', jobId: 'bash-1', cwd: '/w' })).toEqual({ cwd: '/w' })
+      expect(project({}, { kind: 'promoted', cwd: '/w', jobId: 'bash-1', timeoutMs: 100, output: 'partial' })).toEqual({ cwd: '/w' })
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+})
+
+describe('result presentation metadata reader', () => {
+  it('narrows a recorded foreground result to its terminal fields', () => {
+    expect(shellResultMeta({ output: 'out\n', exitCode: 0 })).toEqual({ output: 'out\n', exitCode: 0 })
+    expect(shellResultMeta({ cwd: '/w', output: 'out\n', exitCode: null })).toEqual({ output: 'out\n', exitCode: null })
+    expect(shellResultMeta({ output: 'gone', signal: 'SIGTERM' })).toEqual({ output: 'gone', signal: 'SIGTERM' })
+  })
+
+  it.each([
+    ['absent metadata', undefined],
+    ['null metadata', null],
+    ['array metadata', []],
+    ['non-object metadata', 'text'],
+    ['missing output', { cwd: '/w' }],
+    ['non-string output', { output: 7, exitCode: 0 }],
+    ['both statuses', { output: 'x', exitCode: 1, signal: 'SIGKILL' }],
+    ['non-string signal', { output: 'x', signal: 7 }],
+    ['non-numeric exit code', { output: 'x', exitCode: 'two' }],
+    ['fractional exit code', { output: 'x', exitCode: 1.5 }],
+    ['no status at all', { output: 'x' }],
+  ])('declines %s', (_label, meta) => {
+    // Presentation then keeps the model-facing text and shows no pill.
+    expect(shellResultMeta(meta)).toBeUndefined()
   })
 })
 
