@@ -41,6 +41,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'llm/listConfigurableProviders': 'reader-global-read', // the page reads the configurable provider catalog
   'llm/listProviders': 'reader-global-read', // the page lists providers
   'session/canOpenWorkspacePath': 'reader-global-read', // the page asks whether a path can be opened
+  'session/describe': 'reader-global-read', // the page reads deployment capabilities before feature calls
   'session/modelCatalog': 'reader-global-read', // the page reads the model catalog
   'pluginEvents/follow': 'reader-global-read', // the page follows the plugin graph; the Host sends a non-owner schema defaults, never configured values
   'productAnalytics/enabled': 'reader-global-read', // the page asks whether this host accepts analytics

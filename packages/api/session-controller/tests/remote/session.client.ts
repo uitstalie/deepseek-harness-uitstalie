@@ -147,6 +147,12 @@ export const sessionWorld: RemoteTable = {
     }),
     'session/page': pageRule(ok({ cursor: -1, records: [], hasMore: false })),
     'session/projections': ok({ kind: 'sequenced', asOfSeq: -1, values: { subagentCatalog: [] } }),
+    'session/describe': ok({
+      projections: { cache: { available: true } },
+      search: { available: true },
+      attachments: { available: true },
+      nativeOpen: { available: true },
+    }),
     'subagents/prompt': ok({ messageId: 'fake-message' }),
     'subagents/interruptByUser': ok({ accepted: true }),
   },

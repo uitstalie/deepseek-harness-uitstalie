@@ -33,6 +33,7 @@ import type {
   SessionEventSearchRequest,
   SessionSearchExecContext,
   SessionSearchHit,
+  SessionSearchAvailability,
   SessionSearchCursor as SessionSearchCursorValue,
   SessionSearchPage,
   SessionSearchRequest,
@@ -303,6 +304,19 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
         offset: cursorOffset,
       }), offset, reconciliation.warnings)
     })
+  }
+
+  /**
+   * Report whether this deployment opened full-text search.
+   * @returns availability and, under `openAt: "never"`, the configured reason.
+   */
+  override searchAvailability(): SessionSearchAvailability {
+    return this.config.openAt === 'never'
+      ? {
+        available: false,
+        reason: 'session search is disabled: this deployment configures the session-query index with openAt "never"',
+      }
+      : { available: true }
   }
 
   override async searchEvents(

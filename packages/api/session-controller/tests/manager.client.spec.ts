@@ -35,6 +35,7 @@ type SummaryOver = Partial<{
   cwd: string
   parentSessionId: SessionId
   origin: 'subagent'
+  formatStatus: 'current' | 'migration-required'
 }>
 
 function summary(sessionId: SessionId, over: SummaryOver = {}) {
@@ -718,6 +719,57 @@ describe('search', () => {
       },
     })
     expect(remote.session.search).toHaveBeenCalledExactlyOnceWith({ query: 'exact phrase' }, signal)
+    expect(remote.session.describe).toHaveBeenCalledOnce()
+  })
+
+  it('falls back to the endpoint result when describe itself fails', async ({ mock, remote }) => {
+    remote.session.describe.mockRejectedValue(new Error('describe unavailable'))
+    remote.session.search.mockResolvedValue(ok({ items: [], hasMore: false }))
+    const manager = makeManager(mock, remote)
+    const signal = new AbortController().signal
+
+    await expect(manager.search('needle', signal)).resolves.toEqual({ ok: true, value: { items: [], hasMore: false } })
+    expect(remote.session.search).toHaveBeenCalledOnce()
+    await manager.dispose()
+  })
+
+  it('fails with the described reason without calling the Host when search is unavailable', async ({ mock, remote }) => {
+    remote.session.describe.mockResolvedValue(ok({
+      projections: { cache: { available: true } },
+      search: { available: false, reason: 'this deployment configures search with openAt "never"' },
+      attachments: { available: true },
+      nativeOpen: { available: true },
+    }))
+    const manager = makeManager(mock, remote)
+    const signal = new AbortController().signal
+
+    await expect(manager.search('needle', signal)).resolves.toMatchObject({
+      ok: false,
+      error: {
+        code: 'session/capability-unavailable',
+        message: 'this deployment configures search with openAt "never"',
+        details: { capability: 'search' },
+      },
+    })
+    expect(remote.session.search).not.toHaveBeenCalled()
+    await manager.dispose()
+  })
+
+  it('reads describe once and reuses its answer for later searches', async ({ mock, remote }) => {
+    remote.session.describe.mockResolvedValue(ok({
+      projections: { cache: { available: true } },
+      search: { available: true },
+      attachments: { available: true },
+      nativeOpen: { available: true },
+    }))
+    remote.session.search.mockResolvedValue(ok({ items: [], hasMore: false }))
+    const manager = makeManager(mock, remote)
+    const signal = new AbortController().signal
+
+    await manager.search('first', signal)
+    await manager.search('second', signal)
+    expect(remote.session.describe).toHaveBeenCalledOnce()
+    await manager.dispose()
   })
 
   it('preserves business errors and propagates a non-Remote throw', async ({ mock, remote }) => {
@@ -1004,7 +1056,8 @@ describe('subagent catalogs', () => {
       subagentCatalog: [{ id: S2, createdAt: 1, mode: 'continuable' as const, label: 'Loaded child' }],
     } }
     try {
-      expect(remote.session.projections).toHaveBeenCalledOnce()
+      // The read starts after the deployment capabilities are described.
+      await vi.waitFor(() => { expect(remote.session.projections).toHaveBeenCalledOnce() })
       if (source === 'control') {
         manager.handleControlFrame({ type: 'baseline', value: { projections: { [S1]: baseline } } })
       } else {
@@ -1056,6 +1109,30 @@ describe('subagent catalogs', () => {
       state: 'ready', values: { subagentCatalog: [] },
     })
     expect(remote.session.projections).toHaveBeenCalledTimes(2)
+  })
+
+  it('fails a migration-required projection read before the Host call when no cache is described', async ({ mock, remote }) => {
+    remote.session.describe.mockResolvedValue(ok({
+      projections: { cache: { available: false, reason: 'no projection cache in this deployment' } },
+      search: { available: true },
+      attachments: { available: true },
+      nativeOpen: { available: true },
+    }))
+    const manager = makeManager(mock, remote)
+    manager.handleSessionAdded({ ...summary(S1), formatStatus: 'migration-required' })
+
+    await manager.refreshProjections(S1)
+
+    expect(remote.session.projections).not.toHaveBeenCalled()
+    expect(manager.getListSnapshot().projectionsBySession[S1]).toMatchObject({
+      state: 'error',
+      error: {
+        code: 'session/capability-unavailable',
+        message: 'no projection cache in this deployment',
+        details: { capability: 'projections.cache' },
+      },
+    })
+    await manager.dispose()
   })
 
   it('keeps a pushed catalog when an earlier initial read reports the parent missing', async ({ mock, remote }) => {
@@ -1153,6 +1230,7 @@ describe('subagent catalogs', () => {
     remote.session.projections.mockImplementation(() => response.promise)
     const manager = makeManager(mock, remote)
     const read = manager.refreshProjections(S1)
+    await vi.waitFor(() => { expect(remote.session.projections).toHaveBeenCalledOnce() })
     manager.handleSessionRemoved(S1)
     response.resolve(ok({ kind: 'sequenced', asOfSeq: 0, values: { subagentCatalog: [] } }))
     await read
@@ -1513,7 +1591,9 @@ describe('connected generation', () => {
           .toBe(running)
       })
       expect(manager.getListSnapshot()).not.toHaveProperty('current')
-      expect(remote.session.projections.mock.calls.map(([request]) => request)).toHaveLength(reads + 1)
+      await vi.waitFor(() => {
+        expect(remote.session.projections.mock.calls.map(([request]) => request)).toHaveLength(reads + 1)
+      })
     } finally {
       await manager.dispose()
     }
@@ -1527,8 +1607,11 @@ describe('connected generation', () => {
     const manager = makeManager(mock, remote)
     try {
       const read = manager.refreshProjections(S1)
+      await vi.waitFor(() => { expect(remote.session.projections).toHaveBeenCalledOnce() })
       manager.handleConnected()
-      expect(remote.session.projections.mock.calls.map(([request]) => request)).toHaveLength(2)
+      await vi.waitFor(() => {
+        expect(remote.session.projections.mock.calls.map(([request]) => request)).toHaveLength(2)
+      })
       previous.resolve(ok({ kind: 'sequenced', asOfSeq: 0, values: { subagentCatalog: [{ createdAt: 1, id: S2, mode: 'continuable', label: 'worker' }] } }))
       await read
       await vi.waitFor(() => {

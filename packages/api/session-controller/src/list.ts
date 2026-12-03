@@ -15,6 +15,7 @@ import {
   SESSION_SEARCH_RESULT_LIMIT,
   SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
 } from './types.ts'
+import { searchCapability } from './capabilities.ts'
 import type {
   SessionListMetadata, SessionProjectionHints, SessionSearchItem,
   SessionRowFailure, SessionSearchValue, SessionSummary,
@@ -205,14 +206,15 @@ export class ApiSessionList {
   async search(query: string, signal: AbortSignal): Promise<SessionSearchValue> {
     const normalizedQuery = normalizeSearchQuery(query)
     signal.throwIfAborted()
-    const provider = this.ctx.get('sessionQuery')
-    if (provider === undefined) {
+    const capability = searchCapability(this.ctx)
+    if (!capability.available) {
       throw new RemoteError(
-        'gateway/internal',
-        'session search is unavailable: this deployment does not mount @deepseek-ai/dsh-session-query',
-        {},
+        'session/capability-unavailable',
+        capability.reason ?? 'session search is unavailable in this deployment',
+        { capability: 'search' },
       )
     }
+    const provider = this.ctx.sessionQuery
     try {
       const visible = await provider.listSessions(signal)
       signal.throwIfAborted()
@@ -300,6 +302,13 @@ export class ApiSessionList {
       signal.throwIfAborted()
       if (error instanceof SessionQueryError && error.code === 'SESSION_QUERY_ABORTED') {
         throw new RemoteError('gateway/cancelled', 'session search was aborted', {})
+      }
+      if (error instanceof SessionQueryError && error.code === 'SESSION_QUERY_SEARCH_DISABLED') {
+        throw new RemoteError(
+          'session/capability-unavailable',
+          `session search is unavailable: ${error.message}`,
+          { capability: 'search' },
+        )
       }
       throw new RemoteError('gateway/internal', `session search failed: ${String(error)}`, {})
     }

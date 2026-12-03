@@ -7,6 +7,7 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type {
   SessionControlBaseline,
   SessionControlFrame,
+  SessionDescribeValue,
   SessionProjectionHints,
   SessionRenameValue,
   SessionSummary,
@@ -118,6 +119,11 @@ export class SessionManager {
   private readonly addresses = new Map<SessionId, SubagentAddress>()
   private readonly projectionLoads = new Map<SessionId, ProjectionLoad>()
   private readonly projectionInflight = new Map<SessionId, ProjectionInflight>()
+  /** `session.describe` answer for the current Host generation; null while unknown or unavailable. */
+  private capabilities: SessionDescribeValue | null = null
+  private capabilitiesInflight: Promise<SessionDescribeValue | null> | null = null
+  private capabilitiesState: 'unknown' | 'available' | 'unavailable' = 'unknown'
+  private capabilityEpoch = 0
 
 
   private listSnapshotCache: SessionListSnapshot
@@ -206,6 +212,9 @@ export class SessionManager {
    */
   async dispose(): Promise<void> {
     this.disposed = true
+    this.capabilityEpoch++
+    this.capabilities = null
+    this.capabilitiesInflight = null
     this.listMutations = null
     this.listInflight = null
     this.engagedSessions.clear()
@@ -347,12 +356,30 @@ export class SessionManager {
     const controller = new AbortController()
     const store = this.projectionStore(sessionId)
     const initialValues = store.values()
-    this.projectionLoads.set(sessionId, { state: 'loading', error: null })
-    this.notifier.markDirty()
+    const migrationDeferred = this.projectionLoads.get(sessionId)?.state === 'migration-required'
+    const aborted = (): boolean => controller.signal.aborted
     const operation = (async () => {
+      this.projectionLoads.set(sessionId, { state: 'loading', error: null })
+      this.notifier.markDirty()
       try {
+        const cache = (await this.capabilitiesFor())?.projections.cache
+        if (aborted()) return
+        // A migration-required Session reads only cached hints; without the
+        // cache there is nothing to read, so report the deployment reason
+        // instead of asking the Host for a read that must fail.
+        if (cache !== undefined && !cache.available && (migrationDeferred || this.summaryRequiresMigration(sessionId))) {
+          this.projectionLoads.set(sessionId, {
+            state: 'error',
+            error: new RemoteError(
+              'session/capability-unavailable',
+              cache.reason ?? 'the projection cache is unavailable in this deployment',
+              { capability: 'projections.cache' },
+            ),
+          })
+          return
+        }
         const result = await this.remote.session.projections({ sessionId }, controller.signal)
-        if (controller.signal.aborted) return
+        if (aborted()) return
         if (result.ok) {
           const value = result.value
           if (value !== null) {
@@ -378,11 +405,11 @@ export class SessionManager {
           this.projectionLoads.set(sessionId, { state: 'error', error: result.error })
         }
       } catch (error: unknown) {
-        if (controller.signal.aborted) return
+        if (aborted()) return
         if (!isRemoteFailure(error)) throw error
         this.projectionLoads.set(sessionId, { state: 'error', error })
       } finally {
-        if (!controller.signal.aborted) {
+        if (!aborted()) {
           this.projectionInflight.delete(sessionId)
           this.notifier.markDirty()
         }
@@ -390,6 +417,45 @@ export class SessionManager {
     })()
     this.projectionInflight.set(sessionId, { promise: operation, controller })
     return operation
+  }
+
+  /**
+   * Read the Host deployment facts once per connection generation.
+   * A Host that cannot answer `session.describe` leaves the facts unknown, so
+   * callers keep the endpoint's own call-time failure rather than inventing an
+   * answer (old Host or old Client assembly).
+   * @returns the described capabilities, or null while this Host cannot answer.
+   */
+  private async capabilitiesFor(): Promise<SessionDescribeValue | null> {
+    if (this.capabilitiesState === 'available') return this.capabilities
+    if (this.capabilitiesState === 'unavailable') return null
+    if (this.capabilitiesInflight !== null) return this.capabilitiesInflight
+    const epoch = this.capabilityEpoch
+    const operation = (async (): Promise<SessionDescribeValue | null> => {
+      try {
+        const result = await this.remote.session.describe()
+        if (!result.ok) {
+          if (this.capabilityEpoch === epoch) this.capabilitiesState = 'unavailable'
+          return null
+        }
+        if (this.capabilityEpoch !== epoch) return null
+        this.capabilities = result.value
+        this.capabilitiesState = 'available'
+        return result.value
+      } catch {
+        if (this.capabilityEpoch === epoch) this.capabilitiesState = 'unavailable'
+        return null
+      }
+    })()
+    this.capabilitiesInflight = operation
+    void operation.then(() => {
+      if (this.capabilitiesInflight === operation) this.capabilitiesInflight = null
+    })
+    return operation
+  }
+
+  private summaryRequiresMigration(sessionId: SessionId): boolean {
+    return this.summaries.some(summary => summary.sessionId === sessionId && summary.formatStatus === 'migration-required')
   }
 
   // ---- List API ----
@@ -472,6 +538,17 @@ export class SessionManager {
     query: string,
     signal: AbortSignal,
   ): Promise<RemoteResult<{ items: SessionSearchResultItem[]; hasMore: boolean }>> {
+    const capability = (await this.capabilitiesFor())?.search
+    if (capability !== undefined && !capability.available) {
+      return {
+        ok: false,
+        error: new RemoteError(
+          'session/capability-unavailable',
+          capability.reason ?? 'session search is unavailable in this deployment',
+          { capability: 'search' },
+        ),
+      }
+    }
     const result = await this.remote.session.search({ query }, signal)
     if (!result.ok) return result
     return {
@@ -762,6 +839,10 @@ export class SessionManager {
    * Opened Session follow streams resume independently through API Gateway.
    */
   handleConnected(): void {
+    this.capabilityEpoch++
+    this.capabilities = null
+    this.capabilitiesInflight = null
+    this.capabilitiesState = 'unknown'
     for (const store of this.projectionStores.values()) store.clear()
     this.listMutations = null
     this.listInflight = null

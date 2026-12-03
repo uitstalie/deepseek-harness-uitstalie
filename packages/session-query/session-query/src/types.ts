@@ -282,6 +282,18 @@ export interface SessionSearchExecContext {
   signal?: AbortSignal
 }
 
+/**
+ * Whether this provider can execute full-text search against its index.
+ * Exact reads, filters, traces, and listing stay available either way.
+ */
+export type SessionSearchAvailability =
+  | { readonly available: true }
+  | {
+    readonly available: false
+    /** Deployment fact that disables search, copied verbatim by capability readers. */
+    readonly reason: string
+  }
+
 /** Cross-session full-text search request. */
 export interface SessionSearchRequest {
   /** Full-text query interpreted as data, never executable FTS syntax. */

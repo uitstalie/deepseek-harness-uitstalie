@@ -40,9 +40,11 @@ import type {
   SessionAttachmentValue,
   SessionCancelRequest,
   SessionCancelValue,
+  SessionCapability,
   SessionControlFrame,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDescribeValue,
   SessionFollowFrame,
   SessionFollowRequest,
   SessionForkRequest,
@@ -66,6 +68,7 @@ import type {
   SessionUpdateQueueRequest,
   SessionUpdateQueueValue,
 } from './types.ts'
+import { describeSessionCapabilities } from './capabilities.ts'
 
 export type * from './types.ts'
 export { ApiSessionNotFound } from './agent.ts'
@@ -140,6 +143,7 @@ export class SessionController extends TypertRemoteService {
   private readonly openFileApplication: typeof openNativeFileApplication
   private readonly revealPath: (path: string, signal: AbortSignal) => Promise<void>
   private readonly canOpenPath: () => boolean
+  private readonly nativeOpenUnavailableReason: string
   private readonly listWorkSliceMs: number
   private readonly promotions = new Set<Promise<void>>()
 
@@ -157,6 +161,9 @@ export class SessionController extends TypertRemoteService {
     this.revealPath = internals.revealPath ?? revealNativePath
     this.canOpenPath = internals.canOpenPath
       ?? (() => config.nativeOpen ?? (internals.openPath !== undefined || canOpenNativePath()))
+    this.nativeOpenUnavailableReason = config.nativeOpen === false
+      ? 'native workspace-path opening is disabled by this deployment (nativeOpen: false)'
+      : 'this platform has no native desktop opener for workspace paths'
   }
 
   protected async [Service.init](): Promise<void> {
@@ -174,7 +181,7 @@ export class SessionController extends TypertRemoteService {
     // Registered before history so reverse-order teardown closes every
     // follower before waiting for already-admitted promotions.
     ctx.effect(() => async () => {
-      await Promise.allSettled([...this.promotions])
+      await Promise.allSettled(this.promotions)
     }, 'session-controller.promotions')
     // Assistant-stream observation must be live before the list read yields: an Agent's
     // opening frame arriving during that await would otherwise have no listener.
@@ -321,6 +328,21 @@ export class SessionController extends TypertRemoteService {
   @Remote('modelCatalog')
   modelCatalog(): Promise<ModelCatalog> {
     return buildModelCatalog(this.ctx)
+  }
+
+  /**
+   * Describe the deployment capabilities this Session assembly serves without
+   * reading or activating a Session. An absent optional provider stays
+   * unavailable with the package that would supply it; nothing is inferred
+   * from an earlier call.
+   * @returns projection-cache, search, attachment, and native-open availability.
+   */
+  @Remote('describe')
+  describe(): SessionDescribeValue {
+    const nativeOpen: SessionCapability = this.canOpenPath()
+      ? { available: true }
+      : { available: false, reason: this.nativeOpenUnavailableReason }
+    return describeSessionCapabilities(this.ctx, nativeOpen)
   }
 
   /**

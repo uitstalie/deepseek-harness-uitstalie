@@ -43,6 +43,7 @@ import type {
   SessionControlFrame,
   SessionCreateRequest,
   SessionCreateValue,
+  SessionDescribeValue,
   SessionForkRequest,
   SessionForkValue,
   SessionFollowFrame,
@@ -74,6 +75,7 @@ export interface TestSessionRemote {
     request: { readonly path: string }, signal?: AbortSignal,
   ): Promise<RemoteResult<readonly SessionWorkspacePathApplication[]>>
   canOpenWorkspacePath(): Promise<RemoteResult<boolean>>
+  describe(): Promise<RemoteResult<SessionDescribeValue>>
   list(request: SessionListRequest, signal?: AbortSignal): Promise<RemoteResult<SessionListValue>>
   search(request: SessionSearchRequest, signal?: AbortSignal): Promise<RemoteResult<SessionSearchValue>>
   create(request: SessionCreateRequest): Promise<RemoteResult<SessionCreateValue>>
@@ -378,6 +380,7 @@ export async function createSessionTestRemote(
       () => direct.workspacePathApplications(request, signal), signal,
     ),
     canOpenWorkspacePath: () => remoteResult(() => direct.canOpenWorkspacePath()),
+    describe: () => remoteResult(() => direct.describe()),
     list: (request, signal = new AbortController().signal) => remoteResult(
       () => direct.list(request, signal),
       signal,

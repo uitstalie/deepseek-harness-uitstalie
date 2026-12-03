@@ -12,6 +12,8 @@ Desktop analytics follows the [product collection policy](../../client/product-a
 
 `@deepseek-ai/dsh-api-session-controller` owns the Host `ctx.sessionController` service and the generated Client `session`, `skills`, and `fileReferences` Remote namespaces. It serves Session lifecycle and history, the Host-generation model catalog, human background-job kill, workspace-path opening, user-invocable skill discovery, and Agent-scoped file references. Use it through API Gateway when a Client needs operations addressed by a Session.
 
+`session.describe` reports the deployment capabilities a caller would otherwise discover by trying an endpoint: `projections.cache` (the persisted projection cache is mounted), `search` (the query provider's own full-text availability), `attachments` (the attachment store), and `nativeOpen` (native workspace-path opening). Each entry is `{ available, reason? }`; an unavailable entry names the missing provider or configuration, and a capability is never reported available without its provider. The Remote is additive and read-only, so a Client that does not call it is unaffected and one that cannot obtain it keeps the endpoint's call-time failure. Migration-required projection reads and session search consult the same answers, so the describe result and the failure a caller sees cannot disagree.
+
 ## Table of Contents
 
 - [Use this package](#use-this-package)

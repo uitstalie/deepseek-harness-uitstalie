@@ -34,6 +34,7 @@ import type {
   SessionSearchExecContext,
   SessionSearchHit,
   SessionSearchPage,
+  SessionSearchAvailability,
   SessionListMetadata,
   SessionSearchRequest,
   SessionSurfaceSnapshot,
@@ -185,6 +186,15 @@ export abstract class SessionQueryEngine extends Service {
     request: SessionEventSearchRequest,
     exec?: SessionSearchExecContext,
   ): Promise<SessionEventSearchPage>
+
+  /**
+   * Report whether this provider can execute full-text search calls.
+   * Providers that do not open an index override it with their deployment reason.
+   * @returns availability and, when unavailable, the deployment reason.
+   */
+  searchAvailability(): SessionSearchAvailability {
+    return { available: true }
+  }
 
   /**
    * List the complete logical corpus using live-preferred records.

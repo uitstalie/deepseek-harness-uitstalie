@@ -197,6 +197,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       readonly existingCwd?: string
     }
     'session/projections-unavailable': Record<string, never>
+    /** A deployment does not mount the provider or configuration an endpoint needs. */
+    'session/capability-unavailable': { readonly capability: SessionCapabilityName }
     'session/writer-held': { readonly sessionId: SessionId }
     'session/agent-busy': { readonly reason: string }
     'session/invalid-time-zone': { readonly value: string }
@@ -266,6 +268,34 @@ export interface SessionSearchRequest {
 export interface SessionSearchValue {
   readonly items: readonly SessionSearchItem[]
   readonly hasMore: boolean
+}
+
+/** Deployment capability names reported by `session.describe`. */
+export type SessionCapabilityName = 'projections.cache' | 'search' | 'attachments' | 'nativeOpen'
+
+/**
+ * One deployment capability a caller can rely on before calling the endpoint
+ * it governs. A deployed provider is the only source of `true`; `reason` is
+ * present exactly when the capability is unavailable.
+ */
+export interface SessionCapability {
+  readonly available: boolean
+  readonly reason?: string
+}
+
+/**
+ * Deployment facts answered without a Session instance: whether this assembly
+ * can read the persisted projection cache, search Session content, read
+ * attachments, and hand workspace paths to the serving desktop.
+ */
+export interface SessionDescribeValue {
+  readonly projections: {
+    /** Persisted projection cache serving migration-required hints and list columns. */
+    readonly cache: SessionCapability
+  }
+  readonly search: SessionCapability
+  readonly attachments: SessionCapability
+  readonly nativeOpen: SessionCapability
 }
 
 /** Request for a Session for a new conversation. */

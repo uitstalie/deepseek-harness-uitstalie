@@ -14,6 +14,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import {
   SessionQueryEngine,
   SessionQueryError,
+  type SessionSearchAvailability,
   type SessionSearchHit,
   type SessionSearchRequest,
 } from '@deepseek-ai/dsh-session-query'
@@ -88,6 +89,13 @@ class SearchSessionQuery extends SessionQueryEngine {
   }
 }
 
+/** Query provider whose deployment disables full-text search. */
+class SearchDisabledQuery extends SearchSessionQuery {
+  override searchAvailability(): SessionSearchAvailability {
+    return { available: false, reason: 'this fixture disables the Session search index' }
+  }
+}
+
 function installSearchQuery(
   ctx: Context,
   searchSessions: (
@@ -105,7 +113,24 @@ describe('session.search', () => {
     await list.initialize()
 
     await expect(list.search('query', new AbortController().signal)).rejects.toMatchObject({
-      code: 'gateway/internal',
+      code: 'session/capability-unavailable',
+      details: { capability: 'search' },
+      message: expect.stringContaining('@deepseek-ai/dsh-session-query') as string,
+    })
+    await ctx.fiber.dispose()
+  })
+
+  it('reports the provider reason when search is disabled instead of an internal failure', async () => {
+    const ctx = await baseContext()
+    ctx.provide('attachments', { imageLimits: TEST_IMAGE_LIMITS } as never)
+    await new SearchDisabledQuery(ctx, vi.fn()).initialize()
+    const list = new ApiSessionList(ctx, 8)
+    await list.initialize()
+
+    await expect(list.search('query', new AbortController().signal)).rejects.toMatchObject({
+      code: 'session/capability-unavailable',
+      details: { capability: 'search' },
+      message: 'this fixture disables the Session search index',
     })
     await ctx.fiber.dispose()
   })

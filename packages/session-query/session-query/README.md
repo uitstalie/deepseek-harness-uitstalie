@@ -42,6 +42,7 @@ Use `ctx.sessionQuery` from application code when you need to read or search ses
 | `traceSession(id)` | The known ancestor chain and recursive descendant trees |
 | `traceEvent(request)` | One event's positional replacements and cited source-event relationships |
 | `searchSessions(request)` / `searchEvents(request)` | Full-text search pages, implemented by the mounted backend; a page may carry `warnings` naming a stored session the backend skipped |
+| `searchAvailability()` | Whether the mounted backend serves full-text search, and the deployment reason when it does not |
 
 Body-free records expose only `SessionHeader.isSeeded`. Reads that return event bodies (`readSession`, `readSurface`, `readEvent`) and retained `SessionObservation` values also carry the exact `inheritedEventCount`, so callers can distinguish inherited and owned events without inferring a cut from the log. A cold observation with unknown non-critical events reports their complete-log `count` and sorted `types` in `skipped`; the reader warns once per cached preparation, retains their opaque envelopes, and excludes them from reconstruction.
 

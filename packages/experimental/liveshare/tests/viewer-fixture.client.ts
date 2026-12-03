@@ -439,7 +439,7 @@ const FIXTURE_GLOBAL_READS = [
   'commands/list', 'llm/listConfigurableProviders', 'llm/listProviders',
   'productAnalytics/enabled', 'productAnalytics/report', 'productAnalytics/watchPolicy',
   'speech/cancelPreparation', 'speech/catalog', 'speech/follow', 'speech/prepare', 'speech/transcribe',
-  'session/canOpenWorkspacePath', 'session/control', 'session/list', 'session/modelCatalog', 'pluginEvents/follow',
+  'session/canOpenWorkspacePath', 'session/control', 'session/describe', 'session/list', 'session/modelCatalog', 'pluginEvents/follow',
   'workspace/follow',
 ] as const
 
@@ -3165,7 +3165,7 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
     },
     /** End every open stream generator (client sees both streams close -> reconnect + resync path). */
     breakStreams(): void {
-      for (const breakNow of [...streamBreakers]) breakNow()
+      for (const breakNow of streamBreakers) breakNow()
     },
   }
   const timingDescriptor = Object.getOwnPropertyDescriptor(globalThis, '__fxTiming')
@@ -4109,6 +4109,15 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
           return sessionOk({ opened: true as const })
         }
         case 'session/canOpenWorkspacePath': return Promise.resolve({ ok: true, value: true })
+        case 'session/describe': return Promise.resolve({
+          ok: true,
+          value: {
+            projections: { cache: { available: true } },
+            search: { available: true },
+            attachments: { available: true },
+            nativeOpen: { available: true },
+          },
+        })
         case 'session/modelCatalog': return Promise.resolve({
           ok: true,
           value: {

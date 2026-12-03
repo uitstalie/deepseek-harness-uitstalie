@@ -181,8 +181,16 @@ describe('Session projection discovery', () => {
     const fixture = await harness()
     const parent = await stored(fixture, brandString<SessionId>('no-cache'), {}, 3)
 
+    const cache = fixture.controller.describe().projections.cache
+    expect(cache).toMatchObject({
+      available: false,
+      reason: expect.stringContaining('@deepseek-ai/dsh-session-projection-cache') as string,
+    })
     await expect(fixture.controller.projections({ sessionId: parent.header.id }, new AbortController().signal))
-      .rejects.toMatchObject({ code: 'session/projections-unavailable' })
+      .rejects.toMatchObject({
+        code: 'session/projections-unavailable',
+        message: expect.stringContaining(cache.reason ?? '') as string,
+      })
   })
 
   it.each(['child', 'empty'] as const)('serves a valid %s catalog cache when migration is required', async (catalog) => {

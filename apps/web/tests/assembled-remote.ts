@@ -161,6 +161,12 @@ export function createAssembledRemote(options: AssembledRemoteOptions = {}): Ass
       'terminal/list': ok([]),
       'skills/list': ok({ skills: [] }),
       'session/canOpenWorkspacePath': ok(true),
+      'session/describe': ok({
+        projections: { cache: { available: true } },
+        search: { available: true },
+        attachments: { available: true },
+        nativeOpen: { available: true },
+      }),
       'session/openWorkspacePath': ok({ opened: true }),
       'session/updateQueue': {
         ok: false,

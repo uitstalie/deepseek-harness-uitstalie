@@ -9,6 +9,7 @@ import {
   DEFAULT_MAX_MESSAGES, paginate, pageRecords, entryFor, addressId,
   validateHistoryWindow, validateAddress, rejectNotFound,
 } from '../history.ts'
+import { projectionCacheCapability } from '../capabilities.ts'
 import { EventListener, ProjectionListener } from './listener.ts'
 import { SessionAssistantStreamsListener } from './assistant-stream.ts'
 import type {
@@ -87,9 +88,10 @@ export class HistoryController {
             // The hints this Session needs come only from that service; an empty
             // block would report "no cached values" for a deployment that cannot
             // provide any.
+            const capability = projectionCacheCapability(this.ctx)
             throw new RemoteError(
               'session/projections-unavailable',
-              `Session ${JSON.stringify(sessionId)} requires migration and this deployment mounts no projection cache service to supply its hints`,
+              `Session ${JSON.stringify(sessionId)} requires migration and cannot read its cached hints: ${capability.reason ?? 'the projection cache is unavailable'}`,
               {},
             )
           }

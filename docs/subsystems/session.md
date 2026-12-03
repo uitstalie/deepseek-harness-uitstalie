@@ -940,6 +940,15 @@ resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult>
 @Remote('modelCatalog') modelCatalog(): Promise<ModelCatalog>
 
 /**
+ * Describe the deployment capabilities this Session assembly serves without
+ * reading or activating a Session. An absent optional provider stays
+ * unavailable with the package that would supply it; nothing is inferred
+ * from an earlier call.
+ * @returns projection-cache, search, attachment, and native-open availability.
+ */
+@Remote('describe') describe(): SessionDescribeValue
+
+/**
  * Report whether this deployment can hand a Session workspace path to a native desktop.
  * @returns true when the matching open operation is available.
  */

@@ -221,6 +221,7 @@ describe('SQLite session search', () => {
   it('defaults and validates opening policy and persisted inspection concurrency through its Cordis config', async () => {
     const defaultCtx = await liveContext()
     expect((defaultCtx.sessionQuery as SqliteSessionQueryEngine).config.openAt).toBe('startup')
+    expect((defaultCtx.sessionQuery as SqliteSessionQueryEngine).searchAvailability()).toEqual({ available: true })
     expect((defaultCtx.sessionQuery as SqliteSessionQueryEngine).config.persistedReadConcurrency)
       .toBe(SESSION_QUERY_DEFAULT_PERSISTED_INSPECT_CONCURRENCY)
 
@@ -271,6 +272,10 @@ describe('SQLite session search', () => {
     const search = await ctx.plugin(SqliteSessionQueryEngine, { path, openAt: 'never' })
     const service = ctx.sessionQuery as SqliteSessionQueryEngine
     expect(service.config.openAt).toBe('never')
+    expect(service.searchAvailability()).toEqual({
+      available: false,
+      reason: 'session search is disabled: this deployment configures the session-query index with openAt "never"',
+    })
 
     const parent = brandString<SessionId>('never-parent')
     const child = brandString<SessionId>('never-child')
