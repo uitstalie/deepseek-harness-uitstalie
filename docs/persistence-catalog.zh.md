@@ -4514,7 +4514,7 @@ SHA-256: `f33322015576378e5c7aefd08ab627514cdf06c548da09c3c4afe66b57148490`
 
 SHA-256: `169c008e6d9473c415aea343a998624b8050a687b4779e90dc3891bb19bd3ef7`
 
-来源：[`packages/uitstalie/memory/src/memory-file.ts:94`](../packages/uitstalie/memory/src/memory-file.ts)
+来源：[`packages/uitstalie/memory/src/memory-file.ts:99`](../packages/uitstalie/memory/src/memory-file.ts)
 
 以下类型之一：
 
