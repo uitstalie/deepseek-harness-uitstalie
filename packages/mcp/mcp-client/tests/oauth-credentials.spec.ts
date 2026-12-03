@@ -1,9 +1,11 @@
 /** Durable OAuth validation and refresh through the real SDK and credential store. */
 import { randomUUID } from 'node:crypto'
+import { OAuthError } from '@modelcontextprotocol/client'
 import { Context } from '@deepseek-ai/cordis'
 import { credentialRef, parseCredentialKey, type CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { McpOAuthCredentials, oauthFetch, oauthRecord } from '../src/oauth-credentials.ts'
+import { redactSecrets } from '../src/diagnostic.ts'
+import { McpOAuthCredentials, oauthFetch, oauthRecord, safeOAuthError } from '../src/oauth-credentials.ts'
 import { probeServer } from '../src/probe.ts'
 import { authorize, oauthWorld, phase } from './oauth-fixture.ts'
 
@@ -20,6 +22,15 @@ async function credentials() {
 it('requires the configured credential provider', async () => {
   const world = await oauthWorld()
   expect(() => new McpOAuthCredentials(new Context(), world.config.oauth)).toThrow('credentials provider')
+})
+
+it('keeps the OAuth code and cause while redacting known secret values', () => {
+  const error = new OAuthError('server_error', 'token endpoint echoed private-access')
+  const safe = safeOAuthError(error, text => redactSecrets(text, ['private-access']))
+  expect(safe.message).toContain('(server_error)')
+  expect(safe.message).toContain('OAuthError: token endpoint echoed [redacted]')
+  expect(safe.message).not.toContain('private-access')
+  expect(safe.cause).toBe(error)
 })
 
 it('refuses credential keys owned by other plugins', async () => {
