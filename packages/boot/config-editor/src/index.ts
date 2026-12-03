@@ -96,7 +96,8 @@ export class ConfigEditor extends Service {
     const inserted = new Set(loaded.patches.flatMap(patch => patch.insert ?? []).map(row => row.id))
     const composed = new Map<string, EntryOptions>()
     if (entries.some(entry => !overridden.has(entry.options.id))) {
-      for (const row of flatten(composeEntries([...loaded.layers.map(layer => layer.patches), loaded.patches]))) {
+      for (const row of flatten(composeEntries([...loaded.layers.map(layer => layer.patches), loaded.patches],
+        (message) => { this.ownerContext.logger.warn(message) }))) {
         if (!composed.has(row.id)) composed.set(row.id, row)
       }
     }
@@ -118,7 +119,8 @@ export class ConfigEditor extends Service {
       const rest = { ...patch }; Reflect.deleteProperty(rest, 'config')
       return rest
     })
-    const row = flatten(composeEntries([...loaded.layers.map(layer => layer.patches), patches])).find(row => row.id === entry.options.id)
+    const row = flatten(composeEntries([...loaded.layers.map(layer => layer.patches), patches],
+      (message) => { this.ownerContext.logger.warn(message) })).find(row => row.id === entry.options.id)
     return structuredClone((row?.config ?? {}) as Record<string, unknown>)
   }
 
@@ -163,7 +165,8 @@ export class ConfigEditor extends Service {
     await this.exclusive(async () => {
       const beforePatches = readProfilePatches('dsh', this.ownerContext.profileContext)
       await this.reconcile(beforePatches)
-      if (flatten(composeEntries([beforePatches])).some(existing => existing.id === row.id)) {
+      if (flatten(composeEntries([beforePatches], (message) => { this.ownerContext.logger.warn(message) }))
+        .some(existing => existing.id === row.id)) {
         throw new Error(`Configuration entry "${row.id}" already exists`)
       }
       await this.commit(beforePatches, new Map([[row.id, row.config]]), (document, items) => {
@@ -297,7 +300,7 @@ export class ConfigEditor extends Service {
     const profile = this.ownerContext.profileContext
     const loaded = loadProfileDirectory('dsh', profile.dir, profile.installAnchor)
     const patches = readProfilePatches('dsh', profile, { ...loaded, patches: parseEntryYaml(String(document)) as PatchOptions[] })
-    const effective = flatten(composeEntries([patches]))
+    const effective = flatten(composeEntries([patches], (message) => { this.ownerContext.logger.warn(message) }))
     for (const [id, config] of expected) {
       if (!isDeepStrictEqual(effective.find(row => row.id === id)?.config ?? {}, config)) {
         throw new Error(`Configuration for "${id}" is overridden by a home patch or command-line overlay`)

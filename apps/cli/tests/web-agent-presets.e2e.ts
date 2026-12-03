@@ -317,7 +317,7 @@ describe('the shipped Web composition', () => {
   it.each(['standard', 'cordis', 'ptc'] as const)('restores interruption through a complete %s declaration override', async (preset) => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-preset-interrupt-'))
     onTestFinished(() => rm(root, { recursive: true, force: true }))
-    const declaration = composeEntries([webPatches('interrupt migration')])
+    const declaration = composeEntries([webPatches('interrupt migration')], vi.fn())
       .find(row => row.id === `preset-${preset}`)!.config as {
       id: string
       order: number
@@ -329,7 +329,7 @@ describe('the shipped Web composition', () => {
         ...declaration,
         plugins: composeEntries([[{ insert: declaration.plugins }, {
           id: 'tool-subagent-control', config: { interrupt: true },
-        }]]),
+        }]], vi.fn()),
       },
     }])
     try {
@@ -720,7 +720,7 @@ describe('the shipped Web composition', () => {
           ? { ...section, text: `${section.text} You help the user customize DeepSeek Harness itself.` }
           : section))
         expect(await toolNames(ctx, handle.agent)).toContain('apply_patch')
-        const definition = composeEntries([webPatches('Creator persona')])
+        const definition = composeEntries([webPatches('Creator persona')], vi.fn())
           .find(row => row.id === 'preset-cordis')!.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition
         const unregister = await ctx.agentPresets.register({
           ...definition, id: 'cordis-coding-only',
@@ -1002,7 +1002,7 @@ describe('the standard preset documentation skill', () => {
     vi.stubEnv('DSH_BUNDLED_SKILL_DIR', join(root, 'bundled-skills'))
     let docCtx: Context | undefined
     try {
-      const standard = composeEntries([webPatches('standard documentation')])
+      const standard = composeEntries([webPatches('standard documentation')], vi.fn())
         .find(row => row.id === 'preset-standard')!.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition
       docCtx = await bootWeb(root, [
         { id: 'skill-badge', disabled: !withBadge },
@@ -1164,7 +1164,7 @@ describe('a user preset declared from the shipped cordis rows', () => {
     // duplicate provider id, so a preset row that registered providers would
     // fail to mount beside another preset.
     const root = await mkdtemp(join(tmpdir(), 'dsh-copied-preset-'))
-    const cordis = composeEntries([webPatches('test')]).find(row => row.id === 'preset-cordis')!.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition
+    const cordis = composeEntries([webPatches('test')], vi.fn()).find(row => row.id === 'preset-cordis')!.config as import('@deepseek-ai/dsh-agent-preset-registry').PresetDefinition
     const copyCtx = await bootWeb(root, [{ insert: [{
       id: 'preset-cordis-copy', name: '@deepseek-ai/dsh-agent-preset',
       config: { ...cordis, id: 'cordis-copy', name: 'Cordis copy' },

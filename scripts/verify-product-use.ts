@@ -208,12 +208,17 @@ export function verifyProductUse(
   }), fallback]
   for (const names of profiles) {
     if (names.length === 0) failures.push(`${PROFILE_SOURCE}: shipped profile has no bundles`)
-    scanEntries(composeEntries(layers(names, defaults)), profilePath, defaults)
+    const entries = composeEntries(layers(names, defaults), message => failures.push(`${PROFILE_SOURCE}: ${message}`))
+    scanEntries(entries, profilePath, defaults)
   }
   const web = templates.web
   if (isRecord(web)) {
     const webBundles = stringList(web.bundles, `${PROFILE_SOURCE} web`)
-    for (const bundle of optionals) scanEntries(composeEntries(layers([...webBundles, bundle], optional)), profilePath, optional)
+    for (const bundle of optionals) {
+      const entries = composeEntries(layers([...webBundles, bundle], optional),
+        message => failures.push(`${PROFILE_SOURCE}: ${message}`))
+      scanEntries(entries, profilePath, optional)
+    }
   }
   for (const path of ['apps/cli/src/bin.ts', 'apps/desktop/src/main.ts']) scanSource(resolve(root, path), defaults)
   const htmlPath = resolve(root, 'apps/web/index.html')

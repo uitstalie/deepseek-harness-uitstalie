@@ -195,13 +195,14 @@ export function initializeProfileFromDefault(
 /**
  * Report profile patch rows that target no composed entry as one startup warning.
  *
- * The patch application pass only warns per row and continues, so a row naming a retired or
- * never-declared plugin stays invisible in the running tree while the profile still reads as
- * configured. One summary line at boot keeps that gap visible.
+ * The patch application pass warns per row through the profile's stderr sink, and this summary
+ * additionally names the profile rows that contributed nothing, so a row naming a retired or
+ * never-declared plugin cannot leave the profile reading as configured while the tree lacks it.
  * @param profile - loaded profile whose patch rows and bundle layers are composed.
  */
 function reportMissingPatchTargets(profile: Profile): void {
-  const composed = composeEntries([...profile.layers.map(layer => layer.patches), profile.patches])
+  const composed = composeEntries([...profile.layers.map(layer => layer.patches), profile.patches],
+    (message) => { console.warn(`dsh: ${message}`) })
   const missing = missingPatchTargets(profile.patches, composed)
   if (missing.length === 0) return
   const rows = missing.map(row => row.name === undefined ? row.id : `${row.id} (${row.name})`)

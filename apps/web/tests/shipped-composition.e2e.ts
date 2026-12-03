@@ -8,7 +8,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, type ToolCallId } from '@deepseek-ai/dsh-llm'
@@ -635,7 +635,7 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   const headlessRows = composeEntries([
     loadOverlayPatches('shipped headless composition', BASE_PATCH_PATH),
     loadOverlayPatches('shipped headless composition', HEADLESS_PATCH_PATH),
-  ])
+  ], vi.fn())
   expect(headlessRows.some(row => row.id === 'auto-review')).toBe(false)
 
   const commandHandle = await scaffold.ctx.agents.create({

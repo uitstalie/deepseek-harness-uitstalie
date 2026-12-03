@@ -276,7 +276,8 @@ function bundleComponentManifests(manifest: ProfileManifest, dir: string, anchor
       names.add(parts.slice(0, row.name.startsWith('@') ? 2 : 1).join('/'))
     }
   }
-  visit(composeEntries([patches.filter(patch => patch.insert !== undefined)]))
+  // This scan only collects module names; composition warnings belong to the launcher that mounts the profile.
+  visit(composeEntries([patches.filter(patch => patch.insert !== undefined)], () => {}))
   return [...names].flatMap((name) => {
     let packageDir: string
     try { packageDir = resolveBundleDir('dsh', name, anchor, dir) } catch (error) {

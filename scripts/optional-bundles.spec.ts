@@ -4,7 +4,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { loadOverlayPatches } from '../packages/boot/app-boot/src/index.ts'
 import { readPluginMeta } from '../packages/boot/app-boot/src/package-meta.ts'
@@ -113,8 +113,8 @@ describe('optional bundles', () => {
     const name = '@deepseek-ai/dsh-timeline'
     const layers = profileLayers(surface)
     expect(OPTIONAL_BUNDLES).toContain(name)
-    expect(flattenRows(composeEntries(layers)).some(row => row.name === name)).toBe(false)
-    expect(flattenRows(composeEntries([...layers, bundle(name).patches])))
+    expect(flattenRows(composeEntries(layers, vi.fn())).some(row => row.name === name)).toBe(false)
+    expect(flattenRows(composeEntries([...layers, bundle(name).patches], vi.fn())))
       .toContainEqual(expect.objectContaining({ id: 'timeline-experimental', name }))
   })
 
@@ -152,7 +152,7 @@ describe('optional bundles', () => {
     expect(topLevelIds).toHaveLength(new Set(topLevelIds).size)
     // An id-targeted patch reaches a row another layer inserted: the id resolves to exactly one top-level
     // row, and the override keeps the package the shipped layer declared on it.
-    const shippedComposed = composeEntries([...shipped])
+    const shippedComposed = composeEntries([...shipped], vi.fn())
     for (const patch of patches) {
       if (patch.insert !== undefined || typeof patch.id !== 'string') continue
       const matches = composed.filter(entry => entry.id === patch.id)
@@ -165,9 +165,9 @@ describe('optional bundles', () => {
     const name = '@deepseek-ai/dsh-experimental-tool-worktree'
     expect(OPTIONAL_BUNDLES).toContain(name)
     for (const template of Object.values(PROFILE_TEMPLATES)) expect(template.bundles).not.toContain(name)
-    const rows = composeEntries([...shipped, bundle(name).patches])
+    const rows = composeEntries([...shipped, bundle(name).patches], vi.fn())
     for (const moduleName of [name, '@deepseek-ai/dsh-experimental-worktree']) {
-      expect(composeEntries(shipped).some(row => row.name === moduleName)).toBe(false)
+      expect(composeEntries(shipped, vi.fn()).some(row => row.name === moduleName)).toBe(false)
       expect(rows.filter(row => row.name === moduleName && row.disabled !== true)).toHaveLength(1)
     }
   })
@@ -176,7 +176,7 @@ describe('optional bundles', () => {
     const name = '@deepseek-ai/dsh-experimental-forge-bundle'
     expect(OPTIONAL_BUNDLES).toContain(name)
     for (const template of Object.values(PROFILE_TEMPLATES)) expect(template.bundles).not.toContain(name)
-    const rows = flattenRows(composeEntries([...shipped, bundle(name).patches]))
+    const rows = flattenRows(composeEntries([...shipped, bundle(name).patches], vi.fn()))
     for (const moduleName of [
       '@deepseek-ai/dsh-experimental-forge',
       '@deepseek-ai/dsh-experimental-forge-github',
@@ -185,10 +185,10 @@ describe('optional bundles', () => {
       '@deepseek-ai/dsh-experimental-client-ui-forge',
       '@deepseek-ai/dsh-experimental-tool-worktree',
     ]) {
-      expect(flattenRows(composeEntries(shipped)).some(row => row.name === moduleName)).toBe(false)
+      expect(flattenRows(composeEntries(shipped, vi.fn())).some(row => row.name === moduleName)).toBe(false)
       expect(rows.filter(row => row.name === moduleName && row.disabled !== true)).toHaveLength(1)
     }
-    expect(composeEntries([...shipped, bundle(name).patches]).some(row => row.name === 'cordis:group' && row.id === 'optional-forge-panel')).toBe(false)
+    expect(composeEntries([...shipped, bundle(name).patches], vi.fn()).some(row => row.name === 'cordis:group' && row.id === 'optional-forge-panel')).toBe(false)
     expect(rows.filter(row => row.name === '@deepseek-ai/dsh-experimental-worktree')).toHaveLength(1)
   })
 
@@ -215,7 +215,7 @@ describe('optional bundles', () => {
   })
 
   it('composes every lightweight selection as Host rows without changing any preset', () => {
-    const baseline = composeEntries(shipped)
+    const baseline = composeEntries(shipped, vi.fn())
     const layers = lightweight.map(name => bundle(name).patches)
     for (let mask = 0; mask < 2 ** lightweight.length; mask += 1) {
       const selected = layers.filter((_layer, index) => (mask & 2 ** index) !== 0)
@@ -231,7 +231,7 @@ describe('optional bundles', () => {
   })
 
   it('contributes global tools from Host rows with independently isolated services', () => {
-    const composed = composeEntries([...shipped, ...lightweight.map(name => bundle(name).patches)])
+    const composed = composeEntries([...shipped, ...lightweight.map(name => bundle(name).patches)], vi.fn())
     const names = flattenRows(composed).map(row => row.name)
     for (const name of [
       '@deepseek-ai/dsh-tool-session-query',
@@ -252,7 +252,7 @@ describe('optional bundles', () => {
   })
 
   it('delivers the Schedule service and task page without a Host clock row', () => {
-    const composed = composeEntries(shipped)
+    const composed = composeEntries(shipped, vi.fn())
     // The delivered composition carries the Host Schedule service and its task
     // page enabled; the clock stays preset-level, so no Host row declares it.
     for (const row of [
@@ -266,7 +266,7 @@ describe('optional bundles', () => {
   })
 
   it('keeps the clock and the reminder tools on the presets that declare them', () => {
-    const composed = composeEntries(shipped)
+    const composed = composeEntries(shipped, vi.fn())
     type PresetRow = { id?: string; name?: string; disabled?: boolean; config?: unknown }
     const presetPlugins = (id: string): PresetRow[] => {
       const row = composed.find(entry => entry.id === id)

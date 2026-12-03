@@ -53,7 +53,7 @@ describe('experimental Inspector through a real Loader composition', () => {
     const configPath = join(root, 'cordis.yml')
     const entries = composeEntries([loadOverlayPatches('dsh', fileURLToPath(
       new URL('../../inspector-profile/cordis.patch.yml', import.meta.url),
-    ))])
+    ))], vi.fn())
     const inspector = entries.find(entry => entry.id === 'experimental-inspector')!
     await writeFile(configPath, JSON.stringify([
       { name: '@deepseek-ai/dsh-host-webserver', config: { host: '127.0.0.1', port: 0 } },

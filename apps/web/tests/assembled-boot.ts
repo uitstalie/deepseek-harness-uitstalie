@@ -57,7 +57,7 @@ interface ComposedEntry {
 interface BootComposition {
   bundlePatchPaths(packageDir: string, bundle: { patch: string | string[] }): string[]
   loadOverlayPatches(binName: string, file: string): unknown[]
-  composeEntries(layers: readonly unknown[][]): ComposedEntry[]
+  composeEntries(layers: readonly unknown[][], warn: (message: string) => void): ComposedEntry[]
 }
 
 const REPO_ROOT = process.cwd()
@@ -98,7 +98,7 @@ function loadAssembledPlugins(): readonly AssembledPlugin[] {
   const entries = appBoot.composeEntries(BUNDLE_LAYERS.map((layer) => {
     const declared = (JSON.parse(readFileSync(layer.manifest, 'utf8')) as { dsh: { bundle: { patch: string | string[] } } }).dsh.bundle
     return appBoot.bundlePatchPaths(layer.dir, declared).flatMap(patch => appBoot.loadOverlayPatches('assembled boot', patch))
-  }))
+  }), vi.fn())
   const plugins = new Map<string, AssembledPlugin>()
   for (const entry of entries) {
     if (entry.disabled === true || typeof entry.name !== 'string') continue

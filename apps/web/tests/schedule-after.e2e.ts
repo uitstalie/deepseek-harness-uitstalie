@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import type { Browser, Page } from 'playwright'
 import { chromium } from 'playwright'
-import { afterAll, beforeAll, describe, expect, it, onTestFailed } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFailed, vi } from 'vitest'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import { stringifyEntryYaml } from '@deepseek-ai/cordis-plugin-include'
 import { bundlePatchPaths, composeEntries, loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
@@ -91,7 +91,7 @@ async function writeEveryStepOverlay(dir: string): Promise<string> {
     loadOverlayPatches('Schedule Web every-step overlay', BASE_PATCH),
     ...WEB_PATCHES.map(file => loadOverlayPatches('Schedule Web every-step overlay', file)),
   ]
-  const row = composeEntries(layers).find(entry => entry.id === 'preset-standard')
+  const row = composeEntries(layers, vi.fn()).find(entry => entry.id === 'preset-standard')
   if (row === undefined) throw new Error('the shipped Web surface declares no preset-standard row')
   const config = row.config as { plugins: Array<{ id?: string; config?: unknown }> }
   const plugins = config.plugins.map(plugin => plugin.id === 'time-context'
@@ -965,7 +965,7 @@ describe.skipIf(MODE === 'record')('web e2e: active Schedule catalog', () => {
       loadOverlayPatches('Schedule catalog shipped roster', BASE_PATCH),
       ...WEB_PATCHES.map(file => loadOverlayPatches('Schedule catalog shipped roster', file)),
     ]
-    const shipped = composeEntries(layers)
+    const shipped = composeEntries(layers, vi.fn())
     // The delivered composition carries the Schedule service and its task page;
     // the clock stays preset-level, so no Host row declares it.
     for (const row of [

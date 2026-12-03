@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import {
   composeEntries,
   createRuntimeResolution,
@@ -89,7 +89,8 @@ it('skips an unsupported saved bundle before composing any runtime overrides and
   expect(profile.skippedBundles).toHaveLength(1)
   expect(profile.skippedBundles[0]?.packageName).toBe('restricted')
   expect(profile.skippedBundles[0]?.reason).toContain(`Host is running ${process.platform}`)
-  expect(composeEntries(profile.layers.map(layer => layer.patches))).toMatchObject([{ id: 'ptc-runtime', config: { executionMode: 'isolated' } }])
+  expect(composeEntries(profile.layers.map(layer => layer.patches), vi.fn()))
+    .toMatchObject([{ id: 'ptc-runtime', config: { executionMode: 'isolated' } }])
   expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
 })
 
@@ -212,19 +213,19 @@ it('composes current profile, home, and overlay files with telemetry precedence'
     startedBundles: ['base'],
     overlayPaths: [overlayPath], telemetryDisabledEnv: 'false',
   }
-  expect(composeEntries([readProfilePatches('test', context)])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', context)], vi.fn())[0]?.disabled).toBe(true)
   const enabled = { ...context, telemetryDisabledEnv: undefined }
-  expect(composeEntries([readProfilePatches('test', enabled)])[0]?.disabled).toBe(false)
+  expect(composeEntries([readProfilePatches('test', enabled)], vi.fn())[0]?.disabled).toBe(false)
   writeFileSync(overlayPath, '- id: session-telemetry-otel\n  disabled: true\n')
-  expect(composeEntries([readProfilePatches('test', enabled)])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', enabled)], vi.fn())[0]?.disabled).toBe(true)
   rmSync(overlayPath)
   expect(() => readProfilePatches('test', enabled)).toThrow(`failed to read overlay ${overlayPath}`)
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '- id: session-telemetry-otel\n  disabled: true\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })], vi.fn())[0]?.disabled).toBe(true)
   writeFileSync(join(home, PROFILE_PATCH_FILENAME), '[]\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })])[0]?.disabled).toBe(true)
+  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })], vi.fn())[0]?.disabled).toBe(true)
   writeFileSync(patchPath, '- id: session-telemetry-otel\n  disabled: false\n')
-  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })])[0]?.disabled).toBe(false)
+  expect(composeEntries([readProfilePatches('test', { ...enabled, overlayPaths: [] })], vi.fn())[0]?.disabled).toBe(false)
 })
 
 describe('initProfile', () => {
@@ -315,7 +316,7 @@ describe('loadProfile', () => {
     const entries = composeEntries([
       ...profile.layers.map(layer => layer.patches),
       profile.patches,
-    ])
+    ], vi.fn())
     expect(entries).toEqual([{ id: 'a', name: 'pkg-a', config: { v: 3 } }])
     // A hand-made profile without the user layer file or dsh section: empty layers, no throw.
     rmSync(join(dir, PROFILE_PATCH_FILENAME))
@@ -345,7 +346,7 @@ describe('loadProfile', () => {
       patchPaths: [join(bundleDir, 'first.patch.yml'), join(bundleDir, 'layers', 'second.patch.yml')],
       patches: 3,
     }])
-    expect(composeEntries(profile.layers.map(layer => layer.patches))).toEqual([
+    expect(composeEntries(profile.layers.map(layer => layer.patches), vi.fn())).toEqual([
       { id: 'a', name: pathToFileURL(join(bundleDir, 'local.js')).href, config: { v: 2 } },
       { id: 'b', name: pathToFileURL(join(bundleDir, 'layers', 'local.js')).href },
     ])
@@ -485,16 +486,32 @@ describe('loadProfile', () => {
 })
 
 describe('composeEntries', () => {
-  it('applies layers over an empty root and reports skipped patches', () => {
+  it('applies layers over an empty root and reports a skipped patch', () => {
     const warnings: string[] = []
     const entries = composeEntries([
       [{ insert: [{ id: 'x', name: 'pkg-x', config: { a: 1 } }] }],
       [{ id: 'x', config: { a: 2 } }, { id: 'missing', config: {} }],
     ], message => warnings.push(message))
     expect(entries).toEqual([{ id: 'x', name: 'pkg-x', config: { a: 2 } }])
-    expect(warnings.join('\n')).toContain('"missing"')
-    // Default warn sink: skipped patches are silently dropped (boot repeats them).
-    expect(composeEntries([[{ id: 'missing', config: {} }]])).toEqual([])
+    expect(warnings).toEqual(['patch: entry "missing" not found'])
+  })
+
+  it('renders every diagnostic argument into the warning message', () => {
+    const warnings: string[] = []
+    composeEntries([
+      [{ insert: [{ id: 'x', name: 'pkg-x', config: {} }] }],
+      [{ id: 'x', name: 'other', config: {} }],
+    ], message => warnings.push(message))
+    expect(warnings).toEqual(['patch: name mismatch for "x" (expected "pkg-x", got "other"), skipping'])
+  })
+
+  it('requires an explicit warning sink at the call site', () => {
+    // Compile-time contract, never called: the directive fails the typecheck gate if `warn` regains a default.
+    const omitSink = (): void => {
+      // @ts-expect-error composeEntries must not default its skipped-patch warning sink.
+      composeEntries([])
+    }
+    expect(omitSink).toBeTypeOf('function')
   })
 })
 

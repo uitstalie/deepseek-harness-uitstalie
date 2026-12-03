@@ -157,7 +157,7 @@ describe('runProfile with an application-owned profile', () => {
       ctx.appReady!.onReady(ready)
       expect(ready).toHaveBeenCalledOnce()
       const patches = vi.mocked(boot).mock.calls[0]![2]!
-      const rows = composeEntries([patches])
+      const rows = composeEntries([patches], vi.fn())
       expect(patches.slice(1, 4)).toEqual([
         { id: 'target', config: { profile: true, priority: 'profile' } },
         { id: 'target', config: { home: true, priority: 'home' } },

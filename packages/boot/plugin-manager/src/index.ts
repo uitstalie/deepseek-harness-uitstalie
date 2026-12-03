@@ -489,7 +489,8 @@ export class PluginManager extends TypertRemoteService {
    */
   @Remote
   async listPlugins(): Promise<PluginInfo[]> {
-    const rows = readProfileState(() => flatten(composeEntries([readProfilePatches('dsh', this.profile)])))
+    const rows = readProfileState(() => flatten(composeEntries([readProfilePatches('dsh', this.profile)],
+      (message) => { this.ctx.logger.warn(message) })))
     const snapshot = await readPluginInventory(this.ctx)
     return snapshot.entries.map((entry) => {
       const actual = [...this.ctx.loader.entries()].find(row => row.id === entry.entryId)
@@ -1243,7 +1244,8 @@ export class PluginManager extends TypertRemoteService {
     }
     const rows: BundleRowInfo[] = []
     const packages = this.ctx.get('pluginPackages')
-    for (const row of flatten(composeEntries([patches.filter(item => item.insert !== undefined)]))) {
+    for (const row of flatten(composeEntries([patches.filter(item => item.insert !== undefined)],
+      (message) => { this.ctx.logger.warn(message) }))) {
       // Group rows are containers without a plugin inventory entry; their children carry the switches.
       if (typeof row.id !== 'string' || typeof row.name !== 'string' || row.group === true) continue
       const active = live.get(row.id)
@@ -1341,7 +1343,8 @@ export class PluginManager extends TypertRemoteService {
     const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
     if (info?.dsh?.bundle === undefined) return []
     const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
-    return flatten(composeEntries([bundlePatchPaths(dir, info.dsh.bundle).flatMap(file => loadOverlayPatches('dsh', file))]))
+    return flatten(composeEntries([bundlePatchPaths(dir, info.dsh.bundle).flatMap(file => loadOverlayPatches('dsh', file))],
+      (message) => { this.ctx.logger.warn(message) }))
   }
 
   private protectsManager(name: string): boolean {

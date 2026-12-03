@@ -914,11 +914,11 @@ export function loadProfile(
  * the same single `applyEntryPatches` call the boot include makes, so flag
  * derivation and config dumps see exactly what mounts.
  * @param layers - patch lists in application order.
- * @param warn - sink for skipped-patch diagnostics; defaults to silent (boot repeats them).
+ * @param warn - sink for skipped-patch diagnostics; every caller supplies one, so a dropped patch row is never silent.
  * @returns the composed entry list.
  */
 export function composeEntries(
-  layers: readonly PatchOptions[][], warn: (message: string) => void = () => {},
+  layers: readonly PatchOptions[][], warn: (message: string) => void,
 ): EntryOptions[] {
   return applyEntryPatches([], structuredClone(layers.flat()), (message: string, ...args: unknown[]) => {
     let index = 0

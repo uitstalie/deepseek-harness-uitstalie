@@ -47,7 +47,9 @@ export async function writePluginEnabled(profile: ProfileContext, id: string, na
   })
   // Compares the entry's own literal `disabled`; a `!!js` value never matches, so its override is kept.
   const implied = (index: number): boolean => {
-    const row = flatten(composeEntries([[...bundlePatches, ...patches.toSpliced(index, 1)]])).findLast(entry => entry.id === id)
+    // This comparison only needs the row's literal `disabled`; composition warnings belong to the launcher that mounts the profile.
+    const row = flatten(composeEntries([[...bundlePatches, ...patches.toSpliced(index, 1)]], () => {}))
+      .findLast(entry => entry.id === id)
     return row !== undefined && (row.disabled ?? false) === !enabled
   }
   if (isMap(target)) {

@@ -173,7 +173,8 @@ function overrideRows(composed: unknown, fieldsById: Readonly<Record<string, Rea
 
 /** The rows the template's bundle layers compose for one profile. */
 function composedRows(repoRoot: string, profile: string): unknown {
-  return composeEntries([shippedTemplate(profile).bundles.flatMap(bundle => bundlePatches(repoRoot, bundle))])
+  return composeEntries([shippedTemplate(profile).bundles.flatMap(bundle => bundlePatches(repoRoot, bundle))],
+    (message) => { console.warn(`webworker-packer: ${message}`) })
 }
 
 /** A row's object config, or an empty one. */

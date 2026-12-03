@@ -257,7 +257,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
     if (webLayers.length !== selection.webBundles.length) {
       failures.push(`${PROFILE_SOURCE}: default Web bundle layers are incomplete`)
     } else {
-      const entries = composeEntries(webLayers)
+      const entries = composeEntries(webLayers, message => failures.push(`${PROFILE_SOURCE}: ${message}`))
       scanEntries(entries, profilePath, true)
       if (webPluginCount === 0) failures.push(`${PROFILE_SOURCE}: composed Web profile contains no plugins`)
     }

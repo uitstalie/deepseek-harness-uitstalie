@@ -1,7 +1,7 @@
 /** Preset registry ownership across the shipped profile layers. */
 import { createRequire } from 'node:module'
 import { composeEntries, loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
 function bundle(name: string) {
@@ -13,7 +13,7 @@ it('enables the shared registry in headless and preserves defaults set by an ear
   const base = bundle('base')
   const headless = bundle('headless')
   const web = bundle('web-app')
-  const registry = (layers: Parameters<typeof composeEntries>[0]) => composeEntries(layers).filter(row => row.id === id)
+  const registry = (layers: Parameters<typeof composeEntries>[0]) => composeEntries(layers, vi.fn()).filter(row => row.id === id)
 
   expect(registry([base])).toMatchObject([{ disabled: true }])
   expect(registry([base, headless])).toEqual([{ id, name: '@deepseek-ai/dsh-agent-preset-registry', disabled: false }])

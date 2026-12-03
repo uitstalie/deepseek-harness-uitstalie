@@ -14,7 +14,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { evaluate } from '@deepseek-ai/cordis-plugin-loader'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
@@ -77,7 +77,7 @@ function jsExpression(value: unknown): string {
 
 describe('soft-policy overlay composition', () => {
   it('unmounts every sandbox row and mounts the local backends plus the tool policy', () => {
-    const entries = byId(composeEntries([loadOverlayPatches('soft-policy-test', basePatch), load('soft-policy')]))
+    const entries = byId(composeEntries([loadOverlayPatches('soft-policy-test', basePatch), load('soft-policy')], vi.fn()))
 
     for (const id of ['sandbox', 'sandbox-policy', 'bash-sandbox', 'pwsh-sandbox', 'fs-sandbox', 'permission']) {
       expect(disabled(entries.get(id)), id).toBe(true)
@@ -96,7 +96,7 @@ describe('soft-policy overlay composition', () => {
       loadOverlayPatches('soft-policy-test', basePatch),
       load('soft-policy'),
       load('os-sandbox'),
-    ]))
+    ], vi.fn()))
 
     for (const id of ['sandbox', 'sandbox-policy', 'fs-sandbox', 'permission']) {
       expect(entries.get(id)?.disabled, id).toBe(false)
@@ -152,7 +152,7 @@ function bootFixture(entries: readonly EntryOptions[]): { rows: object[]; builti
 
 describe('soft-policy runtime shape', () => {
   it('has no sandbox services or escalation fields, and mounts the tool policy', async () => {
-    const composed = composeEntries([loadOverlayPatches('soft-policy-test', basePatch), load('soft-policy')])
+    const composed = composeEntries([loadOverlayPatches('soft-policy-test', basePatch), load('soft-policy')], vi.fn())
     const { rows, builtins } = bootFixture(composed)
     const dir = mkdtempSync(join(tmpdir(), 'dsh-soft-policy-'))
     writeFileSync(join(dir, 'cordis.yml'), JSON.stringify(rows, undefined, 2))
