@@ -15,7 +15,9 @@ import type { SessionPendingInteraction } from '@deepseek-ai/dsh-client-ui-sessi
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
-import type { DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps } from '../src/client/contract/slots.ts'
+import type {
+  DirectoryFlowOwnerProps, WorkspaceActionRequest, WorkspaceBrowserProps, WorkspaceRowOwnerProps,
+} from '../src/client/contract/slots.ts'
 import { createWorkspaceShortcutControls } from '../src/client/shortcuts.ts'
 import { createWorkspaceViewStore, FLAT_SESSION_ORDER_KEY } from '../src/client/stores.ts'
 import { UNGROUPED_KEY } from '../src/client/tree.ts'
@@ -207,6 +209,20 @@ describe('WorkspaceBrowser', () => {
     mount({ useWorkspaces: hook(workspaceState([workspace('alpha', [])])) })
     expect(screen.queryByText('普通工作区')).toBeNull()
     expect(screen.queryByText('超级工作区')).toBeNull()
+  })
+
+  it('threads the Workspace row action seat from the browser root to the row', () => {
+    const renderSlot: WorkspaceBrowserProps['renderSlot'] = (name: string, owner: object) =>
+      name === 'sidebar.workspaces.row.action'
+        ? <button type="button" aria-label={`rules:${(owner as WorkspaceRowOwnerProps).label}`} />
+        : null
+    mount({ useWorkspaces: hook(workspaceState([workspace('alpha', [])])), renderSlot })
+    const row = screen.getByRole('treeitem')
+    expect(row.getAttribute('data-row-key')).toBe('workspace:alpha')
+    const occupant = screen.getByRole('button', { name: 'rules:alpha' })
+    expect(row.contains(occupant)).toBe(true)
+    const create = screen.getByRole('button', { name: '在“alpha”中新建会话' })
+    expect(create.compareDocumentPosition(occupant) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('renders a registered special Workspace in its own section above the ordinary list', () => {

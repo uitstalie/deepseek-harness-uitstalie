@@ -41,12 +41,14 @@ type RowTranslate = WorkspaceBrowserProps['t']
 
 /**
  * Child-seat renderer threaded from the browser root: the row's action lists,
- * its leading and trailing decorations, and its hover-card section. The leading
- * seat is rendered only while the row's primary state is idle, so a status dot and a
- * leading occupant never share the row; the hover seat only while the row's
- * card is open.
+ * its leading and trailing decorations, and its hover-card section. The Workspace
+ * row's action seat renders only for a real Workspace, inside its action group
+ * after the new-session button. The leading seat is rendered only while the
+ * row's primary state is idle, so a status dot and a leading occupant never
+ * share the row; the hover seat only while the row's card is open.
  */
 type RowRenderSlots = PropsRenderSlots<
+  | 'sidebar.workspaces.row.action'
   | 'sidebar.workspaces.session.row.action'
   | 'sidebar.session.row.trailing'
   | 'sidebar.session.row.leading'
@@ -142,6 +144,8 @@ type ProjectRowItemProps = {
   drag?: WorkspaceRowDragProps | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
   home?: string | undefined
+  /** Child-seat renderer for the row's action list; the browser root always supplies it. */
+  renderSlot: RowRenderSlots
   t: RowTranslate
 } & Pick<WorkspaceBrowserProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>
 
@@ -192,7 +196,7 @@ function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { 
 }
 
 function ProjectRow({
-  group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
+  group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, renderSlot, t, actions,
   renderFactorySlot, useContextMenuOpener, useContextMenu,
 }: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
   const { getTriggerProps } = useContextMenu()
@@ -261,6 +265,8 @@ function ProjectRow({
             </button>
           </Tooltip>
         )}
+        {row.workspaceId !== undefined
+          && renderSlot('sidebar.workspaces.row.action', { workspaceId: row.workspaceId, label })}
       </span>
     </div>
   )

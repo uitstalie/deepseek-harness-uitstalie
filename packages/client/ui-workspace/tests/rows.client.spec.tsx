@@ -31,6 +31,7 @@ const wid = (id: string) => id as WorkspaceId
 
 /** The row lists and child seats a Session row renders. */
 type RowSlotName =
+  | 'sidebar.workspaces.row.action'
   | 'sidebar.workspaces.session.menu.item'
   | 'sidebar.workspaces.session.row.action'
   | 'sidebar.session.row.trailing'
@@ -65,11 +66,12 @@ function SessionNodeItem({ renderSlot = renderNoRowEntries, onRenameRequest = ()
 // Direct header specs hold every access answer unless the case refuses one.
 function ProjectRowItem({
   useWorkspaceAccess = allowAllAccess.useWorkspaceAccess,
-  renderFactorySlot = renderMenuButton, useContextMenuOpener = select => select(null), ...props
-}: Omit<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>
-  & Partial<Pick<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuOpener' | 'useContextMenu'>>) {
+  renderFactorySlot = renderMenuButton, renderSlot = renderNoRowEntries,
+  useContextMenuOpener = select => select(null), ...props
+}: Omit<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'renderSlot' | 'useContextMenuOpener' | 'useContextMenu'>
+  & Partial<Pick<ProjectRowItemProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'renderSlot' | 'useContextMenuOpener' | 'useContextMenu'>>) {
   return <ProjectRowItemComponent {...props} useWorkspaceAccess={useWorkspaceAccess}
-    useContextMenu={props.useContextMenu ?? contextMenuHook()} renderFactorySlot={renderFactorySlot}
+    useContextMenu={props.useContextMenu ?? contextMenuHook()} renderFactorySlot={renderFactorySlot} renderSlot={renderSlot}
     useContextMenuOpener={useContextMenuOpener} />
 }
 
@@ -680,6 +682,58 @@ describe('workspace browser rows', () => {
     expect(useWorkspaceAccess).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: /新建会话/ })).toBeNull()
     expect(fireEvent.contextMenu(screen.getByRole('treeitem'))).toBe(true)
+  })
+
+  describe('Workspace row action seat', () => {
+    const group: GroupNode = {
+      key: 'project', workspaceId: wid('project'), cwd: '/projects/project', createdAt: 0, label: 'Project',
+      sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+    }
+
+    /** The action group a row's trailing controls share. */
+    function actionGroup(): HTMLElement {
+      const group = screen.getByRole('button', { name: '在“Project”中新建会话' }).closest('[class*="rowActions"]')
+      if (!(group instanceof HTMLElement)) throw new Error('the new-session button sits outside the action group')
+      return group
+    }
+
+    it('renders the seat occupants after the new-session button, in the seat order', () => {
+      const renderSlot = vi.fn((name: RowSlotName) => name === 'sidebar.workspaces.row.action'
+        ? <><button type="button">First occupant</button><button type="button">Second occupant</button></>
+        : null)
+      render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+      expect(renderSlot).toHaveBeenCalledExactlyOnceWith(
+        'sidebar.workspaces.row.action', { workspaceId: wid('project'), label: 'Project' },
+      )
+      const create = screen.getByRole('button', { name: '在“Project”中新建会话' })
+      const first = screen.getByRole('button', { name: 'First occupant' })
+      const second = screen.getByRole('button', { name: 'Second occupant' })
+      // Both occupants share the action group with the new-session button.
+      expect(actionGroup().contains(first)).toBe(true)
+      expect(actionGroup().contains(second)).toBe(true)
+      // Document order: new session, then the seat's entries in registration order.
+      expect(create.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('renders no empty shell around an unoccupied seat', () => {
+      const renderSlot = vi.fn((_name: RowSlotName) => null)
+      render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+      expect(renderSlot).toHaveBeenCalledOnce()
+      // The action group holds exactly the menu trigger and the new-session button.
+      expect(actionGroup().childElementCount).toBe(2)
+    })
+
+    it('leaves the ungrouped bucket out of the seat', () => {
+      const ungrouped: GroupNode = {
+        key: 'ungrouped', workspaceId: undefined, cwd: undefined, createdAt: undefined, label: '',
+        sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+      }
+      const renderSlot = vi.fn((_name: RowSlotName) => null)
+      render(<ProjectRowItem group={ungrouped} onToggle={vi.fn()} onCreate={vi.fn()} renderSlot={renderSlot} t={t} />)
+      expect(renderSlot).not.toHaveBeenCalled()
+      expect(screen.getByRole('treeitem').querySelector('[class*="rowActions"]')?.childElementCount).toBe(0)
+    })
   })
 
   it('session row drags and renames from its title only while its access snapshot allows each', () => {
