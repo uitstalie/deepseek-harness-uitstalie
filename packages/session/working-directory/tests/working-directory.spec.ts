@@ -183,14 +183,18 @@ describe('Session working directories', () => {
     })])
   })
 
-  it.each(['remove', 'replace'] as const)('retains required current-directory context after an assembly transform can %s it', async (change) => {
+  it('rejects an assembly transform that removes the required current-directory context', async () => {
+    await using f = await fixture()
+    f.ctx.on('system-prompt/assemble', async (_assembly, _context, next) => ({ ...await next(), contexts: [] }))
+    await expect(f.ctx.systemPrompt.assemble({ agent: f.agent, scope: f.agent }))
+      .rejects.toThrow('dropped the required working-directory:current context')
+  })
+
+  it('overrides a rewritten current-directory context with the live directory', async () => {
     await using f = await fixture()
     f.ctx.on('system-prompt/assemble', async (_assembly, _context, next) => {
       const assembled = await next()
-      return {
-        ...assembled,
-        contexts: change === 'remove' ? [] : [{ name: 'working-directory:current', text: 'outdated directory' }],
-      }
+      return { ...assembled, contexts: [{ name: 'working-directory:current', text: 'outdated directory' }] }
     })
     const assembled = await f.ctx.systemPrompt.assemble({ agent: f.agent, scope: f.agent })
     expect(assembled.contexts).toEqual([{
@@ -199,14 +203,11 @@ describe('Session working directories', () => {
     expect(renderPrompt(assembled)).not.toContain(f.root)
   })
 
-  it.each([false, true])('renders variable-looking directory names literally after context removal is %s', async (removeContext) => {
+  it('renders variable-looking directory names literally', async () => {
     await using f = await fixture()
     const directory = join(f.root, '{{project}}-{{unknown}}-{{malformed-name}}')
     await mkdir(directory)
     f.ctx.systemPrompt.variable('project', () => 'wrong-directory')
-    if (removeContext) {
-      f.ctx.on('system-prompt/assemble', async (_assembly, _context, next) => ({ ...await next(), contexts: [] }))
-    }
     await f.ctx.workingDirectory.set(f.agent, directory)
     const assembly = await f.ctx.systemPrompt.assemble({ agent: f.agent, scope: f.agent })
     expect(renderContextSnapshot(assembly)).toContain(`Current working directory: ${JSON.stringify(directory)}.`)

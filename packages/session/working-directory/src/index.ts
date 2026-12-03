@@ -132,11 +132,13 @@ export class WorkingDirectoryService extends Service {
       this.lifecycle.signal.throwIfAborted()
       const text = this.contextText(context.agent.session)
       const contribution = assembly.contexts.find(entry => entry.name === 'working-directory:current')
-      if (contribution === undefined) assembly.contexts.unshift({ name: 'working-directory:current', text, interpolate: false })
-      else {
-        contribution.text = text
-        contribution.interpolate = false
+      // The registered contribution is `required`. Its absence means the assembly dropped or reordered a
+      // required context, which must fail here instead of silently reappearing at position 0.
+      if (contribution === undefined) {
+        throw new Error('working-directory: system-prompt assembly dropped the required working-directory:current context')
       }
+      contribution.text = text
+      contribution.interpolate = false
       return assembly
     }, { prepend: true })
     ctx.effect(() => async () => {
