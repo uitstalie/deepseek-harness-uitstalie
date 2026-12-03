@@ -116,7 +116,8 @@ describe('web-deepseek-api over the real model routes', () => {
     const { ctx, sent } = await bootComposition({}, {
       DEEPSEEK_API_KEY: 'chat-key', DEEPSEEK_BASE_URL: 'https://internal.deepseek.test/anthropic',
     })
-    expect([await ctx.web.searchReady(undefined), await ctx.web.fetchReady(undefined)]).toEqual([true, true])
+    const readiness = [await ctx.web.searchReady(undefined), await ctx.web.fetchReady(undefined)]
+    expect(readiness.map(answer => answer.ready)).toEqual([true, true])
     await ctx.web.search({ query: 'q' })
     await ctx.web.fetch({ url: 'https://example.test/' })
     expect(sent()).toEqual([
@@ -140,7 +141,8 @@ describe('web-deepseek-api over the real model routes', () => {
 
   it('falls back to the signed-in account at the account route origin without a key, outside a DeepSeek conversation', async () => {
     const { ctx, sent } = await bootComposition({}, { DEEPSEEK_BASE_URL: 'https://internal.deepseek.test/anthropic' })
-    expect([await ctx.web.searchReady('moonshotai'), await ctx.web.fetchReady(undefined)]).toEqual([true, true])
+    const readiness = [await ctx.web.searchReady('moonshotai'), await ctx.web.fetchReady(undefined)]
+    expect(readiness.map(answer => answer.ready)).toEqual([true, true])
     await ctx.web.search({ query: 'q' })
     expect(sent()).toEqual([{ endpoint: 'https://internal.deepseek.test/v1/tools/search', authorization: null, token: 'account-token' }])
   })
@@ -183,7 +185,7 @@ describe('web-deepseek-api over the real model routes', () => {
 
   it('withholds API-key billing without a key despite a sign-in', async () => {
     const { ctx, sent } = await bootComposition({ searchBilling: 'api-key' }, {})
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(false)
     await expect(ctx.web.search({ query: 'q' })).rejects.toMatchObject({ code: 'WEB_PROVIDER_CREDENTIAL_MISSING' })
     expect(sent()).toEqual([])
   })
@@ -193,7 +195,7 @@ describe('web-deepseek-api over the real model routes', () => {
       DEEPSEEK_API_KEY: 'chat-key', DEEPSEEK_BASE_URL: 'https://internal.deepseek.test/anthropic',
     })
     await entry(ctx, 'llm-deepseek').dispose()
-    expect(await ctx.web.searchReady(undefined)).toBe(true)
+    expect((await ctx.web.searchReady(undefined)).ready).toBe(true)
     await ctx.web.search({ query: 'q' })
     expect(sent()).toEqual([{ endpoint: 'https://api.deepseek.com/v1/tools/search', authorization: 'Bearer chat-key', token: null }])
     await entry(ctx, 'web-deepseek-api').dispose()

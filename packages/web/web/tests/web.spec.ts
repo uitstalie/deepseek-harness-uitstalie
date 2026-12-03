@@ -282,7 +282,9 @@ describe('WebRuntime search readiness', () => {
     const { web } = await mountWeb({ searchProvider: 'deepseek' })
     const asked: (string | undefined)[] = []
     web.registerSearchProvider(readyProvider('deepseek', available, false, asked))
-    await expect(web.searchReady('deepseek-official')).resolves.toBe(false)
+    const readiness = await web.searchReady('deepseek-official')
+    expect(readiness.ready).toBe(false)
+    expect(readiness.reason).toBeUndefined()
     expect(asked).toEqual(['deepseek-official'])
   })
 
@@ -291,7 +293,7 @@ describe('WebRuntime search readiness', () => {
     const deepseekAsked: (string | undefined)[] = []
     web.registerSearchProvider(readyProvider('exa', available, true))
     web.registerSearchProvider(readyProvider('deepseek', available, false, deepseekAsked))
-    await expect(web.searchReady('deepseek-official')).resolves.toBe(true)
+    expect((await web.searchReady('deepseek-official')).ready).toBe(true)
     expect(deepseekAsked).toEqual([])
   })
 
@@ -299,7 +301,7 @@ describe('WebRuntime search readiness', () => {
     const { web } = await mountWeb()
     web.registerSearchProvider(readyProvider('usable', available, false))
     web.registerSearchProvider(readyProvider('unusable', unavailable, true))
-    await expect(web.searchReady(undefined)).resolves.toBe(false)
+    expect((await web.searchReady(undefined)).ready).toBe(false)
   })
 
   it('asks the provider preferred for the request route when none is configured', async () => {
@@ -308,9 +310,9 @@ describe('WebRuntime search readiness', () => {
     const apiAsked: (string | undefined)[] = []
     web.registerSearchProvider(readyProvider('deepseek-official', available, false, legacyAsked))
     web.registerSearchProvider(readyProvider('deepseek-search-api', available, true, apiAsked))
-    await expect(web.searchReady('deepseek-official')).resolves.toBe(false)
-    await expect(web.searchReady('other')).resolves.toBe(true)
-    await expect(web.searchReady(undefined)).resolves.toBe(true)
+    expect((await web.searchReady('deepseek-official')).ready).toBe(false)
+    expect((await web.searchReady('other')).ready).toBe(true)
+    expect((await web.searchReady(undefined)).ready).toBe(true)
     expect(legacyAsked).toEqual(['deepseek-official'])
     expect(apiAsked).toEqual(['other', undefined])
   })
@@ -318,7 +320,7 @@ describe('WebRuntime search readiness', () => {
   it('treats a selected provider without ready() as ready', async () => {
     const { web } = await mountWeb()
     web.registerSearchProvider(makeSearchProvider('plain', available, () => Promise.resolve(searchResult('plain'))))
-    await expect(web.searchReady('deepseek-official')).resolves.toBe(true)
+    expect((await web.searchReady('deepseek-official')).ready).toBe(true)
   })
 
   it.each([
@@ -326,11 +328,15 @@ describe('WebRuntime search readiness', () => {
     ['the configured provider is not registered', { searchProvider: 'missing' }, [readyProvider('other', available, false)]],
     ['the configured provider is unavailable', { searchProvider: 'down' }, [readyProvider('down', unavailable, false)]],
     ['several usable providers are registered', {}, [readyProvider('a', available, false), readyProvider('b', available, false)]],
-  ] as const)('answers true when %s, leaving search() to report the failure', async (_label, config, providers) => {
+  ] as const)('answers not ready with the selection failure when %s', async (_label, config, providers) => {
     const { web } = await mountWeb(config)
     for (const provider of providers) web.registerSearchProvider(provider)
-    await expect(web.searchReady('deepseek-official')).resolves.toBe(true)
-    await expect(web.search({ query: 'q' })).rejects.toBeInstanceOf(WebError)
+    const readiness = await web.searchReady('deepseek-official')
+    expect(readiness.ready).toBe(false)
+    expect(readiness.reason).toBeDefined()
+    const failure = await web.search({ query: 'q' }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(WebError)
+    expect(readiness.reason).toBe((failure as WebError).message)
   })
 })
 
@@ -402,7 +408,7 @@ describe('WebRuntime fetch readiness', () => {
     const httpAsked: (string | undefined)[] = []
     web.registerFetchProvider(readyFetchProvider('deepseek', available, false, asked))
     web.registerFetchProvider(readyFetchProvider('http', available, true, httpAsked))
-    await expect(web.fetchReady('deepseek-official')).resolves.toBe(false)
+    expect((await web.fetchReady('deepseek-official')).ready).toBe(false)
     expect(asked).toEqual(['deepseek-official'])
     expect(httpAsked).toEqual([])
   })
@@ -410,14 +416,15 @@ describe('WebRuntime fetch readiness', () => {
   it('treats a selected provider without ready() as ready', async () => {
     const { web } = await mountWeb()
     web.registerFetchProvider(makeFetchProvider('http', available, fetchResult('http')))
-    await expect(web.fetchReady('deepseek-official')).resolves.toBe(true)
+    expect((await web.fetchReady('deepseek-official')).ready).toBe(true)
   })
 
-  it('answers true when no provider qualifies, leaving fetch() to report the failure', async () => {
+  it('answers not ready with the selection failure when no provider qualifies', async () => {
     const { web } = await mountWeb({ fetchProvider: 'down' })
     web.registerFetchProvider(readyFetchProvider('down', unavailable, false))
-    await expect(web.fetchReady('deepseek-official')).resolves.toBe(true)
-    await expect(web.fetch({ url: 'https://example.com' })).rejects.toMatchObject({ code: 'WEB_PROVIDER_CONFIGURED_UNAVAILABLE' })
+    const readiness = await web.fetchReady('deepseek-official')
+    expect(readiness.ready).toBe(false)
+    expect(readiness.reason).toBe('configured web provider "down" is registered but unavailable')
   })
 })
 

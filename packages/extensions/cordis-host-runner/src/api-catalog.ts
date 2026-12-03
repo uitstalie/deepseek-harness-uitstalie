@@ -3955,7 +3955,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'registerFsWritableRoots(provider: FsWritableRootsProvider): () => void',
-        description: 'Register one session-scoped filesystem-fence grant. The provider is consulted on every resolution; a failing provider is logged and ignored so a broken capability cannot take the whole tool surface down. Only absolute entries are kept, and duplicates are dropped. The grant never reaches a process sandbox: see SandboxExecutionPolicy.fsAdditionalWritableRoots.',
+        description: 'Register one session-scoped filesystem-fence grant. The provider is consulted on every resolution. A provider that throws fails that resolution as `SANDBOX_PREPARATION_FAILED`: dropping the grant would turn its defect into a sandbox denial later. Only absolute entries are kept, and duplicates are dropped. The grant never reaches a process sandbox: see SandboxExecutionPolicy.fsAdditionalWritableRoots.',
         parameters: [{ name: 'provider', description: 'the session → extra directories function.' }],
         returns: 'the exact disposer that removes the provider.',
       },
@@ -6032,10 +6032,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the provider\'s results, capped to `request.maxResults`.',
       },
       {
-        signature: 'async searchReady(llmProvider?: string): Promise<boolean>',
-        description: 'Whether the provider `search()` would select can authenticate a search made for a model request on the `llmProvider` chat route. Asks only that provider\'s `ready()`; one without `ready()` counts as ready. Makes no network calls. A selection failure answers true, because `search()` reports that failure as a structured `WebError`.',
+        signature: 'async searchReady(llmProvider?: string): Promise<WebReadiness>',
+        description: 'Whether the provider `search()` would select can authenticate a search made for a model request on the `llmProvider` chat route. Asks only that provider\'s `ready()`; one without `ready()` counts as ready. Makes no network calls. A selection failure is reported as `{ ready: false, reason }` naming the same WebError `search()` throws.',
         parameters: [{ name: 'llmProvider', description: 'the provider route id of the model request, when known.' }],
-        returns: 'false only when the selected provider reports that it cannot authenticate.',
+        returns: 'whether a search could authenticate, and why it could not.',
       },
       {
         signature: 'async fetch(request: WebFetchRequest, signal?: AbortSignal): Promise<WebFetchResult>',
@@ -6044,10 +6044,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the retrieval outcome; non-2xx responses resolve descriptively.',
       },
       {
-        signature: 'async fetchReady(llmProvider?: string): Promise<boolean>',
-        description: 'Whether the provider `fetch()` would select can authenticate a fetch made for a model request on the `llmProvider` chat route. Asks only that provider\'s `ready()`; one without `ready()` counts as ready. Makes no network calls. A selection failure answers true, because `fetch()` reports that failure as a structured `WebError`.',
+        signature: 'async fetchReady(llmProvider?: string): Promise<WebReadiness>',
+        description: 'Whether the provider `fetch()` would select can authenticate a fetch made for a model request on the `llmProvider` chat route. Asks only that provider\'s `ready()`; one without `ready()` counts as ready. Makes no network calls. A selection failure is reported as `{ ready: false, reason }` naming the same WebError `fetch()` throws.',
         parameters: [{ name: 'llmProvider', description: 'the provider route id of the model request, when known.' }],
-        returns: 'false only when the selected provider reports that it cannot authenticate.',
+        returns: 'whether a fetch could authenticate, and why it could not.',
       },
     ],
   },
@@ -13575,6 +13575,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WebProviderList',
     declaration: 'export interface WebProviderList {\n    readonly search: readonly WebProviderInfo[];\n    readonly fetch: readonly WebProviderInfo[];\n}',
+  },
+  {
+    name: 'WebReadiness',
+    declaration: 'export interface WebReadiness {\n    readonly ready: boolean;\n    readonly reason?: string;\n}',
   },
   {
     name: 'WebResource',

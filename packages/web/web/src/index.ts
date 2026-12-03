@@ -16,6 +16,7 @@ import type {
   WebFetchResult,
   WebProviderInfo,
   WebProviderList,
+  WebReadiness,
   WebSearchProvider,
   WebSearchRequest,
   WebSearchResult,
@@ -32,6 +33,7 @@ export type {
   WebFetchResult,
   WebProviderInfo,
   WebProviderList,
+  WebReadiness,
   WebSearchProvider,
   WebSearchRequest,
   WebSearchResult,
@@ -212,12 +214,12 @@ export class WebRuntime extends TypertRemoteService {
   /**
    * Whether the provider `search()` would select can authenticate a search made for a
    * model request on the `llmProvider` chat route. Asks only that provider's `ready()`;
-   * one without `ready()` counts as ready. Makes no network calls. A selection failure
-   * answers true, because `search()` reports that failure as a structured `WebError`.
+   * one without `ready()` counts as ready. Makes no network calls. A selection failure is
+   * reported as `{ ready: false, reason }` naming the same {@link WebError} `search()` throws.
    * @param llmProvider - the provider route id of the model request, when known.
-   * @returns false only when the selected provider reports that it cannot authenticate.
+   * @returns whether a search could authenticate, and why it could not.
    */
-  async searchReady(llmProvider?: string): Promise<boolean> {
+  async searchReady(llmProvider?: string): Promise<WebReadiness> {
     return await selectedProviderReady(() => this.selectSearchProvider(llmProvider), llmProvider)
   }
 
@@ -253,12 +255,12 @@ export class WebRuntime extends TypertRemoteService {
   /**
    * Whether the provider `fetch()` would select can authenticate a fetch made for a
    * model request on the `llmProvider` chat route. Asks only that provider's `ready()`;
-   * one without `ready()` counts as ready. Makes no network calls. A selection failure
-   * answers true, because `fetch()` reports that failure as a structured `WebError`.
+   * one without `ready()` counts as ready. Makes no network calls. A selection failure is
+   * reported as `{ ready: false, reason }` naming the same {@link WebError} `fetch()` throws.
    * @param llmProvider - the provider route id of the model request, when known.
-   * @returns false only when the selected provider reports that it cannot authenticate.
+   * @returns whether a fetch could authenticate, and why it could not.
    */
-  async fetchReady(llmProvider?: string): Promise<boolean> {
+  async fetchReady(llmProvider?: string): Promise<WebReadiness> {
     return await selectedProviderReady(() => this.selectFetchProvider(), llmProvider)
   }
 
@@ -291,14 +293,18 @@ interface ResolvableProvider {
  * Ask the provider an operation selects whether it can authenticate for one chat route.
  * @param select - the operation's selection; throws its {@link WebError} when no provider qualifies.
  * @param llmProvider - the provider route id of the model request, when known.
- * @returns the provider's answer; true when it has no `ready()` or selection fails, because the
- *   operation reports that failure itself.
+ * @returns the provider's answer; ready when it has no `ready()`. A selection failure answers
+ *   not-ready with the message the operation itself would report, so the caller can still offer
+ *   its tool and warn with that reason.
  */
-async function selectedProviderReady(select: () => ResolvableProvider, llmProvider: string | undefined): Promise<boolean> {
+async function selectedProviderReady(select: () => ResolvableProvider, llmProvider: string | undefined): Promise<WebReadiness> {
   let provider: ResolvableProvider
   try { provider = select() }
-  catch (_selectionFailure) { return true /* The operation surfaces the same failure when called. */ }
-  return await provider.ready?.(llmProvider) ?? true
+  catch (selectionFailure) {
+    return { ready: false, reason: selectionFailure instanceof WebError ? selectionFailure.message : String(selectionFailure) }
+  }
+  if (provider.ready === undefined) return { ready: true }
+  return { ready: await provider.ready(llmProvider) }
 }
 
 /** Resolve the selected provider or throw the matching {@link WebError}. */

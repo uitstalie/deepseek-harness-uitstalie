@@ -1345,6 +1345,20 @@ describe('web tools offered by route readiness', () => {
     expect(prompt).toContain(searchGuidance)
   })
 
+  it('keeps web_search offered and reports the selection failure when no provider is registered', async () => {
+    const { ctx, fiber, step } = await compose({ providers: [] })
+    // A ready provider clears the earlier selection failure; removing it reports the failure again.
+    const unregister = ctx.web.registerSearchProvider(routeProvider('deepseek', ['deepseek-official']))
+    expect((await step()).tools).toContain('web_search')
+    const warn = vi.spyOn(fiber.ctx.logger, 'warn').mockImplementation(() => {})
+    unregister()
+    const { tools } = await step()
+    expect(tools).toContain('web_search')
+    const selectionWarning = warn.mock.calls.find(([format]) => String(format).includes('tool-web: web_search is not offered'))
+    expect(selectionWarning?.[1]).toBe('no usable web provider is registered')
+    warn.mockRestore()
+  })
+
   it('asks only the provider search() selects', async () => {
     const deepseekAsked: (string | undefined)[] = []
     const { step } = await compose({

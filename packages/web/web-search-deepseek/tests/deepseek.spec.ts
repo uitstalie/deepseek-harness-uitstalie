@@ -1041,16 +1041,16 @@ describe('web-search-deepseek search readiness', () => {
 
   it('is not ready on an API-key route without a search key', async () => {
     const ctx = await compose()
-    expect(await ctx.web.searchReady('deepseek-official')).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(false)
   })
 
   it('becomes ready once a search key is stored', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-web-search-ready-'))
     try {
       const ctx = await compose({ credentialsDir: dir })
-      expect(await ctx.web.searchReady('deepseek-official')).toBe(false)
+      expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(false)
       await ctx.credentials.set(credentialRef('DEEPSEEK_API_KEY'), 'stored-key')
-      expect(await ctx.web.searchReady('deepseek-official')).toBe(true)
+      expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(true)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -1058,27 +1058,27 @@ describe('web-search-deepseek search readiness', () => {
 
   it('is ready when the provider config carries a literal key', async () => {
     const ctx = await compose({ config: { apiKey: 'ds-key' } })
-    expect(await ctx.web.searchReady('deepseek-official')).toBe(true)
+    expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(true)
   })
 
   it('is ready when the launch environment supplies the key', async () => {
     process.env.DEEPSEEK_API_KEY = 'env-key'
     const ctx = await compose()
-    expect(await ctx.web.searchReady('deepseek-official')).toBe(true)
+    expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(true)
   })
 
   it('is ready on the account route when the account authenticates the search endpoint', async () => {
     const asked: string[] = []
     const ctx = await compose({ account: officialOriginAccount(asked) })
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(true)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(true)
     expect(asked).toEqual(['https://api.deepseek.com/anthropic/v1/messages'])
   })
 
   it('asks the account only for the account route', async () => {
     const asked: string[] = []
     const ctx = await compose({ account: officialOriginAccount(asked) })
-    expect(await ctx.web.searchReady('deepseek-official')).toBe(false)
-    expect(await ctx.web.searchReady(undefined)).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(false)
+    expect((await ctx.web.searchReady(undefined)).ready).toBe(false)
     expect(asked).toEqual([])
   })
 
@@ -1087,7 +1087,7 @@ describe('web-search-deepseek search readiness', () => {
     // The stand-in account releases its token for every destination, so only the origin comparison withholds it.
     const account = accountStub({ token: (url) => { asked.push(url); return 'account-token' } })
     const ctx = await compose({ config: { baseURL: 'https://gateway.test/anthropic/v1' }, account })
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(false)
     expect(asked).toEqual([])
   })
 
@@ -1098,7 +1098,7 @@ describe('web-search-deepseek search readiness', () => {
     ['no account service', {}],
   ])('is not ready on the account route with %s and no search key', async (_label, setup) => {
     const ctx = await compose(setup)
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(false)
   })
 
   it.each<[string, Record<string, unknown>, Record<string, string>, boolean]>([
@@ -1110,7 +1110,7 @@ describe('web-search-deepseek search readiness', () => {
     Object.assign(process.env, env)
     try {
       const ctx = await compose({ config })
-      expect(await ctx.web.searchReady('openai')).toBe(expected)
+      expect((await ctx.web.searchReady('openai')).ready).toBe(expected)
     } finally {
       for (const [name, value] of Object.entries(saved)) {
         if (value === undefined) Reflect.deleteProperty(process.env, name)
@@ -1122,7 +1122,7 @@ describe('web-search-deepseek search readiness', () => {
   it('is ready without a model route when a search key exists', async () => {
     process.env.DEEPSEEK_API_KEY = 'env-key'
     const ctx = await compose()
-    expect(await ctx.web.searchReady(undefined)).toBe(true)
+    expect((await ctx.web.searchReady(undefined)).ready).toBe(true)
   })
 
   it('is not ready when the credential store cannot be read', async () => {
@@ -1131,7 +1131,7 @@ describe('web-search-deepseek search readiness', () => {
       const ctx = await compose({ credentialsDir: dir })
       await ctx.credentials.set(credentialRef('DEEPSEEK_API_KEY'), 'stored-key')
       vi.spyOn(ctx.credentials, 'describe').mockRejectedValue(new Error('credential store unreadable'))
-      expect(await ctx.web.searchReady('deepseek-official')).toBe(false)
+      expect((await ctx.web.searchReady('deepseek-official')).ready).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -1150,8 +1150,8 @@ describe('web-search-deepseek search readiness', () => {
     // The account route plugin connects its settings this way; here they fail as broken route settings do.
     ctx.effect(() => ctx.deepseekAuth.connect('account', 'deepseek-account', accountRoute))
     await ctx.plugin(deepseekPlugin, { apiKey: 'ds-key' })
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(false)
-    expect(await ctx.web.searchReady(undefined)).toBe(true)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(false)
+    expect((await ctx.web.searchReady(undefined)).ready).toBe(true)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)
@@ -1172,7 +1172,7 @@ describe('web-search-deepseek search readiness', () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init: RequestInit = {}) => jsonResponse(searchResponse()))
     vi.stubGlobal('fetch', fetchMock)
     const ctx = await compose({ ...setup, account: accountStub({ token: () => Promise.reject(new Error('account storage unreadable')) }) })
-    expect(await ctx.web.searchReady('deepseek-account')).toBe(false)
+    expect((await ctx.web.searchReady('deepseek-account')).ready).toBe(false)
     // A search on that route reads the same grant before any key and fails instead of trying the key.
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)

@@ -106,8 +106,9 @@ async function operate(ctx: Context, operation: Operation, route?: string): Prom
 }
 
 /** Ask whether one operation is ready for a model request on `route`. */
-function ready(ctx: Context, operation: Operation, route: string | undefined): Promise<boolean> {
-  return operation === 'search' ? ctx.web.searchReady(route) : ctx.web.fetchReady(route)
+async function ready(ctx: Context, operation: Operation, route: string | undefined): Promise<boolean> {
+  const readiness = operation === 'search' ? await ctx.web.searchReady(route) : await ctx.web.fetchReady(route)
+  return readiness.ready
 }
 
 /** The account service of a signed-in user, recording the URLs it is asked for and the tokens it is told to reject. */

@@ -194,6 +194,22 @@ export interface WebProviderInfo {
 }
 
 /**
+ * Answer of `searchReady()` or `fetchReady()`: whether the selected provider can authenticate an
+ * operation for one chat route, and why it cannot when it is not ready.
+ */
+export interface WebReadiness {
+  /** True only when the selected provider reports that the operation could authenticate. */
+  readonly ready: boolean
+  /**
+   * Present when selection itself failed: the message of the same `WebError` the operation would
+   * throw. A caller can keep offering its tool and warn with this reason, because the call reports
+   * that failure itself; a not-ready answer without a reason is the selected provider's own
+   * refusal to authenticate.
+   */
+  readonly reason?: string
+}
+
+/**
  * Every currently registered search and fetch provider, each list in
  * registration order. Availability does not filter the lists: a registered
  * provider whose `available()` answers false is still listed.

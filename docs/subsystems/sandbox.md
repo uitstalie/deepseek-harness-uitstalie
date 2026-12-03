@@ -342,10 +342,11 @@ registerWritableRoot(session: Session, directory: string): () => void
 
 /**
  * Register one session-scoped filesystem-fence grant. The provider is
- * consulted on every resolution; a failing provider is logged and ignored so
- * a broken capability cannot take the whole tool surface down. Only absolute
- * entries are kept, and duplicates are dropped. The grant never reaches a
- * process sandbox: see {@link SandboxExecutionPolicy.fsAdditionalWritableRoots}.
+ * consulted on every resolution. A provider that throws fails that resolution
+ * as `SANDBOX_PREPARATION_FAILED`: dropping the grant would turn its defect into
+ * a sandbox denial later. Only absolute entries are kept, and duplicates are
+ * dropped. The grant never reaches a process sandbox: see
+ * {@link SandboxExecutionPolicy.fsAdditionalWritableRoots}.
  * @param provider - the session → extra directories function.
  * @returns the exact disposer that removes the provider.
  */

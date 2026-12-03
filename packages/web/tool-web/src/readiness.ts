@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-credentials'
+import type { WebReadiness } from '@deepseek-ai/dsh-web'
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 
@@ -16,14 +17,19 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
  * previous answer, and a newer check for the same Agent discards an older
  * one's answer. A rejected check keeps the tool visible, so a call reports the
  * failure to the model instead of the tool disappearing, and logs one warning
- * per provider until a check for that provider succeeds.
+ * per provider until a check for that provider succeeds. A not-ready answer
+ * whose reason is the operation's own selection failure keeps the tool visible
+ * for the same reason and logs that reason once per provider; a not-ready
+ * answer without one is the provider's refusal to authenticate, which
+ * withdraws the tool.
  * @param ctx - plugin context owning the registration and its listeners.
  * @param tool - Web tool definition.
- * @param ready - whether the provider's Web backend can authenticate for the route; `provider` is undefined when the Agent has no route.
+ * @param ready - whether the Web backend can authenticate for the route and why not;
+ *   `provider` is undefined when the Agent has no route.
  * @returns the registry holding the tool; `get(tool.name, agent)` reports whether that Agent currently has it.
  */
 export function addWhenRouteReady(
-  ctx: Context, tool: ToolDefinition, ready: (provider: string | undefined) => Promise<boolean>,
+  ctx: Context, tool: ToolDefinition, ready: (provider: string | undefined) => Promise<WebReadiness>,
 ): AgentToolRegistry {
   const registry = new AgentToolRegistry()
   ctx.effect(() => registry.register(tool), `tool-web.${tool.name}`)
@@ -43,8 +49,13 @@ export function addWhenRouteReady(
     checks.set(agent, latest)
     let available = false
     try {
-      available = await ready(latest.provider)
-      failing.delete(latest.provider)
+      const answer = await ready(latest.provider)
+      available = answer.ready || answer.reason !== undefined
+      if (answer.ready) failing.delete(latest.provider)
+      else if (answer.reason !== undefined && !failing.has(latest.provider)) {
+        failing.add(latest.provider)
+        report('warn', `tool-web: ${tool.name} is not offered on provider ${JSON.stringify(latest.provider)} (Session ${agent.id}) because selection fails; its calls report`, answer.reason)
+      }
     } catch (error: unknown) {
       // The tool stays visible: hiding it would leave the model unable to tell
       // the user that the provider's credentials or settings are broken.
