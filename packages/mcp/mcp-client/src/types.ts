@@ -54,6 +54,12 @@ export type McpConnectionStatus =
     toolCount: number
     /** Epoch milliseconds when connect plus initial tool sync completed. */
     connectedAt: number
+    /**
+     * A persistent diagnostic about this connected generation: the server
+     * advertised no tools capability, so the empty tool list is "unsupported",
+     * not "zero tools". Absent when the generation has nothing to report.
+     */
+    lastError?: string
   }
   | {
     /** Waiting out the backoff delay before the next reconnect attempt. */

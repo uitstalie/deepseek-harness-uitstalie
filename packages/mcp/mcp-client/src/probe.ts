@@ -12,6 +12,7 @@
 import { Client } from '@modelcontextprotocol/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type { McpProbeFailure, McpProbeResult, McpProbeStage, McpProbeSuccess } from './types.ts'
+import { declaresCapability } from './capability.ts'
 import { McpTemplateBinding } from './credentials.ts'
 import { McpGeneration } from './generation.ts'
 import { oauthFailure } from './diagnostic.ts'
@@ -98,7 +99,7 @@ export async function probeServer(ctx: Context, config: Config, options: McpProb
     const toolNames: string[] = []
     let truncated = false
     let cursor: string | undefined
-    if (client.getServerCapabilities()?.tools !== undefined) {
+    if (declaresCapability(client, 'tools')) {
       for (let page = 0; page < spec.maxPages; page++) {
         const response = await generation.run(signal => client.request(
           { method: 'tools/list', ...cursor === undefined ? {} : { params: { cursor } } }, { signal },

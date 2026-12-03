@@ -13,11 +13,13 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
 import type { Config, McpConnectionStatus } from '@deepseek-ai/dsh-mcp-client'
 
-const { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, MockClient, instances } = vi.hoisted(() => {
+const { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, serverCapabilities, MockClient, instances } = vi.hoisted(() => {
   const mockConnect = vi.fn<(_options?: { signal?: AbortSignal }) => Promise<void>>()
   const mockClose = vi.fn<() => Promise<void>>()
   const mockListTools = vi.fn<(_params?: Record<string, unknown>, _options?: { signal?: AbortSignal }) => Promise<unknown>>()
   const mockSetNotificationHandler = vi.fn()
+  /** What the next `initialize` answer advertises; tests replace it wholesale. */
+  const serverCapabilities: { value: object } = { value: { tools: {} } }
   class MockClient {
     transport: Transport | undefined
     onclose: (() => void) | undefined
@@ -30,7 +32,7 @@ const { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, MockC
     }
     ping = (): Promise<void> => Promise.resolve()
     close = mockClose
-    getServerCapabilities = () => ({ tools: {} })
+    getServerCapabilities = () => serverCapabilities.value
     getInstructions(): string | undefined { return undefined }
     listResources = async () => ({ resources: [] })
     listTools = mockListTools
@@ -40,7 +42,7 @@ const { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, MockC
     }
   }
   const instances: MockClient[] = []
-  return { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, MockClient, instances }
+  return { mockConnect, mockClose, mockListTools, mockSetNotificationHandler, serverCapabilities, MockClient, instances }
 })
 
 vi.mock('@modelcontextprotocol/client', async importOriginal => ({
@@ -133,6 +135,7 @@ describe('connection status surface', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     instances.length = 0
+    serverCapabilities.value = { tools: {} }
     mockConnect.mockResolvedValue(undefined)
     mockClose.mockImplementation(function (this: { transport?: Transport }) {
       this.transport?.onclose?.()
@@ -152,6 +155,21 @@ describe('connection status surface', () => {
       connectedAt: anyNumber,
     })
     expect(connectionStatusOf(new Context().fiber)).toBeUndefined()
+  })
+
+  it('reports a connected server that did not advertise the tools capability', async () => {
+    const warns = captureWarns(ctx)
+    serverCapabilities.value = {}
+    await apply(ctx, stdioConfig())
+    const handle = connectionStatusOf(ctx.fiber)!
+    expect(handle.current()).toEqual({
+      state: 'connected',
+      toolCount: 0,
+      connectedAt: anyNumber,
+      lastError: 'server did not declare the tools capability; no tools are registered',
+    })
+    expect(mockListTools).not.toHaveBeenCalled()
+    expect(warns.some(line => line.includes('did not declare the tools capability'))).toBe(true)
   })
 
   it('walks reconnecting -> connecting -> connected after a crash, and republishes tool counts on re-sync', async () => {

@@ -24,6 +24,7 @@ import type { ToolDefinition, ToolExecution, ToolExecutionResult } from '@deepse
 import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools'
 import type { JsonSchemaNode } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import { declaresCapability } from './capability.ts'
 import { describeError, McpLocalError, mcpRequestError, McpToolError } from './diagnostic.ts'
 import type { McpToolRegistrar } from './status.ts'
 import type { McpToolLoader } from './tool-loading.ts'
@@ -200,11 +201,13 @@ export async function syncTools(
   // Phase 1: fetch and build the next generation without touching the registry.
   const definitions = new Map<string, { rawName: string; definition: ToolDefinition }>()
   const sends = new Map<string, McpToolSend>()
-  const response = client.getServerCapabilities()?.tools === undefined
-    ? { tools: [] }
-    : await client.listTools(undefined, { cacheMode: 'refresh', signal: opts.signal })
+  const capabilitiesDeclared = declaresCapability(client, 'tools')
+  if (!capabilitiesDeclared) {
+    ctx.logger.warn(`mcp-client(${opts.serverName}): server did not declare the tools capability; no tools are registered`)
+  }
+  const listed = capabilitiesDeclared ? await client.listTools(undefined, { cacheMode: 'refresh', signal: opts.signal }) : undefined
   const outputValidators = new AjvJsonSchemaValidator()
-  for (const tool of response.tools) {
+  for (const tool of listed?.tools ?? []) {
     const publicName = publicToolName(opts.serverName, tool.name)
     if (definitions.has(publicName)) {
       throw new Error(

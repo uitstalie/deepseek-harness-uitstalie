@@ -21,13 +21,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import { assertNever, deepEqualJson, type JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ServerContext } from './server-context.ts'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
+import { declaresCapability } from './capability.ts'
 import { withDeadline } from './deadline.ts'
 import {
   eventStreamRefused, McpAuthorizationRequired, McpLocalError, mcpRequestError, McpToolError, oauthFailure, sessionRejected,
 } from './diagnostic.ts'
 import type { McpOAuthCredentials, McpOAuthGrant } from './oauth-credentials.ts'
 import type { McpStatusCell } from './status.ts'
-import type { McpCloseResult } from './types.ts'
+import type { McpCloseResult, McpConnectionStatus } from './types.ts'
 import { McpGeneration } from './generation.ts'
 import { McpTemplateBinding } from './credentials.ts'
 import { MissingTemplateValue } from './templates.ts'
@@ -125,6 +126,20 @@ export interface ConnectionHandle extends ServerContext {
    * the status cell and blocks replacement.
    */
   dispose(): Promise<void>
+}
+
+/**
+ * Publish one connected generation, naming a capability the server did not advertise.
+ * @param client - the connected SDK client whose `initialize` answer is judged.
+ * @param toolCount - registered tools in the live generation.
+ * @param connectedAt - epoch milliseconds when connect plus tool sync completed.
+ * @returns the `connected` status; `lastError` names missing tools when the server did not advertise them.
+ */
+function connectedStatus(client: Client, toolCount: number, connectedAt: number): McpConnectionStatus {
+  const status: McpConnectionStatus = { state: 'connected', toolCount, connectedAt }
+  return declaresCapability(client, 'tools')
+    ? status
+    : { ...status, lastError: 'server did not declare the tools capability; no tools are registered' }
 }
 
 /**
@@ -430,7 +445,7 @@ export function startConnection(
         await enqueueSync(record)
         // An expired generation stays `reconnecting`: calls the server rejected wait for the next `connected`.
         if (isCurrent(record) && record.expired === undefined && record.connectedAt !== undefined) {
-          status.update({ state: 'connected', toolCount: loader?.size ?? disposers.size, connectedAt: record.connectedAt })
+          status.update(connectedStatus(client, loader?.size ?? disposers.size, record.connectedAt))
         }
       } catch (error) {
         if (error instanceof McpToolRegistrationError) lost(record, diagnostic(error, 'tool synchronization'))
@@ -466,7 +481,7 @@ export function startConnection(
       record.wire.assertOpen()
       serverInstructions = instructions
       record.connectedAt = Date.now()
-      status.update({ state: 'connected', toolCount: loader?.size ?? disposers.size, connectedAt: record.connectedAt })
+      status.update(connectedStatus(client, loader?.size ?? disposers.size, record.connectedAt))
       readiness.resolve({})
       if (failedAttempts > 0) ctx.logger.info(`${label}: reconnected and re-synced tools (attempt ${failedAttempts}/${policy.maxAttempts})`)
     } catch (error) {
@@ -507,7 +522,7 @@ export function startConnection(
             const generation = record.wire.client
             // The SDK answers an unadvertised capability with the same empty page, but
             // writes a console.debug line to stdout, which the ACP profile reserves for JSON-RPC.
-            const listable = generation.getServerCapabilities()?.resources !== undefined
+            const listable = declaresCapability(generation, 'resources')
             switch (request.method) {
               case 'resources/list':
                 return listable
