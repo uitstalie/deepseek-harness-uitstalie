@@ -5,6 +5,8 @@ import LlmRuntime, { createToolResultMessage, createUserMessage } from '@deepsee
 import type { Message, ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as LlmPiAi from '@deepseek-ai/dsh-llm-pi-ai'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
+import type { AssistantMessage, Context as PiContext } from '@earendil-works/pi-ai'
+import { bindThinkingToPrefix, type PrefixDigests } from '../src/prefix-binding.ts'
 import { resolveProfiles } from '../src/config.ts'
 import { memoryAuth } from './auth-double.ts'
 import { assemble } from './assemble.ts'
@@ -221,5 +223,51 @@ describe('Anthropic thinking prefix binding', () => {
     ] }])
     const reply = await run([user('Hello.')])
     expect((reply.source as { replayState: { response: object } }).replayState.response).not.toHaveProperty('prefixDigest')
+  })
+})
+
+describe('prefix digest serialization', () => {
+  /** One converted context: a user turn, optionally followed by a signed thinking reply. */
+  function converted(reply: boolean): PiContext {
+    const messages: unknown[] = [{ role: 'user', content: [{ type: 'text', text: 'Look up the value.' }] }]
+    if (reply) {
+      messages.push({
+        role: 'assistant',
+        api: 'anthropic-messages',
+        provider: 'anthropic',
+        model: 'model',
+        content: [{ type: 'thinking', thinking: 'thought', thinkingSignature: 'signature' }],
+      })
+    }
+    // The digest covers object serialization, so a plain JSON context is the whole input.
+    return JSON.parse(JSON.stringify({ systemPrompt: 'system', messages })) as PiContext
+  }
+
+  it('derives the digest from the serializer it is given', () => {
+    const context = converted(false)
+    const binding = (serialize?: (value: unknown) => string) => bindThinkingToPrefix(
+      context, 'anthropic-messages', new Map(), false, () => {}, serialize,
+    )
+    const serialized = binding()
+    expect(serialized.digest).toMatch(/^[0-9a-f]{64}$/)
+    expect(binding(value => JSON.stringify(value)).digest).toBe(serialized.digest)
+    expect(binding(value => `wire:${JSON.stringify(value)}`).digest).not.toBe(serialized.digest)
+  })
+
+  it('omits recorded thinking when the serialization no longer matches', () => {
+    const full = converted(true)
+    const reply = full.messages.at(-1) as AssistantMessage
+    const recorded = bindThinkingToPrefix(converted(false), 'anthropic-messages', new Map(), false, () => {})
+    const digests: PrefixDigests = new Map([[reply, recorded.digest as string]])
+    const omitted: number[] = []
+
+    const replayed = bindThinkingToPrefix(full, 'anthropic-messages', digests, false, count => omitted.push(count))
+    expect(replayed.context.messages.at(-1)).toMatchObject({ content: [{ type: 'thinking' }] })
+    expect(omitted).toEqual([])
+
+    const reserialized = bindThinkingToPrefix(full, 'anthropic-messages', digests, false,
+      count => omitted.push(count), value => `wire:${JSON.stringify(value)}`)
+    expect(reserialized.context.messages.at(-1)).toMatchObject({ content: [] })
+    expect(omitted).toEqual([1])
   })
 })

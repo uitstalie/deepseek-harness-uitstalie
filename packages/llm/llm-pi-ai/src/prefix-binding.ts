@@ -10,11 +10,11 @@
  * the reconstructed prefix still has the same digest. Replay state without a
  * digest predates this check and is treated as stale.
  *
- * The digest covers the pi-ai context objects this package builds, including
- * fields Anthropic never receives. Any change to their construction
- * invalidates every recorded digest once; a pi-ai upgrade that changes how
- * Anthropic messages are serialized without changing those objects requires a
- * new {@link DIGEST_SEED}.
+ * The digest covers the serialized pi-ai context objects this package builds,
+ * including fields Anthropic never receives. {@link PrefixSerializer} is the
+ * only place their serialization is stated, so a pi-ai upgrade that changes
+ * how Anthropic messages are serialized is met by passing the encoder that
+ * produces those bytes instead of by re-deriving them here.
  *
  * @module dsh-llm-pi-ai/prefix-binding
  */
@@ -25,14 +25,27 @@ import type { Api, AssistantMessage, Context as PiContext } from '@earendil-work
 /** Recorded request-prefix digests of reconstructed assistant messages, owned by one context conversion. */
 export type PrefixDigests = Map<AssistantMessage, string>
 
+/**
+ * Serialization of one digest step.
+ *
+ * The replay check is only as true as this function: a serialization that no
+ * longer matches what the provider receives keeps stale signatures valid (the
+ * provider rejects the request) or drops live ones. Pass the encoder of the
+ * bytes actually sent when the provider library exposes one.
+ */
+export type PrefixSerializer = (value: unknown) => string
+
 /** Wire protocol whose thinking signatures bind to the request prefix. */
 const PREFIX_BOUND_API = 'anthropic-messages'
 
 /** Seed of every digest chain; changing the digest input or its serialization requires a new seed. */
 const DIGEST_SEED = 'dsh-llm-pi-ai/prefix-binding/v1'
 
-function chain(previous: string, value: unknown): string {
-  return createHash('sha256').update(previous).update('\0').update(JSON.stringify(value)).digest('hex')
+/** The pi-ai context objects this package builds, as JSON. */
+const jsonSerialization: PrefixSerializer = value => JSON.stringify(value)
+
+function chain(serialize: PrefixSerializer, previous: string, value: unknown): string {
+  return createHash('sha256').update(previous).update('\0').update(serialize(value)).digest('hex')
 }
 
 /** Index of the assistant message whose tool round the request continues with tool results, or -1. */
@@ -77,6 +90,7 @@ export interface PrefixBoundContext {
  * @param prefixDigests - recorded digests the context conversion collected.
  * @param manualThinking - whether the request enables budget-based rather than adaptive thinking.
  * @param onOmitted - called once with the number of messages whose thinking was removed, when there are any.
+ * @param serialize - serialization of one digest step; the pi-ai request encoder belongs here.
  * @returns the context to send and, for Anthropic Messages, its digest.
  */
 export function bindThinkingToPrefix(
@@ -85,10 +99,11 @@ export function bindThinkingToPrefix(
   prefixDigests: PrefixDigests,
   manualThinking: boolean,
   onOmitted: (count: number) => void,
+  serialize: PrefixSerializer = jsonSerialization,
 ): PrefixBoundContext {
   if (api !== PREFIX_BOUND_API) return { context }
   const kept = manualThinking ? openToolRoundAssistant(context.messages) : -1
-  let digest = chain(DIGEST_SEED, { systemPrompt: context.systemPrompt ?? null, tools: context.tools ?? null })
+  let digest = chain(serialize, DIGEST_SEED, { systemPrompt: context.systemPrompt ?? null, tools: context.tools ?? null })
   let messages: PiContext['messages'] | undefined
   let omitted = 0
   for (const [index, original] of context.messages.entries()) {
@@ -102,7 +117,7 @@ export function bindThinkingToPrefix(
       messages[index] = message
       omitted++
     }
-    digest = chain(digest, message)
+    digest = chain(serialize, digest, message)
   }
   if (messages === undefined) return { context, digest }
   onOmitted(omitted)
