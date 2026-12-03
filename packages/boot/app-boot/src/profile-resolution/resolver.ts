@@ -177,18 +177,20 @@ function realSpellings(path: string): string[] {
     // A packed worker's file system has no native realpath.
     const native: unknown = Reflect.get(realpathSync, 'native')
     return [realpathSync(path), ...typeof native === 'function' ? [String(Reflect.apply(native, realpathSync, [path]))] : []]
-  } catch (_error) {
-    // A removed previous directory keeps only its recorded spelling.
-    return []
+  } catch (error) {
+    // Only a removed directory keeps its recorded spelling; any other failure must not read as absence.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
   }
 }
 
 function canonicalPath(path: string): string {
   try {
     return realpathSync(path)
-  } catch {
+  } catch (error) {
     // A runtime resolution may name a profile scope before that directory is materialized.
-    return resolve(path)
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return resolve(path)
+    throw error
   }
 }
 
@@ -434,7 +436,7 @@ class MovedDirectories {
   forget(current: readonly string[]): void {
     const active = new Set<string>()
     for (const dir of current) for (const spelling of spellings(dir)) active.add(spelling)
-    for (const [key, value] of [...this.targets]) {
+    for (const [key, value] of this.targets) {
       if (active.has(key) || key === value) this.targets.delete(key)
     }
   }

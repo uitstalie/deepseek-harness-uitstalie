@@ -279,9 +279,10 @@ export class PackageManifests {
   /** @param context - optional ESM import details used only when reporting invalid package configuration. */
   private readPackageConfigFromDisk(path: string, context?: ImportContext): Configuration | undefined {
     let bytes: Buffer
-    try { bytes = readFileSync(path) } catch (_error) {
-      // Node reports a missing manifest as absent configuration.
-      return undefined
+    try { bytes = readFileSync(path) } catch (error) {
+      // Only a missing manifest is absent configuration; Node reports every other read failure itself.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+      throw error
     }
     const throwInvalidPackageConfig = (): never => {
       // The native reader throws a plain Error carrying only this code.
