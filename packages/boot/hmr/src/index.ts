@@ -12,7 +12,7 @@ import {
   readProfileManifest, readProfilePatches, recomposeProfile, PROFILE_PATCH_FILENAME, type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-cmdline'
-import { handleError, replacementFailure } from './error.ts'
+import { handleError, replacementFailure, stopReportingFailures } from './error.ts'
 import { PackageManifests } from './package-manifest.ts'
 import { ModuleFiles } from './module-files.ts'
 import type {} from '@deepseek-ai/cordis-plugin-timer'
@@ -709,10 +709,12 @@ class Hmr extends Service {
         removed.add(plugin)
         try {
           this.ctx.registry.delete(plugin)
-          await Promise.all(fibers.map(({ fiber }) => fiber.await()))
+          const disposed = fibers.map(({ fiber }) => fiber)
+          await stopReportingFailures(this.ctx, disposed, () => Promise.allSettled(disposed.map(fiber => fiber.await())))
         } catch (err) {
-          this.ctx.logger.warn('failed to dispose plugin at %C', path)
-          this.ctx.logger.warn(err)
+          // `reload` below publishes the replacement into the same registries; a previous plugin that could not release
+          // them would run twice.
+          throw new Error(`stopping the previous plugin at ${path} failed`, { cause: err })
         }
 
         try {
@@ -889,8 +891,8 @@ class Hmr extends Service {
     this.evict(plan.evicted)
     // Deleting the runtime stops its fibers without the Loader recording the entries as disabled.
     for (const plugin of plan.plugins) this.ctx.registry.delete(plugin)
-    // Cordis contains disposal failures in the fiber, which logs them.
-    await Promise.allSettled([...plan.fibers].map(fiber => fiber.await()))
+    // A plugin whose teardown failed keeps its registrations, so the apply that follows must not run on top of it.
+    await stopReportingFailures(this.ctx, plan.fibers, () => Promise.allSettled([...plan.fibers].map(fiber => fiber.await())))
   }
 
   /**

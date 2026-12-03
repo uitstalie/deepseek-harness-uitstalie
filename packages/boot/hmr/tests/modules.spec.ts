@@ -452,6 +452,24 @@ it('can replace a plugin that has an earlier activation failure', async () => {
   expect(apply).toHaveBeenCalledOnce()
 })
 
+it('keeps the running plugin and fails the reload when its teardown throws', async () => {
+  const { ctx, module, imports, reload } = await fixture()
+  const thrown = new Error('dispose-boom')
+  const job = module('plugin.mjs', { apply(ctx: Context) {
+    ctx.effect(() => () => { throw thrown }, 'throwing teardown')
+  } })
+  await ctx.loader.create({ name: job.url })
+  await ctx.loader.await()
+  const apply = vi.fn()
+  imports.set(job.url, { apply })
+  reload.stashed.add(job.url)
+
+  const failure: unknown = await reload.partialReload().catch((error: unknown) => error)
+  expect(failure).toMatchObject({ message: 'stopping the previous plugin at plugin.mjs failed' })
+  expect(failure).toMatchObject({ cause: { errors: [thrown] } })
+  expect(apply).not.toHaveBeenCalled()
+})
+
 it('reports the replacement and rollback failures together when restoring the old plugin fails', async () => {
   const { ctx, module, imports, reload } = await fixture()
   let restoring = false
