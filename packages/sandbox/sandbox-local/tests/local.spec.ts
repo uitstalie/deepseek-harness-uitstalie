@@ -8,13 +8,14 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { LAUNCHER_FAILURE_EXIT } from '@deepseek-ai/node-addon-system/landlock-run'
-import { SANDBOX_UNAVAILABLE, SandboxUnavailableError } from '@deepseek-ai/dsh-sandbox'
+import { SANDBOX_UNAVAILABLE, SandboxPreparationError, SandboxUnavailableError } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 import {
   LocalSandboxProvider,
@@ -40,15 +41,20 @@ async function setup(config: Config = {}, internals: LocalSandboxProvider['inter
 }
 
 /**
- * A path inside a fresh temp dir where no file is written, pinning the
- * built-entry `existsSync` check to false. Without it the resolution depends on
- * whether the checkout has run `build:lib:host`, which emits
- * `sandbox-windows-acl/lib/runner.js`.
+ * A path inside a fresh temp dir where no file is written: an absent built
+ * runner entry, i.e. the missing-build state `build:artifacts` would repair.
+ * Without it the resolution depends on whether the checkout has been built,
+ * which emits `sandbox-windows-acl/lib/runner.js`.
  */
 function absentRunnerEntry(): string {
   const dir = mkdtempSync(join(tmpdir(), 'dsh-absent-acl-entry-'))
   tempDirs.push(dir)
   return join(dir, 'runner.js')
+}
+
+/** The package's TypeScript runner entry, loaded through tsx by the source test hook. */
+function sourceRunnerEntry(): string {
+  return fileURLToPath(new URL('../../sandbox-windows-acl/src/runner.ts', import.meta.url))
 }
 
 /** Write an executable fake `landlock-run` that answers `--probe` with `report`. */
@@ -581,9 +587,9 @@ describe('the windows-acl probe (runner invocation contract)', () => {
       rmSync(extra, { recursive: true, force: true })
     }
   })
-  // The product chain reaches windows-acl only unprobed (win32's sole
-  // candidate), so the probe case and the runner-entry resolution are pinned
-  // through the chain seam, mirroring the seatbelt default-probe contract.
+  // This branch keeps the Windows chain empty, so the rung's wrap, probe, and
+  // runner-entry resolution are pinned through the chain seam, mirroring the
+  // seatbelt default-probe contract.
   it('selects the rung when the injected probe passes, speaking the ACL dialect', async () => {
     const probeWindowsAcl = vi.fn(() => true)
     const { sandbox } = await setup({}, {
@@ -610,31 +616,49 @@ describe('the windows-acl probe (runner invocation contract)', () => {
     expect(probeWindowsAcl).toHaveBeenCalledTimes(1)
   })
 
-  it('runs the REAL default probe against the resolved runner invocation when none is injected', async () => {
-    // No entry injected: this covers the production resolution through
-    // import.meta.resolve. Which arm of the existsSync check it takes depends
-    // on whether the checkout has run build:lib:host (which emits
-    // sandbox-windows-acl/lib/runner.js), so this asserts only what holds
-    // either way — the runner cannot init off win32, so the probe reads
-    // unusable and the walk falls through to the injected bwrap verdict.
+  it('resolves the package runner export and gates the rung on that file existing', async () => {
+    // Nothing injected: the provider resolves the entry exactly as an installed
+    // launch does. The verdict belongs to that file — present means the real
+    // probe spawns it (it refuses to initialize off win32, so the walk falls
+    // through), absent means preparation fails before anything spawns. Neither
+    // arm may reach the TypeScript source.
+    const builtEntry = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-sandbox-windows-acl/runner'))
     const { sandbox } = await setup({}, { chain: ['windows-acl', 'bwrap'], probeBwrap: () => true })
-    const confined = await sandbox.confine(['true'], RO)
-    expect(confined.argv[0]).toBe('bwrap')
+    if (!existsSync(builtEntry)) {
+      await expect(sandbox.confine(['true'], RO)).rejects.toThrow(SandboxPreparationError)
+      return
+    }
+    expect((await sandbox.confine(['true'], RO)).argv[0]).toBe('bwrap')
   }, 30_000)
 
-  it('falls back to the runner source through tsx when the built entry is absent', async () => {
-    // The absent entry pins the source-through-tsx arm regardless of build
-    // state: on a checkout where build:lib:host has run, the real resolution
-    // above takes the built-entry arm instead and would leave this uncovered.
+  it('fails preparation when the built runner entry is missing, naming the entry and the build step', async () => {
+    const entry = absentRunnerEntry()
+    // Both callers of the resolution fail loudly: the sole-rung wrap and the
+    // default probe behind a larger chain.
+    const soleRung = await setup({}, { chain: ['windows-acl'], windowsAclRunnerEntry: entry })
+    const probed = await setup({}, { chain: ['windows-acl', 'bwrap'], windowsAclRunnerEntry: entry, probeBwrap: () => true })
+    for (const { sandbox } of [soleRung, probed]) {
+      const error = await sandbox.confine(['true'], RO).catch((failure: unknown) => failure)
+      expect(error).toBeInstanceOf(SandboxPreparationError)
+      expect(error).toMatchObject({ code: 'SANDBOX_PREPARATION_FAILED' })
+      const message = (error as SandboxPreparationError).message
+      expect(message).toContain(entry)
+      expect(message).toContain('pnpm run build:artifacts')
+      // No silent dev-loader fallback hides behind the failure.
+      expect(message).not.toContain('--import')
+    }
+  })
+
+  it('loads the source runner only through the internals source hook', async () => {
     const { sandbox } = await setup({}, {
       chain: ['windows-acl', 'bwrap'],
       probeWindowsAcl: () => true,
-      windowsAclRunnerEntry: absentRunnerEntry(),
+      windowsAclRunnerSource: sourceRunnerEntry(),
     })
     const confined = await sandbox.confine(['true'], RO)
     expect(confined.argv.slice(0, 2)).toEqual([process.execPath, '--import'])
     expect(confined.argv[2]).toMatch(/^data:text\/javascript,/)
-    expect(confined.argv[3]).toMatch(/runner\.ts$/)
+    expect(confined.argv[3]).toBe(sourceRunnerEntry())
   })
 
   it('loads the full source runner independently of cwd and ambient tsconfig', async () => {
@@ -644,7 +668,7 @@ describe('the windows-acl probe (runner invocation contract)', () => {
     const { sandbox } = await setup({}, {
       chain: ['windows-acl', 'bwrap'],
       probeWindowsAcl: () => true,
-      windowsAclRunnerEntry: absentRunnerEntry(),
+      windowsAclRunnerSource: sourceRunnerEntry(),
     })
     const { argv } = await sandbox.confine(['true'], RO)
     for (const ambientConfig of [undefined, join(cwd, 'absent-ambient-tsconfig.json')]) {

@@ -129,6 +129,19 @@ function defaultProbeWindowsAcl(runnerInvocation: string[], timeoutMs: number): 
   return probe.status === 0
 }
 
+/**
+ * The source runner argv prefix for tests: the package's `src/runner.ts`
+ * loaded through tsx, with the loader and TypeScript paths pinned to this
+ * installation independently of the target cwd or environment overrides.
+ * @param sourceEntry - the source runner module to load.
+ * @returns the argv prefix the wrap and the probe prepend.
+ */
+function windowsAclSourceInvocation(sourceEntry: string): string[] {
+  const sourceConfig = fileURLToPath(new URL('../../../../tsconfig.base.json', import.meta.url))
+  const registration = `import { register } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))}; register({ tsconfig: ${JSON.stringify(sourceConfig)} });`
+  return [process.execPath, '--import', `data:text/javascript,${encodeURIComponent(registration)}`, sourceEntry]
+}
+
 /** Test hook: inject probe verdicts / a fake launcher / a platform without real runners. */
 export interface SandboxInternals {
   /** Replaces `process.platform` for chain selection (exercise any platform's chain from any host). */
@@ -147,8 +160,18 @@ export interface SandboxInternals {
   seatbeltExec?: string
   /** Replaces the resolved windows-acl runner argv prefix (a fake runner). */
   windowsAclRunnerArgs?: string[]
-  /** Replaces the resolved windows-acl runner built entry path (a fake lib/runner.js location). */
+  /**
+   * Replaces the resolved windows-acl runner built entry path (a fake
+   * lib/runner.js location; an absent path exercises the missing-build
+   * failure).
+   */
   windowsAclRunnerEntry?: string
+  /**
+   * Replaces the built-entry resolution with the package's TypeScript source
+   * loaded through tsx. Tests only: it exercises `src/runner.ts` without build
+   * artifacts, and no product launch supplies it.
+   */
+  windowsAclRunnerSource?: string
   /** Replaces the functional windows-acl probe (the win32 chain's sole rung — only consulted if that chain ever grows). */
   probeWindowsAcl?: () => boolean
   /** Replaces the private-temp-directory removal at provider dispose (a throwing fake exercises the cleanup-failure path). */
@@ -746,22 +769,30 @@ export class LocalSandboxProvider extends SandboxProvider {
   }
 
   /**
-   * The windows-acl runner argv prefix: the built lib/runner.js entry when
-   * present (production), else the package source through tsx (development).
-   * Pin the source loader and TypeScript paths to this installation, independently
-   * of target cwd or environment overrides.
+   * The windows-acl runner argv prefix. An internals argv override wins (a
+   * fake runner), then the internals source hook (tests). Otherwise it is the
+   * built `lib/runner.js` entry named by the package's `runner` export, which
+   * must exist: the build emits it, and a launch that runs the TypeScript
+   * source through a development loader instead would confine nothing the
+   * production path promises. A missing entry therefore raises
+   * `SANDBOX_PREPARATION_FAILED` naming the path and the build step.
    * The prefix stays `[node, runner, ...]` — a future native-exe runner keeps
    * the same argv contract and only swaps these entries.
+   * @returns the argv prefix the wrap and the probe prepend.
    */
   private windowsAclRunnerInvocation(): string[] {
     const override = this.internals.windowsAclRunnerArgs
     if (override !== undefined) return override
+    const sourceEntry = this.internals.windowsAclRunnerSource
+    if (sourceEntry !== undefined) return windowsAclSourceInvocation(sourceEntry)
     const builtEntry = this.internals.windowsAclRunnerEntry ?? fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-sandbox-windows-acl/runner'))
-    if (existsSync(builtEntry)) return [process.execPath, builtEntry]
-    const sourceEntry = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-sandbox-windows-acl/src/runner.ts'))
-    const sourceConfig = fileURLToPath(new URL('../../../../tsconfig.base.json', import.meta.url))
-    const registration = `import { register } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))}; register({ tsconfig: ${JSON.stringify(sourceConfig)} });`
-    return [process.execPath, '--import', `data:text/javascript,${encodeURIComponent(registration)}`, sourceEntry]
+    if (!existsSync(builtEntry)) {
+      throw new SandboxPreparationError(
+        `sandbox-local: the Windows ACL runner entry ${builtEntry} is missing; run pnpm run build:artifacts (or pnpm run build) before launching the local sandbox. The command did not run.`,
+        'SANDBOX_PREPARATION_FAILED',
+      )
+    }
+    return [process.execPath, builtEntry]
   }
 }
 
