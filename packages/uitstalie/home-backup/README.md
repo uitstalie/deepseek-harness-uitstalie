@@ -14,6 +14,8 @@ English | [中文](README.zh.md)
 ## Table of Contents
 
 - [Use this package](#use-this-package)
+- [Home inventory](#home-inventory)
+- [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
 
@@ -48,8 +50,22 @@ Stop every `dsh` process, then copy a snapshot's `sessions` and `storages` direc
 
 -----
 
-<a id="known-limitations-and-deferred-work"></a>
+## Home inventory
+
+Every manifest records each top-level Harness home entry with a `covered` flag: `true` when the selection copied it, `false` when the snapshot only documents that the entry existed. When the plugin mounts, it compares the newest snapshot inventory with the current home and warns with the names of entries that disappeared. A warning means data loss, not a restore opportunity: an entry marked `covered: false` was never copied and cannot be restored from that snapshot.
+
+<a id="model-experience"></a>
+## Model Experience
+
+None, as scheduled snapshots copy sessions, storages, and profile configuration between host paths and never construct or alter a model request.
+
+#### KV Cache effect
+
+None: a snapshot changes no model input, so no cached prefix is affected.
+
 ## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
 
 - **Full copies, not increments** — every snapshot copies the selected trees in full, so disk use scales with snapshots × data. Retention, not delta storage, bounds it.
 - **No encryption** — a snapshot is a plain file copy. Keep the destination on a protected volume and leave `credentials` off unless that holds.
@@ -70,7 +86,3 @@ This Dev Note is non-authoritative working context: open questions and direction
 - **The destination is user configuration, not a derived path; a deployment that mounts this row on a network share owns that share's retention.**
 
 </details>
-
-## Home inventory
-
-Every manifest records each top-level Harness home entry with a `covered` flag: `true` when the selection copied it, `false` when the snapshot only documents that the entry existed. When the plugin mounts, it compares the newest snapshot inventory with the current home and warns with the names of entries that disappeared. A warning means data loss, not a restore opportunity: an entry marked `covered: false` was never copied and cannot be restored from that snapshot.

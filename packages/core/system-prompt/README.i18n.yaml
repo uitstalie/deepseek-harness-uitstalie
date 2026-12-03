@@ -57,11 +57,14 @@
   en: cf78b9dd5596495f
   zh: bd44560f8c2435e8
 /deepseek-ai-dsh-system-prompt/model-experience/system-prompt/what-the-model-sees:
-  en: c49684e6e91eabc4
-  zh: 422b359f07067803
+  en: cbf6b0bcbe98a4da
+  zh: 32ea61810e2e3ac8
 /deepseek-ai-dsh-system-prompt/model-experience/system-prompt/what-the-model-sees/harness-identity-and-safety-boundary:
-  en: 8ae131d40e0e3160
-  zh: 1f5d08c1d21aea7a
+  en: 099cc2608557a0da
+  zh: 46347a83a34ecee1
+/deepseek-ai-dsh-system-prompt/model-experience/system-prompt/what-the-model-sees/hard-boundary:
+  en: caabc987594c9ead
+  zh: 260d0b90766142e8
 /deepseek-ai-dsh-system-prompt/model-experience/system-prompt/token-effect:
   en: 3ac0b13bbde8a090
   zh: 3036d6d3495d1270

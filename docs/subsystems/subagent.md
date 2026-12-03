@@ -582,8 +582,9 @@ async sendMessage( sender: Agent, targetId: SessionId, content: ContentBlock[], 
  * Interrupt one live child's current execution under a trusted user
  * operation or an exact live ancestor Agent. Fire-and-return: the cancel
  * signal is issued before this returns, but the target may keep running
- * until it observes the signal. Unclaimed pending inbox work, the Activation,
- * and published descendants are preserved; claimed work is not requeued.
+ * until it observes the signal. Unclaimed pending inbox work and the target's
+ * Activation are preserved; published descendants stop with the target, and
+ * claimed work is not requeued.
  * Once the interrupted Agent is idle, a waking send resumes the parked FIFO
  * queue. External backends stop their single execution. An absent target
  * is an accepted no-op, as is a manager-less composition, which cannot own a

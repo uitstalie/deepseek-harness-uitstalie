@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for branch-capabilities.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/subsystems/branch-capabilities.md
+/branch-capabilities:
+  en: e6dc77d396326a54
+  zh: 2975cef2c3e74d22
+/branch-capabilities/instruction-sources:
+  en: 401ac4dba120d455
+  zh: e4f03f09a7444dd0
+/branch-capabilities/the-dsh-store:
+  en: 0c03ef59afb898c9
+  zh: 07b0f2dc19267144
+/branch-capabilities/the-models-dev-catalog:
+  en: 2186c1e6db1067eb
+  zh: 9a32f0f10f52b9e2
+/branch-capabilities/host-environment:
+  en: 4662184d4245e011
+  zh: 76fba11cf289aa65
+/branch-capabilities/capability-organizer:
+  en: ecff986b52f50872
+  zh: 8783bd70442a9410
+/branch-capabilities/workspace-information-toolset:
+  en: b2f5b04a81d5ec32
+  zh: a9b6636017eb56d4

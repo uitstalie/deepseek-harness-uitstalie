@@ -298,6 +298,15 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/web/web-fetch-http': { kind: 'indirect', reason: 'The provider backend delegates model rendering to dsh-tool-web.' },
   'packages/workflow/workflow': { kind: 'indirect', reason: 'The service delegates parent and child model rendering to its consumer and engine.' },
   'packages/experimental/im-session-commands': { kind: 'indirect', reason: 'Built-in commands answer in chat without calling a model; passthrough commands (default /compact) delegate through ctx.commands to the owning plugin.' },
+  'packages/uitstalie/common-view': { kind: 'none', reason: 'The overlay framework registers browser-side view contributions, theme tokens, and element-local properties; it adds no tool, prompt section, or context content.' },
+  'packages/uitstalie/home-backup': { kind: 'none', reason: 'Scheduled snapshots copy sessions, storages, and profile configuration between host paths; they never construct or alter a model request.' },
+  'packages/uitstalie/llm-plus': { kind: 'indirect', reason: 'The adapter registers provider routes and contributes request fields through dsh-llm, which owns request assembly and every model-visible wire detail.' },
+  'packages/uitstalie/models-dev': { kind: 'indirect', reason: 'The catalog resolves model routes, harness-shaped defaults, and extra request parameters for LLM consumers, which own the assembled request.' },
+  'packages/uitstalie/store-atom': { kind: 'indirect', reason: 'The store discovers and validates workspace rules that the always-on instruction source renders into the prompt context; the store itself builds no message.' },
+  'packages/uitstalie/system-environment': { kind: 'none', reason: 'The service answers host platform, path, and environment questions for other plugins; it constructs no prompt, tool schema, or result text.' },
+  'packages/uitstalie/ui-memory': { kind: 'none', reason: 'The settings page edits the memory row volatile fields; the memory provider owns every prompt section, tool schema, and memory write.' },
+  'packages/uitstalie/ui-models-dev': { kind: 'none', reason: 'The browser settings section edits catalog-backed routes; the host services that register and serve them own every model-visible effect.' },
+  'packages/uitstalie/ui-tool-dsh-store': { kind: 'none', reason: 'The sidebar panel reads workspace rules through the store Remote namespace and writes nothing.' },
 }
 
 interface Failure {

@@ -67,7 +67,7 @@ Command: `git grep -l -E 'superagent_control|superagent_ledger|issue_work|jira_i
 
 - `packages/jira` exists: `False`.
 - `packages/superagent` exists: `False`.
-- Generated catalogs: `packages/extensions/tool-cordis/src/api-catalog.ts` and `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` contain 0 of the six names.
+- Generated catalogs: `packages/extensions/cordis-host-runner/src/api-catalog.ts` and `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` contain 0 of the six names.
 - Existing build outputs:
   - `packages/uitstalie/workspace-tools/lib` 77 files, 0 hits.
   - `packages/core/tools/lib` 45 files, 0 hits.

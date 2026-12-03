@@ -73,7 +73,7 @@ export type ProgramResultAdaptation = 'image' | 'image-or-value'
 
 /** A registered tool: its schema plus the execution function. */
 export interface ToolDefinition extends ToolSchema {
-  /** Compatibility role floor used by branch-local registrations. */
+  /** Compatibility role floor used by branch-local registrations: the minimum Agent role that may see and call this tool, where absence means every role. */
   readonly minRole?: AgentRole
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition

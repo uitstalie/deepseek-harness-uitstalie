@@ -15,6 +15,7 @@ English | [中文](README.zh.md)
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
 
@@ -58,9 +59,18 @@ const same = ctx.systemEnvironment.samePath(left, right)
 - `homeDir()` is `HOME`, or `USERPROFILE` (then `HOME`) on Windows; `dshHome()` is the shared `resolveDshHome` resolution (`$DSH_HOME`, else the OS home's `.dsh`).
 - `path`, `separator`, and `delimiter` expose the dialect itself for callers that must build, not just compare.
 
-<a id="known-limitations-and-deferred-work"></a>
+<a id="model-experience"></a>
+## Model Experience
+
+None, as the service only answers host platform, path, and environment questions for other plugins; it constructs no prompt, tool schema, or result text.
+
+#### KV Cache effect
+
+None: the answers reach a model only through the plugins that use them, and this service contributes no request content.
 
 ## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
 
 - **No filesystem work.** This is lookup and comparison, not resolution against disk: a consumer that must prove a target exists still stats it itself.
 - **The default Harness home follows the OS home.** A test that overrides only `HOME` still sees the real OS home from `dshHome()` unless it pins `DSH_HOME` or uses the `env` seam.

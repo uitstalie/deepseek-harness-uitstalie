@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件——`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`——并按座位（seat）决定贡献哪些提示词段：对话座位收到 order 100 的档案、690 的按角色选择输出风格、695 的已启用写作规则；任务座位收到 `harness:seat-brief` 的身份与职责，取代档案与输出风格，写作规则保留。所有座位都收到 order 300 的 `harness:working-discipline`（状态纪律与对象纪律）；root 对话座位还拿到 `personality_apply`；普通 root 与 super root 使用独立的风格文件。`personality_analyze` 扫描会话记录，返回带证据的候选且不写文件；root agent 还会拿到 `personality_apply`，它拥有两个全局文件，只在 `confirm: true` 后写入已确认的候选或一条写作规则操作。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件——`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`——并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按角色选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
 
 ## 目录
 

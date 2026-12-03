@@ -67,7 +67,7 @@
 
 - `packages/jira` 存在：`False`。
 - `packages/superagent` 存在：`False`。
-- 生成目录：`packages/extensions/tool-cordis/src/api-catalog.ts` 与 `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` 中六个名字命中 0。
+- 生成目录：`packages/extensions/cordis-host-runner/src/api-catalog.ts` 与 `packages/extensions/cordis-client-runner/src/client/slot-catalog.ts` 中六个名字命中 0。
 - 现有构建产物：
   - `packages/uitstalie/workspace-tools/lib` 77 个文件，命中 0。
   - `packages/core/tools/lib` 45 个文件，命中 0。

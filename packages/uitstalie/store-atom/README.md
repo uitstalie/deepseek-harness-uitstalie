@@ -17,6 +17,7 @@ It provides `ctx.dshStore` and has no model surface of its own. The branch compo
 
 - [Use this package](#use-this-package)
 - [Understand the implementation](#understand-the-implementation)
+- [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
 
@@ -64,13 +65,22 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 
 The workspace root is `<projectRoot>/.dsh`, where the project root is discovered from the session cwd by the `.git` marker. The global root is `ctx.systemEnvironment.dshHome()` when that atom is mounted, and `resolveDshHome()` (`$DSH_HOME`, else `~/.dsh`) otherwise; a mounted atom also supplies the containment comparison, while an independent composition keeps the atom's own path check. Reads are allowed in every session mode. A workspace write uses the session's policy; a global write keeps that same mode (a `read-only` session still refuses) and grants only `$DSH_HOME`, the store's own root, to the in-process fence for that call, so an ordinary file operation elsewhere under `$DSH_HOME` still cannot reach it.
 
+<a id="model-experience"></a>
+## Model Experience
+
+Indirectly, through the workspace-rules scan whose retained files the always-on instruction source renders into the prompt context; the store itself builds no message.
+
+#### KV Cache effect
+
+Rules that reach the prompt through the instruction source extend the reusable prefix; a rule edit re-emits that baseline and invalidates reuse from that point. The store's own reads and writes affect no cached prefix.
+
 ## Known Limitations and Deferred Work
 
 - **Two roots and no more.** A call addresses `$DSH_HOME` or the session workspace's `.dsh`; there is no third root and no caller-supplied absolute path, so a provider cannot point the store at an arbitrary directory.
 - **The global scope is granted, not fenced.** A global write keeps the calling session's mode and the fence grants the store's own root for that one call; the store's path check, not the fence, is what confines the target. A caller that exposes arbitrary store paths can still write anywhere under `$DSH_HOME`.
 - **The workspace scope still requires a session.** Root resolution and its write gate derive from the session's project and policy. A global write accepts one optional session for the mode; omitting it uses the deployment default mode, and the root stays `$DSH_HOME` either way.
 
-## Dev Note
+### Dev Note
 
 <details>
 <summary>Working context for maintainers — click to expand</summary>

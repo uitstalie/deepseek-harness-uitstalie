@@ -183,9 +183,7 @@ loop 在发布工厂前等待必需的注册完成。它对模型选择和 inbox
 
 #### 模型看到什么
 
-运行时上下文以 `<system-reminder>` 包装的 user 消息呈现。首份快照以 `The following information describes your current session:` 开头；后续快照以 `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` 开头。贡献未变化时不再注入；压缩移除保留的快照后会重新注入提醒，恢复会话后也如此。有效集合变空时，在同一包装内发送 `Current runtime context: none. Earlier runtime-context snapshots no longer apply.`，并记录空的 sections。
-
-启用 `conflictReminder` 时，每个 Agent 还会在运行时上下文顺序 130 贡献 `harness:conflict-escalation`。它只读已提交事件：最近四条用户消息里至少两条纠正、且与首条诉求字符 2-gram Jaccard ≥ 0.4（含纠正词），并且首条纠正之后出现过 assistant 完成声明。首个命中的轮次提交升级文案；同一纠正不在后续轮次重复触发，之后三轮保持静默。带 image 部分的用户消息会附加图像核对提示。模式不再匹配时 provider 返回空串，下一份快照即去掉该段，不写任何事件。
+运行时上下文以 `<system-reminder>` 包装的 user 消息呈现。首份快照以 `The following information describes your current session:` 开头；后续快照以 `The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.` 开头。贡献未变化时不再注入；压缩移除保留的快照后会重新注入提醒，恢复会话后也如此。有效集合变空时，在同一包装内发送 `Current runtime context: none. Earlier runtime-context snapshots no longer apply.`，并记录空的 sections。启用 `conflictReminder` 时，每个 Agent 还会在运行时上下文顺序 130 贡献 `harness:conflict-escalation`。它只读已提交事件：最近四条用户消息里至少两条纠正、且与首条诉求字符 2-gram Jaccard ≥ 0.4（含纠正词），并且首条纠正之后出现过 assistant 完成声明。首个命中的轮次提交升级文案；同一纠正不在后续轮次重复触发，之后三轮保持静默。带 image 部分的用户消息会附加图像核对提示。模式不再匹配时 provider 返回空串，下一份快照即去掉该段，不写任何事件。
 
 #### Token 影响
 

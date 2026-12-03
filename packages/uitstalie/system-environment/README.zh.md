@@ -15,6 +15,7 @@ kind: "package-reference"
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
+- [模型体验](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
@@ -58,9 +59,19 @@ const same = ctx.systemEnvironment.samePath(left, right)
 - `homeDir()` 取 `HOME`，Windows 上取 `USERPROFILE`（其次 `HOME`）；`dshHome()` 走共享的 `resolveDshHome`（`$DSH_HOME`，否则 OS home 下的 `.dsh`）。
 - `path`、`separator`、`delimiter` 暴露方言本身，供需要构建而不只是比较的调用方使用。
 
-<a id="known-limitations-and-deferred-work"></a>
+<a id="model-experience"></a>
+## 模型体验
+
+无：本服务只为其他插件回答宿主平台、路径与环境问题，不构造提示词、工具 schema 或结果文本。
+
+#### KV Cache 影响
+
+无：这些答案只有经由使用它们的插件才到达模型，本服务不贡献任何请求内容。
+
 
 ## 已知限制与延期工作
+
+<a id="known-limitations-and-deferred-work"></a>
 
 - **不做文件系统操作。** 这里只是查找与比较，不是针对磁盘的解析：需要证明目标存在的消费者仍然自己 stat。
 - **默认 Harness home 跟随 OS home。** 只覆盖 `HOME` 的测试，`dshHome()` 仍会看到真实 OS home，除非固定 `DSH_HOME` 或使用 `env` 缝。

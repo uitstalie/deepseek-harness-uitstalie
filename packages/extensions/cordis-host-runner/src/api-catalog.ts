@@ -120,6 +120,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'agentContextSources',
+    summary: 'The source registry provided as `ctx.agentContextSources`.',
+    description: 'The source registry provided as `ctx.agentContextSources`.',
+    methods: [
+      {
+        signature: 'register(source: AgentContextSource): () => void',
+        description: 'Register one source.',
+        parameters: [{ name: 'source', description: 'the source to register.' }],
+        returns: 'the disposer removing it.',
+      },
+      {
+        signature: 'list(): readonly AgentContextSource[]',
+        description: 'List the registered sources in registration order.',
+        parameters: [],
+        returns: 'a detached list.',
+      },
+    ],
+  },
+  {
     key: 'agentDefaultModel',
     summary: 'Owns the default model selection independently of any Host or transport.',
     description: 'Owns the default model selection independently of any Host or transport. Each operation reads the owning Config references.',
@@ -135,6 +154,33 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Save the complete default model selection. A deployment without a configuration editor keeps its composition entry. Saves commit in submission order; a failed save rejects its caller without blocking later saves.',
         parameters: [{ name: 'next', description: 'resolved selection accepted by an entry point.' }],
         returns: 'fulfillment after the optional profile write settles.',
+      },
+    ],
+  },
+  {
+    key: 'agentInstructionsApi',
+    summary: 'Reusable loader operations for the branch\'s plus loader, which decorates the baseline this service produced without importing its implementation module.',
+    description: 'Reusable loader operations for the branch\'s plus loader, which decorates the baseline this service produced without importing its implementation module.',
+    methods: [
+      {
+        signature: 'readonly baselineInstructionState: typeof baselineInstructionState',
+        description: 'Native baseline state and file-discovery helpers used during one pre-step.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly findProjectRoot: typeof findProjectRoot',
+        description: 'Locate the project root for the current working directory.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly resolveConfig: typeof resolveConfig',
+        description: 'Resolve the native loader\'s configuration for the plus preset.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly workspaceBaselineIdentity: typeof workspaceBaselineIdentity',
+        description: 'Identify the baseline this loader publishes for one workspace.',
+        parameters: [],
       },
     ],
   },
@@ -235,6 +281,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'Its preset id, if bound.',
       },
       {
+        signature: 'presetRoleOf(agent: Agent): PresetRole | undefined',
+        description: 'Resolve an Agent\'s tier role from the preset it composes.\n\nThe declaration is the only authority: neither the Agent\'s `options.role` nor its durable lineage participates, so an Agent whose preset names no role has no tier role instead of one inferred from its options or its header.',
+        parameters: [{ name: 'agent', description: 'live Agent carrying its preset binding.' }],
+        returns: 'the role the composed preset declares, or undefined when it declares none or the Agent composes no preset.',
+      },
+      {
         signature: 'serviceFor<K extends string & keyof Context>(agent: { ctx: Context }, name: K): Context[K] | undefined',
         description: 'Read a service supplied inside an Agent\'s isolated preset group.',
         parameters: [{ name: 'agent', description: 'Agent whose composition is queried.' }, { name: 'name', description: 'Cordis service name.' }],
@@ -271,6 +323,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     summary: 'Agent service (`ctx.agents`): tracks live agents and carries the initiating Agent through one process-local asynchronous driver chain.',
     description: 'Agent service (`ctx.agents`): tracks live agents and carries the initiating Agent through one process-local asynchronous driver chain. Agent *creation* is provided by whichever plugin implements the AgentFactory (`@deepseek-ai/dsh-agent-loop`), registered via setFactory.\n\nInitiator methods provide same-process causal attribution only. Ambient presence is neither liveness proof nor authorization; subjects and owners remain explicit, as does identity at worker, process, persistence, and wire boundaries. Returned Promise boundaries drain during teardown, except a nested lineage that starts an owning-fiber unload is excluded from its own drain.',
     methods: [
+      {
+        signature: 'roleOf(agent: Agent): AgentRole',
+        description: 'Resolve one live Agent\'s effective role.',
+        parameters: [{ name: 'agent', description: 'Agent whose creator resolved the role when it was constructed.' }],
+        returns: 'the role sealed at creation; the explicit child, super, or ordinary Agent role.',
+        throws: ['when the Agent carries no resolved role, or a value outside `AgentRole`.'],
+      },
       {
         signature: 'turnBoundaryOf(session: Session): TurnBoundaryProjection',
         description: 'Read the turn and step positions recorded in a Session.',
@@ -1129,6 +1188,39 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'dafeiyu',
+    summary: 'Host-side capability organizer.',
+    description: 'Host-side capability organizer.\n\nProviders register a CapabilityProvider; the organizer owns the enable gate, calls `create()` once for an enabled registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other capabilities.',
+    methods: [
+      {
+        signature: 'register(provider: CapabilityProvider): () => void',
+        description: 'Register one capability provider.\n\n`create()` runs immediately when the enable gate is open; a duplicate id, an unsupported contract version, or an invalid v2 descriptor is rejected with an error naming the id.',
+        parameters: [{ name: 'provider', description: 'the capability declaration to register.' }],
+        returns: 'the disposer that removes the registration and its contributions.',
+        throws: ['Error when the service is disposed, the id is already registered, `contractVersion` is neither `1` nor `2`, or a v2 descriptor lacks its list metadata.'],
+      },
+      {
+        signature: 'status(): readonly CapabilityStatus[]',
+        description: 'Read the current capability snapshot. Never reads disk and never calls `create()` again; a configured id without a provider is reported as `missing`, and a still-settling registration as `disabled`.',
+        parameters: [],
+        returns: 'one status record per registered provider, followed by configured ids that have no provider.',
+      },
+    ],
+  },
+  {
+    key: 'dafeiyuRemote',
+    summary: 'The `remote.dafeiyu` namespace: one read over the organizer\'s live snapshot.',
+    description: 'The `remote.dafeiyu` namespace: one read over the organizer\'s live snapshot.\n\nMounted by the `Dafeiyu` constructor on its own fiber, so the organizer row alone is a complete browser surface.',
+    methods: [
+      {
+        signature: '@Remote status(): readonly CapabilityStatus[]',
+        description: 'The live capability snapshot: registration, gate, state, failure, turn clock, and the v2 list metadata. Never reads disk and never re-runs `create()`.',
+        parameters: [],
+        returns: 'one status record per registered provider, then configured ids without a provider.',
+      },
+    ],
+  },
+  {
     key: 'deepseekAccount',
     summary: 'Account login, credentials, and client-safe Remote operations.',
     description: 'Account login, credentials, and client-safe Remote operations.',
@@ -1350,6 +1442,105 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Create one child directory for a Remote caller\'s in-app browser.',
         parameters: [{ name: 'path', description: 'absolute existing parent directory.' }, { name: 'name', description: 'single non-blank path segment.' }],
         returns: 'the created directory\'s absolute path.',
+      },
+    ],
+  },
+  {
+    key: 'dshStore',
+    summary: 'The `.dsh` base interface.',
+    description: 'The `.dsh` base interface. Every method addresses one of two roots — the user\'s `$DSH_HOME` (`global`) or the session workspace\'s `.dsh` (`workspace`, the default). The workspace root is derived from the session\'s project, never from a caller-supplied path; the global root is `$DSH_HOME` and takes no session.',
+    methods: [
+      {
+        signature: 'readonly directoryName: string',
+        description: 'Directory name of the store inside a workspace or harness home.',
+        parameters: [],
+      },
+      {
+        signature: 'normalizePath(path: string): string',
+        description: 'Normalize one store-relative path without touching the filesystem.',
+        parameters: [{ name: 'path', description: 'the model- or caller-supplied path.' }],
+        returns: 'the validated display path.',
+        throws: ['{StorePathError} when the path leaves the store root.'],
+      },
+      {
+        signature: 'isRulesPath(path: string): boolean',
+        description: 'Whether a normalized path belongs to the rules namespace.',
+        parameters: [{ name: 'path', description: 'store-relative display path.' }],
+        returns: '`true` for `rules` itself and every path below it.',
+      },
+      {
+        signature: 'isMemoryPath(path: string): boolean',
+        description: 'Whether a normalized path belongs to the memory namespace.',
+        parameters: [{ name: 'path', description: 'store-relative display path.' }],
+        returns: '`true` when the first path segment is `memory`, case-insensitively.',
+      },
+      {
+        signature: 'scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>',
+        description: 'Scan one workspace root\'s rules with the loader\'s own retention and deduplication rules.',
+        parameters: [{ name: 'projectRoot', description: 'canonical workspace root.' }, { name: 'options', description: 'source byte cap and cancellation.' }],
+        returns: 'the retained rule files and set digest.',
+      },
+      {
+        signature: 'queryAt(projectRoot: string, path: string, options?: { readonly signal?: AbortSignal }): Promise<StoreQueryResult>',
+        description: 'Query one target below a workspace root\'s store without a Session.',
+        parameters: [{ name: 'projectRoot', description: 'canonical workspace root.' }, { name: 'path', description: 'store-relative path.' }, { name: 'options', description: 'cancellation.' }],
+        returns: 'the queried target, including file text.',
+      },
+      {
+        signature: 'projectRootFor(session: Session, signal?: AbortSignal): Promise<string>',
+        description: 'Resolve the project root that owns the session\'s `.dsh` directory.',
+        parameters: [{ name: 'session', description: 'session whose cwd anchors discovery.' }, { name: 'signal', description: 'cancellation for the filesystem probes.' }],
+        returns: 'the absolute project root.',
+      },
+      {
+        signature: 'rootFor(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string>',
+        description: 'Resolve one absolute `.dsh` root without creating it.',
+        parameters: [{ name: 'scope', description: '`global` for `$DSH_HOME`, `workspace` for the project\'s `.dsh`.' }, { name: 'session', description: 'session whose project owns the workspace root; required for `workspace`.' }, { name: 'signal', description: 'cancellation for the filesystem probes.' }],
+        returns: 'the absolute store root.',
+      },
+      {
+        signature: 'prepare(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string>',
+        description: 'Resolve and, when writing is allowed, create one store root.',
+        parameters: [{ name: 'scope', description: '`global` for `$DSH_HOME`, `workspace` for the project\'s `.dsh`.' }, { name: 'session', description: 'session whose policy gates a workspace root; required for `workspace`.' }, { name: 'signal', description: 'cancellation for the filesystem probes.' }],
+        returns: 'the absolute store root.',
+      },
+      {
+        signature: 'createFile(session: Session | undefined, path: string, content: string, options?: StoreCallOptions): Promise<StoreCreateResult>',
+        description: 'Create a file below the store root.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope and cancellation.' }],
+        returns: 'the created target record.',
+      },
+      {
+        signature: 'writeFile(session: Session | undefined, path: string, content: string, options?: StoreWriteOptions): Promise<StoreWriteResult>',
+        description: 'Write one file below the store root with an optional version guard.\n\nThis is the provider-facing write: it skips the `rules` and `skills` authoring checks, because a plugin that owns a namespace persists its own content there and no model-authoring rule applies to it. A workspace write uses the calling Session\'s policy; a global write keeps that mode and grants only `$DSH_HOME` to the fence for this call.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path; the root itself is refused.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the version the file must still carry.' }],
+        returns: 'the written path and the version a later guarded write can expect.',
+        throws: ['Error when the path is empty, or when `workspace` is requested without a session.', 'StorePathError when the path leaves the store root.', 'FsError `FS_SANDBOX_DENIED` for a read-only workspace, or `FS_STALE_VERSION` when `expected` no longer matches the file.'],
+      },
+      {
+        signature: 'readFile(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreReadResult>',
+        description: 'Read one store file without the session policy gate, because reading is allowed in every mode.\n\nThe returned version is the value a later guarded `writeFile` passes as `expected`. A provider reads the file, composes the next text, and writes it back with that version, so a concurrent writer surfaces as `FS_STALE_VERSION` instead of a silent overwrite.',
+        parameters: [{ name: 'session', description: 'session whose project owns a workspace store; omit for global.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope and cancellation.' }],
+        returns: 'the target path plus the text and version when it is a regular file.',
+        throws: ['StorePathError when the path leaves the store root.'],
+      },
+      {
+        signature: 'createFolder(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreCreateResult>',
+        description: 'Create a folder below the store root.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope and cancellation.' }],
+        returns: 'the created target record.',
+      },
+      {
+        signature: 'query(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreQueryResult>',
+        description: 'Inspect one store target.',
+        parameters: [{ name: 'session', description: 'session whose project owns a workspace store; omit for global.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope and cancellation.' }],
+        returns: 'the target kind, direct children, and (for a file) its text.',
+      },
+      {
+        signature: 'remove(session: Session | undefined, path: string, options?: StoreRemoveOptions): Promise<StoreRemoveResult>',
+        description: 'Remove one store target.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope, recursive removal, and cancellation.' }],
+        returns: 'the removed target record.',
       },
     ],
   },
@@ -2273,6 +2464,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the outcome, including the version the edit produced.',
       },
       {
+        signature: 'mkdir(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<void>',
+        description: 'Create a directory, including any missing parents. Idempotent when the directory exists.',
+        parameters: [{ name: 'target', description: 'the resolved directory to create.' }, { name: 'signal', description: 'aborts before the directory is created.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root this operation runs under; a sandboxing backend fences it, the bare backend ignores it.' }],
+        returns: 'a promise that settles once the directory exists.',
+        throws: ['FsError `FS_IO_ERROR` when the mounted backend does not implement directory creation.'],
+      },
+      {
+        signature: 'remove( target: FsTarget, options: FsRemoveOptions = {}, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy, ): Promise<void>',
+        description: 'Remove a file, or a directory whose entries are cleared, through the filesystem seam.',
+        parameters: [{ name: 'target', description: 'the resolved target to remove.' }, { name: 'options', description: '`recursive: true` removes a directory with its entries; omission refuses a directory that still has entries.' }, { name: 'signal', description: 'aborts before the removal starts.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root this operation runs under; a sandboxing backend fences it, the bare backend ignores it.' }],
+        returns: 'a promise that settles once the target is gone.',
+        throws: ['FsError `FS_IO_ERROR` when the mounted backend does not implement removal.'],
+      },
+      {
         signature: 'abstract patchText( target: FsTarget, hunks: readonly PatchHunk[], expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy, ): Promise<FsEditOutcome>',
         description: 'Atomically apply parsed hunks to the LF-normalized text and restore the stored line-ending style. A missing or stale target reports `FS_STALE_VERSION`; an unmatched hunk reports `FS_PATCH_MISMATCH`.',
         parameters: [{ name: 'target', description: 'the resolved regular file to patch.' }, { name: 'hunks', description: 'ordered hunks from `parsePatch`.' }, { name: 'expected', description: 'the version guard; omit for an unconditional patch.' }, { name: 'signal', description: 'aborts before atomic publication takes effect.' }, { name: 'sandboxPolicy', description: 'the per-call mode and workspace root this patch runs under; a sandboxing backend fences the patch by it, the bare backend ignores it. Omit to leave the backend its own default.' }],
@@ -2381,8 +2586,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
-        signature: 'permissionMode?: string',
-        description: 'Permission preset to apply before the task; absent preserves session policy.',
+        signature: 'policy?: string',
+        description: 'Soft-policy profile (or legacy permission preset) to apply before the task; absent preserves the session selection.',
         parameters: [],
       },
       {
@@ -3027,6 +3232,78 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'modelsDev',
+    summary: 'The models.dev catalog service, mounted as a default-exported service class: the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which registers `modelsDev` on the context and removes it with the fiber.',
+    description: 'The models.dev catalog service, mounted as a default-exported service class: the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which registers `modelsDev` on the context and removes it with the fiber.\n\nThree state fields move together — `data` (the served catalog), `origin` (where it came from), and `fetchedAt` (when) — and only `adopt()` replaces them, so a reader always sees one consistent set.',
+    methods: [
+      {
+        signature: 'whenReady(): Promise<void>',
+        description: 'Resolve after the first load (network or cache fallback) settles; load failures are absorbed here and never reject.',
+        parameters: [],
+      },
+      {
+        signature: 'listProviders(): string[]',
+        description: 'Every provider id in the catalog.',
+        parameters: [],
+        returns: 'the provider ids in catalog parse order.',
+      },
+      {
+        signature: '@Remote async listCatalogProviders(): Promise<CatalogProviderSummary[]>',
+        description: 'Provider summary rows, the list source of the models.dev settings page. Sorted by id for stable output; an empty catalog returns an empty array so the page renders an empty state (`origin: \'none\'`) instead of failing, because the catalog is advisory.',
+        parameters: [],
+        returns: 'one summary per provider with its protocol dialect, endpoint, credential variable names, and model count.',
+      },
+      {
+        signature: '@Remote async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>',
+        description: 'Model summary rows for one provider, the subset-selection source of the settings page.',
+        parameters: [{ name: 'providerId', description: 'the models.dev provider id.' }],
+        returns: 'the model summaries sorted by id; an unknown provider returns an empty array.',
+      },
+      {
+        signature: 'getProvider(providerId: string): ModelsDevProvider | undefined',
+        description: 'Read one provider entry.',
+        parameters: [{ name: 'providerId', description: 'the models.dev provider id, such as `deepseek`.' }],
+        returns: 'the provider entry, or undefined when the catalog has none.',
+      },
+      {
+        signature: 'getModel(providerId: string, modelId: string): ModelsDevModel | undefined',
+        description: 'Read one model entry.',
+        parameters: [{ name: 'providerId', description: 'the models.dev provider id.' }, { name: 'modelId', description: 'the model id within that provider.' }],
+        returns: 'the model entry, or undefined when the catalog has none.',
+      },
+      {
+        signature: 'resolveRoute(route: string): string',
+        description: 'Resolve a harness provider route to the models.dev provider id.',
+        parameters: [{ name: 'route', description: 'the harness route, such as `deepseek-official`.' }],
+        returns: 'the configured alias target, or the route unchanged when no alias matches.',
+      },
+      {
+        signature: 'resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined',
+        description: 'Map one model to harness-shaped defaults: context window, modalities, reasoning level, pricing, and protocol dialect hints.',
+        parameters: [{ name: 'route', description: 'the harness route or models.dev provider id.' }, { name: 'modelId', description: 'the model id.' }],
+        returns: 'the mapped defaults, or undefined for an unknown model rather than an empty object.',
+      },
+      {
+        signature: 'resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams',
+        description: 'Resolve the extra request parameters for one route and model.\n\nMerge order, later entries winning per key: 1. the dataset\'s `experimental.modes[mode].provider`, only when the caller passes a mode; 2. the provider-level `extraParams` the user configured; 3. the model-level `extraParams` the user configured. User configuration outranks the dataset: the dataset is a shared default, local configuration states deployment intent.',
+        parameters: [{ name: 'route', description: 'the harness route or models.dev provider id.' }, { name: 'modelId', description: 'the model id.' }, { name: 'mode', description: 'an optional models.dev experimental mode name, such as `fast`.' }],
+        returns: 'the merged headers and body; an empty object when nothing applies.',
+      },
+      {
+        signature: 'configuredBodyKeys(route: string): string[]',
+        description: 'List every body key one route configures, as the union of provider-level and model-level keys. The writer — the deepseek-extra-params plugin — registers one top-level field slot per key at startup, which must happen before any request arrives; only user configuration contributes keys, so the dataset\'s mode-level bodies never join the automatic injection.',
+        parameters: [{ name: 'route', description: 'the harness route or models.dev provider id.' }],
+        returns: 'the deduplicated, sorted key list.',
+      },
+      {
+        signature: 'refresh(): Promise<void>',
+        description: 'Refetch the dataset, ignoring the cache freshness window. Concurrent calls share one fetch; a failure is logged and keeps the current catalog rather than rejecting to the caller.',
+        parameters: [],
+        returns: 'fulfillment after the fetch, or after its failure is absorbed.',
+      },
+    ],
+  },
+  {
     key: 'officeKit',
     summary: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
     description: 'A provider lifetime owns all converters, Poppler processes, queued calls, and temporary files.',
@@ -3147,6 +3424,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the effective preset name, or `custom` when nothing matches.',
       },
       {
+        signature: 'selection(session: Session): PermissionSelection',
+        description: 'Read the preset identity and both effective knobs from one projection snapshot.',
+        parameters: [{ name: 'session', description: 'the Session whose permission is read.' }],
+        returns: 'the current preset and the sandbox/approval values enforcement will use.',
+      },
+      {
+        signature: 'hasExplicitSelection(session: Session): boolean',
+        description: 'Whether the Session log records a permission choice rather than only the deployment default pinned at creation. The Session log is the source of truth: once this is true, the current preset/knobs were chosen explicitly (or enforced by a configured policy) and a later default, resume, rewire, or reconnect must not replace them. Only the initial pin writes `source: \'default\'` events; every other writer leaves the source absent.',
+        parameters: [{ name: 'session', description: 'the Session whose permission choice is read.' }],
+        returns: 'true when an explicit selection exists.',
+      },
+      {
         signature: 'resolve(name: string): PresetSpec',
         description: 'Resolve an available preset\'s knob bundle.',
         parameters: [{ name: 'name', description: 'the preset name to resolve.' }],
@@ -3161,9 +3450,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['when `name` is neither a configured preset, live `auto`, nor `custom`.'],
       },
       {
-        signature: 'set(session: Session, name: string): void',
-        description: 'Record a changed preset, then update each changed knob through its own setter. Selecting the effective preset again appends nothing.',
-        parameters: [{ name: 'session', description: 'the session the switch belongs to.' }, { name: 'name', description: 'the preset to switch to; unknown names throw.' }],
+        signature: 'set(session: Session, name: string, reason?: string): void',
+        description: 'Record a changed preset, then update each changed knob through its own setter. Selecting the effective preset again appends nothing. A failed write attempts compensation to the previous effective values and throws with the compensation outcome.',
+        parameters: [{ name: 'session', description: 'the session the switch belongs to.' }, { name: 'name', description: 'the preset to switch to; unknown names throw.' }, { name: 'reason', description: 'optional audit reason retained on the preset event.' }],
       },
     ],
   },
@@ -3621,7 +3910,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'readonly workspaceRoot: string',
-        description: 'The absolute `workspace-write` fallback root for calls without a session cwd.',
+        description: 'The absolute workspace-write fallback root for calls without a session cwd.',
         parameters: [],
       },
       {
@@ -3630,11 +3919,31 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
+        signature: 'readonly homeWriteRoots: readonly string[]',
+        description: 'Canonical home-write roots (home and, on Windows, every non-system drive).',
+        parameters: [],
+      },
+      {
+        signature: 'readonly homeWriteTempRoots: readonly string[]',
+        description: 'Canonical temporary exceptions under home-write (default: none).',
+        parameters: [],
+      },
+      {
+        signature: 'readonly excludePaths: readonly string[] | undefined',
+        description: 'Canonical read-only holes under home-write (`excludePaths`; default: none).',
+        parameters: [],
+      },
+      {
+        signature: 'readonly homeWriteAllowSymlinkedRoots: boolean',
+        description: 'Whether configured roots may use a symlink spelling.',
+        parameters: [],
+      },
+      {
         signature: 'resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy',
-        description: 'Resolve the complete policy for one capability call. An approved explicit mode outranks the session\'s last `sandbox/mode` event, which outranks the deployment default. A session\'s working directory is its workspace-write boundary, so a Host move of the Session moves the boundary; the configured root is the fallback for agentless calls and, without the working-directory service, sessions without a header directory. Configured extra roots and this Session\'s active registrations are snapshotted together; existing operations and processes keep their policy.',
+        description: 'Resolve the complete policy for one capability call. An approved explicit mode outranks the session\'s last `sandbox/mode` event, which outranks the deployment default. A session cwd is its workspace-write boundary; the configured root is the fallback for agentless calls and sessions without a cwd. Configured extra roots, this Session\'s active registrations, and capability-registered fs-only grants are snapshotted together, so the in-process filesystem fence can receive directories that process confinement deliberately does not; existing operations and processes keep their policy.',
         parameters: [{ name: 'request', description: 'optional session and approved mode override.' }],
         returns: 'the fully resolved per-call mode and absolute workspace root.',
-        throws: ['`SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when the session\'s directory is relative or contains a NUL byte.'],
+        throws: ['`SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when the session\'s recorded cwd is relative or contains a NUL byte.'],
       },
       {
         signature: 'registerWritableRoot(session: Session, directory: string): () => void',
@@ -3642,6 +3951,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'session', description: 'exact live Session receiving the grant; other Sessions and agentless calls are unaffected.' }, { name: 'directory', description: 'absolute execution-world path; execution rejects missing, non-directory, or symlinked paths.' }],
         returns: 'the exact Cordis effect disposer for this registration.',
         throws: ['when the directory is relative or contains a NUL byte.'],
+      },
+      {
+        signature: 'registerFsWritableRoots(provider: FsWritableRootsProvider): () => void',
+        description: 'Register one session-scoped filesystem-fence grant. The provider is consulted on every resolution; a failing provider is logged and ignored so a broken capability cannot take the whole tool surface down. Only absolute entries are kept, and duplicates are dropped. The grant never reaches a process sandbox: see SandboxExecutionPolicy.fsAdditionalWritableRoots.',
+        parameters: [{ name: 'provider', description: 'the session → extra directories function.' }],
+        returns: 'the exact disposer that removes the provider.',
       },
       {
         signature: 'overrideOf(session: Session): SandboxMode | undefined',
@@ -3789,6 +4104,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Describe every currently routable model for Host-generation selectors.',
         parameters: [],
         returns: 'provider-grouped models, the deployment default, and isolated provider failures.',
+      },
+      {
+        signature: '@Remote(\'describe\') describe(): SessionDescribeValue',
+        description: 'Describe the deployment capabilities this Session assembly serves without reading or activating a Session. An absent optional provider stays unavailable with the package that would supply it; nothing is inferred from an earlier call.',
+        parameters: [],
+        returns: 'projection-cache, search, attachment, and native-open availability.',
       },
       {
         signature: '@Remote canOpenWorkspacePath(): boolean',
@@ -3950,7 +4271,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'sessionPersistence',
     summary: 'Durable append-only session storage addressed through per-session handles.',
-    description: 'Durable append-only session storage addressed through per-session handles.\n\nStorage semantics shared by every backend: events are contiguous from seq 0 and never rewritten; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records only and refuse unknown vocabulary fail-closed. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.\n\nVisibility: a created session is observable through `stat`/`list`/`open` in this process from the moment `create` resolves, even while a backend defers physical materialization (a pure optimization); other processes see the session only once it materializes, and a session that never materialized before a crash never existed. `SessionHandle.flush` forces materialization.\n\nFreshness: once an `append` or `flush` resolves, reads started afterwards on this backend instance observe at least that prefix.',
+    description: 'Durable append-only session storage addressed through per-session handles.\n\nStorage semantics shared by every backend: events are contiguous from seq 0 and never rewritten; a torn physical tail is never returned to a reader and is truncated by the write path before its first append; reads validate current-format records, skip unknown events marked ignorable, and refuse unknown events without that marker. `append` persists best-effort; `flush` — per handle or service-wide — is the durability barrier.\n\nVisibility: a created session is observable through `stat`/`list`/`open` in this process from the moment `create` resolves, even while a backend defers physical materialization (a pure optimization); other processes see the session only once it materializes, and a session that never materialized before a crash never existed. `SessionHandle.flush` forces materialization.\n\nFreshness: once an `append` or `flush` resolves, reads started afterwards on this backend instance observe at least that prefix.',
     methods: [
       {
         signature: 'readonly identity: symbol = Symbol(\'sessionPersistence\')',
@@ -4084,7 +4405,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'viewCheckpoint( checkpoint: ProjectionCheckpoint, keys?: ProjectionKeySelection, ): Partial<SessionProjectionMap>',
-        description: 'View a checkpoint\'s rows without any log read: for every registered client-visible unit whose row\'s `ver` matches, serve the schema-validated `view` of the schema-validated stored state; mismatched, malformed, or absent rows leave their key absent (a cold or listing consumer treats it as not-yet-available and a fuller read path refolds it). The zero-I/O rung of the read ladder — values are as stale as their rows, never wrong.',
+        description: 'View a checkpoint\'s rows without any log read: for every registered client-visible unit whose row\'s `ver` matches, serve the schema-validated `view` of the schema-validated stored state; mismatched, malformed, or absent rows leave their key absent (a cold or listing consumer treats it as not-yet-available and a fuller read path refolds it); a schema-rejected row is reported once per key and version. The zero-I/O rung of the read ladder — values are as stale as their rows, never wrong.',
         parameters: [{ name: 'checkpoint', description: 'persisted rows for one session (possibly stale or empty).' }, { name: 'keys', description: 'optional wire keys to view.' }],
         returns: 'whole values per key with a usable row; empty when none.',
       },
@@ -4130,6 +4451,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Search events within one live-preferred logical session.',
         parameters: [{ name: 'request', description: 'target session, query text, filters, page size, and cursor.' }, { name: 'exec', description: 'optional cancellation control.' }],
         returns: 'matching event hits and their target header from one indexed generation.',
+      },
+      {
+        signature: 'searchAvailability(): SessionSearchAvailability',
+        description: 'Report whether this provider can execute full-text search calls. Providers that do not open an index override it with their deployment reason.',
+        parameters: [],
+        returns: 'availability and, when unavailable, the deployment reason.',
       },
       {
         signature: 'listSessions(signal?: AbortSignal): Promise<SessionRecord[]>',
@@ -4287,10 +4614,16 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the session, or undefined when no live session has that id.',
       },
       {
-        signature: 'list(): Session[]',
+        signature: 'listSessions(): Session[]',
         description: 'All live sessions, in creation order.',
         parameters: [],
         returns: 'a fresh array; mutating it does not affect the store.',
+      },
+      {
+        signature: 'list(): Session[]',
+        description: 'Compatibility alias for branch-local callers that listed live sessions as `list()`.',
+        parameters: [],
+        returns: 'the same live-session array `listSessions()` returns.',
       },
       {
         signature: 'fork(source: SessionForkSource, boundary?: SessionSeq, childSessionId?: SessionId): Session',
@@ -4850,7 +5183,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'interrupt(targetSessionId: SessionId, authority: SubagentInterruptAuthority): void',
-        description: 'Interrupt one live child\'s current execution under a trusted user operation or an exact live ancestor Agent. Fire-and-return: the cancel signal is issued before this returns, but the target may keep running until it observes the signal. Unclaimed pending inbox work, the Activation, and published descendants are preserved; claimed work is not requeued. Once the interrupted Agent is idle, a waking send resumes the parked FIFO queue. External backends stop their single execution. An absent target is an accepted no-op, as is a manager-less composition, which cannot own a live Activation.',
+        description: 'Interrupt one live child\'s current execution under a trusted user operation or an exact live ancestor Agent. Fire-and-return: the cancel signal is issued before this returns, but the target may keep running until it observes the signal. Unclaimed pending inbox work and the target\'s Activation are preserved; published descendants stop with the target, and claimed work is not requeued. Once the interrupted Agent is idle, a waking send resumes the parked FIFO queue. External backends stop their single execution. An absent target is an accepted no-op, as is a manager-less composition, which cannot own a live Activation.',
         parameters: [{ name: 'targetSessionId', description: 'the durable child session id to interrupt.' }, { name: 'authority', description: 'a trusted user operation or exact live ancestor Agent.' }],
         throws: ['{SubagentError} `UNAUTHORIZED` when the authority does not own the live target.'],
       },
@@ -4939,6 +5272,80 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Allocate a real terminal and start one owned process session. This is the only non-pipe process primitive: implementations own terminal byte I/O, foreground groups, signals, and whole-session quiescence.',
         parameters: [{ name: 'spec', description: 'fully specified argv, cwd, environment, dimensions, grace, and allocation cancellation.' }],
         returns: 'the live terminal handle after allocation succeeds.',
+      },
+    ],
+  },
+  {
+    key: 'systemEnvironment',
+    summary: 'One host\'s environment facts and the comparisons built on them.',
+    description: 'One host\'s environment facts and the comparisons built on them.\n\nEvery method answers the same question the same way: `normalizePath` produces the comparison spelling (separators normalized, trailing separator dropped, case folded on Windows), and `samePath`/`isUnder` are defined on top of it.',
+    methods: [
+      {
+        signature: 'readonly platform: SystemPlatform',
+        description: 'The platform whose path rules apply.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly path: typeof posix',
+        description: 'Node\'s path dialect for that platform (`posix` or `win32`).',
+        parameters: [],
+      },
+      {
+        signature: 'readonly caseInsensitive: boolean',
+        description: 'Whether two spellings that differ only in case name the same target.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly separator: \'/\' | \'\\\\\'',
+        description: 'The platform\'s path separator.',
+        parameters: [],
+      },
+      {
+        signature: 'readonly delimiter: \':\' | \';\'',
+        description: 'The platform\'s `PATH`-list delimiter.',
+        parameters: [],
+      },
+      {
+        signature: 'env(name: string): string | undefined',
+        description: 'One environment value. A Windows lookup is case-insensitive, because the OS is.',
+        parameters: [{ name: 'name', description: 'variable name.' }],
+        returns: 'the value, or undefined when unset.',
+      },
+      {
+        signature: 'homeDir(): string',
+        description: 'The user\'s home directory (`HOME`, or `USERPROFILE` on Windows).',
+        parameters: [],
+        returns: 'the home directory path.',
+      },
+      {
+        signature: 'dshHome(): string',
+        description: 'The resolved Harness home: `$DSH_HOME`, or `<home>/.dsh`.',
+        parameters: [],
+        returns: 'the Harness home path.',
+      },
+      {
+        signature: 'normalizePath(value: string): string',
+        description: 'The spelling used for comparison on this platform.',
+        parameters: [{ name: 'value', description: 'any path spelling.' }],
+        returns: 'absolute normalization with the comparison case.',
+      },
+      {
+        signature: 'samePath(left: string, right: string): boolean',
+        description: 'Whether two paths name the same target under this platform\'s rules.',
+        parameters: [{ name: 'left', description: 'first path.' }, { name: 'right', description: 'second path.' }],
+        returns: 'true when the comparison spellings are equal.',
+      },
+      {
+        signature: 'isUnder(parent: string, child: string): boolean',
+        description: 'Whether `child` is `parent` or lies below it.',
+        parameters: [{ name: 'parent', description: 'the enclosing directory.' }, { name: 'child', description: 'the candidate path.' }],
+        returns: 'true for the directory itself and every descendant; false for a sibling prefix such as `/a/bc` against `/a/b`.',
+      },
+      {
+        signature: 'join(...segments: string[]): string',
+        description: 'Join path segments with this platform\'s dialect.',
+        parameters: [{ name: 'segments', description: 'path segments.' }],
+        returns: 'the joined path.',
       },
     ],
   },
@@ -5230,14 +5637,14 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Replay owner for one service-wide estimator and isolated per-session folds.',
     methods: [
       {
-        signature: 'contextPressure(session: Session): Pick<ContextPressureProjection, \'pressureTokens\' | \'contextWindow\'>',
-        description: 'Read the latest logged provider prompt size and route capacity.',
-        parameters: [{ name: 'session', description: 'Session whose committed usage and request capacity are read.' }],
+        signature: 'contextPressure(session: Session): Pick<ContextPressureProjection, \'pressureTokens\' | \'projectedTokens\' | \'contextWindow\'>',
+        description: 'Read the latest provider-reported prompt size, the occupancy the next request would carry, and route capacity.\n\n`projectedTokens` is the figure to divide by `contextWindow` for a current occupancy: `pressureTokens` is the last completed request\'s prompt and cannot see a compaction, which reports no usage of its own.',
+        parameters: [{ name: 'session', description: 'Session whose committed usage, surface movement, and request capacity are read.' }],
         returns: 'context pressure; fields remain absent until their source events are recorded.',
       },
       {
         signature: 'measure(session: Session, requestHeader?: EpochHeader): TokenMeasurement',
-        description: 'Measure current request pressure and surface through the durable tail.\n\nThe effective envelope\'s routed provider/model selects the request-image pricing every node is priced under: a route whose adapter declares image pricing charges each retained image its visual tokens plus its model-visible text, while other routes keep the fixed heuristic. Provider usage is reused only when the latest successful call\'s canonical request envelope matches `requestHeader` and its total is no lower than that call\'s full route-priced anchor; otherwise the complete envelope and surface are repriced. The anchor includes all surface nodes immediately before the assistant message, including inputs admitted after step/start.\n\n`requestHeader` replaces the latest logged envelope for pressure and node pricing; the node set always describes the current session surface. Every call clones those positional nodes, so measurement is O(surface).',
+        description: 'Measure current request pressure and surface through the durable tail.\n\nThe effective envelope\'s routed provider/model selects the request-image pricing every node is priced under: a route whose adapter declares image pricing charges each retained image its visual tokens plus its model-visible text, while other routes keep the fixed heuristic. Provider usage is reused whenever the latest successful call\'s canonical request envelope matches `requestHeader`; the heuristic prices only a call that reported no usage. The anchor includes all surface nodes immediately before the assistant message, including inputs admitted after step/start.\n\n`requestHeader` replaces the latest logged envelope for pressure and node pricing; the node set always describes the current session surface. Every call clones those positional nodes, so measurement is O(surface).',
         parameters: [{ name: 'session', description: 'session to replay through its current durable tail.' }, { name: 'requestHeader', description: 'optional effective request envelope replacing the latest logged header.' }],
         returns: 'a detached deeply immutable pressure and surface measurement.',
       },
@@ -5246,6 +5653,67 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Heuristically price one model-visible message (instance face of the pure `estimateMessage` export from `estimate.ts`).',
         parameters: [{ name: 'message', description: 'message to price without mutation.' }],
         returns: 'content and role-framing tokens under the fixed service heuristic.',
+      },
+    ],
+  },
+  {
+    key: 'toolPolicy',
+    summary: 'Named soft-policy profiles over model tool calls.',
+    description: 'Named soft-policy profiles over model tool calls. Requires the session projection registry (the profile fold) and the agent registry (per-agent visibility); the tools, prompt, and command registries are optional children.',
+    methods: [
+      {
+        signature: 'readonly defaultProfile: string',
+        description: 'Deployment default profile name.',
+        parameters: [],
+      },
+      {
+        signature: 'has(name: string): boolean',
+        description: 'Whether a profile is defined.',
+        parameters: [{ name: 'name', description: 'candidate profile name.' }],
+        returns: 'true when `/policy` may select it.',
+      },
+      {
+        signature: 'profile(name: string): PreparedProfile',
+        description: 'Look up a profile.',
+        parameters: [{ name: 'name', description: 'profile name.' }],
+        returns: 'the prepared profile.',
+        throws: ['when the name is unknown.'],
+      },
+      {
+        signature: 'profileForSession(session: Session | undefined): PreparedProfile',
+        description: 'Resolve the profile in force for a session: the last reused `permission/preset` name wins when it names a defined profile; otherwise the deployment default. A retired permission preset (e.g. `workspace-write`) is not a profile, so it falls back instead of throwing.',
+        parameters: [{ name: 'session', description: 'the calling session, if any.' }],
+        returns: 'the prepared profile.',
+      },
+      {
+        signature: 'profileForAgent(agent: Agent): PreparedProfile',
+        description: 'Resolve the profile for an agent.',
+        parameters: [{ name: 'agent', description: 'the calling agent.' }],
+        returns: 'the prepared profile.',
+      },
+      {
+        signature: 'toolDenialReason(toolName: string, exec?: ToolExecution): string | undefined',
+        description: 'Denial reason for one tool call, used by the monotonic guard.',
+        parameters: [{ name: 'toolName', description: 'the model-visible tool name.' }, { name: 'exec', description: 'the pending execution (its agent selects the profile).' }],
+        returns: 'the model-facing denial reason, or undefined to allow.',
+      },
+      {
+        signature: 'checkFileAccess(operation: FileAccessOperation, hostPath: string, exec?: ToolExecution): PathDenial | undefined',
+        description: 'Canonicalize and check one file target without throwing on a denial.',
+        parameters: [{ name: 'operation', description: 'read, write, or list.' }, { name: 'hostPath', description: 'the backend\'s process path for the target.' }, { name: 'exec', description: 'the calling tool execution.' }],
+        returns: 'the matched rule and target, or undefined when allowed.',
+        throws: ['{FsError} `FS_POLICY_DENIED` when the path cannot be canonicalized.'],
+      },
+      {
+        signature: 'assertFileAccess(operation: FileAccessOperation, hostPath: string, exec?: ToolExecution): void',
+        description: 'Assert that a file target may be touched under the calling session\'s profile. Tool implementations call this after resolving the target.',
+        parameters: [{ name: 'operation', description: 'read, write, or list.' }, { name: 'hostPath', description: 'the backend\'s process path for the target.' }, { name: 'exec', description: 'the calling tool execution.' }],
+        throws: ['{FsError} `FS_POLICY_DENIED` with the matched rule.'],
+      },
+      {
+        signature: 'select(session: Session, name: string, reason?: string): void',
+        description: 'Select a profile for one session. The selection is durable through the reused `permission/preset` event; the user command and authorized super-agent tool call this.',
+        parameters: [{ name: 'session', description: 'the session whose profile changes.' }, { name: 'name', description: 'a defined profile name.' }, { name: 'reason', description: 'optional audit reason retained on the profile event.' }],
       },
     ],
   },
@@ -5307,6 +5775,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['Error when the context is unscoped, the filter is empty, a name is `run_code`, or an `allow` name is not inherited.'],
       },
       {
+        signature: 'defer(names: readonly string[]): () => void',
+        description: 'Mark tools for deferred definition loading in the calling scope. The marker reaches the model-facing schema projection of `ctx.systemPrompt` and `ctx.tools.schemas()`; it does not change visibility, dispatch, permission, or the registered definition. Deferral is additive along the scope chain, so a nearer scope cannot make an ancestor\'s deferred tool immediate.',
+        parameters: [{ name: 'names', description: 'tool names to defer; a name nothing offers is accepted so a preset can defer a tool another deployment\'s host face supplies.' }],
+        returns: 'the exact disposer that lifts this deferral.',
+        throws: ['Error when the context is unscoped, the list is empty, a name is repeated, or a name is `run_code`.'],
+      },
+      {
         signature: 'get(name: string, scope?: ScopeKey): ToolDefinition | undefined',
         description: 'Resolve one entry of the root a scope selects: a native root resolves the scope\'s registrations, a PTC root only its program entry.',
         parameters: [{ name: 'name', description: 'entry name.' }, { name: 'scope', description: 'the viewing scope (the agent); omitted reads the root the unscoped context selects.' }],
@@ -5319,6 +5794,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'scope', description: 'the viewing scope (the agent); omitted reads the root the unscoped context selects.' }],
         returns: 'the root\'s entries.',
         throws: ['ToolRegistryUnavailableError when the scope\'s selected root is missing or unloaded.', 'ToolCompositionError when a visible name has several definitions in its deciding scope, or when the root or an included registry reads `ctx.tools`.'],
+      },
+      {
+        signature: 'schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[]',
+        description: 'Compatibility projection of the visible tool schemas for one scope.',
+        parameters: [{ name: 'scope', description: 'the viewing Agent whose role and deferred set select the schemas; omitted reads the unscoped catalog.' }],
+        returns: 'the model-facing schemas for the selected tools.',
+      },
+      {
+        signature: 'resolve(options: { readonly agent?: ScopeKey; readonly modelSelection?: unknown; readonly signal?: AbortSignal } = {}): { view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition> dispose(): void }',
+        description: 'Compatibility step view for branch-local callers that pinned definitions mid-turn.',
+        parameters: [{ name: 'options', description: 'the viewing Agent plus the ignored mid-turn selection and signal fields.' }],
+        returns: 'a view over the pinned definitions and a no-op disposer.',
       },
       {
         signature: 'setRoot(registry: ToolRegistry): () => void',
@@ -5852,9 +6339,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Durable workspace registry. Startup waits for `sessionPersistence`, builds one canonical-cwd header index, and completes the one-time history bootstrap before the service becomes active. The persistence dependency is mandatory so an unavailable peer can never be mistaken for an empty history and commit the initialized marker.',
     methods: [
       {
-        signature: 'async create(path: string, title?: string): Promise<Workspace>',
+        signature: 'async create(path: string, title?: string, role?: \'agent\' | \'super\'): Promise<Workspace>',
         description: 'Create or reuse a workspace for an existing directory. The fully qualified path is canonicalized through `fs.realpath`; a relative, nonexistent, or non-directory path rejects. Repeated calls for the same canonical path return the existing entity without changing its title. A newly created workspace is prepended to the durable registry order. Different canonical paths may share a display title.',
-        parameters: [{ name: 'path', description: 'Existing directory to own, in a fully qualified path spelling.' }, { name: 'title', description: 'Display title used only when a new record is created.' }],
+        parameters: [{ name: 'path', description: 'Existing directory to own, in a fully qualified path spelling.' }, { name: 'title', description: 'Display title used only when a new record is created.' }, { name: 'role', description: 'Durable workspace role; omitted records no explicit role and resolves as `agent`.' }],
         returns: 'the existing or newly durable workspace.',
       },
       {
@@ -5916,6 +6403,26 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Resolve by canonical directory path without creating or mutating a workspace. A missing path rejects during `realpath`; an existing unowned directory returns `undefined`.',
         parameters: [{ name: 'path', description: 'Existing directory path in a fully qualified spelling.' }],
         returns: 'the workspace owning the canonical path, when one exists.',
+      },
+    ],
+  },
+  {
+    key: 'workspaceTasks',
+    summary: 'The task-record path provided as `ctx.workspaceTasks`.',
+    description: 'The task-record path provided as `ctx.workspaceTasks`.',
+    methods: [
+      {
+        signature: 'createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>',
+        description: 'Create the task record for one dispatch, against an active card version.',
+        parameters: [{ name: 'input', description: 'the workspace, card reference, brief, coverage, and idempotency key.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
+        returns: 'the created or replayed task identity.',
+        throws: ['WorkspaceIntentError when the card, coverage, or required fields refuse.'],
+      },
+      {
+        signature: 'cancelDispatchTask(input: CancelDispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<boolean>',
+        description: 'Cancel a dispatch task whose Session never started; a terminal task is left unchanged.',
+        parameters: [{ name: 'input', description: 'the workspace, task, and reason recorded on the task.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
+        returns: 'whether the task moved to `cancelled`.',
       },
     ],
   },
@@ -5987,6 +6494,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'Process-local assistant-stream publication.',
     description: 'Process-local assistant-stream publication. Chunk frames are transient; the loop appends one final v2 `assistant/message` or `assistant/attempt` with the same stream before a committed end frame.',
     parameters: [{ name: 'payload', description: '.frame - one ordered start, chunk, or end publication. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
+  },
+  {
+    name: 'agent/cancel',
+    mode: 'emit',
+    signature: '\'agent/cancel\'(this: Scoped<Agent>, payload: { agent: Agent; cause: AgentCancelCause }): void',
+    summary: 'An explicit cancellation reached a live Agent: the user\'s stop or abort, a parent Agent\'s interrupt, a hook, or disposal.',
+    description: 'An explicit cancellation reached a live Agent: the user\'s stop or abort, a parent Agent\'s interrupt, a hook, or disposal. Dispatched synchronously before the active turn or maintenance task aborts, and also when the Agent is already idle, so listeners can stop work this Agent owns with the same request. An ordinary turn end never dispatches it. The notification grants no authority and its asynchronous teardown is not awaited here.',
+    parameters: [{ name: 'payload', description: '.cause - why the Agent\'s activity was cancelled. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
   },
   {
     name: 'agent/created',
@@ -6063,7 +6578,7 @@ export const EVENT_API: readonly EventApiEntry[] = [
   {
     name: 'agent/turn-stopping',
     mode: 'serial',
-    signature: '\'agent/turn-stopping\'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<void> | void',
+    signature: '\'agent/turn-stopping\'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<TurnStoppingDecision | void> | TurnStoppingDecision | void',
     summary: 'The turn is about to close: the model owes no response (no live tool calls, no fresh steering).',
     description: 'The turn is about to close: the model owes no response (no live tool calls, no fresh steering). Awaited before the boundary commits — a listener that objects steers (`agent.steer(...)`) and the machine re-reads its inbox: fresh steering runs another step, none closes the turn. Data decides, so listener order cannot change the outcome. The inverse control (stop a tool loop early) is data too: a tool result carrying `concludesTurn` ends the turn at its step. The conclusion never short-circuits already-submitted next-step work: same-step `additionalContexts` or racing steering still runs, and the turn closes only when that inbox drains.',
     parameters: [{ name: 'payload', description: '.signal - the current turn\'s explicit abort signal. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
@@ -6467,6 +6982,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'A managed server\'s connection status or authorization view changed; read `list()` for the current authorization view.',
     description: 'A managed server\'s connection status or authorization view changed; read `list()` for the current authorization view. Emitted while the manager is live and either the entry is configured or registered, or a runtime record remains. Removed entries may emit cleanup failures; `watch` and `list()` report removals. Lifecycle operations do not wait for listeners. Synchronous throws and returned promise rejections are logged without skipping other listeners.',
     parameters: [{ name: 'name', description: 'the configured `servers` key or registered name.' }, { name: 'status', description: 'the status now current for that server.' }],
+  },
+  {
+    name: 'models-dev/updated',
+    mode: 'emit',
+    signature: '\'models-dev/updated\'(this: ModelsDevCatalog, origin: CatalogOrigin): void',
+    summary: 'The served catalog was replaced, by the startup load or by a successful `refresh()`.',
+    description: 'The served catalog was replaced, by the startup load or by a successful `refresh()`. Consumers, such as a model list in the UI, reload from it.',
+    parameters: [{ name: 'origin', description: 'where the new catalog came from.' }],
   },
   {
     name: 'permission-presets/catalog-changed',
@@ -6974,11 +7497,23 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'Agent',
-    declaration: 'export interface Agent {\n    readonly id: SessionId;\n}',
+    declaration: 'export interface Agent {\n    readonly id: SessionId;\n    readonly role?: AgentRole;\n}',
   },
   {
     name: 'AgentCancelCause',
     declaration: 'export type AgentCancelCause = {\n    readonly kind: \'user\';\n} | {\n    readonly kind: \'parent\';\n} | {\n    readonly kind: \'hook\';\n    readonly reason: string;\n} | {\n    readonly kind: \'disposed\';\n};',
+  },
+  {
+    name: 'AgentContextContribution',
+    declaration: 'export interface AgentContextContribution {\n    text: string;\n    digest: string;\n}',
+  },
+  {
+    name: 'AgentContextInput',
+    declaration: 'export interface AgentContextInput {\n    agent: Agent;\n    fileSystem: FileSystem;\n    projectRoot: string;\n    signal: AbortSignal;\n}',
+  },
+  {
+    name: 'AgentContextSource',
+    declaration: 'export interface AgentContextSource {\n    readonly name: string;\n    render(input: AgentContextInput): Promise<AgentContextContribution | undefined>;\n}',
   },
   {
     name: 'AgentFactory',
@@ -6990,7 +7525,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentOptions',
-    declaration: 'export interface AgentOptions {\n    provider?: string;\n    model?: string;\n    reasoningEffort?: ReasoningEffortId | undefined;\n    maxTokens?: number;\n}',
+    declaration: 'export interface AgentOptions {\n    role?: AgentRole;\n    provider?: string;\n    model?: string;\n    reasoningEffort?: ReasoningEffortId | undefined;\n    maxTokens?: number;\n}',
   },
   {
     name: 'AgentPresetComposition',
@@ -7014,11 +7549,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentPresetRow',
-    declaration: 'export interface AgentPresetRow {\n    readonly id: string;\n    readonly isDefault: boolean;\n    readonly name?: string;\n    readonly description?: string;\n    readonly broken?: string;\n}',
+    declaration: 'export interface AgentPresetRow {\n    readonly id: string;\n    readonly role?: PresetRole;\n    readonly isDefault: boolean;\n    readonly name?: string;\n    readonly description?: string;\n    readonly copy?: PresetCopy;\n    readonly broken?: string;\n}',
   },
   {
     name: 'AgentResolver',
     declaration: 'export type AgentResolver = (sessionId: SessionId) => Promise<Agent>;',
+  },
+  {
+    name: 'AgentRole',
+    declaration: 'export type AgentRole = \'subagent\' | \'agent\' | \'super\';',
   },
   {
     name: 'AgentSetup',
@@ -7301,6 +7840,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
   },
   {
+    name: 'BuiltInPresetCopyKey',
+    declaration: 'export type BuiltInPresetCopyKey = \'presetStandardName\' | \'presetStandardDescription\' | \'presetPtcName\' | \'presetPtcDescription\' | \'presetMinimalName\' | \'presetMinimalDescription\' | \'presetCordisName\' | \'presetCordisDescription\' | \'presetReviewerName\' | \'presetReviewerDescription\' | \'presetCommanderName\' | \'presetCommanderDescription\' | \'presetActorName\' | \'presetActorDescription\' | \'presetSubagentSlimName\' | \'presetSubagentSlimDescription\' | \'presetAllroundName\' | \'presetAllroundDescription\';',
+  },
+  {
     name: 'BundleDetail',
     declaration: 'export type BundleDetail = {\n    readonly status: \'found\';\n    readonly origin: \'locale\' | \'readme\';\n    readonly path: string;\n    readonly markdown: string;\n} | {\n    readonly status: \'none\';\n};',
   },
@@ -7315,6 +7858,46 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ButtonProps',
     declaration: 'export interface ButtonProps {\n    readonly label: string;\n    readonly hotkey?: string | undefined;\n    readonly disabled?: boolean | undefined;\n    readonly onPress?: (() => unknown) | undefined;\n}',
+  },
+  {
+    name: 'CancelDispatchTaskInput',
+    declaration: 'export interface CancelDispatchTaskInput {\n    readonly workspaceId: string;\n    readonly taskId: string;\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'CanonicalTarget',
+    declaration: 'export interface CanonicalTarget {\n    lexical: string;\n    physical?: string;\n    platform: NodeJS.Platform;\n    caseSensitive: boolean;\n}',
+  },
+  {
+    name: 'CapabilityProvider',
+    declaration: 'export type CapabilityProvider = CapabilityProviderV1 | CapabilityProviderV2;',
+  },
+  {
+    name: 'CapabilityProviderV1',
+    declaration: 'export interface CapabilityProviderV1 extends CapabilityProviderBase {\n    readonly contractVersion: 1;\n}',
+  },
+  {
+    name: 'CapabilityProviderV2',
+    declaration: 'export interface CapabilityProviderV2 extends CapabilityProviderBase {\n    readonly contractVersion: 2;\n    readonly label: string;\n    readonly description: string;\n    readonly enabledByDefault?: boolean;\n    readonly settings?: CapabilitySettings;\n}',
+  },
+  {
+    name: 'CapabilitySettings',
+    declaration: 'export interface CapabilitySettings {\n    readonly sectionId: string;\n    readonly order: number;\n}',
+  },
+  {
+    name: 'CapabilityStatus',
+    declaration: 'export interface CapabilityStatus {\n    readonly id: string;\n    readonly present: boolean;\n    readonly enabled: boolean;\n    readonly state: \'active\' | \'disabled\' | \'missing\' | \'failed\';\n    readonly failure?: string;\n    readonly lastTurnAt?: number;\n    readonly label?: string;\n    readonly description?: string;\n    readonly settings?: CapabilitySettings;\n}',
+  },
+  {
+    name: 'CatalogModelSummary',
+    declaration: 'export interface CatalogModelSummary {\n    id: string;\n    name?: string;\n    contextWindow?: number;\n    maxTokens?: number;\n    inputModalities?: string[];\n    reasoning?: boolean;\n}',
+  },
+  {
+    name: 'CatalogOrigin',
+    declaration: 'export type CatalogOrigin = \'network\' | \'cache\' | \'none\';',
+  },
+  {
+    name: 'CatalogProviderSummary',
+    declaration: 'export interface CatalogProviderSummary {\n    id: string;\n    name?: string;\n    npm?: string;\n    api?: string;\n    env?: string[];\n    modelCount: number;\n}',
   },
   {
     name: 'ChangeRequestActivity',
@@ -8013,6 +8596,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface DirectoryRegistrationHandle {\n    (): void;\n    replace(entries: readonly LlmConfigurableProvider[]): void;\n}',
   },
   {
+    name: 'DispatchTaskIdentity',
+    declaration: 'export interface DispatchTaskIdentity {\n    readonly workspace: string;\n    readonly taskId: string;\n    readonly status: TaskStatus;\n    readonly createdAt?: string;\n    readonly replayed?: boolean;\n}',
+  },
+  {
+    name: 'DispatchTaskInput',
+    declaration: 'export interface DispatchTaskInput {\n    readonly workspaceId: string;\n    readonly goal?: string;\n    readonly title?: string;\n    readonly acceptance?: readonly string[];\n    readonly boundaries?: readonly string[];\n    readonly outputForm?: readonly string[];\n    readonly intentId?: string;\n    readonly intentVersion?: number;\n    readonly coverage?: readonly TaskCoverage[];\n    readonly nonCoverage?: readonly TaskNonCoverage[];\n    readonly taskType?: TaskType;\n    readonly budget?: TaskBudget;\n    readonly targetSessionId?: string;\n    readonly note?: string;\n    readonly requestId?: string;\n}',
+  },
+  {
     name: 'DocumentRenderer',
     declaration: 'export type DocumentRenderer = \'libreoffice\' | \'poppler\';',
   },
@@ -8197,12 +8788,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface EveryScheduleRecord {\n    readonly id: ScheduleId;\n    readonly kind: \'every\';\n    readonly title: string;\n    readonly prompt: string;\n    readonly everySeconds: number;\n    readonly scheduledAt: string;\n}',
   },
   {
+    name: 'ExtraParams',
+    declaration: 'export interface ExtraParams {\n    headers?: Record<string, string>;\n    body?: Record<string, JsonValue>;\n}',
+  },
+  {
     name: 'FeedbackCategory',
     declaration: 'export type FeedbackCategory = \'task-result\' | \'instruction-following\' | \'product-interaction\' | \'service-stability\' | \'resource-cost\' | \'security-privacy-permission\' | \'other\';',
   },
   {
     name: 'FiberState',
     declaration: 'export const enum FiberState {\n    PENDING,\n    LOADING,\n    ACTIVE,\n    FAILED,\n    DISPOSED,\n    UNLOADING\n}',
+  },
+  {
+    name: 'FileAccessOperation',
+    declaration: 'export type FileAccessOperation = \'read\' | \'write\' | \'list\';',
   },
   {
     name: 'FileAttachmentRef',
@@ -8223,6 +8822,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FileReferenceCandidate',
     declaration: 'export interface FileReferenceCandidate {\n    path: string;\n    kind: \'file\' | \'directory\';\n}',
+  },
+  {
+    name: 'FileSystem',
+    declaration: 'export abstract class FileSystem extends Service {\n    constructor(ctx: Context);\n    watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;\n    get sandboxMode(): SandboxMode | undefined;\n    abstract resolve(path: string, opts?: {\n        cwd?: string;\n        signal?: AbortSignal;\n    }): Promise<FsTarget>;\n    abstract processPath(target: FsTarget): string;\n    processPathFromHostPath(hostPath: string): string | undefined;\n    abstract fileUrl(target: FsTarget): string;\n    abstract contains(parent: FsTarget, child: FsTarget): boolean;\n    abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;\n    abstract lstat(path: string, opts?: {\n        cwd?: string;\n    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;\n    abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;\n    abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;\n    abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;\n    abstract readByteRange(target: FsTarget, range: {\n        offset: number;\n        length: number;\n    }, signal?: AbortSignal): Promise<Uint8Array>;\n    abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;\n    abstract writeText(target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise< /* …truncated — full shape in source */',
   },
   {
     name: 'FileUploadReceiptId',
@@ -8657,6 +9260,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface FsPathInfo {\n    version: FsVersion;\n    type: \'file\' | \'directory\' | \'symlink\' | \'other\';\n    size?: number;\n}',
   },
   {
+    name: 'FsRemoveOptions',
+    declaration: 'export interface FsRemoveOptions {\n    recursive?: boolean;\n}',
+  },
+  {
     name: 'FsTarget',
     declaration: 'export interface FsTarget {\n    targetKey: FsTargetKey;\n    displayPath: string;\n}',
   },
@@ -8667,6 +9274,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FsVersion',
     declaration: 'export type FsVersion = Branded<\'FsVersion\'>;',
+  },
+  {
+    name: 'FsWritableRootsProvider',
+    declaration: 'export type FsWritableRootsProvider = (session: Session) => readonly string[] | undefined;',
   },
   {
     name: 'FsWriteBytesOutcome',
@@ -9065,6 +9676,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type InstallSpecKind = \'registry\' | \'path\' | \'git\' | \'tarball\';',
   },
   {
+    name: 'InstructionFile',
+    declaration: 'export interface InstructionFile {\n    absolutePath: string;\n    displayPath: string;\n}',
+  },
+  {
     name: 'InvocationDescriptor',
     declaration: 'export interface InvocationDescriptor {\n    readonly id: string;\n    readonly service: string;\n    readonly namespace: string;\n    readonly method: string;\n    readonly implementation?: string;\n    readonly mode?: \'stream\';\n    readonly invocation: {\n        readonly kind: \'direct\';\n    } | {\n        readonly kind: \'context\';\n        readonly context: string;\n        readonly wire: string;\n        readonly codec: TypertCodec;\n    };\n    readonly scope?: {\n        readonly context: string;\n        readonly wire: string;\n    };\n    readonly parameters: readonly InvocationParameterDescriptor[];\n    readonly uplink?: {\n        readonly codec: TypertCodec;\n    };\n    readonly cancellation?: {\n        readonly parameter: \'signal\';\n    };\n    readonly result: TypertCodec;\n    readonly description?: string;\n    readonly sourceLocation?: InvocationSourceLocation;\n}',
   },
@@ -9205,10 +9820,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type JsonSchemaType = \'object\' | \'array\' | \'string\' | \'number\' | \'integer\' | \'boolean\' | \'null\';',
   },
   {
-    name: 'JsonValue',
-    declaration: 'export type JsonValue = null | boolean | number | string | JsonValue[] | {\n    [key: string]: JsonValue;\n};',
-  },
-  {
     name: 'KnownSubagentCatalogFields',
     declaration: 'export type KnownSubagentCatalogFields = {\n    readonly mode: \'one-shot\';\n    readonly label?: string;\n} | {\n    readonly mode: \'external\';\n    readonly label?: string;\n    readonly name?: string;\n} | {\n    readonly mode: \'continuable\';\n    readonly label: string;\n    readonly name?: string;\n};',
   },
@@ -9323,6 +9934,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'LlmRuntime',
     declaration: 'export class LlmRuntime extends TypertRemoteService {\n    constructor(ctx: Context);\n    registerAdapter(providers: string[], adapter: LlmAdapter): AdapterRegistrationHandle;\n    @Remote\n    listProviders(): LlmProviderInfo[];\n    registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;\n    @Remote\n    listConfigurableProviders(): LlmConfigurableProvider[];\n    registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;\n    async discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    @Remote(\'discoverModels\')\n    async remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;\n    providerRetryPolicy(provider: string): ResolvedRetryPolicy;\n    imageRequestPricing(provider: string, model: string): LlmImageRequestPricing | undefined;\n    imageRequestTarget(provider: string, model: string, image: ImageAttachmentRef): ImageRequestTarget;\n    fileRequestText(ref: FileAttachmentRef): string;\n    async listModels(provider: string): Promise<LlmModelInfo[]>;\n    async isModelInCatalog(provider: string, model: string): Promise<boolean>;\n    async resolveModelInfo(provider: string, model: string, signal?: AbortSignal): Promise<LlmResolvedModelInfo>;\n    async resolveCallConfig(config: LlmCallCo /* …truncated — full shape in source */',
+  },
+  {
+    name: 'LoadedInstructionFile',
+    declaration: 'export interface LoadedInstructionFile extends InstructionFile {\n    content: string;\n    version?: FsVersion;\n}',
   },
   {
     name: 'LocalAtInput',
@@ -9673,6 +10288,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ModelCatalogModel {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n    readonly reasoning?: ModelReasoning;\n    readonly badge?: LlmModelBadge;\n}',
   },
   {
+    name: 'ModelDefaults',
+    declaration: 'export interface ModelDefaults {\n    contextWindow?: number;\n    maxInputTokens?: number;\n    maxTokens?: number;\n    inputModalities?: string[];\n    outputModalities?: string[];\n    reasoningEfforts?: string[];\n    reasoningToggle?: boolean;\n    reasoningBudget?: {\n        min?: number;\n        max?: number;\n    };\n    toolCall?: boolean;\n    structuredOutput?: boolean;\n    interleavedField?: string;\n    npm?: string;\n    shape?: string;\n    status?: string;\n    cost?: ModelsDevModel[\'cost\'];\n}',
+  },
+  {
     name: 'ModelMessageSource',
     declaration: 'export interface ModelMessageSource extends AssistantProviderMetadata {\n    kind: \'model\';\n}',
   },
@@ -9695,6 +10314,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ModelReasoningEffort',
     declaration: 'export interface ModelReasoningEffort {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n}',
+  },
+  {
+    name: 'ModelsDevCatalog',
+    declaration: 'export default class ModelsDevCatalog extends TypertRemoteService {\n    static Config: z<Config>;\n    constructor(ctx: Context, config: Config);\n    whenReady(): Promise<void>;\n    get source(): CatalogOrigin;\n    get catalogFetchedAt(): number;\n    listProviders(): string[];\n    @Remote\n    async listCatalogProviders(): Promise<CatalogProviderSummary[]>;\n    @Remote\n    async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>;\n    getProvider(providerId: string): ModelsDevProvider | undefined;\n    getModel(providerId: string, modelId: string): ModelsDevModel | undefined;\n    resolveRoute(route: string): string;\n    resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined;\n    resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams;\n    configuredBodyKeys(route: string): string[];\n    refresh(): Promise<void>;\n}',
+  },
+  {
+    name: 'ModelsDevModel',
+    declaration: 'export interface ModelsDevModel {\n    id: string;\n    name?: string;\n    description?: string;\n    family?: string;\n    attachment?: boolean;\n    reasoning?: boolean;\n    reasoning_options?: ModelsDevReasoningOption[];\n    tool_call?: boolean;\n    structured_output?: boolean;\n    temperature?: boolean;\n    knowledge?: string;\n    release_date?: string;\n    last_updated?: string;\n    modalities?: {\n        input?: string[];\n        output?: string[];\n    };\n    open_weights?: boolean;\n    limit?: {\n        context?: number;\n        output?: number;\n        input?: number;\n    };\n    cost?: {\n        input?: number;\n        output?: number;\n        cache_read?: number;\n        cache_write?: number;\n        reasoning?: number;\n        [key: string]: unknown;\n    };\n    status?: \'alpha\' | \'beta\' | \'deprecated\' | (string & {});\n    interleaved?: boolean | {\n        field?: string;\n    };\n    provider?: {\n        npm?: string;\n        api?: string;\n        shape?: \'responses\' | \'completions\' | (string & {});\n    };\n    experimental?: {\n        modes?: Record<string, {\n            cost?: ModelsDevModel[\'cost\'];\n            provider?: ModelsDevModeProvider;\n        }>;\n    };\n}',
+  },
+  {
+    name: 'ModelsDevModeProvider',
+    declaration: 'export interface ModelsDevModeProvider {\n    headers?: Record<string, string>;\n    body?: Record<string, JsonValue>;\n}',
+  },
+  {
+    name: 'ModelsDevProvider',
+    declaration: 'export interface ModelsDevProvider {\n    id: string;\n    name?: string;\n    env?: string[];\n    npm?: string;\n    api?: string;\n    doc?: string;\n    models: Record<string, ModelsDevModel>;\n}',
+  },
+  {
+    name: 'ModelsDevReasoningOption',
+    declaration: 'export interface ModelsDevReasoningOption {\n    type: \'toggle\' | \'effort\' | \'budget_tokens\' | (string & {});\n    values?: string[];\n    min?: number;\n    max?: number;\n}',
   },
   {
     name: 'ModEvents',
@@ -9905,6 +10544,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PatchHunk {\n    lineNumber: number;\n    context?: string;\n    oldLines: string[];\n    newLines: string[];\n    isEndOfFile: boolean;\n}',
   },
   {
+    name: 'PathDenial',
+    declaration: 'export interface PathDenial {\n    readonly rule: PreparedPathRule;\n    readonly target: CanonicalTarget;\n}',
+  },
+  {
     name: 'PeerAdmission',
     declaration: 'export type PeerAdmission = {\n    readonly peer: PeerScope;\n} | {\n    readonly rejection: 401 | 403 | 503;\n};',
   },
@@ -9938,7 +10581,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PermissionSelection',
-    declaration: 'export interface PermissionSelection {\n    currentValue: string;\n}',
+    declaration: 'export interface PermissionSelection {\n    currentValue: string;\n    sandboxMode: string;\n    approvalPolicy: string;\n}',
   },
   {
     name: 'PiAiCompatProfile',
@@ -10109,20 +10752,44 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PreparedLlmCall {\n    readonly config: LlmCallConfig;\n    readonly retryPolicy: ResolvedRetryPolicy;\n    readonly context?: LlmModelContext;\n    readonly inputModalities?: readonly ModelModality[];\n    readonly systemPromptUpdate?: SystemPromptUpdate;\n    readonly toolUpdate?: ToolUpdate;\n    readonly adapterDefaults: LlmCallConfigAdapterDefaults;\n    stream(options: GenerateOptions): AsyncIterable<StreamChunk>;\n}',
   },
   {
+    name: 'PreparedPathRule',
+    declaration: 'export interface PreparedPathRule {\n    displayPath: string;\n    lexical: string;\n    physical?: string;\n    operations: ReadonlySet<FileAccessOperation>;\n    includeSelf: boolean;\n    reason?: string;\n}',
+  },
+  {
+    name: 'PreparedProfile',
+    declaration: 'export interface PreparedProfile {\n    name: string;\n    description: string;\n    paths: readonly PreparedPathRule[];\n    tools: readonly PreparedToolRule[];\n}',
+  },
+  {
     name: 'PreparedReferencedMessage',
     declaration: 'export interface PreparedReferencedMessage {\n    content: ContentBlock[];\n    additionalContext?: UserMessage;\n}',
+  },
+  {
+    name: 'PreparedToolRule',
+    declaration: 'export interface PreparedToolRule {\n    name: string;\n    reason?: string;\n}',
   },
   {
     name: 'PrepareSessionOptions',
     declaration: 'export type PrepareSessionOptions = (CreateSessionOptions & {\n    readonly eventState?: undefined;\n}) | RestoredSessionOptions;',
   },
   {
+    name: 'PresetCopy',
+    declaration: 'export interface PresetCopy {\n    readonly name: BuiltInPresetCopyKey;\n    readonly description: BuiltInPresetCopyKey;\n}',
+  },
+  {
     name: 'PresetDefinition',
-    declaration: 'export interface PresetDefinition {\n    readonly id: string;\n    readonly name?: string;\n    readonly description?: string;\n    readonly order?: number;\n    readonly plugins: readonly (Omit<EntryOptions, \'id\' | \'disabled\'> & {\n        id?: string;\n        disabled?: EntryOptions[\'disabled\'] | JsExpr;\n    })[];\n}',
+    declaration: 'export interface PresetDefinition {\n    readonly id: string;\n    readonly name?: string;\n    readonly description?: string;\n    readonly copy?: PresetCopy;\n    readonly role?: PresetRole;\n    readonly order?: number;\n    readonly extends?: string;\n    readonly remove?: readonly string[];\n    readonly override?: readonly PresetRowOverride[];\n    readonly add?: readonly (Omit<EntryOptions, \'id\' | \'disabled\'> & {\n        id?: string;\n        disabled?: EntryOptions[\'disabled\'] | JsExpr;\n    })[];\n    readonly plugins?: readonly (Omit<EntryOptions, \'id\' | \'disabled\'> & {\n        id?: string;\n        disabled?: EntryOptions[\'disabled\'] | JsExpr;\n    })[];\n}',
   },
   {
     name: 'PresetOption',
     declaration: 'export interface PresetOption {\n    value: string;\n    name: string;\n    description?: string;\n}',
+  },
+  {
+    name: 'PresetRole',
+    declaration: 'export type PresetRole = (typeof PRESET_ROLES)[number];',
+  },
+  {
+    name: 'PresetRowOverride',
+    declaration: 'export interface PresetRowOverride {\n    readonly id: string;\n    readonly config: unknown;\n}',
   },
   {
     name: 'PresetSpec',
@@ -10163,6 +10830,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ProfileReconciliation',
     declaration: 'export interface ProfileReconciliation {\n    warnings: string[];\n    pending: PendingModule[];\n    restartReason?: \'module-comparison\' | \'package-moved\';\n}',
+  },
+  {
+    name: 'ProgramResultAdaptation',
+    declaration: 'export type ProgramResultAdaptation = \'image\' | \'image-or-value\';',
   },
   {
     name: 'ProjectionChangeListener',
@@ -10581,6 +11252,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface RRuleScheduleRecord {\n    readonly kind: \'rrule\';\n    readonly id: ScheduleId;\n    readonly title: string;\n    readonly prompt: string;\n    readonly rrule: string;\n    readonly scheduledAt: string;\n}',
   },
   {
+    name: 'RulesScan',
+    declaration: 'export interface RulesScan {\n    files: LoadedInstructionFile[];\n    digest: string;\n}',
+  },
+  {
     name: 'RunnerFailureRule',
     declaration: 'export interface RunnerFailureRule {\n    allowedExitCodes?: readonly number[];\n    fatalSignatures: readonly string[];\n    informationalLines?: readonly string[];\n}',
   },
@@ -10594,11 +11269,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SandboxExecutionPolicy',
-    declaration: 'export interface SandboxExecutionPolicy {\n    mode: SandboxMode;\n    workspaceRoot: string;\n    additionalWritableRoots?: readonly string[];\n    sessionId?: SessionId;\n}',
+    declaration: 'export interface SandboxExecutionPolicy {\n    mode: SandboxMode;\n    workspaceRoot: string;\n    homeWriteRoots?: readonly string[];\n    excludePaths?: readonly string[];\n    additionalWritableRoots?: readonly string[];\n    fsAdditionalWritableRoots?: readonly string[];\n    homeWriteTempRoots?: readonly string[];\n    sessionId?: SessionId;\n}',
   },
   {
     name: 'SandboxMode',
-    declaration: 'export type SandboxMode = \'read-only\' | \'workspace-write\' | \'danger-full-access\';',
+    declaration: 'export type SandboxMode = \'read-only\' | \'workspace-write\' | \'home-write\' | \'danger-full-access\';',
   },
   {
     name: 'SandboxPolicy',
@@ -10786,7 +11461,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'Session',
-    declaration: 'export class Session {\n    get surface(): SessionSurface;\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n    get id(): SessionId;\n    readonly firstLiveSeq: SessionLogOffset;\n    readonly firstLifecycleSeq: SessionLogOffset;\n    static create(id: SessionId, seed?: readonly SessionEvent[], header?: SessionHeader, inheritedEventCount?: SessionLogOffset, projections?: readonly SessionMessageProjection[]): Session;\n    static fromRestore(id: SessionId, seed: readonly SessionEvent[], header: SessionHeader, inheritedEventCount: SessionLogOffset, eventState: SessionSeedEventState, projections?: readonly SessionMessageProjection[]): Session;\n    eventAt(seq: SessionSeq): SessionEvent | undefined;\n    snapshotEvents(fromSeq: SessionLogOffset = SessionLogOffset(0), toSeqExclusive: SessionLogOffset = this.seq): readonly SessionEvent[];\n    ownEvents(): readonly SessionEvent[];\n    isOwnSeq(seq: SessionSeq): boolean;\n    get seq(): SessionLogOffset;\n    get currentBatchPublication(): SessionEvent | undefined;\n    append(inputs: readonly SessionEventInput[]): readonly SessionEvent[];\n    append<T extends SessionEventType>(type: T, data: SessionEventMap[T], ...opts: T extends SurfaceEventType ? [\n        opts: SurfaceIntent<T>\n    ] : [\n    ]): SessionEvent<T>;\n    requestHeader(): EpochHeader | undefined;\n    requestContext(): RequestContext | undefined;\n    toolHistory(): ToolHistory;\n    deriveMessages(): Message[];\n    deriveEventMessage(event:  /* …truncated — full shape in source */',
+    declaration: 'export class Session {\n    get surface(): SessionSurface;\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n    get id(): SessionId;\n    readonly firstLiveSeq: SessionLogOffset;\n    readonly firstLifecycleSeq: SessionLogOffset;\n    static create(id: SessionId, seed?: readonly SessionEvent[], header?: SessionHeader, inheritedEventCount?: SessionLogOffset, projections?: readonly SessionMessageProjection[]): Session;\n    static fromRestore(id: SessionId, seed: readonly SessionEvent[], header: SessionHeader, inheritedEventCount: SessionLogOffset, eventState: SessionSeedEventState, projections?: readonly SessionMessageProjection[]): Session;\n    eventAt(seq: SessionSeq): SessionEvent | undefined;\n    snapshotEvents(fromSeq: SessionLogOffset = SessionLogOffset(0), toSeqExclusive: SessionLogOffset = this.seq): readonly SessionEvent[];\n    ownEvents(): readonly SessionEvent[];\n    isOwnSeq(seq: SessionSeq): boolean;\n    get seq(): SessionLogOffset;\n    get currentBatchPublication(): SessionEvent | undefined;\n    append(inputs: readonly SessionEventInput[]): readonly SessionEvent[];\n    append<T extends SessionEventType>(type: T, data: SessionEventMap[T], ...opts: T extends SurfaceEventType ? [\n        opts: SurfaceIntent<T>\n    ] : [\n        opts?: SessionAppendCompatibility\n    ]): SessionEvent<T>;\n    requestHeader(): EpochHeader | undefined;\n    requestContext(): RequestContext | undefined;\n    toolHistory(): ToolHistory;\n    deriveMessages(): /* …truncated — full shape in source */',
   },
   {
     name: 'SessionAccess',
@@ -10815,6 +11490,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionAddress',
     declaration: 'export type SessionAddress = {\n    readonly kind: \'session\';\n    readonly sessionId: SessionId;\n} | {\n    readonly kind: \'subagent\';\n    readonly parentSessionId: SessionId;\n    readonly childSessionId: SessionId;\n    readonly mode: \'one-shot\' | \'continuable\' | \'unknown\';\n};',
+  },
+  {
+    name: 'SessionAppendCompatibility',
+    declaration: 'export interface SessionAppendCompatibility {\n    readonly ignorable?: true;\n}',
   },
   {
     name: 'SessionAssistantStreamAttempt',
@@ -10849,6 +11528,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SessionCancelValue {\n    readonly accepted: true;\n}',
   },
   {
+    name: 'SessionCapability',
+    declaration: 'export interface SessionCapability {\n    readonly available: boolean;\n    readonly reason?: string;\n}',
+  },
+  {
     name: 'SessionChangeRequest',
     declaration: 'export interface SessionChangeRequest {\n    readonly url: string;\n    readonly origin: BindingOrigin;\n    readonly ref: ChangeRequestRef | null;\n    readonly update: ChangeRequestUpdate | null;\n}',
   },
@@ -10871,6 +11554,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionCreateValue',
     declaration: 'export interface SessionCreateValue {\n    readonly sessionId: SessionId;\n    readonly agentPreset?: string;\n}',
+  },
+  {
+    name: 'SessionDescribeValue',
+    declaration: 'export interface SessionDescribeValue {\n    readonly projections: {\n        readonly cache: SessionCapability;\n    };\n    readonly search: SessionCapability;\n    readonly attachments: SessionCapability;\n    readonly nativeOpen: SessionCapability;\n}',
   },
   {
     name: 'SessionEndInput',
@@ -11014,7 +11701,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionHandleReadResult',
-    declaration: 'export interface SessionHandleReadResult {\n    readonly eventState: SessionSeedEventState;\n    readonly events: readonly SessionEvent[];\n}',
+    declaration: 'export interface SessionHandleReadResult {\n    readonly eventState: SessionSeedEventState;\n    readonly events: readonly SessionEvent[];\n    readonly skipped?: SessionSkippedEvents | undefined;\n}',
   },
   {
     name: 'SessionHeader',
@@ -11114,7 +11801,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionObservation',
-    declaration: 'export interface SessionObservation extends Disposable {\n    readonly source: \'live\' | \'prepared\';\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffsetType;\n    readonly persistedEventCount?: SessionLogOffsetType;\n    readonly events: readonly SessionEvent[];\n    readonly cursor: SessionSeqCursor;\n    readonly revision?: SessionPersistenceRevision;\n    readonly projections?: ProjectionSnapshot;\n    retain(): SessionObservation;\n}',
+    declaration: 'export interface SessionObservation extends Disposable {\n    readonly source: \'live\' | \'prepared\';\n    readonly header: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffsetType;\n    readonly persistedEventCount?: SessionLogOffsetType;\n    readonly events: readonly SessionEvent[];\n    readonly cursor: SessionSeqCursor;\n    readonly revision?: SessionPersistenceRevision;\n    readonly skipped?: SessionSkippedEvents | undefined;\n    readonly projections?: ProjectionSnapshot;\n    retain(): SessionObservation;\n}',
   },
   {
     name: 'SessionObservationOptions',
@@ -11185,10 +11872,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type SessionProjectionFrame = {\n    readonly type: \'ready\';\n} | SessionProjectionChange;',
   },
   {
-    name: 'SessionProjectionHints',
-    declaration: 'export interface SessionProjectionHints {\n    readonly kind: \'cached\' | \'sequenced\';\n    readonly asOfSeq: number;\n    readonly values: Partial<SessionProjectionSummaryValues>;\n}',
-  },
-  {
     name: 'SessionProjectionMap',
     declaration: 'export interface SessionProjectionMap {\n}',
   },
@@ -11199,14 +11882,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionProjectionSummaryExcluded',
     declaration: 'export type SessionProjectionSummaryExcluded<T> = T & {\n    readonly [sessionProjectionSummaryExcluded]: true;\n};',
-  },
-  {
-    name: 'SessionProjectionSummaryExcludedKey',
-    declaration: 'export type SessionProjectionSummaryExcludedKey = {\n    [K in keyof SessionProjectionMap]: NonNullable<SessionProjectionMap[K]> extends SessionProjectionSummaryExcluded<unknown> ? K : never;\n}[keyof SessionProjectionMap];',
-  },
-  {
-    name: 'SessionProjectionSummaryValues',
-    declaration: 'export type SessionProjectionSummaryValues = Omit<SessionProjectionViewValues, SessionProjectionSummaryExcludedKey>;',
   },
   {
     name: 'SessionProjectionsValue',
@@ -11227,10 +11902,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionProjectionViewValue',
     declaration: 'export type SessionProjectionViewValue<T> = T extends SessionProjectionSummaryExcluded<infer Value> ? Value : T;',
-  },
-  {
-    name: 'SessionProjectionViewValues',
-    declaration: 'export type SessionProjectionViewValues = {\n    [K in keyof SessionProjectionMap]: SessionProjectionViewValue<SessionProjectionMap[K]>;\n};',
   },
   {
     name: 'SessionPromptRequest',
@@ -11293,6 +11964,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SessionResultRange {\n    from?: number;\n    to?: number;\n}',
   },
   {
+    name: 'SessionSearchAvailability',
+    declaration: 'export type SessionSearchAvailability = {\n    readonly available: true;\n} | {\n    readonly available: false;\n    readonly reason: string;\n};',
+  },
+  {
     name: 'SessionSearchCursor',
     declaration: 'export type SessionSearchCursor = Branded<\'SessionSearchCursor\'>;',
   },
@@ -11310,11 +11985,15 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionSearchPage',
-    declaration: 'export interface SessionSearchPage<T> {\n    items: readonly T[];\n    nextCursor?: SessionSearchCursor;\n}',
+    declaration: 'export interface SessionSearchPage<T> {\n    items: readonly T[];\n    nextCursor?: SessionSearchCursor;\n    warnings?: readonly SessionSearchWarning[];\n}',
   },
   {
     name: 'SessionSearchValue',
     declaration: 'export interface SessionSearchValue {\n    readonly items: readonly SessionSearchItem[];\n    readonly hasMore: boolean;\n}',
+  },
+  {
+    name: 'SessionSearchWarning',
+    declaration: 'export interface SessionSearchWarning {\n    readonly sessionId: string;\n    readonly code: string;\n    readonly message: string;\n}',
   },
   {
     name: 'SessionSeedEventState',
@@ -11335,6 +12014,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionSeqCursor',
     declaration: 'export type SessionSeqCursor = SessionSeq | -1;',
+  },
+  {
+    name: 'SessionSkippedEvents',
+    declaration: 'export interface SessionSkippedEvents {\n    readonly count: number;\n    readonly types: readonly string[];\n}',
   },
   {
     name: 'SessionStartInput',
@@ -11359,10 +12042,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionStorageMetadata',
     declaration: 'export interface SessionStorageMetadata {\n    readonly meta: SessionHeader;\n    readonly inheritedEventCount: SessionLogOffset;\n}',
-  },
-  {
-    name: 'SessionSummary',
-    declaration: 'export interface SessionSummary {\n    readonly agentAvailable: boolean;\n    readonly formatStatus?: \'current\' | \'migration-required\';\n    readonly sessionId: SessionId;\n    readonly updatedAt: number;\n    readonly running: boolean;\n    readonly blank: boolean;\n    readonly parentSessionId?: SessionId;\n    readonly origin?: SessionOrigin;\n    readonly cwd?: string;\n    readonly projections?: SessionProjectionHints;\n}',
   },
   {
     name: 'SessionSurface',
@@ -11793,12 +12472,56 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface StorageForms {\n}',
   },
   {
+    name: 'StoreCallOptions',
+    declaration: 'export interface StoreCallOptions {\n    signal?: AbortSignal;\n    scope?: StoreScope;\n}',
+  },
+  {
+    name: 'StoreCreateResult',
+    declaration: 'export interface StoreCreateResult {\n    path: string;\n    kind: \'file\' | \'directory\';\n}',
+  },
+  {
     name: 'StoredEvent',
     declaration: 'export interface StoredEvent {\n    digest: string;\n    message?: ImMessageKey;\n    receivedAt: number;\n}',
   },
   {
     name: 'StoredImageAttachment',
     declaration: 'export interface StoredImageAttachment {\n    ref: ImageAttachmentRef;\n    data: Uint8Array;\n}',
+  },
+  {
+    name: 'StoreEntry',
+    declaration: 'export interface StoreEntry {\n    path: string;\n    kind: StoreEntryKind;\n    size?: number;\n}',
+  },
+  {
+    name: 'StoreEntryKind',
+    declaration: 'export type StoreEntryKind = \'file\' | \'directory\' | \'other\';',
+  },
+  {
+    name: 'StoreQueryResult',
+    declaration: 'export interface StoreQueryResult {\n    path: string;\n    kind: \'file\' | \'directory\' | \'missing\' | \'other\';\n    entries: StoreEntry[];\n    text?: string;\n}',
+  },
+  {
+    name: 'StoreReadResult',
+    declaration: 'export interface StoreReadResult {\n    path: string;\n    text?: string;\n    version?: string;\n}',
+  },
+  {
+    name: 'StoreRemoveOptions',
+    declaration: 'export interface StoreRemoveOptions extends StoreCallOptions {\n    recursive?: boolean;\n}',
+  },
+  {
+    name: 'StoreRemoveResult',
+    declaration: 'export interface StoreRemoveResult {\n    path: string;\n    kind: \'file\' | \'directory\';\n}',
+  },
+  {
+    name: 'StoreScope',
+    declaration: 'export type StoreScope = \'global\' | \'workspace\';',
+  },
+  {
+    name: 'StoreWriteOptions',
+    declaration: 'export interface StoreWriteOptions extends StoreCallOptions {\n    expected?: string;\n}',
+  },
+  {
+    name: 'StoreWriteResult',
+    declaration: 'export interface StoreWriteResult {\n    path: string;\n    version?: string;\n}',
   },
   {
     name: 'StreamableHttpConfig',
@@ -12073,6 +12796,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SystemMessage extends MessageBase {\n    readonly role: \'system\';\n    readonly source: MessageSourceMap[\'system-prompt\'];\n}',
   },
   {
+    name: 'SystemPlatform',
+    declaration: 'export type SystemPlatform = \'win32\' | \'posix\';',
+  },
+  {
     name: 'SystemPrompt',
     declaration: 'export class SystemPrompt extends Service {\n    static inject;\n    static Config: z<Config>;\n    constructor(ctx: Context, config: Config);\n    section(section: PromptSection): () => void;\n    getSectionOrder(name: PromptSectionOrderName): number;\n    getContextOrder(name: PromptContextOrderName): number;\n    context(context: PromptContext): () => void;\n    suppressRuntimeContext(): () => void;\n    tools(provider: (context: AssembleContext) => ToolProviderResult): () => void;\n    variable(name: string, provider: (context: AssembleContext) => string | undefined): () => void;\n    refreshContext(assembly: PromptAssembly, context: AssembleContext = {}): PromptAssembly;\n    async assemble(context: AssembleContext = {}): Promise<PromptAssembly>;\n}',
   },
@@ -12103,6 +12830,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TableValueOf',
     declaration: 'export type TableValueOf<S extends DomainSpec, N extends keyof S[\'tables\']> = S[\'tables\'][N] extends DomainTableSpec<string, infer V> ? V : never;',
+  },
+  {
+    name: 'TaskBudget',
+    declaration: 'export interface TaskBudget {\n    readonly maxRounds?: number | undefined;\n    readonly maxTokens?: number | undefined;\n    readonly maxWallClockMs?: number | undefined;\n}',
+  },
+  {
+    name: 'TaskCoverage',
+    declaration: 'export interface TaskCoverage {\n    readonly point: string;\n    readonly brief: string;\n    readonly note?: string | undefined;\n}',
+  },
+  {
+    name: 'TaskNonCoverage',
+    declaration: 'export interface TaskNonCoverage {\n    readonly point: string;\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'TaskStatus',
+    declaration: 'export type TaskStatus = \'pending\' | \'in_progress\' | \'waiting_review\' | \'done\' | \'blocked\' | \'cancelled\';',
+  },
+  {
+    name: 'TaskType',
+    declaration: 'export type TaskType = \'analysis-diagnosis\' | \'fix\' | \'test-verification\' | \'migration-deployment\' | \'design-document\' | \'other\';',
   },
   {
     name: 'TeamTaskAction',
@@ -12174,7 +12921,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TerminalSandboxMode',
-    declaration: 'export type TerminalSandboxMode = \'read-only\' | \'workspace-write\' | \'danger-full-access\';',
+    declaration: 'export type TerminalSandboxMode = \'read-only\' | \'workspace-write\' | \'home-write\' | \'danger-full-access\';',
   },
   {
     name: 'TerminalScreenMark',
@@ -12314,7 +13061,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ToolDefinition',
-    declaration: 'export interface ToolDefinition extends ToolSchema {\n    readonly output: ToolOutputDefinition;\n    execute(args: unknown, exec: ToolRunContext): Promise<unknown>;\n    projectContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined;\n    finalizeContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined;\n    timeoutMs?: number;\n    readonly guidance?: ToolGuidance;\n    isConcurrencySafe?(args: unknown): boolean;\n    presentCall?(args: unknown): ToolCallView | undefined;\n    presentResult?(args: unknown, result: ToolResult): ToolResultView | undefined;\n}',
+    declaration: 'export interface ToolDefinition extends ToolSchema {\n    readonly minRole?: AgentRole;\n    readonly output: ToolOutputDefinition;\n    readonly programResult?: ProgramResultAdaptation;\n    execute(args: unknown, exec: ToolRunContext): Promise<unknown>;\n    projectContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined;\n    finalizeContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined;\n    timeoutMs?: number;\n    readonly guidance?: ToolGuidance;\n    isConcurrencySafe?(args: unknown): boolean;\n    presentCall?(args: unknown): ToolCallView | undefined;\n    presentResult?(args: unknown, result: ToolResult): ToolResultView | undefined;\n}',
   },
   {
     name: 'ToolDispatchExecution',
@@ -12422,7 +13169,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ToolsService',
-    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    setRoot(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
+    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    resolve(options: {\n        readonly agent?: ScopeKey;\n        readonly modelSelection?: unknown;\n        readonly signal?: AbortSignal;\n    } = {}): {\n        view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition>;\n        dispose(): void;\n    };\n    setRoot(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
   },
   {
     name: 'ToolStep',
@@ -12491,6 +13238,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TurnStartResult',
     declaration: 'export interface TurnStartResult {\n    turnId: string;\n}',
+  },
+  {
+    name: 'TurnStoppingDecision',
+    declaration: 'export interface TurnStoppingDecision {\n    readonly blocked?: string;\n}',
   },
   {
     name: 'TurnUsage',
@@ -12754,7 +13505,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'WebFetchResult',
-    declaration: 'export interface WebFetchResult {\n    readonly url: string;\n    readonly statusCode: number;\n    readonly body: WebFetchBody;\n    readonly truncated: boolean;\n}',
+    declaration: 'export interface WebFetchResult {\n    readonly url: string;\n    readonly statusCode?: number;\n    readonly body: WebFetchBody;\n    readonly truncated: boolean;\n}',
   },
   {
     name: 'WebFetchResultView',
@@ -12918,7 +13669,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'Workspace',
-    declaration: 'export interface Workspace {\n    readonly id: WorkspaceId;\n    readonly path: string;\n    readonly title: string;\n    readonly createdAt: string;\n    readonly updatedAt: string;\n    readonly sessionIds: readonly SessionId[];\n    getSessionHeaders(): readonly SessionHeader[];\n    setTitle(title: string): Promise<void>;\n    attachSession(sessionId: SessionId): Promise<void>;\n    insertSessionBefore(sessionId: SessionId, beforeSessionId?: SessionId): Promise<void>;\n    detachSession(sessionId: SessionId): Promise<void>;\n    status(): Promise<\'ok\' | \'missing-dir\'>;\n}',
+    declaration: 'export interface Workspace {\n    readonly id: WorkspaceId;\n    readonly path: string;\n    readonly title: string;\n    readonly role: \'agent\' | \'super\';\n    readonly createdAt: string;\n    readonly updatedAt: string;\n    readonly sessionIds: readonly SessionId[];\n    getSessionHeaders(): readonly SessionHeader[];\n    setTitle(title: string): Promise<void>;\n    setRole(role: \'agent\' | \'super\'): Promise<void>;\n    attachSession(sessionId: SessionId): Promise<void>;\n    insertSessionBefore(sessionId: SessionId, beforeSessionId?: SessionId): Promise<void>;\n    detachSession(sessionId: SessionId): Promise<void>;\n    status(): Promise<\'ok\' | \'missing-dir\'>;\n}',
   },
   {
     name: 'WorkspaceArchiveSessionRequest',
@@ -13066,7 +13817,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'WorkspaceView',
-    declaration: 'export interface WorkspaceView {\n    readonly workspaceId: WorkspaceId;\n    readonly path: string;\n    readonly title: string;\n    readonly sessionIds: readonly SessionId[];\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
+    declaration: 'export interface WorkspaceView {\n    readonly workspaceId: WorkspaceId;\n    readonly path: string;\n    readonly title: string;\n    readonly role: \'agent\' | \'super\';\n    readonly sessionIds: readonly SessionId[];\n    readonly createdAt: string;\n    readonly updatedAt: string;\n}',
   },
   {
     name: 'WorktreeCleanup',

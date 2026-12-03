@@ -27,23 +27,23 @@ id: 2026-10-21-system-section-admissions
 baseline: false
 changes:
   - root: "event:agent/inbox/spliced"
-    previous: "2026-11-09-sdk-prompt-time-zone"
+    previous: "2026-11-18-jira-retirement"
     after: "2719cd69e8ef5794adcb6ff3df522c33eff0b2677a122a0568d207a8e0147498"
     decision: same-version
   - root: "event:developer/message"
-    previous: "2026-11-09-sdk-prompt-time-zone"
+    previous: "2026-11-18-jira-retirement"
     after: "ce9404e050df94628d8c18d9dbae6e26503a072a7a3ddcff0a43e87f0ec8b6f4"
     decision: same-version
   - root: "event:session/title-llm-request"
-    previous: "2026-11-09-sdk-prompt-time-zone"
+    previous: "2026-11-18-jira-retirement"
     after: "1127571148780ee147ee31292fb43e0637b8e035e88f8759036458dfaae06545"
     decision: same-version
   - root: "event:system/message"
-    previous: "2026-09-16-session-format-v4"
+    previous: "2026-11-18-remove-critical-event-marker"
     after: "ed3b0ee800e0ef9ab6ddd10cb18ac8ea2e866f624e599a5201ff7ddc74780c5d"
     decision: same-version
   - root: "event:user/message"
-    previous: "2026-11-09-sdk-prompt-time-zone"
+    previous: "2026-11-18-jira-retirement"
     after: "8fc8f70451996be0a0d33a548f23562ccb258fd7fed18c8e51b380e8d6777950"
     decision: same-version
 ```

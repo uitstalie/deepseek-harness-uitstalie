@@ -444,7 +444,9 @@ declare module '@deepseek-ai/cordis' {
      */
     'agent/error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; error: unknown }): void
   }
-}/** A listener's verdict on whether the finishing turn may end. */
+}
+
+/** A listener's verdict on whether the finishing turn may end. */
 export interface TurnStoppingDecision {
   /** Reason the turn must end `blocked`; omitted/undefined lets the turn end normally. */
   readonly blocked?: string

@@ -155,6 +155,12 @@ export function missingPatchTargets(
   }
   return missing
 }
+
+/**
+ * Print one stderr line per profile bundle the resolution skipped, with its reason.
+ * @param binName - the diagnostic prefix.
+ * @param profile - the computed resolution carrying the skipped bundles.
+ */
 export function reportSkippedBundles(binName: string, profile: Pick<Profile, 'skippedBundles'>): void {
   for (const { packageName, reason } of profile.skippedBundles) {
     process.stderr.write(`${binName}: skipping profile bundle ${JSON.stringify(packageName)}: ${reason}\n`)

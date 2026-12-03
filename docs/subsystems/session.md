@@ -1247,6 +1247,12 @@ get(id: SessionId): Session | undefined
 listSessions(): Session[]
 
 /**
+ * Compatibility alias for branch-local callers that listed live sessions as `list()`.
+ * @returns the same live-session array `listSessions()` returns.
+ */
+list(): Session[]
+
+/**
  * Create an independent live session from an exact prefix of a live source.
  * `boundary` is an inclusive source event seq; omitted means the source's
  * current last event. An open tail receives synthetic tool results and

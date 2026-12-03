@@ -12,8 +12,8 @@
   en: 9cb0ea56ecd59bc4
   zh: 526bdd7c43d31395
 /deepseek-ai-dsh-home-backup/table-of-contents:
-  en: 8a6ef99440e76035
-  zh: b9e4b9d354abecdc
+  en: ed85a5af0d3ac5f3
+  zh: fe78e6a93a067da5
 /deepseek-ai-dsh-home-backup/use-this-package:
   en: bbff250eba0f1b89
   zh: 0a618f05cc88ee2b
@@ -24,14 +24,20 @@
   en: 436a1d05f37c8eda
   zh: 74e68f84bc8046b7
 /deepseek-ai-dsh-home-backup/use-this-package/restoring:
-  en: c8b507c6874c02dd
-  zh: 64b5fc0a60c84a4a
+  en: 0c0656eba86d5068
+  zh: d190767bc84dbdb5
+/deepseek-ai-dsh-home-backup/home-inventory:
+  en: 65c85d20c3f20efc
+  zh: 14a8ef42b6a8355d
+/deepseek-ai-dsh-home-backup/model-experience:
+  en: 64f3437e4e98ad0f
+  zh: d9de822c499d5e54
+/deepseek-ai-dsh-home-backup/model-experience/kv-cache-effect:
+  en: a40163890ef08352
+  zh: 3715e4ef83ae5fc8
 /deepseek-ai-dsh-home-backup/known-limitations-and-deferred-work:
-  en: fcb849cab93f8526
-  zh: 0e0e85a8167fc3d2
+  en: c4841c46c765e655
+  zh: 893b7480ff06a732
 /deepseek-ai-dsh-home-backup/known-limitations-and-deferred-work/dev-note:
   en: 61c2a1f6d7f1beca
   zh: 008094971b8f803f
-/deepseek-ai-dsh-home-backup/home-inventory:
-  en: 2689433849112311
-  zh: 947c48b3345e80e4

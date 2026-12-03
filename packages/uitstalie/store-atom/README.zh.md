@@ -17,6 +17,7 @@ kind: "package-reference"
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
+- [模型体验](#model-experience)
 - [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
@@ -68,6 +69,15 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 
 工作区根是 `<projectRoot>/.dsh`，项目根由会话 cwd 按 `.git` 标记发现。挂载了环境原子时，全局根取 `ctx.systemEnvironment.dshHome()`，否则回退 `resolveDshHome()`（设置了 `$DSH_HOME` 就用它，否则 `~/.dsh`）；挂载时包含判定也由该原子提供，独立组合则保留本原子自己的路径检查。任何会话模式下都可以读。工作区写用会话策略；全局写沿用同一个模式（`read-only` 会话仍会拒绝），并只为这次调用把存储自己的根 `$DSH_HOME` 授予进程内围栏，因此 `$DSH_HOME` 下的普通文件操作仍到不了那里。
 
+<a id="model-experience"></a>
+## 模型体验
+
+间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文；存储本身不构造任何消息。
+
+#### KV Cache 影响
+
+经指令来源进入提示词的规则会延长可复用前缀；规则被编辑会重新发出该基线，并从该点起使复用失效。存储自身的读写不影响任何已缓存前缀。
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
@@ -76,7 +86,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 - **全局 scope 是授予，不是围栏。** 全局写沿用调用会话的模式，围栏只为这一次调用授予存储自己的根；真正约束目标的是存储的路径检查，不是围栏。把任意存储路径暴露给模型的调用方仍可写到 `$DSH_HOME` 下任何位置。
 - **工作区 scope 仍需要会话。** 根解析与写入门来自会话的项目与策略。全局写可以选传会话来取模式；不传就用部署默认模式，两种情况下根都仍是 `$DSH_HOME`。
 
-## 开发备注
+### 开发备注
 
 <a id="dev-note"></a>
 

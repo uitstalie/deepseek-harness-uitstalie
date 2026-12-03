@@ -14,6 +14,8 @@ kind: "package-reference"
 ## 目录
 
 - [使用本包](#use-this-package)
+- [home 清单](#home-inventory)
+- [模型体验](#model-experience)
 - [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
@@ -48,8 +50,23 @@ kind: "package-reference"
 
 -----
 
-<a id="known-limitations-and-deferred-work"></a>
+<a id="home-inventory"></a>
+## home 清单
+
+每个 manifest 都会记录 Harness home 的每个顶层条目及 `covered` 标志：选择集复制了该条目时为 `true`，仅记录其存在时为 `false`。插件挂载时会拿最新快照的清单与当前 home 对比，把消失的条目名写进告警。出现告警意味着数据丢失而不是可恢复机会：`covered: false` 的条目从未被复制，无法从该快照恢复。
+
+<a id="model-experience"></a>
+## 模型体验
+
+无：定时快照只在宿主路径之间复制会话、存储与 profile 配置，从不构造或改写模型请求。
+
+#### KV Cache 影响
+
+无：快照不改变任何模型输入，因此不影响任何已缓存前缀。
+
 ## 已知限制与后续工作
+
+<a id="known-limitations-and-deferred-work"></a>
 
 - **完整复制而非增量** — 每份快照都完整复制所选目录，磁盘占用随快照数 × 数据量增长，靠保留策略而不是增量存储来约束。
 - **不做加密** — 快照就是普通文件副本。把目标目录放在受保护的卷上，并保持 `credentials` 关闭，除非该卷满足要求。
@@ -70,7 +87,3 @@ kind: "package-reference"
 - **目标目录是用户配置而非派生路径；把该行挂到网络共享的部署自行负责该共享的保留策略。**
 
 </details>
-
-## home 清单
-
-每个 manifest 都会记录 Harness home 的每个顶层条目及 `covered` 标志：选择集复制了该条目时为 `true`，仅记录其存在时为 `false`。插件挂载时会拿最新快照的清单与当前 home 对比，把消失的条目名写进告警。出现告警意味着数据丢失而不是可恢复机会：`covered: false` 的条目从未被复制，无法从该快照恢复。

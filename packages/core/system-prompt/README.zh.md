@@ -168,7 +168,7 @@ ctx.systemPrompt.variable('response_language', () => 'English')
 
 #### 模型看到什么
 
-首次接受的组装会在用户消息之前提交初始 `system/message`，即使所有段都为空。非空段提供其文本；空头节点保留在日志和表层中，但不产生模型请求消息。被拒绝的组装或提交前取消都不会写入系统头节点。后续准入追加文本或顺序变化的段，可在新文本前附上 `replacement` 通知。省略通知时会指出被替换的段；空通知省略此前缀。显式空文本更新使用其替换通知；未提供时使用默认撤回通知。只有所有可见注册均已释放，且此前已向该 Session 提交过来源时，才会发送退役通知，随后移出已提交投影。压缩后的下一次请求被接受时，组装重新求值活跃来源，在头节点提交当前指令，包括上次普通准入后的变更。运行时上下文仍是独立的带来源用户角色快照。
+首次接受的组装会在用户消息之前提交初始 `system/message`，即使所有段都为空。非空段提供其文本；空头节点保留在日志和表层中，但不产生模型请求消息。被拒绝的组装或提交前取消都不会写入系统头节点。后续准入追加文本或顺序变化的段，可在新文本前附上 `replacement` 通知。省略通知时会指出被替换的段；空通知省略此前缀。显式空文本更新使用其替换通知；未提供时使用默认撤回通知。只有所有可见注册均已释放，且此前已向该 Session 提交过来源时，才会发送退役通知，随后移出已提交投影。压缩后的下一次请求被接受时，组装重新求值活跃来源，在头节点提交当前指令，包括上次普通准入后的变更。运行时上下文仍是独立的带来源用户角色快照。顺序 `10` 的 `harness:hard-boundary` 段位于部署 persona 前缀之后；下面两个开场白都由 harness 拥有并共用 `includeHarnessIdentity`，persona 或风格配置都无法改写它们。
 
 ##### harness 身份与安全边界
 
@@ -176,15 +176,13 @@ ctx.systemPrompt.variable('response_language', () => 'English')
 You are an AI agent powered by DeepSeek Harness.
 ```
 
-顺序 `10` 的 `harness:hard-boundary` 段位于部署 persona 前缀之后：
+##### 硬边界
 
 ```markdown
 Hard boundary:
 
 Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
 ```
-
-两个开场白都由 harness 拥有并共用 `includeHarnessIdentity`，persona 或风格配置都无法改写它们。
 
 #### Token 影响
 

@@ -168,7 +168,7 @@ The package-level contract is enough for most consumers; read these when you nee
 
 #### What the model sees
 
-The first accepted assembly commits an initial `system/message` before user messages, including when every section is empty. Nonempty sections supply its text; an empty head remains in the log and surface but contributes no model-request message. Rejected assemblies and cancellation before commitment write no system head. Later admissions append changed text or order, with an optional `replacement` notice before new text. Omitting the notice names the replaced section; an empty notice suppresses that prefix. An explicitly empty text update uses its replacement notice, or a default retraction if none is supplied. A source sends its retirement notice only after every visible registration is disposed and only if previously committed in that Session, then leaves the committed projection. At the next accepted request after compaction, assembly evaluates active sources again and commits their current instructions at the head, including changes since the last ordinary admission. Runtime context remains a separate sourced user-role snapshot.
+The first accepted assembly commits an initial `system/message` before user messages, including when every section is empty. Nonempty sections supply its text; an empty head remains in the log and surface but contributes no model-request message. Rejected assemblies and cancellation before commitment write no system head. Later admissions append changed text or order, with an optional `replacement` notice before new text. Omitting the notice names the replaced section; an empty notice suppresses that prefix. An explicitly empty text update uses its replacement notice, or a default retraction if none is supplied. A source sends its retirement notice only after every visible registration is disposed and only if previously committed in that Session, then leaves the committed projection. At the next accepted request after compaction, assembly evaluates active sources again and commits their current instructions at the head, including changes since the last ordinary admission. Runtime context remains a separate sourced user-role snapshot. The `harness:hard-boundary` section at order `10` follows the deployment persona prefix, and both openers below are harness-owned and share `includeHarnessIdentity`; neither is reachable from persona or style configuration.
 
 ##### Harness identity and safety boundary
 
@@ -176,15 +176,13 @@ The first accepted assembly commits an initial `system/message` before user mess
 You are an AI agent powered by DeepSeek Harness.
 ```
 
-The `harness:hard-boundary` section at order `10` follows the deployment persona prefix:
+##### Hard boundary
 
 ```markdown
 Hard boundary:
 
 Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
 ```
-
-Both openers are harness-owned and share `includeHarnessIdentity`; neither is reachable from persona or style configuration.
 
 #### Token effect
 

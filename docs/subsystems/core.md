@@ -61,7 +61,7 @@ Source: [`packages/core/agent/src/types.ts`](../../packages/core/agent/src/types
 interface Agent {
   /** Session-backed Agent identity. */
   readonly id: SessionId
-  /** Effective role of this Agent; live registries always set it, minimal test faces may omit it. */
+  /** Effective role of this Agent, sealed at creation; a test face that never reads it may omit it. */
   readonly role?: AgentRole
   /** Route fallback and output controls; live accessors apply until the Session records a selection or request. */
   readonly options: AgentOptions
@@ -647,6 +647,18 @@ composeFrom(ctx: Context, parent: Context): string | undefined
  */
 composedPreset(ctx: Context): string | undefined
 
+/**
+ * Resolve an Agent's tier role from the preset it composes.
+ *
+ * The declaration is the only authority: neither the Agent's `options.role`
+ * nor its durable lineage participates, so an Agent whose preset names no role
+ * has no tier role instead of one inferred from its options or its header.
+ * @param agent - live Agent carrying its preset binding.
+ * @returns the role the composed preset declares, or undefined when it declares
+ *   none or the Agent composes no preset.
+ */
+presetRoleOf(agent: Agent): PresetRole | undefined
+
 /** Read a service supplied inside an Agent's isolated preset group.
  * @param agent Agent whose composition is queried.
  * @param name Cordis service name.
@@ -697,8 +709,9 @@ Initiator methods provide same-process causal attribution only. Ambient presence
 ```ts cordis-catalog
 /**
  * Resolve one live Agent's effective role.
- * @param agent - Agent carrying durable lineage and live options.
- * @returns the explicit child/super role, otherwise `agent`.
+ * @param agent - Agent whose creator resolved the role when it was constructed.
+ * @returns the role sealed at creation; the explicit child, super, or ordinary Agent role.
+ * @throws when the Agent carries no resolved role, or a value outside `AgentRole`.
  */
 roleOf(agent: Agent): AgentRole
 
@@ -878,6 +891,32 @@ Process-local assistant-stream publication. Chunk frames are transient; the loop
  * @mode emit
  */
 'agent/assistant-stream'(this: Scoped<Agent>, payload: { agent: Agent; frame: AssistantStreamFrame }): void
+```
+
+Types: [Scoped](scope.md)
+
+Source: [`packages/core/agent/src/runtime-types.ts`](../../packages/core/agent/src/runtime-types.ts)
+
+<a id="agentcancel--emit"></a>
+
+#### `agent/cancel` — emit
+
+An explicit cancellation reached a live Agent: the user's stop or abort, a parent Agent's interrupt, a hook, or disposal. Dispatched synchronously before the active turn or maintenance task aborts, and also when the Agent is already idle, so listeners can stop work this Agent owns with the same request. An ordinary turn end never dispatches it. The notification grants no authority and its asynchronous teardown is not awaited here.
+
+```ts cordis-catalog
+/**
+ * An explicit cancellation reached a live Agent: the user's stop or abort, a
+ * parent Agent's interrupt, a hook, or disposal. Dispatched synchronously
+ * before the active turn or maintenance task aborts, and also when the Agent
+ * is already idle, so listeners can stop work this Agent owns with the same
+ * request. An ordinary turn end never dispatches it. The notification grants
+ * no authority and its asynchronous teardown is not awaited here.
+ * @param payload.agent - the Agent whose work was cancelled.
+ * @param payload.cause - why the Agent's activity was cancelled.
+ * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+ * @mode emit
+ */
+'agent/cancel'(this: Scoped<Agent>, payload: { agent: Agent; cause: AgentCancelCause }): void
 ```
 
 Types: [Scoped](scope.md)
@@ -1125,7 +1164,7 @@ The turn is about to close: the model owes no response (no live tool calls, no f
  * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
  * @mode serial
  */
-'agent/turn-stopping'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<void> | void
+'agent/turn-stopping'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<TurnStoppingDecision | void> | TurnStoppingDecision | void
 ```
 
 Types: [Scoped](scope.md)

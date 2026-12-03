@@ -2,21 +2,39 @@
 # section, a hash of its English and Chinese blocks outside code blocks and generated regions.
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/tool-writing-lint/README.md
+/:
+  en: 1ed34058fa0ad1a0
+  zh: 5314b1f48046de41
 /deepseek-ai-dsh-tool-writing-lint:
-  en: 09cce5c681ee5997
-  zh: fcb5fb35b6d2cbe5
+  en: 7bb8c5292e2dc3b6
+  zh: 3fcba7133c6f8aef
+/deepseek-ai-dsh-tool-writing-lint/summary:
+  en: cf2633d198e8adc3
+  zh: 6eeacc1c830bb0e2
+/deepseek-ai-dsh-tool-writing-lint/table-of-contents:
+  en: 4e53164159b5ce41
+  zh: 409dbcd0b70249c0
 /deepseek-ai-dsh-tool-writing-lint/use-this-package:
-  en: 1004b942fb10b688
-  zh: 11dc458220c71c0d
+  en: 13c8755cc8c50056
+  zh: b9789aea25e608f5
 /deepseek-ai-dsh-tool-writing-lint/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
-/deepseek-ai-dsh-tool-writing-lint/model-experience/what-the-model-sees:
-  en: e5595e48735146de
-  zh: 899e50397a2d8cef
-/deepseek-ai-dsh-tool-writing-lint/model-experience/token-effect:
-  en: a380b881a5628d35
-  zh: f0a86c5ef5f795b1
-/deepseek-ai-dsh-tool-writing-lint/known-limitations:
-  en: 8a94eb4f0f993f84
-  zh: 9cbe62f1c3f4facd
+/deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report:
+  en: 14830a784df21112
+  zh: fd5f8e0e05e28893
+/deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/what-the-model-sees:
+  en: 3cc11b93c80cb458
+  zh: f251ed799fae2c87
+/deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/token-effect:
+  en: fe25de9916d03a09
+  zh: 722f0555f6e2d4f8
+/deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/kv-cache-effect:
+  en: 2180de350c25833a
+  zh: eb5f27121a91997f
+/deepseek-ai-dsh-tool-writing-lint/known-limitations-and-deferred-work:
+  en: 5efc3e9f0a904e47
+  zh: 190527e74c45f816
+/deepseek-ai-dsh-tool-writing-lint/known-limitations-and-deferred-work/dev-note:
+  en: f2a4ffd12c1884f0
+  zh: 1f0cb25816ab8ca0

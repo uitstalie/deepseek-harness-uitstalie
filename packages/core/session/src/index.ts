@@ -1133,7 +1133,10 @@ export class SessionStore extends Service {
     return [...this.store.values()].map(entry => entry.session)
   }
 
-  /** Compatibility alias for branch-local callers that listed live sessions as `list()`. */
+  /**
+   * Compatibility alias for branch-local callers that listed live sessions as `list()`.
+   * @returns the same live-session array `listSessions()` returns.
+   */
   list(): Session[] {
     return this.listSessions()
   }

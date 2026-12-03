@@ -452,13 +452,21 @@ export class ToolsService extends Service implements ToolRegistry {
     return roleAllows(role, toolMinRole(definition))
   }
 
-  /** Compatibility projection of the visible tool schemas for one scope. */
+  /**
+   * Compatibility projection of the visible tool schemas for one scope.
+   * @param scope - the viewing Agent whose role and deferred set select the schemas; omitted reads the unscoped catalog.
+   * @returns the model-facing schemas for the selected tools.
+   */
   schemas(scope?: ScopeKey): readonly import('@deepseek-ai/dsh-llm').ToolSchema[] {
     const deferred = this.deferredNames(scope)
     return this.getAll(scope).map(definition => projectToolSchema(definition, false, deferred.has(definition.name)))
   }
 
-  /** Compatibility step view for branch-local callers that pinned definitions mid-turn. */
+  /**
+   * Compatibility step view for branch-local callers that pinned definitions mid-turn.
+   * @param options - the viewing Agent plus the ignored mid-turn selection and signal fields.
+   * @returns a view over the pinned definitions and a no-op disposer.
+   */
   resolve(options: { readonly agent?: ScopeKey; readonly modelSelection?: unknown; readonly signal?: AbortSignal } = {}): {
     view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition>
     dispose(): void

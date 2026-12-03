@@ -125,10 +125,9 @@ contextPressure(session: Session): Pick<ContextPressureProjection, 'pressureToke
  * pricing every node is priced under: a route whose adapter declares image
  * pricing charges each retained image its visual tokens plus its
  * model-visible text, while other routes keep the fixed heuristic. Provider
- * usage is reused only when the latest successful call's canonical request
- * envelope matches `requestHeader` and its total is no lower than that
- * call's full route-priced anchor; otherwise the complete envelope and
- * surface are repriced. The anchor includes all surface nodes immediately
+ * usage is reused whenever the latest successful call's canonical request
+ * envelope matches `requestHeader`; the heuristic prices only a call that
+ * reported no usage. The anchor includes all surface nodes immediately
  * before the assistant message, including inputs admitted after step/start.
  *
  * `requestHeader` replaces the latest logged envelope for pressure and node
