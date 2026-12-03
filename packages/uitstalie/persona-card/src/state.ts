@@ -167,11 +167,12 @@ export function personaStateMessage(record: PersonaStateRecord | undefined): Use
 }
 
 /**
- * Replace this session's previous state message, or append the first one.
+ * Replace this session's previous state message, or append a new one.
  *
- * The target is process-local: the provider remembers the seq it wrote. When the target left the
- * surface (a compaction), the append fallback keeps the new state visible.
- * @param ctx - plugin context, for the debug log on a stale target.
+ * The target is process-local: the provider remembers the seq it wrote. When the target is no
+ * longer on the surface (a compaction shadowed it), the new state is appended so it stays
+ * visible; every other append failure reaches its caller.
+ * @param ctx - plugin context, for the debug log on a surface-less target.
  * @param session - session receiving the message.
  * @param record - state to render, or undefined for a cleared placeholder.
  * @param targets - provider-owned map of session id to the last state message seq.
@@ -185,19 +186,19 @@ export function syncPersonaStateMessage(
   const sessionId = String(session.id)
   const message = personaStateMessage(record)
   const target = targets.get(sessionId)
-  if (target === undefined) {
-    targets.set(sessionId, session.append('user/message', message, { surfaceOp: 'append' }).seq)
-    return
-  }
-  try {
-    targets.set(sessionId, session.append('user/message', message, {
+  let seq: SessionSeq
+  if (target !== undefined && session.surface.nodes.includes(target)) {
+    seq = session.append('user/message', message, {
       surfaceOp: { op: 'replace', startSeq: target, endSeq: target },
       sourceEventSeqs: [target],
-    }).seq)
-  } catch (error: unknown) {
-    ctx.logger.debug('persona: appending state instead of replacing: %s', error instanceof Error ? error.message : String(error))
-    targets.set(sessionId, session.append('user/message', message, { surfaceOp: 'append' }).seq)
+    }).seq
+  } else {
+    if (target !== undefined) {
+      ctx.logger.debug('persona: state message %s left the surface; appending the new state', String(target))
+    }
+    seq = session.append('user/message', message, { surfaceOp: 'append' }).seq
   }
+  targets.set(sessionId, seq)
 }
 
 /** Stable failure classes for one persona-state mutation or its bounded storage. */
@@ -245,7 +246,7 @@ export class PersonaStateStore {
       if (typeof schema.type === 'string' && schema.type !== 'object') {
         throw new PersonaStateError(`persona card "${cardId}" declares a ${schema.type} state; persona_state patches an object`, 'PERSONA_STATE_INVALID')
       }
-      values = Object.freeze({ ...(record?.values ?? {}), ...mutation.values })
+      values = Object.freeze({ ...record?.values, ...mutation.values })
     } else {
       const entry = record?.history.find(candidate => candidate.revision === mutation.version)
       if (entry === undefined) {

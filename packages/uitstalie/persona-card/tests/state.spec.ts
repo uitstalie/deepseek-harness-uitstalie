@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import {
   callTool,
   createAgent,
@@ -89,6 +90,27 @@ test('a second patch merges and replaces the state message instead of appending 
   expect(textOf(result)).toContain('"affinity":10')
   expect(agent.session.surface.nodes.length).toBe(withMessage)
   expect(latestStateText(harness, agent)).toContain('"mood":"curious"')
+})
+
+test('a state message a compaction shadowed is appended again', async () => {
+  const harness = await mount()
+  const agent = await createAgent(harness, 'state-compacted')
+  await callTool(harness, agent, 'persona_state', { action: 'patch', values: { affinity: 10 } })
+  const surface = [...agent.session.surface.nodes]
+  // A compaction replaces the whole visible history with one summary message, so the
+  // recorded state seq is no longer on the surface.
+  agent.session.append('user/message', createUserMessage({
+    content: [{ type: 'text', text: 'compacted history' }],
+    source: { kind: 'user' },
+  }), {
+    surfaceOp: { op: 'replace', startSeq: surface[0]!, endSeq: surface.at(-1)! },
+    sourceEventSeqs: surface,
+  })
+  expect(agent.session.surface.nodes).toHaveLength(1)
+
+  await callTool(harness, agent, 'persona_state', { action: 'patch', values: { mood: 'calm' } })
+  expect(agent.session.surface.nodes).toHaveLength(2)
+  expect(latestStateText(harness, agent)).toContain('"mood":"calm"')
 })
 
 test('an invalid patch is refused with the failing field', async () => {
