@@ -32,6 +32,7 @@ import { setActiveVfs } from '@deepseek-ai/dsh-experimental-webworker-runtime/sr
 import { indexWorkspacePackages, previewFixtures } from '../src/repository.ts'
 import { DEFAULT_ROOT, MANIFEST_PATH, packVfsImage, packVfsOverlay } from '../src/pack.ts'
 import { PAGE_ASSETS } from '../src/rules.ts'
+import { requireBuiltArtifacts } from '../../../../scripts/coverage-exempt.ts'
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 
@@ -78,10 +79,11 @@ describe('preview example overlays', () => {
 })
 
 /**
- * The pack consumes built `lib/` output. An unbuilt checkout (both coverage
- * lanes run before any build) self-skips; the serial-windows complete
- * reference routes this suite through its post-build uninstrumented gate, and
- * preview builds exercise the same path against complete real artifacts.
+ * The pack consumes built `lib/` output. An ordinary unbuilt checkout skips
+ * this suite; the serial-windows complete reference routes it through its
+ * post-build uninstrumented gate, which marks the build as a requirement so a
+ * missing artifact fails instead of skipping, and preview builds exercise the
+ * same path against complete real artifacts.
  */
 // The subject is zero-dep, but its peer/dependency closure (cordis, loader,
 // include, cosmokit) must also be built: on the complete lane
@@ -99,6 +101,7 @@ const subjectBuilt = [
   'packages/preset/agent-preset-registry/lib/typert.host.js',
   'packages/preset/agent-preset-registry/lib/typert.remote-client.js',
 ].every(path => existsSync(join(repoRoot, path)))
+requireBuiltArtifacts('packages/experimental/webworker-packer/tests/image-loadable.spec.ts', subjectBuilt)
 
 let memo: ReturnType<typeof packVfsImage> | undefined
 const packed = (): ReturnType<typeof packVfsImage> => memo ??= packVfsImage({

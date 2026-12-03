@@ -11,7 +11,12 @@ import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { parseBenchPhase } from './bench-phase.ts'
 import { CLIENT_BUILD_PROFILE_SELECTOR } from './client-build-environment.ts'
-import { COVERAGE_EXEMPT_ENV, coverageExemptHeavySuites } from './coverage-exempt.ts'
+import {
+  COVERAGE_EXEMPT_ENV,
+  COVERAGE_EXEMPT_REQUIRE_BUILD_ENV,
+  buildlessCoverageExemptSuites,
+  coverageExemptHeavySuites,
+} from './coverage-exempt.ts'
 import { COVERAGE_PARTITIONS_ENV, COVERAGE_SHARD_ENV, parseCoveragePartitionCount, parseCoverageShard } from './coverage-partitions.ts'
 import { LOCAL_TEST_PARALLELISM_CAP, defaultParallelism, describeDefaultParallelism } from './parallelism.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
@@ -727,7 +732,7 @@ function ciWindowsBlockingGates(): Gate[] {
 }
 
 function ciWindowsCompleteGates(): Gate[] {
-  const coverage = coverageGates('win32').map(gate => gate.id === 'electron-install' ? gate : {
+  const coverage = coverageGates('win32', true).map(gate => gate.id === 'electron-install' ? gate : {
     ...gate,
     needs: [...new Set(['build', ...(gate.needs ?? [])])],
   })
@@ -843,7 +848,14 @@ function coverageWorkerArgs(): { instrumented: string[]; exempt: string[] } {
   }
 }
 
-function coverageGates(platform: NodeJS.Platform = process.platform): Gate[] {
+/**
+ * The coverage gates of a lane.
+ * @param platform - Host the lane runs on.
+ * @param builtArtifacts - The lane owns a build, so the roster's built-artifact
+ *   suites can run and are required to.
+ * @returns The gates.
+ */
+function coverageGates(platform: NodeJS.Platform = process.platform, builtArtifacts = false): Gate[] {
   const electron = platform === 'win32' ? [electronInstallGate()] : []
   const workers = coverageWorkerArgs()
   const partitions = parseCoveragePartitionCount(process.env[COVERAGE_PARTITIONS_ENV])
@@ -862,7 +874,7 @@ function coverageGates(platform: NodeJS.Platform = process.platform): Gate[] {
     pnpmScript('native-system', 'build:native-system'),
     ...electron,
     { ...instrumented, needs: ['native-system', ...electron.map(gate => gate.id)] },
-    coverageExemptHeavyGate(workers.exempt),
+    coverageExemptHeavyGate(workers.exempt, builtArtifacts),
   ]
 }
 
@@ -875,15 +887,24 @@ function partitionedCoverageGate(partitions: number): Gate {
   })
 }
 
-function coverageExemptHeavyGate(workerArgs: readonly string[]): Gate {
+/**
+ * Run the coverage-exempt suites uninstrumented.
+ * @param workerArgs - Vitest worker flags for the lane.
+ * @param builtArtifacts - The lane built the workspace, so the roster's
+ *   built-artifact suites execute and a missing build must fail.
+ * @returns The gate.
+ */
+function coverageExemptHeavyGate(workerArgs: readonly string[], builtArtifacts: boolean): Gate {
+  const suites = builtArtifacts ? coverageExemptHeavySuites : buildlessCoverageExemptSuites()
   return pnpmExec('coverage-exempt-heavy', [
     'vitest',
     'run',
-    ...coverageExemptHeavySuites.map(suite => suite.filter),
+    ...suites.map(suite => suite.filter),
     ...workerArgs,
   ], {
     label: 'test:coverage-exempt-heavy',
-    needs: ['native-system'],
+    needs: builtArtifacts ? ['native-system', 'build'] : ['native-system'],
+    ...builtArtifacts ? { env: { [COVERAGE_EXEMPT_REQUIRE_BUILD_ENV]: '1' } } : {},
   })
 }
 
@@ -905,7 +926,7 @@ function coverageShardGates(): Gate[] {
   return [
     pnpmScript('native-system', 'build:native-system'),
     { ...partitionedCoverageGate(partitions), needs: ['native-system'] },
-    ...shard.index === 1 ? [coverageExemptHeavyGate(coverageWorkerArgs().exempt)] : [],
+    ...shard.index === 1 ? [coverageExemptHeavyGate(coverageWorkerArgs().exempt, false)] : [],
   ]
 }
 

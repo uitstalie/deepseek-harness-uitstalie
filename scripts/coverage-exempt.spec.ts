@@ -8,7 +8,11 @@
 import { globSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { coverageExemptHeavySuites } from './coverage-exempt.ts'
+import {
+  buildlessCoverageExemptSuites,
+  coverageExemptHeavySuites,
+  requireBuiltArtifacts,
+} from './coverage-exempt.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -58,5 +62,21 @@ describe('coverage-exempt roster', () => {
         seen.set(spec, suite.exclude)
       }
     }
+  })
+
+  it('keeps a suite that self-skips without a build out of a buildless lane', () => {
+    const built = coverageExemptHeavySuites.filter(suite => suite.requiresBuiltArtifacts === true)
+    expect(built.length).toBeGreaterThan(0)
+    const buildless = buildlessCoverageExemptSuites()
+    for (const suite of built) expect(buildless).not.toContain(suite)
+    expect(buildless.length).toBe(coverageExemptHeavySuites.length - built.length)
+  })
+
+  it('fails instead of skipping when a built lane promised artifacts and none exist', () => {
+    const env = { DSH_COVERAGE_EXEMPT_REQUIRE_BUILD: '1' }
+    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, env))
+      .toThrow(/workspace artifacts are missing/)
+    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', true, env)).not.toThrow()
+    expect(() => requireBuiltArtifacts('packages/x/tests/y.spec.ts', false, {})).not.toThrow()
   })
 })
