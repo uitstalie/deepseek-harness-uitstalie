@@ -1363,6 +1363,7 @@ describe('AgentPresetSeatController reconciliation', () => {
     const requests: { preset: string; outcome: ReturnType<typeof Promise.withResolvers<Outcome>> }[] = []
     const session = { id: brandString<SessionId>('blank'), blank: true, projectionValues: { agentPreset: 'standard' } }
     const controller = new AgentPresetSeatController({
+      get: () => undefined,
       ...developerTools(),
       remote: { agentPresets: { select: (_id: SessionId, preset: string) => {
         const outcome = Promise.withResolvers<Outcome>()
@@ -1395,8 +1396,10 @@ describe('AgentPresetSeatController reconciliation', () => {
     const select = vi.fn((_id: SessionId, preset: string) => preset === 'minimal'
       ? firstReply.promise
       : Promise.resolve({ ok: true as const, value: preset }))
-    const controller = new AgentPresetSeatController({ ...developerTools(), remote: { agentPresets: { select } } } as never,
-      () => ({ id: brandString<SessionId>('blank'), blank: true, projectionValues: { agentPreset: 'standard' } }))
+    const controller = new AgentPresetSeatController({
+      get: () => undefined, ...developerTools(), remote: { agentPresets: { select } },
+    } as never,
+    () => ({ id: brandString<SessionId>('blank'), blank: true, projectionValues: { agentPreset: 'standard' } }))
     const first = controller.select('minimal')
     controller.stage('cordis', true)
     await controller.apply()
@@ -1414,6 +1417,7 @@ describe('AgentPresetSeatController reconciliation', () => {
     const requests: { preset: string; outcome: ReturnType<typeof Promise.withResolvers<Outcome>> }[] = []
     const session = { id: brandString<SessionId>('blank'), blank: true, projectionValues: { agentPreset: 'standard' } }
     const controller = new AgentPresetSeatController({
+      get: () => undefined,
       ...developerTools(),
       remote: { agentPresets: { select: (_id: SessionId, preset: string) => {
         const outcome = Promise.withResolvers<Outcome>()
@@ -1440,7 +1444,9 @@ describe('AgentPresetSeatController reconciliation', () => {
     const reply = Promise.withResolvers<{ ok: true; value: string }>()
     const select = vi.fn(() => reply.promise)
     let current = { id: brandString<SessionId>('first'), blank: true, projectionValues: { agentPreset: 'standard' } }
-    const controller = new AgentPresetSeatController({ ...developerTools(), remote: { agentPresets: { select } } } as never, () => current)
+    const controller = new AgentPresetSeatController({
+      get: () => undefined, ...developerTools(), remote: { agentPresets: { select } },
+    } as never, () => current)
     const first = controller.select('minimal')
     const settings = controller.syncBlankSession(current.id, 'cordis')
     current = { ...current, id: brandString<SessionId>('replacement') }
@@ -1451,7 +1457,7 @@ describe('AgentPresetSeatController reconciliation', () => {
   })
 
   it('does not capture a non-blank Session', () => {
-    const controller = new AgentPresetSeatController({ ...developerTools() } as never, () => ({
+    const controller = new AgentPresetSeatController({ get: () => undefined, ...developerTools() } as never, () => ({
       id: brandString<SessionId>('started'), blank: false,
     }))
 
@@ -1464,6 +1470,7 @@ describe('AgentPresetSeatController reconciliation', () => {
       id: brandString<SessionId>('first'), blank: true, projectionValues: { agentPreset: 'standard' },
     }
     const controller = new AgentPresetSeatController({
+      get: () => undefined,
       ...developerTools(),
       remote: { agentPresets: { select } },
     } as never, () => current)
@@ -1480,13 +1487,11 @@ describe('AgentPresetSeatController reconciliation', () => {
 
   it('uses the deployment default without a Session and clears it for an uncomposed Session', async () => {
     const state: { current?: { id: SessionId; blank: boolean } } = {}
+    const agentPresets = { list: () => Promise.resolve(ROSTER_ONE) }
     const controller = new AgentPresetSeatController({
+      get: (name: string) => name === 'remote.agentPresets' ? agentPresets : undefined,
       ...developerTools(),
-      remote: {
-        agentPresets: {
-          list: () => Promise.resolve(ROSTER_ONE),
-        },
-      },
+      remote: { agentPresets },
     } as never, () => state.current)
 
     await controller.load()
@@ -1504,6 +1509,7 @@ describe('AgentPresetSeatController reconciliation', () => {
       ? Promise.reject('selection rejected')
       : Promise.resolve({ ok: false as const, error: new RemoteError('gateway/internal', 'selection rejected', {}) })
     const controller = new AgentPresetSeatController({
+      get: () => undefined,
       ...developerTools(),
       remote: { agentPresets: {
         select,
@@ -1524,6 +1530,7 @@ describe('AgentPresetSeatController reconciliation', () => {
   it('keeps the bare cause of a mount failure, not the frame that names the preset again', async () => {
     const reason = 'failed to import loader entry ctx (@deepseek-ai/dsh-gone): Cannot find package'
     const controller = new AgentPresetSeatController({
+      get: () => undefined,
       ...developerTools(),
       remote: {
         agentPresets: {
@@ -1565,7 +1572,9 @@ describe('AgentPresetSeatController apply outcomes', () => {
 
   function seatOver(current: () => SessionView | undefined, reply?: (preset: string) => Promise<SelectReply>) {
     const select = vi.fn((_id: SessionId, preset: string) => reply?.(preset) ?? Promise.resolve({ ok: true as const, value: preset }))
-    const controller = new AgentPresetSeatController({ ...developerTools(), remote: { agentPresets: { select } } } as never, current)
+    const controller = new AgentPresetSeatController({
+      get: () => undefined, ...developerTools(), remote: { agentPresets: { select } },
+    } as never, current)
     return { controller, select }
   }
 

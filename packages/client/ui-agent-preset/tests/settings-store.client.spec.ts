@@ -47,25 +47,28 @@ function fakeRoster(
     settings?: object
   } = {},
 ): ClientContext {
-  const partial = {
-    remote: {
-      ...options.settings === undefined ? {} : { settings: options.settings },
-      agentPresets: {
-        list: () => {
-          return Promise.resolve(options.failList === undefined
-            ? {
-              ok: true as const,
-              value: { presets },
-            }
-            : {
-              ok: false as const,
-              error: new RemoteError(options.failListCode ?? 'gateway/internal', options.failList, {}),
-            })
-        },
-      },
+  const agentPresets = {
+    list: () => {
+      return Promise.resolve(options.failList === undefined
+        ? {
+          ok: true as const,
+          value: { presets },
+        }
+        : {
+          ok: false as const,
+          error: new RemoteError(options.failListCode ?? 'gateway/internal', options.failList, {}),
+        })
     },
   }
-  return partial as ClientContext
+  return {
+    // The namespace is mounted as its own Cordis service; absence is the
+    // difference between an optional capability and a refused call.
+    get: (name: string) => name === 'remote.agentPresets' ? agentPresets : undefined,
+    remote: {
+      ...options.settings === undefined ? {} : { settings: options.settings },
+      agentPresets,
+    },
+  } as ClientContext
 }
 
 /** A context whose roster and settings write outcome the test controls. */
@@ -151,7 +154,15 @@ describe('the agent-preset roster store', () => {
     expect(controller.store.getSnapshot().error).toBeNull()
   })
 
-  it('treats an unavailable optional namespace as an empty roster', async () => {
+  it('treats an unmounted namespace as an empty roster', async () => {
+    const controller = derivedController({ get: () => undefined, remote: {} } as ClientContext)
+
+    await controller.load()
+
+    expect(controller.store.getSnapshot()).toMatchObject({ status: 'unavailable', error: null, options: [] })
+  })
+
+  it('reports a refused optional-namespace call as an error', async () => {
     const controller = derivedController(fakeRoster([], {
       failList: 'no active Remote method exports this endpoint',
       failListCode: 'gateway/invocation-unavailable',
@@ -159,7 +170,11 @@ describe('the agent-preset roster store', () => {
 
     await controller.load()
 
-    expect(controller.store.getSnapshot()).toMatchObject({ status: 'unavailable', error: null, options: [] })
+    expect(controller.store.getSnapshot()).toMatchObject({
+      status: 'error',
+      error: 'no active Remote method exports this endpoint',
+      options: [],
+    })
   })
 
   it('writeDefaultPreset writes only the default field, into the agent-presets namespace', async () => {
@@ -220,35 +235,34 @@ describe('the new-session chip controller', () => {
       list?: () => Promise<ReturnType<typeof remoteRoster>>
     } = {},
   ): AgentPresetSeatController {
-    const partial = {
-      remote: {
-        agentPresets: {
-          list: options.list ?? (() => {
-            return Promise.resolve(options.failList === undefined
-              ? {
-                ok: true as const,
-                value: { presets },
-              }
-              : {
-                ok: false as const,
-                error: new RemoteError(options.failListCode ?? 'gateway/internal', options.failList, {}),
-              })
-          }),
-          select: (agentId: SessionId, agentPreset: string) => {
-            options.writes?.push({ ns: 'select', ops: agentPreset })
-            return Promise.resolve(options.failSelect === undefined
-              ? { ok: true as const, value: agentPreset }
-              : {
-                ok: false as const,
-                error: new RemoteError('agent-preset/locked', options.failSelect, {
-                  sessionId: agentId, agentPreset,
-                }),
-              })
-          },
-        },
+    const agentPresets = {
+      list: options.list ?? (() => {
+        return Promise.resolve(options.failList === undefined
+          ? {
+            ok: true as const,
+            value: { presets },
+          }
+          : {
+            ok: false as const,
+            error: new RemoteError(options.failListCode ?? 'gateway/internal', options.failList, {}),
+          })
+      }),
+      select: (agentId: SessionId, agentPreset: string) => {
+        options.writes?.push({ ns: 'select', ops: agentPreset })
+        return Promise.resolve(options.failSelect === undefined
+          ? { ok: true as const, value: agentPreset }
+          : {
+            ok: false as const,
+            error: new RemoteError('agent-preset/locked', options.failSelect, {
+              sessionId: agentId, agentPreset,
+            }),
+          })
       },
     }
-    const ctx = partial as ClientContext
+    const ctx = {
+      get: (name: string) => name === 'remote.agentPresets' ? agentPresets : undefined,
+      remote: { agentPresets },
+    } as ClientContext
     return new AgentPresetSeatController(
       ctx,
       typeof current === 'function' ? current : () => current,
@@ -324,7 +338,7 @@ describe('the new-session chip controller', () => {
     expect(controller.store.getSnapshot().current).toBe('')
   })
 
-  it('opens on nothing when the optional namespace is unavailable', async () => {
+  it('reports a refused optional-namespace call instead of opening on nothing', async () => {
     const controller = chip([], undefined, {
       failList: 'no active Remote method exports this endpoint',
       failListCode: 'gateway/invocation-unavailable',
@@ -332,7 +346,11 @@ describe('the new-session chip controller', () => {
 
     await controller.load()
 
-    expect(controller.store.getSnapshot()).toMatchObject({ current: '', error: null, options: [] })
+    expect(controller.store.getSnapshot()).toMatchObject({
+      current: '',
+      error: 'no active Remote method exports this endpoint',
+      options: [],
+    })
   })
 
   it('stages a pick made before any session exists', async () => {

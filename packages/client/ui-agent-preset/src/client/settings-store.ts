@@ -71,13 +71,17 @@ const EMPTY_ROSTER: AgentPresetRoster = { presets: [] }
  * @returns the roster, or the message to show in its place.
  */
 export async function readRoster(ctx: ClientContext): Promise<RosterRead> {
-  const result = await ctx.remote.agentPresets.list()
-  if (result.ok) return { ok: true, value: result.value }
-  // Agent presets are optional: without that service every session uses the
-  // Host composition, so callers receive the same empty roster as a mounted
-  // service with no configured roots.
-  if (result.error.code === 'gateway/invocation-unavailable') return { ok: true, value: EMPTY_ROSTER }
-  return { ok: false, error: result.error.message }
+  // A Client assembly that does not mount this namespace has no preset surface
+  // at all; the empty roster is then the complete answer. An assembled
+  // namespace whose Host service refuses is a failure to report, not absence.
+  const presets = ctx.get('remote.agentPresets') as typeof ctx.remote.agentPresets | undefined
+  if (presets === undefined) return { ok: true, value: EMPTY_ROSTER }
+  try {
+    const result = await presets.list()
+    return result.ok ? { ok: true, value: result.value } : { ok: false, error: result.error.message }
+  } catch (error: unknown) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 /**
