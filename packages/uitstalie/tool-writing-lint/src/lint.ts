@@ -8,10 +8,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { copyFile, mkdtemp, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
@@ -83,20 +80,7 @@ function validate(options: LintOptions): { files: string[]; rules: string } {
  */
 export async function lintFiles(options: LintOptions): Promise<LintReport> {
   const { files, rules } = validate(options)
-  // The checker reads its rule set from its own directory. A custom rule set is
-  // served by copying the checker and that file into a temporary directory,
-  // because the checker's argv parser would otherwise treat `--rules <path>`'s
-  // value as another input file.
-  let script = LINT_SCRIPT_PATH
-  let cleanup: (() => Promise<void>) | undefined
-  if (rules !== DEFAULT_RULES_PATH) {
-    const directory = await mkdtemp(join(tmpdir(), 'dsh-writing-lint-'))
-    await copyFile(LINT_SCRIPT_PATH, join(directory, 'lint-text.mjs'))
-    await copyFile(rules, join(directory, 'rules.yaml'))
-    script = join(directory, 'lint-text.mjs')
-    cleanup = async () => { await rm(directory, { recursive: true, force: true }) }
-  }
-  const args = [script, ...files, '--json', ...options.noInfo === true ? ['--no-info'] : []]
+  const args = [LINT_SCRIPT_PATH, ...files, '--rules', rules, '--json', ...options.noInfo === true ? ['--no-info'] : []]
   let stdout: string
   try {
     const result = await run(process.execPath, args, { maxBuffer: 64 * 1024 * 1024 })
@@ -107,8 +91,6 @@ export async function lintFiles(options: LintOptions): Promise<LintReport> {
     else {
       throw new Error(`writing_lint: checker failed (${String(failed.code ?? 'unknown')}): ${(failed.stderr ?? '').trim() || 'no diagnostics'}`)
     }
-  } finally {
-    await cleanup?.()
   }
   let parsed: unknown
   try { parsed = JSON.parse(stdout) } catch { throw new Error('writing_lint: checker produced invalid JSON') }

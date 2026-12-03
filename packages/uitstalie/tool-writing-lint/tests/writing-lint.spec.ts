@@ -1,10 +1,14 @@
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { lintFiles } from '../src/lint.ts'
+import { DEFAULT_RULES_PATH, LINT_SCRIPT_PATH, lintFiles } from '../src/lint.ts'
 import { WRITING_LINT_TOOL_NAME, writingLintTool } from '../src/tool.ts'
+
+const run = promisify(execFile)
 
 async function file(content: string, name = 'page.md'): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'writing-lint-'))
@@ -51,5 +55,23 @@ describe('writing_lint tool', () => {
       .rejects.toThrow(/writing_lint: checker failed/)
     await expect(lintFiles({ files: [await file(CLEAN)], rules: '/nonexistent/rules.yaml' }))
       .rejects.toBeInstanceOf(ToolArgsError)
+  })
+
+  it('reads a rule set passed with --rules instead of linting its path', async () => {
+    // Any file name works: the checker is given the path rather than relying on a
+    // copy named rules.yaml beside it.
+    const rules = await file(await readFile(DEFAULT_RULES_PATH, 'utf8'), 'site-rules.yaml')
+    const page = await file(CLEAN)
+
+    let stdout: string
+    try {
+      ({ stdout } = await run(process.execPath, [LINT_SCRIPT_PATH, page, '--rules', rules, '--json']))
+    } catch (error) {
+      // A page with no findings exits 0; a rejection here is the failure to report.
+      throw new Error(`checker rejected a clean page: ${String(error)}`)
+    }
+
+    const report = JSON.parse(stdout) as { results: unknown[] }
+    expect(report.results).toHaveLength(1)
   })
 })

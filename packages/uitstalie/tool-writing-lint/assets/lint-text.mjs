@@ -28,11 +28,26 @@ const RE_COLOR_DECL = /(?:^|[;{\s])color\s*:\s*([^;}]+)/gi;
 
 // ---------------------------------------------------------------- 参数
 const argv = process.argv.slice(2);
-const files = argv.filter((a) => !a.startsWith('--'));
-const flag = (n) => argv.includes(`--${n}`);
+// 带值的选项：其值不是输入文件，不能落进 files。
+const VALUE_OPTIONS = new Set(['rules']);
+const files = [];
+const options = new Map();
+for (let i = 0; i < argv.length; i += 1) {
+  const arg = argv[i];
+  if (!arg.startsWith('--')) { files.push(arg); continue; }
+  const name = arg.slice(2);
+  if (VALUE_OPTIONS.has(name)) {
+    if (i + 1 >= argv.length) { console.error(`选项 --${name} 缺少取值`); process.exit(2); }
+    options.set(name, argv[i + 1]);
+    i += 1;
+    continue;
+  }
+  options.set(name, true);
+}
+const flag = (n) => options.get(n) === true;
 const opt = (n, d) => {
-  const i = argv.indexOf(`--${n}`);
-  return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
+  const value = options.get(n);
+  return value === undefined ? d : value;
 };
 
 // ---------------------------------------------------------------- 迷你 YAML
