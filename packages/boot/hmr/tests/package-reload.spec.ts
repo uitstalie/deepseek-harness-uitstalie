@@ -199,6 +199,16 @@ it('starts an upgraded plugin with a configuration its previous version rejects'
   expect(f.trace).toEqual(['stop:1', 'start:2:1:fast'])
 })
 
+it('fails the reload when stopping the planned entries fails', async () => {
+  const f = await fixture()
+  addon(f.dir, '2')
+  const remove = vi.spyOn(f.ctx.registry, 'delete').mockImplementationOnce(() => {
+    throw new Error('cannot stop addon')
+  })
+  onTestFinished(() => { remove.mockRestore() })
+  await expect(f.reconcile()).rejects.toThrow('cannot stop addon')
+})
+
 it('links an entry inserted by the upgraded bundle to the current files of a changed dependency', async () => {
   const f = await fixture()
   const extra = join(f.dir, 'node_modules', 'addon', 'extra.mjs')

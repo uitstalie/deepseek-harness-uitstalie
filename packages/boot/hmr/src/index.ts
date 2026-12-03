@@ -12,7 +12,7 @@ import {
   readProfileManifest, readProfilePatches, recomposeProfile, PROFILE_PATCH_FILENAME, type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-cmdline'
-import { handleError } from './error.ts'
+import { handleError, replacementFailure } from './error.ts'
 import { PackageManifests } from './package-manifest.ts'
 import { ModuleFiles } from './module-files.ts'
 import type {} from '@deepseek-ai/cordis-plugin-timer'
@@ -727,6 +727,7 @@ class Hmr extends Service {
     } catch (error) {
       // Restore caches and re-register old plugins after a replacement failure.
       rollback()
+      const rollbackErrors: unknown[] = []
       for (const { previous: plugin, fibers, activated } of attempts) {
         if (!removed.has(plugin)) continue
         try {
@@ -740,10 +741,10 @@ class Hmr extends Service {
           }
           await reload(plugin, fibers)
         } catch (err) {
-          this.ctx.logger.warn(err)
+          rollbackErrors.push(err)
         }
       }
-      throw error
+      throw replacementFailure(error, rollbackErrors)
     }
 
     await this.ctx.loader.await()
@@ -958,11 +959,19 @@ class Hmr extends Service {
       const compared = comparison
       const unavailable = !this.hasEsmCache()
       if (!unavailable && compared !== undefined && pending.length > 0) {
-        pending = await this.contained('planning module replacement', async () => {
-          const plan = await this.planReplacement(compared.stale, compared.roots)
+        // Planning only reads the module graph, so its failure keeps every record for the next recomposition.
+        let plan: ReplacementPlan | undefined
+        try {
+          plan = await this.planReplacement(compared.stale, compared.roots)
+        } catch (error) {
+          this.ctx.logger.warn('planning module replacement failed; module replacement was not planned')
+          this.ctx.logger.warn(error)
+        }
+        if (plan !== undefined) {
+          // Stopping the planned entries evicts modules and deletes runtimes: a failure ends this reload.
           await this.stopPlanned(plan)
-          return plan.pending
-        }, pending)
+          pending = plan.pending
+        }
       }
       // Modules whose links or evaluation failed are evicted, so the recomposition retries failed imports against a
       // corrected file or a dependency installed since.

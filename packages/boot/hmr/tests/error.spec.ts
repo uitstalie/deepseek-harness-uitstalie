@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { handleError } from '../src/error.ts'
+import { handleError, replacementFailure } from '../src/error.ts'
 
 it.each([null, 'failure', {}, { errors: null }, { errors: [null] }, { errors: [7] }, { errors: [{}] }, { errors: [{ text: 7 }] }])
 ('forwards an unrecognized error without dropping its diagnostic: %j', async (error) => {
@@ -30,4 +30,17 @@ it('formats compiler source locations and reports unavailable source files', asy
   expect(warn).toHaveBeenCalledWith('without location')
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('unexpected token'))
   expect(warn).toHaveBeenCalledWith(expect.objectContaining({ code: 'ENOENT' }))
+})
+
+it('reports a failed rollback beside the failure that required it', () => {
+  const replacement = new Error('new version refuses to start')
+  const rollback = new Error('old version cannot restart')
+  expect(replacementFailure(replacement, [])).toBe(replacement)
+
+  const aggregate = replacementFailure(replacement, [rollback])
+  expect(aggregate).toBeInstanceOf(AggregateError)
+  expect((aggregate as AggregateError).message)
+    .toBe('module replacement failed and the previous plugins could not be restored')
+  expect((aggregate as AggregateError).errors).toEqual([replacement, rollback])
+  expect((aggregate as AggregateError).cause).toBe(replacement)
 })

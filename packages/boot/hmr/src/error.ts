@@ -39,3 +39,16 @@ export function handleError(ctx: Context, e: unknown): void {
     }
   }
 }
+
+/**
+ * Combine the failure that ended a module replacement with the failures that
+ * prevented restoring the previous plugins.
+ * @param error - the replacement failure.
+ * @param rollbackErrors - failures raised while re-registering the previous plugins.
+ * @returns the original failure when rollback succeeded, otherwise an aggregate naming both.
+ */
+export function replacementFailure(error: unknown, rollbackErrors: readonly unknown[]): unknown {
+  if (rollbackErrors.length === 0) return error
+  return new AggregateError([error, ...rollbackErrors],
+    'module replacement failed and the previous plugins could not be restored', { cause: error })
+}

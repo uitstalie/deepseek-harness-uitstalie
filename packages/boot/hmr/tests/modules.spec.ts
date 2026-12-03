@@ -452,7 +452,7 @@ it('can replace a plugin that has an earlier activation failure', async () => {
   expect(apply).toHaveBeenCalledOnce()
 })
 
-it('reports the original replacement failure when restoring the old plugin also fails', async () => {
+it('reports the replacement and rollback failures together when restoring the old plugin fails', async () => {
   const { ctx, module, imports, reload } = await fixture()
   let restoring = false
   const job = module('plugin.mjs', { apply() {
@@ -462,8 +462,13 @@ it('reports the original replacement failure when restoring the old plugin also 
   await ctx.loader.await()
   restoring = true
   imports.set(job.url, { apply() { throw new Error('replacement failed') } })
-  const warn = vi.spyOn(ctx.logger, 'warn')
   reload.stashed.add(job.url)
-  await expect(reload.partialReload()).rejects.toThrow('replacement failed')
-  expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'restore failed' }))
+  const failure: unknown = await reload.partialReload().catch((error: unknown) => error)
+  expect(failure).toBeInstanceOf(AggregateError)
+  expect((failure as AggregateError).message)
+    .toBe('module replacement failed and the previous plugins could not be restored')
+  expect((failure as AggregateError).errors.map(error => String(error))).toEqual(expect.arrayContaining([
+    expect.stringContaining('replacement failed'),
+    expect.stringContaining('restore failed'),
+  ]))
 })
