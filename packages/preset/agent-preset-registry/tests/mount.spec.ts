@@ -10,8 +10,8 @@ import {
 } from '@deepseek-ai/dsh-app-boot'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { expect, it, onTestFinished } from 'vitest'
-import { harness, declare } from './harness.ts'
-import { auditRows, mountPreset, type PresetMount } from '../src/mount.ts'
+import { harness, declare, plugin } from './harness.ts'
+import { auditRows, mountPreset, PresetMountError, type PresetMount } from '../src/mount.ts'
 import { activeCompositionModules, mountedCompositionRows } from '../src/composition-inventory.ts'
 
 it('keeps active module order without a base URL and excludes inactive, disabled, and group rows', async () => {
@@ -58,6 +58,41 @@ it('preserves individual causes of import and plugin failures', async () => {
     'aggregate (cordis:aggregateFailure): aggregate rejection\n- first member\n- wrapped member\n  - nested member',
   ], pending: [] })
   await expect(mountPreset(ctx, 'unscoped', [])).rejects.toThrow('requires a scope')
+})
+
+it('reports a refused mount with structured row rejections', async () => {
+  const ctx = await harness()
+  onTestFinished(() => ctx.fiber.dispose())
+  let failure: unknown
+  ctx.loader.builtins.holder = {
+    inject: ['loader'],
+    async apply(owner: Context) {
+      const scope = createScope(owner, {})
+      try {
+        await mountPreset(
+          scope.ctx,
+          'broken',
+          [{ id: 'row', name: plugin('throws'), config: { message: 'refused activation' } }],
+        )
+      } catch (error: unknown) {
+        failure = error
+      } finally {
+        await scope.dispose()
+      }
+    },
+  }
+  await ctx.loader.root.update([{ id: 'holder', name: 'cordis:holder' }])
+  await ctx.loader.await()
+
+  expect(failure).toBeInstanceOf(PresetMountError)
+  expect(failure).toMatchObject({
+    rejections: [{
+      code: 'agent-preset/row-failed',
+      source: expect.stringContaining('row (') as string,
+      reason: expect.any(String) as string,
+    }],
+  })
+  expect((failure as PresetMountError).message).toContain('refused activation')
 })
 
 it('does not replace the declaring Loader entry subtree or persist runtime tree changes', async () => {

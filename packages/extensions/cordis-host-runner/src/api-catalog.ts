@@ -1389,9 +1389,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'async prepare(request: DeepSeekLlmApiExtensionRequest): Promise<PreparedDeepSeekLlmApiExtensions>',
-        description: 'Prepare every currently registered field from one immutable base request. A provider whose preparation throws, or whose value cannot be cloned, is omitted from this request; the first such failure per field is logged. Only cancellation rejects. Field values are cloned and frozen; providers retain no mutable alias to the outgoing request.',
+        description: 'Prepare every currently registered field from one immutable base request. A provider whose preparation throws, or whose value cannot be cloned, fails the whole preparation: the adapter reports it as a `REQUEST_EXTENSION` failure instead of sending a request that silently lacks its field. Field values are cloned and frozen; providers retain no mutable alias to the outgoing request.',
         parameters: [{ name: 'request', description: 'exact serialized request facts before extension fields.' }],
         returns: 'detached fields and their idempotent joint acceptance transaction.',
+        throws: ['the provider failure, the non-JSON value, or the request cancellation reason.'],
       },
       {
         signature: 'registerHeader<K extends keyof DeepSeekLlmApiHeaderMap>( name: K, provider: DeepSeekLlmApiHeaderProvider<DeepSeekLlmApiHeaderMap[K]>, ): () => Promise<void>',
@@ -6480,6 +6481,22 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'payload', description: '.error - persistence, setup, or publication failure.' }],
   },
   {
+    name: 'agent-preset/rejected',
+    mode: 'emit',
+    signature: '\'agent-preset/rejected\'(rejection: AgentPresetRejection): void',
+    summary: 'The registry refused one definition\'s composition or activation, so the roster reports it as broken.',
+    description: 'The registry refused one definition\'s composition or activation, so the roster reports it as broken. Subscribers alert on `code`, report `source`, and re-read AgentPresetRegistry.list for the current row.',
+    parameters: [{ name: 'rejection', description: 'the refused declaration, failure class, and failing source.' }],
+  },
+  {
+    name: 'agent-preset/roster',
+    mode: 'emit',
+    signature: '\'agent-preset/roster\'(): void',
+    summary: 'The preset roster changed: a definition registered or left, or an activation settled, so a read of AgentPresetRegistry.list that ran earlier may describe rows that are no longer current.',
+    description: 'The preset roster changed: a definition registered or left, or an activation settled, so a read of AgentPresetRegistry.list that ran earlier may describe rows that are no longer current. Subscribers re-read the roster; the event carries no state of its own so a slow subscriber cannot publish a stale copy.',
+    parameters: [],
+  },
+  {
     name: 'agent-preset/selected',
     mode: 'emit',
     signature: '\'agent-preset/selected\'(sessionId: SessionId, agentPreset: string): void',
@@ -7542,6 +7559,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'AgentPresetInspection',
     declaration: 'export interface AgentPresetInspection {\n    readonly id: string;\n    readonly modules: readonly {\n        readonly moduleName: string;\n        readonly baseUrl?: string;\n        readonly useHostBase: boolean;\n    }[];\n    readonly leakedServices: readonly string[];\n}',
+  },
+  {
+    name: 'AgentPresetRejection',
+    declaration: 'export interface AgentPresetRejection {\n    readonly agentPreset: string;\n    readonly code: AgentPresetRejectionCode;\n    readonly source: string;\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'AgentPresetRejectionCode',
+    declaration: 'export type AgentPresetRejectionCode = \'agent-preset/invalid\' | \'agent-preset/extends-missing\' | \'agent-preset/extends-cycle\' | \'agent-preset/row-failed\' | \'agent-preset/service-leaked\';',
   },
   {
     name: 'AgentPresetRoster',

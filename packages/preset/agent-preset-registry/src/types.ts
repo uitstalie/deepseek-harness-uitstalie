@@ -72,6 +72,26 @@ export interface AgentPresetDocument {
   readonly description?: string
 }
 
+/** Failure classes the registry reports when it refuses a definition. */
+export type AgentPresetRejectionCode =
+  | 'agent-preset/invalid'
+  | 'agent-preset/extends-missing'
+  | 'agent-preset/extends-cycle'
+  | 'agent-preset/row-failed'
+  | 'agent-preset/service-leaked'
+
+/** One structured reason the registry refused a definition's composition. */
+export interface AgentPresetRejection {
+  /** Declaration the registry refused. */
+  readonly agentPreset: string
+  /** Failure class, stable across message wording. */
+  readonly code: AgentPresetRejectionCode
+  /** What failed: `composition`, a child row identity, or a leaked service name. */
+  readonly source: string
+  /** Human-readable failure detail, including a row's own cause chain. */
+  readonly reason: string
+}
+
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     /** The request omitted a preset and the deployment has no default. */
@@ -106,7 +126,16 @@ declare module '@deepseek-ai/cordis' {
      * @param agentPreset - the preset recorded by the committed selection.
      */
     'agent-preset/selected'(sessionId: SessionId, agentPreset: string): void
+
+    /**
+     * The registry refused one definition's composition or activation, so the
+     * roster reports it as broken. Subscribers alert on `code`, report
+     * `source`, and re-read {@link AgentPresetRegistry.list} for the current row.
+     * @mode emit
+     * @param rejection - the refused declaration, failure class, and failing source.
+     */
+    'agent-preset/rejected'(rejection: AgentPresetRejection): void
   }
 }
 
-export {}
+

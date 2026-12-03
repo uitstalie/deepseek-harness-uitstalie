@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import AgentRegistry, { assembleContextFor } from '@deepseek-ai/dsh-agent'
-import { entryListProblem } from '../src/index.ts'
+import { entryListProblem, type AgentPresetRejection } from '../src/index.ts'
 import { currentKey, harness, declare, contribution, agentOn, liveRegistries, plugin } from './harness.ts'
 import { omitsGeneratedPage } from '../../../settings/settings/tests/live-config.ts'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
@@ -107,6 +107,39 @@ describe('declarative preset revisions', () => {
     await broken.dispose()
     expect(changes).toBe(4)
     expect(await ctx.agentPresets.list()).toEqual([])
+  })
+
+  it('announces a rejected preset with its id, reason code, and failing row', async () => {
+    const ctx = await setup()
+    const rejections: AgentPresetRejection[] = []
+    ctx.on('agent-preset/rejected', (rejection) => { rejections.push(rejection) })
+
+    await declare(ctx, { id: 'broken', plugins: [{ id: 'child', name: 'missing-preset-plugin-for-test' }] })
+
+    expect(rejections).toHaveLength(1)
+    expect(rejections[0]).toEqual({
+      agentPreset: 'broken',
+      code: 'agent-preset/row-failed',
+      source: 'child (missing-preset-plugin-for-test)',
+      reason: expect.any(String) as string,
+    })
+    expect(await ctx.agentPresets.list())
+      .toContainEqual(expect.objectContaining({ id: 'broken', broken: expect.any(String) as string }))
+  })
+
+  it('announces a composition rejection with the extends failure code', async () => {
+    const ctx = await setup()
+    const rejections: AgentPresetRejection[] = []
+    ctx.on('agent-preset/rejected', (rejection) => { rejections.push(rejection) })
+
+    await declare(ctx, { id: 'derived', extends: 'absent-base' })
+
+    expect(rejections).toContainEqual({
+      agentPreset: 'derived',
+      code: 'agent-preset/extends-missing',
+      source: 'composition',
+      reason: expect.stringContaining('unknown preset absent-base') as string,
+    })
   })
 
   it('rebinds a blank scope and preserves a child inheriting its former revision', async () => {

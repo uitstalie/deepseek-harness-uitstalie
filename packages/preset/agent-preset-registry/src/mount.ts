@@ -110,6 +110,26 @@ export function serviceForMount<K extends string & keyof Context>(
   return undefined
 }
 
+/** One row that did not reach a usable state, with the identity that failed. */
+export interface RowRejection {
+  /** Row identity as `<id> (<plugin name>)`. */
+  readonly source: string
+  /** The failure or the services the row is waiting for. */
+  readonly reason: string
+}
+
+/** Structured rows that did not reach a usable state. */
+export interface RowAuditDetails {
+  /** Rows that never started or whose import or activation rejected. */
+  readonly failed: readonly RowRejection[]
+  /**
+   * Rows waiting for a service the composition does not supply. A Host
+   * provider still activating completes such a row later; only a settled Host
+   * tree tells that case from a genuinely missing service.
+   */
+  readonly pending: readonly RowRejection[]
+}
+
 /** Rows that did not reach a usable state, each rendered as one diagnostic line. */
 export interface RowAudit {
   /** Rows that never started or whose import or activation rejected. */
@@ -123,37 +143,72 @@ export interface RowAudit {
 }
 
 /**
- * Audit the rows of a mounted subtree.
+ * Audit the rows of a mounted subtree, keeping each failing row's identity apart from
+ * its reason.
  *
  * Wait for the subtree, then report import failures, activation failures, and
  * rows waiting for services the composition does not supply.
  * @param tree - the mounted subtree.
  * @returns failed and pending rows, both empty when every enabled row is usable.
  */
-export async function auditRows(tree: EntryTree): Promise<RowAudit> {
+export async function auditRowDetails(tree: EntryTree): Promise<RowAuditDetails> {
   await tree.await()
-  const failed: string[] = []
-  const pending: string[] = []
+  const failed: RowRejection[] = []
+  const pending: RowRejection[] = []
   for (const entry of tree.entries()) {
     if (entry.disabled) continue
     const fiber = entry.fiber
+    const source = `${entry.options.id} (${entry.options.name})`
     if (fiber === undefined) {
-      failed.push(`${entry.options.id} (${entry.options.name}): never started`)
+      failed.push({ source, reason: 'never started' })
       continue
     }
     try {
       await fiber.await()
     } catch (error) {
-      const detail = mountDetail(error)
-      failed.push(`${entry.options.id} (${entry.options.name}): ${detail}`)
+      failed.push({ source, reason: mountDetail(error) })
       continue
     }
     const missing = Object.keys(fiber.inject).filter(name => fiber.ctx.get(name) === undefined)
-    if (missing.length > 0) {
-      pending.push(`${entry.options.id} (${entry.options.name}): waiting for ${missing.join(', ')}`)
-    }
+    if (missing.length > 0) pending.push({ source, reason: `waiting for ${missing.join(', ')}` })
   }
   return { failed, pending }
+}
+
+/**
+ * Audit the rows of a mounted subtree, rendering each as one diagnostic line.
+ * @param tree - the mounted subtree.
+ * @returns failed and pending rows, both empty when every enabled row is usable.
+ */
+export async function auditRows(tree: EntryTree): Promise<RowAudit> {
+  const audit = await auditRowDetails(tree)
+  return {
+    failed: audit.failed.map(row => `${row.source}: ${row.reason}`),
+    pending: audit.pending.map(row => `${row.source}: ${row.reason}`),
+  }
+}
+
+/** One structured cause a preset mount was refused. */
+export interface PresetRejectionCause {
+  /** Failure class: a child row or a service that escaped the preset realm. */
+  readonly code: 'agent-preset/row-failed' | 'agent-preset/service-leaked'
+  /** Failing row identity or the leaked service name. */
+  readonly source: string
+  /** Human-readable failure detail. */
+  readonly reason: string
+}
+
+/** A refused preset mount carrying every structured cause it found. */
+export class PresetMountError extends Error {
+  override readonly name = 'PresetMountError'
+
+  /**
+   * @param rejections - one entry per failed row or leaked service.
+   * @param message - the complete diagnostic, one line per cause.
+   */
+  constructor(readonly rejections: readonly PresetRejectionCause[], message: string) {
+    super(message)
+  }
 }
 
 /**
@@ -206,10 +261,20 @@ export async function mountPreset(ctx: Context, id: string, plugins: readonly En
   const tree = new PresetTree(ctx)
   ctx.effect(() => () =>{  tree.root.stop() }, 'agent-preset.tree')
   await tree.root.update(prepareProfileEntries(ctx, plugins, ctx.baseUrl))
-  const audit = await auditRows(tree)
+  const audit = await auditRowDetails(tree)
   const leaked = leakedServices(ctx, ctx.fiber)
-  if (audit.failed.length > 0) throw new Error(audit.failed.join('\n'))
-  if (leaked.length > 0) throw new Error(`Preset services require isolate realms: ${leaked.join(', ')}`)
+  if (audit.failed.length > 0) {
+    const rejections = audit.failed.map(row => ({ code: 'agent-preset/row-failed' as const, ...row }))
+    throw new PresetMountError(rejections, rejections.map(row => `${row.source}: ${row.reason}`).join('\n'))
+  }
+  if (leaked.length > 0) {
+    const rejections = leaked.map(source => ({
+      code: 'agent-preset/service-leaked' as const,
+      source,
+      reason: 'preset services require isolate realms',
+    }))
+    throw new PresetMountError(rejections, `Preset services require isolate realms: ${leaked.join(', ')}`)
+  }
   const mount = { presetId: id, fiber: ctx.fiber, tree, key: scopeOf(ctx) }
   return mount
 }

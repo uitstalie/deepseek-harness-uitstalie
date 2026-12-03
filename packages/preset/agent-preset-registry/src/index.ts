@@ -11,16 +11,22 @@ import type { Session } from '@deepseek-ai/dsh-session'
 // Type-only: the optional `settings` service this registry keeps off the generated pages.
 import type {} from '@deepseek-ai/dsh-settings'
 import type {} from '@deepseek-ai/dsh-tools'
-import type { AgentPresetDocument, AgentPresetRoster } from './types.ts'
+import type {
+  AgentPresetDocument, AgentPresetRejection, AgentPresetRejectionCode, AgentPresetRoster,
+} from './types.ts'
 import { entryListProblem, PRESET_ROLES, type PresetDefinition, type PresetRole } from './definition.ts'
 import type { AgentPreset, Config } from './preset.ts'
 import { agentPresetProjectionDefinition } from './session.ts'
-import { auditRows, leakedServices, mountPreset, serviceForMount, type PresetMount } from './mount.ts'
+import { auditRows, leakedServices, mountPreset, PresetMountError, serviceForMount, type PresetMount } from './mount.ts'
 import { activeCompositionModules, definitionComposition, mountedCompositionRows, type AgentPresetComposition, type AgentPresetInspection } from './composition-inventory.ts'
 
 export { agentPresetProjectionDefinition } from './session.ts'
 export { entryListProblem, PRESET_ROLES, type PresetCopy, type PresetDefinition, type PresetRole } from './definition.ts'
-export { auditRows, leakedServices, type PresetMount, type RowAudit } from './mount.ts'
+export {
+  auditRowDetails, auditRows, leakedServices, PresetMountError, type PresetMount, type PresetRejectionCause,
+  type RowAudit, type RowAuditDetails, type RowRejection,
+} from './mount.ts'
+export type { AgentPresetRejection, AgentPresetRejectionCode } from './types.ts'
 export type { AgentPresetInspection } from './composition-inventory.ts'
 export type { AgentPreset, Config } from './preset.ts'
 
@@ -113,6 +119,40 @@ function duplicateRowId(rows: readonly PresetRow[], at = ''): string | undefined
     }
   }
   return undefined
+}
+
+const REJECTION_CODES: ReadonlySet<string> = new Set<AgentPresetRejectionCode>([
+  'agent-preset/invalid', 'agent-preset/extends-missing', 'agent-preset/extends-cycle',
+])
+
+/**
+ * Narrow an arbitrary failure code to the rejection vocabulary.
+ * @param value - the code to test.
+ * @returns whether the registry reports this code as a rejection.
+ */
+function isAgentPresetRejectionCode(value: unknown): value is AgentPresetRejectionCode {
+  return typeof value === 'string' && REJECTION_CODES.has(value)
+}
+
+/**
+ * Project one activation failure onto the structured rejections subscribers read.
+ * @param agentPreset - the refused declaration.
+ * @param error - the value activation rejected with.
+ * @returns one rejection per failed row or leaked service, or one `composition` rejection.
+ */
+function presetRejections(agentPreset: string, error: unknown): AgentPresetRejection[] {
+  if (error instanceof PresetMountError) {
+    return error.rejections.map(rejection => ({ agentPreset, ...rejection }))
+  }
+  const code: AgentPresetRejectionCode = error instanceof RemoteError && isAgentPresetRejectionCode(error.code)
+    ? error.code
+    : 'agent-preset/invalid'
+  return [{
+    agentPreset,
+    code,
+    source: 'composition',
+    reason: error instanceof Error ? error.message : String(error),
+  }]
 }
 
 /**
@@ -402,6 +442,9 @@ export class AgentPresetRegistry extends TypertRemoteService {
       if (error instanceof RemoteError) record.failure = error
       record.broken = (error as Error).message
       this.owner.logger.warn(`agent preset ${record.config.id}: ${record.broken}`)
+      for (const rejection of presetRejections(record.config.id, error)) {
+        this.owner.emit('agent-preset/rejected', rejection)
+      }
       await scope.dispose()
     }
   }

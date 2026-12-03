@@ -1212,6 +1212,43 @@ Source: [`packages/core/agent-loop/src/index.ts`](../../packages/core/agent-loop
 
 ### `agent-preset/*` events
 
+<a id="agent-presetrejected--emit"></a>
+
+#### `agent-preset/rejected` — emit
+
+The registry refused one definition's composition or activation, so the roster reports it as broken. Subscribers alert on `code`, report `source`, and re-read AgentPresetRegistry.list for the current row.
+
+```ts cordis-catalog
+/**
+ * The registry refused one definition's composition or activation, so the
+ * roster reports it as broken. Subscribers alert on `code`, report
+ * `source`, and re-read {@link AgentPresetRegistry.list} for the current row.
+ * @mode emit
+ * @param rejection - the refused declaration, failure class, and failing source.
+ */
+'agent-preset/rejected'(rejection: AgentPresetRejection): void
+```
+
+Source: [`packages/preset/agent-preset-registry/src/types.ts`](../../packages/preset/agent-preset-registry/src/types.ts)
+
+<a id="agent-presetroster--emit"></a>
+
+#### `agent-preset/roster` — emit
+
+The preset roster changed: a definition registered or left, or an activation settled, so a read of AgentPresetRegistry.list that ran earlier may describe rows that are no longer current. Subscribers re-read the roster; the event carries no state of its own so a slow subscriber cannot publish a stale copy.
+
+```ts cordis-catalog
+/**
+ * The preset roster changed: a definition registered or left, or an activation settled, so a read of
+ * {@link AgentPresetRegistry.list} that ran earlier may describe rows that are no longer current. Subscribers
+ * re-read the roster; the event carries no state of its own so a slow subscriber cannot publish a stale copy.
+ * @mode emit
+ */
+'agent-preset/roster'(): void
+```
+
+Source: [`packages/preset/agent-preset-registry/src/index.ts`](../../packages/preset/agent-preset-registry/src/index.ts)
+
 <a id="agent-presetselected--emit"></a>
 
 #### `agent-preset/selected` — emit
