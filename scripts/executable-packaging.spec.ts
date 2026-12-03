@@ -17,14 +17,24 @@ async function fixture() {
 
 it('restores omitted direct peers without copying their nested module instances', async () => {
   const test = await fixture()
-  await writeFile(join(test.staging, 'package.json'), JSON.stringify({ dependencies: { peer: 'workspace:^' } }))
+  await writeFile(join(test.staging, 'package.json'), JSON.stringify({ dependencies: { peer: '^1.0.0' } }))
   await mkdir(join(test.source, 'peer/node_modules/shadow'), { recursive: true })
   await writeFile(join(test.source, 'peer/index.js'), 'export const identity = 1\n')
+  await writeFile(join(test.source, 'peer/package.json'), JSON.stringify({ name: 'peer', version: '1.0.0' }))
   await writeFile(join(test.source, 'peer/node_modules/shadow/index.js'), 'shadow')
   expect(await restoreLegacyHoists(test.staging, test.source)).toEqual(['peer'])
   expect(await readFile(join(test.modules, 'peer/index.js'), 'utf8')).toBe('export const identity = 1\n')
   await expect(lstat(join(test.modules, 'peer/node_modules'))).rejects.toThrow('ENOENT')
   expect(await restoreLegacyHoists(test.staging, test.source)).toEqual([])
+})
+
+it('rejects a restored dependency that falls outside the deployed range', async () => {
+  const test = await fixture()
+  await writeFile(join(test.staging, 'package.json'), JSON.stringify({ dependencies: { peer: '^2.0.0' } }))
+  await mkdir(join(test.source, 'peer'), { recursive: true })
+  await writeFile(join(test.source, 'peer/package.json'), JSON.stringify({ name: 'peer', version: '1.0.0' }))
+  await expect(restoreLegacyHoists(test.staging, test.source))
+    .rejects.toThrow('restored dependency peer@1.0.0 does not satisfy ^2.0.0')
 })
 
 it('rejects a missing dependency instead of packaging an incomplete graph', async () => {

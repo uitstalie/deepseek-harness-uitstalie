@@ -2,6 +2,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { cp, mkdir, readFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
+import { satisfies, validRange } from 'semver'
 
 /**
  * Resolve pnpm without invoking a command shell, including Windows shims.
@@ -59,10 +60,45 @@ export async function restoreLegacyHoists(staging: string, sourceNodeModules: st
       dereference: true,
       filter: path => path !== nestedNodeModules && !path.startsWith(nestedNodeModules + sep),
     })
+    await verifyRestoredDependency(dependency, manifest.dependencies?.[dependency], destination)
     restored.push(dependency)
   }
   await verifyStagedDependencies(staging)
   return restored
+}
+
+/**
+ * Prove a dependency copied out of the source installation is the package the
+ * deployed manifest names, at a version its range allows.
+ *
+ * The copy makes the source installation a second source of truth for this
+ * dependency; without this check a mismatched source install would silently
+ * replace the version the deploy resolved.
+ * @param dependency - Manifest dependency name.
+ * @param range - Declared range, when the manifest has one.
+ * @param packageDirectory - Copied package directory.
+ * @throws If the package is incomplete, names another package, or falls outside a semver range.
+ */
+async function verifyRestoredDependency(
+  dependency: string,
+  range: string | undefined,
+  packageDirectory: string,
+): Promise<void> {
+  const manifest = JSON.parse(await readFile(join(packageDirectory, 'package.json'), 'utf8')) as {
+    name?: string
+    version?: string
+  }
+  if (manifest.name !== dependency) {
+    throw new Error(`executable-packaging: restored dependency ${dependency} names ${JSON.stringify(manifest.name)} instead.`)
+  }
+  if (typeof manifest.version !== 'string') {
+    throw new Error(`executable-packaging: restored dependency ${dependency} has no version.`)
+  }
+  // A workspace range is copied as a linked workspace package, not resolved
+  // against a registry version, so only a semver range can be checked here.
+  if (range !== undefined && validRange(range) !== null && !satisfies(manifest.version, range, { includePrerelease: true })) {
+    throw new Error(`executable-packaging: restored dependency ${dependency}@${manifest.version} does not satisfy ${range}.`)
+  }
 }
 
 /**
