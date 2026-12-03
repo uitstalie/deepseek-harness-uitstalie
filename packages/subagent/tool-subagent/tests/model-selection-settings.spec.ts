@@ -136,23 +136,22 @@ describe('SubagentModelSelectionConfig', () => {
     await ctx.fiber.dispose()
   })
 
-  it('applies setting edits to the next delegation in existing parent and child Sessions', async () => {
+  it('applies setting edits to the next delegation in existing Sessions and refuses a delegated child', async () => {
     const ctx = await boot()
     const parent = await createAgent(ctx, 'live-parent')
     const child = await createAgent(ctx, 'live-child', { meta: { parentSession: parent.id, origin: 'subagent' } })
-    for (const agent of [parent, child]) {
-      const denied = await delegate(ctx, agent, `${agent.id}-before`)
-      expect(text(denied)).toContain('explicit selection is limited to the parent route')
-      expect(denied.error?.info).toEqual({ name: 'SubagentError', code: 'MODEL_ROUTE_NOT_ALLOWED' })
-    }
+    // A delegated child is a `subagent`, so the role gate withholds the
+    // agent-only delegation tool: the session setting never reaches it.
+    expect(text(await delegate(ctx, child, 'live-child-before'))).toContain('unknown tool "subagent"')
+    const denied = await delegate(ctx, parent, 'live-parent-before')
+    expect(text(denied)).toContain('explicit selection is limited to the parent route')
+    expect(denied.error?.info).toEqual({ name: 'SubagentError', code: 'MODEL_ROUTE_NOT_ALLOWED' })
 
     await selectionConfigs.get(ctx)!.update({ enabled: true, allowedModels: ALLOWED_MODELS })
-    for (const agent of [parent, child]) {
-      const allowed = await delegate(ctx, agent, `${agent.id}-enabled`)
-      expect(allowed.error?.info).not.toMatchObject({ code: 'MODEL_ROUTE_NOT_ALLOWED' })
-      const other = await delegate(ctx, agent, `${agent.id}-other`, 'other-model')
-      expect(other.error?.info).toEqual({ name: 'SubagentError', code: 'MODEL_ROUTE_NOT_ALLOWED' })
-    }
+    const allowed = await delegate(ctx, parent, 'live-parent-enabled')
+    expect(allowed.error?.info).not.toMatchObject({ code: 'MODEL_ROUTE_NOT_ALLOWED' })
+    const other = await delegate(ctx, parent, 'live-parent-other', 'other-model')
+    expect(other.error?.info).toEqual({ name: 'SubagentError', code: 'MODEL_ROUTE_NOT_ALLOWED' })
 
     await selectionConfigs.get(ctx)!.update({ enabled: false })
     const disabled = await delegate(ctx, parent, 'live-parent-disabled')

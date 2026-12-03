@@ -416,7 +416,10 @@ export class ToolsService extends Service implements ToolRegistry {
    * or an included registry reads `ctx.tools`.
    */
   get(name: string, scope?: ScopeKey): ToolDefinition | undefined {
-    return this.callRoot(() => this.selectRoot(scope).get(name, scope))
+    return this.callRoot(() => {
+      const definition = this.selectRoot(scope).get(name, scope)
+      return definition !== undefined && this.roleVisible(scope, definition) ? definition : undefined
+    })
   }
 
   /**
@@ -432,13 +435,21 @@ export class ToolsService extends Service implements ToolRegistry {
   getAll(scope?: ScopeKey): readonly ToolDefinition[] {
     return this.callRoot(() => {
       const definitions = resolveToolList(this.selectRoot(scope).getAll(scope))
-      // The role gate the composition owns: a tool whose declared minimum exceeds the viewing
-      // Agent's role stays out of the model face. Registrations themselves remain in place, so
-      // restrictions and catalogs still name every tool; only this Agent-facing projection
-      // filters. An Agent without a role reads as `agent`.
-      const role = (scope as Partial<Agent> | undefined)?.role ?? (scope === undefined ? undefined : 'agent')
-      return role === undefined ? definitions : definitions.filter(definition => roleAllows(role, toolMinRole(definition)))
+      return definitions.filter(definition => this.roleVisible(scope, definition))
     })
+  }
+
+  /**
+   * The role gate the composition owns: a tool whose declared minimum exceeds
+   * the viewing Agent's role stays out of the model face and out of scoped
+   * lookups, so no direct executor call can dispatch it either. Registrations
+   * themselves remain in place, so restrictions and unscoped catalogs still
+   * name every tool. An Agent without a sealed role reads as `agent`.
+   */
+  private roleVisible(scope: ScopeKey | undefined, definition: ToolDefinition): boolean {
+    if (scope === undefined) return true
+    const role = (scope as Partial<Agent>).role ?? 'agent'
+    return roleAllows(role, toolMinRole(definition))
   }
 
   /** Compatibility projection of the visible tool schemas for one scope. */
@@ -581,7 +592,9 @@ export class ToolsService extends Service implements ToolRegistry {
     const pipeline = new ToolExecutionPipeline(this.ctx, {
       get: (name, scope, toolStep) => {
         const entry = this.callRoot(() => root.get(name, scope))
-        return entry !== undefined && (toolStep?.declares(entry) ?? true) ? entry : undefined
+        return entry !== undefined && this.roleVisible(scope, entry) && (toolStep?.declares(entry) ?? true)
+          ? entry
+          : undefined
       },
       reject: (exec) => {
         // Only a registered tool the root does not offer directly, such as a program binding, is refused.
@@ -635,6 +648,7 @@ export * from './registry.ts'
 export * from './schema.ts'
 export * from './json-schema.ts'
 export * from './presentation.ts'
+export { roleAllows, toolMinRole, withMinRole } from './role.ts'
 export type { ToolStep } from './step.ts'
 export type { AgentToolRegistry } from './agent-tools.ts'
 export type { NativeToolRegistry } from './native-registry.ts'

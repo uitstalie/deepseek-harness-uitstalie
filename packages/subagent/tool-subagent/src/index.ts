@@ -9,7 +9,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
-import { defineTool, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+import { defineTool, ToolContextUnavailableError, withMinRole } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { AgentOptions } from '@deepseek-ai/dsh-agent'
 import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
@@ -215,7 +215,9 @@ export function apply(ctx: Context, config: Config): void {
     const wording = providerWording(subagentProvider.inheritsParentContext)
     const providerRouteDefaults = subagentProvider.agentRouteDefaults
     const providerSource = config.modelDiscovery === true ? ' Use a provider id listed by `list_subagent_models`.' : ''
-    const definition = defineTool({
+    // Delegation is a root capability: a delegated child neither fans out again
+    // nor pays for the route fields of a tool it cannot call.
+    const definition = withMinRole(defineTool({
       name: toolName,
       guidance: {
         section: DELEGATION_SECTION,
@@ -359,7 +361,7 @@ export function apply(ctx: Context, config: Config): void {
         })
         return { kind: 'activation' as const, name: started.name }
       },
-    })
+    }), 'agent')
     const disposeTool = ctx.effect(() => ctx.tools.register(definition))
     // oxlint-disable-next-line typescript/no-misused-promises -- Tool and guidance disposal are synchronous.
     mounted = { subagentProvider, definition, disposeTool }

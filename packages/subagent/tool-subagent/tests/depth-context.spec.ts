@@ -33,7 +33,12 @@ describe('delegation depth context', () => {
     const baseline = await ctx.systemPrompt.assemble(assembleContextFor(root))
     const assembly = await ctx.systemPrompt.assemble(assembleContextFor(agent))
     expect(assembly.sections).toEqual(baseline.sections)
-    expect(assembly.tools).toEqual(baseline.tools)
+    // A Session created at delegation depth is a `subagent`, so the role matrix
+    // already withholds the agent-only delegation tool; depth changes no other
+    // tool-entry.
+    expect(assembly.tools).toEqual(depth === 0
+      ? baseline.tools
+      : baseline.tools.filter(entry => entry.name !== 'subagent'))
     expect(await depthContext(ctx, agent)).toEqual(remaining === 0 ? [
       `Delegation depth for \`subagent\`: current ${depth}, maximum ${maxDepth}, remaining levels 0.`
         + ' Do not call `subagent` at this depth; carry out the work directly.',
