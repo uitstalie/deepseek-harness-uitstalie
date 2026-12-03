@@ -1014,7 +1014,13 @@ export class LlmRuntime extends TypertRemoteService {
 
   private registration(provider: string): AdapterRegistration {
     const registration = this.adapters.get(provider)
-    if (!registration) throw new LlmError(`no adapter registered for provider "${provider}"`, 'NO_ADAPTER')
+    if (!registration) {
+      const registered = [...this.adapters.keys()].sort().map(name => `"${name}"`).join(', ')
+      // A route nobody registered is often a typo or a provider whose plugin is not loaded; naming the routes that are
+      // registered is what tells those apart.
+      const available = registered === '' ? 'no adapter is registered' : `registered: ${registered}`
+      throw new LlmError(`no adapter registered for provider "${provider}" (${available})`, 'NO_ADAPTER')
+    }
     return registration
   }
 

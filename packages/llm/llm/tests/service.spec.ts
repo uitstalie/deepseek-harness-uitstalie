@@ -429,7 +429,18 @@ describe('LlmRuntime', () => {
       },
     })
     if (finish?.type !== 'finish' || finish.reason.kind !== 'error') throw new Error('expected error finish')
-    expect(finish.reason.failure.message).toContain('no adapter registered')
+    expect(finish.reason.failure.message).toBe('no adapter registered for provider "nope" (no adapter is registered)')
+  })
+
+  it('names the registered routes when a request asks for an unregistered provider', async () => {
+    const ctx = new Context()
+    await ctx.plugin(LlmRuntime)
+    ctx.llm.registerAdapter(['deepseek', 'anthropic'], new ScriptedAdapter(SCRIPT))
+
+    const failure: unknown = await ctx.llm.listModels('openai').catch((error: unknown) => error)
+    expect(failure).toMatchObject({ code: 'NO_ADAPTER' })
+    expect((failure as Error).message)
+      .toBe('no adapter registered for provider "openai" (registered: "anthropic", "deepseek")')
   })
 
   it.each(['done', 'value'] as const)('normalizes a throwing IteratorResult.%s getter', async (field) => {
@@ -1535,10 +1546,12 @@ describe('LlmRuntime', () => {
       messages: [createMessage({
         role: 'assistant',
         content: [{ type: 'text', text: 'old response' }],
-        source: {
-          kind: 'model',
-          ...{ provider: 'historical', model: 'old-model', replayState },
-        },
+        source: ({
+	kind: 'model',
+	provider: 'historical',
+	model: 'old-model',
+	replayState
+}),
       })],
     })) { /* drain */ }
 
@@ -1560,10 +1573,12 @@ describe('LlmRuntime', () => {
       messages: [createMessage({
         role: 'assistant',
         content: [{ type: 'text', text: 'old response' }],
-        source: {
-          kind: 'model',
-          ...{ provider: 'historical', model: 'old-model', replayState: { private: 'state' } },
-        },
+        source: ({
+	kind: 'model',
+	provider: 'historical',
+	model: 'old-model',
+	replayState: { private: 'state' }
+}),
       })],
     })) { /* drain */ }
 

@@ -645,7 +645,9 @@ export class ReactLoopAgent implements Agent {
       preparedCall = await this.loopCtx.llm.prepareCall(proposedConfig, signal)
       config = preparedCall.config
     } catch (error: unknown) {
-      // Middleware may serve an unregistered route; terminal dispatch still requires an adapter.
+      // A `llm/stream` listener may serve a route no adapter registered, so the route is judged at dispatch rather than
+      // here. The unregistered request still reaches that dispatch, where the terminal failure names the provider and
+      // the adapters that are registered.
       if (!(error instanceof LlmError) || error.code !== 'NO_ADAPTER') throw error
       config = proposedConfig
     }

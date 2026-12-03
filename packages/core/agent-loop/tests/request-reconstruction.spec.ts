@@ -460,6 +460,28 @@ describe('request stability across the loop', () => {
     },
   )
 
+  it('fails an unserved unregistered route with the registered routes named', async () => {
+    const adapter = new MockAdapter([])
+    const ctx = await harness(adapter)
+    const agent = await ctx.agentLoop.create(brandString<SessionId>('unrouted'), {
+      provider: 'unrouted',
+      model: 'virtual',
+    })
+
+    send(agent, 'go')
+    await waitForIdle(ctx, agent)
+
+    expect(agent.session.snapshotEvents().findLast(event => event.type === 'turn/end')).toMatchObject({
+      data: {
+        reason: {
+          kind: 'error',
+          error: { code: 'NO_ADAPTER', message: 'no adapter registered for provider "unrouted" (registered: "mock")' },
+        },
+      },
+    })
+    expect(adapter.requests).toHaveLength(0)
+  })
+
   it('lets a short-circuiting llm/stream listener own an unregistered route', async () => {
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
