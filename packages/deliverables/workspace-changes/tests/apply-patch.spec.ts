@@ -4,6 +4,7 @@ import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
@@ -44,7 +45,7 @@ async function boot(environment: string) {
   if (environment === 'git-unavailable') {
     const resolve = ctx.subprocess.resolveExecutable.bind(ctx.subprocess)
     vi.spyOn(ctx.subprocess, 'resolveExecutable').mockImplementation((name, ...args) => {
-      if (name === 'git') return Promise.reject(new Error('git unavailable in this fixture'))
+      if (name === 'git') return Promise.reject(new SubprocessExecutableNotFoundError('git unavailable in this fixture'))
       return resolve(name, ...args)
     })
   }

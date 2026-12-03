@@ -14,6 +14,7 @@ import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-subprocess'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
@@ -75,15 +76,20 @@ async function resolveGit(ctx: Context, signal: AbortSignal): Promise<string | n
   let executable: string
   try {
     executable = await ctx.subprocess.resolveExecutable('git', undefined, signal)
-  } catch {
-    return null
+  } catch (error) {
+    // Only "git is not installed" means the capability is absent; any other
+    // lookup failure must fail the turn's baseline and be reported.
+    if (error instanceof SubprocessExecutableNotFoundError) return null
+    throw error
   }
   if (process.platform !== 'darwin' || executable !== '/usr/bin/git') return executable
   const probe = ctx.subprocess.spawn({
     argv: ['/usr/bin/xcode-select', '-p'], cwd: homedir(),
     stdio: { stdin: 'ignore', stdout: { maxBytes: 4096 }, stderr: { maxBytes: 4096 } }, graceMs: 1_000, signal,
   })
-  const outcome = await probe.done.catch(() => ({ exitCode: null }))
+  // A probe that cannot run is a broken lookup, not an absent developer-tools
+  // selection; only a non-zero exit means the stub is not selected.
+  const outcome = await probe.done
   return outcome.exitCode === 0 ? executable : null
 }
 
@@ -122,14 +128,23 @@ export function apply(ctx: Context, config: Config): void {
   ctx.provide('workspaceChanges', service)
   let runner: Promise<GitRunner | null> | undefined
   const gitRunner = (): Promise<GitRunner | null> => {
-    runner ??= resolveGit(ctx, lifetime.signal).then((executable) => {
-      if (executable === null) {
-        ctx.logger.info('workspace-changes: git is unavailable; only file-tool edits are summarized')
-        return null
-      }
-      return new GitRunner(ctx.subprocess, executable, { timeoutMs: config.timeoutMs, outputMaxBytes: config.outputMaxBytes })
-    })
-    return runner
+    if (runner !== undefined) return runner
+    const pending = resolveGit(ctx, lifetime.signal)
+      .then((executable) => {
+        if (executable === null) {
+          ctx.logger.info('workspace-changes: git is unavailable; only file-tool edits are summarized')
+          return null
+        }
+        return new GitRunner(ctx.subprocess, executable, { timeoutMs: config.timeoutMs, outputMaxBytes: config.outputMaxBytes })
+      })
+      // A failed lookup is retried by the next turn, and reported where it
+      // fails rather than cached as "git unavailable" for the plugin's life.
+      .catch((error: unknown) => { runner = undefined; throw error })
+    // The failure is reported by every consumer awaiting this lookup; this
+    // handler only keeps a rejected cache entry from surfacing as unhandled.
+    void pending.catch(() => {})
+    runner = pending
+    return pending
   }
   const recorderFor = (session: Session, original: string): TurnRecorder => {
     let recorder = recorders.get(session)

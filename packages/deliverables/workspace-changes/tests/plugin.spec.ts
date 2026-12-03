@@ -7,6 +7,7 @@ import { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent'
 import SessionStore, { type SessionId, type Session } from '@deepseek-ai/dsh-session'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import * as WorkspaceChanges from '../src/index.ts'
 import { changes, endTurn, git, mutate, scratchDir, settle, startTurn, toolCall } from './support.ts'
@@ -486,7 +487,7 @@ describe('workspace-changes without git', () => {
   it('summarizes file-tool edits only, even inside a repository, and reports the absence once', async () => {
     const cwd = await repository()
     const { ctx } = await boot()
-    vi.spyOn(ctx.subprocess, 'resolveExecutable').mockRejectedValue(new Error('git: not found'))
+    vi.spyOn(ctx.subprocess, 'resolveExecutable').mockRejectedValue(new SubprocessExecutableNotFoundError('git: not found'))
     const info = vi.spyOn(ctx.logger, 'info').mockImplementation(() => undefined)
     const session = ctx.sessions.create(brandString<SessionId>('nogit'), { meta: { cwd } })
     for (const turn of [1, 2]) {
@@ -504,12 +505,37 @@ describe('workspace-changes without git', () => {
     expect(info.mock.calls[0]![0]).toContain('git is unavailable')
   })
 
+  it('reports a PATH lookup failure that is not an absent executable', async () => {
+    const cwd = await repository()
+    const { ctx } = await boot()
+    vi.spyOn(ctx.subprocess, 'resolveExecutable').mockRejectedValue(new Error('PATH lookup failed: EACCES'))
+    const info = vi.spyOn(ctx.logger, 'info').mockImplementation(() => undefined)
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const session = ctx.sessions.create(brandString<SessionId>('broken-path'), { meta: { cwd } })
+    startTurn(session, 1)
+    await settle(ctx, session)
+    await writeFile(join(cwd, 'w.txt'), 'w\n')
+    toolCall(session, 1, 'bash', { command: 'x' })
+    endTurn(session, 1)
+    await settle(ctx, session)
+
+    // The turn records no snapshot rather than summarizing as if no repository existed.
+    expect(changes(ctx, session)).toEqual([])
+    expect(warn.mock.calls.some(([message]) => String(message).includes('PATH lookup failed: EACCES'))).toBe(true)
+    expect(info).not.toHaveBeenCalled()
+  })
+
   it('treats the macOS developer-tools stub as absent until a developer directory is selected', async () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
     cleanups.push(async () => { Object.defineProperty(process, 'platform', platform) })
-    const probes: Array<{ done: Promise<{ exitCode: number | null; signal: null }>; available: boolean; executable?: string }> = [
-      { done: Promise.reject(new Error('spawn failed')), available: false },
+    const probes: Array<{
+      done: Promise<{ exitCode: number | null; signal: null }>
+      available?: boolean
+      executable?: string
+      failure?: true
+    }> = [
+      { done: Promise.reject(new Error('spawn failed')), failure: true },
       { done: Promise.resolve({ exitCode: 1, signal: null }), available: false },
       { done: Promise.resolve({ exitCode: 0, signal: null }), available: true },
       { done: Promise.resolve({ exitCode: 1, signal: null }), available: true, executable: '/opt/homebrew/bin/git' },
@@ -523,12 +549,14 @@ describe('workspace-changes without git', () => {
       const spawn = vi.spyOn(ctx.subprocess, 'spawn').mockImplementation(spec =>
         spec.argv[0] === '/usr/bin/xcode-select' ? { done: probe.done } as never : real(spec))
       const info = vi.spyOn(ctx.logger, 'info').mockImplementation(() => undefined)
-      vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+      const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
       const session = ctx.sessions.create(brandString<SessionId>('stub'), { meta: { cwd } })
       startTurn(session, 1)
       await settle(ctx, session)
       expect(spawn.mock.calls.some(call => call[0].argv[0] === '/usr/bin/xcode-select')).toBe(probe.executable === undefined)
-      expect(info).toHaveBeenCalledTimes(probe.available ? 0 : 1)
+      expect(info).toHaveBeenCalledTimes(probe.available === true || probe.failure === true ? 0 : 1)
+      // A probe that cannot run is a lookup failure, reported instead of read as an absent stub.
+      expect(warn.mock.calls.some(([message]) => String(message).includes('spawn failed'))).toBe(probe.failure === true)
       await ctx.fiber.dispose()
     }
   })
