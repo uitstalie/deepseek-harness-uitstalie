@@ -12,7 +12,12 @@ interface RenderedSessionStatusExited {
   signal: string | null
 }
 
-type RenderedSessionStatus = RenderedSessionStatusRunning | RenderedSessionStatusExited
+interface RenderedSessionStatusFailed {
+  kind: 'failed'
+  message: string
+}
+
+type RenderedSessionStatus = RenderedSessionStatusRunning | RenderedSessionStatusExited | RenderedSessionStatusFailed
 
 interface RenderedSessionSnapshot {
   sessionId: string
@@ -121,7 +126,9 @@ export function renderSend(result: RenderedSendResult, maxBytes: number): string
   const output = result.viewport || '(no new output)'
   const status = result.sessionStatus.kind === 'running'
     ? 'running'
-    : `exited code=${result.sessionStatus.exitCode ?? 'null'} signal=${result.sessionStatus.signal ?? 'null'}`
+    : result.sessionStatus.kind === 'failed'
+      ? `failed (${result.sessionStatus.message})`
+      : `exited code=${result.sessionStatus.exitCode ?? 'null'} signal=${result.sessionStatus.signal ?? 'null'}`
   return boundBodyWithSuffix(
     output,
     `\n[wait: ${result.waitReason}]\n[session: ${status}]`,

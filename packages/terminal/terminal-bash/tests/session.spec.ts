@@ -1372,7 +1372,7 @@ describe('LocalPtySession readiness and output', () => {
     ;(session as unknown as { onTransportFailure(error: unknown): void })
       .onTransportFailure(new Error('later failure'))
     await expect(operation.done).rejects.toThrow('output transport failed')
-    expect(session.status()).toEqual({ kind: 'exited', exitCode: null, signal: null })
+    expect(session.status()).toEqual({ kind: 'failed', message: 'output transport failed' })
     terminal.terminateError = undefined
     await expect(session.close('transport')).rejects.toThrow('output transport failed')
 
@@ -1381,6 +1381,7 @@ describe('LocalPtySession readiness and output', () => {
     const rejectedOperation = rejected.startSend({ text: '', submit: false })
     rejectedTerminal.emitFailure('raw transport failure')
     await expect(rejectedOperation.done).rejects.toThrow('raw transport failure')
+    expect(rejected.status()).toEqual({ kind: 'failed', message: 'raw transport failure' })
   })
 
   it('replaces invalid UTF-8 terminal output', async () => {

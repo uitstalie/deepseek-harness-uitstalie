@@ -20,6 +20,8 @@ describe('tool-terminal rendering', () => {
       .toContain('exited code=2 signal=null')
     expect(renderSend({ viewport: 'bye', waitReason: 'session_exit', sessionStatus: { kind: 'exited', exitCode: null, signal: null }, truncated: false }, 1024))
       .toContain('exited code=null signal=null')
+    expect(renderSend({ viewport: 'bye', waitReason: 'session_exit', sessionStatus: { kind: 'failed', message: 'pty transport gone' }, truncated: false }, 1024))
+      .toContain('failed (pty transport gone)')
     expect(renderSendRead({ delta: '', truncated: true })).toBe('[output truncated]')
     expect(renderSendRead({ delta: 'x', truncated: true })).toBe('x\n[output truncated]')
     expect(renderSendRead({ delta: 'x\n', truncated: true })).toBe('x\n[output truncated]')

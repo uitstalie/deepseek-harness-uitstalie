@@ -24,6 +24,11 @@ export type TerminalSignal = 'SIGINT' | 'SIGTERM' | 'SIGKILL' | 'SIGTSTP' | 'SIG
 export type TerminalSessionStatus =
   | { kind: 'running' }
   | { kind: 'exited'; exitCode: number | null; signal: NodeJS.Signals | null }
+  /**
+   * The PTY transport failed or closed: no exit status exists for the process.
+   * `message` is the first observed failure.
+   */
+  | { kind: 'failed'; message: string }
 
 /** Request to create one owner-scoped PTY session. */
 export interface TerminalSpawnRequest {

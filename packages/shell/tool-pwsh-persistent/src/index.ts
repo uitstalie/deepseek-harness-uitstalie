@@ -11,7 +11,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { truncateWithoutSplittingSurrogatePair } from '@deepseek-ai/dsh-output-retention'
-import type { TerminalReadResult, TerminalSessionId } from '@deepseek-ai/dsh-terminal'
+import type { TerminalReadResult, TerminalSessionId, TerminalSessionStatus } from '@deepseek-ai/dsh-terminal'
 import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 
@@ -202,14 +202,15 @@ function appendStatusMarker(content: string, marker: string | undefined): string
 
 function renderShellExitStatus(
   content: string,
-  exitCode: number | null,
-  signal: NodeJS.Signals | null,
+  status: Extract<TerminalSessionStatus, { kind: 'exited' | 'failed' }>,
 ): string {
-  const marker = signal !== null
-    ? `[shell killed by signal: ${signal}]`
-    : exitCode !== null
-      ? `[shell exited: code ${exitCode}]`
-      : '[shell exited]'
+  const marker = status.kind === 'failed'
+    ? `[shell transport failed: ${status.message}]`
+    : status.signal !== null
+      ? `[shell killed by signal: ${status.signal}]`
+      : status.exitCode !== null
+        ? `[shell exited: code ${status.exitCode}]`
+        : '[shell exited]'
   return appendStatusMarker(content, marker)
 }
 
@@ -217,7 +218,7 @@ function renderShellExitStatus(
  * Render the exited-session result, reset the owner's shell, and reset the
  * message that tells the model the next call starts fresh.
  * @param shells - the owner-scoped registry to reset.
- * @param status - the exited session status (exit code and signal).
+ * @param status - the settled session status.
  * @returns the complete model-facing result.
  */
 async function respondToSessionExit(
@@ -225,7 +226,7 @@ async function respondToSessionExit(
   shells: PersistentShells,
   owner: Agent,
   id: TerminalSessionId,
-  status: { exitCode: number | null; signal: NodeJS.Signals | null },
+  status: Extract<TerminalSessionStatus, { kind: 'exited' | 'failed' }>,
   marker: CommandMarkers,
   wrapped: string,
   fallback: string,
@@ -237,8 +238,7 @@ async function respondToSessionExit(
   return [
     renderShellExitStatus(
       renderCaptured(partialOutput(snapshot, marker, wrapped, fallback, fallbackTruncated), config.maxOutputChars),
-      status.exitCode,
-      status.signal,
+      status,
     ),
     SHELL_RESET_MESSAGE,
   ].filter(part => part.length > 0).join('\n')
@@ -258,7 +258,7 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
 
   ctx.effect(() => async () => {
     lifecycle.abort(new Error('tool-pwsh-persistent disposed during shell creation'))
-    await Promise.allSettled([...creating])
+    await Promise.allSettled(creating)
     const closing = [...live].map(async ([owner, id]) => { await close(owner, id, 'tool-pwsh-persistent disposed') })
     await Promise.all(closing)
     live.clear()

@@ -20,6 +20,11 @@ type TerminalWaitReason = 'stdin_read' | 'inferred_idle' | 'timeout' | 'session_
 type TerminalSessionStatus =
   | { kind: 'running' }
   | { kind: 'exited'; exitCode: number | null; signal: NodeJS.Signals | null }
+  /**
+   * The PTY transport failed or closed: no exit status exists for the process.
+   * `message` is the first observed failure.
+   */
+  | { kind: 'failed'; message: string }
 ```
 
 ## 后端与活跃会话

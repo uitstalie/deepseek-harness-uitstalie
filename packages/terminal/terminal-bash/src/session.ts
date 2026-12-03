@@ -327,7 +327,7 @@ export class LocalPtySession implements TerminalBackendSession {
 
   startSend(request: TerminalSendRequest): TerminalSendOperation {
     if (this.closing) throw new TerminalError('PTY session is closing', 'SESSION_CLOSING')
-    if (this.statusValue.kind === 'exited') throw new TerminalError('PTY session has exited', 'SESSION_EXITED')
+    if (this.statusValue.kind !== 'running') throw new TerminalError('PTY session has exited', 'SESSION_EXITED')
     if (this.active !== undefined) {
       const draining = this.activeWrite !== undefined
         ? ' or draining provider write'
@@ -529,7 +529,7 @@ export class LocalPtySession implements TerminalBackendSession {
   private onTransportFailure(error: unknown): void {
     const failure = error instanceof Error ? error : new Error(String(error))
     this.transportFailure ??= failure
-    this.statusValue = { kind: 'exited', exitCode: null, signal: null }
+    this.statusValue = { kind: 'failed', message: this.transportFailure.message }
     this.closeEmulator()
     this.failActive(failure)
     void this.terminal.terminate().catch(() => {})
@@ -555,7 +555,7 @@ export class LocalPtySession implements TerminalBackendSession {
     if (this.active !== operation || this.polling) return
     this.polling = true
     try {
-      if (this.statusValue.kind === 'exited') {
+      if (this.statusValue.kind !== 'running') {
         this.settleActive('session_exit')
         return
       }

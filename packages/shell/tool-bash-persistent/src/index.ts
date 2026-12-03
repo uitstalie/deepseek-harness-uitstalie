@@ -10,7 +10,7 @@ import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { truncateWithoutSplittingSurrogatePair } from '@deepseek-ai/dsh-output-retention'
 import { TerminalError } from '@deepseek-ai/dsh-terminal'
-import type { TerminalReadResult, TerminalSessionId } from '@deepseek-ai/dsh-terminal'
+import type { TerminalReadResult, TerminalSessionId, TerminalSessionStatus } from '@deepseek-ai/dsh-terminal'
 import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 
@@ -181,14 +181,15 @@ function appendStatusMarker(content: string, marker: string | undefined): string
 
 function renderShellExitStatus(
   content: string,
-  exitCode: number | null,
-  signal: NodeJS.Signals | null,
+  status: Extract<TerminalSessionStatus, { kind: 'exited' | 'failed' }>,
 ): string {
-  const marker = signal !== null
-    ? `[shell killed by signal: ${signal}]`
-    : exitCode !== null
-      ? `[shell exited: code ${exitCode}]`
-      : '[shell exited]'
+  const marker = status.kind === 'failed'
+    ? `[shell transport failed: ${status.message}]`
+    : status.signal !== null
+      ? `[shell killed by signal: ${status.signal}]`
+      : status.exitCode !== null
+        ? `[shell exited: code ${status.exitCode}]`
+        : '[shell exited]'
   return appendStatusMarker(content, marker)
 }
 
@@ -196,7 +197,7 @@ function renderShellExitStatus(
  * Render the exited-session result, reset the owner's shell, and reset the
  * message that tells the model the next call starts fresh.
  * @param shells - the owner-scoped registry to reset.
- * @param status - the exited session status (exit code and signal).
+ * @param status - the settled session status.
  * @returns the complete model-facing result.
  */
 async function respondToSessionExit(
@@ -204,7 +205,7 @@ async function respondToSessionExit(
   shells: PersistentShells,
   owner: Agent,
   id: TerminalSessionId,
-  status: { exitCode: number | null; signal: NodeJS.Signals | null },
+  status: Extract<TerminalSessionStatus, { kind: 'exited' | 'failed' }>,
   marker: CommandMarkers,
   fallback: string,
   fallbackTruncated: boolean,
@@ -215,8 +216,7 @@ async function respondToSessionExit(
   return [
     renderShellExitStatus(
       renderCaptured(partialOutput(snapshot, marker, fallback, fallbackTruncated), config.maxOutputChars),
-      status.exitCode,
-      status.signal,
+      status,
     ),
     SHELL_RESET_MESSAGE,
   ].filter(part => part.length > 0).join('\n')
@@ -236,7 +236,7 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
 
   ctx.effect(() => async () => {
     lifecycle.abort(new Error('tool-bash-persistent disposed during shell creation'))
-    await Promise.allSettled([...creating])
+    await Promise.allSettled(creating)
     const closing = [...live].map(async ([owner, id]) => { await close(owner, id, 'tool-bash-persistent disposed') })
     await Promise.all(closing)
     live.clear()
@@ -278,7 +278,7 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
           signal: combinedSignal,
         })
         const result = await setup.done
-        if (result.sessionStatus.kind === 'exited' || result.waitReason === 'timeout') {
+        if (result.sessionStatus.kind !== 'running' || result.waitReason === 'timeout') {
           throw new TerminalError('persistent bash shell did not accept initialization', 'INIT_REJECTED')
         }
         return spawned.sessionId
@@ -326,7 +326,7 @@ async function executeCommand(
     // settle the previous send while its exit event is still in flight);
     // re-observing status before the next send closes that gap.
     const status = ctx.terminals.list(owner).find(session => session.sessionId === id)?.status
-    if (status?.kind === 'exited') {
+    if (status !== undefined && status.kind !== 'running') {
       return await respondToSessionExit(
         ctx, shells, owner, id, status, marker, fallback, fallbackTruncated, config,
       )
@@ -373,7 +373,7 @@ async function executeCommand(
       const complete = commandOutput(retainedScrollback(ctx, owner, id, latest), marker)
       if (complete !== undefined) return renderCaptured(complete, config.maxOutputChars)
     }
-    if (result.sessionStatus.kind === 'exited') {
+    if (result.sessionStatus.kind !== 'running') {
       return await respondToSessionExit(
         ctx, shells, owner, id, result.sessionStatus, marker, fallback, fallbackTruncated, config,
       )
