@@ -3234,8 +3234,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'modelsDev',
-    summary: 'The models.dev catalog service, mounted as a default-exported service class: the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which registers `modelsDev` on the context and removes it with the fiber.',
-    description: 'The models.dev catalog service, mounted as a default-exported service class: the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which registers `modelsDev` on the context and removes it with the fiber.\n\nThree state fields move together — `data` (the served catalog), `origin` (where it came from), and `fetchedAt` (when) — and only `adopt()` replaces them, so a reader always sees one consistent set.',
+    summary: 'The models.dev catalog service, mounted as a default-exported service class: the Loader materializes `Config` through the static schema and instantiates it with the resulting ResolvedConfig, which registers `modelsDev` on the context and removes it with the fiber.',
+    description: 'The models.dev catalog service, mounted as a default-exported service class: the Loader materializes `Config` through the static schema and instantiates it with the resulting ResolvedConfig, which registers `modelsDev` on the context and removes it with the fiber.\n\nThree state fields move together — `data` (the served catalog), `origin` (where it came from), and `fetchedAt` (when) — and only `adopt()` replaces them, so a reader always sees one consistent set.',
     methods: [
       {
         signature: 'whenReady(): Promise<void>',
@@ -10354,7 +10354,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ModelsDevCatalog',
-    declaration: 'export default class ModelsDevCatalog extends TypertRemoteService {\n    static Config: z<Config>;\n    constructor(ctx: Context, config: Config);\n    whenReady(): Promise<void>;\n    get source(): CatalogOrigin;\n    get catalogFetchedAt(): number;\n    listProviders(): string[];\n    @Remote\n    async listCatalogProviders(): Promise<CatalogProviderSummary[]>;\n    @Remote\n    async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>;\n    getProvider(providerId: string): ModelsDevProvider | undefined;\n    getModel(providerId: string, modelId: string): ModelsDevModel | undefined;\n    resolveRoute(route: string): string;\n    resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined;\n    resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams;\n    configuredBodyKeys(route: string): string[];\n    refresh(): Promise<void>;\n}',
+    declaration: 'export default class ModelsDevCatalog extends TypertRemoteService {\n    static Config: z<Config, ResolvedConfig>;\n    constructor(ctx: Context, config: ResolvedConfig);\n    whenReady(): Promise<void>;\n    get source(): CatalogOrigin;\n    get catalogFetchedAt(): number;\n    listProviders(): string[];\n    @Remote\n    async listCatalogProviders(): Promise<CatalogProviderSummary[]>;\n    @Remote\n    async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>;\n    getProvider(providerId: string): ModelsDevProvider | undefined;\n    getModel(providerId: string, modelId: string): ModelsDevModel | undefined;\n    resolveRoute(route: string): string;\n    resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined;\n    resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams;\n    configuredBodyKeys(route: string): string[];\n    refresh(): Promise<void>;\n}',
   },
   {
     name: 'ModelsDevModel',
@@ -13070,7 +13070,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'TokenUsage',
-    declaration: 'export interface TokenUsage {\n    inputTokens: number;\n    outputTokens: number;\n    totalTokens?: number;\n    cacheReadTokens?: number;\n    cacheWriteTokens?: number;\n    reasoningTokens?: number;\n}',
+    declaration: 'export interface TokenUsage {\n    inputTokens?: number;\n    outputTokens?: number;\n    totalTokens?: number;\n    cacheReadTokens?: number;\n    cacheWriteTokens?: number;\n    reasoningTokens?: number;\n}',
   },
   {
     name: 'ToolAdditionBlock',

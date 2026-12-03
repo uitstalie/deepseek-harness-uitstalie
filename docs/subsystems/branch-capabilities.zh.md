@@ -281,7 +281,7 @@ Source: [`packages/uitstalie/store-atom/src/service.ts`](../../packages/uitstali
 
 ### `ctx.modelsDev` — `ModelsDevCatalog`
 
-The models.dev catalog service, mounted as a default-exported service class: the Loader instantiates it with `new ModelsDevCatalog(ctx, config)`, which registers `modelsDev` on the context and removes it with the fiber.
+The models.dev catalog service, mounted as a default-exported service class: the Loader materializes `Config` through the static schema and instantiates it with the resulting ResolvedConfig, which registers `modelsDev` on the context and removes it with the fiber.
 
 Three state fields move together — `data` (the served catalog), `origin` (where it came from), and `fetchedAt` (when) — and only `adopt()` replaces them, so a reader always sees one consistent set.
 

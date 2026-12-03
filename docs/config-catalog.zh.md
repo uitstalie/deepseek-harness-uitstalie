@@ -3593,28 +3593,23 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-models-dev`
 
-- `source`: [`packages/uitstalie/models-dev/src/api.ts:64`](../packages/uitstalie/models-dev/src/api.ts)
+- `source`: [`packages/uitstalie/models-dev/src/api.ts:83`](../packages/uitstalie/models-dev/src/api.ts)
 
 ```ts config-catalog
-/** 插件配置（全部可选；缺省值由 schema 的 .default() 在 cordis 校验期物化，
- *  直接 ctx.plugin 的调用方由构造器的 ?? 兜底——两条路径产物一致）。 */
-export interface Config {
-  /** 数据集源 URL；file:// 读磁盘。 */
-  sourceUrl?: string
-  /** 磁盘缓存文件路径（默认 ~/.dsh/cache/models-dev.json）。 */
-  cachePath?: string
-  /** 缓存新鲜度窗口（毫秒）；窗口内零网络。 */
-  cacheTtlMs?: number
+/** Config schema 物化后的生效配置：每个字段都有值，构造器只接收这个类型。 */
+export interface ResolvedConfig {
+  /** 数据集源 URL。 */
+  readonly sourceUrl: string
+  /** 磁盘缓存文件路径。 */
+  readonly cachePath: string
+  /** 缓存新鲜度窗口（毫秒）。 */
+  readonly cacheTtlMs: number
   /** 单次拉取超时（毫秒）。 */
-  timeoutMs?: number
-  /**
-   * harness provider 路由 → models.dev provider id 的映射。
-   * 例子：harness 的 DeepSeek 路由叫 `deepseek-official`，数据集里叫 `deepseek`。
-   * 未列出的路由原样当作 models.dev id 使用。
-   */
-  routeAliases?: Record<string, string>
-  /** 额外请求参数写入位置，键为 models.dev provider id。 */
-  extraParams?: Record<string, ExtraParamsConfig>
+  readonly timeoutMs: number
+  /** harness provider 路由 → models.dev provider id 的映射。 */
+  readonly routeAliases: Record<string, string>
+  /** 额外请求参数写入位置；未配置时缺席。 */
+  readonly extraParams?: Record<string, ExtraParamsConfig>
 }
 
 /**
