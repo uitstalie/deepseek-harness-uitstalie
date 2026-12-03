@@ -1384,6 +1384,16 @@ describe('LocalPtySession readiness and output', () => {
     expect(rejected.status()).toEqual({ kind: 'failed', message: 'raw transport failure' })
   })
 
+  it('marks output truncated when the control-sequence bound loses bytes', () => {
+    const terminal = new FakeTerminal()
+    const session = new LocalPtySession(terminal, config())
+
+    terminal.emitData(`\x1b]0;${'x'.repeat(200)}`)
+    terminal.emitData('\x07tail\n')
+
+    expect(session.read({})).toMatchObject({ text: 'tail\n', truncated: true })
+  })
+
   it('replaces invalid UTF-8 terminal output', async () => {
     const chunkTerminal = new FakeTerminal()
     const chunkSession = new LocalPtySession(chunkTerminal, config())

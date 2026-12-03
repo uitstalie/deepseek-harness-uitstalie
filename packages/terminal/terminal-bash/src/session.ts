@@ -246,6 +246,8 @@ export class LocalPtySession implements TerminalBackendSession {
   private readonly outputEnded = Promise.withResolvers<void>()
   private readonly completion: Promise<void>
   private statusValue: TerminalSessionStatus = { kind: 'running' }
+  /** True once the sanitizer's pending-sequence bound discarded output bytes. */
+  private lossyOutput = false
   // TODO(pty-send-state-consolidation): Fold the per-send fields below
   // (active/activeTimer/activeDeadlineTimer/activeAbort/interrupting/
   // activeWrite/pollingReady/polling and terminal-protocol work) into one send-lifecycle
@@ -440,7 +442,7 @@ export class LocalPtySession implements TerminalBackendSession {
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('PTY read offset must be a non-negative safe integer')
     if (!Number.isSafeInteger(count) || count <= 0) throw new Error('PTY read count must be a positive safe integer')
     if (offset >= totalLines) {
-      return { text: '', totalLines, lineBegin: offset, lineEnd: offset, truncated: snapshot.truncated }
+      return { text: '', totalLines, lineBegin: offset, lineEnd: offset, truncated: snapshot.truncated || this.lossyOutput }
     }
     const end = totalLines - offset
     const start = Math.max(0, end - count)
@@ -452,7 +454,7 @@ export class LocalPtySession implements TerminalBackendSession {
       totalLines,
       lineBegin: offset,
       lineEnd: offset + returnedLines,
-      truncated: snapshot.truncated || bounded.truncated,
+      truncated: snapshot.truncated || bounded.truncated || this.lossyOutput,
     }
   }
 
@@ -500,6 +502,8 @@ export class LocalPtySession implements TerminalBackendSession {
 
   private onData(data: string): void {
     const sanitized = this.sanitizer.push(data)
+    // The pending-sequence bound dropped bytes; the output is no longer complete.
+    if (sanitized.loss !== undefined) this.lossyOutput = true
     this.appendOutput(sanitized.text)
     if (sanitized.prompt) {
       // TODO(pty-delayed-signal-prompt): With a reproducer, define a marker-generation boundary
@@ -710,7 +714,7 @@ export class LocalPtySession implements TerminalBackendSession {
   private settleActive(waitReason: TerminalWaitReason, retainOwnership = false): void {
     const operation = this.active
     if (operation === undefined) return
-    const scrollbackTruncated = this.scrollback.truncated
+    const scrollbackTruncated = this.scrollback.truncated || this.lossyOutput
     if (retainOwnership) {
       this.stopPolling()
       this.activeAbort?.()

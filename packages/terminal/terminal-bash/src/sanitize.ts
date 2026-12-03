@@ -8,12 +8,25 @@ export const PROMPT_MARKER_PREFIX = '133;D;'
 /** Exact printable prompt emitted after the private marker. */
 export const CONTROLLED_PROMPT = 'dsh> '
 
+/** Bytes discarded when an unterminated escape exceeds the pending-sequence bound. */
+export interface SanitizedChunkLoss {
+  /** Escape family of the discarded sequence, read from the buffered prefix. */
+  kind: 'osc' | 'csi'
+  /** UTF-8 bytes discarded from the pending buffer. */
+  bytes: number
+}
+
 /** One sanitized chunk plus whether it contained the owned prompt marker. */
 export interface SanitizedChunk {
   text: string
   prompt: boolean
   /** Printable text after the latest owned marker in this chunk. */
   promptTail?: string
+  /**
+   * Bytes the pending-sequence bound discarded from this chunk's unterminated
+   * escape; absent when nothing was lost. Later output may resume mid-sequence.
+   */
+  loss?: SanitizedChunkLoss
 }
 
 /**
@@ -27,6 +40,7 @@ export class TerminalSanitizer {
   private discardOscEscape = false
   private trailingCarriageReturn = false
   private trackingPromptTail = false
+  private pendingLoss: SanitizedChunkLoss | undefined
 
   constructor(private readonly maxPendingBytes: number) {}
 
@@ -100,10 +114,13 @@ export class TerminalSanitizer {
     }
     this.pending = this.pending.slice(index)
     this.enforcePendingBound()
+    const loss = this.pendingLoss
+    this.pendingLoss = undefined
     return {
       text: this.normalizeText(text),
       prompt,
       ...includePromptTail ? { promptTail } : {},
+      ...loss === undefined ? {} : { loss },
     }
   }
 
@@ -134,8 +151,11 @@ export class TerminalSanitizer {
   }
 
   private enforcePendingBound(): void {
-    if (Buffer.byteLength(this.pending) <= this.maxPendingBytes) return
-    this.discardMode = this.pending[1] === ']' ? 'osc' : 'csi'
+    const bytes = Buffer.byteLength(this.pending)
+    if (bytes <= this.maxPendingBytes) return
+    const kind = this.pending[1] === ']' ? 'osc' : 'csi'
+    this.pendingLoss = { kind, bytes }
+    this.discardMode = kind
     this.pending = ''
   }
 

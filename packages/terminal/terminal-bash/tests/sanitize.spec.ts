@@ -41,7 +41,9 @@ describe('TerminalSanitizer', () => {
 
   it('bounds and discards unterminated control sequences through their terminators', () => {
     const oscBel = new TerminalSanitizer(8)
-    expect(oscBel.push(`\x1b]0;${'x'.repeat(16)}`)).toEqual({ text: '', prompt: false })
+    expect(oscBel.push(`\x1b]0;${'x'.repeat(16)}`)).toEqual({
+      text: '', prompt: false, loss: { kind: 'osc', bytes: 20 },
+    })
     expect(oscBel.push('more\x07tail')).toEqual({ text: 'tail', prompt: false })
 
     const oscSt = new TerminalSanitizer(8)
@@ -64,7 +66,9 @@ describe('TerminalSanitizer', () => {
     expect(oscNonTerminatingEscape.push('more\x1bxmore\x07tail')).toEqual({ text: 'tail', prompt: false })
 
     const csi = new TerminalSanitizer(8)
-    expect(csi.push(`\x1b[${'1'.repeat(16)}`)).toEqual({ text: '', prompt: false })
+    expect(csi.push(`\x1b[${'1'.repeat(16)}`)).toEqual({
+      text: '', prompt: false, loss: { kind: 'csi', bytes: 18 },
+    })
     expect(csi.push('123')).toEqual({ text: '', prompt: false })
     expect(csi.push('mtext')).toEqual({ text: 'text', prompt: false })
 
