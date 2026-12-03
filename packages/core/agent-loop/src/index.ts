@@ -314,7 +314,10 @@ export interface Config {
 /** Reject self-contained identity conflicts before any configured agent starts. */
 function validateConfiguredAgents(agents: Config['agents']): void {
   const exactIdentities = new Map<SessionId, string>()
-  for (const { id, sessionId, resumeSessionId } of agents) {
+  for (const { id, sessionId, resumeSessionId, provider, model } of agents) {
+    if ((provider === undefined) !== (model === undefined)) {
+      throw new Error(`agent "${id}": provider and model must be configured together`)
+    }
     const hasResumeId = resumeSessionId !== undefined && resumeSessionId !== ''
     if (sessionId !== undefined && hasResumeId) {
       throw new Error(`agent "${id}": sessionId and resumeSessionId are mutually exclusive`)
@@ -340,8 +343,8 @@ export class AgentLoop extends Service implements AgentFactory {
     agents: z.array(z.object({
       id: z.string().required(),
       sessionId: z.string().min(1),
-      provider: z.string(),
-      model: z.string(),
+      provider: z.string().min(1),
+      model: z.string().min(1),
       reasoningEffort: z.string().min(1) as z<ReasoningEffortId>,
       maxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER),
       cwd: z.string(),

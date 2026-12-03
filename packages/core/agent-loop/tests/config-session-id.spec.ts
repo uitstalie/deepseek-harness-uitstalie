@@ -68,9 +68,9 @@ describe('config-driven session id', () => {
     })
     await ctx.plugin(AgentLoop, {
       agents: [
-        { id: 'fresh', sessionId: brandString<SessionId>('config-fresh'), model: 'mock' },
-        { id: 'resumed', sessionId: brandString<SessionId>('config-resumed'), model: 'mock' },
-        { id: 'unchanged', sessionId: brandString<SessionId>('config-unchanged'), model: 'mock' },
+        { id: 'fresh', sessionId: brandString<SessionId>('config-fresh'), provider: 'mock', model: 'mock' },
+        { id: 'resumed', sessionId: brandString<SessionId>('config-resumed'), provider: 'mock', model: 'mock' },
+        { id: 'unchanged', sessionId: brandString<SessionId>('config-unchanged'), provider: 'mock', model: 'mock' },
       ],
     })
     await expect.poll(() => ctx.agents.get(brandString<SessionId>('launcher-fresh'))).toBeDefined()
@@ -85,16 +85,26 @@ describe('config-driven session id', () => {
   it('rejects an empty exact id before publishing an agent', async () => {
     const ctx = await makeCoreContext()
     await expect(ctx.plugin(AgentLoop, {
-      agents: [{ id: 'main', sessionId: brandString<SessionId>(''), model: 'mock' }],
+      agents: [{ id: 'main', sessionId: brandString<SessionId>(''), provider: 'mock', model: 'mock' }],
     })).rejects.toThrow('expected string length >= 1')
     expect(ctx.agents.get(brandString<SessionId>(''))).toBeUndefined()
     await ctx.fiber.dispose()
   })
 
+  it('rejects a configured route that names only provider or only model', async () => {
+    for (const route of [{ model: 'mock' }, { provider: 'mock' }]) {
+      const ctx = await makeCoreContext()
+      await expect(ctx.plugin(AgentLoop, {
+        agents: [{ id: 'main', ...route }],
+      })).rejects.toThrow('agent "main": provider and model must be configured together')
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('accepts one exact fresh id and rejects it alongside a resume id', async () => {
     const exact = await makeCoreContext()
     await exact.plugin(AgentLoop, {
-      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact'), model: 'mock' }],
+      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact'), provider: 'mock', model: 'mock' }],
     })
     await expect.poll(() => exact.agents.get(brandString<SessionId>('config-exact'))).toBeDefined()
     expect(exact.agents.get(brandString<SessionId>('config-exact'))?.session.id).toBe('config-exact')
@@ -106,7 +116,7 @@ describe('config-driven session id', () => {
         id: 'main',
         sessionId: brandString<SessionId>('fresh'),
         resumeSessionId: brandString<SessionId>('persisted'),
-        model: 'mock',
+        provider: 'mock', model: 'mock',
       }],
     })).rejects.toThrow('sessionId and resumeSessionId are mutually exclusive')
     await conflicting.fiber.dispose()
@@ -120,8 +130,8 @@ describe('config-driven session id', () => {
 
     const outcome = await ctx.plugin(AgentLoop, {
       agents: [
-        { id: 'first', sessionId: brandString<SessionId>('shared'), model: 'mock' },
-        { id: 'second', sessionId: brandString<SessionId>('shared'), model: 'mock' },
+        { id: 'first', sessionId: brandString<SessionId>('shared'), provider: 'mock', model: 'mock' },
+        { id: 'second', sessionId: brandString<SessionId>('shared'), provider: 'mock', model: 'mock' },
       ],
     }).then(() => undefined, (error: unknown) => error)
     const published = ctx.agents.get(brandString<SessionId>('shared'))
@@ -213,7 +223,7 @@ describe('config-driven session id', () => {
     const ctx = await makeCoreContext()
     await ctx.plugin(JsonlSessionPersistence, { root })
     const sessionId = brandString<SessionId>('config-exact-cancel')
-    const config = { agents: [{ id: 'main', sessionId, model: 'mock' }] }
+    const config = { agents: [{ id: 'main', sessionId, provider: 'mock', model: 'mock' }] }
     const firstLoop = await ctx.plugin(AgentLoop, config)
     await expect.poll(() => ctx.agents.get(sessionId)).toBeDefined()
     const first = ctx.agents.get(sessionId) as Agent
@@ -251,7 +261,7 @@ describe('config-driven session id', () => {
     // A relative cwd fails session preparation inside the plain create path
     // (no backend mounted): the failure is reported, not crashed on.
     await ctx.plugin(AgentLoop, {
-      agents: [{ id: 'main', model: 'mock', cwd: 'relative' }],
+      agents: [{ id: 'main', provider: 'mock', model: 'mock', cwd: 'relative' }],
     })
 
     await expect.poll(() => failures.length).toBe(1)
@@ -281,7 +291,7 @@ describe('config-driven session id', () => {
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
 
     await ctx.plugin(AgentLoop, {
-      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-failure'), model: 'mock' }],
+      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-failure'), provider: 'mock', model: 'mock' }],
     })
 
     await expect.poll(() => warn).toHaveBeenCalledWith(expect.stringContaining(
@@ -319,7 +329,7 @@ describe('config-driven session id', () => {
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
 
     await ctx.plugin(AgentLoop, {
-      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-unrenderable'), model: 'mock' }],
+      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-unrenderable'), provider: 'mock', model: 'mock' }],
     })
 
     await expect.poll(() => failures).toEqual([unrenderable])
@@ -350,7 +360,7 @@ describe('config-driven session id', () => {
       ctx.on('agent-loop/config-start-failed', ({ error }) => { failures.push(error) })
 
       const loop = await ctx.plugin(AgentLoop, {
-        agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-dispose'), model: 'mock' }],
+        agents: [{ id: 'main', sessionId: brandString<SessionId>('config-exact-dispose'), provider: 'mock', model: 'mock' }],
       })
       await loop.dispose()
       if (outcome === 'resolve') {
@@ -563,7 +573,7 @@ describe('startup reporting after factory teardown', () => {
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
 
     const loop = await ctx.plugin(AgentLoop, {
-      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-disposed-report'), model: 'mock' }],
+      agents: [{ id: 'main', sessionId: brandString<SessionId>('config-disposed-report'), provider: 'mock', model: 'mock' }],
     })
     const disposal = loop.dispose()
     gate.reject(new Error('backend failed after teardown began'))
