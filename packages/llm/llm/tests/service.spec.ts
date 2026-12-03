@@ -1547,11 +1547,11 @@ describe('LlmRuntime', () => {
         role: 'assistant',
         content: [{ type: 'text', text: 'old response' }],
         source: ({
-	kind: 'model',
-	provider: 'historical',
-	model: 'old-model',
-	replayState
-}),
+          kind: 'model',
+          provider: 'historical',
+          model: 'old-model',
+          replayState,
+        }),
       })],
     })) { /* drain */ }
 
@@ -1574,11 +1574,11 @@ describe('LlmRuntime', () => {
         role: 'assistant',
         content: [{ type: 'text', text: 'old response' }],
         source: ({
-	kind: 'model',
-	provider: 'historical',
-	model: 'old-model',
-	replayState: { private: 'state' }
-}),
+          kind: 'model',
+          provider: 'historical',
+          model: 'old-model',
+          replayState: { private: 'state' },
+        }),
       })],
     })) { /* drain */ }
 

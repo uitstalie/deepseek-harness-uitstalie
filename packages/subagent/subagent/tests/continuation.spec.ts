@@ -1021,8 +1021,11 @@ describe('continuable model selection', () => {
       const target = await ctx.subagents.startActivation({ ...startSpec(parent), delivery: residency === 'live' ? 'caller' : 'parent' })
       if (residency === 'cold') await waitNoActivation(ctx, target.childId)
       const before = await loadStoredSession(ctx.sessionPersistence, target.childId)
-      await expect(ctx.subagents.selectModel(target.childId, { provider: 'missing-provider', model: 'unavailable' }, { kind: 'user' }, testSignal))
-        .rejects.toMatchObject({ name: 'LlmError', code: 'NO_ADAPTER', message: expect.stringMatching(/^no adapter registered for provider "missing-provider" \(/) })
+      const rejected: unknown = await ctx.subagents
+        .selectModel(target.childId, { provider: 'missing-provider', model: 'unavailable' }, { kind: 'user' }, testSignal)
+        .catch((error: unknown) => error)
+      expect(rejected).toMatchObject({ name: 'LlmError', code: 'NO_ADAPTER' })
+      expect((rejected as Error).message).toMatch(/^no adapter registered for provider "missing-provider" \(/)
       const after = await loadStoredSession(ctx.sessionPersistence, target.childId)
       expect(after.events.filter(event => event.type === 'model/selection'))
         .toEqual(before.events.filter(event => event.type === 'model/selection'))
