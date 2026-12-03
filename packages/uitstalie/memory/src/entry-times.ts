@@ -4,14 +4,25 @@
  * Entries written before timestamps existed carry only a turn number, while the
  * frontmatter session `updatedAt` moves on every write. Reading the turn-start
  * time from the session log recovers the real age without changing the file
- * format; a session that cannot be read simply falls back to the session
- * `updatedAt` in the cleanup planner.
+ * format; a session whose log is absent falls back to the session `updatedAt` in
+ * the cleanup planner, and a log that cannot be read is reported as that
+ * substitution.
  * @module @deepseek-ai/dsh-memory/entry-times
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { MemoryDocument, MemoryEntry, MemorySection } from './memory-file.ts'
+import { errorMessage } from './text.ts'
+
+/**
+ * Query failures that mean the log is simply not there: a session whose log was
+ * pruned or replaced, and a read the caller cancelled. Every other failure means
+ * the entry ages are unknown, which is reported instead of being mistaken for an
+ * old session.
+ */
+const ABSENT_TURN_LOG_CODES: ReadonlySet<string> = new Set(['SESSION_QUERY_SESSION_NOT_FOUND', 'SESSION_QUERY_ABORTED'])
 
 /**
  * Collect turn-start times for entries that can expire.
@@ -52,8 +63,13 @@ export async function collectMemoryEntryTimes(
           if (time !== undefined) times.set(entry, time)
         }
       }
-    } catch {
-      // A missing or unreadable historical log falls back to the session timestamp.
+    } catch (error: unknown) {
+      // An absent log is ordinary and falls back to the session timestamp in the
+      // planner. A log that exists but cannot be read is not: every entry in that
+      // session would be aged by the session's last write instead, so name the
+      // session and the failure rather than let the substitution read as age.
+      if (error instanceof HarnessError && ABSENT_TURN_LOG_CODES.has(error.code)) continue
+      ctx.logger.warn('memory: cannot read the turn log of session %s, so cleanup uses the session time: %s', sessionId, errorMessage(error))
     }
   }
   return times
