@@ -91,6 +91,14 @@ const SESSION_STATUS_SCHEMA = {
         signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
       },
     },
+    {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        kind: { type: 'string', required: true, const: 'failed' },
+        message: { type: 'string', required: true },
+      },
+    },
   ],
 } as const
 
@@ -147,7 +155,9 @@ function rawContentText(content: readonly ContentBlock[]): string | undefined {
 function sendDetail(result: TerminalSendResult): string {
   return result.sessionStatus.kind === 'running'
     ? `wait: ${result.waitReason}`
-    : `session exited: ${result.sessionStatus.exitCode ?? result.sessionStatus.signal ?? 'unknown'}`
+    : result.sessionStatus.kind === 'failed'
+      ? `session failed: ${result.sessionStatus.message}`
+      : `session exited: ${result.sessionStatus.exitCode ?? result.sessionStatus.signal ?? 'unknown'}`
 }
 
 /** Register all terminal tools and the minimal usage guidance. */

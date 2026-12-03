@@ -244,6 +244,9 @@ describe('tool-terminal foreground API', () => {
             kind: "exited";
             exitCode: number | null;
             signal: string | null;
+          } | {
+            kind: "failed";
+            message: string;
           };
         })[];
         terminal_open: {
@@ -257,6 +260,9 @@ describe('tool-terminal foreground API', () => {
             kind: "exited";
             exitCode: number | null;
             signal: string | null;
+          } | {
+            kind: "failed";
+            message: string;
           };
           motd: string;
         };
@@ -280,6 +286,9 @@ describe('tool-terminal foreground API', () => {
             kind: "exited";
             exitCode: number | null;
             signal: string | null;
+          } | {
+            kind: "failed";
+            message: string;
           };
           truncated: boolean;
         };

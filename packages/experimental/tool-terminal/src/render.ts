@@ -177,7 +177,9 @@ export function renderList(sessions: readonly RenderedSessionSnapshot[], maxByte
     const pid = session.pid === undefined ? '' : ` pid=${session.pid}`
     const status = session.status.kind === 'running'
       ? 'running'
-      : `exited code=${session.status.exitCode ?? 'null'} signal=${session.status.signal ?? 'null'}`
+      : session.status.kind === 'failed'
+        ? `failed (${session.status.message})`
+        : `exited code=${session.status.exitCode ?? 'null'} signal=${session.status.signal ?? 'null'}`
     return `${session.sessionId}${name} [${session.type}] ${status}${pid}`
   }).join('\n')
   return boundBodyWithSuffix(text, '', false, maxBytes)
