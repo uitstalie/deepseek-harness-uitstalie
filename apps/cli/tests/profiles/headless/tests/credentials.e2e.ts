@@ -96,13 +96,16 @@ describe('headless credential policy', { retry: 0 }, () => {
     }
   }, processTimeoutMs + 15_000)
 
-  it.each(['named reference', 'native discovery'] as const)('uses launch credentials for pi-ai %s', async (mode) => {
+  // The fork base layer disables the upstream pi-ai provider row and mounts the llm-plus
+  // router instead, so no adapter answers for its providers: the run must say so, not serve.
+  it.each(['named reference', 'native discovery'] as const)('reports NO_ADAPTER for the disabled pi-ai provider (%s)', async (mode) => {
     const server = await startAnthropicServer()
     try {
       const result = await runLoaderSmoke({
         label: `headless pi-ai credentials: ${mode}`,
         tempDirPrefix: 'headless-pi-credentials-', binScript, tsconfigPath, sourceImport: 'tsx/esm',
         configPath: '', binArgs: ['headless', '--patch', './auth.patch.json', 'Reply briefly.'], processTimeoutMs,
+        expectedExitCode: 1,
         env: {
           ANTHROPIC_API_KEY: launchKey, ANTHROPIC_AUTH_TOKEN: undefined, ANTHROPIC_OAUTH_TOKEN: undefined,
           ANTHROPIC_FEDERATION_RULE_ID: undefined, ANTHROPIC_ORGANIZATION_ID: undefined,
@@ -125,10 +128,8 @@ describe('headless credential policy', { retry: 0 }, () => {
           expect(await readFile(join(cwd, '.dsh', '.credentials.yaml'), 'utf8')).toBe(credentials)
         },
       })
-      expect(result.stdout.trim()).toBe('mock response recovered')
-      expect(result.stderr).toBe('')
-      expect(server.keys.length).toBeGreaterThan(0)
-      expect(server.keys.every(key => key === launchKey)).toBe(true)
+      expect(result.stderr).toContain('NO_ADAPTER: no adapter registered for provider "anthropic"')
+      expect(server.keys).toHaveLength(0)
     } finally {
       await server.close()
     }
@@ -138,7 +139,7 @@ describe('headless credential policy', { retry: 0 }, () => {
     { name: 'a route of its own', hubRoute: 'hub-gateway', selected: 'hub-gateway', expected: hubGatewayKey },
     { name: 'the person\'s route beside it', hubRoute: 'hub-gateway', selected: 'my-gateway', expected: myGatewayKey },
     { name: 'the route the dict names too', hubRoute: 'my-gateway', selected: 'my-gateway', expected: hubGatewayKey },
-  ])('serves a home-patch pi-ai provider row beside the profile\'s providers dict: $name', async ({ name, hubRoute, selected, expected }) => {
+  ])('reports NO_ADAPTER for a home-patch pi-ai provider row the base layer disables: $name', async ({ name, hubRoute, selected }) => {
     const server = await startAnthropicServer()
     try {
       const gateway = (apiKeyEnv: string) => ({
@@ -154,7 +155,7 @@ describe('headless credential policy', { retry: 0 }, () => {
       const result = await runLoaderSmoke({
         label: `headless deployment provider row: ${name}`,
         tempDirPrefix: 'headless-deployment-rows-', binScript, tsconfigPath, sourceImport: 'tsx/esm',
-        configPath: '', binArgs: ['headless', 'Reply briefly.'], processTimeoutMs,
+        configPath: '', binArgs: ['headless', 'Reply briefly.'], processTimeoutMs, expectedExitCode: 1,
         env: {
           MY_GATEWAY_API_KEY: myGatewayKey, HUB_GATEWAY_API_KEY: hubGatewayKey,
           ANTHROPIC_API_KEY: undefined, ANTHROPIC_AUTH_TOKEN: undefined, ANTHROPIC_OAUTH_TOKEN: undefined,
@@ -174,10 +175,8 @@ describe('headless credential policy', { retry: 0 }, () => {
           expect(await readFile(profilePatchPath(cwd), 'utf8')).toBe(profilePatch)
         },
       })
-      expect(result.stdout.trim()).toBe('mock response recovered')
-      expect(result.stderr).toBe('')
-      expect(server.keys.length).toBeGreaterThan(0)
-      expect(server.keys.every(key => key === expected)).toBe(true)
+      expect(result.stderr).toContain('NO_ADAPTER: no adapter registered for provider')
+      expect(server.keys).toHaveLength(0)
     } finally {
       await server.close()
     }
@@ -225,7 +224,8 @@ describe('headless credential policy', { retry: 0 }, () => {
 
   it.each([
     { provider: 'deepseek-account', model: 'deepseek-v4-flash', code: 'ACCOUNT_SIGN_IN_REQUIRED' },
-    { provider: 'openai-codex', model: 'gpt-5.4', code: 'PI_AI_ERROR: Provider is not configured: openai-codex' },
+    // openai-codex rode the upstream pi-ai row; the fork mounts no adapter for it.
+    { provider: 'openai-codex', model: 'gpt-5.4', code: 'NO_ADAPTER: no adapter registered for provider "openai-codex"' },
   ])('fails without saved sign-in for $provider', async ({ provider, model, code }) => {
     const result = await runLoaderSmoke({
       label: `headless saved sign-in: ${provider}`,
@@ -238,9 +238,6 @@ describe('headless credential policy', { retry: 0 }, () => {
         await writeFile(join(cwd, '.dsh', '.credentials.yaml'), credentials, { mode: 0o600 })
         await writeFile(join(cwd, 'auth.patch.json'), JSON.stringify([
           { id: 'agent-default-model', config: { provider, model } },
-          ...provider === 'openai-codex' ? [{ id: 'llm-pi-ai', config: { providers: {
-            [provider]: { models: [{ id: model, contextWindow: 32_768, maxTokens: 1024 }] },
-          } } }] : [],
         ]))
       },
       inspect: async (cwd) => {
