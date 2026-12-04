@@ -6,7 +6,7 @@ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {
   DefineToolOptions, InferArgs, ParameterSchemaSpec, ToolDefinition,
-  ToolExecutionInput, ToolExecutionResult, ToolRunContext,
+  ToolExecutionInput, ToolExecutionResult, ToolLeaseClass, ToolRunContext,
 } from '@deepseek-ai/dsh-tools'
 
 // Expand interface fields so the fixture's content value is checked as JSON without changing runtime values.
@@ -20,8 +20,10 @@ const CONTENT_VALUE_SCHEMA = { type: 'array', items: { type: 'json' } } as const
 /** Options for a fixture whose canonical value is its rendered content array. */
 export type ContentToolFixtureOptions<S extends ParameterSchemaSpec> = Omit<
   DefineToolOptions<S, typeof CONTENT_VALUE_SCHEMA>,
-  'output' | 'execute'
+  'output' | 'execute' | 'lease'
 > & {
+  /** Fixture lease class; a test that exercises the lease guard passes its own. */
+  lease?: ToolLeaseClass
   /** Produce the fixture's content blocks as its canonical test value. */
   execute(args: InferArgs<S>, exec: ToolRunContext): Promise<ContentBlock[]>
 }
@@ -40,6 +42,7 @@ export function defineContentToolFixture<const S extends ParameterSchemaSpec>(
   const execute = options.execute
   return defineTool({
     ...options,
+    lease: options.lease ?? 'write',
     output: {
       schema: CONTENT_VALUE_SCHEMA,
       render: (_args, value) => value as ContentValue[],

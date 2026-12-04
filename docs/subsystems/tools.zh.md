@@ -8,7 +8,7 @@
 
 ## `ToolDefinition` — 一个已注册的工具
 
-由一个 `ToolSchema`（面向模型的字段）、必需的规范输出声明、`execute` 函数、仅供宿主使用的调度器元数据、可选的最终内容回调和可选 UI 展示函数组成。注册表持有这些定义，循环通过它们分派调用。`projectToolSchema()` 通过显式允许列表构建每个面向模型的 `ToolSchema`；`output`/`execute`/`projectContent`/`finalizeContent`/`timeoutMs`/`guidance`/`isConcurrencySafe`/`presentCall`/`presentResult` 绝不能泄漏到模型请求中。
+由一个 `ToolSchema`（面向模型的字段）、必需的规范输出声明、`execute` 函数、仅供宿主使用的调度器元数据、可选的最终内容回调和可选 UI 展示函数组成。注册表持有这些定义，循环通过它们分派调用。`projectToolSchema()` 通过显式允许列表构建每个面向模型的 `ToolSchema`；`output`/`execute`/`projectContent`/`finalizeContent`/`timeoutMs`/`lease`/`guidance`/`isConcurrencySafe`/`presentCall`/`presentResult` 绝不能泄漏到模型请求中。
 
 ```ts type-equiv
 /** Tool-owned canonical output contract used after the body returns a JSON value. */
@@ -79,6 +79,17 @@ interface ToolDefinition extends ToolSchema {
    * cooperative implementation that can reach quiescence when the signal aborts.
    */
   timeoutMs?: number
+  /**
+   * Workspace write-lease class this tool declares at registration; a tool that
+   * does not declare one does not compile. Enforced by the workspace write lease
+   * (a `tools/execute` wrapper); it is NEVER sent to the model —
+   * `projectToolSchema()` keeps only name/description/parameters. A definition
+   * built at runtime from data (an MCP server, a plugin that does not use
+   * `defineTool()`) can still reach the registry without the field; the wrapper
+   * then applies its restrictive `write` default and reports the missing
+   * declaration once instead of silently serializing the call.
+   */
+  readonly lease: ToolLeaseClass
   /**
    * Existing system prompt guidance that `ctx.tools.register()` shows only
    * while the viewing scope's registrations resolve this definition; not for

@@ -425,6 +425,7 @@ function registerPersistentPwsh(ctx: Context, config: ResolvedConfig): void {
   }
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'pwsh',
     description: config.description,
     parameters: {

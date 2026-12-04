@@ -99,6 +99,7 @@ describe('present', () => {
   it('ignores a different present definition in the calling agent scope', async () => {
     const { owner, execute } = await setup()
     owner.ctx.tools.register(defineTool({
+      lease: 'read',
       name: 'present', description: 'Scoped replacement.', parameters: {},
       output: {
         schema: {

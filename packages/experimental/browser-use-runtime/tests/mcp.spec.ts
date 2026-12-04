@@ -144,6 +144,7 @@ function browserState(result: Awaited<ReturnType<typeof resource>>): { counter: 
 
 function registerIndependentTool(ctx: Context) {
   ctx.tools.register({
+    lease: 'write',
     name: 'unrelated', description: 'An independent capability.', parameters: { type: 'object' },
     output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'Independent.' }] },
     execute: async () => true,
@@ -267,6 +268,7 @@ describe('Session MCP Loader composition', () => {
       expect((await warm(ctx, agent)).tools.map(tool => tool.name)).toEqual(['unrelated'])
     }
     first.agent.ctx.tools.register({
+      lease: 'write',
       name: 'mcp__browser-fixture__late', description: 'A newly discovered browser operation.', parameters: { type: 'object' },
       output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'Late browser result.' }] },
       execute: async () => true,
@@ -483,6 +485,7 @@ describe('Session MCP Loader composition', () => {
     await warm(ctx, child.agent)
     const parentOnly = vi.fn(async () => true)
     const definition: ToolDefinition = {
+      lease: 'write',
       name: 'mcp__browser-fixture__parent_only', description: 'A browser operation available only in the parent.', parameters: { type: 'object' },
       output: { schema: { type: 'boolean' }, render: () => [] }, execute: parentOnly,
     }
@@ -509,6 +512,7 @@ describe('Session MCP Loader composition', () => {
     await warm(ctx, child.agent)
     const parentOnly = vi.fn(async () => true)
     parent.agent.ctx.tools.register({
+      lease: 'write',
       name: 'mcp__browser-fixture__parent_only', description: 'A browser operation available only in the parent.', parameters: { type: 'object' },
       output: { schema: { type: 'boolean' }, render: () => [] }, execute: parentOnly,
     })

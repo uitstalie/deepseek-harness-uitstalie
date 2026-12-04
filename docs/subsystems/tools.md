@@ -80,6 +80,17 @@ interface ToolDefinition extends ToolSchema {
    */
   timeoutMs?: number
   /**
+   * Workspace write-lease class this tool declares at registration; a tool that
+   * does not declare one does not compile. Enforced by the workspace write lease
+   * (a `tools/execute` wrapper); it is NEVER sent to the model —
+   * `projectToolSchema()` keeps only name/description/parameters. A definition
+   * built at runtime from data (an MCP server, a plugin that does not use
+   * `defineTool()`) can still reach the registry without the field; the wrapper
+   * then applies its restrictive `write` default and reports the missing
+   * declaration once instead of silently serializing the call.
+   */
+  readonly lease: ToolLeaseClass
+  /**
    * Existing system prompt guidance that `ctx.tools.register()` shows only
    * while the viewing scope's registrations resolve this definition; not for
    * new tools, which describe themselves in their schema. Registries other

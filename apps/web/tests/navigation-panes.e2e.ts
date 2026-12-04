@@ -683,6 +683,7 @@ describe('web e2e: navigation & panes over a rich seeded session', () => {
     await expect.poll(() => scaffold.ctx.agents.get(brandString<SessionId>(SEED_ID)) !== undefined).toBe(true)
     const agent = scaffold.ctx.agents.get(brandString<SessionId>(SEED_ID))!
     const unregister = scaffold.ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'live_result_probe', description: 'Live result inspection fixture.', parameters: {},
       output: { schema: { type: 'json' }, render: () => [{ type: 'text', text: 'LIVE_RESULT_RENDERED' }] },
       execute: async () => ({ answer: 42 }),
@@ -723,6 +724,7 @@ describe('web e2e: navigation & panes over a rich seeded session', () => {
       LIVE_RESULT_EXPECTED, await captureStableAria(page, '#trajectory-detail-panel', scaffold.workspaceCwd), MODE,
     )
     const unregisterJson = scaffold.ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'json_result_probe', description: 'JSON result inspection fixture.', parameters: {},
       output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
       execute: async () => Array.from({ length: 80 }, (_, index) => index),
@@ -823,6 +825,7 @@ describe('web e2e: navigation & panes over a rich seeded session', () => {
     ]
     for (const probe of probes) {
       const unregister = scaffold.ctx.tools.register(defineTool({
+        lease: 'write',
         name: probe.name, description: 'Long result layout fixture.', parameters: {},
         output: {
           schema: { type: 'json' },

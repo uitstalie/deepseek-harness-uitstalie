@@ -88,6 +88,7 @@ export function registerWaitAgent(ctx: Context): void {
     lifetime.abort(new AgentWaitError('wait_agent ended because its plugin was unloaded', 'WAIT_UNAVAILABLE'))
   }, 'subagent-control.waits()')
   ctx.tools.register({ ...defineTool({
+    lease: 'read',
     name: 'wait_agent',
     description: 'Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.',
     parameters: {

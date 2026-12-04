@@ -74,9 +74,16 @@ async function fixture(mode: 'view' | 'write') {
   if (scope === undefined) throw new Error('source scope missing')
   const agent: Agent = Object.assign(key, { ctx: scope.ctx })
   const delegated = vi.fn(async () => 'file contents')
-  for (const name of ['read', 'write']) ctx.effect(() => ctx.tools.register(defineTool({ name, description: 'Use a file',
-    parameters: { file_path: { type: 'string', required: true } },
-    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: delegated })))
+  for (const name of ['read', 'write']) {
+    ctx.effect(() => ctx.tools.register(defineTool({
+      lease: 'write',
+      name,
+      description: 'Use a file',
+      parameters: { file_path: { type: 'string', required: true } },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      execute: delegated,
+    })))
+  }
   const root = { targetKey: brandString<FsTargetKey>('root'), displayPath: directory }
   let holdOpen = false
   // A held read blocks while resolving its target, after admission and before the deployment's read runs.

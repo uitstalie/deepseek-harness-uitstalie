@@ -72,12 +72,12 @@ kind: "package-reference"
 
 ## 写租约
 
-一个 checkout 同一时刻只有一个写者；写者在忙时，后来的写入按到达顺序排队等待。插件包住 `tools/execute`：每次写类调用在工具主体运行前获取工作区写租约，主体结束就立即归还，因此两个会话是按调用轮流使用 checkout，而不是由一个会话占满整个 turn。读类与豁免类调用永不获取；未知工具按写处理。租约记录在 `$DSH_HOME/workspaces/<key>/lease.json`，键是已注册工作区 id 或规范 checkout 的哈希；等待中的调用排在旁边的 `lease-queue.json`；每次获取、入队、拒绝、回收、释放与丢失都向 `$DSH_HOME/logs/workspace-lease.jsonl` 追加一行 JSON。
+一个 checkout 同一时刻只有一个写者；写者在忙时，后来的写入按到达顺序排队等待。插件包住 `tools/execute`：每次写类调用在工具主体运行前获取工作区写租约，主体结束就立即归还，因此两个会话是按调用轮流使用 checkout，而不是由一个会话占满整个 turn。读类与豁免类调用永不获取；每个工具在注册时通过 `ToolDefinition.lease` 声明自己的类别，运行时构造且缺少声明的定义按写处理，守卫会按工具名报告一次。租约记录在 `$DSH_HOME/workspaces/<key>/lease.json`，键是已注册工作区 id 或规范 checkout 的哈希；等待中的调用排在旁边的 `lease-queue.json`；每次获取、入队、拒绝、回收、释放与丢失都向 `$DSH_HOME/logs/workspace-lease.jsonl` 追加一行 JSON。
 
 - 发现租约被占用的写入进入先进先出队列：每个调用追加一条带单调序号的条目，只有排在队首的调用才能拿到租约，因此到达顺序就是获准顺序，后到的调用绝不会插到先到的调用前面。一个短命的 `lease.lock` 文件让每次“读—判定—写”在共享同一个 home 的所有进程之间保持原子；等待中的调用只是轮询记录与队列，并不占住 checkout。已经持有租约的会话再发起写类调用会立即重入，因此它自己的并行调用不会互相锁死。
 - 等待超过 `queueTimeoutMs`（默认两分钟）的调用会离开队列，并以 `WORKSPACE_LEASE_QUEUE_TIMEOUT` 失败；消息给出持有者、队列位置，以及卡住的记录何时可被回收。`WORKSPACE_LEASE_HELD` 表示没有排队的拒绝，只在关闭排队（`queueTimeoutMs: 0`）时出现。调用被取消、会话结束 turn、或会话销毁时，等待者会离开队列，后面的调用照常推进。租约被别的会话回收后，旧写者以 `WORKSPACE_LEASE_LOST` 拒绝，消息给出当前持有者与记录可被回收的时刻。
 - 租约在工具主体结束、持有者的 turn 结束、会话销毁、以及别的会话归档该持有者时释放；归档释放记为 `operation: "session archived"`，不碰其他租约，该会话不持有租约时也不做事。主体运行很久的持有者每隔几秒续期记录，队列因此不会回收仍在活动的写者；进程已消失、或一个空闲窗口（十分钟）内没有续期的记录会被队首回收，八小时硬上限始终生效。下一个写者回收过期记录，并把该记录的 fencing 代数加一。
-- `read`、`glob`、`grep`、会话与记忆读取、Office 渲染与 IM 读取，以及提问、待办、展示、技能与子代理查询工具属于 `read`。`workspace_*` 记录及其细粒度投影、记忆写入、子代理与 workflow 控制、定时任务、`workspace_sessions` 的生命周期动作、写入 Office kit 私有输出存储的转换，以及 IM 发布属于 `exempt`。其余工具，包括 shell、`tool-dsh-store`，以及会把下载的媒体写入工作区的 `im_read_file`，都是 `write`。
+- 类别来自每个工具自己的注册，守卫不再持有会与声明漂移的第二张名称表。`read` 覆盖不改动 checkout 内容的工具（`read`、`glob`、`grep`、会话／记忆／网页／IM 读取、`todo_write`、`present`、`skill`、子代理查询）；`exempt` 覆盖 checkout 之外的控制面写入（`workspace_*` 记录及其投影、记忆写入、子代理与 workflow 控制、定时任务、IM 发布、Office 转换）；`write` 覆盖一切改动 checkout 的工具（shell、文件编辑器、`tool-dsh-store`，以及会把下载媒体写入工作区的 `im_read_file`）。`workspace_sessions`、`persona_state` 与 `plugin_manager` 仍按调用的 action 解析类别，它们的细粒度投影为豁免。
 - 配置：`mode`（默认 `enforce`；`observe` 只审计冲突、既不拒绝也不排队）、`idleMs`、`maxMs` 与 `queueTimeoutMs`。
 
 
@@ -125,7 +125,7 @@ agent 可见这些工具时，每次请求的固定 schema 成本，加上每次
 - **`delete` 需要宿主 API** —— 宿主 `SessionController` 没有删除方法时 `workspace_sessions.delete` 直接拒绝；目前 `archive` 是唯一隐藏方式，会话日志仍留在磁盘上。
 - **产物待处理请求只能拉取** —— 跨工作区 `request` 在 `<workspace>/requests` 下按请求会话与版本各排一条待处理请求；没有推送通知，持有方必须自己读 `workspace_artifacts.requests` 才知道谁在等。
 - **写租约没有徽标** —— 会话列表不显示谁持有写租约；等待中的调用只在超时拒绝里报告自己的队列位置。
-- **子代理排在父会话后面** —— 被派发的子会话获取自己的租约，因此子会话的写入会排在父会话正在运行的写入之后，直到它结束或等待超时。
+- **子代理写入在祖先的租约内执行** —— 若调用所属会话的某个祖先在同一进程内持有租约，该调用不再获取租约，因为它运行在那次祖先的工具调用内部；无关会话、或另一个进程中的子会话仍会排队。
 - **每次 shell 调用都是写** —— 设计里的 shell 只读白名单未实现；`pwsh` 与任何终端工具都会获取租约。
 - **状态是推导的，不是存储的** —— `running` 来自 live agent，`done` 来自注册表归档集合，`blocked` 来自最近一次 `turn/end` 原因，其余会话报 `idle`。
 - **工作区会话扫描会读每个账目日志** —— `workspace_sessions` 在分页前对账目中每个会话折叠状态，因此会话较多的工作区每次 list 都要为每个日志付费。

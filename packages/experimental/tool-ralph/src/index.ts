@@ -417,6 +417,7 @@ export function apply(ctx: Context, config: Config): void {
     retirement: 'The ralph tool is no longer available. Its guidance no longer applies.',
   })
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'ralph',
     description: DESCRIPTION,
     parameters: {

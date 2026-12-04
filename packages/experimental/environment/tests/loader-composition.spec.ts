@@ -79,6 +79,7 @@ const readTracked = {
       },
     })
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'read_tracked',
       description: 'Read a file on the remote machine and record it as read.',
       parameters: { path: { type: 'string', required: true }, node: { type: 'string', required: true } },
@@ -224,7 +225,11 @@ describe('execution environment through real Loader composition', () => {
       result: z.object({ keys: z.array(z.string()), ownsConstructor: z.boolean(), thenable: z.boolean(), nativeHelper: z.boolean() }),
     })).resolves.toEqual({ keys: [], ownsConstructor: false, thenable: false, nativeHelper: true })
     await expect(runOnce(ctx.environments, target(ctx), (_args, env) => env.origin.then('text'), null, {
-      signal, result: z.number(), handlers: { then: (text: string) => text.length },
+      signal,
+      result: z.number(),
+      // The environment protocol's handler names include `then`.
+      // oxlint-disable-next-line unicorn/no-thenable -- protocol handler name
+      handlers: { then: (text: string) => text.length },
     })).resolves.toBe(4)
   })
 

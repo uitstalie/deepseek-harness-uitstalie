@@ -24,7 +24,7 @@ it('exports the explicitly submitted event through the headless Loader compositi
   expect(JSON.stringify(captures).match(/"eventName"/g)).toHaveLength(1)
 }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
-it.each(['headers', 'body', 'retry'] as const)('exits naturally while the collector stalls %s', async (stall) => {
+it.each(['headers', 'body', 'retry'] as const)('records the discarded batch and exits naturally while the collector stalls %s', async (stall) => {
   let requests = 0
   const server = createServer((req, res) => {
     req.resume()
@@ -45,6 +45,7 @@ it.each(['headers', 'body', 'retry'] as const)('exits naturally while the collec
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('collector has no port')
   const driver = resolve(import.meta.dirname, 'fixtures/shutdown.ts')
+  let drain: { drained: boolean; warnings: string[] } | undefined
   await runLoaderSmoke({
     label: `product telemetry shutdown during ${stall}`,
     tempDirPrefix: 'product-telemetry-shutdown-',
@@ -52,11 +53,21 @@ it.each(['headers', 'body', 'retry'] as const)('exits naturally while the collec
     libBinScript: driver,
     configPath: resolve(import.meta.dirname, 'fixtures/shutdown.patch.yml'),
     tsconfigPath: resolve(import.meta.dirname, '../../../../tsconfig.base.json'),
-    processTimeoutMs: 10_000,
     env: {
       DSH_APP_VERSION: 'synthetic-release',
       DSH_PRODUCT_TELEMETRY_TEST_ENDPOINT: `http://127.0.0.1:${address.port}/v1/logs`,
+      DSH_TELEMETRY_SHUTDOWN_STATE: 'telemetry-shutdown.json',
+    },
+    inspect: async (cwd) => {
+      drain = JSON.parse(await readFile(resolve(cwd, 'telemetry-shutdown.json'), 'utf8')) as typeof drain
     },
   })
   expect(requests).toBe(1)
+  // The child records the drain's own report: a stalled export is discarded at
+  // the shutdown deadline instead of keeping the process alive for the collector.
+  expect(drain).toMatchObject({ drained: true })
+  expect(drain?.warnings).toEqual(expect.arrayContaining([
+    'Product telemetry shutdown deadline exceeded; pending events may be lost',
+    'Product telemetry export failed',
+  ]))
 }, LOADER_SMOKE_TEST_TIMEOUT_MS)

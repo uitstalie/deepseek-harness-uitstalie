@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/required-false-composition-override/guide.md
+/:
+  en: 74bc0acc46623dbe
+  zh: b30315d2ba7042ad
+/a-composition-can-keep-a-required-startup-entry-out-with-required-false:
+  en: 4b3e8b7645dd604f
+  zh: c4ee33e29adf66ff
+/a-composition-can-keep-a-required-startup-entry-out-with-required-false/change:
+  en: cb7b53a209dd7c0f
+  zh: 9ceb8cead2d3db97
+/a-composition-can-keep-a-required-startup-entry-out-with-required-false/migration:
+  en: 77e2e4e931551942
+  zh: 95cde86e84af594b

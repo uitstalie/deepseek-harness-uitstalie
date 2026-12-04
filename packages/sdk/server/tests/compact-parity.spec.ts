@@ -67,6 +67,7 @@ async function compactAndContinue(path: 'sdk' | 'native', cwd: string) {
     await ctx.plugin(CommandRuntime)
     await ctx.plugin(CommandCompact)
     ctx.effect(() => ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'read_marker',
       description: 'Read a marker from the workspace.',
       parameters: {},

@@ -8,6 +8,7 @@ export const inject = ['tools']
 
 export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'template_echo',
     description: 'Echo template text such as {{item}}, {{model}}, or {{ item }} without substitution.',
     parameters: { text: { type: 'string', required: true } },

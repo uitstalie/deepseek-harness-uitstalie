@@ -190,6 +190,7 @@ export interface WorkspaceTasksValue {
  */
 export function workspaceTasksTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'exempt',
     name: 'workspace_tasks',
     description:
       'Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; '

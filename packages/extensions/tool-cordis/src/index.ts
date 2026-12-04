@@ -21,6 +21,7 @@ function requireAgent(exec: ToolExecution): Agent {
  */
 export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
+    lease: 'read',
     name: 'cordis_inspect',
     description: 'Inspect runtime APIs before writing or configuring plugins. Omit query to discover providers, methods, and input schemas; '
       + 'then query an exact entry from that directory. Read-only: cannot invoke business Service methods or modify the runtime. '

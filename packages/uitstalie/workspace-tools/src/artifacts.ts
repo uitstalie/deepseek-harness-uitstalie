@@ -208,6 +208,7 @@ export interface ArtifactGrantView {
  */
 export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'exempt',
     name: 'workspace_artifacts',
     description:
       'Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file '
@@ -617,9 +618,7 @@ async function referenceArtifact(
       await writeMessage(ctx, workspace.id, {
         ...message.message,
         references: [...message.message.references, citation],
-      }, {
-        ...message.version === undefined ? {} : { expected: message.version },
-      })
+      }, message.version === undefined ? {} : { expected: message.version })
     }
     attachedTo.messageId = request.messageId
   }
@@ -636,9 +635,7 @@ async function referenceArtifact(
         ...task.task,
         artifactIds: [...task.task.artifactIds, citation.artifactId],
         updatedAt: new Date().toISOString(),
-      }, {
-        ...task.version === undefined ? {} : { expected: task.version },
-      })
+      }, task.version === undefined ? {} : { expected: task.version })
     }
     attachedTo.taskId = request.taskId
   }

@@ -94,6 +94,7 @@ async function setup(programs: readonly string[], platform = 'macos', selectorPi
       inject: ['tools'],
       apply(owner: Context) {
         owner.tools.register(defineTool({ name: 'outside_cua', description: 'A tool outside the CUA program.', parameters: {},
+          lease: 'write',
           output: { schema: { type: 'string' }, render: () => [] }, execute: async () => 'outside' }))
         owner.tools.guard((execution) => {
           if (execution.name !== 'cua') return

@@ -43,6 +43,7 @@ const EXITED_SCHEMA = {
  */
 export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'enter_worktree',
     description: 'Change this session\'s working directory to a Git worktree of the checkout it is in. An existing worktree named name is entered as it is. Otherwise a new branch and worktree are created from a local commit, branch, or tag, and uncommitted files stay in the source checkout. exit_worktree returns to the source checkout.',
     parameters: {
@@ -70,6 +71,7 @@ export function apply(ctx: Context): void {
     presentCall: args => ({ card: 'generic', title: 'enter_worktree', rawInput: args }),
   }))
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'exit_worktree',
     description: 'Change this session\'s working directory from the worktree it is in back to the checkout it entered that worktree from, and report the worktree left. The worktree and its branch remain.',
     parameters: {},

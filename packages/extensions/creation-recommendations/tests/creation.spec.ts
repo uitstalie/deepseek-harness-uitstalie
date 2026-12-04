@@ -430,6 +430,7 @@ describe('interface creation', () => {
       meta: { parentSession: f.agent.id, origin: 'subagent' } })
     const child = childHandle.agent
     f.ctx.tools.register(defineTool({ name: 'plugin_manager', description: 'fixture', parameters: { action: { type: 'string', required: true } },
+      lease: 'write',
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'done' }))
     const run = (action: string, agent = child) => executeToolFixture(f.ctx, { name: 'plugin_manager', arguments: { action },
       callId: brandString<ToolCallId>('manager'), agent, signal: new AbortController().signal })

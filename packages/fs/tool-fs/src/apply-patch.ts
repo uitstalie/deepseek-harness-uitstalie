@@ -16,6 +16,7 @@ interface ApplyPatchArgs extends FsEscalationArgs { input: string }
  */
 export function applyApplyPatchTool(ctx: Context, sandbox: FsSandboxController): void {
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'apply_patch',
     guidance: {
       order: 'TOOL_APPLY_PATCH',

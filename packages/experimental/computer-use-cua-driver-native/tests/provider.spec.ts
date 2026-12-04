@@ -141,6 +141,7 @@ describe('Cua Driver native provider', () => {
     const fiber = ctx.plugin(NativeProvider)
     await fiber
     ctx.tools.register({
+      lease: 'write',
       name: 'unrelated', description: 'Independent tool.', parameters: { type: 'object' },
       output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'Done.' }] },
       execute(_args, exec) {

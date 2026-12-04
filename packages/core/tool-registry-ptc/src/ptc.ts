@@ -274,6 +274,7 @@ export function createRunCodeTransport(
   }
   const stateOwners = new WeakMap<object, WeakSet<PtcRuntime>>()
   const definition = defineTool({
+    lease: 'write',
     name: toolName,
     // Getters below project the current program format; argument validation uses this static spec.
     description: TYPESCRIPT_FLAVOR.description,
@@ -466,7 +467,7 @@ export function createRunCodeTransport(
           await drive()
           // Every settle event is appended inside the open run_code turn
           // (tasks self-remove on settlement).
-          while (logWork.size > 0) await Promise.allSettled([...logWork])
+          while (logWork.size > 0) await Promise.allSettled(logWork)
         }
 
         // Read through a call, not a bare property: the abort state genuinely

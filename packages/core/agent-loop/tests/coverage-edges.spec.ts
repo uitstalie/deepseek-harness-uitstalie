@@ -383,6 +383,7 @@ describe('tool result meta persistence', () => {
     const ctx = await harness(adapter)
     const agent = await ctx.agentLoop.create(brandString<SessionId>('tool-meta'), { provider: 'mock', model: 'mock' })
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'meta-tool',
       description: 'carries presentation meta',
       parameters: {},

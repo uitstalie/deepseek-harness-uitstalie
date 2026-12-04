@@ -78,6 +78,7 @@ function observerContracts(ctx: Context): void {
 void observerContracts
 
 const inferredTool = defineTool({
+  lease: 'write',
   name: 'signal-inference',
   description: 'Pins contextual signal inference.',
   parameters: {},

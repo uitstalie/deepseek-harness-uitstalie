@@ -440,6 +440,7 @@ export function createMcpToolDefinition(
   return {
     name,
     description,
+    lease: 'write',
     parameters: inputSchema,
     output: createOutput(rawName, supportedOutputSchema(options.outputSchema)),
     execute: createExecutor(ctx, options, projections),

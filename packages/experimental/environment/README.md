@@ -86,6 +86,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'read_environment',
     description: 'Read a file in the build environment.',
+    lease: 'read',
     parameters: { path: { type: 'string', required: true } },
     output: {
       schema: { type: 'object', additionalProperties: false, properties: { text: { type: 'string', required: true }, first: { type: 'boolean', required: true } } },

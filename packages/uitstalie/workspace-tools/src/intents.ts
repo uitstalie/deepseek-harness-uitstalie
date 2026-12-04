@@ -205,6 +205,7 @@ const METRIC_WINDOWS: readonly number[] = [7, 30]
  */
 export function workspaceIntentsTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'exempt',
     name: 'workspace_intents',
     description:
       'Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with '

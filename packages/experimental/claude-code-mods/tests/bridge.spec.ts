@@ -381,6 +381,7 @@ describe('tool.call: answers and rewrites', () => {
     h.ctx.tools.register(echoTool('echo', ran))
     // A tool whose output schema admits a string: a mod's string answer is its ordinary result.
     h.ctx.tools.register({
+      lease: 'write',
       name: 'greet', description: 'greets', parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: `rendered ${value as string}` }] },
       execute: () => Promise.resolve('never runs'),
@@ -437,6 +438,7 @@ describe('tool.call: answers and rewrites', () => {
     const h = await harness([mod], new MockAdapter([]))
     // The root does not offer this definition, as with a binding a PTC program calls.
     const greet: ToolDefinition = {
+      lease: 'write',
       name: 'greet', description: 'greets', parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: `rendered ${value as string}` }] },
       execute: () => Promise.resolve('never runs'),

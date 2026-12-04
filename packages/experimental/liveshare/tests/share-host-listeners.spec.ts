@@ -326,6 +326,7 @@ describe('viewer turn confinement', () => {
     const registered = new Map<string, ToolDefinition>()
     let guard: ((execution: ForkToolExecution) => ForkToolDenial | undefined) | undefined
     const read: ToolDefinition = {
+      lease: 'read',
       name: 'read', description: 'a deployment read', parameters: {},
       output: {
         schema: { type: 'string' },

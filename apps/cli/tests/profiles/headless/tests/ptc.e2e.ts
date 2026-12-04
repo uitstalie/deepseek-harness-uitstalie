@@ -199,6 +199,7 @@ describe.each(PTC_MODES)('PTC mode typed values ($mode): keyless real-process co
   it.each(['renderer', 'policy'])('keeps an empty %s output silent while preserving program data', async (source) => {
     ctx = await typedPtcModeHarness(mode)
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'silent_result', description: 'Return data without display text.', parameters: {},
       output: {
         schema: { type: 'object', properties: { answer: { type: 'number', required: true } }, additionalProperties: false },
@@ -220,6 +221,7 @@ describe.each(PTC_MODES)('PTC mode typed values ($mode): keyless real-process co
   it('crosses a large intermediate value intact and exposes only typed tool failure fields', async () => {
     ctx = await typedPtcModeHarness(mode)
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'large_value',
       description: 'Return a large canonical string.',
       parameters: {},
@@ -230,6 +232,7 @@ describe.each(PTC_MODES)('PTC mode typed values ($mode): keyless real-process co
       execute: () => Promise.resolve('x'.repeat(100_000)),
     }))
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'always_fail',
       description: 'Fail for ToolCallError coverage.',
       parameters: {},

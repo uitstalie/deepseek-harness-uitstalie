@@ -43,14 +43,14 @@ import { dirname, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { ToolDispatchExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import type { ToolDispatchExecution, ToolExecutionResult, ToolLeaseClass } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { WorkspaceRecordError } from './errors.ts'
 
 /** How one tool call relates to the write lease. */
-export type LeaseClass = 'write' | 'read' | 'exempt'
+export type LeaseClass = ToolLeaseClass
 
 /** Idle window after which an unrenewed lease may be reclaimed: ten minutes. */
 export const LEASE_IDLE_MS = 10 * 60 * 1000
@@ -84,40 +84,6 @@ export const WORKSPACE_LEASE_LOST = 'WORKSPACE_LEASE_LOST'
 
 /** Refusal code for a write that waited `queueTimeoutMs` without reaching the lease. */
 export const WORKSPACE_LEASE_QUEUE_TIMEOUT = 'WORKSPACE_LEASE_QUEUE_TIMEOUT'
-
-/** Tools that only read workspace content or harness state, so they never acquire. */
-const READ_TOOLS: ReadonlySet<string> = new Set([
-  'read', 'read_image', 'glob', 'grep', 'document_render',
-  'session_search', 'session_event_read', 'session_event_search', 'session_trace', 'session_event_trace',
-  'memory_search', 'web_search', 'web_fetch',
-  'im_read', 'im_history', 'im_members', 'im_read_image',
-  'list_agents', 'list_subagent_models', 'wait_agent',
-  'job_list', 'job_output',
-  'cordis_inspect', 'load_workspace_dependencies',
-  'get_goal', 'personality_analyze',
-  'ask_user_question', 'ask_user_question_plus', 'todo_write', 'present', 'skill', 'count_tokens',
-  'writing_lint',
-])
-
-/**
- * Tools whose writes never touch checkout content: control-plane records that
- * are append-only or guarded by their owner, chat publications, and the Office
- * kit's private output store.
- */
-const EXEMPT_TOOLS: ReadonlySet<string> = new Set([
-  'memory_write', 'memory_forget',
-  'workspace_intents', 'workspace_tasks', 'workspace_message', 'workspace_artifacts',
-  'send_message', 'subagent', 'subagent_fork', 'workflow',
-  'create_goal', 'update_goal', 'job_kill', 'personality_apply',
-  'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-  'document_convert', 'document_recalculate',
-  'im_send', 'im_reply', 'im_send_file',
-])
-
-/** Fine-grained projections of the control-plane composites; all are exempt. */
-const SPLIT_EXEMPT_PREFIXES = [
-  'workspace_sessions_', 'workspace_tasks_', 'workspace_message_', 'workspace_intents_',
-] as const
 
 /** `workspace_sessions` actions that never change checkout content. */
 const EXEMPT_SESSION_ACTIONS: ReadonlySet<string> = new Set([
@@ -163,15 +129,20 @@ function actionOf(args: unknown): string | undefined {
 /**
  * Classify one tool call.
  *
- * An unknown tool is a write: the failure this lease prevents is a missed
- * write, so the default must be restrictive. `workspace_sessions`,
- * `persona_state`, and `plugin_manager` are the names whose class depends on
- * their action; a missing or unrecognized action falls back to write.
+ * A tool declares its class at registration ({@link ToolLeaseClass}); the
+ * declaration is the only source, so no second table of tool names can drift
+ * from it. `workspace_sessions`, `persona_state`, and `plugin_manager` are the
+ * names whose class also depends on their action; a missing or unrecognized
+ * action falls back to write. A runtime definition that reaches the registry
+ * without a declaration is a write, because the failure this lease prevents is
+ * a missed write, and the guard reports that fallback instead of applying it
+ * silently.
  * @param name - registered tool name.
  * @param args - parsed call arguments, read only for the action selector.
+ * @param declared - class the tool declared at registration, when it declared one.
  * @returns the lease class of the call.
  */
-export function classifyLeaseTool(name: string, args: unknown): LeaseClass {
+export function classifyLeaseTool(name: string, args: unknown, declared?: LeaseClass): LeaseClass {
   const action = actionOf(args)
   if (name === 'workspace_sessions') {
     return action !== undefined && EXEMPT_SESSION_ACTIONS.has(action) ? 'exempt' : 'write'
@@ -184,23 +155,8 @@ export function classifyLeaseTool(name: string, args: unknown): LeaseClass {
     if (action !== undefined && PROFILE_PLUGIN_ACTIONS.has(action)) return 'exempt'
     return 'write'
   }
-  if (READ_TOOLS.has(name)) return 'read'
-  if (EXEMPT_TOOLS.has(name)) return 'exempt'
-  if (SPLIT_EXEMPT_PREFIXES.some(prefix => name.startsWith(prefix))) return 'exempt'
+  if (declared !== undefined) return declared
   return 'write'
-}
-
-/**
- * Whether {@link classifyLeaseTool} resolves a name from an explicit entry
- * instead of the write default. A tool that lands without a decision keeps the
- * restrictive default; the classification tests use this predicate to fail
- * before that default silently serializes a read behind a writer.
- * @param name - registered tool name.
- * @returns true for an explicit read, exempt, or action-scoped entry.
- */
-export function hasExplicitLeaseClass(name: string): boolean {
-  return ACTION_SCOPED_TOOLS.has(name) || READ_TOOLS.has(name) || EXEMPT_TOOLS.has(name)
-    || SPLIT_EXEMPT_PREFIXES.some(prefix => name.startsWith(prefix))
 }
 
 /** One durable lease record. */
@@ -309,6 +265,13 @@ export interface WorkspaceLeaseGuard {
 
 /** The dispatch fields the guard reads. */
 export type ToolDispatchExchange = Pick<ToolDispatchExecution, 'name' | 'agent' | 'arguments'> & {
+  /**
+   * The dispatched definition, carrying the lease class it declared at
+   * registration. Absent when the call has no registered definition, which
+   * fails as `UNKNOWN_TOOL`; a definition built at runtime from data may reach
+   * here without a declaration even though the type requires one.
+   */
+  readonly definition?: { readonly lease?: LeaseClass }
   /** Cancellation signal of the dispatching call; a queued wait aborts when it fires. */
   readonly signal?: AbortSignal
 }
@@ -356,6 +319,8 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
   const lockWaitMs = options.lockWaitMs ?? LEASE_LOCK_WAIT_MS
   const queueEntryStaleMs = options.queueEntryStaleMs ?? LEASE_QUEUE_ENTRY_STALE_MS
   const held = new Map<string, HeldLease>()
+  /** Runtime definitions already reported for a missing lease declaration. */
+  const warnedUndeclared = new Set<string>()
   /** Sessions waiting in a queue right now, so a turn end can take them out. */
   const waiting = new Map<string, { key: string; root: string; operation: string }>()
   /** Bumped when a waiting Session is taken out of the queue, to stop its wait loop. */
@@ -978,10 +943,30 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     }
   }
 
+  /**
+   * Report one runtime definition that reached the registry without a lease
+   * declaration, once per tool name.
+   * @param name - the tool name that fell back to write.
+   */
+  function warnUndeclared(name: string): void {
+    if (warnedUndeclared.has(name)) return
+    warnedUndeclared.add(name)
+    ctx.logger.warn(
+      'workspace-tools: tool %s declares no lease class; serializing it as a write',
+      name,
+    )
+  }
+
   async function beforeTool(exec: ToolDispatchExchange): Promise<LeaseDecision> {
     const agent: Agent | undefined = exec.agent
     if (agent === undefined) return { held: false }
-    if (classifyLeaseTool(exec.name, exec.arguments) !== 'write') return { held: false }
+    // A call without a registered definition cannot dispatch (it fails as
+    // UNKNOWN_TOOL), and a runtime definition may arrive without the
+    // declaration the type requires; that fallback is reported once per name.
+    if (exec.definition === undefined) return { held: false }
+    const declared = exec.definition.lease
+    if (declared === undefined && !ACTION_SCOPED_TOOLS.has(exec.name)) warnUndeclared(exec.name)
+    if (classifyLeaseTool(exec.name, exec.arguments, declared) !== 'write') return { held: false }
     // A subagent tool call runs inside its ancestor's tool call, which already owns
     // the workspace lease; claiming again would queue behind the call that is waiting
     // for this child, so the nested call runs under the ancestor's hold.
@@ -1129,9 +1114,14 @@ export function mountWorkspaceLease(ctx: Context, options: LeaseGuardOptions): W
   const guard = createWorkspaceLeaseGuard(ctx, options)
   ctx.on('tools/execute', async (exec, next): Promise<ToolExecutionResult> => {
     const session = exec.agent?.session
+    // The guard reads only the declared class; a definition built at runtime
+    // may reach here without one.
+    const definition = exec.definition === undefined
+      ? {}
+      : { definition: { lease: exec.definition.lease } }
     const exchange: ToolDispatchExchange = exec.agent === undefined
-      ? { name: exec.name, arguments: exec.arguments, signal: exec.signal }
-      : { name: exec.name, agent: exec.agent, arguments: exec.arguments, signal: exec.signal }
+      ? { name: exec.name, arguments: exec.arguments, signal: exec.signal, ...definition }
+      : { name: exec.name, agent: exec.agent, arguments: exec.arguments, signal: exec.signal, ...definition }
     const decision = await guard.beforeTool(exchange)
     if (decision.result !== undefined) return decision.result
     try {

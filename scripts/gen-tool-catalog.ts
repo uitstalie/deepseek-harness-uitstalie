@@ -22,6 +22,7 @@ import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
 import GoalService from '@deepseek-ai/dsh-goal'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { projectToolSchema, RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
+import type { ToolLeaseClass } from '@deepseek-ai/dsh-tools'
 import { NativeToolRegistry } from '@deepseek-ai/dsh-tool-registry-native'
 import { PtcToolRegistry } from '@deepseek-ai/dsh-tool-registry-ptc'
 import NodePtcRuntime from '@deepseek-ai/dsh-ptc-runtime-node'
@@ -983,6 +984,8 @@ interface CatalogPackage {
   requires: string[]
   writes: string[]
   schemas: ToolSchema[]
+  /** Workspace write-lease class each harvested tool declared at registration. */
+  leases: Readonly<Record<string, ToolLeaseClass>>
   /** A deployment note (see {@link ToolPackage.note}), rendered after the tools. */
   note?: string
 }
@@ -1042,6 +1045,30 @@ export function assertToolsHarvested(entry: ToolPackage, harvested: number): voi
 }
 
 /**
+ * Assert every harvested definition declares its workspace write-lease class.
+ *
+ * `ToolDefinition` requires the declaration, so only a definition built at
+ * runtime from data can arrive without one; the workspace write lease would
+ * then treat that tool's calls as writes. The gate fails here instead, naming
+ * the package and the tools.
+ * @param entry - the manifest entry that was booted.
+ * @param definitions - the registrations its boot produced.
+ * @throws when one or more registrations carry no lease class.
+ */
+export function assertLeasesDeclared(
+  entry: ToolPackage,
+  definitions: readonly { readonly name: string; readonly lease?: ToolLeaseClass }[],
+): void {
+  const undeclared = definitions.filter(definition => definition.lease === undefined).map(definition => definition.name)
+  if (undeclared.length === 0) return
+  throw new Error(
+    `gen-tool-catalog: ${entry.pkg} registers tools with no lease class: ${undeclared.join(', ')}. `
+    + 'Declare it at registration (`defineTool({ lease: \'read\' | \'write\' | \'exempt\' })`); '
+    + 'the workspace write lease otherwise serializes the call as a write.',
+  )
+}
+
+/**
  * Boot each tool package on a fresh Context and harvest its model-facing
  * schemas. A fresh Context per package keeps attribution clean (each entry's
  * schemas come from exactly that package) and isolates a boot failure to its
@@ -1065,9 +1092,11 @@ export async function collectToolCatalog(packages: ToolPackage[] = TOOL_PACKAGES
       ctx.tools.setRoot(root)
       await entry.mount(ctx)
       const scope = entry.scope?.(ctx)
-      const schemas = [...new Map([...ctx.tools.getAll(scope), ...root.getAll(scope)]
+      const definitions = [...new Map([...ctx.tools.getAll(scope), ...root.getAll(scope)]
+        .map(definition => [definition.name, definition])).values()]
+      assertLeasesDeclared(entry, definitions)
+      const schemas = definitions
         .map(definition => projectToolSchema(definition, true))
-        .map(schema => [schema.name, schema])).values()]
         .sort((a, b) => a.name.localeCompare(b.name))
       assertToolsHarvested(entry, schemas.length)
       catalog.push({
@@ -1079,6 +1108,7 @@ export async function collectToolCatalog(packages: ToolPackage[] = TOOL_PACKAGES
         requires: entry.requires,
         writes: entry.writes,
         schemas,
+        leases: Object.fromEntries(definitions.map(definition => [definition.name, definition.lease])),
         ...entry.note !== undefined ? { note: entry.note } : {},
       })
     } finally {
@@ -1113,6 +1143,13 @@ function codeList(values: string[] | undefined): string {
   return values?.length ? values.map(value => `\`${value}\``).join(', ') : '-'
 }
 
+/** Render one package's per-tool lease declarations. */
+function leaseList(entry: CatalogPackage): string {
+  return entry.schemas
+    .map(schema => `\`${schema.name}\`: ${entry.leases[schema.name]}`)
+    .join('<br>')
+}
+
 function tableCell(value: string | undefined): string {
   return value ? value.replace(/\|/g, '\\|').replace(/\n/g, '<br>') : '-'
 }
@@ -1135,9 +1172,9 @@ export function render(catalog: ToolCatalog): string {
     '',
     'This table connects model-visible tool names to the plugin package and service seams behind them. Exact JSON Schemas follow in the package sections below.',
     '',
-    '| Tool package | Model-visible names | Requires | Writes / affects | Deployment note |',
-    '| --- | --- | --- | --- | --- |',
-    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${tableCell(entry.note)} |`),
+    '| Tool package | Model-visible names | Requires | Writes / affects | Lease classes | Deployment note |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...catalog.map(entry => `| \`${entry.pkg}\` | ${codeList(entry.schemas.map(schema => schema.name))} | ${codeList(entry.requires)} | ${codeList(entry.writes)} | ${leaseList(entry)} | ${tableCell(entry.note)} |`),
     '',
   ]
   for (const entry of catalog) {

@@ -332,6 +332,7 @@ export function apply(ctx: Context, config: Config): void {
     retirement: `The ${toolName} tool is no longer available. Its instructions no longer apply.`,
   })
   ctx.tools.register({ ...defineTool({
+    lease: 'exempt',
     name: toolName,
     description: DESCRIPTION,
     parameters: {

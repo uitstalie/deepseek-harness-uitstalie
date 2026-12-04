@@ -122,6 +122,7 @@ export interface WorkspaceMessageValue {
  */
 export function workspaceMessageTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'exempt',
     name: 'workspace_message',
     description:
       'Send a message or follow-up to one Session, retry a failed delivery, inspect one message\'s delivery status, '

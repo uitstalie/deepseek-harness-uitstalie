@@ -422,6 +422,7 @@ describe('agent tools in the production loop', () => {
       await preset.ctx.inject(['tools'], (scope) => {
         scope.tools.register(
           defineTool({
+            lease: 'read',
             name: 'todo_write',
             description: 'Original Todo',
             parameters: {},
@@ -543,6 +544,7 @@ describe('agent tools in the production loop', () => {
       await f.agent.ctx.inject(['tools'], (scope) => {
         scope.tools.register(
           defineTool({
+            lease: 'read',
             name: 'todo_write',
             description: 'Agent-local Todo',
             parameters: {},
@@ -583,6 +585,7 @@ describe('agent tools in the production loop', () => {
       await preset.ctx.inject(['tools'], (scope) => {
         scope.tools.register(
           defineTool({
+            lease: 'read',
             name: 'todo_write',
             description: 'Original Todo',
             parameters: {},

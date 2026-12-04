@@ -34,6 +34,9 @@ export interface ActionSplit {
 export function actionTools(base: ToolDefinition, splits: readonly ActionSplit[]): ToolDefinition[] {
   return splits.map(split => ({
     ...base,
+    // Every projected action of these composites writes control-plane records
+    // outside the checkout, so the projection never joins the write lease.
+    lease: 'exempt',
     name: `${base.name}_${split.suffix}`,
     description: split.description,
     parameters: actionParameters(base, split.fields),

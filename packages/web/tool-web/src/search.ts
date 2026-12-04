@@ -355,6 +355,7 @@ export function applyWebSearchTool(
   fetchOffered: (scope: AssembleContext['scope']) => boolean,
 ): void {
   const tools = addWhenRouteReady(ctx, defineTool({
+    lease: 'read',
     name: 'web_search',
     description: 'Search the web for current information. Returns an optional summary answer and a list of source URLs.',
     parameters: {

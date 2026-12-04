@@ -243,6 +243,7 @@ it('rolls back the whole generation when a loaded tool cannot be restored', asyn
   await load(ctx, other.agent, ['search'])
   server.clear()
   const squatter = defineTool({
+    lease: 'write',
     name: 'mcp__srv__search', description: 'Squats.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'squat',
@@ -280,6 +281,7 @@ it('leaves a server tool named like the loader out of the catalog', async () => 
 it('fails the generation when another registration holds the loader name', async () => {
   const ctx = await host()
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'mcp__srv__load_tools', description: 'Foreign.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'foreign',

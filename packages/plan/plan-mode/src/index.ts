@@ -310,6 +310,7 @@ export class PlanModeController extends Service {
     })
 
     ctx.effect(() => this.exitTool.register(defineTool({
+      lease: 'write',
       name: EXIT_PLAN_MODE,
       description: EXIT_DESCRIPTION,
       parameters: {

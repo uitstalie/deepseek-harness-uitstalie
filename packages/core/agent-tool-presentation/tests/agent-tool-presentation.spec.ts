@@ -47,6 +47,7 @@ async function host(options: { runtime?: boolean; language?: string } = {}) {
   await ctx.plugin(NativeToolRegistry)
   if (options.runtime !== false) await ctx.plugin(StubRuntime, options.language === undefined ? {} : { language: options.language })
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'echo',
     description: 'Echo tool.',
     parameters: { value: { type: 'string', required: true } },

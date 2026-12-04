@@ -289,6 +289,7 @@ describe('native helper transport', () => {
     ctx.tools.setRoot(native)
     const f = fixture()
     ctx.tools.register(defineTool({ name: 'capture_fixture', description: 'Capture the fixture window.', parameters: {},
+      lease: 'write',
       output: { schema: { type: 'json' }, render: () => [] },
       execute: async (_args, execution) => f.client.request('screenshot', {}, execution.signal, execution.callId),
     }))

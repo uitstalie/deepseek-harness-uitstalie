@@ -171,7 +171,7 @@ it('refuses unavailable tabs and calls without an exact live Agent', async () =>
   expect((await execute(first, 'navigate', { url: 'https://example.com', pageId: 'missing' })).error?.info).toEqual({ name: 'StagehandError', code: 'STAGEHAND_TAB_NOT_FOUND' })
   expect((await executeToolFixture(ctx, { name: 'stagehand_tabs', arguments: { action: 'list' }, callId: brandString<ToolCallId>('agentless'), signal: new AbortController().signal })).error?.info)
     .toEqual({ name: 'ToolContextUnavailableError', code: 'TOOL_CONTEXT_UNAVAILABLE' })
-  ctx.tools.register({ name: 'unrelated', description: 'An independent tool.', parameters: { type: 'object' }, output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'independent' }] }, execute: async () => true })
+  ctx.tools.register({ lease: 'write', name: 'unrelated', description: 'An independent tool.', parameters: { type: 'object' }, output: { schema: { type: 'boolean' }, render: () => [{ type: 'text', text: 'independent' }] }, execute: async () => true })
   const unrelated = await executeToolFixture(ctx, { agent: first, name: 'unrelated', arguments: {}, callId: brandString<ToolCallId>('unrelated'), signal: new AbortController().signal })
   expect(unrelated.isError).toBe(false)
 })

@@ -62,6 +62,7 @@ interface UserQuestionsLike {
  */
 export function askUserQuestionPlusTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'read',
     name: 'ask_user_question_plus',
     description:
       'Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. '

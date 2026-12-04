@@ -85,6 +85,7 @@ async function switchAndContinue(path: 'sdk' | 'native', cwd: string) {
       if (session.id === sessionId) events.push(event)
     })
     ctx.effect(() => ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'read_marker',
       description: 'Read a workspace marker.',
       parameters: {},

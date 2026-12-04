@@ -36,6 +36,7 @@ export function apply(ctx: Context, config: Config): void {
   }
   const pending = new WeakMap<ToolExecution, { session: Session; turn: number; files: PresentedFile[] }>()
   ctx.tools.register(defineTool({
+    lease: 'read',
     name: 'present',
     description: 'Declare existing files as final deliverables for the user. '
       + 'Hosts may show presented files only after your turn ends, so call it once the files are final. '

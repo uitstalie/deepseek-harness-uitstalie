@@ -105,6 +105,7 @@ export function failing(message: string): ModelStep {
 /** Register the `echo` tool (returns its `text` argument) and the `boom` tool (always fails). */
 export function tools(ctx: Context): void {
   ctx.tools.register({
+    lease: 'write',
     name: 'echo',
     description: 'Echo the given text back.',
     parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
@@ -115,6 +116,7 @@ export function tools(ctx: Context): void {
     execute: async args => ({ text: (args as { text: string }).text }),
   })
   ctx.tools.register({
+    lease: 'write',
     name: 'boom',
     description: 'Fail every call.',
     parameters: { type: 'object', properties: {} },

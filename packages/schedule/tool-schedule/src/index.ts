@@ -385,6 +385,7 @@ function registerScheduleTools(ctx: Context): void {
   const registerGated = (tool: Parameters<typeof ctx.tools.register>[0]): (() => void) => ctx.tools.register({ ...tool, minRole: 'agent' })
 
   registerGated(defineTool({
+    lease: 'exempt',
     name: 'schedule_create',
     guidance,
     description: CREATE_DESCRIPTION,
@@ -409,6 +410,7 @@ function registerScheduleTools(ctx: Context): void {
 
 
   registerGated(defineTool({
+    lease: 'exempt',
     name: 'schedule_list',
     description: LIST_DESCRIPTION,
     parameters: {
@@ -435,6 +437,7 @@ function registerScheduleTools(ctx: Context): void {
 
 
   registerGated(defineTool({
+    lease: 'exempt',
     name: 'schedule_view',
     description: VIEW_DESCRIPTION,
     parameters: {
@@ -452,6 +455,7 @@ function registerScheduleTools(ctx: Context): void {
 
 
   registerGated(defineTool({
+    lease: 'exempt',
     name: 'schedule_edit',
     guidance,
     description: EDIT_DESCRIPTION,

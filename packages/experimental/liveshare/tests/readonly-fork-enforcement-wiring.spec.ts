@@ -49,6 +49,7 @@ const grantedRoot = '/granted'
 const childScope = { child }
 /** One definition object, so an unshadowed name compares equal on both sides. */
 const readDefinition: ToolDefinition = {
+  lease: 'read',
   name: 'read',
   description: 'a fixture read definition',
   parameters: {},
@@ -289,17 +290,19 @@ describe('fork enforcement wiring', () => {
     const reading = await install({})
     expect(reading.installed).toBe(true)
     // The path-bearing view surface, including the tools that only search or read images.
-    expect(reading.registered).toEqual(expect.arrayContaining([
-      ...SHARED_TOOL_PROFILES.filter(profile => profile.tier === 'view' && !profile.noFileEffect).map(profile => profile.name),
-    ]))
+    const viewNames = SHARED_TOOL_PROFILES
+      .filter(profile => profile.tier === 'view' && !profile.noFileEffect)
+      .map(profile => profile.name)
+    expect(reading.registered).toEqual(expect.arrayContaining(viewNames))
     // A share whose mode is unknown, or reading, never gets the write ceiling's replacements.
     expect(reading.registered).not.toContain('write')
     expect(reading.registered).not.toContain('edit')
 
     const writing = await install({ write: true })
-    expect(writing.registered).toEqual(expect.arrayContaining([
-      ...SHARED_TOOL_PROFILES.filter(profile => !profile.noFileEffect).map(profile => profile.name),
-    ]))
+    const sharedNames = SHARED_TOOL_PROFILES
+      .filter(profile => !profile.noFileEffect)
+      .map(profile => profile.name)
+    expect(writing.registered).toEqual(expect.arrayContaining(sharedNames))
   })
 
   it('produces a verdict through the host resolution and lets the guard allow that read', async () => {

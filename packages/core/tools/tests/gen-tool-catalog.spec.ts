@@ -178,6 +178,7 @@ describe('gen-tool-catalog render', () => {
         requires: ['ctx.tools'],
         writes: ['tool/result'],
         schemas: [{ name: 'demo', description: 'A demo tool.', parameters: { type: 'object', properties: {} } }],
+        leases: { demo: 'read' },
       },
     ]
     const md = render(catalog)

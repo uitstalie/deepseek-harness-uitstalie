@@ -77,6 +77,7 @@ export function formatEditOutput(displayPath: string, replaceAll: boolean): stri
  */
 export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void {
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'edit',
     guidance: {
       order: 'TOOL_EDIT',

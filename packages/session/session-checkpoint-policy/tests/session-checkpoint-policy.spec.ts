@@ -128,6 +128,7 @@ describe('session-checkpoint-policy tool and step boundaries', () => {
       order.push('flush:end')
     })
     ctx.tools.register({
+      lease: 'write',
       name: 'write', description: 'side effect', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       execute: async () => { order.push('tool'); return null },
@@ -160,6 +161,7 @@ describe('session-checkpoint-policy tool and step boundaries', () => {
       order.push('flush:end')
     })
     ctx.tools.register({
+      lease: 'write',
       name: 'write', description: 'side effect', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       execute: async () => { order.push('tool'); return null },
@@ -192,6 +194,7 @@ describe('session-checkpoint-policy tool and step boundaries', () => {
     let ran = false
     ctx.on('session/flush', () => Promise.reject(new Error('disk unavailable')))
     ctx.tools.register({
+      lease: 'write',
       name: 'write', description: 'side effect', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       execute: async () => { ran = true; return null },
@@ -212,6 +215,7 @@ describe('session-checkpoint-policy tool and step boundaries', () => {
     let flushes = 0
     ctx.on('session/flush', () => { flushes += 1 })
     ctx.tools.register({
+      lease: 'write',
       name: 'nested', description: 'nested', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       execute: async () => null,

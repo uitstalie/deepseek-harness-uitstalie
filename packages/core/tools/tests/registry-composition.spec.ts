@@ -50,6 +50,7 @@ async function presetScope(ctx: Context): Promise<{ scope: Scope; key: object }>
 
 function tool(name: string, reply = `ran:${name}`): ToolDefinition {
   return {
+    lease: 'write',
     name,
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },

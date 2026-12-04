@@ -64,6 +64,7 @@ interface WriteToolArgs {
  */
 export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withEdit: boolean): void {
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'write',
     guidance: {
       order: 'TOOL_WRITE',

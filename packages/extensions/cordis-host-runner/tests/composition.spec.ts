@@ -113,6 +113,7 @@ describe('cross-package provide/inject', () => {
         inject: ['answer', 'nothing', 'tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'answer',
             description: 'Read the provided primitive services.',
             parameters: {},

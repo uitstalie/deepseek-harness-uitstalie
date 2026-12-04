@@ -41,6 +41,7 @@ async function setup() {
 }
 
 const echoTool = defineTool({
+  lease: 'write',
   name: 'echo',
   description: 'echo arguments back',
   parameters: { text: { type: 'string' } },
@@ -148,6 +149,7 @@ describe('ToolRuntime', () => {
   it('runs the captured content projector before policy and keeps later replacement authoritative', async () => {
     const ctx = await setup()
     const definition = defineTool({
+      lease: 'write',
       name: 'projected', description: 'projected result', parameters: {},
       output: { schema: { type: 'string' }, render: () => [{ type: 'text', text: 'fallback' }] },
       async execute() { return 'canonical' },
@@ -350,6 +352,7 @@ describe('ToolRuntime', () => {
   it('rejects lossy and schema-mismatched body values before post-execute', async () => {
     const ctx = await setup()
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'lossy-output',
       description: 'lossy',
       parameters: {},
@@ -357,6 +360,7 @@ describe('ToolRuntime', () => {
       execute: async () => (() => undefined) as unknown as JsonValue,
     }))
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'wrong-output',
       description: 'wrong schema',
       parameters: {},
@@ -379,6 +383,7 @@ describe('ToolRuntime', () => {
       get: () => { throw new Error('body snapshot getter exploded') },
     })
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'hostile-body',
       description: 'hostile body',
       parameters: {},
@@ -397,6 +402,7 @@ describe('ToolRuntime', () => {
   it.each(['render', 'presentationMeta'] as const)('contains a throwing output.%s projector as one failed call', async (projector) => {
     const ctx = await setup()
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: `throwing-${projector}`,
       description: projector,
       parameters: {},
@@ -429,6 +435,7 @@ describe('ToolRuntime', () => {
       get: () => { throw new Error('snapshot getter exploded') },
     })
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: `hostile-${projector}`,
       description: projector,
       parameters: {},
@@ -455,6 +462,7 @@ describe('ToolRuntime', () => {
   it('keeps value/meta through content replacement and recomputes both projections after value replacement', async () => {
     const ctx = await setup()
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'projected',
       description: 'projected',
       parameters: {},
@@ -2145,6 +2153,7 @@ describe('ToolRuntime', () => {
     ctx.tools.register({ ...echoTool, name: 'string-output', async execute() { return 'cached' } })
     let objectBodyRan = false
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'object-output',
       description: 'Return one closed object.',
       parameters: {},
@@ -2492,6 +2501,7 @@ describe('defineTool / schema DSL', () => {
   it('defineTool returns a valid ToolDefinition with typed execute', async () => {
     const ctx = await setup()
     const tool = defineTool({
+      lease: 'write',
       name: 'typed-echo',
       description: 'A typed echo tool',
       parameters: {
@@ -2538,6 +2548,7 @@ describe('defineTool / schema DSL', () => {
     // Compile-time check: if this compiles, InferArgs is correct.
     // args.a is string (required), args.b is number|undefined (optional).
     const tool = defineTool({
+      lease: 'write',
       name: 'type-check',
       description: '',
       parameters: { a: { type: 'string' as const, required: true as const }, b: { type: 'number' as const } },
@@ -2554,6 +2565,7 @@ describe('defineTool / schema DSL', () => {
   it('registry round-trips a defineTool definition (register→getAll→execute)', async () => {
     const ctx = await setup()
     ctx.tools.register(defineTool({
+      lease: 'write',
       name: 'roundtrip',
       description: 'Round-trip test',
       parameters: {
@@ -2595,6 +2607,7 @@ describe('defineTool / schema DSL', () => {
   it('still accepts raw JSON-Schema ToolDefinition directly (MCP interop)', async () => {
     const ctx = await setup()
     ctx.tools.register({
+      lease: 'write',
       name: 'raw-tool',
       description: 'Raw JSON Schema tool (like an MCP adapter would register)',
       parameters: {
@@ -3054,6 +3067,7 @@ describe('defineTool validation (the runtime-validation Agent Note, part 1)', ()
     const ctx = await setup()
     // A raw ToolDefinition: no defineTool wrapping, so no validateArgs guard.
     ctx.tools.register({
+      lease: 'write',
       name: 'raw',
       description: 'raw tool',
       parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
@@ -3107,6 +3121,7 @@ describe('defineTool validation (the runtime-validation Agent Note, part 1)', ()
 describe('defineTool presentation (presentCall / presentResult)', () => {
   it('preserves inline enum and const literals in inferred arguments', () => {
     defineTool({
+      lease: 'write',
       name: 'literal-args',
       description: 'literal arguments',
       parameters: {

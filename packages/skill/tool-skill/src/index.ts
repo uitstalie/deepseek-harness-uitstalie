@@ -91,6 +91,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }
 
   const skillTool = defineTool({
+    lease: 'read',
     name: 'skill',
     description: 'Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.',
     parameters: {

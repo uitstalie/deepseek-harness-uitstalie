@@ -75,9 +75,7 @@ class MutationPolicy {
   }
 
   resolve(exec: ToolRunContext): SandboxExecutionPolicy | undefined {
-    return this.policy?.resolve({
-      ...exec.agent === undefined ? {} : { session: exec.agent.session },
-    })
+    return this.policy?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
   }
 
   mapError(error: unknown, policy: SandboxExecutionPolicy | undefined): unknown {
@@ -432,6 +430,7 @@ function presentEditorCall(args: {
 function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
   const policy = new MutationPolicy(ctx)
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'str_replace_editor',
     description: config.description,
     parameters: {

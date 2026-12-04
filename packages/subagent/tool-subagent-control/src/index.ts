@@ -46,6 +46,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   registerListAgents(ctx)
   if (wait) registerWaitAgent(ctx)
   const sendMessage = defineTool({
+    lease: 'exempt',
     name: 'send_message',
     description:
       'Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. '
@@ -122,6 +123,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
   if (!interrupt) return
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'interrupt_agent',
     description:
       'Ask a subagent to stop its current work. This call returns without waiting for it to stop. '

@@ -43,6 +43,7 @@ await ctx.plugin(JsonlSessionPersistence, { root: persistenceRoot, compression: 
 await ctx.plugin(checkpointPolicy)
 ctx.llm.registerAdapter(['crash'], new CrashAdapter())
 ctx.tools.register({
+  lease: 'write',
   name: 'crash_tool',
   description: 'records an external effect and never returns',
   parameters: {},

@@ -134,6 +134,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     text: ({ agent }) => enabled(agent) ? TEAM_POLICY : '',
   })
   ctx.effect(() => tools.register(defineTool({
+    lease: 'write',
     name: 'team_task_create',
     description: 'Create one unowned pending task on the shared Team task board.',
     parameters: {
@@ -160,6 +161,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   })), 'tool-agent-team.team_task_create')
 
   ctx.effect(() => tools.register(defineTool({
+    lease: 'write',
     name: 'team_task_list',
     description: 'List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.',
     parameters: {
@@ -201,6 +203,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   })), 'tool-agent-team.team_task_list')
 
   ctx.effect(() => tools.register(defineTool({
+    lease: 'write',
     name: 'team_task_get',
     description: 'Read the complete latest value of one shared task before changing or executing it.',
     parameters: {
@@ -217,6 +220,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   })), 'tool-agent-team.team_task_get')
 
   ctx.effect(() => tools.register(defineTool({
+    lease: 'write',
     name: 'team_task_update',
     description: 'Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.',
     parameters: {

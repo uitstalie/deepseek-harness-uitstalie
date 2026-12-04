@@ -311,7 +311,7 @@ export function createHostOps(options: HostOpsOptions): OpTable<AgentBinding> {
       if (execution === undefined) throw new Error(`/${name} is not a command`)
       const { result } = execution
       if (result.kind === 'error') throw new Error(result.text)
-      return { ...result.text === undefined ? {} : { text: result.text } } satisfies CommandRunResult
+      return result.text === undefined ? {} : { text: result.text } satisfies CommandRunResult
     },
     'command.list': (_input, context) => {
       const agent = requireAgent(context, 'command.list')
@@ -339,6 +339,7 @@ export function createHostOps(options: HostOpsOptions): OpTable<AgentBinding> {
       const definition: ToolDefinition = {
         name: fullName,
         description,
+        lease: 'write',
         parameters: inputSchema,
         output: {
           // The answering hook's result text; the schema admits only a string.

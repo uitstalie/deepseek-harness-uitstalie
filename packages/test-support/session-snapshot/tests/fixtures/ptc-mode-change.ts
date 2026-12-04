@@ -17,6 +17,7 @@ export function apply(ctx: Context): void {
   void changed.catch((error: unknown) => { ctx.logger.error(error) })
   ctx.effect(() => async () => { requested.resolve(undefined); await changed }, 'snapshot policy change')
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'wait_for_mode_change',
     description: 'Wait while the test driver changes the Session file policy.',
     parameters: {},

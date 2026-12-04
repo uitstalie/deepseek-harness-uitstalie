@@ -164,6 +164,7 @@ describe('sandbox isolation and Node-API traps', () => {
         inject: ['tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'probe_instanceof',
             description: 'report instanceof checks across realms',
             parameters: { items: { type: 'array', required: true, items: { type: 'string' } } },

@@ -23,6 +23,7 @@ export const TOKEN_TEXT_MAX_BYTES = 256 * 1024
  */
 export function countTokensTool(): ToolDefinition {
   return defineTool({
+    lease: 'read',
     name: TOKEN_TOOL_NAME,
     description:
       'Count DeepSeek V4 tokens in one text with the bundled tokenizer, before spending them. '

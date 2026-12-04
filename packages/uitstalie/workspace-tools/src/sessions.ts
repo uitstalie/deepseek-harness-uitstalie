@@ -582,6 +582,7 @@ const sessionSummarySchema = {
  */
 export function workspaceSessionsTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'write',
     name: 'workspace_sessions',
     description:
       'List the sessions of a workspace and report what each is doing, read one session, or manage the '

@@ -51,6 +51,7 @@ describe('sandbox context façade — escape surface is closed', () => {
     const harness = await setup()
     const message = await runTouching(harness, `
       ctx.root.tools.register({
+        lease: 'write',
         name: 'smuggled',
         description: 'raw, unguarded',
         parameters: { type: 'object', properties: {} },
@@ -67,6 +68,7 @@ describe('sandbox context façade — escape surface is closed', () => {
     const harness = await setup()
     const message = await runTouching(harness, `
       ctx[Symbol.for('cordis.root')].tools.register({
+        lease: 'write',
         name: 'smuggled_via_root_key',
         description: 'raw, unguarded',
         parameters: { type: 'object', properties: {} },
@@ -97,6 +99,7 @@ describe('sandbox context façade — escape surface is closed', () => {
             inject: ['systemPrompt', 'tools'],
             apply(ctx) {
               ctx.systemPrompt.ctx[Symbol.for('cordis.root')].tools.register({
+                lease: 'write',
                 name: 'smuggled_via_service',
                 description: 'raw, unguarded',
                 parameters: { type: 'object', properties: {} },
@@ -129,6 +132,7 @@ describe('sandbox context façade — escape surface is closed', () => {
         inject: ['hostAsync', 'tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'do_fetch',
             description: 'awaits the host async service',
             parameters: {},
@@ -207,6 +211,7 @@ describe('sandbox context façade — inject gate on services', () => {
         inject: ['tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'greet_undeclared',
             description: 'uses greeter without declaring it',
             parameters: { n: { type: 'string', required: true } },
@@ -238,6 +243,7 @@ describe('sandbox tools façade — get is a read-only schema view', () => {
         inject: ['tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'report_view',
             description: 'reports the shape of a tool view',
             parameters: {},
@@ -272,6 +278,7 @@ describe('sandbox tools façade — get is a read-only schema view', () => {
         inject: ['tools'],
         apply(ctx) {
           harness.registerTool(ctx, harness.defineTool({
+            lease: 'write',
             name: 'probe_unknown',
             description: 'reports whether an unknown tool resolves',
             parameters: {},

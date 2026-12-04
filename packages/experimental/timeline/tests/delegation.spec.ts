@@ -113,6 +113,7 @@ describe('manager-owned delegated planning', () => {
       // An agent-local restriction must not survive the plugin that owns it.
       f.ctx.tools.register(
         defineTool({
+          lease: 'write',
           name: 'timeline_tasks',
           description: 'Replacement planning tool',
           parameters: {},
@@ -164,6 +165,7 @@ describe('manager-owned delegated planning', () => {
         text: 'Check whether restart preserves notes.',
       })
       f.ctx.tools.register(defineTool({
+        lease: 'read',
         name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
         execute: () => Promise.resolve('Unexpected write'),
       }))
@@ -178,6 +180,7 @@ describe('manager-owned delegated planning', () => {
       let writes = 0
       worker.ctx.tools.register(
         defineTool({
+          lease: 'write',
           name: 'timeline_tasks',
           description: 'Agent-local override',
           parameters: {},
@@ -190,6 +193,7 @@ describe('manager-owned delegated planning', () => {
       )
       for (const name of ['timeline_tree', 'todo_write']) {
         worker.ctx.tools.register(defineTool({
+          lease: 'write',
           name, description: 'Agent-local override', parameters: {}, output: textOutput,
           execute: () => Promise.resolve('Unexpected write'),
         }))
@@ -229,6 +233,7 @@ describe('manager-owned delegated planning', () => {
     const f = await setup({ intervalMs: 86400000 })
     try {
       const program: ToolDefinition = defineTool({
+        lease: 'write',
         name: 'program', description: 'Program entry', parameters: {}, output: textOutput,
         execute: () => Promise.resolve('ran'),
       })
@@ -241,6 +246,7 @@ describe('manager-owned delegated planning', () => {
       const preset = {}
       await f.ctx.plugin(Object.assign((inner: typeof f.ctx) => { createScope(inner, preset).ctx.tools.setRoot(root) }, { inject: ['tools'] }))
       const todo = defineTool({
+        lease: 'read',
         name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
         execute: () => Promise.resolve('Unexpected write'),
       })

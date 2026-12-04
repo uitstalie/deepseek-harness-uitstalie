@@ -43,6 +43,7 @@ function project(
  */
 export function registerListAgents(ctx: Context): ToolDefinition {
   const definition = defineTool({
+    lease: 'read',
     name: 'list_agents',
     description:
       'List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. '

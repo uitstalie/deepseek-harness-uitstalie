@@ -179,6 +179,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   })
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_open',
     description: 'Create a persistent, owner-isolated terminal session from a registered backend type. Use this for shell or REPL state that must survive across tool calls.',
     parameters: {
@@ -224,6 +225,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_send',
     description: 'Send text to a persistent terminal. By default Enter is submitted and the call waits for a prompt, stdin wait, output silence, timeout, or session exit.'
       + (enableRunInBackground ? ' Background mode returns a job id for job_output/job_kill.' : ''),
@@ -328,6 +330,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_read',
     description: 'Read a bounded page of retained output from a persistent terminal without sending input.',
     parameters: {
@@ -371,6 +374,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_signal',
     description: 'Send an allowed signal to the current foreground process group of a persistent terminal.',
     parameters: {
@@ -403,6 +407,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_close',
     description: 'Close one persistent terminal and wait until its captured owned process tree is gone.',
     parameters: {
@@ -439,6 +444,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'terminal_list',
     description: 'List persistent terminal sessions owned by the current agent.',
     parameters: {},

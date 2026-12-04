@@ -28,7 +28,6 @@ import {
   WORKSPACE_LEASE_QUEUE_TIMEOUT,
   classifyLeaseTool,
   createWorkspaceLeaseGuard,
-  hasExplicitLeaseClass,
   mountWorkspaceLease,
 } from '../src/lease.ts'
 import type { LeaseGuardOptions } from '../src/lease.ts'
@@ -151,6 +150,7 @@ async function mount(options: {
     settle()
   }
   ctx.tools.register(defineContentToolFixture({
+    lease: 'write',
     name: 'write',
     description: 'records one write',
     parameters: { file: { type: 'string' } },
@@ -160,6 +160,7 @@ async function mount(options: {
     },
   }))
   ctx.tools.register(defineContentToolFixture({
+    lease: 'write',
     name: 'pwsh',
     description: 'runs one command',
     parameters: { file: { type: 'string' } },
@@ -169,12 +170,14 @@ async function mount(options: {
     },
   }))
   ctx.tools.register(defineContentToolFixture({
+    lease: 'read',
     name: 'read',
     description: 'reads',
     parameters: {},
     execute() { return Promise.resolve([{ type: 'text', text: 'read' }]) },
   }))
   ctx.tools.register(defineContentToolFixture({
+    lease: 'write',
     name: 'workspace_sessions',
     description: 'archives one Session',
     parameters: { action: { type: 'string', required: true }, sessionId: { type: 'string' } },
@@ -284,51 +287,31 @@ afterEach(async () => {
 })
 
 describe('lease classification', () => {
-  it('reads never acquire, control-plane writes are exempt, and an unknown tool is a write', () => {
-    expect(classifyLeaseTool('read', {})).toBe('read')
-    expect(classifyLeaseTool('pwsh', {})).toBe('write')
-    expect(classifyLeaseTool('write', {})).toBe('write')
-    expect(classifyLeaseTool('memory_write', {})).toBe('exempt')
-    expect(classifyLeaseTool('workspace_tasks', {})).toBe('exempt')
-    expect(classifyLeaseTool('workspace_artifacts', {})).toBe('exempt')
-    expect(classifyLeaseTool('workspace_sessions', { action: 'list' })).toBe('exempt')
-    expect(classifyLeaseTool('workspace_sessions', { action: 'run' })).toBe('exempt')
-    expect(classifyLeaseTool('workspace_sessions', {})).toBe('write')
+  it('takes the class a tool declared at registration', () => {
+    expect(classifyLeaseTool('read', {}, 'read')).toBe('read')
+    expect(classifyLeaseTool('write', {}, 'write')).toBe('write')
+    expect(classifyLeaseTool('memory_write', {}, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('workspace_artifacts', {}, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('some_new_tool', {}, 'read')).toBe('read')
+    expect(classifyLeaseTool('some_new_tool', {}, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('some_new_tool', {}, 'write')).toBe('write')
+  })
+
+  it('treats a definition with no declaration as a write', () => {
+    // The type requires the declaration; a runtime definition can still lack it.
+    expect(classifyLeaseTool('read', {})).toBe('write')
     expect(classifyLeaseTool('some_new_tool', {})).toBe('write')
   })
 
-  it('keeps the read-only tools that used to default to write out of the lease', () => {
-    for (const name of [
-      'read_image', 'job_list', 'job_output', 'cordis_inspect',
-      'load_workspace_dependencies', 'get_goal', 'personality_analyze',
-      'document_render', 'im_read', 'im_history', 'im_members', 'im_read_image',
-    ]) {
-      expect(classifyLeaseTool(name, {})).toBe('read')
-    }
-  })
-
-  it('exempts control-plane writes that never touch checkout content', () => {
-    for (const name of [
-      'job_kill', 'create_goal', 'update_goal', 'personality_apply',
-      'document_convert', 'document_recalculate',
-      'im_send', 'im_reply', 'im_send_file',
-    ]) {
-      expect(classifyLeaseTool(name, {})).toBe('exempt')
-    }
-  })
-
   it('classifies action-scoped tools by their action and defaults to write', () => {
-    expect(classifyLeaseTool('persona_state', { action: 'show' })).toBe('read')
-    expect(classifyLeaseTool('persona_state', { action: 'patch' })).toBe('write')
-    expect(classifyLeaseTool('persona_state', {})).toBe('write')
-    expect(classifyLeaseTool('plugin_manager', { action: 'list_plugins' })).toBe('read')
-    expect(classifyLeaseTool('plugin_manager', { action: 'list_bundles' })).toBe('read')
-    expect(classifyLeaseTool('plugin_manager', { action: 'list_version_exemptions' })).toBe('read')
-    expect(classifyLeaseTool('plugin_manager', { action: 'install_bundle' })).toBe('exempt')
-    expect(classifyLeaseTool('plugin_manager', { action: 'set_plugin' })).toBe('exempt')
-    expect(classifyLeaseTool('plugin_manager', { action: 'remove_bundle' })).toBe('exempt')
-    expect(classifyLeaseTool('plugin_manager', { action: 'unknown_action' })).toBe('write')
-    expect(classifyLeaseTool('plugin_manager', {})).toBe('write')
+    expect(classifyLeaseTool('workspace_sessions', { action: 'list' }, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('workspace_sessions', { action: 'run' }, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('workspace_sessions', {}, 'exempt')).toBe('write')
+    expect(classifyLeaseTool('persona_state', { action: 'show' }, 'write')).toBe('read')
+    expect(classifyLeaseTool('persona_state', { action: 'patch' }, 'write')).toBe('write')
+    expect(classifyLeaseTool('plugin_manager', { action: 'list_plugins' }, 'write')).toBe('read')
+    expect(classifyLeaseTool('plugin_manager', { action: 'install_bundle' }, 'write')).toBe('exempt')
+    expect(classifyLeaseTool('plugin_manager', { action: 'unknown_action' }, 'write')).toBe('write')
   })
 })
 
@@ -338,8 +321,8 @@ const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 /**
  * Model-visible tool names from the `docs/tool-catalog.md` package map table.
  * That page is generated by booting the shipped tool plugins and is verified
- * fresh by `verify-tool-catalog`, so a tool that lands without a lease decision
- * reaches this list instead of silently taking the write default.
+ * fresh by `verify-tool-catalog`, so this list is the registrations the shipped
+ * packages actually make.
  */
 function catalogToolNames(markdown: string): string[] {
   const names = new Set<string>()
@@ -355,42 +338,21 @@ function catalogToolNames(markdown: string): string[] {
 }
 
 /**
- * Registered names this change still classifies as write. Most genuinely mutate
- * a checkout — `im_read_file` stages the IM media it downloads into the calling
- * workspace — while the read-only entries here (terminal and MCP-resource reads,
- * session and workspace lists, browser inspection) are left at the restrictive
- * default on purpose, so a later change decides them instead of this one. The
- * coverage assertions fail when a name leaves this list without gaining an
- * explicit read or exempt entry.
+ * Per-tool lease classes from the same generated table's `Lease classes` column.
+ * The generator refuses to write the catalog when a booted definition declares
+ * no class, so a tool that appears here without a class is a generator bug.
  */
-const WRITE_TOOLS: ReadonlySet<string> = new Set([
-  'apply_patch', 'bash', 'edit', 'enter_worktree', 'exit_plan_mode', 'exit_worktree',
-  'im_read_file', 'interrupt_agent', 'list_mcp_resource_templates', 'list_mcp_resources', 'list_session', 'list_workspace',
-  'lsp', 'office_convert', 'office_recalculate', 'office_render', 'plugin_market', 'pwsh', 'ralph',
-  'read_mcp_resource', 'run_code', 'session_send_message',
-  'stagehand_act', 'stagehand_extract', 'stagehand_navigate', 'stagehand_observe', 'stagehand_screenshot', 'stagehand_tabs',
-  'str_replace_editor', 'subagent_oar',
-  'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-  'terminal_close', 'terminal_list', 'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal',
-  'tool-dsh-store', 'user_terminal_list', 'user_terminal_read', 'write',
-])
-
-/**
- * Model-visible tools of the installed build that the catalog's tool-package
- * scope does not cover: workspace records, global memory, persona and
- * personality, goals, jobs, and the forked-subagent tool.
- */
-const DEPLOYMENT_TOOLS: readonly string[] = [
-  'ask_user_question_plus', 'count_tokens',
-  'memory_forget', 'memory_search', 'memory_write',
-  'persona_state', 'personality_analyze', 'personality_apply',
-  'subagent_fork',
-  'workspace_artifacts', 'workspace_intents', 'workspace_message', 'workspace_sessions', 'workspace_tasks',
-]
-
-/** Names that reached the classification without a decision. */
-function undecidedLeaseTools(names: readonly string[]): string[] {
-  return names.filter(name => !hasExplicitLeaseClass(name) && !WRITE_TOOLS.has(name))
+function catalogLeaseClasses(markdown: string): Map<string, string> {
+  const classes = new Map<string, string>()
+  for (const line of markdown.split('\n')) {
+    if (!line.startsWith('| `@deepseek-ai/')) continue
+    const cell = line.split('|')[5] ?? ''
+    for (const match of cell.matchAll(/`([a-z0-9_-]+)`: ([a-z]+)/g)) {
+      const [, name, leaseClass] = match
+      if (name !== undefined && leaseClass !== undefined) classes.set(name, leaseClass)
+    }
+  }
+  return classes
 }
 
 describe('lease classification coverage', () => {
@@ -398,15 +360,38 @@ describe('lease classification coverage', () => {
     const catalog = await readFile(join(repositoryRoot, 'docs', 'tool-catalog.md'), 'utf8')
     const names = catalogToolNames(catalog)
     expect(names.length).toBeGreaterThan(60)
-    expect(undecidedLeaseTools(names)).toEqual([])
-  })
-
-  it('gives every tool this build exposes an explicit class', () => {
-    expect(undecidedLeaseTools(DEPLOYMENT_TOOLS)).toEqual([])
+    const classes = catalogLeaseClasses(catalog)
+    expect(names.filter(name => !classes.has(name))).toEqual([])
+    for (const name of names) {
+      expect(['write', 'read', 'exempt']).toContain(classes.get(name))
+    }
   })
 })
 
 describe('tool-level acquisition and release', () => {
+  it('serializes an undeclared runtime definition as a write and reports it once', async () => {
+    await mount()
+    const warnings: unknown[][] = []
+    ctx.logger.warn = ((...args: unknown[]) => { warnings.push(args) }) as never
+    const guard = createWorkspaceLeaseGuard(ctx, {
+      home, hostId: 'test-host', pid: process.pid, idleMs: LEASE_IDLE_MS,
+    })
+    // A definition built at runtime can reach the registry without the class the
+    // type requires; the guard falls back to write and names the tool once.
+    const undeclared = { name: 'undeclared_tool', arguments: {}, agent: agentOf('s1'), definition: {} }
+    expect(await guard.beforeTool(undeclared)).toEqual({ held: true })
+    await guard.afterTool('s1')
+    expect(await guard.beforeTool(undeclared)).toEqual({ held: true })
+    await guard.afterTool('s1')
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toEqual(expect.arrayContaining([expect.stringContaining('undeclared_tool')]))
+    // A declared read never acquires and never warns.
+    expect(await guard.beforeTool({
+      name: 'declared_read', arguments: {}, agent: agentOf('s1'), definition: { lease: 'read' },
+    })).toEqual({ held: false })
+    expect(warnings).toHaveLength(1)
+  })
+
   it('holds the lease only while the tool body runs', async () => {
     await mount()
     expect((await run('write', agentOf('s1'))).isError).toBe(false)
@@ -648,7 +633,9 @@ describe('wait timeout, cancellation, and recovery', () => {
     const deceased = createWorkspaceLeaseGuard(ctx, {
       home, hostId: 'test-host', pid: deadPid, idleMs: LEASE_IDLE_MS,
     })
-    expect(await deceased.beforeTool({ name: 'write', arguments: {}, agent: agentOf('s1') })).toEqual({ held: true })
+    expect(await deceased.beforeTool({
+      name: 'write', arguments: {}, agent: agentOf('s1'), definition: { lease: 'write' },
+    })).toEqual({ held: true })
     expect(await record()).toMatchObject({ sessionId: 's1', pid: deadPid, generation: 1 })
 
     expect((await run('write', agentOf('s2'), 'c2')).isError).toBe(false)

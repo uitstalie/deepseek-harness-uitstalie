@@ -41,6 +41,7 @@ async function mintAgentScope(ctx: Context, name: string): Promise<{ scope: Scop
 
 function tool(name: string, reply = `ran:${name}`): ToolDefinition {
   return {
+    lease: 'write',
     name,
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },

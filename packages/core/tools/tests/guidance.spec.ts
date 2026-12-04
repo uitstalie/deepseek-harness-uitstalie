@@ -35,6 +35,7 @@ async function agentScope(ctx: Context, id: string): Promise<{ scope: Scope; age
 
 function tool(name: string, guidance?: ToolGuidance): ToolDefinition {
   return {
+    lease: 'write',
     name,
     description: `tool ${name}`,
     parameters: { type: 'object', properties: {} },

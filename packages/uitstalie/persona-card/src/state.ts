@@ -297,6 +297,7 @@ export interface PersonaStateTarget {
  */
 export function personaStateTool(ctx: Context, target: PersonaStateTarget): ToolDefinition {
   return defineTool({
+    lease: 'write',
     name: 'persona_state',
     description:
       'Read or update this role-play conversation\'s persona state, a small JSON object declared by '

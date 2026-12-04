@@ -153,6 +153,7 @@ const approve = async (
  * @returns the tool definition, or undefined when the tool registry is absent.
  */
 export const homeWriteTool = (ctx: Context, view: HomeWritePolicyView): ToolDefinition => defineTool({
+  lease: 'write',
   name: HOME_WRITE_TOOL_NAME,
   description:
     'List or request an approval-gated change to the home-write excludePaths list. '

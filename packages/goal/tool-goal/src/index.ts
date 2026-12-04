@@ -207,6 +207,7 @@ export function apply(ctx: Context, config: Config): void {
   })
 
   ctx.tools.register(defineTool({
+    lease: 'read',
     name: 'get_goal',
     description: GET_DESCRIPTION,
     parameters: {},
@@ -219,6 +220,7 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'exempt',
     name: 'create_goal',
     description: CREATE_DESCRIPTION,
     parameters: {
@@ -247,6 +249,7 @@ export function apply(ctx: Context, config: Config): void {
   }))
 
   ctx.tools.register(defineTool({
+    lease: 'exempt',
     name: 'update_goal',
     description: 'Update the current goal.',
     parameters: {

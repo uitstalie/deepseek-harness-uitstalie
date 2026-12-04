@@ -33,6 +33,7 @@ class ControlledRuntime extends PtcRuntime {
 
 function privateTool(execute = vi.fn(async () => 'private result')) {
   return defineTool({
+    lease: 'write',
     name: 'cua', description: 'Operate the test computer.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute,
@@ -170,6 +171,7 @@ describe('included PTC registry', () => {
       mediaType: 'image/png', width: 1, height: 1, bytes: 1,
     } }
     const definition = defineTool({
+      lease: 'write',
       name: 'capture', description: 'Capture the test computer.', parameters: {},
       output: {
         schema: { type: 'string' }, render: () => [image], presentationMeta: () => ({ screen: 1 }),
@@ -227,6 +229,7 @@ describe('included PTC registry', () => {
     const aborted = Promise.withResolvers<undefined>()
     const cleanup = Promise.withResolvers<undefined>()
     const definition = defineTool({
+      lease: 'write',
       name: 'cua', description: 'Wait for computer cleanup.', parameters: {},
       output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
       execute: async (_args, exec) => {

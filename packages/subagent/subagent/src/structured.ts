@@ -83,6 +83,10 @@ export function attachStructuredRuntime(
 
   childCtx.tools.register({
     ...schemaEntry,
+    // A structured result is the child's own control-plane write; the lease
+    // wrapper still serializes it behind writers that do not share the child's
+    // ancestor.
+    lease: 'write',
     output: {
       schema: {
         type: 'object',

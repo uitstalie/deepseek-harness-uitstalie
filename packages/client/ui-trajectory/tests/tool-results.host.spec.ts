@@ -20,6 +20,7 @@ async function setup(value: JsonValue = { answer: 42 }, config: Partial<Config> 
   await feature
   const results = ctx.get('sessionToolResults') as SessionToolResults
   ctx.effect(() => ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'value', description: 'Return a structured value.', parameters: {},
     output: { schema: { type: 'json' }, render: () => [{ type: 'text', text: 'rendered' }] },
     execute: async () => value,

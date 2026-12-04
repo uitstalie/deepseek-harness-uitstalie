@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/tool-definition-lease-required/guide.md
+/:
+  en: a685493c6143444e
+  zh: e3670dde97fe688a
+/tool-definitions-must-declare-a-workspace-lease-class:
+  en: f13e7b91e1972943
+  zh: 2572635d7ca80465
+/tool-definitions-must-declare-a-workspace-lease-class/change:
+  en: 6229e08c96025c2d
+  zh: 8f622f46e9df8931
+/tool-definitions-must-declare-a-workspace-lease-class/migration:
+  en: 52f90e8e3e650148
+  zh: b19d43824a998dd6

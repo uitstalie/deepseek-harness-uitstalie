@@ -18,6 +18,7 @@ async function setup(): Promise<{ ctx: Context; received: unknown[] }> {
   ctx.tools.setRoot(new NativeToolRegistry())
   const received: unknown[] = []
   ctx.tools.register(defineTool({
+    lease: 'write',
     name: 'echo', description: 'Return the text argument.', parameters: { text: { type: 'string' } },
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     async execute(args, exec) {
@@ -55,6 +56,7 @@ it('reports when the batch omits the requested result', async () => {
 it('runs a known definition without a registry lookup and refuses other names', async () => {
   const { ctx } = await setup()
   const definition = defineTool({
+    lease: 'write',
     name: 'binding', description: 'A definition no root offers.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     execute: async () => 'bound',

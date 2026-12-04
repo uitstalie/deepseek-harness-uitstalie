@@ -549,6 +549,7 @@ describe('background summaries through a real agent loop', () => {
       const release = Promise.withResolvers<undefined>()
       f.ctx.tools.register(
         defineTool({
+          lease: 'write',
           name: 'slow_read',
           description: 'Read a delayed fixture',
           parameters: {},
@@ -1139,6 +1140,7 @@ describe('background summaries through a real agent loop', () => {
     fixtures.push(second)
     for (const f of [first, second]) {
       f.ctx.tools.register(defineTool({
+        lease: 'read',
         name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
         execute: () => Promise.resolve('Unexpected write'),
       }))
@@ -1156,6 +1158,7 @@ describe('background summaries through a real agent loop', () => {
     const parent = {}
     const scoped = await createScope(f.ctx, parent).ctx.isolate('timeline').plugin(Timeline, { intervalMs: 60000 })
     f.ctx.tools.register(defineTool({
+      lease: 'read',
       name: 'todo_write', description: 'Inherited Todo', parameters: {}, output: textOutput,
       execute: () => Promise.resolve('Unexpected write'),
     }))

@@ -71,6 +71,14 @@ export interface ToolGuidance {
  */
 export type ProgramResultAdaptation = 'image' | 'image-or-value'
 
+/**
+ * How one tool call relates to the workspace write lease enforced by a
+ * `tools/execute` wrapper: `write` changes checkout content and serializes with
+ * other writers, `read` never changes it, and `exempt` writes outside the
+ * checkout (control-plane records).
+ */
+export type ToolLeaseClass = 'write' | 'read' | 'exempt'
+
 /** A registered tool: its schema plus the execution function. */
 export interface ToolDefinition extends ToolSchema {
   /**
@@ -127,6 +135,17 @@ export interface ToolDefinition extends ToolSchema {
    * cooperative implementation that can reach quiescence when the signal aborts.
    */
   timeoutMs?: number
+  /**
+   * Workspace write-lease class this tool declares at registration; a tool that
+   * does not declare one does not compile. Enforced by the workspace write lease
+   * (a `tools/execute` wrapper); it is NEVER sent to the model —
+   * `projectToolSchema()` keeps only name/description/parameters. A definition
+   * built at runtime from data (an MCP server, a plugin that does not use
+   * `defineTool()`) can still reach the registry without the field; the wrapper
+   * then applies its restrictive `write` default and reports the missing
+   * declaration once instead of silently serializing the call.
+   */
+  readonly lease: ToolLeaseClass
   /**
    * Existing system prompt guidance that `ctx.tools.register()` shows only
    * while the viewing scope's registrations resolve this definition; not for

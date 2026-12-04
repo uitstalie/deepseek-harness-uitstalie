@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/terminal-foreground-capability/guide.md
+/:
+  en: a632669b78668649
+  zh: c947bfb69d174751
+/subprocess-terminal-environments-declare-a-foreground-capability:
+  en: b550067dd4d5de8d
+  zh: fcaf7311703701c7
+/subprocess-terminal-environments-declare-a-foreground-capability/change:
+  en: 52bb5c9647d3bfc7
+  zh: 523e0a3ba62aa36d
+/subprocess-terminal-environments-declare-a-foreground-capability/migration:
+  en: 1dcca75218563da4
+  zh: bef555e7af396bed

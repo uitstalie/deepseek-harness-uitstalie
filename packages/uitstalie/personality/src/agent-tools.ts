@@ -35,6 +35,7 @@ const NON_IDENTITY_ENTRY_KINDS = PERSONALITY_ENTRY_KINDS.filter(kind => kind !==
  */
 export function personalityAnalyzeTool(ctx: Context): ToolDefinition {
   return defineTool({
+    lease: 'read',
     name: 'personality_analyze',
     description:
       'Read session records and return evidence-backed personality candidates. Read-only: it never writes '
@@ -120,6 +121,7 @@ export function personalityAnalyzeTool(ctx: Context): ToolDefinition {
  */
 export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Promise<void>): ToolDefinition {
   return defineTool({
+    lease: 'exempt',
     name: 'personality_apply',
     description:
       'Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly '

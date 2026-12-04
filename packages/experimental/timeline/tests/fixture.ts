@@ -133,6 +133,7 @@ export async function setup(
   ctx.llm.registerAdapter(['fixture'], adapter)
   ctx.tools.register(
     defineTool({
+      lease: 'write',
       name: 'echo',
       description: 'Read a fixture',
       parameters: {},

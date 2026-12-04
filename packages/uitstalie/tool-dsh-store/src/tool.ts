@@ -41,6 +41,7 @@ export interface StoreToolOptions {
 export function defineStoreTool(ctx: Context, options: StoreToolOptions): ToolDefinition {
   void ctx
   return defineTool({
+    lease: 'write',
     name: 'tool-dsh-store',
     description:
       'Create, inspect, and delete files and folders under this workspace\'s `.dsh` directory, '

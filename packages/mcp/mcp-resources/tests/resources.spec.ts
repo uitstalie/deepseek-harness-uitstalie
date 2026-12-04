@@ -249,6 +249,7 @@ describe('MCP resource tools', () => {
     const owner = {} as Agent
     const registrationCtx = scoped ? (await resourceScope(ctx, owner)).ctx : ctx
     const removeConflict = registrationCtx.tools.register(defineTool({
+      lease: 'write',
       name: 'list_mcp_resource_templates', description: 'Conflicting tool.', parameters: {},
       output: { schema: { type: 'null' }, render: () => [] },
       execute: async () => null,

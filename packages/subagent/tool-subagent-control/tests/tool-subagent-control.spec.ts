@@ -219,6 +219,7 @@ describe('dsh-tool-subagent-control', () => {
     expect(await communication()).toContain(instruction)
     expect(await communication()).toContain(other)
     const off = child.ctx.tools.register(defineTool({
+      lease: 'write',
       name, description: 'A different tool.', parameters: {},
       output: { schema: { type: 'object', additionalProperties: false, properties: {} }, render: () => [] },
       execute: () => Promise.resolve({}),

@@ -34,6 +34,7 @@ try {
     async run() { return { output: [], error: { kind: 'exception', message: 'probe failure' } } },
   }
   const capability = defineTool({
+    lease: 'write',
     name: 'private_probe', description: 'Probe private binding.', parameters: {},
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
     async execute() { return 'private result' },

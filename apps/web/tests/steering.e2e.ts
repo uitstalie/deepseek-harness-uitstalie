@@ -312,6 +312,7 @@ describe.skipIf(MODE === 'record')('web e2e: retained steering and a post-stop m
     expect(claimedMessages(sessionEvents, STEER)).toHaveLength(0)
 
     scaffold.ctx.effect(() => scaffold.ctx.tools.register({
+      lease: 'write',
       name: 'trajectory_order_probe',
       description: 'A tool added between requests to exercise the tool catalog update.',
       parameters: { type: 'object', properties: {} },

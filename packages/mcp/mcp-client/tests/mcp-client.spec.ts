@@ -217,6 +217,7 @@ describe('syncTools', () => {
 
   it('coexists with a native tool of the same raw name', async () => {
     ctx.tools.register({
+      lease: 'write',
       name: 'search',
       description: 'Native search',
       parameters: { type: 'object' },
@@ -260,6 +261,7 @@ describe('syncTools', () => {
   it('rolls back the whole generation when a foreign tool squats on the namespace', async () => {
     // A foreign registration occupies one of this server's public names.
     ctx.tools.register({
+      lease: 'write',
       name: 'mcp__srv__taken',
       description: 'Squatter',
       parameters: { type: 'object' },
