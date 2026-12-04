@@ -194,7 +194,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(assembly.tools.map(tool => tool.name)).toEqual(['run_code'])
     expect(assembly.sections.find(section => section.name === 'tools:sdk')?.text).toContain('session_trace')
     expect(await names(native.agent)).toContain('session_search')
-    expect(await names(minimal.agent)).toContain('session_search')
+    // The host owns the search tool; the minimal face keeps only its declared shell and reader.
+    expect(await names(minimal.agent)).not.toContain('session_search')
     await turn(coded.agent, 'Read this session lineage through run_code.', [
       toolCallResponse('ptc-search', 'run_code', {
         code: 'inspect(await tools.session_trace({}));',
