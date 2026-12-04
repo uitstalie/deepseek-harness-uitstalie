@@ -87,8 +87,13 @@ async function waitForEnter(count: number): Promise<void> {
 let archiveFails = false
 
 /** One fake Agent carrying only the Session identity and cwd the guard reads. */
-function agentOf(sessionId: string): Agent {
-  return { session: { id: sessionId, header: { cwd: project } } } as unknown as Agent
+function agentOf(sessionId: string, parentSession?: string): Agent {
+  return {
+    session: {
+      id: sessionId,
+      header: { cwd: project, ...parentSession === undefined ? {} : { parentSession } },
+    },
+  } as unknown as Agent
 }
 
 /** The Session-shaped object the `session/event` listeners receive. */
@@ -447,6 +452,21 @@ describe('tool-level acquisition and release', () => {
     releaseBody('s1')
     await first
     expect(await auditLines()).toHaveLength(2)
+  })
+
+  it('runs a subagent write under the holding ancestor instead of queueing', async () => {
+    await mount()
+    holdBody('parent')
+    const parentCall = run('write', agentOf('parent'), 'c1')
+    await waitForEnter(1)
+    // A subagent call runs inside the ancestor's tool call, so its write belongs
+    // to the hold that call already owns; queueing would wait on itself.
+    const child = await run('write', agentOf('child', 'parent'), 'c2')
+    expect(child.isError).toBe(false)
+    expect(entered).toEqual(['parent', 'child'])
+    expect(maxRunning).toBe(2)
+    releaseBody('parent')
+    await parentCall
   })
 
   it('refuses with WORKSPACE_LEASE_HELD when queueing is off', async () => {

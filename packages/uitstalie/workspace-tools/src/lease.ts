@@ -982,6 +982,10 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     const agent: Agent | undefined = exec.agent
     if (agent === undefined) return { held: false }
     if (classifyLeaseTool(exec.name, exec.arguments) !== 'write') return { held: false }
+    // A subagent tool call runs inside its ancestor's tool call, which already owns
+    // the workspace lease; claiming again would queue behind the call that is waiting
+    // for this child, so the nested call runs under the ancestor's hold.
+    if (ancestorHolding(agent.session) !== undefined) return { held: false }
     const resolved = await keyOf(agent.session)
     if (resolved === undefined) return { held: false }
     const { key, root } = resolved
@@ -1027,6 +1031,29 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     }
     if (outcome.holder === undefined) return { held: false }
     return { result: heldRefusal(root, outcome.holder), held: false }
+  }
+
+  /**
+   * The Session of the nearest ancestor that currently holds a lease in this process.
+   *
+   * A subagent's tool call is made inside the tool call that started it, so its
+   * ancestor's hold already covers the write; waiting for a second grant would
+   * queue behind the very call waiting for this child.
+   * @param session - the calling Session.
+   * @returns the holding ancestor's id, or undefined when the chain holds none.
+   */
+  function ancestorHolding(session: Session): string | undefined {
+    const agents = ctx.get('agents')
+    const seen = new Set<string>()
+    let parent = session.header.parentSession
+    while (parent !== undefined) {
+      const id = String(parent)
+      if (seen.has(id)) return undefined
+      seen.add(id)
+      if (held.has(id)) return id
+      parent = agents?.get(parent)?.session.header.parentSession
+    }
+    return undefined
   }
 
   async function afterTool(sessionId: string): Promise<void> {
