@@ -1247,7 +1247,10 @@ function groupConfig(options: unknown): readonly unknown[] | undefined {
  * Rows are read from the Loader's own option lists, which keep a row after its group
  * was disabled or its options rejected, so expected presence never depends on an
  * activation outcome. Ids outside {@link requiredStartupEntryIds} belong to another
- * surface and are not collected.
+ * surface and are not collected. A row may carry `required: false` to state that its
+ * composition keeps that capability out on purpose — a test profile that boots the
+ * application and drives the Agent itself disables the CLI runner — and the id stays
+ * required in every composition that declares the row without that override.
  * @param ctx - the settled context whose Loader rows to read.
  * @returns declared required ids mapped to their module specifier.
  */
@@ -1255,9 +1258,11 @@ function declaredRequiredEntries(ctx: Context): Map<string, string> {
   const declared = new Map<string, string>()
   const visit = (rows: readonly unknown[]): void => {
     for (const row of rows) {
-      const options = typeof row === 'object' && row !== null ? row as { id?: unknown; name?: unknown } : {}
+      const options = typeof row === 'object' && row !== null
+        ? row as { id?: unknown; name?: unknown; required?: unknown }
+        : {}
       const id = options.id
-      if (typeof id === 'string' && requiredStartupEntryIds.has(id) && !declared.has(id)) {
+      if (typeof id === 'string' && requiredStartupEntryIds.has(id) && options.required !== false && !declared.has(id)) {
         declared.set(id, typeof options.name === 'string' ? options.name : String(options.name))
       }
       const nested = groupConfig(row)
@@ -1268,8 +1273,8 @@ function declaredRequiredEntries(ctx: Context): Map<string, string> {
   // the entry loop below adds the rows the Loader already turned into entries.
   for (const group of activeGroups(ctx)) visit(group.data)
   for (const entry of ctx.loader.entries()) {
-    const { id, name } = entry.options
-    if (requiredStartupEntryIds.has(id) && !declared.has(id)) declared.set(id, name)
+    const { id, name, required } = entry.options as { id: string; name: string; required?: unknown }
+    if (requiredStartupEntryIds.has(id) && required !== false && !declared.has(id)) declared.set(id, name)
     const nested = groupConfig(entry.options)
     if (nested !== undefined) visit(nested)
   }

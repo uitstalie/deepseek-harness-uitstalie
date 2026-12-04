@@ -40,6 +40,10 @@ describe('dsh run with Agent Teams enabled', () => {
       await writeFile(join(profileDir, 'cordis.patch.yml'), [
         '- id: llm-deepseek',
         '  disabled: true',
+        '# The headless composition has no credentials store, so the host router would only',
+        '# wait for a service that never appears; this fixture mounts its own model instead.',
+        '- id: llm-plus',
+        '  disabled: true',
         '- id: session-persistence-jsonl',
         '  config:',
         `    root: '${sessions}'`,

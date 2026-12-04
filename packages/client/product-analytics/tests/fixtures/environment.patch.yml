@@ -2,7 +2,16 @@
   disabled: true
 - id: headless-startup
   disabled: true
+# Test compositions boot the application and drive the Agent over their own model;
+# the CLI runner would start a task from argv and exit, so this profile keeps the
+# row disabled and the composition declares it not required.
 - id: headless-runner
+  disabled: true
+  required: false
+
+# Headless compositions run without the credentials store (the headless bundle
+# disables it), so the router could only wait for a service that never appears.
+- id: llm-plus
   disabled: true
 - insert:
     - id: product-telemetry-otel

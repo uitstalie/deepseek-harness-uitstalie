@@ -632,7 +632,7 @@ describe('auditStartupEntries', () => {
       await(): Promise<unknown>
     }
     disabled?: boolean
-    options: { id: string; name?: string; group?: boolean; config?: readonly unknown[] }
+    options: { id: string; name?: string; group?: boolean; config?: readonly unknown[]; required?: boolean }
     parent?: { tree: { import(name: string): Promise<unknown> } }
   }
 
@@ -687,6 +687,25 @@ describe('auditStartupEntries', () => {
     expect((error as Error).message).toContain('  webserver (required)\n    Package: @deepseek-ai/dsh-host-webserver')
     expect((error as Error).message).toContain('disabled: its row is disabled in the composition')
     expect((error as Error).message).not.toContain('tool-todo')
+  })
+
+  it('still fails startup for a real required row that stays disabled without the override', async () => {
+    const error = await auditStartupEntries(ctxWith([
+      { disabled: true, options: { id: 'headless-runner', name: './runner.mjs' } },
+    ]), NAME, vi.fn()).catch((error: unknown) => error)
+    expect(error).toBeInstanceOf(StartupError)
+    expect((error as Error).message).toContain(`${NAME}: startup failed: 1 required plugin did not activate`)
+    expect((error as Error).message).toContain('  headless-runner (required)\n    Package: ./runner.mjs')
+    expect((error as Error).message).toContain('disabled: its row is disabled in the composition')
+  })
+
+  it('accepts a disabled required id whose row declares required: false', async () => {
+    const warn = vi.fn()
+    const row = { id: 'headless-runner', name: './runner.mjs', disabled: true, required: false }
+    await expect(auditStartupEntries(ctxWith([
+      { disabled: true, options: { id: 'headless-runner', name: './runner.mjs', required: false } },
+    ], [row]), NAME, warn)).resolves.toBeUndefined()
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('warns once for optional import, apply, and dependency failures', async () => {
