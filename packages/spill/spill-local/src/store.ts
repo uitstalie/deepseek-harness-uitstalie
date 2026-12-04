@@ -14,7 +14,7 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, open, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -62,16 +62,57 @@ export function isErrno(error: unknown, code: string): boolean {
   return error instanceof Error && (error as NodeJS.ErrnoException).code === code
 }
 
-/** One `<root>/.owner-<pid>.json` record: which process established the root, and since when. */
+/** One `<root>/.owner-<pid>.json` record: which process established the root, and its start identity. */
 interface OwnerMarker {
   /** Process that established, and still owns, the root. */
   pid: number
   /** ISO timestamp of when that process began using spill roots, so a reused pid stays readable as a later one. */
   startedAt: string
+  /**
+   * Platform process-start identity, written by current versions. Linux records
+   * the boot id and `/proc/self/stat` starttime; other platforms record the
+   * wall-clock start. Absent markers predate this field and cannot be proved dead.
+   */
+  processStart?: string
 }
 
 /** When this process began using spill roots; every marker this process writes records it. */
 const PROCESS_STARTED_AT = new Date().toISOString()
+
+/** This process's platform start identity, or undefined when the platform cannot supply one. */
+const PROCESS_START = processStartIdentity()
+
+/**
+ * Read this process's start identity.
+ * @returns the identity in the form `<platform>:<value>`, or undefined when it
+ *   cannot be read reliably; such a marker stays unprovable and is never swept.
+ */
+function processStartIdentity(): string | undefined {
+  if (process.platform === 'linux') {
+    try {
+      const bootId = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+      const ticks = procStartTicks(readFileSync('/proc/self/stat', 'utf8'))
+      if (bootId !== '' && ticks !== undefined) return `linux:${bootId}:${ticks}`
+    } catch (_unreadableProc) {
+      // Without /proc, a later sweep cannot verify this process's start time.
+      return undefined
+    }
+  }
+  return `${process.platform}:${String(Math.round(Date.now() - process.uptime() * 1000))}`
+}
+
+/**
+ * Read the starttime field (22) from Linux `/proc/<pid>/stat`, tolerating a
+ * parenthesized command name.
+ * @param stat - complete stat line.
+ * @returns the starttime ticks, or undefined for malformed input.
+ */
+export function procStartTicks(stat: string): string | undefined {
+  const close = stat.lastIndexOf(')')
+  if (close < 0) return undefined
+  const fields = stat.slice(close + 2).trim().split(/\s+/)
+  return fields[19]
+}
 
 /**
  * File name of one process's owner marker inside a spill root.
@@ -111,7 +152,9 @@ const establishedRoots = new Map<string, EstablishedRoot>()
 
 /** Encode one marker body for this process. */
 function serializeMarker(): string {
-  return `${JSON.stringify({ pid: process.pid, startedAt: PROCESS_STARTED_AT } satisfies OwnerMarker)}\n`
+  const marker: OwnerMarker = { pid: process.pid, startedAt: PROCESS_STARTED_AT }
+  if (PROCESS_START !== undefined) marker.processStart = PROCESS_START
+  return `${JSON.stringify(marker)}\n`
 }
 
 /** Whether a decoded marker body carries the record fields. */
@@ -119,6 +162,7 @@ function isOwnerMarker(value: unknown): value is OwnerMarker {
   return typeof value === 'object' && value !== null
     && 'pid' in value && typeof value.pid === 'number'
     && 'startedAt' in value && typeof value.startedAt === 'string'
+    && (!('processStart' in value) || typeof value.processStart === 'string')
 }
 
 /**

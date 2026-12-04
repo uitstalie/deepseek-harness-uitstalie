@@ -1,9 +1,10 @@
 /** Startup cleanup mechanics for local spill roots. */
-import { lstat, readdir, realpath, rmdir, unlink } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { lstat, readdir, readFile, realpath, rmdir, unlink } from 'node:fs/promises'
 import type { Stats } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { DEFAULT_ROOT_PREFIX, isErrno } from './store.ts'
+import { DEFAULT_ROOT_PREFIX, isErrno, procStartTicks } from './store.ts'
 
 /**
  * A backend-generated default root name: `dsh-spill-` plus the 6-character
@@ -22,6 +23,9 @@ const DEFAULT_ROOT_RE = new RegExp(`^${DEFAULT_ROOT_PREFIX}[A-Za-z0-9]{6}$`)
  */
 const SESSION_DIR_RE = /^session-[0-9a-f]{12}$/
 
+/** One backend-written owner marker: `.owner-<pid>.json`. */
+const OWNER_MARKER_RE = /^\.owner-([0-9]+)\.json$/
+
 /** An existing root resolved to one stable filesystem identity. */
 interface ResolvedRoot {
   /** Canonical absolute path used for the sweep. */
@@ -33,6 +37,16 @@ interface ResolvedRoot {
 /** A one-argument warning sink — the sweep's only side effect on failure (never throws). */
 export type WarnFn = (message: string) => void
 
+/** What the platform process table says about one recorded process start. */
+export type ProcessStartVerdict = 'alive' | 'missing' | 'reused' | 'unknown'
+
+/**
+ * Verify one marker's recorded process start.
+ * `alive` and `reused` require an existing pid; `missing` proves the recorded
+ * process is gone; `unknown` means the platform could not answer.
+ */
+export type ProcessStartProbe = (pid: number, processStart: string) => Promise<ProcessStartVerdict> | ProcessStartVerdict
+
 /** Report a best-effort sweep failure without allowing the warning sink to reject cleanup. */
 function warnSafely(warn: WarnFn, message: string): void {
   try {
@@ -41,6 +55,177 @@ function warnSafely(warn: WarnFn, message: string): void {
     // Warning sinks are observational callbacks; cleanup must remain best-effort
     // even when a logger implementation throws.
   }
+}
+
+/** One platform observation of a process start. */
+type ObservedStart = { kind: 'started'; at: number } | { kind: 'missing' } | { kind: 'unknown' }
+
+/**
+ * Run one process-table probe command.
+ * @param file - executable to run.
+ * @param args - arguments, one per element.
+ * @returns trimmed standard output.
+ */
+function runCommand(file: string, args: readonly string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(file, args, { encoding: 'utf8', windowsHide: true, timeout: 5_000 }, (error: Error | null, stdout) => {
+      if (error !== null) {
+        reject(error)
+        return
+      }
+      resolve(stdout.trim())
+    })
+  })
+}
+
+/**
+ * Compare an observed process start with the marker's recorded start.
+ * @param expected - recorded epoch milliseconds.
+ * @param observed - platform observation.
+ * @returns `alive` when the starts match within clock tolerance, `reused` when
+ *   the pid now names a later process, and `unknown` for anything else.
+ */
+function compareStart(expected: number, observed: ObservedStart): ProcessStartVerdict {
+  if (observed.kind !== 'started') return observed.kind
+  const delta = observed.at - expected
+  if (Math.abs(delta) <= 2_000) return 'alive'
+  return delta > 0 ? 'reused' : 'unknown'
+}
+
+/** Read a Windows process creation time through CIM. */
+async function windowsStart(pid: number): Promise<ObservedStart> {
+  const script = `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${String(pid)}" -ErrorAction SilentlyContinue; if ($null -eq $p) { 'missing' } else { ([DateTimeOffset]$p.CreationDate).ToUnixTimeMilliseconds() }`
+  const output = await runCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script])
+  if (output === 'missing') return { kind: 'missing' }
+  const at = Number(output)
+  return Number.isSafeInteger(at) ? { kind: 'started', at } : { kind: 'unknown' }
+}
+
+/** Read a POSIX process start time where `/proc` is unavailable. */
+async function posixStart(pid: number): Promise<ObservedStart> {
+  try {
+    const output = await runCommand('/bin/ps', ['-o', 'lstart=', '-p', String(pid)])
+    if (output === '') return { kind: 'missing' }
+    const at = Date.parse(output)
+    return Number.isNaN(at) ? { kind: 'unknown' } : { kind: 'started', at }
+  } catch (error) {
+    if ((error as { code?: string | number }).code === 1) return { kind: 'missing' }
+    return { kind: 'unknown' }
+  }
+}
+
+/** Split a Linux marker identity into boot id and starttime ticks. */
+function linuxIdentity(value: string): readonly [string, string] | undefined {
+  const separator = value.lastIndexOf(':')
+  if (separator <= 0) return undefined
+  const ticks = value.slice(separator + 1)
+  return /^[0-9]+$/u.test(ticks) ? [value.slice(0, separator), ticks] : undefined
+}
+
+/** Verify one Linux process-start identity through `/proc`. */
+async function linuxVerdict(pid: number, identity: string): Promise<ProcessStartVerdict> {
+  const parts = linuxIdentity(identity)
+  if (parts === undefined) return 'unknown'
+  const [bootId, ticks] = parts
+  let stat: string
+  try {
+    stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8')
+  } catch (error) {
+    return isErrno(error, 'ENOENT') ? 'missing' : 'unknown'
+  }
+  const currentTicks = procStartTicks(stat)
+  if (currentTicks === undefined) return 'unknown'
+  let currentBoot: string
+  try {
+    currentBoot = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim()
+  } catch (_unreadableBootId) {
+    return 'unknown'
+  }
+  return currentBoot === bootId && currentTicks === ticks ? 'alive' : 'reused'
+}
+
+/**
+ * Verify a marker's recorded process start with the platform process table.
+ * @param pid - recorded process id.
+ * @param processStart - recorded `<platform>:<identity>` value.
+ * @returns the verdict; `unknown` when the platform cannot answer.
+ */
+async function defaultProcessStartProbe(pid: number, processStart: string): Promise<ProcessStartVerdict> {
+  const separator = processStart.indexOf(':')
+  if (separator <= 0) return 'unknown'
+  const platform = processStart.slice(0, separator)
+  const identity = processStart.slice(separator + 1)
+  try {
+    if (platform === 'linux') return await linuxVerdict(pid, identity)
+    if (platform === 'win32') return compareStart(Number(identity), await windowsStart(pid))
+    return compareStart(Number(identity), await posixStart(pid))
+  } catch (_probeUnavailable) {
+    return 'unknown'
+  }
+}
+
+/** One root owner marker awaiting a process-start verdict. */
+interface OwnerMarkerFile {
+  /** Absolute marker path. */
+  path: string
+  /** Pid encoded in the file name. */
+  pid: number
+}
+
+/**
+ * Read one owner marker and check the pid encoded in its file name.
+ * @param path - marker path.
+ * @param expectedPid - pid from the file name.
+ * @returns the decoded identity, or a reason it cannot be used.
+ */
+async function readOwnerMarker(path: string, expectedPid: number): Promise<{ pid: number; processStart: string } | string> {
+  let raw: string
+  try {
+    raw = await readFile(path, 'utf8')
+  } catch (error: unknown) {
+    return `unreadable (${String(error)})`
+  }
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch (_notJson) {
+    return 'not valid JSON'
+  }
+  if (typeof value !== 'object' || value === null) return 'not a marker record'
+  const pid: unknown = Reflect.get(value, 'pid')
+  const processStart: unknown = Reflect.get(value, 'processStart')
+  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid !== expectedPid) {
+    return 'pid does not match its file name'
+  }
+  if (typeof processStart !== 'string' || processStart.length === 0) {
+    return 'old-format marker without a process-start identity'
+  }
+  return { pid, processStart }
+}
+
+/**
+ * Classify every marker of a root that is otherwise empty.
+ * @param markers - markers found in the root.
+ * @param probe - platform process-start probe.
+ * @returns whether one marker's process is alive, and the markers that block reclamation.
+ */
+async function markerState(markers: readonly OwnerMarkerFile[], probe: ProcessStartProbe): Promise<{ live: boolean; blocked: string[] }> {
+  let live = false
+  const blocked: string[] = []
+  for (const marker of markers) {
+    const record = await readOwnerMarker(marker.path, marker.pid)
+    if (typeof record === 'string') {
+      blocked.push(`${marker.path}: ${record}`)
+      continue
+    }
+    const verdict = await probe(record.pid, record.processStart)
+    if (verdict === 'alive') {
+      live = true
+    } else if (verdict !== 'missing') {
+      blocked.push(`${marker.path}: ${verdict === 'reused' ? 'pid was reused by a later process' : 'process start cannot be verified'}`)
+    }
+  }
+  return { live, blocked }
 }
 
 /** Whether another local OS user cannot replace children of this directory. */
@@ -161,10 +346,11 @@ export interface SweepRoot {
   path: string
   /**
    * When `true`, remove the root after its empty `session-*` children are
-   * pruned. Set for DISCOVERED prior-default `dsh-spill-*` roots (one per past
-   * process — otherwise they accumulate empty forever), never for the active
-   * root the live process is still writing into. Every root prunes empty session
-   * directories; writes retry if that races their removal.
+   * pruned and every owner marker is provably dead. Set for DISCOVERED
+   * prior-default `dsh-spill-*` roots (one per past process — otherwise they
+   * accumulate empty forever), never for the active root the live process is
+   * still writing into. Every root prunes empty session directories; writes
+   * retry if that races their removal.
    */
   pruneWhenEmpty: boolean
 }
@@ -181,6 +367,11 @@ export interface SweepOptions {
   cutoffMs: number
   /** Where a contained filesystem failure is reported; the sweep itself never throws. */
   warn: WarnFn
+  /**
+   * Platform process-start probe for owner markers. Deployment code uses the
+   * platform default; a test injects one to model a pid it cannot spawn.
+   */
+  probeProcessStart?: ProcessStartProbe
 }
 
 /**
@@ -263,7 +454,9 @@ async function sweepSessionDir(dir: string, cutoffMs: number, warn: WarnFn): Pro
 /**
  * Best-effort one-shot cleanup: across each root, delete expired regular files
  * under its `session-*` directories and prune every empty session directory.
- * Only a discovered prior-default root is itself removed. Writes recreate a
+ * Only a discovered prior-default root is itself removed, and only when every
+ * owner marker is provably dead; an alive, reused-pid, old-format, or unreadable
+ * marker keeps the root and reports one warning naming it. Writes recreate a
  * session directory when pruning races a local write. Every filesystem and
  * warning-sink failure is contained, so a caller can await this during
  * activation/disposal without it ever rejecting.
@@ -273,6 +466,7 @@ async function sweepSessionDir(dir: string, cutoffMs: number, warn: WarnFn): Pro
  */
 export async function sweepSpillRoots(options: SweepOptions): Promise<void> {
   const { cutoffMs, warn } = options
+  const probe = options.probeProcessStart ?? defaultProcessStartProbe
   const roots = new Map<string, SweepRoot>()
   for (const candidate of options.roots) {
     const resolved = await resolveRoot(candidate.path, false, warn)
@@ -299,7 +493,13 @@ export async function sweepSpillRoots(options: SweepOptions): Promise<void> {
     // Track whether the root holds ANY entry the sweep did not fully reclaim, so
     // a discovered prior-default root can be pruned only when nothing remains.
     let rootEmptiable = true
+    const ownerMarkers: OwnerMarkerFile[] = []
     for (const name of entries) {
+      const owner = OWNER_MARKER_RE.exec(name)
+      if (owner !== null) {
+        ownerMarkers.push({ path: join(root.path, name), pid: Number(owner[1]) })
+        continue
+      }
       // Only the backend's own `session-<12 hex>` directories are swept; an
       // unrelated sibling (`session-backup`, a stray file) is left untouched and
       // blocks pruning the root.
@@ -341,9 +541,27 @@ export async function sweepSpillRoots(options: SweepOptions): Promise<void> {
       }
     }
     // A discovered prior-default root (one per past process) is removed once its
-    // last session dir is gone — otherwise empty roots accumulate forever and
-    // every future startup rescans them. The active root itself is never pruned.
+    // last session dir is gone and every owner marker is provably dead —
+    // otherwise empty roots accumulate forever and every future startup rescans
+    // them. The active root itself is never pruned.
     if (root.pruneWhenEmpty && rootEmptiable) {
+      const state = await markerState(ownerMarkers, probe)
+      if (state.blocked.length > 0) {
+        warnSafely(warn, `spill-local: kept spill root ${root.path}: ${state.blocked.join('; ')}`)
+        continue
+      }
+      if (state.live) continue
+      let markersRemoved = true
+      for (const marker of ownerMarkers) {
+        try {
+          await unlink(marker.path)
+        } catch (error: unknown) {
+          if (isErrno(error, 'ENOENT')) continue
+          warnSafely(warn, `spill-local: failed to remove owner marker ${marker.path}: ${String(error)}`)
+          markersRemoved = false
+        }
+      }
+      if (!markersRemoved) continue
       try {
         await rmdir(root.path)
       } catch (error: unknown) {

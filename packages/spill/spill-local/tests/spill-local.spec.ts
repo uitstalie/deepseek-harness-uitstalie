@@ -74,6 +74,7 @@ function request(overrides: Partial<SaveTextSpill> = {}): SaveTextSpill {
 interface MarkerRecord {
   pid: number
   startedAt: string
+  processStart?: string
 }
 
 /** This process's owner marker leaf name inside a spill root. */
@@ -87,7 +88,8 @@ function readMarker(path: string): MarkerRecord {
     || !('startedAt' in parsed) || typeof parsed.startedAt !== 'string') {
     throw new Error(`unexpected owner marker body at ${path}`)
   }
-  return { pid: parsed.pid, startedAt: parsed.startedAt }
+  const processStart = 'processStart' in parsed && typeof parsed.processStart === 'string' ? parsed.processStart : undefined
+  return { pid: parsed.pid, startedAt: parsed.startedAt, ...(processStart === undefined ? {} : { processStart }) }
 }
 
 /** The fixture that shares one spill root from a second process, then deletes it. */
@@ -241,6 +243,7 @@ describe('root ownership', () => {
     const marker = readMarker(ownerMarkerPath(fresh))
     expect(marker.pid).toBe(process.pid)
     expect(Number.isNaN(Date.parse(marker.startedAt))).toBe(false)
+    expect(marker.processStart).toContain(`${process.platform}:`)
   })
 
   it('keeps another process marker in a shared root untouched', async () => {
@@ -625,10 +628,9 @@ describe('startup cleanup sweep', () => {
     expect(existsSync(root)).toBe(true)
   })
 
-  it('keeps an owner marker at the root, so a root that holds one is never pruned', async () => {
-    // An expired marker is not a spill file: the sweep leaves it, and because it
-    // is not a `session-*` entry the discovered root is not pruned either — a
-    // root another live process still owns must survive the sweep.
+  it('keeps a root whose owner markers cannot be proved dead, and warns once naming the path', async () => {
+    // A marker from an older build records no process-start identity, so the
+    // sweep cannot tell whether its owner is gone. Keep the root and report it.
     const prior = mkdtempSync(join(tmpdir(), 'dsh-spill-'))
     const ownMarker = ownerMarkerPath(prior)
     const foreignMarker = ownerMarkerPath(prior, 424_242)
@@ -637,12 +639,70 @@ describe('startup cleanup sweep', () => {
     const dir = sessionDir(prior, 'old-sess')
     mkdirSync(dir, { recursive: true })
     writeAged(join(dir, 'old.txt'), 'x', 40)
+    const warn = vi.fn()
     try {
-      await runSweep([{ path: prior, pruneWhenEmpty: true }])
+      await sweepSpillRoots({ roots: [{ path: prior, pruneWhenEmpty: true }], cutoffMs: Date.now(), warn })
       expect(existsSync(ownMarker)).toBe(true)
       expect(existsSync(foreignMarker)).toBe(true)
       expect(existsSync(dir)).toBe(false)
       expect(existsSync(prior)).toBe(true)
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain(prior)
+      expect(warn.mock.calls[0]?.[0]).toContain('old-format marker')
+    } finally {
+      rmSync(prior, { recursive: true, force: true })
+    }
+  })
+
+  it('reclaims a root whose owner markers are all provably dead', async () => {
+    const prior = mkdtempSync(join(tmpdir(), 'dsh-spill-'))
+    const marker = join(prior, '.owner-999999.json')
+    writeFileSync(marker, JSON.stringify({ pid: 999999, startedAt: '2020-01-01T00:00:00.000Z', processStart: 'linux:boot:1' }))
+    const dir = sessionDir(prior, 'old-sess')
+    mkdirSync(dir, { recursive: true })
+    writeAged(join(dir, 'old.txt'), 'x', 40)
+    const warn = vi.fn()
+    try {
+      await sweepSpillRoots({ roots: [{ path: prior, pruneWhenEmpty: true }], cutoffMs: Date.now(), warn, probeProcessStart: () => 'missing' })
+      expect(existsSync(marker)).toBe(false)
+      expect(existsSync(prior)).toBe(false)
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      rmSync(prior, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps a root whose marker names a reused pid, and warns once', async () => {
+    const prior = mkdtempSync(join(tmpdir(), 'dsh-spill-'))
+    const marker = ownerMarkerPath(prior, 424_242)
+    writeFileSync(marker, JSON.stringify({ pid: 424_242, startedAt: '2020-01-01T00:00:00.000Z', processStart: 'linux:boot:1' }))
+    const dir = sessionDir(prior, 'old-sess')
+    mkdirSync(dir, { recursive: true })
+    writeAged(join(dir, 'old.txt'), 'x', 40)
+    const warn = vi.fn()
+    const probe = vi.fn(() => 'reused' as const)
+    try {
+      await sweepSpillRoots({ roots: [{ path: prior, pruneWhenEmpty: true }], cutoffMs: Date.now(), warn, probeProcessStart: probe })
+      expect(existsSync(marker)).toBe(true)
+      expect(existsSync(prior)).toBe(true)
+      expect(probe).toHaveBeenCalledWith(424_242, 'linux:boot:1')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain('pid was reused')
+    } finally {
+      rmSync(prior, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps a root whose owner process is alive without warning', async () => {
+    const prior = mkdtempSync(join(tmpdir(), 'dsh-spill-'))
+    const marker = ownerMarkerPath(prior, process.pid)
+    writeFileSync(marker, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), processStart: `${process.platform}:${String(Date.now())}` }))
+    const warn = vi.fn()
+    try {
+      await sweepSpillRoots({ roots: [{ path: prior, pruneWhenEmpty: true }], cutoffMs: Date.now(), warn, probeProcessStart: () => 'alive' })
+      expect(existsSync(marker)).toBe(true)
+      expect(existsSync(prior)).toBe(true)
+      expect(warn).not.toHaveBeenCalled()
     } finally {
       rmSync(prior, { recursive: true, force: true })
     }

@@ -53,14 +53,14 @@ Each `saveText` call writes the full text to a fresh file and returns three fiel
 
 Files are stored at `<root>/session-<hash>/<random>-<safeName>`, where `session-<hash>` is a short hash of the owning session id (so one session's files group together) and `<random>-<safeName>` pairs an unpredictable hex prefix with the caller's suggested name sanitized to one safe path segment. A relative `root` resolves from the process working directory.
 
-Each root also holds one owner marker per process that uses it: `.owner-<pid>.json`, recording that pid and the time it started. The marker is written when the store is constructed (or when the private default root is created), so a configured root shared by several processes carries one marker per process, and no process writes or removes another process's marker.
+Each root also holds one owner marker per process that uses it: `.owner-<pid>.json`, recording that pid, when it started using spill roots, and a platform process-start identity (Linux boot id plus `/proc` starttime; elsewhere the wall-clock start). The marker is written when the store is constructed (or when the private default root is created), so a configured root shared by several processes carries one marker per process. A write never reads or removes another process's marker; the startup sweep removes one only after proving its process is gone.
 
 <a id="startup-cleanup"></a>
 ### Startup cleanup
 
-One best-effort sweep starts after activation without delaying service availability. It scans the configured root and prior default `dsh-spill-*` roots under the OS temp directory, deletes regular files whose modification time is strictly older than the configured cutoff, prunes empty session directories, and removes only empty prior-default roots. A long-lived process does not sweep again until restart. Disposal waits for the sweep, and a concurrent write recreates a session directory if cleanup removes it.
+One best-effort sweep starts after activation without delaying service availability. It scans the configured root and prior default `dsh-spill-*` roots under the OS temp directory, deletes regular files whose modification time is strictly older than the configured cutoff, prunes empty session directories, and removes a prior-default root only when its session directories are empty and every owner marker is provably dead. A long-lived process does not sweep again until restart. Disposal waits for the sweep, and a concurrent write recreates a session directory if cleanup removes it.
 
-The sweep resolves filesystem identities, never follows or deletes symlinks, and skips unrelated entries. Owner markers are not spill files: the sweep never deletes one, and a root that holds one is therefore never pruned. On POSIX it admits only roots and session directories owned by the current user, not writable by group or others, and protected from replacement through their ancestor path; writable sticky temporary directories such as `/tmp` are permitted. Unsafe paths produce a warning and remain untouched. Filesystem and warning-sink failures are contained, so cleanup cannot fail activation or a concurrent spill write.
+The sweep resolves filesystem identities, never follows or deletes symlinks, and skips unrelated entries. Owner markers are not spill files, but they decide whether a prior-default root is reclaimed: the root is removed only when every marker's process is provably gone. A marker whose process is still alive keeps the root. A reused pid, an old-format marker without a start identity, or an unreadable marker keeps the root and reports one warning naming the path, so an unprovable root cannot accumulate silently. On POSIX it admits only roots and session directories owned by the current user, not writable by group or others, and protected from replacement through their ancestor path; writable sticky temporary directories such as `/tmp` are permitted. Unsafe paths produce a warning and remain untouched. Filesystem and warning-sink failures are contained, so cleanup cannot fail activation or a concurrent spill write.
 
 ### Failures and recovery
 
@@ -132,7 +132,7 @@ No direct invalidation; the named consumer owns any request-prefix changes.
 These limits define when the local backend is a poor fit or needs operational care. They are current package constraints.
 
 - **A long-lived deployment is not swept until restart** — the one-shot sweep runs only after activation, so files that cross the age cutoff during a run are reclaimed on the next start.
-- **A default root that still holds an owner marker is not pruned** — the sweep cannot prove another process is gone, so default roots from earlier runs stay under the temp directory until someone removes them.
+- **A default root whose owner marker cannot be proved dead is not pruned** — the sweep keeps it and warns once naming the path; the marker may be from an older build, name a reused pid, or be unreadable.
 - **Locators require a co-located filesystem consumer** — a remote or virtual deployment needs another `SpillStore` backend whose locator and retrieval hint are meaningful there.
 
 <a id="dev-note"></a>
