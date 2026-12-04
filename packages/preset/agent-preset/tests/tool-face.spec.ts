@@ -140,6 +140,26 @@ describe('agent-preset tool-face', () => {
       .rejects.toThrow('agent-preset tool-face: `allow` must name at least one tool')
   })
 
+  it('rejects an allowed name no tool provides and names the bundle that owns it', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const preset = await mintPresetScope(ctx)
+    await expect(preset.scope.ctx.plugin(toolFace, { allow: ['read', 'session_event_read'] }))
+      .rejects.toThrow('`allow` names tool(s) whose optional bundle is not selected: session_event_read '
+        + '(enable @deepseek-ai/dsh-experimental-session-search, which owns it, or drop it from `allow`)')
+  })
+
+  it('leaves a missing name no optional bundle owns to the deployment', async () => {
+    const ctx = await mount()
+    ctx.tools.register(tool('read'))
+    const preset = await mintPresetScope(ctx)
+    const { agent } = await mintAgent(ctx, preset.key, 'actor')
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read', 'web_search'] })
+    // A deployment without a web provider keeps mounting; the face is its allow
+    // list either way.
+    expect(ctx.tools.getAll(agent).map(entry => entry.name)).toEqual(['read'])
+  })
+
   it('computes the whole face in one place', () => {
     expect([...toolFace.presetToolFace(['read'])].sort())
       .toEqual(['read', 'workspace_message', 'writing_lint'].sort())

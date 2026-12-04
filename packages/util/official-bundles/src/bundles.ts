@@ -6,19 +6,27 @@ export interface ProfileTemplate {
   bundles: readonly string[]
 }
 
+const BASE = '@deepseek-ai/dsh-base'
+const WEB = '@deepseek-ai/dsh-web-app'
+const SESSION_SEARCH = '@deepseek-ai/dsh-experimental-session-search'
+/** The Web surface's bundle layers; the Desktop application initializes its profile from the same list. */
+const WEB_BUNDLES: readonly string[] = [BASE, WEB, SESSION_SEARCH]
+/** The Web and Desktop default lists from before session search became an optional bundle. */
+const WEB_WITHOUT_SESSION_SEARCH: readonly string[] = [BASE, WEB]
+
 /** The shipped profile templates auto-initialized on first use, by name. */
 export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
   acp: {
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-acp-app', '@deepseek-ai/dsh-experimental-session-search'],
+    bundles: [BASE, '@deepseek-ai/dsh-acp-app', SESSION_SEARCH],
   },
   web: {
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-experimental-session-search'],
+    bundles: WEB_BUNDLES,
   },
   headless: {
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless', '@deepseek-ai/dsh-experimental-session-search'],
+    bundles: [BASE, '@deepseek-ai/dsh-headless', SESSION_SEARCH],
   },
   sdk: {
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'],
+    bundles: [BASE, '@deepseek-ai/dsh-sdk-app'],
   },
   'sdk-minimal': {
     bundles: ['@deepseek-ai/dsh-sdk-minimal'],
@@ -31,12 +39,33 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
  */
 export const INSTALLATION_OWNED_PROFILE_TUPLES: Readonly<Record<string, readonly (readonly string[])[]>> = {
   web: [
-    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
+    WEB_WITHOUT_SESSION_SEARCH,
   ],
   headless: [
-    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-headless'],
-    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'],
+    [BASE, WEB, '@deepseek-ai/dsh-headless'],
+    [BASE, '@deepseek-ai/dsh-headless'],
   ],
+}
+
+/** Defaults for a profile an application initializes itself rather than `dsh --profile`. */
+export interface ApplicationProfileDefaults {
+  /** Ordered bundle layer list the installation writes. */
+  readonly bundles: readonly string[]
+  /** Exact earlier lists the installation wrote for this profile. */
+  readonly retired: readonly (readonly string[])[]
+}
+
+/**
+ * Defaults for application-owned profiles: the profile is created by an
+ * application, but the installation still owns the bundle list it starts with,
+ * so an installation-owned list an earlier release wrote must migrate like a
+ * shipped template. The caller loads the profile by this name and asks app-boot
+ * to migrate it; a list a person edited is left untouched.
+ */
+export const APPLICATION_PROFILE_DEFAULTS: Readonly<Record<string, ApplicationProfileDefaults>> = {
+  // The Desktop application initializes its profile from the Web template
+  // ([project manager](../../../../apps/desktop/src/project-manager.ts)).
+  desktop: { bundles: WEB_BUNDLES, retired: [WEB_WITHOUT_SESSION_SEARCH] },
 }
 
 /** Bundles an earlier release shipped and the installation no longer carries; app-boot removes them from profiles. */

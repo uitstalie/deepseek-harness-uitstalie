@@ -1,12 +1,13 @@
 /** Optional bundles through the shipped Web Loader, live package manager, and real Agent loop. */
 import { executeToolFixture, stepToolNames } from '@deepseek-ai/dsh-tool-testkit'
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { load } from 'js-yaml'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { ProfileContext } from '@deepseek-ai/dsh-app-boot'
@@ -173,6 +174,36 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
   const names = async (owner?: Agent): Promise<string[]> => owner === undefined
     ? ctx.tools.getAll().map(tool => tool.name).sort()
     : stepToolNames(await ctx.systemPrompt.assemble({ scope: owner, agent: owner, toolStep: ToolStep.capture(ctx.tools, owner) }))
+  /** The `@deepseek-ai/dsh-agent-preset` declaration one shipped preset patch inserts. */
+  const declarationOf = (preset: string): {
+    readonly id: string
+    readonly role?: 'super' | 'reviewer' | 'actor' | 'subagent-slim'
+    readonly extends?: string
+    readonly add?: readonly { readonly name: string; readonly config?: { readonly allow?: string[] } }[]
+  } => {
+    const file = join(root, 'packages/bundle/web-app/presets', `${preset}.patch.yml`)
+    const rows = load(readFileSync(file, 'utf8')) as {
+      insert: {
+        name: string
+        config: {
+          id: string
+          role?: 'super' | 'reviewer' | 'actor' | 'subagent-slim'
+          extends?: string
+          add?: { name: string; config?: { allow?: string[] } }[]
+        }
+      }[]
+    }[]
+    const declaration = rows.flatMap(row => row.insert).find(row => row.name === '@deepseek-ai/dsh-agent-preset')
+    if (declaration === undefined) throw new Error(`${preset} declares no agent preset`)
+    return declaration.config
+  }
+  /** The tool names a shipped preset's added tool-face row allows. */
+  const declaredFace = (preset: string): string[] => {
+    const face = declarationOf(preset).add?.find(row => row.name === '@deepseek-ai/dsh-agent-preset/tool-face')
+    const allow = face?.config?.allow
+    if (allow === undefined) throw new Error(`${preset} declares no tool-face allow list`)
+    return [...allow]
+  }
   const toolResult = (owner: Agent, callId: string) => owner.session.deriveMessages()
     .flatMap(message => message.role === 'tool' && message.toolCallId === callId ? message.content : [])
     .flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
@@ -388,5 +419,53 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
       await select(bundles.search, true)
       expect(await names((await agent()).agent)).toContain('session_search')
     }
+  })
+
+  it('keeps every derived face complete only while the search bundle is selected', async () => {
+    // An earlier case leaves the template-selected bundle off again.
+    await select(bundles.search, true)
+    // Every derived face names a tool only the selected bundle owns; with the
+    // bundle on it must reach the Agent, or the mount refuses instead of
+    // shrinking the face silently. Names a deployment decides for itself (a web
+    // provider this keyless boot lacks) stay out of the assertion.
+    const bundleOwned = new Set([
+      'session_search', 'session_event_search', 'session_trace', 'session_event_trace', 'session_event_read',
+    ])
+    // `reviewer` mounts only after the bundle is switched off: a preset revision
+    // mounts once and is shared, so the missing-tool refusal is the first mount.
+    for (const preset of ['commander', 'actor']) {
+      const owner = await agent(preset)
+      const face = await names(owner.agent)
+      const named = declaredFace(preset).filter(name => bundleOwned.has(name))
+      expect(named.length).toBeGreaterThan(0)
+      expect(face.filter(name => bundleOwned.has(name)).sort()).toEqual([...named].sort())
+    }
+    const native = await agent('cordis')
+    expect(await names(native.agent)).toEqual(expect.arrayContaining(['session_search', 'session_event_read']))
+    // One owner: the selected bundle's row registers the tool, and nothing else does.
+    expect(ctx.tools.getAll().filter(tool => tool.name === 'session_search')).toHaveLength(1)
+
+    await select(bundles.search, false)
+    expect(await names(native.agent)).not.toContain('session_search')
+    expect(await names(native.agent)).not.toContain('session_event_read')
+    // A revision composed while the bundle is off refuses: the face names a tool
+    // no mounted row provides. The derived declaration keeps the shipped
+    // reviewer rows and adds no tool of its own.
+    await ctx.agentPresets.register({ ...declarationOf('reviewer'), id: 'refused-reviewer' })
+    let refusal = ''
+    await ctx.agents.create({
+      sessionId: brandString<SessionId>(`refused-reviewer-${randomUUID()}`),
+      meta: { cwd: workspace, agentPreset: 'refused-reviewer' },
+      agentOptions: { provider: 'bundle-test', model: 'scripted' },
+      setup: scoped => ctx.agentPresets.mount(scoped, 'refused-reviewer').then(() => undefined),
+    }).then(() => {
+      throw new Error('the reviewer face composed while its bundle was off')
+    }, (error: unknown) => {
+      // The rejection carries the row diagnostic; keep it as text so a cordis
+      // context in the error value cannot reach the assertion printer.
+      refusal = error instanceof Error ? error.message : String(error)
+    })
+    expect(refusal).toContain('session_event_read')
+    expect(refusal).toContain('@deepseek-ai/dsh-experimental-session-search')
   })
 })

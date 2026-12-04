@@ -2,7 +2,9 @@
  * Restrict a preset's model-visible tools to the face it declares.
  *
  * The preset's `allow` list plus {@link ALWAYS_VISIBLE} is the whole face; every
- * consumer computes it through {@link presetToolFace}.
+ * consumer computes it through {@link presetToolFace}. A name owned by an
+ * optional bundle the profile did not select fails the preset mount instead of
+ * disappearing from the face silently.
  * @module
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -41,6 +43,28 @@ export const Config: z<Config> = z.object({
 export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint', 'workspace_message']
 
 /**
+ * Optional bundles whose rows own the only way a deployment registers a tool.
+ *
+ * Diagnostic only: a missing allowed name from this table reports the bundle a
+ * person can enable. Visibility, permission, and dispatch never read it.
+ */
+export const OPTIONAL_TOOL_BUNDLES: readonly { readonly bundle: string; readonly tools: readonly string[] }[] = [
+  {
+    bundle: '@deepseek-ai/dsh-experimental-session-search',
+    tools: ['session_search', 'session_event_search', 'session_trace', 'session_event_trace', 'session_event_read'],
+  },
+]
+
+/**
+ * The optional bundle that owns one tool name.
+ * @param name - a preset allow-list entry.
+ * @returns the bundle to enable, or undefined when no optional bundle owns it.
+ */
+export function optionalBundleFor(name: string): string | undefined {
+  return OPTIONAL_TOOL_BUNDLES.find(entry => entry.tools.includes(name))?.bundle
+}
+
+/**
  * Compute one preset's complete model-visible tool face.
  *
  * This function is the only place the always-visible baseline is applied: the
@@ -76,9 +100,16 @@ export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
  * @param ctx - preset scope, which must be a scoped Agent-preset context.
  * @param config - tool names that stay visible.
  * @throws Error when `allow` is empty; a no-op filter is always a config bug.
+ * @throws Error when an allowed name an optional bundle owns resolves to no
+ *   tool once the preset's rows settle; the face would otherwise lose it
+ *   without a diagnostic. A name no optional bundle owns is left to the
+ *   deployment: a missing web provider or capability tool is a composition
+ *   choice, not a face that silently lost a switched-off bundle's tool.
  */
-export function apply(ctx: Context, config: Config): void {
+export async function apply(ctx: Context, config: Config): Promise<void> {
   const allow = presetToolFace(config.allow)
+  const scope = scopeOf(ctx)
+  if (scope === undefined) throw new Error('agent-preset tool-face: mounting requires a preset scope')
   const denied = new Set<string>()
   const disposers: (() => void)[] = []
   const sync = (): void => {
@@ -97,4 +128,30 @@ export function apply(ctx: Context, config: Config): void {
     for (const dispose of disposers) dispose()
     disposers.length = 0
   })
+  await settleSiblingRows(ctx)
+  const visible = new Set(ctx.tools.getAll(scope).map(tool => tool.name))
+  const missing = config.allow.filter(name => optionalBundleFor(name) !== undefined && !visible.has(name))
+  if (missing.length === 0) return
+  throw new Error('agent-preset tool-face: `allow` names tool(s) whose optional bundle is not selected: '
+    + missing.map((name) => {
+      const bundle = optionalBundleFor(name)
+      return `${name} (enable ${String(bundle)}, which owns it, or drop it from \`allow\`)`
+    }).join('; '))
+}
+
+/**
+ * Wait until the other rows of the preset's Loader tree finish activating.
+ *
+ * The rows of one preset tree mount concurrently, so the row that registers a
+ * tool the face allows may start after this one. A directly mounted plugin (a
+ * unit fixture) has no Loader entry and is checked as it stands.
+ * @param ctx - the tool-face row's context.
+ */
+async function settleSiblingRows(ctx: Context): Promise<void> {
+  const entry = ctx.fiber.entry
+  const tree = entry?.parent.tree
+  if (entry === undefined || tree === undefined) return
+  await Promise.allSettled([...tree.entries()]
+    .filter(row => row !== entry)
+    .map(async (row) => { await row.fiber?.await() }))
 }

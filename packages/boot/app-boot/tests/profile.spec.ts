@@ -19,6 +19,7 @@ import {
   initProfile,
   loadProfile,
   loadProfileDirectory,
+  migrateInstallationOwnedBundles,
   PROFILE_COMPATIBILITY_FILENAME,
   PROFILE_PATCH_FILENAME,
   readProfileManifest,
@@ -30,7 +31,7 @@ import {
   type Profile,
   type RuntimeResolution,
 } from '../src/index.ts'
-import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
+import { APPLICATION_PROFILE_DEFAULTS, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
 import { installRuntimeInterception } from '../src/profile-resolution/resolver.ts'
 
 const tempRoots: string[] = []
@@ -378,6 +379,7 @@ describe('loadProfile', () => {
       '@deepseek-ai/dsh-base': { patch: '[]\n' },
       '@deepseek-ai/dsh-web-app': { patch: '[]\n' },
       '@deepseek-ai/dsh-headless': { patch: '[]\n' },
+      '@deepseek-ai/dsh-experimental-session-search': { patch: '[]\n' },
       'custom-bundle': { patch: '[]\n' },
     })
     const home = tmp()
@@ -389,7 +391,7 @@ describe('loadProfile', () => {
     writeProfileManifest(stock, retiredManifest)
     loadProfile('t', 'headless', anchor, home)
     expect(readProfileManifest('t', stock).dsh?.profile).toEqual({
-      bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'],
+      bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless', '@deepseek-ai/dsh-experimental-session-search'],
     })
 
     const customHome = tmp()
@@ -401,6 +403,31 @@ describe('loadProfile', () => {
     expect(readProfileManifest('t', custom).dsh?.profile?.bundles).toEqual([
       '@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-headless', 'custom-bundle',
     ])
+  })
+
+  it('migrates an application-owned profile once and keeps a list a person recreated', () => {
+    const home = tmp()
+    const dir = resolveProfileDir('desktop', home)
+    initProfile(dir, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
+    const defaults = APPLICATION_PROFILE_DEFAULTS.desktop!
+    // The Desktop application owns the directory, but the installation owns its
+    // default bundle list: the retired tuple follows the Web template.
+    expect(migrateInstallationOwnedBundles('t', dir, defaults)).toEqual({
+      from: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
+      to: [...PROFILE_TEMPLATES.web!.bundles],
+    })
+    expect(readProfileManifest('t', dir).dsh?.profile?.bundles).toEqual([...PROFILE_TEMPLATES.web!.bundles])
+
+    // Switching the bundle off again recreates the same list on purpose; the
+    // recorded migration keeps the person's choice on the next start.
+    writeProfileManifest(dir, {
+      ...readProfileManifest('t', dir),
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+    })
+    expect(migrateInstallationOwnedBundles('t', dir, defaults)).toBeUndefined()
+    expect(readProfileManifest('t', dir).dsh?.profile?.bundles)
+      .toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
+    expect(existsSync(join(dir, '.dsh-profile-migrations.json'))).toBe(true)
   })
 
   it.each(['@deepseek-ai/dsh-experimental-schedule-bundle', '@deepseek-ai/dsh-experimental-agent-team-profile'])('removes retired %s and keeps the rest of an application-owned manifest', (retired) => {

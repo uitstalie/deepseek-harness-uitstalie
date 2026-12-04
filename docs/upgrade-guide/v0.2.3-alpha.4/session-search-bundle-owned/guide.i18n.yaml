@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/session-search-bundle-owned/guide.md
 /:
-  en: eb2615ae0a62f966
-  zh: 365526ad29c6cc51
+  en: 116cb62106ade166
+  zh: 36eb7c9826b6c2f9
 /session-search-is-owned-by-its-bundle:
   en: b96bfe07c7cb5e8c
   zh: 375aee35208b60d3
 /session-search-is-owned-by-its-bundle/change:
-  en: 9c591dd217de1d89
-  zh: 6c84988987e133bf
+  en: 6acf6253c9405af5
+  zh: cc4d3dbe5bc8943e
 /session-search-is-owned-by-its-bundle/migration:
-  en: 5647348b2e433689
-  zh: a851604a9337b84c
+  en: 737702a7dde5150f
+  zh: 49e77fdcbb966cd8

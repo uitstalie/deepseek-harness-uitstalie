@@ -28,7 +28,10 @@ import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import type { DshBundleManifest, DshPackageManifest } from '@deepseek-ai/dsh-package-manifest'
-import { INSTALLATION_OWNED_PROFILE_TUPLES, PROFILE_TEMPLATES, RETIRED_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
+import {
+  APPLICATION_PROFILE_DEFAULTS, INSTALLATION_OWNED_PROFILE_TUPLES, PROFILE_TEMPLATES, RETIRED_BUNDLES,
+  type ApplicationProfileDefaults,
+} from '@deepseek-ai/dsh-official-bundles'
 import { assertBundlePlatform } from './bundle-platform.ts'
 import { evaluatePluginCompatibility, pluginCompatibilityWarning } from './plugin-compatibility.ts'
 import { readProfileVersionExemptions } from './profile-compatibility.ts'
@@ -189,6 +192,20 @@ export function reportSkippedBundles(binName: string, profile: Pick<Profile, 'sk
   for (const { packageName, reason } of profile.skippedBundles) {
     process.stderr.write(`${binName}: skipping profile bundle ${JSON.stringify(packageName)}: ${reason}\n`)
   }
+}
+
+/**
+ * Print one line for a bundle-list migration; loading never prints, so
+ * launchers call this once per start.
+ * @param binName - the diagnostic prefix.
+ * @param migration - the migration the load applied, if any.
+ */
+export function reportBundleMigration(binName: string, migration: BundleMigration | undefined): void {
+  if (migration === undefined) return
+  const added = migration.to.filter(bundle => !migration.from.includes(bundle))
+  process.stderr.write(`${binName}: profile bundles migrated to ${JSON.stringify(migration.to)}`
+    + ` (added ${JSON.stringify(added)}); the stored list exactly matched the installation-owned tuple `
+    + JSON.stringify(migration.from) + '\n')
 }
 
 /**
@@ -769,20 +786,114 @@ function withBundles(manifest: ProfileManifest, bundles: readonly string[]): Pro
   }
 }
 
+/** One stored bundle list the installation replaced while loading a profile. */
+export interface BundleMigration {
+  /** The stored list that exactly matched an installation-owned tuple. */
+  readonly from: readonly string[]
+  /** The list written in its place. */
+  readonly to: readonly string[]
+}
+
 /**
- * Normalize an exact installation-owned bundle tuple to its shipped template,
- * preserving all other manifest fields. Other bundle lists remain untouched.
+ * The installation-owned defaults for a profile name: a shipped template or an
+ * application-owned profile, each with the exact earlier lists it wrote.
+ * @param name - the profile name (its directory basename).
+ * @returns the defaults, or undefined for a custom or unknown profile.
  */
-function normalizeShippedProfile(name: string, dir: string, manifest: ProfileManifest): ProfileManifest {
-  const installationOwned = INSTALLATION_OWNED_PROFILE_TUPLES[name]
+function installationProfileDefaults(name: string): ApplicationProfileDefaults | undefined {
   const template = PROFILE_TEMPLATES[name]
+  if (template !== undefined) {
+    return { bundles: template.bundles, retired: INSTALLATION_OWNED_PROFILE_TUPLES[name] ?? [] }
+  }
+  return APPLICATION_PROFILE_DEFAULTS[name]
+}
+
+/** File recording which installation-owned default lists a profile already replaced. */
+const PROFILE_MIGRATIONS_FILENAME = '.dsh-profile-migrations.json'
+
+/** Installation-owned default lists a profile already migrated from. */
+interface ProfileMigrations {
+  /** Stored lists this profile already replaced, each in the order the installation wrote it. */
+  readonly installationOwnedBundles?: readonly (readonly string[])[]
+}
+
+/**
+ * Read the profile's migration record.
+ * @param dir - the profile directory.
+ * @returns the recorded migrations, empty when the profile has none.
+ * @throws when the record exists but is not the expected JSON.
+ */
+function readProfileMigrations(dir: string): ProfileMigrations {
+  const path = join(dir, PROFILE_MIGRATIONS_FILENAME)
+  if (!existsSync(path)) return {}
+  const raw = readFileSync(path, 'utf8')
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (error) {
+    throw new Error(`profile migration record ${path} is not valid JSON: ${String(error)}`, { cause: error })
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`profile migration record ${path} must hold a JSON object`)
+  }
+  const recorded = (parsed as ProfileMigrations).installationOwnedBundles
+  if (recorded !== undefined && (!Array.isArray(recorded) || !recorded.every(tuple => Array.isArray(tuple)
+    && tuple.every(bundle => typeof bundle === 'string')))) {
+    throw new Error(`profile migration record ${path} must list string arrays under installationOwnedBundles`)
+  }
+  return recorded === undefined ? {} : { installationOwnedBundles: recorded }
+}
+
+/**
+ * Replace a stored bundle list that exactly matches one the installation wrote
+ * earlier with the installation's current default, preserving all other
+ * manifest fields.
+ *
+ * The replacement is recorded, so a person who later recreates the same list on
+ * purpose (switching the bundle off again) keeps it: only the first sight of an
+ * installation-owned tuple migrates. A list no tuple matches stays as is.
+ * @param dir - the profile directory.
+ * @param manifest - the profile manifest already read.
+ * @param defaults - the installation-owned defaults for this profile.
+ * @returns the manifest to use, and the replacement when one applied.
+ */
+function migrateStoredBundles(
+  dir: string,
+  manifest: ProfileManifest,
+  defaults: ApplicationProfileDefaults,
+): { manifest: ProfileManifest; migration?: BundleMigration } {
   const bundles = manifest.dsh?.profile?.bundles
-  if (template === undefined || bundles === undefined) return manifest
-  const isRetiredTuple = installationOwned?.some(tuple => sameBundles(bundles, tuple)) ?? false
-  if (!isRetiredTuple) return manifest
-  const normalized = withBundles(manifest, template.bundles)
-  writeProfileManifest(dir, normalized)
-  return normalized
+  if (bundles === undefined) return { manifest }
+  if (!defaults.retired.some(tuple => sameBundles(bundles, tuple))) return { manifest }
+  const migrations = readProfileMigrations(dir)
+  if ((migrations.installationOwnedBundles ?? []).some(tuple => sameBundles(bundles, tuple))) return { manifest }
+  const migrated = withBundles(manifest, defaults.bundles)
+  writeProfileManifest(dir, migrated)
+  writeFileSync(join(dir, PROFILE_MIGRATIONS_FILENAME), `${JSON.stringify({
+    installationOwnedBundles: [...migrations.installationOwnedBundles ?? [], [...bundles]],
+  }, undefined, 2)}\n`)
+  return { manifest: migrated, migration: { from: [...bundles], to: [...defaults.bundles] } }
+}
+
+/**
+ * Migrate an application-owned profile's stored bundle list to the
+ * installation's current default for it.
+ *
+ * The caller owns write exclusion: the Desktop application calls this under its
+ * profile lock before starting the Host. A profile without a manifest has
+ * nothing to migrate and is untouched.
+ * @param binName - diagnostic prefix for an invalid manifest.
+ * @param dir - the profile directory.
+ * @param defaults - the installation-owned defaults for that profile.
+ * @returns the replaced list and its replacement, or undefined when nothing matched.
+ */
+export function migrateInstallationOwnedBundles(
+  binName: string,
+  dir: string,
+  defaults: ApplicationProfileDefaults,
+): BundleMigration | undefined {
+  if (!existsSync(join(dir, 'package.json'))) return undefined
+  return migrateStoredBundles(dir, readProfileManifest(binName, dir), defaults).migration
 }
 
 /**
@@ -929,7 +1040,8 @@ export function loadProfile(
     initProfile(dir, template.bundles)
   }
   removeLinkProjections(dir)
-  normalizeShippedProfile(name, dir, readProfileManifest(binName, dir))
+  const defaults = installationProfileDefaults(name)
+  if (defaults !== undefined) migrateStoredBundles(dir, readProfileManifest(binName, dir), defaults)
   return loadProfileDirectory(binName, dir, installAnchor, options)
 }
 
