@@ -296,6 +296,15 @@ jobs:
           packages/workflow/workflow-ptc/tests/workflow-ptc.spec.ts
           packages/experimental/tool-ralph/tests/integration.spec.ts
           packages/subprocess/subprocess-local/tests/process-exit.spec.ts
+      # The ACL sandbox e2e boots the built packages and exercises the Windows ACL
+      # backend, which no other lane runs: the Linux e2e lane cannot reach it and
+      # the unit lanes skip these files.
+      - name: Build artifacts for the Windows sandbox e2e
+        shell: pwsh
+        run: pnpm run build:artifacts
+      - name: Run Windows sandbox ACL e2e
+        shell: pwsh
+        run: pnpm exec vitest run --config vitest.e2e.config.ts packages/shell/pwsh-sandbox/tests/acl.e2e.ts
 
   # Stable required check for the Windows lanes, with the same semantics as
   # ci.yml's "all checks passed": every blocking job in THIS workflow is
