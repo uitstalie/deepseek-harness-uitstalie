@@ -118,6 +118,10 @@ export interface MissingPatchTarget {
   readonly id: string
   /** Plugin name the row declared, when it declared one. */
   readonly name?: string
+  /** One-based position of the layer that holds the row. */
+  readonly layer: number
+  /** Diagnostic label of that layer. */
+  readonly label: string
 }
 
 /** Collect every id in one composed entry list, nested groups included. */
@@ -140,18 +144,38 @@ function composedIds(entries: readonly EntryOptions[]): Set<string> {
  * (`patch: entry %C not found`) and continues, so a row for a retired or never-declared plugin
  * silently contributes nothing while the profile still looks configured. Callers report these
  * rows instead of leaving the configuration page to imply they are in force.
- * @param patches - the profile patch rows in application order.
- * @param entries - the composed entry list those patches address.
- * @returns rows with a target id absent from `entries`, in patch order; insert rows never count.
+ *
+ * The layer matters: a disable written before the layer that inserts its target never applies,
+ * and a flattened list cannot say where the dead row sits. Each result carries the layer index
+ * and its label.
+ * Presence is judged per layer as the Loader applies it: a layer sees only the rows earlier
+ * layers composed plus the rows its own inserts add, so an earlier disable aimed at a later
+ * insert is reported even though the final composition carries the id.
+ * @param layers - the profile patch layers in application order.
+ * @returns rows with a target id absent when their layer applied, in layer order; insert rows never count.
  */
 export function missingPatchTargets(
-  patches: readonly PatchOptions[], entries: readonly EntryOptions[],
+  layers: readonly { readonly label: string; readonly patches: readonly PatchOptions[] }[],
 ): MissingPatchTarget[] {
-  const ids = composedIds(entries)
   const missing: MissingPatchTarget[] = []
-  for (const patch of patches) {
-    if (patch.insert !== undefined || typeof patch.id !== 'string' || ids.has(patch.id)) continue
-    missing.push({ id: patch.id, ...typeof patch.name === 'string' ? { name: patch.name } : {} })
+  const composed: PatchOptions[] = []
+  for (const [index, layer] of layers.entries()) {
+    const ids = new Set(composedIds(composeEntries([composed], () => {})))
+    for (const patch of layer.patches) {
+      if (patch.insert !== undefined) {
+        for (const row of patch.insert) if (typeof row.id === 'string') ids.add(row.id)
+        continue
+      }
+      if (typeof patch.id === 'string' && !ids.has(patch.id)) {
+        missing.push({
+          id: patch.id,
+          ...typeof patch.name === 'string' ? { name: patch.name } : {},
+          layer: index + 1,
+          label: layer.label,
+        })
+      }
+    }
+    composed.push(...layer.patches)
   }
   return missing
 }

@@ -16,12 +16,11 @@ import { fileURLToPath } from 'node:url'
 import { FiberState, type Context } from '@deepseek-ai/cordis'
 import {
   boot,
-  readProfilePatches,
+  readProfilePatchLayers,
   createRuntimeResolution,
   initProfile,
   installFailLoud,
   loadProfile,
-  composeEntries,
   missingPatchTargets,
   reportSkippedBundles,
   reportBundlePluginWarnings,
@@ -59,7 +58,9 @@ function createAppReady(): { service: AppReady; commit(): void } {
     commit() {
       if (ready) return
       ready = true
-      for (const listener of [...listeners]) listener()
+      // Snapshot the set: a listener that registers another one during the loop belongs to the
+      // next state, not to the readiness that already committed.
+      for (const listener of Array.from(listeners)) listener()
       listeners.clear()
     },
   }
@@ -192,27 +193,9 @@ export function initializeProfileFromDefault(
  * @returns the loaded profile.
  * @throws when explicit initialization names an unknown template or a shipped target.
  */
-/**
- * Report profile patch rows that target no composed entry as one startup warning.
- *
- * The patch application pass warns per row through the profile's stderr sink, and this summary
- * additionally names the profile rows that contributed nothing, so a row naming a retired or
- * never-declared plugin cannot leave the profile reading as configured while the tree lacks it.
- * @param profile - loaded profile whose patch rows and bundle layers are composed.
- */
-function reportMissingPatchTargets(profile: Profile): void {
-  const composed = composeEntries([...profile.layers.map(layer => layer.patches), profile.patches],
-    (message) => { console.warn(`dsh: ${message}`) })
-  const missing = missingPatchTargets(profile.patches, composed)
-  if (missing.length === 0) return
-  const rows = missing.map(row => row.name === undefined ? row.id : `${row.id} (${row.name})`)
-  console.warn(`dsh: ${String(missing.length)} profile patch row(s) target no entry and do nothing: ${rows.join(', ')}`)
-}
-
 export function prepareProfile(name: string, userLayer = true, fromDefaultProfile?: string): Profile {
   if (fromDefaultProfile !== undefined) initializeProfileFromDefault(name, fromDefaultProfile)
   const profile = loadProfile(NAME, name, INSTALL_ANCHOR, undefined, { userLayer })
-  reportMissingPatchTargets(profile)
   reportSkippedBundles(NAME, profile)
   writeFileSync(join(profile.dir, PROFILE_ROOT_FILENAME), PROFILE_ROOT_CONFIG)
   return profile
@@ -352,7 +335,13 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
       cwd: process.cwd(), home: resolveDshHome(),
       overlayPaths: composed.overlayPaths, telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
     }
-    const ctx = await boot(NAME, rootConfig, readProfilePatches(NAME, profileContext, composed.profile), async (hostCtx) => {
+    const patchLayers = readProfilePatchLayers(NAME, profileContext, composed.profile)
+    // Report patch rows that never reach a composed entry before anything mounts: a dead row is a
+    // configuration fact and stays visible even when a later startup stage fails.
+    for (const { id, name, layer, label } of missingPatchTargets(patchLayers)) {
+      process.stderr.write(`${NAME}: patch row ${JSON.stringify(id)}${name === undefined ? '' : ` (${name})`} matches no composed entry (layer ${layer}: ${label})\n`)
+    }
+    const ctx = await boot(NAME, rootConfig, patchLayers.flatMap(layer => layer.patches), async (hostCtx) => {
       app.current = hostCtx
       hostCtx.provide('profileContext', profileContext)
       // Before any config-tree entry mounts, so plugins resolve all launch-time

@@ -19,7 +19,7 @@ import { readBundleDocument, readBundleImage, type BundleDetailOptions } from '.
 import { pluginEntryId, readPluginInventory } from '@deepseek-ai/dsh-host-plugin-inventory'
 import {
   readPluginMeta, readProfileManifest, resolveBundleDir, loadOverlayPatches, composeEntries,
-  readProfilePatches, bundlePatchPaths,
+  readProfilePatches, readProfilePatchLayers, bundlePatchPaths,
   evaluatePluginCompatibility, readProfileCompatibility, readProfileVersionExemptions,
   setProfileVersionExemption, validatePluginVersionExemption, PROFILE_COMPATIBILITY_FILENAME,
   getDshRuntimeVersion, ResolutionRestartRequired,
@@ -1436,17 +1436,18 @@ export class PluginManager extends TypertRemoteService {
    */
   private async reload(requiredIds: readonly string[] = []): Promise<Reload> {
     const hmr = this.ownerContext.get('hmr')
+    const layers = readProfilePatchLayers('dsh', this.profile)
+    const warnings: string[] = []
+    for (const { id, name, layer, label } of missingPatchTargets(layers)) {
+      warnings.push(`patch row ${JSON.stringify(id)}${name === undefined ? '' : ` (${name})`} matches no composed entry (layer ${layer}: ${label})`)
+    }
     if (hmr === undefined) {
       // Startup-only profiles recompose at restart; the saved patches still have to compose.
-      const warnings: string[] = []
-      const patches = readProfilePatches('dsh', this.profile)
-      const entries = composeEntries([patches], warning => warnings.push(warning))
-      for (const { id, name } of missingPatchTargets(patches, entries)) {
-        warnings.push(`patch row ${JSON.stringify(id)}${name === undefined ? '' : ` (${name})`} matches no composed entry`)
-      }
       return { warnings }
     }
-    const { warnings, pending, restartReason } = await hmr.reconcileProfile(requiredIds)
+    const reconciled = await hmr.reconcileProfile(requiredIds)
+    warnings.push(...reconciled.warnings)
+    const { pending, restartReason } = reconciled
     const restart = restartReason ?? pending[0]?.reason
     return restart === undefined ? { warnings } : { warnings, restartReason: restart }
   }

@@ -38,6 +38,14 @@ declare module '@deepseek-ai/cordis' {
 
 const TELEMETRY_ROW_ID = 'session-telemetry-otel'
 
+/** One ordered patch layer: a bundle's patches, one profile or home patch file, one overlay, or the telemetry switch. */
+export interface ProfilePatchLayer {
+  /** Diagnostic label naming the bundle, file, or switch the patches come from. */
+  readonly label: string
+  /** Patches of this layer in application order. */
+  readonly patches: PatchOptions[]
+}
+
 /**
  * Resolve the telemetry opt-out switch into its boot patch. ANY non-empty
  * value (including `'0'`/`'false'`) disables: a privacy switch prefers
@@ -73,15 +81,36 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
-  const patches = structuredClone([
-    ...readBundlePatches(binName, context, initialProfile),
-    ...(initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []),
-    ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
-    ...context.overlayPaths.flatMap(path => loadOverlayPatches(binName, path)),
-  ])
+  return readProfilePatchLayers(binName, context, initialProfile).flatMap(layer => layer.patches)
+}
+
+/**
+ * Read the same patches as {@link readProfilePatches}, keeping the layer each one came from.
+ *
+ * A patch row that addresses an id no later layer composes contributes nothing, and the
+ * composition cannot tell which layer the dead row sits in once the list is flattened.
+ * Diagnostics therefore read the layers here and report the row with its layer.
+ * @param binName Diagnostic prefix for malformed or missing configuration.
+ * @param context Data supplied by the profile launcher.
+ * @param initialProfile Already loaded startup profile; omitted reads the current files.
+ * @returns Detached patch layers in application order; this function does not update the Loader.
+ * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
+ */
+export function readProfilePatchLayers(
+  binName: string, context: ProfileContext, initialProfile?: Profile,
+): ProfilePatchLayer[] {
+  const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, { userLayer: false })
+  const layers: ProfilePatchLayer[] = profile.layers.map(layer => ({ label: layer.packageName, patches: layer.patches }))
+  const push = (label: string, patches: PatchOptions[] | undefined): void => {
+    if (patches !== undefined && patches.length > 0) layers.push({ label, patches })
+  }
+  push(PROFILE_PATCH_FILENAME, initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? [])
+  push(join(context.home, PROFILE_PATCH_FILENAME), loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)))
+  for (const path of context.overlayPaths) push(path, loadOverlayPatches(binName, path))
   // This probe only asks whether the telemetry row exists; patch warnings belong to the composition that mounts the profile.
+  const flattened = layers.flatMap(layer => layer.patches)
   const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
-    composeEntries([patches], () => {}).some(row => row.id === TELEMETRY_ROW_ID))
-  if (telemetryPatch !== undefined) patches.push(telemetryPatch)
-  return patches
+    composeEntries([flattened], () => {}).some(row => row.id === TELEMETRY_ROW_ID))
+  if (telemetryPatch !== undefined) layers.push({ label: 'telemetry opt-out', patches: [telemetryPatch] })
+  return layers.map(layer => ({ label: layer.label, patches: structuredClone(layer.patches) }))
 }
