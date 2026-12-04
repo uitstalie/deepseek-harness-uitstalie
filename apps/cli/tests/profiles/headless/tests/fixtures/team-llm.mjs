@@ -200,8 +200,14 @@ class TeamFixtureAdapter extends LlmAdapter {
     const role = section('subagent:identity')
     const parentId = role?.match(/You are a subagent delegated by agent "([^"]+)"/u)?.[1]
     const task = taskContent?.filter(block => block.type === 'text').map(block => block.text).join('\n')
-    if (!workflowChild && (!tools.includes('subagent') || !tools.includes('workflow') || !tools.includes('team_task_create'))) {
-      throw new Error('Team profile is missing delegation, workflow, or task tools')
+    // The Lead delegates and runs the workflow preflight; teammates are slim workers
+    // that the shipped preset intentionally strips of delegation and workflow rows.
+    const root = role?.startsWith('You are the root agent. Your name is')
+    if (!workflowChild && (!tools.includes('team_task_create')
+      || (root && (!tools.includes('subagent') || !tools.includes('workflow'))))) {
+      throw new Error(root
+        ? 'Team Lead profile is missing delegation, workflow, or task tools'
+        : 'Team teammate profile is missing task tools')
     }
     let chunks
     if (workflowChild) chunks = textChunks('Fresh workflow child complete.')
