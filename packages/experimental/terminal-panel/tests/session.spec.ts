@@ -62,6 +62,18 @@ describe('sends', () => {
     expect((await send.done).waitReason).toBe('stdin_read')
   })
 
+  it('does not read an unobservable foreground group as a shell waiting for input', async () => {
+    const fake = new FakeTerminal()
+    Object.defineProperty(fake, 'pid', { value: 0 })
+    const { terminal, session: panel } = session(fake)
+    terminal.foreground = { processGroupId: 0, inputWaiting: false }
+    const send = panel.startSend({ text: 'ls', submit: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(await settled(send.done)).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(2700)
+    expect((await send.done).waitReason).toBe('inferred_idle')
+  })
+
   it('restarts the silence when output arrives during an inspection', async () => {
     const { terminal, session: panel } = session()
     terminal.inspectForeground.mockImplementationOnce(async () => {

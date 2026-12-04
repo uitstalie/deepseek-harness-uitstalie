@@ -104,7 +104,11 @@ export async function inspect(terminal: PanelTerminal): Promise<SubprocessTermin
  * @returns true when typing would reach a reader now.
  */
 export function waitsForInput(terminal: PanelTerminal, foreground: SubprocessTerminalForeground | undefined): boolean {
-  return foreground !== undefined && (foreground.processGroupId === terminal.pid || foreground.inputWaiting)
+  // Process group 0 is not a foreground group a provider resolved; a backend that reports it
+  // (Windows ConPTY without a published shell pid) leaves readiness unobservable, so only
+  // silence may settle the send.
+  return foreground !== undefined
+    && (foreground.inputWaiting || (foreground.processGroupId > 0 && foreground.processGroupId === terminal.pid))
 }
 
 /**
