@@ -197,7 +197,10 @@ describe('dsh web authentication through the real CLI', () => {
       expect((await describeSettings(port, secondUrl.host, cookie)).status).toBe(200)
 
       const credentialMode = (await stat(join(dshHome, '.credentials.yaml'))).mode & 0o777
-      expect(credentialMode).toBe(0o600)
+      // The store writes the credentials file with 0o600. POSIX reports those bits through stat(); Windows has
+      // no POSIX mode bits and synthesizes read/write bits from the volume (0o666 for a regular file), so the
+      // owner-only claim there is carried by the ACL, not by this value.
+      expect(credentialMode).toBe(process.platform === 'win32' ? 0o666 : 0o600)
     } catch (error) {
       const evidence = [first?.output(), second?.output()].filter(value => value !== undefined).join('\n')
       throw new Error(`${error instanceof Error ? error.message : String(error)}\n${redact(evidence)}`, { cause: error })
