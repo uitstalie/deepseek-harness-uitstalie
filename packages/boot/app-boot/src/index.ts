@@ -974,12 +974,12 @@ const FIBER_DISPOSED = 4 as FiberState.DISPOSED
  * ids the composition declares: a declared id must reach the tree and activate,
  * while an id no composition layer declares belongs to another surface. The
  * list covers shared Agent execution, application endpoints, and Web
- * bootstrap/transport.
+ * bootstrap/transport. The tool registries are absent on purpose: each
+ * deployment enables the executor rows its profiles and presets select, so no
+ * single registry id is required across compositions.
  */
 const requiredStartupEntryIds = new Set<string>([
   'agent-loop',
-  'tool-registry-native',
-  'tool-registry-ptc',
   'webserver',
   'web-runtime',
   'modules',

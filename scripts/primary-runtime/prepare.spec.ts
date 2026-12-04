@@ -145,7 +145,10 @@ it('keeps carrier pnpm versions aligned with the shared payload build', () => {
     devDependencies: { pnpm: string }
   }
   expect(desktop.devDependencies.pnpm).toBe(root.devDependencies.pnpm)
-  expect(root.packageManager).toBe(`pnpm@${root.devDependencies.pnpm}`)
+  // The development toolchain and the carrier payload are separate pins: the
+  // workspace installs `packageManager`, whose optional integrity suffix is not
+  // part of the version, while the payload build copies `devDependencies.pnpm`.
+  expect(root.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+(?:\+sha512\.[A-Za-z0-9+/=]+)?$/u)
 })
 
 it.each([

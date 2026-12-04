@@ -102,14 +102,14 @@ describe('Messages request extensions', () => {
     expect(JSON.parse(body)).toMatchObject({ dsh_messages_test: { value: 'inventory' } })
   })
 
-  it('sends the request without a field whose preparation throws', async () => {
+  it('fails the request before dispatch when a field preparation throws', async () => {
     const ctx = await boot()
     ctx.deepseekLlmApiExtensions.register('dsh_messages_test', { prepare() { throw new Error('inventory unavailable') } })
-    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response(sse(textEvents)))
+    const fetch = vi.fn<typeof globalThis.fetch>()
     vi.stubGlobal('fetch', fetch)
     const result = await assemble(ctx.llm.stream(options()))
-    expect(result.assembler.finish.kind).toBe('stop')
-    expect(sentBody(fetch)).not.toHaveProperty('dsh_messages_test')
+    expect(result.assembler.finish).toMatchObject({ kind: 'error', failure: { code: 'REQUEST_EXTENSION' } })
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it.each(['http', 'transport', 'stream'] as const)('records acceptance only for HTTP success despite a later %s failure', async (failure) => {

@@ -135,21 +135,18 @@ export class BlockAssembler {
    * and replay metadata both derive from this result, so they cannot disagree.
    * The decision precedes assembly because a dropped tool call may have no
    * `block-end`, and assembling it would throw instead of dropping it.
+   * @returns one keep decision per seen index, in stream order.
    */
-  private assembled(): { blocks: ContentBlock[]; replay: ReplayEnvelope | undefined } {
-    const kept = this.order.map(index => this.keepWhenTruncated(index))
-    const blocks = this.order
+  private keptBlocks(): boolean[] {
+    return this.order.map(index => this.keepWhenTruncated(index))
+  }
+
+  /** Assemble the kept blocks, which is where an unclosed tool call refuses the stream. */
+  private assembled(): ContentBlock[] {
+    const kept = this.keptBlocks()
+    return this.order
       .filter((_, position) => kept[position])
       .map(index => this.assemble(this.mustGet(index), index))
-    const envelope = this._replayState
-    if (envelope?.blocks === undefined) return { blocks, replay: envelope }
-    if (envelope.blocks.length !== this.order.length) return { blocks, replay: undefined }
-    return {
-      blocks,
-      replay: blocks.length === this.order.length
-        ? envelope
-        : { response: envelope.response, blocks: envelope.blocks.filter((_, position) => kept[position]) },
-    }
   }
 
   /** Whether one seen block survives max-token truncation, before it is assembled. */
@@ -166,7 +163,7 @@ export class BlockAssembler {
    *   its accumulated deltas (an unknown block type never closed by `block-end` throws).
    */
   blocks(): ContentBlock[] {
-    return this.assembled().blocks
+    return this.assembled()
   }
 
   /**
@@ -230,10 +227,18 @@ export class BlockAssembler {
   /**
    * Replay metadata from the terminal finish chunk, if any, with per-block
    * entries pruned in step with {@link blocks}. Undefined when the envelope's
-   * entries do not align with the emitted blocks.
+   * entries do not align with the emitted blocks. Reading it never assembles
+   * block content, so a stream that ended without a `block-end` reports its
+   * envelope instead of throwing from this accessor.
    */
   get replayState(): ReplayEnvelope | undefined {
-    return this.assembled().replay
+    const envelope = this._replayState
+    if (envelope?.blocks === undefined) return envelope
+    if (envelope.blocks.length !== this.order.length) return undefined
+    const kept = this.keptBlocks()
+    return kept.every(Boolean)
+      ? envelope
+      : { response: envelope.response, blocks: envelope.blocks.filter((_, position) => kept[position]) }
   }
 
   /**

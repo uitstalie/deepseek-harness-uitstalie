@@ -462,7 +462,9 @@ describe('compact stream readers', () => {
       { type: 'tool-call-delta', index: 2, id: brandString<ToolCallId>('call-1'), name: 'read', argumentsDelta: '' },
       { type: 'tool-call-delta', index: 2, id: brandString<ToolCallId>('call-1'), argumentsDelta: '{"path":' },
       { type: 'tool-call-delta', index: 2, id: brandString<ToolCallId>('call-1'), argumentsDelta: '"a"}' },
+      { type: 'block-end', index: 2, block: { type: 'tool-call', id: brandString<ToolCallId>('call-1'), name: 'read', arguments: '{"path":"a"}' } },
       { type: 'tool-call-delta', index: 3, id: brandString<ToolCallId>(''), argumentsDelta: '{}' },
+      { type: 'block-end', index: 3, block: { type: 'tool-call', id: brandString<ToolCallId>(''), name: 'read', arguments: '{}' } },
       { type: 'usage', usage: { inputTokens: 3, outputTokens: 2 } },
       { type: 'finish', reason: { kind: 'tool-calls' }, replayState: { response: { id: 'r' } } },
     ]

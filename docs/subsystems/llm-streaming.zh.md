@@ -439,7 +439,9 @@ declare class BlockAssembler {
   /**
    * Replay metadata from the terminal finish chunk, if any, with per-block
    * entries pruned in step with {@link blocks}. Undefined when the envelope's
-   * entries do not align with the emitted blocks.
+   * entries do not align with the emitted blocks. Reading it never assembles
+   * block content, so a stream that ended without a `block-end` reports its
+   * envelope instead of throwing from this accessor.
    */
   get replayState(): ReplayEnvelope | undefined;
   /**

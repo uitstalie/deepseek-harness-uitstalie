@@ -42,7 +42,7 @@ installFailLoud('dsh')
 const ctx = await boot('dsh', resolveConfigPath(argv[2], process.env.DSH_SNAPSHOT))
 ```
 
-`installFailLoud` 会为未处理 rejection 或未捕获异常向 stderr 写一条带标签的 `util.inspect` 诊断，在固定超时内等待界面的 release 钩子，然后以 1 退出；控制流不会回到失败的操作，因为只有抛出点知道哪些状态仍然完整，事件循环只运行到 release 结束或超时。有了这个入口，启动会保留所有能够激活的插件。启用但失败的插件会产生带标签的警告。required entry 缺失、被禁用或失败时，启动会拆卸整个应用并以非零码退出。全局 required list 覆盖共享 Agent 执行、应用 endpoint，以及 Web 启动与传输：`agent-loop`、`tool-registry-native`、`tool-registry-ptc`、`webserver`、`web-runtime`、`modules`、`connection`、`headless-runner`、`acp` 和 `sdk-jsonrpc-server`。每个 profile 只组合其中一个子集，因此列表中的 id 只有在其组合层声明了对应行时才是 required：未声明的 id 属于其他界面，不参与审计；已声明的 id 必须进入树并激活。
+`installFailLoud` 会为未处理 rejection 或未捕获异常向 stderr 写一条带标签的 `util.inspect` 诊断，在固定超时内等待界面的 release 钩子，然后以 1 退出；控制流不会回到失败的操作，因为只有抛出点知道哪些状态仍然完整，事件循环只运行到 release 结束或超时。有了这个入口，启动会保留所有能够激活的插件。启用但失败的插件会产生带标签的警告。required entry 缺失、被禁用或失败时，启动会拆卸整个应用并以非零码退出。全局 required list 覆盖共享 Agent 执行、应用 endpoint，以及 Web 启动与传输：`agent-loop`、`webserver`、`web-runtime`、`modules`、`connection`、`headless-runner`、`acp` 和 `sdk-jsonrpc-server`。每个 profile 只组合其中一个子集，因此列表中的 id 只有在其组合层声明了对应行时才是 required：未声明的 id 属于其他界面，不参与审计；已声明的 id 必须进入树并激活。profile 通过启用其 preset 使用的执行器行来选择工具 registry，因此没有任何 registry id 属于全局 required。
 
 <a id="profiles"></a>
 ### Profile

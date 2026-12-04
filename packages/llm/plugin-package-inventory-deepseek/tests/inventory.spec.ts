@@ -43,6 +43,10 @@ async function harness(
 ): Promise<{ ctx: Context; root: string; disposeInventory: () => Promise<void> }> {
   const root = await mkdtemp(join(tmpdir(), 'dsh-plugin-packages-'))
   roots.push(root)
+  // A nameless manifest at the fixture root bounds nearest-manifest discovery
+  // inside the temporary tree, so a manifest above os.tmpdir() cannot turn a
+  // loose fixture module into an attributed host package.
+  await writeFile(join(root, 'package.json'), '{}\n')
   const ctx = new Context()
   contexts.push(ctx)
   ctx.baseUrl = pathToFileURL(join(root, 'cordis.yml')).href
