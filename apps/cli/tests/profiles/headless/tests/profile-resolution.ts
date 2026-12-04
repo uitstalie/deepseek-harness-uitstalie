@@ -229,7 +229,6 @@ export function testProfileResolution(mode: ExampleMode): void {
           // The driver boots the application and drives the Agent itself: the CLI runner would
           // start a task from argv and exit, so this composition declares the row not required.
           { id: 'headless-runner', disabled: true, required: false },
-          { id: 'llm-plus', disabled: true },
           { id: 'llm-deepseek', disabled: true },
           { insert: [
             { id: 'external-plugin', name: pluginName },

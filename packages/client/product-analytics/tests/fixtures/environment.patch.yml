@@ -8,11 +8,6 @@
 - id: headless-runner
   disabled: true
   required: false
-
-# Headless compositions run without the credentials store (the headless bundle
-# disables it), so the router could only wait for a service that never appears.
-- id: llm-plus
-  disabled: true
 - insert:
     - id: product-telemetry-otel
       name: '@deepseek-ai/dsh-host-product-telemetry-otel'

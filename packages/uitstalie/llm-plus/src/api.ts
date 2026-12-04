@@ -16,10 +16,11 @@
  *   替换注册（registration.replace + adapter.updateRoutes + directory.replace）。
  *   `internal/config` 钩子在写入点校验候选（坏路由在提交前被拒）。
  *
- * 依赖：inject ['llm', 'credentials']（凭据解析是 credentials seam 唯一
- * 路径——本插件不读 process.env，环境变量兜底是 credentials provider
- * 自己的分层职责）。modelsDev / attachments / settings 走可选 ctx.get 或
- * 内层 inject 读取。
+ * 依赖：inject ['llm']；凭据读取走每次请求现取的 credentials 缝——零路由
+ * 组合休眠挂载、不进 pending、不告警；只有需要凭据的路由在解析时读缝，
+ * 缝缺席即显式 AUTH 错误（本插件不读 process.env，环境变量兜底是
+ * credentials provider 自己的分层职责）。modelsDev / attachments / settings
+ * 走可选 ctx.get 或内层 inject 读取。
  *
  * @module @deepseek-ai/dsh-llm-plus
  */
@@ -51,7 +52,7 @@ export { PlusAdapter } from './adapter.ts'
 export const name = 'llm-plus'
 
 /** 注册路由需要 llm；凭据解析的唯一路径是 credentials seam。 */
-export const inject = ['llm', 'credentials']
+export const inject = ['llm']
 
 /** 程序化挂载（没有 profile 条目）时使用的命名空间。 */
 export const SETTINGS_NS = 'llm-plus'
@@ -141,7 +142,8 @@ export function apply(ctx: Context, config: PlusConfig): void {
   const attachments = ctx.get('attachments', false)
   const adapter = new PlusAdapter(resolveRoutes(currentRoutes()), {
     ...(catalog === undefined ? {} : { catalog }),
-    credentials: ctx.credentials,
+    // 零路由休眠：凭据缝缺席的组合照常挂载；需要凭据的路由在解析时显式 AUTH。
+    credentials: () => ctx.get('credentials', false),
     ...(attachments === undefined ? {} : { attachments }),
     // replay 降级告警走宿主 logger（对齐 pi-ai 的 onReplayDegrade 可观测性）
     warn: (message) => { ctx.logger.warn(message) },

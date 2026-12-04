@@ -34,11 +34,6 @@
   disabled: true
   required: false
 
-# Headless compositions run without the credentials store (the headless bundle
-# disables it), so the router could only wait for a service that never appears.
-- id: llm-plus
-  disabled: true
-
 - id: sandbox-policy
   inject: []
   config:

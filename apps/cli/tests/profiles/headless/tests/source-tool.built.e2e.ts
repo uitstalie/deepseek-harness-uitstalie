@@ -36,7 +36,6 @@ describe.skipIf(!existsSync(join(repoRoot, 'apps/cli/lib/bin.js')))('dsh SOURCE 
         // The driver boots the application and drives the Agent itself: the CLI runner would
         // start a task from argv and exit, so this composition declares the row not required.
         { id: 'headless-runner', disabled: true, required: false },
-        { id: 'llm-plus', disabled: true },
         { id: 'llm-deepseek', disabled: true },
         { id: 'agent-default-model', config: { provider: 'cli-mock', model: 'cli-mock' } },
         { insert: [

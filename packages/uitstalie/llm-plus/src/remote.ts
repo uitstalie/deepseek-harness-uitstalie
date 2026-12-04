@@ -71,7 +71,7 @@ export class PlusAuthRemote extends TypertRemoteService {
         attempt.pending = undefined
         if (attempt.status === 'running') attempt.controller.abort(new Error('llm-plus service disposed'))
       }
-      await Promise.allSettled([...this.inFlight])
+      await Promise.allSettled(this.inFlight)
     }, 'llm-plus.oauthAttempts.dispose()')
   }
 
@@ -86,7 +86,11 @@ export class PlusAuthRemote extends TypertRemoteService {
       if (route.oauth === undefined) continue
       const def = OAUTH_PROVIDERS[route.oauth]
       if (def === undefined) continue
-      const info = await this.ctx.credentials.describeRecord(grantKeyFor(route.id))
+      // A composition that mounts no credentials service has no store, so no grant can be configured.
+      const credentials = this.ctx.get('credentials', false)
+      const info = credentials === undefined
+        ? { configured: false }
+        : await credentials.describeRecord(grantKeyFor(route.id))
       rows.push({ routeId: route.id, flow: def.id, label: def.loginLabel, configured: info.configured })
     }
     return rows.sort((left, right) => left.routeId.localeCompare(right.routeId))
@@ -204,7 +208,7 @@ export class PlusAuthRemote extends TypertRemoteService {
         message: prompt.message,
         ...(prompt.kind === 'select'
           ? { options: prompt.options.map(option => ({ id: option.id, label: option.label })) }
-          : { ...(prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder }) }),
+          : (prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder })),
       }
       attempt.pending = {
         view,

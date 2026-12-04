@@ -79,14 +79,18 @@ function toBase64(data: Uint8Array): string {
 export class PlusAdapter extends LlmAdapter {
   /**
    * @param routes - 解析后的路由表（构造期已校验）。
-   * @param deps - 可选依赖集：modelsDev 目录 / credentials 凭据 /
+     * @param deps - 可选依赖集：modelsDev 目录 / credentials 凭据读取器 /
    *   attachments 图片字节；缺席各自退化（空目录 / 请求期 AUTH 错 / 图片占位符）。
    */
   constructor(
     private routes: readonly ResolvedRoute[],
     private readonly deps: {
-      /** credentials seam（必备：apiKeyRef 与 OAuth grant 都读它）。 */
-      credentials: CredentialProvider
+      /**
+       * 凭据读取器：每次请求现取 credentials 缝。缝缺席的组合（零路由或免认证
+       * 路由）照常休眠；只有需要凭据的路由在解析时才报显式 AUTH 错误。
+       * @returns 当前凭据 provider，组合未挂载该服务时为 undefined。
+       */
+      credentials: () => CredentialProvider | undefined
       catalog?: ModelsDevCatalog
       attachments?: AttachmentStore
       /** replay 降级告警出口（插件入口绑定 ctx.logger.warn）。 */
@@ -151,7 +155,15 @@ export class PlusAdapter extends LlmAdapter {
    */
   private async resolveAuth(route: ResolvedRoute, signal?: AbortSignal): Promise<{ apiKey?: string; baseURL?: string }> {
     if (route.apiKeyRef !== undefined) {
-      const resolved = await this.deps.credentials.resolve(credentialRef(route.apiKeyRef))
+      const credentials = this.deps.credentials()
+      if (credentials === undefined) {
+        throw new LlmError(
+          `llm-plus: route ${JSON.stringify(route.id)} needs credential ${route.apiKeyRef},`
+          + ' but this composition mounts no credentials service',
+          'AUTH',
+        )
+      }
+      const resolved = await credentials.resolve(credentialRef(route.apiKeyRef))
       const value = resolved?.value.trim()
       if (value) return { apiKey: value }
       throw new LlmError(
@@ -166,12 +178,20 @@ export class PlusAdapter extends LlmAdapter {
         // resolveRoutes 已在激活点拦过；这里是 settings 热更新缝隙的防御
         throw new LlmError(`llm-plus: route ${JSON.stringify(route.id)} names unknown oauth flow ${JSON.stringify(route.oauth)}`, 'AUTH')
       }
+      const credentials = this.deps.credentials()
+      if (credentials === undefined) {
+        throw new LlmError(
+          `llm-plus: route ${JSON.stringify(route.id)} uses oauth flow ${route.oauth},`
+          + ' but this composition mounts no credentials service',
+          'AUTH',
+        )
+      }
       try {
-        const auth = await resolveOAuthAuth(this.deps.credentials, def, route.id, signal)
+        const auth = await resolveOAuthAuth(credentials, def, route.id, signal)
         if (auth !== undefined) return auth
       } catch (error) {
         // 刷新被判死（401/403/invalid_grant）：删记录，要求重登
-        await dropDeadGrant(this.deps.credentials, route.id)
+        await dropDeadGrant(credentials, route.id)
         throw new LlmError(
           `llm-plus: route ${JSON.stringify(route.id)} OAuth grant is dead`
           + ` (${error instanceof Error ? error.message : String(error)}); sign in again from the models.dev settings page`,
@@ -257,7 +277,9 @@ export class PlusAdapter extends LlmAdapter {
     // OAuth 凭据的账号可用集：登录时枚举的权威过滤（copilot 的账号只开了
     // 部分模型；空集/无凭据回落目录路径）
     if (route.oauth !== undefined) {
-      const available = await oauthAvailableModelIds(this.deps.credentials, route.id)
+      const credentials = this.deps.credentials()
+      // 组合未挂载凭据服务时没有可读的账号可用集；目录路径继续（advisory 列表）。
+      const available = credentials === undefined ? undefined : await oauthAvailableModelIds(credentials, route.id)
       if (available !== undefined) {
         await this.deps.catalog?.whenReady()
         const catalogEntry = route.modelsDevProvider !== undefined && this.deps.catalog !== undefined
