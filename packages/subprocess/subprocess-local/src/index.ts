@@ -23,6 +23,7 @@ import type {
   SubprocessSpawnSpec,
   SubprocessTerminalHandle,
   SubprocessTerminalEnvironment,
+  SubprocessTerminalForegroundCapability,
   SubprocessTerminalSpawnSpec,
 } from '@deepseek-ai/dsh-subprocess'
 import {
@@ -295,7 +296,15 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
     signal?.throwIfAborted()
     const platform = process.platform === 'win32' ? 'windows' : 'posix'
     const defaultShell = platform === 'windows' ? process.env.ComSpec || undefined : process.env.SHELL || userInfo().shell || undefined
-    return { platform, ...defaultShell === undefined ? {} : { defaultShell } }
+    // ConPTY names only the terminal's own shell; a nested command is not observable as a
+    // foreground group, so consumers must fall back to output silence.
+    const foreground: SubprocessTerminalForegroundCapability = platform === 'windows'
+      ? {
+        available: false,
+        reason: 'Windows ConPTY reports the terminal\'s shell process, not a foreground group; a nested command cannot be observed',
+      }
+      : { available: true }
+    return { platform, foreground, ...defaultShell === undefined ? {} : { defaultShell } }
   }
 
   // Local PTY allocation is synchronous on POSIX, but the provider contract permits remote asynchronous

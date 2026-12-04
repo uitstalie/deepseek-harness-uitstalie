@@ -22,6 +22,8 @@ export class FakeTerminal implements PanelTerminal {
   }
 
   revision = 0
+  /** The scripted provider can name a foreground group distinct from the shell. */
+  readonly foregroundCapability = { available: true } as const
   /** Logical screen lines; the last one holds the cursor. */
   screen: string[] = ['$']
   foreground: SubprocessTerminalForeground | undefined = { processGroupId: SHELL_PID, inputWaiting: false }

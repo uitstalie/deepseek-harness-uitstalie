@@ -93,7 +93,7 @@ export class ScriptedSubprocess extends SubprocessRuntime {
   }
 
   override terminalEnvironment(): Promise<SubprocessTerminalEnvironment> {
-    return Promise.resolve({ platform: 'posix' })
+    return Promise.resolve({ platform: 'posix', foreground: { available: true } })
   }
 
   override spawn(spec: SubprocessSpawnSpec): ScriptedProcess {

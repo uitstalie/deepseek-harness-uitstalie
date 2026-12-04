@@ -153,6 +153,9 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
   // Local inspection is synchronous; the seam returns a promise for remote transports.
   // oxlint-disable-next-line typescript/require-await -- Preserve promise rejection semantics at the async provider contract.
   async inspectForeground(): Promise<SubprocessTerminalForeground | undefined> {
+    // Windows ConPTY cannot name a foreground group distinct from the shell; the inspector's
+    // shell-pid answer describes the shell, not the program that owns the terminal.
+    if (this.platform === 'win32') return undefined
     this.descendants(this.inspector.snapshot())
     const processGroupId = this.inspector.foregroundPgid(this.pid)
     if (processGroupId === undefined) return undefined

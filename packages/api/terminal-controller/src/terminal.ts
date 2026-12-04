@@ -3,7 +3,7 @@ import { assertNever } from '@deepseek-ai/dsh-util-values'
 import { RemoteError, remoteErrorOf, type RemoteUplinkWindow } from '@deepseek-ai/dsh-typert-protocol'
 import type { Terminal as HeadlessTerminal } from '@xterm/headless'
 import type { SerializeAddon as Serializer } from '@xterm/addon-serialize'
-import type { SubprocessTerminalActivity, SubprocessTerminalForeground, SubprocessTerminalHandle, SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
+import type { SubprocessTerminalActivity, SubprocessTerminalForeground, SubprocessTerminalForegroundCapability, SubprocessTerminalHandle, SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
 import { createLazyRequire } from '@deepseek-ai/dsh-lazy-require'
 import { AgentTerminalError } from './agent.ts'
 import { cursorLineStart, lastContentRow, pageLines, renderLines } from './screen.ts'
@@ -47,6 +47,8 @@ export class BrowserTerminal {
     public info: WebTerminalInfo,
     scrollback: number,
     private readonly maxBufferedBytes: number,
+    /** Whether this terminal's provider can name a foreground group distinct from the shell. */
+    public readonly foregroundCapability: SubprocessTerminalForegroundCapability,
     private readonly release: () => Promise<void> = () => Promise.resolve(),
   ) {
     const { Terminal } = requireHeadless()

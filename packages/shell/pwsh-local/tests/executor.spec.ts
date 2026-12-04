@@ -205,7 +205,7 @@ describe('resolvePwshPath and candidatePwshPaths (pure, every platform)', () => 
 describe('spawn construction (pure, every platform)', () => {
   /** A subprocess service that records spawn specs and settles instantly. */
   class CapturingSubprocessRuntime extends SubprocessRuntime {
-    async terminalEnvironment() { return { platform: 'posix' as const } }
+    async terminalEnvironment() { return { platform: 'posix' as const, foreground: { available: true as const } } }
     specs: SubprocessSpawnSpec[] = []
     done: Promise<SubprocessOutcome> = Promise.resolve({ exitCode: 0, signal: null })
     stderrText = ''
@@ -347,7 +347,7 @@ describe('spawn construction (pure, every platform)', () => {
 describe('background spawn failure (fake backend, every platform)', () => {
   /** A subprocess service whose spawn rejects the way a missing pwsh does. */
   class RejectingSubprocessRuntime extends SubprocessRuntime {
-    override async terminalEnvironment() { return { platform: 'posix' as const } }
+    override async terminalEnvironment() { return { platform: 'posix' as const, foreground: { available: true as const } } }
     override async resolveExecutable(command: string): Promise<string> { return command }
     override spawnTerminal(): Promise<never> { throw new Error('pwsh spawns pipes, never terminals') }
     private readonly reader: SubprocessOutputReader = {

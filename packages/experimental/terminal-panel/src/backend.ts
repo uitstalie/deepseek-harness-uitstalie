@@ -8,7 +8,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { TerminalBackendCleanupError } from '@deepseek-ai/dsh-terminal'
 import type { TerminalBackend, TerminalBackendSpawnSpec } from '@deepseek-ai/dsh-terminal'
 import type { Config } from './config.ts'
-import { changedWithin, inspect, now, PanelTerminalSession, waitsForInput } from './session.ts'
+import { changedWithin, foregroundState, inspect, now, PanelTerminalSession } from './session.ts'
 import type { PanelTerminal } from './session.ts'
 
 /** Refusal for subagents, whose terminals would not appear where the user is looking. */
@@ -53,8 +53,8 @@ export async function startup(terminal: PanelTerminal, options: StartupOptions, 
         lastChange = now()
         continue
       }
-      // An unobservable foreground leaves silence as the only evidence that startup files finished.
-      if (foreground === undefined || waitsForInput(terminal, foreground)) break
+      // An unobservable foreground leaves output silence as the only evidence that startup finished.
+      if (foreground === undefined || foregroundState(terminal, foreground) === 'ready') break
       continue
     }
     const wake = lastChange === undefined

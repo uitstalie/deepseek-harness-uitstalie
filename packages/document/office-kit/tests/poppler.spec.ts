@@ -129,7 +129,7 @@ class FakeSubprocess extends SubprocessRuntime {
   static dropReaders = false
   static handles: FakeHandle[] = []
 
-  async terminalEnvironment() { return { platform: 'posix' as const } }
+  async terminalEnvironment() { return { platform: 'posix' as const, foreground: { available: true as const } } }
   override spawnTerminal(): Promise<never> { throw new Error('Poppler never spawns terminals') }
 
   override async resolveExecutable(command: string): Promise<string> {

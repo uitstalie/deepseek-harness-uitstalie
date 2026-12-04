@@ -39,6 +39,7 @@ export type {
   SubprocessTerminalForeground,
   SubprocessTerminalActivity,
   SubprocessTerminalEnvironment,
+  SubprocessTerminalForegroundCapability,
   SubprocessTerminalHandle,
   SubprocessTerminalSignal,
   SubprocessTerminalSpawnSpec,

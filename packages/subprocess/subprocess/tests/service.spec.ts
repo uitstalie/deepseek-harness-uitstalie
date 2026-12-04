@@ -16,7 +16,7 @@ import type {
  * is all an implementation owes the abstract class.
  */
 class StubSubprocessRuntime extends SubprocessRuntime {
-  async terminalEnvironment() { return { platform: 'posix' as const } }
+  async terminalEnvironment() { return { platform: 'posix' as const, foreground: { available: true as const } } }
   async resolveExecutable(command: string): Promise<string> {
     return `/bin/${command}`
   }

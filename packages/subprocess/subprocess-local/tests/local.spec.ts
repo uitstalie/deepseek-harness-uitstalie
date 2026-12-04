@@ -82,20 +82,20 @@ describe('LocalSubprocessRuntime', () => {
         platform: 'posix', defaultShell: '/account/shell',
       })
       vi.stubEnv('SHELL', '')
-      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix', defaultShell: '/account/shell' })
+      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix', foreground: { available: true }, defaultShell: '/account/shell' })
       loginShell = ''
-      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix' })
+      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix', foreground: { available: true } })
       loginShell = null
-      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix' })
+      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix', foreground: { available: true } })
       platform.mockReturnValue('win32')
       vi.stubEnv('ComSpec', 'C:\\Windows\\System32\\cmd.exe')
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({
         platform: 'windows', defaultShell: 'C:\\Windows\\System32\\cmd.exe',
       })
       vi.stubEnv('ComSpec', undefined)
-      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'windows' })
+      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'windows', foreground: { available: false, reason: "Windows ConPTY reports the terminal's shell process, not a foreground group; a nested command cannot be observed" } })
       vi.stubEnv('ComSpec', '')
-      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'windows' })
+      await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'windows', foreground: { available: false, reason: "Windows ConPTY reports the terminal's shell process, not a foreground group; a nested command cannot be observed" } })
       platform.mockReturnValue('linux')
       userInfo.mockClear()
       const reason = new Error('terminal inspection cancelled')

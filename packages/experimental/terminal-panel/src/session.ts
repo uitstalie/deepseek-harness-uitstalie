@@ -22,7 +22,7 @@ const DEFAULT_READ_LINES = 500
 
 /** The Agent terminal capabilities a session uses. */
 export type PanelTerminal = Pick<AgentTerminal,
-  'pid' | 'info' | 'revision' | 'changed' | 'drain' | 'write' | 'read' | 'mark' | 'inspectForeground' | 'signal' | 'close'>
+  'pid' | 'info' | 'foregroundCapability' | 'revision' | 'changed' | 'drain' | 'write' | 'read' | 'mark' | 'inspectForeground' | 'signal' | 'close'>
 
 /** Thresholds that decide when a send returns, and the byte bound of returned text. */
 export interface PanelSendOptions {
@@ -98,17 +98,29 @@ export async function inspect(terminal: PanelTerminal): Promise<SubprocessTermin
 }
 
 /**
- * Whether the shell is back at its prompt or the foreground program waits for terminal input.
- * @param terminal - terminal whose top-level process is the shell.
- * @param foreground - inspected foreground facts.
- * @returns true when typing would reach a reader now.
+ * Whether typing now would reach the shell's prompt or a program waiting for input.
+ *
+ * The three values are deliberate: a provider that cannot name the terminal's foreground group
+ * (`terminal.foregroundCapability.available === false`) leaves the question open, and so does an inspection
+ * that returned no group. Only `ready` may settle a send as `stdin_read`; `unknown` waits on
+ * output silence instead of claiming a prompt the platform cannot observe.
  */
-export function waitsForInput(terminal: PanelTerminal, foreground: SubprocessTerminalForeground | undefined): boolean {
-  // Process group 0 is not a foreground group a provider resolved; a backend that reports it
-  // (Windows ConPTY without a published shell pid) leaves readiness unobservable, so only
-  // silence may settle the send.
-  return foreground !== undefined
-    && (foreground.inputWaiting || (foreground.processGroupId > 0 && foreground.processGroupId === terminal.pid))
+export type TerminalForegroundState = 'ready' | 'not-ready' | 'unknown'
+
+/**
+ * Classify what the current foreground proves about readiness.
+ * @param terminal - terminal whose provider capability and shell pid are known.
+ * @param foreground - inspected foreground facts.
+ * @returns `ready` at the shell's prompt or an input-waiting program, `not-ready` while another
+ *   process group owns the terminal, `unknown` when the provider cannot observe either.
+ */
+export function foregroundState(terminal: PanelTerminal, foreground: SubprocessTerminalForeground | undefined): TerminalForegroundState {
+  if (!terminal.foregroundCapability.available || foreground === undefined) return 'unknown'
+  // Process group 0 is not a group a provider resolved; an input-waiting program is still
+  // positive evidence, but the shell owning "group 0" is not.
+  if (foreground.inputWaiting) return 'ready'
+  if (foreground.processGroupId <= 0) return 'unknown'
+  return foreground.processGroupId === terminal.pid ? 'ready' : 'not-ready'
 }
 
 /**
@@ -278,7 +290,7 @@ class PanelSend implements TerminalSendOperation {
         if (terminal.revision !== revision) {
           revision = terminal.revision
           lastChange = now()
-        } else if (waitsForInput(terminal, foreground)) {
+        } else if (foregroundState(terminal, foreground) === 'ready') {
           return this.settle(reader, 'stdin_read')
         }
         continue

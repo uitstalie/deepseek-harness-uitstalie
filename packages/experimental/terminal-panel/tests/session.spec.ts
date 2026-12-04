@@ -74,6 +74,21 @@ describe('sends', () => {
     expect((await send.done).waitReason).toBe('inferred_idle')
   })
 
+  it('reports unknown readiness when the provider cannot observe a foreground group', async () => {
+    const fake = new FakeTerminal()
+    Object.defineProperty(fake, 'foregroundCapability', {
+      value: { available: false, reason: 'Windows ConPTY reports the shell, not a foreground group' },
+    })
+    const { terminal, session: panel } = session(fake)
+    // The provider hands back the shell itself; that is not evidence of a prompt.
+    terminal.foreground = { processGroupId: fake.pid, inputWaiting: false }
+    const send = panel.startSend({ text: 'ls', submit: true })
+    await vi.advanceTimersByTimeAsync(300)
+    expect(await settled(send.done)).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(2700)
+    expect((await send.done).waitReason).toBe('inferred_idle')
+  })
+
   it('restarts the silence when output arrives during an inspection', async () => {
     const { terminal, session: panel } = session()
     terminal.inspectForeground.mockImplementationOnce(async () => {

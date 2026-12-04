@@ -208,7 +208,22 @@ export interface SubprocessTerminalEnvironment {
   platform: 'posix' | 'windows'
   /** Login or environment-selected shell, when the provider can resolve one. */
   defaultShell?: string
+  /**
+   * Whether this provider reports a foreground process group distinct from the terminal's shell.
+   *
+   * A provider that reports it available answers `inspectForeground()` with the group that
+   * currently owns the terminal, so a shell at its prompt and a nested program waiting for
+   * input are distinguishable. Where it is unavailable the provider answers with no group:
+   * the terminal's shell is all the platform can name, so consumers cannot tell whether the
+   * shell is at its prompt, and must fall back to output silence.
+   */
+  foreground: SubprocessTerminalForegroundCapability
 }
+
+/** Why a provider can or cannot name the terminal's foreground process group. */
+export type SubprocessTerminalForegroundCapability =
+  | { readonly available: true }
+  | { readonly available: false; readonly reason: string }
 
 /** A fully specified terminal-process spawn. */
 export interface SubprocessTerminalSpawnSpec {

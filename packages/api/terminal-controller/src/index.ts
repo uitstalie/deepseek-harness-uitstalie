@@ -5,6 +5,7 @@ import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
+import type { SubprocessTerminalForegroundCapability } from '@deepseek-ai/dsh-subprocess'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import { Remote, RemoteError, TypertRemoteService, type RemoteStream } from '@deepseek-ai/dsh-typert-protocol'
@@ -89,6 +90,8 @@ interface TerminalLaunch {
   readonly argv: readonly string[]
   readonly env: Record<string, string>
   readonly info: WebTerminalInfo
+  /** Whether this terminal's provider can name a foreground group distinct from the shell. */
+  readonly foregroundCapability: SubprocessTerminalForegroundCapability
   /** Removes files the launch created once the process has ended; it must not throw. */
   readonly release?: () => Promise<void>
 }
@@ -441,6 +444,7 @@ export class TerminalController extends TypertRemoteService {
     if (shell === undefined) throw new Error('Selected shell is not available in this execution environment')
     return {
       argv: [shell.path, ...shell.args], env: { DSH_SESSION_ID: agent.id },
+      foregroundCapability: (await this.execution(agent).subprocess.terminalEnvironment(signal)).foreground,
       info: { id: request.id, shell, title: shell.name, cwd, cols: request.cols, rows: request.rows, state: 'running', exitCode: null, origin: 'user', control: 'user' },
     }
   }
@@ -450,7 +454,7 @@ export class TerminalController extends TypertRemoteService {
     const cwd = request.cwd ?? await workingDirectory.ensure(agent, signal)
     const shell = await this.agentShell(agent, request.preferredShells, signal)
     const argv = await this.confine(agent, [shell.path, ...shell.args], request.policy, signal)
-    const { platform } = await subprocess.terminalEnvironment(signal)
+    const { platform, foreground } = await subprocess.terminalEnvironment(signal)
     // Confined shells cannot write the person's history file and must not load it. Only workspace-write grants /tmp,
     // so a read-only shell gets an empty HISTFILE and keeps no history file.
     const historyFile = `/tmp/dsh-agent-history-${id}`
@@ -459,6 +463,7 @@ export class TerminalController extends TypertRemoteService {
     const history = confined ? { HISTFILE: keepsHistory ? historyFile : '' } : {}
     return {
       argv, env: { ...request.env, DSH_SESSION_ID: agent.id, ...history },
+      foregroundCapability: foreground,
       info: {
         id, shell, title: request.title, cwd, cols: request.cols, rows: request.rows, state: 'running', exitCode: null,
         origin: 'agent', control: 'agent', sandboxMode: request.policy.mode,
@@ -536,7 +541,7 @@ export class TerminalController extends TypertRemoteService {
   private async spawn(
     agent: Agent, owner: OwnedSession, id: WebTerminalId, prepare: (signal: AbortSignal) => Promise<TerminalLaunch>, signal: AbortSignal,
   ): Promise<BrowserTerminal> {
-    const { info, argv, env, release } = await prepare(signal)
+    const { info, argv, env, foregroundCapability, release } = await prepare(signal)
     const handle = await this.execution(agent).subprocess.spawnTerminal({
       argv, cwd: info.cwd, cols: info.cols, rows: info.rows,
       terminalType: 'xterm-256color', env,
@@ -545,7 +550,7 @@ export class TerminalController extends TypertRemoteService {
     })
     try {
       signal.throwIfAborted()
-      return new BrowserTerminal(handle, info, this.config.scrollback, this.config.maxBufferedBytes, release)
+      return new BrowserTerminal(handle, info, this.config.scrollback, this.config.maxBufferedBytes, foregroundCapability, release)
     } catch (error) {
       const cleanup = new TerminalRetention(this.config, handle.inspectActivity.bind(handle), async () => {
         owner.closedIds.add(id)

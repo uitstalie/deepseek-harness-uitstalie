@@ -133,9 +133,7 @@ class FakeHandle implements SubprocessHandle {
       this.collected = {}
       this.done = Promise.reject(scripted.reject)
     } else {
-      this.collected = {
-        ...dropReaders ? {} : { stdout: new FakeReader(scripted.stdout), stderr: new FakeReader(scripted.stderr) },
-      }
+      this.collected = dropReaders ? {} : { stdout: new FakeReader(scripted.stdout), stderr: new FakeReader(scripted.stderr) }
       this.done = Promise.resolve(scripted.outcome)
     }
     this.done.then(
@@ -160,7 +158,7 @@ class FakeHandle implements SubprocessHandle {
  * assert on the exact spawn specs and settled handles.
  */
 class FakeSubprocess extends SubprocessRuntime {
-  async terminalEnvironment() { return { platform: 'posix' as const } }
+  async terminalEnvironment() { return { platform: 'posix' as const, foreground: { available: true as const } } }
   spawns: SubprocessSpawnSpec[] = []
   override async resolveExecutable(command: string): Promise<string> { return command }
   override spawnTerminal(): Promise<never> { throw new Error('search tools spawn pipes, never terminals') }

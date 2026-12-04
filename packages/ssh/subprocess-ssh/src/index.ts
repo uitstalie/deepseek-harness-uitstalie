@@ -269,6 +269,11 @@ export class SshSubprocessRuntime extends SubprocessRuntime {
     return this.ctx.ssh.request('terminal.environment', {}, z.object({
       platform: z.enum(['posix', 'windows']), defaultShell: z.string().optional(),
     }).strict().transform(value => ({ platform: value.platform,
+      // A POSIX remote terminal names the group that owns it; a Windows remote reports only
+      // its shell, so consumers fall back to output silence there as well.
+      foreground: value.platform === 'windows'
+        ? { available: false as const, reason: 'Windows remote terminals report the shell process, not a foreground group' }
+        : { available: true as const },
       ...(value.defaultShell === undefined ? {} : { defaultShell: value.defaultShell }),
     })), signal)
   }

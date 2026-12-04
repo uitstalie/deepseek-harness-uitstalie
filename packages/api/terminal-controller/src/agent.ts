@@ -1,6 +1,6 @@
 /** Agent access to Session terminals: control checks, typed failures and the agent's terminal handle. */
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
-import type { SubprocessTerminalForeground, SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
+import type { SubprocessTerminalForeground, SubprocessTerminalForegroundCapability, SubprocessTerminalSignal } from '@deepseek-ai/dsh-subprocess'
 import type { BrowserTerminal } from './terminal.ts'
 import type { TerminalScreenMark, TerminalScreenPage, TerminalScreenRequest, WebTerminalId, WebTerminalInfo } from './types.ts'
 
@@ -49,6 +49,12 @@ export interface AgentTerminal {
   readonly pid: number
   /** Current metadata, including control and process state. */
   readonly info: WebTerminalInfo
+  /**
+   * Whether this terminal's provider can name a foreground group distinct from the shell.
+   * Consumers derive readiness and shell liveness from this field: where it is unavailable the
+   * provider returns no foreground group, so only output silence may settle a wait.
+   */
+  readonly foregroundCapability: SubprocessTerminalForegroundCapability
   /** Advances after applied output and published state changes. */
   readonly revision: number
   /**
@@ -115,6 +121,8 @@ export class AgentTerminalHandle implements AgentTerminal {
   get pid(): number { return this.terminal.pid }
 
   get info(): WebTerminalInfo { return this.terminal.info }
+
+  get foregroundCapability(): SubprocessTerminalForegroundCapability { return this.terminal.foregroundCapability }
 
   get revision(): number { return this.terminal.revision }
 

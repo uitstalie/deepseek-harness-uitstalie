@@ -52,7 +52,7 @@ function fixture(overrides: Partial<Config> = {}) {
   ctx.provide('workingDirectory', workingDirectory as never)
   const { handle, checked } = fakeHandle()
   const subprocess = {
-    terminalEnvironment: vi.fn(async (): Promise<SubprocessTerminalEnvironment> => ({ platform: 'posix', defaultShell: '/bin/bash' })),
+    terminalEnvironment: vi.fn(async (): Promise<SubprocessTerminalEnvironment> => ({ platform: 'posix', foreground: { available: true }, defaultShell: '/bin/bash' })),
     resolveExecutable: vi.fn(async (path: string) => path), spawnTerminal: vi.fn(async () => checked),
     spawn: vi.fn((_spec: SubprocessSpawnSpec) => ({
       done: Promise.resolve<{ exitCode: number | null; signal: NodeJS.Signals | null }>({ exitCode: 0, signal: null }),
@@ -82,15 +82,17 @@ describe('TerminalController', () => {
 
   it('creates the environment default shell and keeps an existing identity when that default changes', async () => {
     const { controller, agent, subprocess } = fixture({ shell: undefined })
-    subprocess.terminalEnvironment.mockResolvedValue({ platform: 'posix', defaultShell: '/usr/local/bin/zsh' })
+    subprocess.terminalEnvironment.mockResolvedValue({ platform: 'posix', foreground: { available: true }, defaultShell: '/usr/local/bin/zsh' })
     expect(controller.environment(agent, signal())).toEqual({ cwd: '/workspace', maxCols: 200, maxRows: 100, maxInputBytes: 1000, maxBufferedBytes: 100_000, scrollback: 100 })
     expect(subprocess.terminalEnvironment).not.toHaveBeenCalled()
     const created = await controller.create(agent, request, signal())
     expect(created.shell.path).toBe('/usr/local/bin/zsh')
     expect(subprocess.spawnTerminal).toHaveBeenCalledWith(expect.objectContaining({ argv: ['/usr/local/bin/zsh', '-i'] }))
-    subprocess.terminalEnvironment.mockResolvedValue({ platform: 'posix', defaultShell: '/bin/sh' })
+    subprocess.terminalEnvironment.mockResolvedValue({ platform: 'posix', foreground: { available: true }, defaultShell: '/bin/sh' })
     expect(await controller.create(agent, request, signal())).toBe(created)
-    expect(subprocess.terminalEnvironment).toHaveBeenCalledOnce()
+    // The launch reads the environment once for the shell default and once for the
+    // foreground-observation capability it publishes.
+    expect(subprocess.terminalEnvironment).toHaveBeenCalledTimes(2)
     expect(subprocess.spawnTerminal).toHaveBeenCalledOnce()
   })
 
@@ -517,7 +519,7 @@ describe('shell resolution', () => {
     { platform: 'windows' as const, path: 'cmd.exe', name: 'cmd.exe', args: [] },
   ])('uses the conservative $platform fallback only when the provider omits its default shell', async ({ platform, path, name, args }) => {
     const { subprocess } = fixture()
-    subprocess.terminalEnvironment.mockResolvedValue({ platform })
+    subprocess.terminalEnvironment.mockResolvedValue({ platform, foreground: platform === 'windows' ? { available: false, reason: 'test: Windows reports only the shell' } : { available: true } })
     const runtime = subprocess as unknown as SubprocessRuntime
     const requestSignal = signal()
     expect(await resolveShell(runtime, undefined, requestSignal)).toEqual({ path, name, args })
@@ -531,7 +533,7 @@ describe('shell resolution', () => {
     { platform: 'posix' as const, defaultShell: '/usr/local/bin/pwsh', name: 'pwsh', args: ['-NoLogo'] },
   ])('resolves only the declared default $defaultShell with its interactive arguments', async ({ platform, defaultShell, name, args }) => {
     const { subprocess } = fixture()
-    subprocess.terminalEnvironment.mockResolvedValue({ platform, defaultShell })
+    subprocess.terminalEnvironment.mockResolvedValue({ platform, defaultShell, foreground: platform === 'windows' ? { available: false, reason: 'test: Windows reports only the shell' } : { available: true } })
     subprocess.resolveExecutable.mockResolvedValue('/resolved/shell')
     const runtime = subprocess as unknown as SubprocessRuntime
     const requestSignal = signal()
@@ -790,7 +792,7 @@ describe('Agent terminals', () => {
   ] as const)('gives %s and removes no history file', async (_name, platform, policy, history) => {
     const { ctx, controller, agent, subprocess } = fixture()
     withSandbox(ctx)
-    subprocess.terminalEnvironment.mockResolvedValue({ platform, defaultShell: '/bin/bash' })
+    subprocess.terminalEnvironment.mockResolvedValue({ platform, defaultShell: '/bin/bash', foreground: platform === 'windows' ? { available: false, reason: 'test: Windows reports only the shell' } : { available: true } })
     const terminal = await controller.openForAgent(agent, { ...agentRequest, policy }, signal())
     expect(subprocess.spawnTerminal).toHaveBeenCalledWith(expect.objectContaining({ env: { DSH_SESSION_ID: 'session', ...history } }))
     await terminal.close()
