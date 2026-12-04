@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import {
   FUSES_ATTEMPTS_ENV,
@@ -6,6 +9,23 @@ import {
   FUSES_RETRY_DELAY_MS,
   fusesRetryPolicy,
 } from '../scripts/fuses-retry.mjs'
+
+const runNode = promisify(execFile)
+
+describe('Electron fuse module linkage', () => {
+  it('imports the module in a native Node process and constructs the harness fuse configuration', async () => {
+    // A bundler interop such as Vite's resolves a missing named export to undefined, so this import has to run in
+    // plain Node: an entry that stops exporting a value this module imports must fail here, not during packaging.
+    const importUrl = new URL('../scripts/fuses-retry.mjs', import.meta.url).href
+    const script = `const fuses = await import(${JSON.stringify(importUrl)});
+const wire = fuses.HARNESS_FUSES;
+console.log(JSON.stringify({ version: wire.version, runAsNode: wire[0] }));`
+    const { stdout } = await runNode(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: fileURLToPath(new URL('..', import.meta.url)),
+    })
+    expect(JSON.parse(stdout)).toEqual({ version: '1', runAsNode: true })
+  }, 60_000)
+})
 
 describe('Electron fuse retry policy', () => {
   it('keeps the reviewed retry policy by default', () => {

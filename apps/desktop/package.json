@@ -62,7 +62,7 @@
     "@deepseek-ai/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@electron/fuses": "1.8.0",
+    "@electron/fuses": "2.1.3",
     "@deepseek-ai/dsh-shared-texture": "workspace:*",
     "@deepseek-ai/dsh-brand": "workspace:*",
     "@deepseek-ai/dsh-app-boot": "workspace:*",
