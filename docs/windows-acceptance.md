@@ -11,7 +11,7 @@ This checklist validates the Windows desktop build, including the four desktop n
 - pnpm `12.21.0`, the version pinned by the repository `packageManager` field.
 - From the repository root, run `pnpm install`.
 - Visual Studio 2022 Build Tools with the "Desktop development with C++" workload (MSVC v143 and the Windows 11 SDK). `package:win:x64:unsigned` compiles the three `apps/desktop/native/shared-texture` Node-API addons with MSVC, so the workload is required even though the JavaScript dependencies are prebuilt.
-- Code signing is not required; an unsigned build installs and runs with SmartScreen warnings. No `DSH_DESKTOP_APP_ID` is needed because the packaging default comes from the application manifest (see §2).
+- Code signing is not required; an unsigned build installs and runs with SmartScreen warnings. No `DSH_DESKTOP_APP_ID` is needed because this branch pins the identifier in the application manifest (see §2).
 
 ## 2. Packaging
 
@@ -21,7 +21,7 @@ pnpm --dir apps/desktop run package:win:x64:unsigned
 
 The command runs `tsx scripts/package-target.ts win-x64 --unsigned`. The first run downloads the Electron, NSIS, and winCodeSign caches; later runs reuse the shared cache unless `DSH_DESKTOP_PACKAGE_CACHE_DIR` points elsewhere.
 
-The application identifier resolves from one source. `DSH_DESKTOP_APP_ID` overrides it for a release; when the variable is unset, electron-builder reads `desktop.appId` from `apps/desktop/package.json` (`com.deepseek.harness.desktop`) and writes the final value into the packaged manifest as `dshDesktopAppId`. The main process reads that manifest value and passes it to `app.setAppUserModelId`, so the toast identity always matches the installed shortcut.
+The application identifier comes from the repository alone: `desktop.appId` in `apps/desktop/package.json` pins `com.deepseek.dsh`, and the packaging environment supplies no override. electron-builder writes that value into the packaged manifest as `dshDesktopAppId`, and the main process passes it to `app.setAppUserModelId`, so the toast identity always matches the installed shortcut. Changing the identity means changing the manifest.
 
 The unsigned artifacts are written to `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/`. The NSIS installer in that directory is the artifact under test.
 
@@ -34,7 +34,7 @@ The unsigned artifacts are written to `apps/desktop/.desktop-build/targets/win-x
 Get-StartApps | Where-Object { $_.Name -like '*DeepSeek*' }
 ```
 
-The AppID column must equal `com.deepseek.harness.desktop` (or the release value of `DSH_DESKTOP_APP_ID` when that variable was set for the build). A different value means toasts will not be grouped or shown for this installation; rebuild from this repository rather than editing the shortcut.
+The AppID column must equal `com.deepseek.dsh`, the value this branch pins in `apps/desktop/package.json`. A different value means toasts will not be grouped or shown for this installation; rebuild from this repository rather than editing the shortcut.
 
 If the Start menu entry is missing, launch the installed application once so the shortcut is created, then repeat the query.
 

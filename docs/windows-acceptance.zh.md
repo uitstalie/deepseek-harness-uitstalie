@@ -11,7 +11,7 @@
 - pnpm `12.21.0`，即仓库 `packageManager` 固定的版本。
 - 在仓库根目录执行 `pnpm install`。
 - Visual Studio 2022 Build Tools，勾选「使用 C++ 的桌面开发」工作负载（MSVC v143 与 Windows 11 SDK）。`package:win:x64:unsigned` 会用 MSVC 编译 `apps/desktop/native/shared-texture` 下的三个 Node-API addon，因此即使 JavaScript 依赖是预编译的也必须装该工作负载。
-- 不需要代码签名；未签名构建可以安装运行，代价是 SmartScreen 警告。也不需要设置 `DSH_DESKTOP_APP_ID`，因为打包默认值来自应用清单（见 §2）。
+- 不需要代码签名；未签名构建可以安装运行，代价是 SmartScreen 警告。也不需要设置 `DSH_DESKTOP_APP_ID`，因为本分支把应用标识钉在应用清单里（见 §2）。
 
 ## 2. 打包
 
@@ -21,7 +21,7 @@ pnpm --dir apps/desktop run package:win:x64:unsigned
 
 该命令执行 `tsx scripts/package-target.ts win-x64 --unsigned`。首次运行会下载 Electron、NSIS 与 winCodeSign 缓存；之后的运行复用共享缓存，除非把 `DSH_DESKTOP_PACKAGE_CACHE_DIR` 指到别处。
 
-应用标识只有一个来源。发布时可用 `DSH_DESKTOP_APP_ID` 覆盖；变量未设置时，electron-builder 读取 `apps/desktop/package.json` 的 `desktop.appId`（`com.deepseek.harness.desktop`），并把最终值以 `dshDesktopAppId` 写进打包清单。主进程读取该清单值并传给 `app.setAppUserModelId`，因此 toast 身份始终与安装出来的快捷方式一致。
+应用标识只来自仓库：`apps/desktop/package.json` 的 `desktop.appId` 钉住 `com.deepseek.dsh`，打包环境不再提供覆盖值。electron-builder 把该值以 `dshDesktopAppId` 写进打包清单，主进程读取后传给 `app.setAppUserModelId`，因此 toast 身份始终与安装出来的快捷方式一致。要改身份只能改应用清单。
 
 未签名产物输出到 `apps/desktop/.desktop-build/targets/win-x64/unsigned-artifacts/`。该目录里的 NSIS 安装器就是被测对象。
 
@@ -34,7 +34,7 @@ pnpm --dir apps/desktop run package:win:x64:unsigned
 Get-StartApps | Where-Object { $_.Name -like '*DeepSeek*' }
 ```
 
-AppID 列必须等于 `com.deepseek.harness.desktop`（若构建时设置了 `DSH_DESKTOP_APP_ID`，则为该发布值）。值不一致说明这看起来相同的安装不会归入同一个 toast 分组，也就不会显示通知——请用本仓库重新构建，不要改快捷方式。
+AppID 列必须等于 `com.deepseek.dsh`，也就是本分支在 `apps/desktop/package.json` 里钉住的值。值不一致说明这看起来相同的安装不会归入同一个 toast 分组，也就不会显示通知——请用本仓库重新构建，不要改快捷方式。
 
 如果开始菜单条目不存在，先启动一次已安装的应用生成快捷方式，再重复查询。
 
