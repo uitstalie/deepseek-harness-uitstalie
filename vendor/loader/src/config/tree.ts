@@ -77,6 +77,16 @@ function members(entry: Entry): Entry[] {
   return result
 }
 
+/** Construction options for {@link EntryTree}. */
+export interface EntryTreeOptions {
+  /**
+   * Whether the tree occupies its context entry's `subtree` and `subgroup`
+   * slots. A nested tree does; a standalone runtime tree constructed from a
+   * plugin's own context leaves those slots to that plugin's loader entry.
+   */
+  claimEntry?: boolean
+}
+
 /** Mutable tree of loader entries. Persistence is supplied by subclasses. */
 export abstract class EntryTree {
   static readonly sep = ':'
@@ -86,11 +96,17 @@ export abstract class EntryTree {
   public root: EntryGroup
   public store: Dict<Entry> = Object.create(null)
 
-  constructor(ctx: Context) {
+  /**
+   * @param ctx - context the tree resolves plugins from.
+   * @param options - construction options; a standalone tree leaves its owning
+   *   entry's `subtree` and `subgroup` slots to that entry's own loader.
+   */
+  constructor(ctx: Context, options: EntryTreeOptions = {}) {
     this.ctx = ctx.extend({ baseUrl: ctx.baseUrl })
-    this.root = new EntryGroup(this.ctx, this)
+    const claimEntry = options.claimEntry ?? true
+    this.root = new EntryGroup(this.ctx, this, claimEntry)
     const entry = this.ctx.fiber.entry
-    if (entry) entry.subtree = this
+    if (entry && claimEntry) entry.subtree = this
   }
 
   get context(): Context {

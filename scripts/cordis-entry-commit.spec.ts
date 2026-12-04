@@ -1,6 +1,6 @@
 /** Tree mutation reports and detached patch inputs across the Loader/Include upgrade. */
 import { Context, FiberState } from '@deepseek-ai/cordis'
-import Loader, { Group, type EntryChange, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
+import Loader, { EntryTree, Group, type EntryChange, type EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import { applyEntryPatches } from '@deepseek-ai/cordis-plugin-include'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
@@ -16,6 +16,27 @@ async function fixture() {
 }
 
 describe('Loader tree mutation reports', () => {
+  class RuntimeTree extends EntryTree {
+    override commit(_change: EntryChange): void {}
+  }
+
+  it('leaves the owning entry slots alone when a tree is constructed standalone', async () => {
+    const { ctx } = await fixture()
+    let slots: { subtree: unknown; subgroup: unknown } | undefined
+    ctx.loader.builtins.owner = { apply(owner: Context) {
+      const entry = owner.fiber.entry!
+      const before = [entry.subtree, entry.subgroup] as const
+      const tree = new RuntimeTree(owner, { claimEntry: false })
+      slots = { subtree: entry.subtree, subgroup: entry.subgroup }
+      expect(entry.subtree).toBe(before[0])
+      expect(entry.subgroup).toBe(before[1])
+      expect(tree.root.tree).toBe(tree)
+    } }
+    await ctx.loader.root.update([{ id: 'owner', name: 'cordis:owner' }])
+    await ctx.loader.await()
+    expect(slots).toEqual({ subtree: undefined, subgroup: undefined })
+  })
+
   it('reports assigned ids and applied options for create, update, move and remove', async () => {
     const { loader, changes } = await fixture()
     const id = await loader.create({ name: 'cordis:example', config: { value: 1 } })

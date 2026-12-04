@@ -4,21 +4,21 @@ import { EntryTree, type EntryChange, type EntryOptions } from '@deepseek-ai/cor
 import { prepareProfileEntries } from '@deepseek-ai/dsh-app-boot'
 import { scopeOf, type ScopeKey } from '@deepseek-ai/dsh-scope'
 
-/** In-memory Loader tree; only the profile configuration editor persists definitions. */
+/**
+ * In-memory Loader tree that stands beside its declaring plugin rather than
+ * inside the declaring entry's subtree. Only the profile configuration editor
+ * persists definitions.
+ */
 class PresetTree extends EntryTree {
   constructor(ctx: Context) {
-    const owner = ctx.fiber.entry
-    const subtree = owner?.subtree
-    const subgroup = owner?.subgroup
-    super(ctx)
-    if (owner !== undefined) {
-      if (subtree === undefined) delete owner.subtree
-      else owner.subtree = subtree
-      if (subgroup === undefined) delete owner.subgroup
-      else owner.subgroup = subgroup
-    }
+    super(ctx, { claimEntry: false })
   }
 
+  /**
+   * Runtime-only composition: a mutation ends here because the profile
+   * configuration editor, not this tree, owns the persisted definition.
+   * @param _change - the applied mutation, retained by the tree itself.
+   */
   override commit(_change: EntryChange): void {}
 }
 

@@ -10,9 +10,15 @@ export class EntryGroup {
 
   public data: EntryOptions[] = []
 
-  constructor(public ctx: Context, public tree: EntryTree) {
+  /**
+   * @param ctx - context entries of this group resolve plugins from.
+   * @param tree - tree the group belongs to.
+   * @param claimEntry - whether the group occupies its context entry's
+   *   `subgroup` slot; a standalone tree's root group does not.
+   */
+  constructor(public ctx: Context, public tree: EntryTree, claimEntry = true) {
     const entry = ctx.fiber.entry
-    if (entry) entry.subgroup = this
+    if (entry && claimEntry) entry.subgroup = this
   }
 
   get context(): Context {
