@@ -1,6 +1,10 @@
 # Agent preset cordis: one `@deepseek-ai/dsh-agent-preset` declaration inserted
 # after the web patch. Edits saved from the Web editor override this row's
 # `config.plugins` by id from the profile patch.
+
+# No tool-face row on purpose: this preset keeps the full host face (every tool the
+# deployment mounts) plus the always-visible baseline. The e2e expectations for this
+# preset therefore include the host tools, not only the rows listed below.
 - insert:
     - id: preset-cordis
       name: '@deepseek-ai/dsh-agent-preset'

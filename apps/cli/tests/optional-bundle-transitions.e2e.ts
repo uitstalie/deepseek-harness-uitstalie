@@ -121,7 +121,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
   afterEach(async () => {
     for (const handle of handles) await handle.dispose()
     handles.clear()
-    for (const name of [...selected]) {
+    for (const name of selected) {
       expect(await ctx.pluginManager.setBundleEnabled(name, false)).toMatchObject({ application: 'applied' })
       selected.delete(name)
     }
@@ -177,7 +177,10 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const minimal = await agent('minimal')
     const standard = await agent()
     expect(await names()).toEqual(['team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
-    expect(await names(minimal.agent)).toEqual([process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image'])
+    // The minimal face is its declared shell and image reader plus the always-visible baseline.
+    expect(await names(minimal.agent)).toEqual([
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message', 'writing_lint',
+    ])
     for (const name of ['str_replace_editor', 'session_search', 'terminal_open', 'user_terminal_list', 'ralph']) expect(await names(standard.agent)).not.toContain(name)
     expect((await ctx.skills.list({ cwd: workspace, scope: standard.agent })).some(skill => skill.name === 'dsh-badge')).toBe(false)
   })
@@ -251,7 +254,9 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(toolResult(owner.agent, 'badge-on')).toContain('dsh-badge.png')
     const minimal = await agent('minimal')
     expect((await ctx.skills.list({ cwd: workspace, scope: minimal.agent })).map(skill => skill.name)).toContain('dsh-badge')
-    expect(await names(minimal.agent)).toEqual([process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image'])
+    expect(await names(minimal.agent)).toEqual([
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message', 'writing_lint',
+    ])
     await select(bundles.badge, false)
     expect((await load('badge-after')).isError).toBe(true)
   })
@@ -352,7 +357,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(toolResult(coded, 'combined-program')).toContain(coded.session.id)
     expect(toolResult(coded, 'combined-program')).toContain('dsh-badge')
     expect(await names()).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'ralph']))
-    for (const name of [...Object.values(bundles)].reverse()) await select(name, false)
+    for (const name of Object.values(bundles).reverse()) await select(name, false)
     expect(await names((await agent()).agent)).not.toContain('session_search')
   })
 })
