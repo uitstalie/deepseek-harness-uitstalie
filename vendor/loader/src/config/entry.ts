@@ -257,6 +257,9 @@ export class Entry {
     this.fiber?.await().catch(() => {}).finally(() => {
       if (this.loader.getTasks().length) return
       this.ctx.reflect.notify(['loader'])
+      // notify() can activate dependents synchronously; announce settlement only
+      // when it started no new work.
+      if (!this.loader.getTasks().length) this.loader.ctx.emit('loader/settled')
     })
   }
 

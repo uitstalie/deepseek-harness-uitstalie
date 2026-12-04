@@ -60,6 +60,8 @@ interface Definition {
   generation?: Generation
   /** Mount failure; unset while a tree is mounted, whose rows {@link AgentPresetRegistry.diagnostic} re-audits on read. */
   broken: string | undefined
+  /** Whether the latest audit reported a row waiting for a Host service. */
+  pending: boolean
   /** In-flight activation; concurrent readers share it instead of mounting again. */
   activating: Promise<void> | undefined
   /** Inheritance failure a later definition registration retries once the missing base appears. */
@@ -212,6 +214,8 @@ export class AgentPresetRegistry extends TypertRemoteService {
   private readonly generations = new Map<ScopeKey, Generation>()
   private readonly bindings = new WeakMap<ScopeKey, Binding>()
   private readonly switches = new Map<string, Promise<unknown>>()
+  /** Pending bindings released by the next `loader/settled` announcement. */
+  private readonly settledWaiters: Array<() => void> = []
 
   constructor(ctx: Context, public config: Config) {
     super(ctx, 'agentPresets')
@@ -224,6 +228,10 @@ export class AgentPresetRegistry extends TypertRemoteService {
     ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
     ctx.on('session/event', (session, event) => {
       if (event.type === 'agent-preset/selected') ctx.emit('agent-preset/selected', session.id, event.data.agentPreset)
+    })
+    ctx.on('loader/settled', () => {
+      for (const release of this.settledWaiters.splice(0)) release()
+      if ([...this.definitions.values()].some(record => record.pending)) this.owner.emit('agent-preset/roster')
     })
   }
 
@@ -271,6 +279,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       context,
       ready: Promise.resolve(),
       broken: undefined,
+      pending: false,
       activating: undefined,
       failure: undefined,
     }
@@ -452,11 +461,10 @@ export class AgentPresetRegistry extends TypertRemoteService {
   /**
    * Current activation diagnostic of a definition.
    *
-   * A mount failure is final. A mounted tree is re-audited on every read: a
-   * row waiting for a Host service activates by itself once that provider
-   * finishes, so the audit waits for the Host Loader tree to settle before
-   * reporting the row as unusable. Callers therefore must not run inside a
-   * Host row's own activation, which the settlement would wait on.
+   * A mount failure is final. A mounted tree is audited on every read; a row
+   * waiting for a Host service is reported as pending rather than blocking the
+   * read, and `loader/settled` announces when a provider that was still
+   * activating may have completed it.
    * @param record - the definition to audit.
    * @returns one line per unusable row, or undefined when the definition is usable.
    */
@@ -464,14 +472,20 @@ export class AgentPresetRegistry extends TypertRemoteService {
     await record.ready
     await this.ensure(record)
     if (record.generation === undefined) return record.broken
-    const tree = record.generation.mount.tree
-    let audit = await auditRows(tree)
-    if (audit.pending.length > 0) {
-      await this.owner.loader.await()
-      audit = await auditRows(tree)
-    }
+    const audit = await auditRows(record.generation.mount.tree)
+    record.pending = audit.pending.length > 0
     const lines = [...audit.failed, ...audit.pending]
     return lines.length === 0 ? undefined : lines.join('\n')
+  }
+
+  /**
+   * Resolve at the next `loader/settled` announcement, or immediately when the
+   * Loader tree has no pending work. A waiter reads the tree again afterwards.
+   * @returns Resolves once the Loader tree has settled.
+   */
+  private whenLoaderSettled(): Promise<void> {
+    if (this.owner.loader.getTasks().length === 0) return Promise.resolve()
+    return new Promise((resolve) => { this.settledWaiters.push(resolve) })
   }
 
   private async collect(generation: Generation): Promise<void> {
@@ -578,7 +592,13 @@ export class AgentPresetRegistry extends TypertRemoteService {
       const record = this.definitions.get(wanted)
       if (record === undefined) throw new RemoteError('agent-preset/not-found', `Unknown agent preset: ${wanted}`,
         { agentPreset: wanted, available: [...this.definitions.keys()] })
-      const broken = await this.diagnostic(record)
+      let broken = await this.diagnostic(record)
+      if (record.pending) {
+        // A provider may still be activating; wait for the Loader's one
+        // settlement announcement instead of deciding from startup order.
+        await this.whenLoaderSettled()
+        broken = await this.diagnostic(record)
+      }
       if (this.definitions.get(wanted) !== record) continue
       const generation = record.generation
       if (broken !== undefined || generation === undefined) {

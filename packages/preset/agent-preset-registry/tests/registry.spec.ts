@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -253,8 +253,24 @@ it('waits for a Host provider still activating instead of recording the preset a
     new Promise<string>((resolve) => { setImmediate(() => { resolve('waiting') }) }),
   ])
   expect(outcome).toBe('waiting')
+  // Reads that run during the Host row's activation must not wait on that same
+  // activation: they report the pending row and the roster event refreshes it.
+  const listed = await Promise.race([
+    ctx.agentPresets.list(),
+    new Promise<undefined>((resolve) => { setImmediate(() => { resolve(undefined) }) }),
+  ])
+  expect(listed).toBeDefined()
+  expect(listed![0]!.broken).toContain('waiting for serviceThatDoesNotExist')
+  const resolved = await Promise.race([
+    ctx.agentPresets.resolve('late'),
+    new Promise<undefined>((resolve) => { setImmediate(() => { resolve(undefined) }) }),
+  ])
+  expect(resolved?.broken).toContain('waiting for serviceThatDoesNotExist')
+  let rosterChanges = 0
+  ctx.on('agent-preset/roster', () => { rosterChanges++ })
   release()
   await hostUpdate
+  await vi.waitFor(() => { expect(rosterChanges).toBeGreaterThan(0) })
   const lease = await acquiring
   expect(await ctx.agentPresets.resolve('late')).toEqual({ id: 'late' })
   expect((await ctx.agentPresets.compositionInventory())[0]).toMatchObject({ id: 'late',

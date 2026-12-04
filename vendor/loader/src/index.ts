@@ -25,6 +25,14 @@ declare module '@deepseek-ai/cordis' {
     'exit'(signal: NodeJS.Signals): Promise<void>
     'loader/config-update'(): void
     'loader/entry-init'(entry: Entry): void
+    /**
+     * The tree has no pending import or lifecycle work: every entry that could
+     * start has started, and every entry waiting for a missing dependency is
+     * inert rather than in flight. A read that saw such a waiting entry can
+     * re-audit it now.
+     * @mode emit
+     */
+    'loader/settled'(): void
     'loader/partial-dispose'(entry: Entry, legacy: Partial<EntryOptions>, active: boolean): void
     /**
      * Volatile config values were committed into the running fiber without a remount; dispatched to the owning fiber only.
