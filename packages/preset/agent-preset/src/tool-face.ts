@@ -102,9 +102,14 @@ export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
  * @throws Error when `allow` is empty; a no-op filter is always a config bug.
  * @throws Error when an allowed name an optional bundle owns resolves to no
  *   tool once the preset's rows settle; the face would otherwise lose it
- *   without a diagnostic. A name no optional bundle owns is left to the
- *   deployment: a missing web provider or capability tool is a composition
- *   choice, not a face that silently lost a switched-off bundle's tool.
+ *   without a diagnostic. The check is deliberately limited to names
+ *   {@link OPTIONAL_TOOL_BUNDLES} attributes to a bundle: a universal presence
+ *   check was measured and rejected, because the shipped `actor` face allows
+ *   `web_search`/`web_fetch` and a keyless composition registers no provider
+ *   for them, so every keyless deployment would refuse to mount `actor`. What
+ *   is left to the deployment is a missing web provider or capability tool — a
+ *   composition choice. What this check owns is the name a profile switch
+ *   removes with no other diagnostic.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   const allow = presetToolFace(config.allow)
