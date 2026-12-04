@@ -159,18 +159,6 @@ it('allows supported bundle activation and permits deselecting an unsupported sa
   expect(await manager.setBundleEnabled('extra', false)).toMatchObject({ changed: true, application: 'applied' })
 })
 
-it('leaves a selected bundle\'s row that an earlier layer owns disabled until the bundle is deselected', async () => {
-  const { manager, dir, bundle, profile } = await fixture()
-  bundle('owned', [{ id: 'optional-tool-session-query', name: './plugin.mjs' }])
-  expect(await manager.setBundleEnabled('owned', true)).toMatchObject({ changed: true, application: 'applied' })
-  // Composition warnings belong to the launcher that mounts the profile; this case reads rows only.
-  const composed = composeEntries([readProfilePatches('test', profile)], () => {})
-  expect(composed.find(row => row.id === 'optional-tool-session-query')).toMatchObject({ disabled: true })
-  expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toMatch(/optional-tool-session-query[\s\S]*disabled: true/u)
-  expect(await manager.setBundleEnabled('owned', false)).toMatchObject({ changed: true, application: 'applied' })
-  expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).not.toContain('optional-tool-session-query')
-})
-
 it.each(['network', 'timeout'] as const)('stops a GitHub %s before pnpm and attributes it to the repository', async (kind) => {
   const { ctx, manager, dir, connection } = await fixture()
   const chunks: PluginInstallLogChunk[] = []

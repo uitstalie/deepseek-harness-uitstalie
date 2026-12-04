@@ -87,8 +87,11 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const require = createRequire(import.meta.url)
     const app = require(join(root, 'packages/boot/app-boot/lib/index.js')) as typeof import('@deepseek-ai/dsh-app-boot')
     const cmdline = require(join(root, 'packages/boot/cmdline/lib/index.js')) as typeof import('@deepseek-ai/dsh-cmdline')
+    const official = require(join(root, 'packages/util/official-bundles/lib/index.js')) as
+      { PROFILE_TEMPLATES: Record<string, { bundles: readonly string[] }> }
     const directory = join(home, 'profiles', 'web')
-    app.initProfile(directory, ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
+    // Boot from the shipped default list so the case covers what a new profile actually composes.
+    app.initProfile(directory, official.PROFILE_TEMPLATES.web!.bundles)
     await writeFile(join(directory, 'cordis.yml'), '[]\n')
     await writeFile(join(directory, 'cordis.patch.yml'), JSON.stringify([
       { id: 'agent-default-model', config: { provider: 'bundle-test', model: 'scripted' } },
@@ -162,7 +165,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     if (enabled) selected.add(name)
     const result = await ctx.pluginManager.setBundleEnabled(name, enabled)
     if (!enabled && result.application === 'applied') selected.delete(name)
-    expect(result, JSON.stringify(result)).toMatchObject({ changed: true, application: 'applied' })
+    // A bundle the shipped template already selects reports changed: false when enabled again.
+    expect(result, JSON.stringify(result)).toMatchObject({ application: 'applied' })
   }
 
   /** Tools an Agent's next step can call, directly or from programs; without an Agent, the deployment root's entries. */
@@ -173,7 +177,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     .flatMap(message => message.role === 'tool' && message.toolCallId === callId ? message.content : [])
     .flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
 
-  it('keeps the default host and minimal tool catalogs while every optional bundle is off', async () => {
+  it('keeps the shipped default tool catalogs and the minimal face', async () => {
     const minimal = await agent('minimal')
     const standard = await agent()
     expect(await names()).toEqual(['team_task_create', 'team_task_get', 'team_task_list', 'team_task_update'])
@@ -181,7 +185,9 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(await names(minimal.agent)).toEqual([
       process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message', 'writing_lint',
     ])
-    for (const name of ['str_replace_editor', 'session_search', 'terminal_open', 'user_terminal_list', 'ralph']) expect(await names(standard.agent)).not.toContain(name)
+    // Session search ships selected by default; the other optional bundles stay off.
+    expect(await names(standard.agent)).toContain('session_search')
+    for (const name of ['str_replace_editor', 'terminal_open', 'user_terminal_list', 'ralph']) expect(await names(standard.agent)).not.toContain(name)
     expect((await ctx.skills.list({ cwd: workspace, scope: standard.agent })).some(skill => skill.name === 'dsh-badge')).toBe(false)
   })
 
@@ -340,14 +346,16 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(titleRequests(restored.agent)[0]?.data.titleProvider).toBe('session-title-first-prompt-llm')
   })
 
-  it('composes all five bundles as global tools across every preset', async () => {
+  it('composes all five bundles as global tools across the host-face presets', async () => {
     for (const name of Object.values(bundles)) await select(name, true)
     let coded: Agent | undefined
-    for (const preset of ['standard', 'cordis', 'ptc', 'minimal']) {
+    for (const preset of ['standard', 'cordis', 'ptc']) {
       const owner = await agent(preset)
       expect(await names(owner.agent)).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'user_terminal_read', 'ralph']))
       if (preset === 'ptc') coded = owner.agent
     }
+    // The minimal preset declares its own face, so the global tools stay outside it.
+    expect(await names((await agent('minimal')).agent)).not.toContain('session_search')
     if (coded === undefined) throw new Error('the PTC Agent was not created')
     await turn(coded, 'Read this session lineage and load the badge through one program.', [
       toolCallResponse('combined-program', 'run_code', {
@@ -360,5 +368,17 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(await names()).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'ralph']))
     for (const name of Object.values(bundles).reverse()) await select(name, false)
     expect(await names((await agent()).agent)).not.toContain('session_search')
+  })
+
+  it('keeps the search tool through repeated enable and disable round trips', async () => {
+    // An earlier case leaves the bundle off; the default-on state is asserted by the PTC case.
+    await select(bundles.search, true)
+    expect(await names((await agent()).agent)).toContain('session_search')
+    for (let round = 0; round < 2; round += 1) {
+      await select(bundles.search, false)
+      expect(await names((await agent()).agent)).not.toContain('session_search')
+      await select(bundles.search, true)
+      expect(await names((await agent()).agent)).toContain('session_search')
+    }
   })
 })

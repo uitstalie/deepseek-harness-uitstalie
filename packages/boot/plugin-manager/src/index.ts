@@ -34,7 +34,7 @@ import { classifyInstallFailure } from './install-failure.ts'
 import { officialBundleInstallTarget } from './official-install-target.ts'
 import { dependencySpec, InvalidInstallSpecError, parseInstallSpec, pinnedGitOrigin, type ParsedInstallSpec } from './install-spec.ts'
 import { attributeFailure, normalizeRegistry, NPMMIRROR_REGISTRY, registryPlan } from './registry.ts'
-import { flatten, removePluginOverride, writePluginEnabled } from './patch.ts'
+import { flatten, writePluginEnabled } from './patch.ts'
 import { incompatiblePlugin, ManagementFailure } from './failure.ts'
 import { PluginManagerError, readProfileState } from './error.ts'
 import { installPluginReference } from './plugin-reference.ts'
@@ -255,20 +255,6 @@ type Reload = Pick<ChangeResult, 'warnings' | 'restartReason'>
 function bundleSelection(manifest: ProfileManifest): readonly string[] {
   return manifest.dsh?.profile?.bundles ?? []
 }
-
-/**
- * Rows an earlier composition layer already owns, by entry id.
- *
- * A selected bundle whose patch inserts one of these rows mounts a second copy of
- * a capability an earlier layer provides: the base layer owns `tool-session-query`,
- * and the optional session-search bundle's `optional-tool-session-query` row
- * registers the same `session_search` tool under its isolated session-query
- * service. Selecting that bundle therefore disables the bundle's copy in the
- * profile patch, which composes after every bundle layer. A row id this table no
- * longer names would leave the second registration in place, and the bundle's
- * enablement fails loudly on the duplicate tool.
- */
-const ROWS_OWNED_BY_EARLIER_LAYERS: ReadonlySet<string> = new Set(['optional-tool-session-query'])
 
 /**
  * The package an installation spec names before pnpm runs: a registry name, a local directory's manifest name, or the
@@ -1350,30 +1336,7 @@ export class PluginManager extends TypertRemoteService {
     if (JSON.stringify(previous) === JSON.stringify(bundles)) return
     manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
     await saveManifest(this.profile.dir, manifest)
-    await this.settleEarlierOwnedRows(name, enabled)
     if (enabled) this.protectsManager(name)
-  }
-
-  /**
-   * Leave a selected bundle's copies of {@link ROWS_OWNED_BY_EARLIER_LAYERS} disabled
-   * in the profile patch, which composes after every bundle layer; deselecting the
-   * bundle removes the switch again.
-   * @param name - bundle package name.
-   * @param enabled - whether the bundle stays selected.
-   */
-  private async settleEarlierOwnedRows(name: string, enabled: boolean): Promise<void> {
-    let rows: EntryOptions[]
-    try {
-      rows = this.bundleRows(name)
-    } catch (_unreadableBundle) {
-      // A bundle that no longer composes contributes none of these rows, so there is nothing to switch off.
-      return
-    }
-    for (const row of rows) {
-      if (typeof row.id !== 'string' || !ROWS_OWNED_BY_EARLIER_LAYERS.has(row.id)) continue
-      if (enabled) await writePluginEnabled(this.profile, row.id, typeof row.name === 'string' ? row.name : '', false)
-      else await removePluginOverride(this.profile, row.id)
-    }
   }
 
   private bundleRows(name: string): EntryOptions[] {

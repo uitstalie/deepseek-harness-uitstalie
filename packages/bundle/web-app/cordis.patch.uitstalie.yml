@@ -38,11 +38,6 @@
     - id: ui-common-view
       name: '@deepseek-ai/dsh-client-common-view'
 
-- id: session-query-sqlite
-  config:
-    path: ':memory:'
-    openAt: first-search
-
 # 全能档不要个性化推荐：official-plugins / personalized-pages 两个推荐技能与
 # 源码分析无关。上游 action-cards 的 `enabled` 开关在这里默认关掉（分支组合层），
 # 关掉后这两个技能既不进技能目录也不可加载；卡片框架行保持挂载，避免把上游产品包
