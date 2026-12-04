@@ -330,6 +330,22 @@ describe.each(modes)('EOF migration refusal ($compression, $access)', ({ compres
       .rejects.toMatchObject({ code: 'ENOENT' })
   })
 
+  it('refuses a direct V3 source in the retired plugin namespace without publishing a successor', async () => {
+    const rows = [...releasedPrefix, { type: 'user/message', surfaceOp: 'append', data: {
+      ...question, id: 'forged', source: { kind: 'plugin:third-party-context' },
+    } }]
+    const path = await store(3, compression, rows)
+    const original = await observe(path)
+    const message = `message source at seq ${String(releasedPrefix.length)} has kind "plugin:third-party-context", which names plugin "third-party-context" in the retired plugin namespace; no installed producer owns it`
+      + '; source v3 artifact remains unchanged (raw log: ' + path + ')'
+    const ctx = await mount(compression)
+    await expectRefusal(ctx, access, path, message)
+    expect(await observe(path)).toEqual(original)
+    await expectOnlyGenerations([path])
+    await expect(stat(generationLogPath(root, undefined, id, SESSION_FORMAT_VERSION, compression)))
+      .rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
   it('refuses a V3 watermark claiming V4 without publishing a successor', async () => {
     const marker = { type: 'session-log-deepseek/delivery-accepted', data: {
       sessionId: id, throughSeq: 0, sessionFormatVersion: 4,

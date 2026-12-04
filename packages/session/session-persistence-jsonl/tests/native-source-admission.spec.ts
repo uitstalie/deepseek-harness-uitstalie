@@ -56,6 +56,15 @@ describe.each(modes)('native message-source admission ($compression, $access)', 
     expect(await readFile(path)).toEqual(bytes)
   })
 
+  it('refuses a forged plugin-namespace kind as damaged history', async () => {
+    const { ctx, path, bytes } = await stored({ kind: 'plugin:third-party-context' })
+    const opened = ctx.sessionPersistence.open(id, access).then(async (handle) => { await handle.close() })
+    await expect(opened).rejects.toBeInstanceOf(SessionPersistenceCorruptionError)
+    await expect(opened).rejects.toThrow('damaged history: kind "plugin:third-party-context" names plugin "third-party-context"')
+    expect(await readFile(path)).toEqual(bytes)
+    expect((await readdir(dirname(path))).filter(name => name !== 'session.lock')).toHaveLength(1)
+  })
+
   it('preserves external attribution and own JSON metadata without a producer installed', async () => {
     const source = JSON.parse('{"kind":"external-producer","__proto__":{"retain":true},"metadata":{"count":1}}') as unknown
     const { ctx, path, bytes, event } = await stored(source)

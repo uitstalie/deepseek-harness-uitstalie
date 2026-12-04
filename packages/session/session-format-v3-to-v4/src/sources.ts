@@ -55,6 +55,18 @@ const RELEASED_SAME_NAME_PRODUCERS: ReadonlySet<string> = new Set([
   'dsh-session-title-llm',
 ])
 
+/** The `plugin:` namespace an earlier conversion used for an unlisted V3 plugin name. */
+const RETIRED_PLUGIN_KIND_PREFIX = 'plugin:'
+
+/**
+ * The plugin name a retired synthetic kind embeds, if it is one.
+ * @param kind - message source kind.
+ * @returns the embedded plugin name, or undefined for a direct producer kind.
+ */
+export function forgedPluginName(kind: string): string | undefined {
+  return kind.startsWith(RETIRED_PLUGIN_KIND_PREFIX) ? kind.slice(RETIRED_PLUGIN_KIND_PREFIX.length) : undefined
+}
+
 /**
  * Resolve the current producer kind for one released V3 plugin string.
  * The released tables are the only producer identities this edge can attest; an unlisted
@@ -113,5 +125,11 @@ export function rewriteV3MessageSource(
   const kind = source['kind']
   if (typeof kind !== 'string' || kind.length === 0) throw new SessionFormatError(`message source at seq ${seq} requires a nonempty kind`)
   if (kind === 'plugin') return rewritePluginSource(source, seq, role)
+  const forged = forgedPluginName(kind)
+  if (forged !== undefined) {
+    throw new SessionFormatUnsupportedMigrationError(
+      `message source at seq ${seq} has kind ${JSON.stringify(kind)}, which names plugin ${JSON.stringify(forged)} in the retired plugin namespace; no installed producer owns it`,
+    )
+  }
   return source
 }

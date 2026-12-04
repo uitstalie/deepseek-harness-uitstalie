@@ -117,7 +117,7 @@ V3 未知内容标签变为 `plugin:<original-type>`，其他字段原样保留�
 | `session/title-llm-request` | 每个 `data.messages[]` 成员 |
 | `developer/message` | 仅由原生遍历器处理；未知可忽略 V3 事件被命名空间化，其 payload 不被访问 |
 
-插件来源要求字符串 `plugin`，允许空字符串。转换移除该属性、替换 `kind`，并保留其他所有自有 JSON 属性。已发布生产者映射表未列出的插件名以不支持的迁移拒绝：本边只写入某个在装生产者拥有的 producer kind，绝不凭空写出 `plugin:<name>`。直接来源 kind 必须为非空字符串。转换不从消息文本、工具参数、配置或当前文件推断缺失元数据。
+插件来源要求字符串 `plugin`，允许空字符串。转换移除该属性、替换 `kind`，并保留其他所有自有 JSON 属性。已发布生产者映射表未列出的插件名以不支持的迁移拒绝：本边只写入某个在装生产者拥有的 producer kind，绝不凭空写出 `plugin:<name>`。直接来源 kind 必须为非空字符串；位于已退役 `plugin:` 命名空间的直接 kind 会被拒绝，因为它指向本转换无法归属的插件。转换不从消息文本、工具参数、配置或当前文件推断缺失元数据。
 
 | 精确的 V3 `plugin` | V4 `kind` |
 |---|---|
@@ -131,7 +131,7 @@ V3 未知内容标签变为 `plugin:<original-type>`，其他字段原样保留�
 
 同名生产者为 `agent-instructions`、`session-reference`、`team-message`、`goal`、`skill-invocation`、`skill-catalog`、`coordinator`、`subagent-report`、`subagent-settled`、`webhook`、`agent-message`、`model-selection`、`plan-mode`、`time-context`、`tmux-context`、`user-approval`、`repeat-tool-reminder`、`tool-cordis`、`cordis-host-runner`、`tool-goal`、`tool-jobs`、`hooks-codex`、`hooks-claude-code`、`schedule` 和 `dsh-session-title-llm`。
 
-直接来源保留原 kind 和每个自有 JSON 字段，包括未知或已有前缀的 kind；这套开放词汇属于原生 V4 生产者，不属于本历史转换。
+直接来源保留原 kind 和每个自有 JSON 字段，包括未知或已有前缀的 kind；这套开放词汇属于原生 V4 生产者，不属于本历史转换。`plugin:` 前缀是唯一的保留例外：它是随本转换一同退役的合成命名空间。
 
 来源查找不递归进行。捕获的请求文本、assistant 回放状态与流、工具参数／内容元数据、Team 载荷以及任意嵌套对象均保留，除非另有明确命名的规则适用。
 
@@ -220,7 +220,7 @@ Stage 之前先执行 V3 物理解码与 header 校验。Stage 按上述规范�
 | Request header | 拒绝已退役的 `header.system`（包括空值）及格式错误的 header／data 记录；已安装 Session 检查当前 config、reason、adapter-default 标记，并要求省略空 `tools` / `adapterDefaults`。 |
 | 工具结果 | 要求 tool 角色、非空消息／调用 id、匹配的 `source.kind: 'tool'` 与 `source.callId`、直接数组 content、不含已退役结果 wrapper，以及存在时为布尔值的 `isError`。`data.error` 要求 `isError: true`。 |
 | System 消息 | 要求正 turn／step、非空 id、system 角色、数组 content 和 system-prompt 来源。检查已知 text／reasoning、tool-call 及 image 字段；拒绝已退役 tool-result wrapper。额外 JSON 元数据及可通过合并扩展的 block kind 不会被全局删除。 |
-| 生产者归属 | 被解释的消息槽要求对象 source，以及非空且不是 `plugin` 的 kind。未知归属和自有 JSON 元数据保留；这不授予生产者运行时权限。 |
+| 生产者归属 | 被解释的消息槽要求对象 source，以及非空、且既不是已退役 `plugin` 包装 kind、也不是 `plugin:` 合成 kind 的 kind。后者按 damaged history 报错并点名插件。未知归属和自有 JSON 元数据保留；这不授予生产者运行时权限。 |
 
 五种表面事件都要求 `surfaceOp`。存在的 `sourceEventSeqs` 必须是非空数组，包含互异、更早、非负的安全整数序号；`assistant/message` 必须省略它。由于替换必须引用全部移除节点，assistant 事件自身不能替换表面区间。已知纯日志事件不能携带任一字段。替换对象只能包含 `op: 'replace'`、`startSeq` 与 `endSeq`；旧端点名、混合写法及额外键均被拒绝。
 

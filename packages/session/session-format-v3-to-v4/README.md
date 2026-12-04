@@ -117,7 +117,7 @@ The [message walker](src/sources.ts) visits only these payload positions. It con
 | `session/title-llm-request` | Each `data.messages[]` member |
 | `developer/message` | Native walker only; an unknown ignorable V3 event is namespaced and its payload is not visited |
 
-A plugin source requires a string `plugin`, including the empty string. Conversion removes that property, replaces `kind`, and preserves every other own JSON property. A plugin name the released producer tables do not list is refused as unsupported migration: this edge writes only a producer kind some installed producer owns, never an invented `plugin:<name>`. Direct source kinds must be nonempty strings. Conversion does not infer missing metadata from message text, tool arguments, configuration, or current files.
+A plugin source requires a string `plugin`, including the empty string. Conversion removes that property, replaces `kind`, and preserves every other own JSON property. A plugin name the released producer tables do not list is refused as unsupported migration: this edge writes only a producer kind some installed producer owns, never an invented `plugin:<name>`. Direct source kinds must be nonempty strings, and a direct kind in the retired `plugin:` namespace is refused because it names a plugin the conversion cannot attribute. Conversion does not infer missing metadata from message text, tool arguments, configuration, or current files.
 
 | Exact V3 `plugin` | V4 `kind` |
 |---|---|
@@ -131,7 +131,7 @@ A plugin source requires a string `plugin`, including the empty string. Conversi
 
 The same-name producers are `agent-instructions`, `session-reference`, `team-message`, `goal`, `skill-invocation`, `skill-catalog`, `coordinator`, `subagent-report`, `subagent-settled`, `webhook`, `agent-message`, `model-selection`, `plan-mode`, `time-context`, `tmux-context`, `user-approval`, `repeat-tool-reminder`, `tool-cordis`, `cordis-host-runner`, `tool-goal`, `tool-jobs`, `hooks-codex`, `hooks-claude-code`, `schedule`, and `dsh-session-title-llm`.
 
-Direct sources, including unknown and already-prefixed kinds, keep their original kind and every own JSON field; that open vocabulary belongs to native V4 producers, not to this historical conversion.
+Direct sources, including unknown and already-prefixed kinds, keep their original kind and every own JSON field; that open vocabulary belongs to native V4 producers, not to this historical conversion. The `plugin:` prefix is the one reserved exception: it is the synthetic namespace retired with this conversion.
 
 There is no recursive source search. Captured request text, assistant replay state and streams, tool arguments/content metadata, Team payloads, and arbitrary nested objects remain unchanged unless another explicitly named rule applies.
 
@@ -220,7 +220,7 @@ An input already marked V4 never runs V3→V4. Native validation preserves recor
 | Request header | Reject retired `header.system`, even empty, and malformed header/data records; installed Session checks current config, reason, adapter-default markers, and omission of empty `tools` / `adapterDefaults`. |
 | Tool result | Require role `tool`, nonempty message/call ids, matching `source.kind: 'tool'` and `source.callId`, direct array content, no retired result wrapper, and boolean `isError` when present. `data.error` requires `isError: true`. |
 | System message | Require positive turn/step, nonempty id, role `system`, array content, and system-prompt source. Known text/reasoning, tool-call, and image fields are checked; retired tool-result wrappers are refused. Additional JSON metadata and merge-extensible block kinds are not globally stripped. |
-| Producer attribution | Interpreted message slots require an object source with a nonempty, non-`plugin` kind. Unknown attribution and own JSON metadata survive; this does not grant a producer runtime authority. |
+| Producer attribution | Interpreted message slots require an object source with a nonempty kind that is neither the retired `plugin` wrapper kind nor a `plugin:` synthetic kind. The latter is reported as damaged history naming the plugin. Unknown attribution and own JSON metadata survive; this does not grant a producer runtime authority. |
 
 All five surface event types require `surfaceOp`. A present `sourceEventSeqs` must be a nonempty array of unique earlier nonnegative safe-integer sequences; `assistant/message` must omit it. Because a replacement must cite all removed nodes, an assistant event cannot itself replace a surface span. Known log-only events carry neither field. A replacement object has exactly `op: 'replace'`, `startSeq`, and `endSeq`; old endpoint names, mixed spellings, and extra keys are refused.
 

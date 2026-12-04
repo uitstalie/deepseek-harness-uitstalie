@@ -90,9 +90,15 @@ describe('external V3 source identities', () => {
       .toThrow(`plugin source at seq 1 names ${JSON.stringify(name)}, which has no current producer kind`)
   })
 
-  it.each(['acme', 'plugin:acme', 'source:acme', 'message', 'x/y', '\ud800', '__proto__'])('preserves direct source kind %j and its metadata', (kind) => {
+  it.each(['acme', 'source:acme', 'message', 'x/y', '\ud800', '__proto__'])('preserves direct source kind %j and its metadata', (kind) => {
     const source = { kind, payload: { kind: 'plugin', plugin: kind } }
     expect(rewriteV3MessageSource(source, 1, 'user')).toBe(source)
+  })
+
+  it.each(['plugin:acme', 'plugin:'])('refuses the forged plugin namespace kind %j', (kind) => {
+    const plugin = kind.slice('plugin:'.length)
+    expect(() => rewriteV3MessageSource({ kind, payload: { kind: 'plugin', plugin } }, 1, 'user'))
+      .toThrow(`message source at seq 1 has kind ${JSON.stringify(kind)}, which names plugin ${JSON.stringify(plugin)} in the retired plugin namespace; no installed producer owns it`)
   })
 
   it('preserves native V3 sources and converts plugin wrappers', () => {

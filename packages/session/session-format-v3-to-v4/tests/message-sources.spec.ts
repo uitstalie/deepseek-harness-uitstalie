@@ -27,7 +27,7 @@ describe('V4 source admission', () => {
     expect(before['kind']).toBe('plugin')
   })
 
-  it.each(['acme', 'plugin:acme', 'source:acme', '__proto__'])('retains direct source kind %s through migration and native restore', (kind) => {
+  it.each(['acme', 'source:acme', '__proto__'])('retains direct source kind %s through migration and native restore', (kind) => {
     const source = { kind, extra: { kind: 'plugin', plugin: 'opaque' } }
     const migrated = restore(source, 3)
     expect(migrated.events[0]?.data).toMatchObject({ source })
@@ -35,7 +35,7 @@ describe('V4 source admission', () => {
   })
 
   it('rejects missing, malformed, empty, and retired source kinds', () => {
-    for (const source of [null, [], {}, { kind: '' }, { kind: 1 }, { kind: 'plugin', plugin: 'compact' }]) {
+    for (const source of [null, [], {}, { kind: '' }, { kind: 1 }, { kind: 'plugin', plugin: 'compact' }, { kind: 'plugin:acme' }]) {
       expect(() => restore(source)).toThrow(/producer-owned source kind/)
       expect(() => { assertV4MessageSources(event(source)) }).toThrow(/producer-owned source kind/)
     }
@@ -50,6 +50,25 @@ describe('V4 source admission', () => {
       decoder.decodeRow(null, output)
       expect(() => { decoder.decodeRow(row, output) }).toThrow(/producer-owned source kind/)
       expect(() => sessionFormatCatalog.encodeCurrentEvent(row)).toThrow(/producer-owned source kind/)
+    }
+  })
+
+  it('rejects forged plugin-namespace kinds as damaged history in every declared message slot', () => {
+    const source = { kind: 'plugin:third-party-context' }
+    expect(() => restore(source)).toThrow(/damaged history.*third-party-context/)
+    expect(() => { assertV4MessageSources(event(source)) }).toThrow(/damaged history.*third-party-context/)
+    const message = event(source).data as SessionFormatJsonObject
+    const developer = { ...message, id: 'developer', role: 'developer' }
+    const rows = [event(source), ...['system/message', 'assistant/message', 'tool/result']
+      .map(type => ({ type, seq: 0, time: 1, data: { message } })),
+    { type: 'developer/message', seq: 0, time: 1, data: { turn: 1, step: 1, message: developer } },
+    { type: 'agent/inbox/spliced', seq: 0, time: 1, data: { inserted: [message] } },
+    { type: 'session/title-llm-request', seq: 0, time: 1, data: { messages: [message] } }]
+    for (const row of rows) {
+      const decoder = releasedV4SessionFormatCodec.createDecoder(header, 'recoverable')
+      const output = new SessionFormatEventCollector()
+      expect(() => { decoder.decodeRow(row, output) }).toThrow(/damaged history/)
+      expect(() => sessionFormatCatalog.encodeCurrentEvent(row)).toThrow(/damaged history/)
     }
   })
 

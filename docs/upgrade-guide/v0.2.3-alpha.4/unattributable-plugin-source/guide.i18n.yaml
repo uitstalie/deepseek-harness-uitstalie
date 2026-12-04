@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/unattributable-plugin-source/guide.md
 /:
-  en: 9a54ba8f10122cc8
-  zh: 0597bdd51dcfa6f7
+  en: 0505c67bc397eb9c
+  zh: 667bcb03cbb8da18
 /an-unattributable-v3-plugin-source-refuses-migration:
   en: a191081ba8f117b1
   zh: fe58525f5ccfd003
 /an-unattributable-v3-plugin-source-refuses-migration/change:
-  en: d8e9457ccaa1f064
-  zh: f8f33b0b4eb29265
+  en: 3dceddfaae1fdc1f
+  zh: 103cb3ec14b7b85b
 /an-unattributable-v3-plugin-source-refuses-migration/migration:
-  en: db8b6037baebe25f
-  zh: 15bc448e0640ff0f
+  en: 7690dbb65d56c51d
+  zh: bdd0ea7f37ccc0fd
