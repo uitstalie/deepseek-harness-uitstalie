@@ -181,7 +181,9 @@ export function apply(ctx: Context, config: Config): void {
   }
   ctx.on('agent/created', ({ agent }) => { restore(agent) })
   ctx.effect(() => tools.register(defineTool({
-    lease: 'read',
+    // The Office renderer spawns and the rendered PNGs are saved through the
+    // attachment service, so the call produces files rather than only reading.
+    lease: 'write',
     name: 'document_render',
     description: 'Render document pages, slides, or worksheet areas as images you can view.',
     parameters: RENDER_PARAMETERS,

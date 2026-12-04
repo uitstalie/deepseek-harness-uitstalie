@@ -107,7 +107,9 @@ export function apply(ctx: Context, config: Config): void {
   })
 
   ctx.tools.register(defineTool({
-    lease: 'write',
+    // Definition, reference, implementation, and hover requests only read
+    // language-server state.
+    lease: 'read',
     name: 'lsp',
     description:
       'Query a language server for precise code navigation. operation is one of goToDefinition, findReferences, goToImplementation, hover. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',

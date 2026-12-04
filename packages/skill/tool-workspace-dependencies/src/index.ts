@@ -320,7 +320,9 @@ export function apply(ctx: Context, config: Config): void {
     await preparation?.catch(() => undefined)
   })
   ctx.tools.register(defineTool({
-    lease: 'read',
+    // A configured installation copies the bundled runtime payload into the
+    // Harness home before answering, so this call is not a pure read.
+    lease: 'write',
     name: 'load_workspace_dependencies',
     description: 'Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.',
     parameters: {},

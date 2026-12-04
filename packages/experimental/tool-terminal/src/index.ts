@@ -330,7 +330,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'write',
+    lease: 'read',
     name: 'terminal_read',
     description: 'Read a bounded page of retained output from a persistent terminal without sending input.',
     parameters: {
@@ -444,7 +444,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }))
 
   ctx.tools.register(defineTool({
-    lease: 'write',
+    lease: 'read',
     name: 'terminal_list',
     description: 'List persistent terminal sessions owned by the current agent.',
     parameters: {},

@@ -32,7 +32,7 @@ export function registerResourceTools(ctx: Context, request: RequestResource): (
   // All three tools are read-only and parallel-safe; `McpResourceProvider.request` settles concurrent requests independently.
   const dispose = ctx.effect(function* () {
     yield ctx.tools.register(defineTool({
-      lease: 'write',
+      lease: 'read',
       name: 'list_mcp_resources',
       description: 'List resources available from an MCP server.',
       parameters: listParameters,
@@ -43,7 +43,7 @@ export function registerResourceTools(ctx: Context, request: RequestResource): (
       }, exec),
     }))
     yield ctx.tools.register(defineTool({
-      lease: 'write',
+      lease: 'read',
       name: 'list_mcp_resource_templates',
       description: 'List parameterized resource URI templates from an MCP server.',
       parameters: listParameters,
@@ -54,7 +54,7 @@ export function registerResourceTools(ctx: Context, request: RequestResource): (
       }, exec),
     }))
     yield ctx.tools.register(defineTool({
-      lease: 'write',
+      lease: 'read',
       name: 'read_mcp_resource',
       description: 'Read an MCP resource by URI from the named server. Use a listed URI or an expanded resource template.',
       parameters: {
