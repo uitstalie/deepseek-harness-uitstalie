@@ -1,7 +1,8 @@
-# Invalid optional provider override used to prove best-effort startup continues.
+# Invalid optional router override used to prove best-effort startup continues.
+# The fork's base layer disables the upstream pi-ai provider row and mounts the
+# llm-plus router instead, so the optional provider a broken overlay can break is
+# llm-plus.
 
-- id: llm-pi-ai
+- id: llm-plus
   config:
-    providers:
-      - provider: openai
-        apiKey: keyless-invalid-shape
+    routes: not-a-route-map
