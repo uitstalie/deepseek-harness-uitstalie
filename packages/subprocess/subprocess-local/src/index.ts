@@ -298,8 +298,8 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
     return { platform, ...defaultShell === undefined ? {} : { defaultShell } }
   }
 
-  // Local PTY allocation is synchronous, but the provider contract permits remote asynchronous allocation.
-  // oxlint-disable-next-line typescript/require-await -- Preserve promise rejection semantics at the async provider contract.
+  // Local PTY allocation is synchronous on POSIX, but the provider contract permits remote asynchronous
+  // allocation; a ConPTY backend publishes its shell pid on a later turn (see `publishedTerminalPid`).
   async spawnTerminal(spec: SubprocessTerminalSpawnSpec): Promise<SubprocessTerminalHandle> {
     const file = spec.argv[0]
     if (file === undefined || file.length === 0) {
@@ -342,6 +342,14 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
       activity?.dispose()
       throw error
     }
+    try {
+      await publishedTerminalPid(terminal, spec.signal)
+    } catch (error) {
+      scope?.cleanup()
+      activity?.dispose()
+      try { terminal.kill() } catch (_terminalAlreadyExited) { /* the spawn failure owns the outcome */ }
+      throw error
+    }
     // oxlint-disable-next-line eslint/prefer-const -- The owner can query readiness before the handle is published.
     let handle: LocalTerminalHandle | undefined
     const directSettlement = Promise.withResolvers<void>()
@@ -379,6 +387,36 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
     void handle.done.then(release, release).catch(() => {})
     return handle
   }
+}
+
+/** How long a PTY backend may take to publish the shell process id after spawn(). */
+const TERMINAL_PID_TIMEOUT_MS = 2_000
+
+/**
+ * Wait for the PTY backend to publish its shell process id.
+ *
+ * node-pty's ConPTY backend assigns `pid` on a later turn, so reading it right
+ * after spawn() yields 0 on Windows; a handle that captured that 0 would
+ * inspect, signal, and terminate a process that does not exist. A backend that
+ * never publishes a pid is a spawn failure the caller must see.
+ * @param terminal - the spawned PTY.
+ * @param signal - spawn cancellation.
+ * @returns the shell pid, once positive.
+ * @throws {SubprocessError} `SUBPROCESS_SPAWN_FAILED` when no pid appears in time.
+ */
+async function publishedTerminalPid(terminal: NodePty.IPty, signal: AbortSignal | undefined): Promise<number> {
+  const deadline = Date.now() + TERMINAL_PID_TIMEOUT_MS
+  while (terminal.pid <= 0) {
+    signal?.throwIfAborted()
+    if (Date.now() >= deadline) {
+      throw new SubprocessError(
+        'subprocess-local: the PTY backend did not publish the shell process id',
+        'SUBPROCESS_SPAWN_FAILED',
+      )
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, 5))
+  }
+  return terminal.pid
 }
 
 /** Whether `path` is a regular file the current user may execute; rejects when `path` cannot be inspected. */
