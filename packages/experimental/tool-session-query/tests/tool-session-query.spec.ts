@@ -2142,7 +2142,7 @@ describe('session search index readiness surface', () => {
   it('returns explicit progress instead of searching while the index builds', async () => {
     FakeQuery.indexStatus = {
       state: 'building',
-      path: '/home/user/.dsh/storages/session-search.sqlite',
+      path: '/home/user/.dsh/cache/session-search.sqlite',
       phase: 'reading',
       indexedSessions: 120,
       totalSessions: 441,
@@ -2152,7 +2152,7 @@ describe('session search index readiness surface', () => {
     const result = text(await mounted.call('session_search', { query: 'needle' }))
     expect(result).toContain('not ready yet')
     expect(result).toContain('120 of 441 sessions (27%)')
-    expect(result).toContain('/home/user/.dsh/storages/session-search.sqlite')
+    expect(result).toContain('/home/user/.dsh/cache/session-search.sqlite')
     expect(result).toContain('This search did not run')
     expect(FakeQuery.sessionRequests).toEqual([])
   })
@@ -2160,7 +2160,7 @@ describe('session search index readiness surface', () => {
   it('returns the build failure cause and index path for both search tools', async () => {
     FakeQuery.indexStatus = {
       state: 'failed',
-      path: '/home/user/.dsh/storages/session-search.sqlite',
+      path: '/home/user/.dsh/cache/session-search.sqlite',
       reason: 'SQLITE_IOERR: disk I/O error',
     }
     const mounted = await mount()
@@ -2169,7 +2169,7 @@ describe('session search index readiness surface', () => {
       const result = text(await mounted.call(name, { query: 'needle' }))
       expect(result).toContain('unavailable')
       expect(result).toContain('SQLITE_IOERR: disk I/O error')
-      expect(result).toContain('/home/user/.dsh/storages/session-search.sqlite')
+      expect(result).toContain('/home/user/.dsh/cache/session-search.sqlite')
       expect(result).toContain('This search did not run')
     }
     expect(FakeQuery.sessionRequests).toEqual([])

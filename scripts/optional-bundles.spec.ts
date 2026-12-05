@@ -247,7 +247,7 @@ describe('optional bundles', () => {
     const search = composed.find(row => row.id === 'optional-session-search')
     expect(search?.isolate).toEqual({ sessionQuery: true })
     expect(search?.config).toEqual([
-      { id: 'optional-session-query-sqlite', name: '@deepseek-ai/dsh-session-query-sqlite', config: { path: { __jsExpr: "dshHomePath('storages', 'session-search.sqlite')" }, openAt: 'startup', indexAt: 'startup' } }, // uitstalie-deepseek-flash, 2026/12/05, P27, 该行改为落盘索引并在启动时后台建库
+      { id: 'optional-session-query-sqlite', name: '@deepseek-ai/dsh-session-query-sqlite', config: { path: { __jsExpr: "dshHomePath('cache', 'session-search.sqlite')" }, openAt: 'startup', indexAt: 'startup' } }, // uitstalie-deepseek-flash, 2026/12/05, P27, 该行改为落盘索引并在启动时后台建库
       { id: 'optional-tool-session-query', name: '@deepseek-ai/dsh-tool-session-query' },
     ])
     expect(composed.find(row => row.id === 'session-query-sqlite')?.config).toEqual({ path: ':memory:', openAt: 'never' })
