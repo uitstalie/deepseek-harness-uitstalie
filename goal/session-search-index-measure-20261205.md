@@ -4,7 +4,7 @@
 
 ## 1. 实测
 
-环境：Windows，Node v26.13.1，仓库 `D:\dqc\deepseek-harness-uitstalie-dev`（cli-desktop，HEAD `93507c4bda`）。真实组合：`new Context()` + `SessionStore` + `SessionProjectionRegistry` + `@deepseek-ai/dsh-session-persistence-jsonl` + `@deepseek-ai/dsh-session-query-sqlite`，读 `~/.dsh/sessions` 的副本（`tmp/measure/sessions`，robocopy 保持目录结构），测量脚本 `tmp/measure/reconcile-measure.mjs`（未入库）。
+环境：Windows，Node v26.13.1，仓库 `D:\dqc\deepseek-harness-uitstalie-dev`（cli-desktop，当时工作树 HEAD）。真实组合：`new Context()` + `SessionStore` + `SessionProjectionRegistry` + `@deepseek-ai/dsh-session-persistence-jsonl` + `@deepseek-ai/dsh-session-query-sqlite`，读 `~/.dsh/sessions` 的副本（`tmp/measure/sessions`，robocopy 保持目录结构），测量脚本 `tmp/measure/reconcile-measure.mjs`（未入库）。
 
 ### 1.1 语料口径
 
