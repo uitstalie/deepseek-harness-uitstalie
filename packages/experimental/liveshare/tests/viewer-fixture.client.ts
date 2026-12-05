@@ -35,6 +35,7 @@ import {
 import type { AttachmentIdType, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import type { RetryId } from '@deepseek-ai/dsh-llm-retry/types'
 import type { SessionTitleEventData, SessionTitleProviderId } from '@deepseek-ai/dsh-session-title/types'
+import type {} from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-tool-present/types'
 import type {
   SessionEvent,
@@ -52,7 +53,8 @@ import type { CommandDefinitionId, CommandId, CommandDescriptor, CommandExecutio
 import type { CredentialInfo } from '@deepseek-ai/dsh-credentials/types'
 import type { DirectoryListing as FixtureDirectoryListing } from '@deepseek-ai/dsh-host-directory-picker/types'
 import type { SettingsDescribeValue, SettingsNamespaceView } from '@deepseek-ai/dsh-settings/types'
-import { deriveEventMessage, foldSurface } from '@deepseek-ai/dsh-session/surface'
+import { deriveEventMessage } from '@deepseek-ai/dsh-session/types'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import type {
   ClientConnectionRpc, ConnectionRpcFailure, ConnectionRpcResult, RpcResult,
 } from '@deepseek-ai/dsh-client-connection/client'
@@ -439,7 +441,7 @@ const FIXTURE_GLOBAL_READS = [
   'commands/list', 'llm/listConfigurableProviders', 'llm/listProviders',
   'productAnalytics/enabled', 'productAnalytics/report', 'productAnalytics/watchPolicy',
   'speech/cancelPreparation', 'speech/catalog', 'speech/follow', 'speech/prepare', 'speech/transcribe',
-  'session/canOpenWorkspacePath', 'session/control', 'session/describe', 'session/list', 'session/modelCatalog', 'pluginEvents/follow',
+  'desktopFiles/canOpen', 'session/control', 'session/list', 'models/catalog', 'pluginEvents/follow',
   'workspace/follow',
 ] as const
 
@@ -799,7 +801,7 @@ const OPENAI_REASONING = {
   defaultEffort: 'medium',
 }
 
-/** Catalog served by `session/modelCatalog` (fresh copies per call). */
+/** Catalog served by `models/catalog` (fresh copies per call). */
 function fixtureModelGroups(): ModelProviderGroup[] {
   return [
     {
@@ -1340,11 +1342,9 @@ function tokenUsageOf(log: readonly SessionEvent[]): FixtureTokenUsageProjection
   for (const event of log) {
     const sample = usageSampleOf(event)
     if (sample === undefined) continue
-    const { inputTokens, outputTokens } = sample.usage
-    if (inputTokens === undefined || outputTokens === undefined) continue
     const buckets: FixtureTokenUsageProjection = {
-      uncachedInputTokens: inputTokens,
-      outputTokens,
+      uncachedInputTokens: sample.usage.inputTokens ?? 0,
+      outputTokens: sample.usage.outputTokens ?? 0,
       cacheReadTokens: sample.usage.cacheReadTokens ?? 0,
       cacheWriteTokens: sample.usage.cacheWriteTokens ?? 0,
     }
@@ -1530,9 +1530,7 @@ function contextPressureOf(
   for (const event of log) {
     const sample = usageSampleOf(event)
     if (sample === undefined) continue
-    // An absent prompt count leaves the pressure unknown, as in token-meter.
-    if (sample.usage.inputTokens === undefined) continue
-    pressureTokens = sample.usage.inputTokens
+    pressureTokens = (sample.usage.inputTokens ?? 0)
       + (sample.usage.cacheReadTokens ?? 0)
       + (sample.usage.cacheWriteTokens ?? 0)
   }
@@ -3169,7 +3167,7 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
     },
     /** End every open stream generator (client sees both streams close -> reconnect + resync path). */
     breakStreams(): void {
-      for (const breakNow of streamBreakers) breakNow()
+      for (const breakNow of [...streamBreakers]) breakNow()
     },
   }
   const timingDescriptor = Object.getOwnPropertyDescriptor(globalThis, '__fxTiming')
@@ -4109,20 +4107,11 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
             ],
           })
         }
-        case 'session/openWorkspacePath': {
+        case 'desktopFiles/open': {
           return sessionOk({ opened: true as const })
         }
-        case 'session/canOpenWorkspacePath': return Promise.resolve({ ok: true, value: true })
-        case 'session/describe': return Promise.resolve({
-          ok: true,
-          value: {
-            projections: { cache: { available: true } },
-            search: { available: true },
-            attachments: { available: true },
-            nativeOpen: { available: true },
-          },
-        })
-        case 'session/modelCatalog': return Promise.resolve({
+        case 'desktopFiles/canOpen': return Promise.resolve({ ok: true, value: true })
+        case 'models/catalog': return Promise.resolve({
           ok: true,
           value: {
             default: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },

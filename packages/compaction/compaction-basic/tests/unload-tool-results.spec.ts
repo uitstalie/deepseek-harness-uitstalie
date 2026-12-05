@@ -12,9 +12,11 @@ import LlmRuntime, {
   createUserMessage,
 } from '@deepseek-ai/dsh-llm'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { Session, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { Session, type SessionEvent, type SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const SIGNAL = new AbortController().signal
 
@@ -77,7 +79,7 @@ function appendToolTurn(
  * With `openResult` the open turn also carries a probe result that must stay.
  */
 function toolSession(closedTurns = 2, openResult = false, openTool = 'read'): Session {
-  const session = Session.create(brandString<SessionId>(`unload-${closedTurns}-${openResult}`))
+  const session = createDetachedSession(brandString<SessionId>(`unload-${closedTurns}-${openResult}`))
   for (let turn = 1; turn <= closedTurns; turn += 1) {
     appendToolTurn(session, turn)
     session.append('turn/end', { turn, reason: { kind: 'completed' } })
@@ -101,7 +103,7 @@ function preStep(ctx: Context, owner: Agent, turn: number): Promise<unknown> {
 
 /** One closed turn whose single tool result carries `content`, then an open turn. */
 function resultSession(content: string, name = 'read'): Session {
-  const session = Session.create(brandString<SessionId>(`result-${content.length}`))
+  const session = createDetachedSession(brandString<SessionId>(`result-${content.length}`))
   session.append('turn/start', { turn: 1 })
   const callId = brandString<ToolCallId>('result-call')
   session.append('assistant/message', {
@@ -222,7 +224,7 @@ describe('closed-turn tool-result unloading', () => {
 
   it('summarizes the first line and clips it in the pointer', async () => {
     const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
-    const session = Session.create(brandString<SessionId>('summary'))
+    const session = createDetachedSession(brandString<SessionId>('summary'))
     session.append('turn/start', { turn: 1 })
     const callId = brandString<ToolCallId>('summary-call')
     const long = `${'x'.repeat(UNLOAD_SUMMARY_CHARS + 50)} tail\nsecond line`
@@ -258,7 +260,7 @@ describe('closed-turn tool-result unloading', () => {
   it('skips wrapper lines, falls back for empty bodies, and clips the excerpt', async () => {
     const ctx = await harness({ unload: { toolResults: true, minPendingTokens: 0 } })
     const build = (content: string): Session => {
-      const session = Session.create(brandString<SessionId>(`wrapped-${content.length}`))
+      const session = createDetachedSession(brandString<SessionId>(`wrapped-${content.length}`))
       session.append('turn/start', { turn: 1 })
       const callId = brandString<ToolCallId>('wrapped-call')
       session.append('assistant/message', {

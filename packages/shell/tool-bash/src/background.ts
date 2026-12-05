@@ -47,11 +47,14 @@ function sandboxNotes(sandbox: ShellSandboxInfo | undefined, escalationModes: re
  * reported, not failed, exactly like the foreground rendering. Sandbox facts
  * join the detail, since a job's terminal reason is the one line every
  * reader — the model's status line, the roster row — shows.
- * @param proc - the settled process handle.
+ * @param proc - the settled process facts: a local process handle, or an environment command's exit.
  * @param escalationModes - escalation targets advertised by this composition.
  * @returns the outcome for the `ctx.jobs` registration.
  */
-export function processOutcome(proc: ShellProcess, escalationModes: readonly SandboxMode[] = []): JobOutcome {
+export function processOutcome(
+  proc: Pick<ShellProcess, 'status' | 'exitCode' | 'sandbox'> & { readonly signal: string | null },
+  escalationModes: readonly SandboxMode[] = [],
+): JobOutcome {
   // Real nonzero command exits remain `completed`. A settled process that
   // reports neither an exit code nor a terminating signal is an infrastructure
   // failure: its exit status was never observed, so it must not read as 0.

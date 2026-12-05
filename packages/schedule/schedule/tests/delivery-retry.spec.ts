@@ -72,7 +72,7 @@ it('stores the failure with its retry point, waits for that point, and clears it
   test.runtime.requestDrive()
   await vi.advanceTimersByTimeAsync(0)
   expect(test.resolve).toHaveBeenCalledOnce()
-  const agent = agentFor(test.ctx, target)
+  const agent = await agentFor(test.ctx, target)
   test.agents.set(target, agent)
   await vi.advanceTimersByTimeAsync(RETRY_MS - 1)
   expect(test.resolve).toHaveBeenCalledOnce()
@@ -96,7 +96,7 @@ it('retries the stored occurrence of a recurring rule before advancing it', asyn
   await vi.advanceTimersByTimeAsync(1000)
   expect(tasks[0]?.lastDeliveryFailure).toBeDefined()
 
-  const agent = agentFor(test.ctx, target)
+  const agent = await agentFor(test.ctx, target)
   test.agents.set(target, agent)
   await vi.advanceTimersByTimeAsync(RETRY_MS)
   // The retried occurrence is the one that failed, not the latest due one after the delay.
@@ -113,7 +113,7 @@ it('stores a bounded failure message instead of a stack', async () => {
   const record = createAfterScheduleRecord(brandString<ScheduleId>('retry-bounded'), 'Bounded', 1, Date.now(), 'Bounded')
   const tasks = [task(record, target)]
   const test = await setup(tasks)
-  const agent = agentFor(test.ctx, target)
+  const agent = await agentFor(test.ctx, target)
   test.agents.set(target, agent)
   agent.followup.mockImplementation(() => { throw new Error(`Session unavailable: ${'x'.repeat(2_000)}`) })
   test.runtime.requestDrive()
@@ -142,7 +142,7 @@ it('reads the configured retry delay and the stored failure through the service 
   expect(await test.service.view({ id })).toMatchObject({ status: 'active', lastDeliveryFailure: failure })
   expect(await test.service.catalog()).toMatchObject([{ id, lastDeliveryFailure: failure }])
 
-  const agent = agentFor(test.ctx, target)
+  const agent = await agentFor(test.ctx, target)
   test.resolve.mockResolvedValue({ agent })
   await vi.advanceTimersByTimeAsync(7_000)
   expect(agent.followup).toHaveBeenCalledOnce()

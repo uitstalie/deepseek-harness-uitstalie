@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { DesktopUpdateSettings } from '../../desktop/src/update-settings.ts'
 import type { DesktopChannelState, DesktopChannelChangeResult } from '../../desktop/src/ipc.ts'
+import type { DesktopUpdateChannel } from '../../desktop/src/update-channel.ts'
 import { captureStableAria, compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode } from './scaffold.ts'
 import { openSettings } from './support.ts'
 
@@ -21,22 +22,27 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       let detailOpens = 0
       await page.exposeFunction('openUpdateDetails', () => { detailOpens++ })
       await page.exposeFunction('readChannel', () => state)
-      await page.exposeFunction('setChannel', async (channel: 'nightly' | 'stable'): Promise<DesktopChannelChangeResult> => {
+      const saveChannel = async (channel: DesktopUpdateChannel, unlocked: boolean): Promise<DesktopChannelChangeResult> => {
         try {
-          await settings.save(channel)
-          state = { channel, unlocked: true, changing: state.changing }
+          await settings.save(channel, unlocked)
+          const { error: _clearedError, ...rest } = state
+          state = { ...rest, channel, unlocked }
           return { kind: 'applied', state }
         } catch (_error) { return { kind: 'failed', state, reason: 'format' } }
-      })
+      }
+      await page.exposeFunction('setChannel', (channel: DesktopUpdateChannel) => saveChannel(channel, state.unlocked))
+      await page.exposeFunction('unlockNightly', () => saveChannel('nightly', true))
       await page.addInitScript(() => {
         const bridge = globalThis as typeof globalThis & {
           readChannel(): Promise<DesktopChannelState>
           openUpdateDetails(): Promise<void>
-          setChannel(channel: 'nightly' | 'stable'): Promise<DesktopChannelChangeResult>
+          setChannel(channel: DesktopChannelState['channel']): Promise<DesktopChannelChangeResult>
+          unlockNightly(): Promise<DesktopChannelChangeResult>
         }
         Object.assign(globalThis, { dshDesktop: { protocolVersion: 1, updates: {
           status: async () => ({ phase: 'idle' }), open: () => bridge.openUpdateDetails(), subscribe: () => () => {},
-          channels: { get: () => bridge.readChannel(), set: (channel: 'nightly' | 'stable') => bridge.setChannel(channel),
+          channels: { get: () => bridge.readChannel(), set: (channel: DesktopChannelState['channel']) => bridge.setChannel(channel),
+            unlockNightly: () => bridge.unlockNightly(),
             subscribe: () => () => {} },
         } } })
       })
@@ -45,19 +51,28 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       const row = page.getByRole('group', { name: 'Update channel', exact: true })
       const versionRow = page.getByText(/^Current version:/u)
       await versionRow.waitFor()
-      expect(await row.count()).toBe(0)
-      for (let i = 0; i < 4; i++) await versionRow.click()
-      expect(await page.getByRole('dialog', { name: 'Switch to development update channel?', exact: true }).count()).toBe(0)
-      await versionRow.click()
-      const unlockDialog = page.getByRole('dialog', { name: 'Switch to development update channel?', exact: true })
-      await unlockDialog.waitFor()
-      await unlockDialog.getByRole('button', { name: 'Switch to development', exact: true }).click()
+      await row.getByText('Stable', { exact: true }).waitFor()
+      await row.getByRole('button', { name: 'Update channel', exact: true }).click()
+      expect(await page.getByRole('menuitem').allTextContents()).toEqual(['Stable', 'Development'])
+      await page.getByRole('menuitem', { name: 'Development', exact: true }).click()
       await row.getByText('Development', { exact: true }).waitFor()
+      expect(JSON.parse(await readFile(settings.path, 'utf8'))).toMatchObject({
+        version: '1',
+        updates: { channel: 'develop', channelUnlocked: false },
+      })
+      for (let i = 0; i < 4; i++) await versionRow.click()
+      expect(await page.getByRole('dialog', { name: 'Switch to nightly updates?', exact: true }).count()).toBe(0)
+      await versionRow.click()
+      const unlockDialog = page.getByRole('dialog', { name: 'Switch to nightly updates?', exact: true })
+      await unlockDialog.waitFor()
+      await unlockDialog.getByRole('button', { name: 'Switch to nightly', exact: true }).click()
+      await row.getByText('Nightly', { exact: true }).waitFor()
       expect(JSON.parse(await readFile(settings.path, 'utf8'))).toMatchObject({
         version: '1',
         updates: { channel: 'nightly', channelUnlocked: true },
       })
       await row.getByRole('button', { name: 'Update channel', exact: true }).click()
+      expect(await page.getByRole('menuitem').allTextContents()).toEqual(['Stable', 'Development', 'Nightly'])
       await page.getByRole('menuitem', { name: 'Stable', exact: true }).click()
       await row.getByText('Stable', { exact: true }).waitFor()
       await page.getByText('Update channel changed', { exact: true }).waitFor()

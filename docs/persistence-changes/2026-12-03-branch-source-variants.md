@@ -56,7 +56,7 @@ changes:
 <a id="verification"></a>
 ## Verification
 
-[Tool-pairing loop tests](../../packages/core/agent-loop/tests/tool-pairing-loop.spec.ts) cover the drop event and the reconstructed request. [Memory notice tests](../../packages/uitstalie/memory/tests) and the persona-card source tests cover the new source variants, and [canonical-envelope tests](../../packages/core/session/tests/canonical-envelopes.spec.ts) reject an invalid source. `pnpm run verify-persistence-changes` reports no unacknowledged root.
+[Tool-pairing loop tests](../../packages/core/agent-loop/tests/tool-pairing-loop.spec.ts) cover the drop event and the reconstructed request. [Memory notice tests](../../packages/uitstalie/memory/tests) and the persona-card source tests cover the new source variants, and [canonical-envelope tests](../../packages/core/session-store/tests/canonical-envelopes.spec.ts) reject an invalid source. `pnpm run verify-persistence-changes` reports no unacknowledged root.
 
 <a id="dev-note"></a>
 ## Dev Note

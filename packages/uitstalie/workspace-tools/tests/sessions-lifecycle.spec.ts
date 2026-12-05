@@ -23,6 +23,7 @@ import {
   valueOf,
 } from './harness.ts'
 import type { TestWorkspace, TestWorkspaceRegistry, WorkspaceToolsHarness } from './harness.ts'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 /** One prompt the recording controller received. */
 interface RecordedPrompt {
@@ -418,7 +419,7 @@ test('a dispatched Session inherits the dispatcher permission policy', async () 
     async create(): Promise<{ readonly sessionId: string }> {
       created += 1
       const sessionId = SessionId('inherited')
-      mounted.ctx.sessions.create(sessionId, { meta: { cwd: workspaceB.path } })
+      await createLiveSession(mounted.ctx, { id: sessionId, meta: { cwd: workspaceB.path } })
       await workspaceB.attachSession(sessionId)
       return { sessionId }
     },
@@ -461,7 +462,7 @@ test('a dispatched Session inherits the effective sandbox mode, not only an expl
   mounted.ctx.provide('sessionController' as never, {
     async create(): Promise<{ readonly sessionId: string }> {
       const sessionId = SessionId('inherited-effective')
-      mounted.ctx.sessions.create(sessionId, { meta: { cwd: workspaceB.path } })
+      await createLiveSession(mounted.ctx, { id: sessionId, meta: { cwd: workspaceB.path } })
       await workspaceB.attachSession(sessionId)
       return { sessionId }
     },

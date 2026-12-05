@@ -13,6 +13,7 @@ import ToolPolicyService, {
   restrictableDeny,
 } from '../src/api.ts'
 import { installToolGuard } from '../src/guard.ts'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 type PluginConfig = NonNullable<Parameters<typeof ToolPolicyService.Config>[0]>
 
@@ -25,7 +26,7 @@ async function mounted(config: PluginConfig = {}): Promise<Context> {
 }
 
 function freshSession(id: string): Session {
-  return Session.create(SessionId(id))
+  return createDetachedSession(SessionId(id))
 }
 
 describe('ToolPolicyService profiles', () => {

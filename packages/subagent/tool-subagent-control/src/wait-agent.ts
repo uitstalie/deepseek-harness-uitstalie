@@ -90,6 +90,7 @@ export function registerWaitAgent(ctx: Context): void {
   ctx.tools.register({ ...defineTool({
     lease: 'read',
     name: 'wait_agent',
+    environment: 'independent',
     description: 'Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.',
     parameters: {
       timeout_ms: {

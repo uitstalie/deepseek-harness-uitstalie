@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   const environment = resolveClientBuildEnvironment(repositoryClientBuildEnvironment(root), 'local')
   readClientBuildRecord(root, environment)
   const destination = resolve(root, values.out)
-  const packed = await packFamilyMembers(root, releaseFamily('dsh'), destination, concurrency, { verifyVersions: false, validateManifests: false })
+  const packed = await packFamilyMembers(root, releaseFamily('dsh'), destination, concurrency, { verifyVersions: false, requireBuildProducts: false })
   // Private branch packages (the uitstalie layer) are outside the publish family but are real runtime
   // dependencies of the bundles; local staging packs them beside the public tarballs.
   const privateManifests = globSync('packages/*/*/package.json', { cwd: root })

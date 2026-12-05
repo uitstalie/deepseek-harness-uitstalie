@@ -1,8 +1,9 @@
 /**
  * The model-facing `read_image` tool commits a PNG/JPEG/WebP/GIF file. A path
  * without a file extension is identified from its file signature, while the
- * attachment service's full decode stays authoritative. The mounted `ctx.fs`
- * backend owns path resolution and read access; names only declare media type.
+ * attachment service's full decode stays authoritative. The files of the call's
+ * environment (`ctx.fs` locally) own path resolution and read access; names only
+ * declare media type.
  *
  * The route gate is deliberately stricter than the host upload preflight. An
  * image-reading tool is useful only when the exact calling route can inspect
@@ -24,6 +25,7 @@ import { ImageInputError } from './image-error.ts'
 import { resolveRegularReadTarget } from './read-target.ts'
 // uitstalie-deepseek-flash, 2026/11/06, DH-904, soft tool policy bridge
 import { assertFilePolicy } from './policy.ts'
+import type { CallFileSelection } from './environment.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 /** Extensions `read_image` accepts; magic-byte validation at the attachment service stays authoritative. */
@@ -284,10 +286,11 @@ function saveFailureDetail(error: AttachmentError, attachments: AttachmentStore,
  * `ctx.inject(['attachments'], …)` so the tool exists only while a durable
  * store is mounted. Execution still re-checks `ctx.get('attachments')` for
  * direct callers and gates on the calling route's declared image input.
- * @param ctx - the registration scope; execution uses its `fs` service plus
- *   the optional `attachments`/`llm` services.
+ * @param ctx - the registration scope; execution uses the optional
+ *   `attachments`/`llm` services.
+ * @param selection - the plugin's selection of each call's files.
  */
-export function applyReadImageTool(ctx: Context): void {
+export function applyReadImageTool(ctx: Context, selection: CallFileSelection): void {
   ctx.tools.register(defineTool({
     lease: 'read',
     name: 'read_image',
@@ -321,6 +324,7 @@ export function applyReadImageTool(ctx: Context): void {
     // Content-addressed attachment writes are idempotent, so concurrent reads
     // of the same file cannot conflict.
     isConcurrencySafe: () => true,
+    environment: 'bound',
     async execute(args, exec) {
       if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
 
@@ -343,7 +347,8 @@ export function applyReadImageTool(ctx: Context): void {
       if (declared !== undefined) assertDeploymentAccepts(attachments, declared, args.file_path)
       await assertImageCapableRoute(ctx, exec, args.file_path)
 
-      const { target, info } = await resolveRegularReadTarget(ctx, exec, args.file_path)
+      const files = await selection.files(exec)
+      const { target, info } = await resolveRegularReadTarget(ctx, files, exec, args.file_path)
       // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-904, soft tool policy check (not an OS sandbox)
       assertFilePolicy(ctx, exec, 'read', target)
       // END uitstalie-deepseek-flash
@@ -351,7 +356,7 @@ export function applyReadImageTool(ctx: Context): void {
       // The tool result is one message carrying one image, so the per-message
       // aggregate bound applies beside the per-image bound.
       const byteCap = Math.min(attachments.imageLimits.maxImageBytes, attachments.imageLimits.maxMessageImageBytes)
-      const data = await ctx.fs.readBytes(target, exec.signal, byteCap)
+      const data = await files.fs.readBytes(target, exec.signal, byteCap)
       const mediaType = declared ?? sniffImageMediaType(data)
       if (mediaType === undefined) {
         throw new ImageInputError(
@@ -372,7 +377,7 @@ export function applyReadImageTool(ctx: Context): void {
       }
       ctx.emit('fs/observed', target, { kind: 'present', version: info.version }, exec)
       const value: ImageReadValue = {
-        path: ctx.fs.processPath(target),
+        path: files.fs.processPath(target),
         image: {
           attachmentId: ref.attachmentId,
           mediaType: ref.mediaType,

@@ -6,10 +6,10 @@ import { Context } from '@deepseek-ai/cordis'
 import { FsTargetKey } from '@deepseek-ai/dsh-fs'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { provideWorkingDirectoryFixture, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import ToolPolicyService from '@deepseek-ai/dsh-tool-policy'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
@@ -66,7 +66,7 @@ describe('mounted soft policy over the real tool stack', () => {
       await ctx.plugin(LocalFileSystem, { cwd: dir })
       await ctx.plugin(ToolFs)
 
-      const session = Session.create(SessionId('session-policy-mounted'))
+      const session = createDetachedSession(SessionId('session-policy-mounted'))
       const agent = { session } as never
       const denied = await executeToolFixture(ctx, {
         signal: new AbortController().signal,

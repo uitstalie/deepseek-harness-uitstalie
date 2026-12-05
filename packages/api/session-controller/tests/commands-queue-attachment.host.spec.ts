@@ -10,16 +10,17 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { createUserMessage, type MessageId } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
-import SessionStore, {
-  Session, type SessionId, SessionLogOffset,
+import {
+  type SessionId, SessionLogOffset,
 } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type { UserMessage } from '@deepseek-ai/dsh-session'
 import { snapshotSubagentDescriptor, SUBAGENT_DESCRIPTOR_VERSION } from '@deepseek-ai/dsh-subagent'
 import { subagentIdentityProjectionDefinition } from '@deepseek-ai/dsh-subagent/src/projection.ts'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiSessionAgentController } from '../src/agent.ts'
 import { SessionCommandController } from '../src/commands.ts'
-import { unsupportedModel, createInboxStub } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createInboxStub, createLiveSession, createUnpublishedSession, unsupportedModel } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { installSessionReadTestServices } from './test-remote.ts'
 
 declare module '@deepseek-ai/dsh-llm' {
@@ -40,6 +41,7 @@ async function commandHarness(
   resolveAgent: ReturnType<typeof vi.fn>
 }> {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
@@ -47,7 +49,7 @@ async function commandHarness(
   await installSessionReadTestServices(ctx)
   await ctx.sessionProjections.register(subagentIdentityProjectionDefinition)
   const sessionId = brandString<SessionId>('commands-session')
-  const ancestor = Session.create(brandString<SessionId>('ancestor'))
+  const ancestor = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ancestor') })
   ancestor.append('subagent/descriptor', snapshotSubagentDescriptor({
     mode: 'continuable', provider: 'test', label: 'ancestor',
   }))
@@ -58,7 +60,8 @@ async function commandHarness(
   const lineage = childMode === 'seeded-continuable' || childMode === 'seed-only'
     ? ancestor.snapshotEvents()
     : undefined
-  const session = ctx.sessions.create(sessionId, {
+  const session = await createLiveSession(ctx, {
+    id: sessionId,
     ...lineage === undefined ? {} : { seed: lineage, inheritedEventCount: SessionLogOffset(lineage.length) },
     meta: {
       cwd: '/workspace',
@@ -145,6 +148,7 @@ describe('Session queue commands', () => {
 
   it('preserves the cold Agent resolver rejection', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(AgentRegistry)

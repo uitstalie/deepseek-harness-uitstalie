@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveDesktopPaths } from '../src/paths.ts'
-import { DesktopProjectManager } from '../src/project-manager.ts'
-import { readProfilePlugins } from '@deepseek-ai/dsh-app-boot'
-import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
+import { createPluginProfile, DesktopProjectManager } from '../src/project-manager.ts'
+import { readProfileManifest, writeProfileManifest, readProfilePlugins } from '@deepseek-ai/dsh-app-boot'
 import { runtimeFixture } from './runtime-fixture.ts'
 
 const roots: string[] = []
@@ -195,42 +194,6 @@ describe('desktop external plugin profile', () => {
     expect(JSON.parse(readFileSync(join(manager.paths.profile, 'package.json'), 'utf8'))).toMatchObject({ dependencies: {} })
   })
 
-  it('migrates the installation-owned bundle list once and reports what it added', async () => {
-    const { manager } = setup()
-    await manager.applyRelease()
-    const manifestPath = join(manager.paths.profile, 'package.json')
-    const stored = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
-      dependencies: Record<string, string>
-      dsh: { profile: { bundles: string[] } }
-    }
-    stored.dependencies.keep = '1.0.0'
-    stored.dsh.profile.bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']
-    writeFileSync(manifestPath, JSON.stringify(stored))
-
-    const migration = await manager.applyRelease()
-    const migrated = JSON.parse(readFileSync(manifestPath, 'utf8')) as typeof stored
-    expect(migrated.dsh.profile.bundles).toEqual([...PROFILE_TEMPLATES.web!.bundles])
-    expect(migrated.dependencies.keep).toBe('1.0.0')
-    expect(migration).toEqual({
-      from: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
-      to: [...PROFILE_TEMPLATES.web!.bundles],
-    })
-
-    // A second start finds no installation-owned tuple and prints nothing.
-    await expect(manager.applyRelease()).resolves.toBeUndefined()
-    expect(readFileSync(manifestPath, 'utf8')).toBe(`${JSON.stringify(migrated, undefined, 2)}\n`)
-  })
-
-  it('leaves a person-edited bundle list alone', async () => {
-    const { manager } = setup()
-    await manager.applyRelease()
-    seedPlugin(manager)
-    const manifestPath = join(manager.paths.profile, 'package.json')
-    const before = readFileSync(manifestPath, 'utf8')
-    await expect(manager.applyRelease()).resolves.toBeUndefined()
-    expect(readFileSync(manifestPath, 'utf8')).toBe(before)
-  })
-
   it.skipIf(process.platform !== 'win32')('reuses the profile when the launch path changes only Windows letter casing', async () => {
     const { manager } = setup()
     await manager.applyRelease()
@@ -366,4 +329,17 @@ describe('desktop link-backend projections', () => {
     expect(lstatSync(join(profile, 'node_modules', 'bridge'), { throwIfNoEntry: false })).toBeUndefined()
     expect(existsSync(join(target, 'package.json'))).toBe(true)
   })
+})
+
+
+it('adds the Desktop bundle to an existing profile before third-party overrides only once', () => {
+  const root = temporaryRoot()
+  createPluginProfile(root)
+  const manifest = readProfileManifest('test', root)
+  writeProfileManifest(root, { ...manifest, dsh: { profile: { bundles: ['@deepseek-ai/dsh-web-app', 'third-party'] } } })
+  createPluginProfile(root)
+  createPluginProfile(root)
+  expect(readProfileManifest('test', root).dsh?.profile?.bundles).toEqual([
+    '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-desktop-host', 'third-party',
+  ])
 })

@@ -30,7 +30,7 @@ import { LAUNCHER_FAILURE_EXIT, launcherPath, probe as landlockProbeOf } from '@
 import { SandboxBashExecutor } from '@deepseek-ai/dsh-bash-sandbox'
 import { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import { LocalSandboxProvider } from '@deepseek-ai/dsh-sandbox-local'
-import { bwrapProfileArgs } from '@deepseek-ai/dsh-sandbox-local/src/profiles.ts'
+import { bwrapProfileArgs } from '@deepseek-ai/dsh-util-bwrap'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import type { SandboxEnforcement, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'

@@ -2,12 +2,13 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
-import SessionStore from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import TypertRegistry from '@deepseek-ai/dsh-typert-registry'
 import TypertGateway from '@deepseek-ai/dsh-api-gateway'
 import RemoteAccessService from '@deepseek-ai/dsh-api-remote-access'
 import { ConnectionAuthentication, HostConnectionService } from '@deepseek-ai/dsh-client-connection'
 import { createWebConnectionRpc } from '@deepseek-ai/dsh-client-connection/src/client/rpc.ts'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import WorkspaceFiles, { type WorkspaceByteReadOptions } from '../src/index.ts'
 import { openWorkspace, type Harness } from './harness.ts'
 
@@ -17,6 +18,7 @@ let rpc: ReturnType<typeof createWebConnectionRpc>
 beforeEach(async () => {
   harness = await openWorkspace('dsh-workspace-binary-rpc-')
   const ctx = harness.ctx
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(TypertRegistry)
   await ctx.plugin(RemoteAccessService)
@@ -29,7 +31,7 @@ beforeEach(async () => {
     maxEntries: 100,
     search: { maxResults: 100, maxEntries: 1000, graceMs: 3000, timeoutMs: 30000, stderrMaxBytes: 65536 },
   })
-  ctx.sessions.create(harness.scope.sessionId, { meta: { cwd: harness.workspace, origin: 'subagent' } })
+  await createLiveSession(ctx, { id: harness.scope.sessionId, meta: { cwd: harness.workspace, origin: 'subagent' } })
   const connection = ctx.get('connection') as HostConnectionService
   const handler = connection.createSharedFetchHandler('/api')
   rpc = createWebConnectionRpc(async (path, init) => handler.fetch(new Request(new URL(path, 'http://host'), init), connection.browserPeer))

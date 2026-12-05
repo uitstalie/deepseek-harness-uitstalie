@@ -16,8 +16,9 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
 import * as SystemEnvironmentPlugin from '@deepseek-ai/dsh-system-environment'
-import { SESSION_FORMAT_VERSION, Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionId } from '@deepseek-ai/dsh-session'
 import * as StoreAtomPlugin from '../src/api.ts'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 let root: string | undefined
 let context: Context | undefined
@@ -92,7 +93,7 @@ describe('store atom: minimal composition (DH-309)', () => {
     expect(ctx.dshStore).toBeDefined()
 
     const id = SessionId('store-composition')
-    const session = Session.create(id, undefined, {
+    const session = createDetachedSession(id, undefined, {
       version: SESSION_FORMAT_VERSION,
       id,
       createdAt: 0,

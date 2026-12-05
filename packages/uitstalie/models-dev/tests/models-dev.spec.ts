@@ -115,6 +115,7 @@ test('injects configured body fields into DeepSeek requests via the api-extensio
   await ctx.plugin(extraParams)
 
   const prepared = await ctx[Context.root].deepseekLlmApiExtensions.prepare({
+    hostname: 'api.deepseek.com',
     body: { model: 'deepseek-v4-flash', messages: [] },
     signal: new AbortController().signal,
   })
@@ -127,6 +128,7 @@ test('injects configured body fields into DeepSeek requests via the api-extensio
   // 未知模型只拿 provider 级字段（provider 级配置对该 provider 所有模型生效），
   // 不含 flash 的 model 级字段
   const unknown = await ctx[Context.root].deepseekLlmApiExtensions.prepare({
+    hostname: 'api.deepseek.com',
     body: { model: 'good-model', messages: [] },
     signal: new AbortController().signal,
   })

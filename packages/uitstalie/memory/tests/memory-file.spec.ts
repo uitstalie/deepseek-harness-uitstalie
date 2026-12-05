@@ -42,6 +42,7 @@ import {
 import { cleanupMemoryDocument } from '../src/cleanup.ts'
 import { appendMemoryArchive, readMemoryArchive } from '../src/archive.ts'
 import type { MemoryDocument, MemoryWindow } from '../src/memory-file.ts'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 vi.mock('../src/cleanup.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/cleanup.ts')>()
@@ -63,7 +64,7 @@ beforeEach(async () => {
   store = createDshStore(ctx, false)
   ctx.provide('dshStore', store)
   const id = SessionId('session-a')
-  session = Session.create(id, undefined, {
+  session = createDetachedSession(id, undefined, {
     version: SESSION_FORMAT_VERSION,
     id,
     createdAt: 0,
@@ -332,7 +333,7 @@ test('the managed-body budget rejects an append and keeps the file', async () =>
 /** A second session over the same project, for the retention cases. */
 function otherSession(id: string): Session {
   const sessionId = SessionId(id)
-  return Session.create(sessionId, undefined, {
+  return createDetachedSession(sessionId, undefined, {
     version: SESSION_FORMAT_VERSION,
     id: sessionId,
     createdAt: 0,

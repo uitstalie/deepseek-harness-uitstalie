@@ -31,7 +31,8 @@ import { assertNever, deepFreeze } from '@deepseek-ai/dsh-util-values'
 import type { Scope } from '@deepseek-ai/dsh-scope'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { EpochHeader, RequestContext, Session, SessionId, SessionSeq, TurnEndReason, UserMessage } from '@deepseek-ai/dsh-session'
-import { canonicalHeader, headerEquals, ToolCallRecovery } from '@deepseek-ai/dsh-session'
+import { ToolCallRecovery } from '@deepseek-ai/dsh-session'
+import { canonicalHeader, headerEquals } from '@deepseek-ai/dsh-session-store'
 import { renderContextSections } from '@deepseek-ai/dsh-system-prompt'
 import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
 import { ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
@@ -743,7 +744,7 @@ export class ReactLoopAgent implements Agent {
           callId: repair.callId,
           name: repair.name,
         })),
-      }, { ignorable: true })
+      })
     }
     if (paired.dropped.length > 0) {
       // A dropped result never reaches the model, so the request is reconstructable from the log
@@ -755,7 +756,7 @@ export class ReactLoopAgent implements Agent {
           callId: drop.callId,
           reason: drop.reason,
         })),
-      }, { ignorable: true })
+      })
       this.loopCtx.logger.warn(
         'agent-loop: dropped %d orphan or duplicate tool result(s) from the request: %s',
         paired.dropped.length,

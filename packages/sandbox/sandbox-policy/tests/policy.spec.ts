@@ -15,6 +15,7 @@ import SandboxPolicyService, { SANDBOX_MODES, setSandboxMode } from '@deepseek-a
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[]; homeWriteRoot?: string; homeWriteRoots?: string[]; excludePaths?: string[]; nonCriticalRoots?: string[]; homeWriteReadOnlyRoots?: string[]; homeWriteTempRoots?: string[]; homeWriteAllowSymlinkedRoots?: boolean } = {}) {
   const ctx = new Context()
@@ -25,7 +26,7 @@ async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-
 
 function session(id: string, cwd?: string): Session {
   const sessionId = brandString<SessionId>(id)
-  return Session.create(sessionId, undefined, {
+  return createDetachedSession(sessionId, undefined, {
     version: SESSION_FORMAT_VERSION,
     id: sessionId,
     createdAt: 0,
@@ -276,7 +277,7 @@ describe('session writable-root registrations', () => {
     expect(before.additionalWritableRoots).toEqual(['/shared'])
     expect(ctx.sandboxPolicy.resolve({ session: second }).additionalWritableRoots).toEqual(['/shared'])
     expect(ctx.sandboxPolicy.resolve().additionalWritableRoots).toEqual(['/shared'])
-    const resumed = Session.create(first.id, first.snapshotEvents(), first.header)
+    const resumed = createDetachedSession(first.id, first.snapshotEvents(), first.header)
     expect(ctx.sandboxPolicy.resolve({ session: resumed }).additionalWritableRoots).toEqual(['/shared'])
 
     remove()
@@ -430,7 +431,7 @@ describe('sandbox:policy request context', () => {
   it('reconstructs resumed policy from the session log and omits diagnostics without an agent', async () => {
     const active = session('sess-resume', '/projects/current')
     setSandboxMode(active, 'workspace-write')
-    const resumed = Session.create(active.id, active.snapshotEvents(), active.header)
+    const resumed = createDetachedSession(active.id, active.snapshotEvents(), active.header)
     const ctx = await promptMounted({ mode: 'read-only' })
 
     expect(await policyContext(ctx, resumed)).toContain('workspace-write')
@@ -446,14 +447,14 @@ describe('the sandbox/mode session kit', () => {
 
   it('setSandboxMode refuses the disabled home-write mode without logging a switch', () => {
     // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled
-    const disabled = Session.create(brandString<SessionId>('sess-disabled-home-write'))
+    const disabled = createDetachedSession(brandString<SessionId>('sess-disabled-home-write'))
     expect(() => { setSandboxMode(disabled, 'home-write') }).toThrow(/home-write is disabled/)
     expect(disabled.snapshotEvents()).toHaveLength(0)
   })
 
   it('the sandboxMode projection folds to the last switch, or null without one', async () => {
     const ctx = await mounted()
-    const session = Session.create(brandString<SessionId>('sess-fold'))
+    const session = createDetachedSession(brandString<SessionId>('sess-fold'))
     expect(ctx.sessionProjections.checkpoint(session).sandboxMode?.val).toBeNull()
     setSandboxMode(session, 'workspace-write')
     setSandboxMode(session, 'read-only')
@@ -461,7 +462,7 @@ describe('the sandbox/mode session kit', () => {
   })
 
   it('setSandboxMode appends exactly one sandbox/mode event per switch', () => {
-    const session = Session.create(brandString<SessionId>('sess-write'))
+    const session = createDetachedSession(brandString<SessionId>('sess-write'))
     setSandboxMode(session, 'danger-full-access')
     const modeEvents = session.snapshotEvents().filter(e => e.type === 'sandbox/mode')
     expect(modeEvents).toHaveLength(1)

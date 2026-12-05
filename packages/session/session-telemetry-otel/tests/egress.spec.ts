@@ -8,7 +8,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { installProxyFromEnvironment } from '@deepseek-ai/dsh-http-proxy'
 import { recordFeedback } from '@deepseek-ai/dsh-command-feedback'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { type SessionId } from '@deepseek-ai/dsh-session'
+import { type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import OpenTelemetrySessionBackend, { SessionTelemetryMode } from '../src/index.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -91,6 +93,8 @@ describe('session-telemetry-otel egress', () => {
         expect(seen.length).toBeGreaterThan(0)
         seen.length = 0
 
+        await ctx.plugin(MemorySessionDataService)
+
         await ctx.plugin(SessionStore)
         const fiber = await ctx.plugin(OpenTelemetrySessionBackend, {
           mode: SessionTelemetryMode.FEEDBACK_ONLY,
@@ -107,7 +111,7 @@ describe('session-telemetry-otel egress', () => {
           },
           processor: { scheduledDelayMillis: 60_000 },
         })
-        const session = ctx.sessions.create(brandString<SessionId>('egress'), { meta: { cwd: home } })
+        const session = await createLiveSession(ctx, { id: brandString<SessionId>('egress'), meta: { cwd: home } })
         if (provider !== undefined) {
           session.append('request/header', { header: { config: { provider, model: 'm' } }, reason: 'initial' })
         }

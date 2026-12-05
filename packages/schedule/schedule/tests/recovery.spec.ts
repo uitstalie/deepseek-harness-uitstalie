@@ -75,14 +75,14 @@ it.each([
   let observed: {
     ctx: Context
     facility: DomainFacility
-    agent: ReturnType<typeof agentFor>
+    agent: Awaited<ReturnType<typeof agentFor>>
     resolveCalls: () => number
   } | undefined
   const changed = vi.fn()
   await expect(harness({
     backend: new JsonStorageBackend(root), onContext: ctx => contexts.push(ctx),
     beforeService: async (ctx, facility) => {
-      const agent = agentFor(ctx)
+      const agent = await agentFor(ctx)
       ctx.effect(() => ctx.agents.enter(agent))
       ctx.on('schedule/changed', changed)
       const resolve = vi.spyOn(ctx.sessionController, 'resolveAgent')
@@ -334,7 +334,7 @@ it('resumes a stored delivery failure at its persisted retry point after a resta
   })
   // The retry point is read, not recomputed, and the read writes nothing.
   expect(await readFile(path, 'utf8')).toBe(bytes)
-  const agent = agentFor(test.ctx, 'original')
+  const agent = await agentFor(test.ctx, 'original')
   test.resolve.mockResolvedValue({ agent })
   await vi.advanceTimersByTimeAsync(Date.parse(stored.lastDeliveryFailure.nextAttemptAt) - Date.now() - 1)
   expect(test.resolve).not.toHaveBeenCalled()

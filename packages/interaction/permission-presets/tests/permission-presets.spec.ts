@@ -1,7 +1,8 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, {
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import {
   Session,
   SessionId,
   type SessionEvent,
@@ -43,7 +44,7 @@ async function mounted(options: {
 }
 
 function freshSession(id: string): Session {
-  return Session.create(brandString<SessionId>(id))
+  return createDetachedSession(brandString<SessionId>(id))
 }
 
 /**
@@ -102,7 +103,7 @@ describe('permission preset fold', () => {
     session.append('sandbox/mode', { mode: 'read-only' })
     expect(presetOf()).toMatchObject({ preset: 'workspace-write' })
 
-    const seeded = Session.create(brandString<SessionId>('sess-fold-seeded'), [])
+    const seeded = createDetachedSession(brandString<SessionId>('sess-fold-seeded'), [])
     expect(ctx.sessionProjections.checkpoint(seeded).permissions?.val).toMatchObject({ seeded: true })
   })
 })

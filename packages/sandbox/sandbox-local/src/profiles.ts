@@ -1,40 +1,16 @@
 /**
- * Internal platform-profile builders for the local sandbox provider.
+ * Internal Landlock and Seatbelt profile builders for the local sandbox
+ * provider; `@deepseek-ai/dsh-util-bwrap` builds the bwrap profile.
  *
  * @module @deepseek-ai/dsh-sandbox-local/profiles
  */
 
 import { grantArgs as landlockGrantArgs } from '@deepseek-ai/node-addon-system/landlock-run'
-import { existsSync } from 'node:fs'
 import { SandboxPreparationError, homeWriteReadOnlyRoots, homeWriteWritableRoots, workspaceWritableRoots, writableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
 
 /**
- * Build the bwrap profile arguments for one file-effect policy.
- * @param policy - file-effect policy to express as bwrap mounts.
- * @returns profile arguments before the trailing separator and command argv.
- */
-export function bwrapProfileArgs(policy: SandboxPolicy): string[] {
-  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent']
-  if (policy.mode === 'workspace-write') {
-    args.push('--tmpfs', '/tmp')
-    for (const root of workspaceWritableRoots(policy)) args.push('--bind', root, root)
-  }
-  if (policy.mode === 'home-write') {
-    // Every writable root (home, non-system drives on Windows, the session
-    // workspace, temp exceptions) is bound read-write, then each exclusion is
-    // rebound read-only: a later bind on a child wins over its parent mount.
-    for (const root of homeWriteWritableRoots(policy)) {
-      if (existsSync(root)) args.push('--bind', root, root)
-    }
-    for (const root of homeWriteReadOnlyRoots(policy)) {
-      if (existsSync(root)) args.push('--ro-bind', root, root)
-    }
-  }
-  return args
-}
 
-/**
  * Build the Landlock launcher grants for one file-effect policy.
  * @param policy - file-effect policy to express as Landlock allow-list grants.
  * @returns launcher grant arguments before the trailing separator and command argv.

@@ -36,6 +36,12 @@
       "path": "../fs"
     },
     {
+      "path": "../fs-local"
+    },
+    {
+      "path": "../fs-env"
+    },
+    {
       "path": "../fs-observation-policy"
     },
     {
@@ -60,10 +66,16 @@
       "path": "../../util/values"
     },
     {
+      "path": "../../core/session-store"
+    },
+    {
       "path": "../../session/working-directory"
     },
     {
       "path": "../../interaction/tool-policy"
+    },
+    {
+      "path": "../../experimental/environment"
     }
   ]
 }

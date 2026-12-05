@@ -102,6 +102,7 @@ export function registerListSubagentModels(ctx: Context): void {
   ctx.tools.register(defineTool({
     lease: 'read',
     name: 'list_subagent_models',
+    environment: 'independent',
     description:
       'Inspect the routes available for explicit subagent model selection. No arguments: authorized providers. '
       + '`provider`: that provider\'s authorized models. `provider` + `model`: that model and its reasoning efforts.',

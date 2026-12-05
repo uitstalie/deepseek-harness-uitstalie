@@ -16,7 +16,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, relative } from 'node:path'
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import { resolvedExcludePaths } from './home-write.ts'
 import type { SandboxExecutionPolicy } from './index.ts'
 

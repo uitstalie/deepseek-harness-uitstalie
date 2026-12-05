@@ -22,7 +22,7 @@ function model<A extends 'anthropic-messages' | 'openai-completions' | 'openai-r
   }
 }
 
-/** The argument deltas each `toolcall_delta` carries, and the finalized arguments. */
+/** The argument text each `toolcall_delta` carries, and the finalized arguments. */
 async function collect(events: AsyncIterable<AssistantMessageEvent>): Promise<{ deltas: string[]; final: unknown }> {
   const deltas: string[] = []
   let final: unknown
@@ -70,7 +70,7 @@ describe('streamed tool-call arguments', () => {
     expect(server.requests).toHaveLength(1)
   })
 
-  it('openai-completions forwards argument deltas verbatim and parses the completed call', async () => {
+  it('openai-completions delivers each argument fragment once and the complete arguments at the end', async () => {
     const server = await mockServer([{ events: [
       JSON.stringify({ choices: [{
         delta: {
@@ -88,11 +88,10 @@ describe('streamed tool-call arguments', () => {
     const events = streamCompletions(model('openai-completions', server.url), context, { apiKey: 'test-key' })
     const { deltas, final } = await collect(events)
     expect(deltas).toEqual(fragments)
-    expect(deltas.join('')).toBe(argsJson)
     expect(final).toEqual(args)
   })
 
-  it('anthropic-messages forwards argument deltas verbatim and parses the completed call', async () => {
+  it('anthropic-messages delivers each argument fragment once and the complete arguments at the end', async () => {
     const server = await mockServer([{ events: [
       anthropicMessageStart,
       frame({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'toolu_1', name: 'write', input: {} } }),
@@ -106,11 +105,10 @@ describe('streamed tool-call arguments', () => {
     const events = streamAnthropic(model('anthropic-messages', server.url), context, { apiKey: 'test-key' })
     const { deltas, final } = await collect(events)
     expect(deltas).toEqual(fragments)
-    expect(deltas.join('')).toBe(argsJson)
     expect(final).toEqual(args)
   })
 
-  it('openai-responses forwards argument deltas verbatim and parses the completed call', async () => {
+  it('openai-responses delivers each argument fragment once and the complete arguments at the end', async () => {
     const item = { type: 'function_call', call_id: 'call_1', id: 'fc_1', name: 'write' }
     const server = await mockServer([{ events: [
       '{"type":"response.created","response":{"id":"resp_1"}}',
@@ -125,7 +123,6 @@ describe('streamed tool-call arguments', () => {
     const events = streamResponses(model('openai-responses', server.url), context, { apiKey: 'test-key' })
     const { deltas, final } = await collect(events)
     expect(deltas).toEqual(fragments)
-    expect(deltas.join('')).toBe(argsJson)
     expect(final).toEqual(args)
   })
 })

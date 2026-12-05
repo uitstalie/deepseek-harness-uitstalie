@@ -220,6 +220,7 @@ export function apply(ctx: Context, config: Config): void {
     const definition = withMinRole(defineTool({
       lease: 'exempt',
       name: toolName,
+      environment: 'independent',
       guidance: {
         section: DELEGATION_SECTION,
         order: 'TOOL_SUBAGENT',

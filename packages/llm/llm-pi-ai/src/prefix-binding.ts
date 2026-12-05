@@ -39,7 +39,7 @@ export type PrefixSerializer = (value: unknown) => string
 const PREFIX_BOUND_API = 'anthropic-messages'
 
 /** Seed of every digest chain; changing the digest input or its serialization requires a new seed. */
-const DIGEST_SEED = 'dsh-llm-pi-ai/prefix-binding/v1'
+const DIGEST_SEED = 'dsh-llm-pi-ai/prefix-binding/v2'
 
 /** The pi-ai context objects this package builds, as JSON. */
 const jsonSerialization: PrefixSerializer = value => JSON.stringify(value)

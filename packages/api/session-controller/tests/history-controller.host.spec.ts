@@ -1,6 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { type SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import { type SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HistoryController } from '../src/history/controller.ts'
 import { WebController } from '../src/web/controller.ts'
@@ -17,11 +19,12 @@ afterEach(async () => {
 async function fixture() {
   const ctx = new Context()
   roots.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await installSessionReadTestServices(ctx)
   const history = new HistoryController(ctx)
   const web = new WebController(ctx, history, (observation) => { observation[Symbol.dispose]() })
-  const session = ctx.sessions.create(brandString<SessionId>('history-target'), { meta: { cwd: '/history-test' } })
+  const session = await createLiveSession(ctx, { id: brandString<SessionId>('history-target'), meta: { cwd: '/history-test' } })
   const abort = new AbortController()
   aborters.push(abort)
   const address = { kind: 'session' as const, sessionId: session.id }

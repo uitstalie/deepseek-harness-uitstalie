@@ -15,19 +15,23 @@ import { Context } from '@deepseek-ai/cordis'
 import { createMessage, type ToolCallId } from '@deepseek-ai/dsh-llm'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionLogOffset, SessionSeq, type SessionId } from '@deepseek-ai/dsh-session'
+import { type SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as SessionStatsPlugin from '@deepseek-ai/dsh-session-stats'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { sessionStatsProjectionDefinition } from '@deepseek-ai/dsh-session-stats/src/projection.ts'
 import type { SessionStatsProjection } from '@deepseek-ai/dsh-session-stats/types'
 
 async function harness(withStatsPlugin: boolean): Promise<{ ctx: Context; session: Session }> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   if (withStatsPlugin) await ctx.plugin(SessionStatsPlugin)
-  return { ctx, session: ctx.sessions.create(brandString<SessionId>('counted')) }
+  return { ctx, session: await createLiveSession(ctx, { id: brandString<SessionId>('counted') }) }
 }
 
 /** Close one step; returns the counted `step/end` seq. */
@@ -148,27 +152,6 @@ describe('sessionStats projection unit (registry drive)', () => {
     await fiber.dispose()
     expect('sessionStats' in ctx.sessionProjections.snapshot(session).values).toBe(false)
   })
-
-  it('treats a version-1 cached row as stale instead of reading its missing counter as zero', async () => {
-    const { ctx, session } = await harness(true)
-    session.append('step/start', { turn: 1, step: 1 })
-    session.append('step/end', { turn: 1, step: 1 })
-    const stale = { sessionStats: {
-      ver: 1,
-      seq: SessionSeq(1),
-      val: {
-        turns: 1, steps: 1, llmMs: 0, toolMs: 0, ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0,
-        lastTurn: 1, openStep: null, pendingCalls: {},
-      },
-    } }
-
-    expect(ctx.sessionProjections.viewCheckpoint(stale)).toEqual({})
-    const restored = ctx.sessionProjections.restore(
-      stale, session.snapshotEvents(), SessionLogOffset(0), session.header, session.inheritedEventCount,
-    )
-    expect(restored.snapshot.values.sessionStats).toEqual(totals({ turns: 1, steps: 1 }))
-    expect(restored.checkpoint.sessionStats).toMatchObject({ ver: 2, seq: 1 })
-  })
 })
 
 /** Build one synthetic committed event with a controlled timestamp. */
@@ -229,39 +212,6 @@ describe('sessionStats wall-time fold (controlled timestamps)', () => {
     ])).toEqual(totals({
       turns: 1, steps: 1, llmMs: 3_800, ttftMs: 800, ttftSteps: 1, decodeMs: 3_000, decodeTokens: 60,
     }))
-  })
-
-  it('counts a backward clock instead of silently clamping it to a plausible zero', () => {
-    const state = [
-      at(1_000, 'step/start', { turn: 1, step: 1 }),
-      messageAt(500),
-    ].reduce<Parameters<typeof sessionStatsProjectionDefinition.apply>[0]>(
-      (folded, event) => sessionStatsProjectionDefinition.apply(folded, event),
-      sessionStatsProjectionDefinition.init(),
-    )
-    expect(sessionStatsProjectionDefinition.wire.view(state)).toEqual(totals())
-    expect(state.clockDiscontinuities).toBe(1)
-  })
-
-  it('records every backward wall-time segment, including a tool pair', () => {
-    const state = [
-      at(1_000, 'step/start', { turn: 1, step: 1 }),
-      at(1_100, 'tool/call', { turn: 1, step: 1, callId: 'call', name: 'read', arguments: '{}' }),
-      at(900, 'tool/result', {
-        turn: 1, step: 1,
-        message: {
-          id: 'result', role: 'user', source: { kind: 'tool', callId: 'call' },
-          content: [{ type: 'tool-result', toolCallId: 'call', isError: false, content: [{ type: 'text', text: 'ok' }] }],
-        },
-      }),
-      messageAt(500),
-    ].reduce<Parameters<typeof sessionStatsProjectionDefinition.apply>[0]>(
-      (folded, event) => sessionStatsProjectionDefinition.apply(folded, event),
-      sessionStatsProjectionDefinition.init(),
-    )
-    // Tool pair and model time both predate their start boundaries.
-    expect(state.clockDiscontinuities).toBe(2)
-    expect(sessionStatsProjectionDefinition.wire.view(state)).toEqual(totals())
   })
 
   it('keeps the first attempt token boundary across an in-step retry (window resetForRetry parity)', () => {

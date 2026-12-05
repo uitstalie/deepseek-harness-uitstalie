@@ -23,7 +23,8 @@ import type { DesktopPaths } from './paths.ts'
 import type { DesktopRelease } from './release.ts'
 import { readDesktopRuntime } from './runtime-tree.ts'
 import {
-  initProfile, migrateInstallationOwnedBundles, removeLinkProjections, reportBundleMigration, sanitizeProfile,
+  initProfile, migrateInstallationOwnedBundles, readProfileManifest, removeLinkProjections, reportBundleMigration,
+  sanitizeProfile, writeProfileBundles,
   type BundleMigration,
 } from '@deepseek-ai/dsh-app-boot'
 import { APPLICATION_PROFILE_DEFAULTS, type ApplicationProfileDefaults } from '@deepseek-ai/dsh-official-bundles'
@@ -179,7 +180,18 @@ export function createDevelopmentProjectMetadata(projectDir: string, release: De
   writeFileSync(join(projectDir, 'pnpm-workspace.yaml'), workspaceFile(), { mode: 0o600 })
 }
 
-/** Create the first external plugin profile without running a package manager. */
+/**
+ * Initialize the desktop profile and retain its private bundle in existing compositions.
+ * @param projectDir - profile directory the Desktop Host loads.
+ * @returns nothing; the profile carries the Desktop host bundle afterwards.
+ */
 export function createPluginProfile(projectDir: string): void {
   initProfile(projectDir, DESKTOP_PROFILE.bundles)
+  const manifest = readProfileManifest('dsh', projectDir)
+  const bundles = manifest.dsh?.profile?.bundles ?? []
+  if (bundles.includes(DESKTOP_HOST_PACKAGE)) return
+  const hostIndex = bundles.findLastIndex(name => DESKTOP_PROFILE.bundles.includes(name)) + 1
+  writeProfileBundles(projectDir, manifest, [
+    ...bundles.slice(0, hostIndex), DESKTOP_HOST_PACKAGE, ...bundles.slice(hostIndex),
+  ])
 }

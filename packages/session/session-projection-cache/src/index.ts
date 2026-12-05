@@ -26,6 +26,7 @@ import type {
   SessionHeader,
   SessionId,
 } from '@deepseek-ai/dsh-session'
+import type { ReadonlySessionData } from '@deepseek-ai/dsh-session-data'
 import type {
   ProjectionCheckpoint,
   ProjectionKeySelection,
@@ -212,20 +213,20 @@ export class SessionProjectionCache extends Service {
   }
 
   /**
-   * Hydrate projection cells for an already-prepared Session without another
-   * persistence read. The cache seeds matching rows; the supplied exact log
+   * Hydrate projection cells for an already-prepared Session or opened session
+   * data without another persistence read. The cache seeds matching rows; the supplied exact log
    * advances every unit to the observation cut. No checkpoint is written
    * because the logical observation may contain recovery events not yet durable.
-   * @param session - exact unpublished Session retained by persistence.
+   * @param session - exact unpublished Session or read-only session data retained by the observation.
    * @param events - exact logical event prefix represented by the observation.
    * @returns all projection values at the event cut.
    */
   hydratePrepared(
-    session: Session,
+    session: Session | ReadonlySessionData,
     events: readonly SessionEvent[],
   ): ProjectionSnapshot {
     const record = this.recordFor(
-      session.id,
+      session.header.id,
       identityOf(session.header, session.inheritedEventCount),
     )
     if (record === undefined) {
@@ -242,7 +243,7 @@ export class SessionProjectionCache extends Service {
       // Cached rows are disposable derived data, but a schema-wide mismatch must stay visible:
       // otherwise every Session silently pays a full-log refold and nobody repairs the unit schema.
       this.ctx.logger.warn(
-        `session projection cache: cached rows for "${session.id}" (format ${String(record.identity.formatVersion)}, inherited cut ${String(record.identity.inheritedEventCount ?? 0)}) could not hydrate; refolding from the log: ${String(error)}`,
+        `session projection cache: cached rows for "${session.header.id}" (format ${String(record.identity.formatVersion)}, inherited cut ${String(record.identity.inheritedEventCount ?? 0)}) could not hydrate; refolding from the log: ${String(error)}`,
       )
       return this.ctx.sessionProjections.hydrate(session, {}, events, SessionLogOffset(0))
     }

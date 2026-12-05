@@ -6,7 +6,7 @@
  */
 
 import { Context, Service } from '@deepseek-ai/cordis'
-import { HarnessError } from '@deepseek-ai/dsh-llm'
+import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 
 export {
@@ -23,6 +23,7 @@ export {
 export type {
   EscalationApproval,
   EscalationApprover,
+  EscalationEnvironment,
   EscalationOutcome,
   EscalationRequest,
   SandboxEscalationErrorCode,
@@ -39,6 +40,7 @@ export {
   SandboxInvalidRootError,
   SandboxSessionCwdError,
 } from './roots.ts'
+export { remoteSandboxPolicy } from './remote-policy.ts'
 export {
   SandboxHomeWriteUnavailableError,
   SandboxInvalidExcludeError,

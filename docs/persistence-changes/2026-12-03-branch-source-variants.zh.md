@@ -56,7 +56,7 @@ changes:
 <a id="verification"></a>
 ## 验证
 
-[工具配对循环测试](../../packages/core/agent-loop/tests/tool-pairing-loop.spec.ts)覆盖丢弃事件与被重建的请求。[记忆通知测试](../../packages/uitstalie/memory/tests)与 persona-card 来源测试覆盖新的来源变体，[canonical envelope 测试](../../packages/core/session/tests/canonical-envelopes.spec.ts)会拒绝非法的来源值。`pnpm run verify-persistence-changes` 报告的未确认根为空。
+[工具配对循环测试](../../packages/core/agent-loop/tests/tool-pairing-loop.spec.ts)覆盖丢弃事件与被重建的请求。[记忆通知测试](../../packages/uitstalie/memory/tests)与 persona-card 来源测试覆盖新的来源变体，[canonical envelope 测试](../../packages/core/session-store/tests/canonical-envelopes.spec.ts)会拒绝非法的来源值。`pnpm run verify-persistence-changes` 报告的未确认根为空。
 
 <a id="dev-note"></a>
 ## 开发备注
