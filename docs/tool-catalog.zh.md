@@ -58,6 +58,11 @@
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`、`ctx.workflowEngine`、`ctx.systemPrompt`、`a calling Agent (exec.agent parents the script children)` | `tool/call`、`tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
+| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `tool-dsh-store`: write | - |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
+| `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -282,7 +287,7 @@ Publish one local file into an IM chat you may write as an image, video, audio o
 
 Source: [`packages/experimental/im/src/tools.ts`](../packages/experimental/im/src/tools.ts)
 
-Read messages, history pages and images of the chats the caller may use, explicitly publish markdown messages, replies, or files, and read one image of a message. `tools.readOnly` registers only the reads. Assistant output remains private unless the session streams replies; uncertain sends are never automatically repeated.
+Read messages, history pages, and the media of the chats the caller may use, explicitly publish markdown messages, replies, or files, and read one image or one file of a message. `tools.readOnly` registers only the reads. Assistant output remains private unless the session streams replies; uncertain sends are never automatically repeated.
 
 <a id="deepseek-aidsh-tool-session-control"></a>
 
@@ -312,9 +317,9 @@ Read messages, history pages and images of the chats the caller may use, explici
 }
 ```
 
-来源：[`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts)
+Source: [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts)
 
-dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激活每个目标。
+The dsh-web-app bundle mounts this package on a disabled row; the Web Session controller activates each target.
 
 <a id="deepseek-aidsh-plugin-manager"></a>
 
@@ -384,7 +389,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源： [`packages/boot/plugin-manager/src/tools.ts`](../packages/boot/plugin-manager/src/tools.ts)
+Source: [`packages/boot/plugin-manager/src/tools.ts`](../packages/boot/plugin-manager/src/tools.ts)
 
 <a id="deepseek-aidsh-plugin-market"></a>
 
@@ -434,7 +439,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源： [`packages/boot/plugin-market/src/tools.ts`](../packages/boot/plugin-market/src/tools.ts)
+Source: [`packages/boot/plugin-market/src/tools.ts`](../packages/boot/plugin-market/src/tools.ts)
 
 <a id="deepseek-aidsh-mcp-resources"></a>
 
@@ -463,7 +468,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源： [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+Source: [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
 
 ### `list_mcp_resources`
 
@@ -488,7 +493,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源： [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+Source: [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
 
 ### `read_mcp_resource`
 
@@ -514,7 +519,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源： [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
+Source: [`packages/mcp/mcp-resources/src/tools.ts`](../packages/mcp/mcp-resources/src/tools.ts)
 
 <a id="deepseek-aidsh-experimental-browser-use-stagehand-native"></a>
 
@@ -545,7 +550,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ### `stagehand_extract`
 
@@ -614,7 +619,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ### `stagehand_navigate`
 
@@ -641,7 +646,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ### `stagehand_observe`
 
@@ -668,7 +673,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ### `stagehand_screenshot`
 
@@ -695,7 +700,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 ### `stagehand_tabs`
 
@@ -761,7 +766,7 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
+Source: [`packages/experimental/browser-use-stagehand-native/src/index.ts`](../packages/experimental/browser-use-stagehand-native/src/index.ts)
 
 <a id="deepseek-aidsh-tool-ask-user"></a>
 
@@ -833,9 +838,9 @@ dsh-web-app bundle 以禁用行挂载本包；Web Session controller 负责激�
 }
 ```
 
-来源：[`packages/interaction/tool-ask-user/src/index.ts`](../packages/interaction/tool-ask-user/src/index.ts)
+Source: [`packages/interaction/tool-ask-user/src/index.ts`](../packages/interaction/tool-ask-user/src/index.ts)
 
-ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才启用前台超时与 pending 结果，同时问题仍可回答；timed 模式内 `timeout: -1` 让本次调用无限期阻塞。
+ask_user_question keeps the original blocking behavior by default; set `mode: timed` to opt into a foreground timeout and pending result while the question remains answerable. In timed mode, `timeout: -1` keeps that call blocking indefinitely.
 
 <a id="deepseek-aidsh-tool-registry-ptc"></a>
 
@@ -881,9 +886,9 @@ ask_user_question 默认保持原有阻塞行为；设置 `mode: timed` 后才�
 }
 ```
 
-来源：[`packages/core/tool-registry-ptc/src/ptc.ts`](../packages/core/tool-registry-ptc/src/ptc.ts)
+Source: [`packages/core/tool-registry-ptc/src/ptc.ts`](../packages/core/tool-registry-ptc/src/ptc.ts)
 
-PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中声明其作用域提供的其他工具。程序绑定按提交顺序进入共享的受守卫工具流水线；并行安全的函数体最多重叠 maxParallelSubCalls 个，嵌套结果保持与外层程序关联。最终超时时间与 maxSubCallsPerMinute 决定调用总额度；超限会终止程序。
+A PTC root registry exposes only run_code to the model and declares the other tools its scope offers in a generated TypeScript SDK. Program bindings enter the shared guarded tool pipeline in submission order; concurrency-safe bodies overlap up to maxParallelSubCalls, and nested results remain linked to the outer program. The resolved timeout and maxSubCallsPerMinute set the total call allowance; exceeding it terminates the program.
 
 <a id="deepseek-aidsh-plan-mode"></a>
 
@@ -908,9 +913,9 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 }
 ```
 
-来源：[`packages/plan/plan-mode/src/index.ts`](../packages/plan/plan-mode/src/index.ts)
+Source: [`packages/plan/plan-mode/src/index.ts`](../packages/plan/plan-mode/src/index.ts)
 
-规划未激活时，exit_plan_mode 仍保留在面向模型的 schema 中，这样状态转换不会在规划策略变更之外额外造成工具目录变动。其执行路径会拒绝规划模式之外的调用；在规划模式下，它通过用户交互 seam 提交计划（批准／根据反馈继续规划），批准后会在步骤边界记录规划模式已停用。
+exit_plan_mode stays in the model-facing schema while planning is inactive so transitions add no tool-catalog churn on top of the plan-policy change. Its execute path rejects calls outside plan mode; in plan mode it presents the plan over the user-questions seam (approve / keep planning with feedback), and approval logs plan mode inactive at the step boundary.
 
 <a id="deepseek-aidsh-tool-bash"></a>
 
@@ -918,7 +923,7 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 
 ### `bash`
 
-执行 bash 命令（`bash -c`）并返回 stdout/stderr。每次调用都在新 shell 中运行；请传入 `workdir`，不要使用 `cd`。托管的 `$DSH_*` 变量公开当前 harness 环境信息。较长的输出会截断，只保留尾部；如可用，完整输出会保存到文件并报告其路径。请在参数中先提供 `description`，再提供 `command`。在任何删除或移动之前，请确认解析后的绝对目标路径正是预期路径；绝不要对未经检查的计算路径执行此类操作。未设置的变量会展开为空字符串，因此请用 `${VAR:?}` 保护此类路径中的变量。命令可能在文件沙箱中运行；被阻止的文件操作报告为 `[sandbox: file access denied under <mode> mode]`，这是策略拒绝：请勿换一种方式重试。
+在持久 bash shell 中运行命令。包括当前目录和已导出环境变量在内的状态会在此 agent 的多次调用之间保留。
 
 ```json
 {
@@ -952,9 +957,9 @@ PTC 根注册表只向模型公开 run_code，并在生成的 TypeScript SDK 中
 }
 ```
 
-来源：[`packages/shell/tool-bash/src/index.ts`](../packages/shell/tool-bash/src/index.ts)
+Source: [`packages/shell/tool-bash/src/index.ts`](../packages/shell/tool-bash/src/index.ts)
 
-bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job 注册表时，每次调用一启动就注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具（来自 `@deepseek-ai/dsh-tool-jobs`）收集／停止；没有注册表或 `enableRunInBackground: false` 时，工具注册不带 `run_in_background` 参数的纯前台 schema。
+The bash tool is the model-facing consumer of the bash executor seam. With a job registry composed every call registers with the generic `ctx.jobs` runtime as it starts, collected/stopped through the `job_*` tools from `@deepseek-ai/dsh-tool-jobs`; without one, or with `enableRunInBackground: false`, the tool registers a foreground-only schema without the `run_in_background` parameter.
 
 <a id="deepseek-aidsh-tool-document"></a>
 
@@ -999,7 +1004,7 @@ bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job �
 }
 ```
 
-来源： [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
+Source: [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
 
 ### `document_recalculate`
 
@@ -1029,7 +1034,7 @@ bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job �
 }
 ```
 
-来源： [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
+Source: [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
 
 ### `document_render`
 
@@ -1077,9 +1082,9 @@ bash 工具是 bash 执行器 seam 面向模型的消费方。组合中有 job �
 }
 ```
 
-来源： [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
+Source: [`packages/document/tool-document/src/index.ts`](../packages/document/tool-document/src/index.ts)
 
-Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；上一次请求头已声明 Office 工具时继续保留。未安装 LibreOffice Kit 时，已声明工具的调用以 Office 服务的 unavailable 错误失败。
+Declared to an Agent from the step after it successfully loads an Office skill, and kept while the previous request header declares an Office tool. Admitted calls fail with the Office service's unavailable error when LibreOffice Kit is not installed.
 
 <a id="deepseek-aidsh-tool-present"></a>
 
@@ -1121,9 +1126,9 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 }
 ```
 
-来源： [`packages/deliverables/tool-present/src/index.ts`](../packages/deliverables/tool-present/src/index.ts)
+Source: [`packages/deliverables/tool-present/src/index.ts`](../packages/deliverables/tool-present/src/index.ts)
 
-交付归调用方 Session 所有；Web ui-deliverables 提供源文件打开与卡片。
+Deliveries belong to the calling Session; Web ui-deliverables supplies source-file opening and cards.
 
 <a id="deepseek-aidsh-tool-pwsh"></a>
 
@@ -1131,7 +1136,7 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 
 ### `pwsh`
 
-执行 PowerShell 命令（`pwsh -Command`）并返回 stdout/stderr。每次调用都在新的 pwsh 进程中运行；请传入 `workdir`，不要使用 `cd`。路径采用 Windows 原生形式（`C:\...`）；使用 `$env:NAME` 读取环境变量。托管的 `$env:DSH_*` 变量公开当前 harness 环境信息。较长的输出会截断，只保留尾部；如可用，完整输出会保存到文件并报告其路径。在 Windows 上，被强制终止的命令会以 `[exit code: 1]` 结算且不带信号标记，请将其视为中断，而不是命令失败。请在参数中先提供 `description`，再提供 `command`。在任何删除或移动之前，请确认解析后的绝对目标路径正是预期路径；绝不要对未经检查的计算路径执行此类操作。不要给 `$HOME` 等自动变量赋值；变量名不区分大小写，因此 `$home` 就是同一个只读变量。命令可能在文件沙箱中运行；被阻止的文件操作报告为 `[sandbox: file access denied under <mode> mode]`，这是策略拒绝：请勿换一种方式重试。
+在持久 PowerShell shell 中运行命令。包括当前目录和已导出环境变量在内的状态会在此 agent 的多次调用之间保留。
 
 ```json
 {
@@ -1165,9 +1170,9 @@ Agent 成功加载 Office 技能后，从下一步起向其声明这些工具；
 }
 ```
 
-来源：[`packages/shell/tool-pwsh/src/index.ts`](../packages/shell/tool-pwsh/src/index.ts)
+Source: [`packages/shell/tool-pwsh/src/index.ts`](../packages/shell/tool-pwsh/src/index.ts)
 
-pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费方（由 `@deepseek-ai/dsh-pwsh-local` 等 PowerShell 执行器为 `ctx.shell` 提供后端）；除沙箱接口外，它逐项对应 bash 工具调用。使用 `run_in_background` 的运行会注册到通用 `ctx.jobs` 运行时，并通过 `job_*` 工具收集／停止；托管的 `DSH_*` 环境来自 `@deepseek-ai/dsh-shell-env`。每次调用都在新进程中运行，不使用持久 PTY 会话。路径采用原生 `C:\...` 形式，变量采用 `$env:NAME`。
+The pwsh tool is the PowerShell-dialect consumer of the bash executor seam for Windows compositions (a PowerShell executor such as `@deepseek-ai/dsh-pwsh-local` backs `ctx.shell`); it mirrors the bash tool call-for-call minus sandbox controls — `run_in_background` runs register with the generic `ctx.jobs` runtime and are collected/stopped through the `job_*` tools, and the managed `DSH_*` environment comes from `@deepseek-ai/dsh-shell-env`. Each call runs in a fresh process (no persistent PTY session), with native `C:\...` paths and `$env:NAME` variables.
 
 <a id="deepseek-aidsh-tool-cordis"></a>
 
@@ -1215,9 +1220,9 @@ pwsh 工具是 Windows 组合中 bash 执行器 seam 的 PowerShell 方言消费
 }
 ```
 
-来源： [`packages/extensions/tool-cordis/src/index.ts`](../packages/extensions/tool-cordis/src/index.ts)
+Source: [`packages/extensions/tool-cordis/src/index.ts`](../packages/extensions/tool-cordis/src/index.ts)
 
-Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时检查工具。省略 query 获取 provider 目录；传入 query 查询已声明的方法。Cordis host runner 提供检查注册表；Client 查询需要已连接页面。持久化变更编写为组合包，再通过 plugin_manager 安装。
+The Desktop Standard and Creator modes and the SDK profile provide one read-only runtime inspection tool. Omit query for the provider directory; pass query to inspect a declared method. The Cordis host runner supplies the inspection registry; Client queries require a connected page. Author persistent changes as bundles and install them with plugin_manager.
 
 <a id="deepseek-aidsh-tool-bash-persistent"></a>
 
@@ -1242,9 +1247,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/shell/tool-bash-persistent/src/index.ts`](../packages/shell/tool-bash-persistent/src/index.ts)
+Source: [`packages/shell/tool-bash-persistent/src/index.ts`](../packages/shell/tool-bash-persistent/src/index.ts)
 
-一个按所有者隔离的持久 bash 工具；部署组合提供 PTY 后端，并可覆盖面向模型的环境描述。
+One owner-isolated persistent bash tool; deployment composition supplies the PTY backend and may override the model-facing environment description.
 
 <a id="deepseek-aidsh-tool-pwsh-persistent"></a>
 
@@ -1269,9 +1274,60 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
+Source: [`packages/shell/tool-pwsh-persistent/src/index.ts`](../packages/shell/tool-pwsh-persistent/src/index.ts)
 
-一个按所有者隔离的持久 pwsh 工具，持久 bash 工具的 Windows 对应物；部署组合提供 pwsh 方言的 PTY 后端，并可覆盖面向模型的环境描述。
+One owner-isolated persistent pwsh tool, the Windows counterpart of the persistent bash tool; deployment composition supplies a pwsh-dialect PTY backend and may override the model-facing environment description.
+
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
+## `@deepseek-ai/dsh-tool-dsh-store`
+
+### `tool-dsh-store`
+
+在本工作区的 `.dsh` 目录下创建、查看与删除文件和文件夹；该目录承载编辑器规则（`.dsh/rules`）、项目 skill 与运行时快照，`.dsh/memory` 由 memory 能力管理且对本工具只读。路径按相对该目录给出。处理 `.dsh` 内容时用本工具而不是通用的 write、edit 或 shell 工具：它会校验路径、拒绝与既有规则重复的规则、拒绝缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "create writes, query lists or reads, delete removes.",
+      "enum": [
+        "create",
+        "query",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
+    },
+    "target": {
+      "type": "string",
+      "description": "What to create; required for create and ignored otherwise.",
+      "enum": [
+        "file",
+        "folder"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "description": "Complete file text; required when creating a file."
+    },
+    "recursive": {
+      "type": "boolean",
+      "description": "Delete a folder together with its contents; a populated folder is refused without it."
+    }
+  },
+  "required": [
+    "action",
+    "path"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -1280,18 +1336,16 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 ### `str_replace_editor`
 
 用于查看、创建和编辑文件的自定义编辑工具：
+* State is persistent across command calls and discussions with the user
+* If `path` is a file, `view` displays the result of applying `cat -n`. If `path` is a directory, `view` lists non-hidden files and directories up to 2 levels deep
+* The `create` command cannot be used if the specified `path` already exists as a file
+* If a `command` generates a long output, it will be truncated and marked with `<response clipped>`
+* A null placeholder for a parameter unused by the selected command is treated as omitted. Required parameters still need values; omit `str_replace.new_str` rather than setting it to null when deleting a match
 
-* 状态会在命令调用以及与用户的讨论之间持久保留
-* 如果 `path` 是文件，`view` 会显示应用 `cat -n` 后的结果。如果 `path` 是目录，`view` 会列出最多向下 2 层的非隐藏文件和目录
-* 如果指定的 `create` 命令目标 `path` 已作为文件存在，则不能使用该命令
-* 如果 `command` 产生较长输出，输出会被截断并标记为 `<response clipped>`
-* 当前命令不使用某个参数时，值为 `null` 的占位参数视为未提供。必填参数仍须提供值；删除匹配内容时应省略 `str_replace.new_str`，而不是将其设为 `null`
-
-使用 `str_replace` 命令时请注意：
-
-* `old_str` 参数应与原文件中一行或多行连续内容**完全**匹配。请留意空白字符！
-* 如果 `old_str` 参数在文件中不唯一，则不会执行替换。请确保在 `old_str` 中包含足够的上下文，使其唯一
-* `new_str` 参数应包含用于替换 `old_str` 的已编辑行
+Notes for using the `str_replace` command:
+* The `old_str` parameter should match EXACTLY one or more consecutive lines from the original file. Be mindful of whitespaces!
+* If the `old_str` parameter is not unique in the file, the replacement will not be performed. Make sure to include enough context in `old_str` to make it unique
+* The `new_str` parameter should contain the edited lines that should replace the `old_str`
 
 ```json
 {
@@ -1377,9 +1431,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-str-replace-editor/src/index.ts`](../packages/fs/tool-str-replace-editor/src/index.ts)
+Source: [`packages/fs/tool-str-replace-editor/src/index.ts`](../packages/fs/tool-str-replace-editor/src/index.ts)
 
-基于文件系统 seam 的独立查看／创建／唯一字面量替换／按行插入工具；可与任何 shell 或终端接口组合。
+Standalone view/create/unique literal replace/line insert tool over the filesystem seam; it composes with any shell or terminal API.
 
 <a id="deepseek-aidsh-tool-fs"></a>
 
@@ -1404,7 +1458,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源： [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
 ### `edit`
 
@@ -1439,7 +1493,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
 ### `read`
 
@@ -1468,7 +1522,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
 ### `read_image`
 
@@ -1489,7 +1543,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
 ### `write`
 
@@ -1515,9 +1569,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
+Source: [`packages/fs/tool-fs/src/index.ts`](../packages/fs/tool-fs/src/index.ts)
 
-先读后写／编辑策略由 `@deepseek-ai/dsh-fs-observation-policy` 添加；它是一个 `fs/*` 事件门禁插件，不会改变 schema。随发行版交付的组合保持该行禁用，因此除非部署启用它，修改都是无条件的。没有 `ctx.attachments` 时图片工具不会注册；其 schema 与路由无关，执行时除非确切路由的模型声明图片输入，否则拒绝。`applyPatch` 解析为 true 时注册 `apply_patch`；未设置时它跟随 `edit`，因此每个保留 `edit` 的内置组合都提供它，包括 Web 的 `standard`、`ptc`、`cordis` preset。
+The read-before-write/edit policy is added by `@deepseek-ai/dsh-fs-observation-policy` (an `fs/*` event-gate plugin, no schema change); the shipped compositions leave its row disabled, so mutations are unconditional unless a deployment enables it. The image tool is not registered without `ctx.attachments`; its schema is route-independent, and execution refuses unless the exact routed model declares image input. `apply_patch` registers when `applyPatch` resolves to true; unset, it follows `edit`, so every shipped composition that keeps `edit` offers it, including the Web `standard`, `ptc`, and `cordis` presets.
 
 <a id="deepseek-aidsh-tool-fs-search"></a>
 
@@ -1546,7 +1600,7 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
+Source: [`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
 
 ### `grep`
 
@@ -1575,9 +1629,9 @@ Desktop 标准模式、创造模式和 SDK profile 提供一个只读运行时�
 }
 ```
 
-来源：[`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
+Source: [`packages/fs/tool-fs-search/src/index.ts`](../packages/fs/tool-fs-search/src/index.ts)
 
-glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn 随包提供的 ripgrep 二进制文件（`@vscode/ripgrep`），并作为普通前台调用运行，绝不作为后台任务；无需在宿主机安装 `rg`，也不经过 shell 层。本目录使用 `sampleOverCapGlobResults: true`；部署必须显式选择该行为。结果超过上限时，会通过可选的 ctx.spillStore 后端保存完整的格式化列表；在共置部署中，如果后端公开本地路径，返回的定位信息可供后续读取／搜索。
+glob and grep are unconditional discovery tools that spawn the packaged ripgrep binary (`@vscode/ripgrep`) through ctx.subprocess as ordinary foreground calls (never background jobs) — no host `rg` install and no shell layer. The catalog uses `sampleOverCapGlobResults: true`; deployments must choose that behavior explicitly. Capped results save the complete formatted list through the optional ctx.spillStore backend; returned locators are follow-up-readable/searchable when the backend exposes local paths in co-located deployments.
 
 <a id="deepseek-aidsh-tool-environment"></a>
 
@@ -1606,11 +1660,11 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-environment/src/change-host.ts`](../packages/experimental/tool-environment/src/change-host.ts)
+Source: [`packages/experimental/tool-environment/src/change-host.ts`](../packages/experimental/tool-environment/src/change-host.ts)
 
-需要选择启用，并且只有在 `allowHostSwitch: true` 时才提供 `change_host`，本目录设置了该值。该插件选择其作用域的环境注册表，该注册表提供作用域所选的任何根。描述列出本地主机和每个已注册环境；本目录未注册任何环境。`parameter` 和 `prefix` 风格不注册 `change_host`，而是为支持环境的工具增加主机参数或带前缀的副本。
+Opt-in, and `change_host` exists only with `allowHostSwitch: true`; the catalog sets it. The plugin selects the environment registry of its scope, which offers whichever root the scope selects. The description lists the local host and every registered environment; the catalog has none registered. Without the flag, only a Host plugin selects a host through `ctx.toolEnvironments`. The `parameter` and `prefix` styles register no `change_host` and instead add a host parameter or prefixed copies to the tools that support environments.
 
-<a id="deepseek-aidsh-experimental-tool-terminal"></a>
+<a id="deepseek-aidsh-tool-terminal"></a>
 
 ## `@deepseek-ai/dsh-tool-terminal`
 
@@ -1633,7 +1687,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ### `terminal_list`
 
@@ -1646,7 +1700,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ### `terminal_open`
 
@@ -1675,7 +1729,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ### `terminal_read`
 
@@ -1704,7 +1758,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ### `terminal_send`
 
@@ -1738,7 +1792,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
 ### `terminal_signal`
 
@@ -1771,9 +1825,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
+Source: [`packages/experimental/tool-terminal/src/index.ts`](../packages/experimental/tool-terminal/src/index.ts)
 
-这 6 个终端工具需要选择启用，用于补充一次性 bash／文件系统工具。`terminal_send(run_in_background: true)` 会注册到 `ctx.jobs`；schema 不包含 TUI、具名按键序列、BEL、调整尺寸、自动启动和跨 agent 共享。
+The six terminal tools are opt-in and complement one-shot shell/filesystem tools. `terminal_send(run_in_background: true)` registers with `ctx.jobs`; TUI, named key sequences, BEL, resize, auto-start, and cross-agent sharing are absent from the schema.
 
 <a id="deepseek-aidsh-terminal-panel"></a>
 
@@ -1790,7 +1844,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/terminal-panel/src/tools.ts`](../packages/experimental/terminal-panel/src/tools.ts)
+Source: [`packages/experimental/terminal-panel/src/tools.ts`](../packages/experimental/terminal-panel/src/tools.ts)
 
 ### `user_terminal_read`
 
@@ -1815,9 +1869,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/experimental/terminal-panel/src/tools.ts`](../packages/experimental/terminal-panel/src/tools.ts)
+Source: [`packages/experimental/terminal-panel/src/tools.ts`](../packages/experimental/terminal-panel/src/tools.ts)
 
-本包还用 Web 侧栏终端承载 6 个 `terminal_*` 工具。`user_terminal_list` 和 `user_terminal_read` 只读取用户控制的终端；`readUserTerminals: false` 会移除这两个工具。
+The package also serves the six `terminal_*` tools from Web sidebar terminals. `user_terminal_list` and `user_terminal_read` only read terminals the user controls; `readUserTerminals: false` removes both.
 
 <a id="deepseek-aidsh-tool-goal"></a>
 
@@ -1846,7 +1900,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
+Source: [`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
 
 ### `get_goal`
 
@@ -1859,7 +1913,7 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
+Source: [`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
 
 ### `update_goal`
 
@@ -1909,9 +1963,9 @@ glob 和 grep 是无条件可用的发现工具，通过 ctx.subprocess spawn �
 }
 ```
 
-来源：[`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
+Source: [`packages/goal/tool-goal/src/index.ts`](../packages/goal/tool-goal/src/index.ts)
 
-create、edit、pause 和 resume 要求直接来自人类的根权限；complete 和 blocked 也接受确切的当前 Goal Round。blocked 的默认下限是 3 个获准的 Round。
+create, edit, pause, and resume require direct-human root authority; complete and blocked also accept the exact current goal round. The default blocked lower bound is three admitted rounds.
 
 <a id="deepseek-aidsh-tool-schedule"></a>
 
@@ -1956,7 +2010,7 @@ create、edit、pause 和 resume 要求直接来自人类的根权限；complete
 }
 ```
 
-源码： [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
+Source: [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
 
 ### `schedule_edit`
 
@@ -2015,7 +2069,7 @@ create、edit、pause 和 resume 要求直接来自人类的根权限；complete
 }
 ```
 
-源码： [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
+Source: [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
 
 ### `schedule_list`
 
@@ -2041,7 +2095,7 @@ create、edit、pause 和 resume 要求直接来自人类的根权限；complete
 }
 ```
 
-源码： [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
+Source: [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
 
 ### `schedule_view`
 
@@ -2062,9 +2116,9 @@ create、edit、pause 和 resume 要求直接来自人类的根权限；complete
 }
 ```
 
-源码： [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
+Source: [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts)
 
-preset 或 Agent scope 挂载本包，并决定哪些 Agent 获得工具。管理工具按 id 跨会话读写 Host 的任务。任务保存 RFC 5545 重复规则，执行位置可选已有会话、首次创建后复用的会话或每次运行新建的会话。委派子 Agent 不能调用这些工具。
+A preset or Agent scope mounts this package and decides which agents receive its tools. Management reads and writes Host tasks by id across Sessions. Tasks store an RFC 5545 recurrence and an existing, first-created-and-reused, or per-run-new Session target. Delegated subagents cannot call these tools.
 
 <a id="deepseek-aidsh-tool-lsp"></a>
 
@@ -2110,11 +2164,11 @@ preset 或 Agent scope 挂载本包，并决定哪些 Agent 获得工具。管�
 }
 ```
 
-来源：[`packages/lsp/tool-lsp/src/index.ts`](../packages/lsp/tool-lsp/src/index.ts)
+Source: [`packages/lsp/tool-lsp/src/index.ts`](../packages/lsp/tool-lsp/src/index.ts)
 
-lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，因此其模型可见 schema 在更换提供方时保持稳定。运行时要求已注册提供方，例如 `@deepseek-ai/dsh-lsp-stdio`；如果没有提供方，查询会返回结构化 `LSP_UNAVAILABLE` 错误，而不会改变 schema。
+The lsp tool keeps provider selection and language-server subprocesses behind ctx.lsp, so its model-visible schema stays stable across providers. Requires a registered provider (e.g. `@deepseek-ai/dsh-lsp-stdio`) at runtime; without one, a query returns the structured `LSP_UNAVAILABLE` error rather than changing the schema.
 
-<a id="deepseek-aidsh-experimental-tool-ralph"></a>
+<a id="deepseek-aidsh-tool-ralph"></a>
 
 ## `@deepseek-ai/dsh-tool-ralph`
 
@@ -2141,9 +2195,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-ralph/src/index.ts`](../packages/experimental/tool-ralph/src/index.ts)
+Source: [`packages/experimental/tool-ralph/src/index.ts`](../packages/experimental/tool-ralph/src/index.ts)
 
-固定的前台工作流会在每个 Round 启动一个全新的结构化子级；模型只能选择不可变目标和可选的 Round 上限。
+A fixed foreground workflow starts one fresh structured child per round; the model selects only the immutable objective and an optional round cap.
 
 <a id="deepseek-aidsh-tool-skill"></a>
 
@@ -2168,7 +2222,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/skill/tool-skill/src/index.ts`](../packages/skill/tool-skill/src/index.ts)
+Source: [`packages/skill/tool-skill/src/index.ts`](../packages/skill/tool-skill/src/index.ts)
 
 <a id="deepseek-aidsh-tool-session-list"></a>
 
@@ -2202,7 +2256,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts)
+Source: [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts)
 
 ### `list_workspace`
 
@@ -2224,9 +2278,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts)
+Source: [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts)
 
-选择启用后，可读取已挂载运行时中全部 Workspace 和 Session 的列表元数据。冷会话的标题和活动时间使用可选的投影缓存；值缺失时，标题为 null，最近活动时间取创建时间。不会激活 Agent。
+Opt-in access to all Workspace and Session list metadata in the mounted runtime. Cold titles and activity use the optional projection cache; absent values become null titles and creation-time recency. No Agent is activated.
 
 <a id="deepseek-aidsh-tool-session-query"></a>
 
@@ -2263,7 +2317,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
 ### `session_event_search`
 
@@ -2323,7 +2377,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
 ### `session_event_trace`
 
@@ -2348,7 +2402,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
 ### `session_search`
 
@@ -2441,7 +2495,7 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
 ### `session_trace`
 
@@ -2459,9 +2513,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
 
-这 5 个只读工具会隐藏提供方游标，并根据不可变的调用 agent 会话为每个结果授权。该包需要选择启用；需要强制截止时间或限制行内输出的组合还会挂载通用超时或 spill 策略。
+The five read-only tools hide provider cursors and authorize every result from the immutable calling agent session. The package is opt-in; compositions that need enforced deadlines or bounded inline output also mount the generic timeout or spill policies.
 
 <a id="deepseek-aidsh-experimental-tool-subagent-oar"></a>
 
@@ -2504,9 +2558,9 @@ lsp 工具将提供方选择和语言服务器子进程置于 ctx.lsp 之后，�
 }
 ```
 
-来源：[`packages/experimental/tool-subagent-oar/src/index.ts`](../packages/experimental/tool-subagent-oar/src/index.ts)
+Source: [`packages/experimental/tool-subagent-oar/src/index.ts`](../packages/experimental/tool-subagent-oar/src/index.ts)
 
-subagent_oar 工具在为外部提供方配置的别名之间选择。本目录展示 Codex 和 Claude Code 别名；每个部署自行选择提供方。原生模型和权限设置由所选提供方的配置决定。
+The subagent_oar tool selects among configured aliases for external providers. This catalog shows Codex and Claude Code aliases; each deployment chooses its providers. Native model and permission settings belong to the selected provider configuration.
 
 <a id="deepseek-aidsh-tool-subagent"></a>
 
@@ -2532,7 +2586,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent/src/list-models.ts`](../packages/subagent/tool-subagent/src/list-models.ts)
+Source: [`packages/subagent/tool-subagent/src/list-models.ts`](../packages/subagent/tool-subagent/src/list-models.ts)
 
 ### `subagent`
 
@@ -2562,9 +2616,39 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent/src/index.ts`](../packages/subagent/tool-subagent/src/index.ts)
+Source: [`packages/subagent/tool-subagent/src/index.ts`](../packages/subagent/tool-subagent/src/index.ts)
 
-加载时的 `toolName` 选择委派名称（默认为 `subagent`）；`modelSelection` 增加可选路由字段。`modelDiscovery` 默认关闭，每个作用域由一个实例注册共享发现工具。Web 与 Desktop preset 启用 spawn 发现和路由字段，并为 `subagent_fork` 保持路由字段关闭。Host 设置服务为每个新顶层 Session 记录授权；子 Session 继承该授权。没有已记录策略时，发现和显式选择只允许当前父级路由。每次委派都会立即返回子代理的名称；本地子代理接受后续消息，外部后端自动汇报单次执行结果。
+### `subagent_fork`
+
+把任务委派给继承本会话上下文的子 agent：子 agent 以已完成的所有轮次作为种子（看不到当前进行中的这一轮）。当子任务要基于本会话上下文（后续分析、评审、继续工作）又不想占用本会话上下文时使用。你拿到的是它的结果，不是中间步骤。本工具启动一个独立管理的子 agent 并立即返回其名称；若完成时你仍在线，运行时会自动投递完成通知，通知包含最终答复（除非子 agent 在结束前给你发了消息）。用 `send_message` 在运行中引导它，或在它结束后继续对话。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string",
+      "description": "A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request."
+    },
+    "name": {
+      "type": "string",
+      "description": "Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on."
+    },
+    "prompt": {
+      "type": "string",
+      "description": "The task for the subagent. It already sees this conversation's completed turns, so build on them freely and state only what is new."
+    }
+  },
+  "required": [
+    "description",
+    "prompt"
+  ]
+}
+```
+
+Source: [`packages/subagent/tool-subagent/src/index.ts`](../packages/subagent/tool-subagent/src/index.ts)
+
+The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields on `subagent`, and run `subagent_fork` over the fork backend without route fields; this page lists both instances. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child's name promptly; local children accept follow-ups, while external backends report their single execution automatically.
 
 <a id="deepseek-aidsh-tool-subagent-control"></a>
 
@@ -2589,7 +2673,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent-control/src/index.ts`](../packages/subagent/tool-subagent-control/src/index.ts)
+Source: [`packages/subagent/tool-subagent-control/src/index.ts`](../packages/subagent/tool-subagent-control/src/index.ts)
 
 ### `list_agents`
 
@@ -2602,7 +2686,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent-control/src/list-agents.ts`](../packages/subagent/tool-subagent-control/src/list-agents.ts)
+Source: [`packages/subagent/tool-subagent-control/src/list-agents.ts`](../packages/subagent/tool-subagent-control/src/list-agents.ts)
 
 ### `send_message`
 
@@ -2628,7 +2712,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent-control/src/index.ts`](../packages/subagent/tool-subagent-control/src/index.ts)
+Source: [`packages/subagent/tool-subagent-control/src/index.ts`](../packages/subagent/tool-subagent-control/src/index.ts)
 
 ### `wait_agent`
 
@@ -2646,9 +2730,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/subagent/tool-subagent-control/src/wait-agent.ts`](../packages/subagent/tool-subagent-control/src/wait-agent.ts)
+Source: [`packages/subagent/tool-subagent-control/src/wait-agent.ts`](../packages/subagent/tool-subagent-control/src/wait-agent.ts)
 
-共享控制工具发现并联系 subagent 树中的 Agent，中断有权控制的后代，并等待调用者收件箱中的输入。绑定提供方的 `tool-subagent` 实例提供委派工具。
+The shared control tools discover and contact agents in the subagent tree, interrupt owned descendants, and wait for input in the caller’s inbox. Provider-bound `tool-subagent` instances supply delegation tools.
 
 <a id="deepseek-aidsh-tool-jobs"></a>
 
@@ -2677,7 +2761,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
+Source: [`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 ### `job_list`
 
@@ -2690,7 +2774,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
+Source: [`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 ### `job_output`
 
@@ -2719,9 +2803,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
+Source: [`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
-与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。
+The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`.
 
 <a id="deepseek-aidsh-tool-agent-team"></a>
 
@@ -2765,7 +2849,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
+Source: [`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
 
 ### `team_task_get`
 
@@ -2786,7 +2870,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
+Source: [`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
 
 ### `team_task_list`
 
@@ -2829,7 +2913,7 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
+Source: [`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
 
 ### `team_task_update`
 
@@ -2896,9 +2980,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
+Source: [`packages/team/tool-agent-team/src/index.ts`](../packages/team/tool-agent-team/src/index.ts)
 
-四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准子代理委派和控制工具之外增加任务板指导。标准子代理控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。
+Four task-board tools share the subagent tree’s root Session. Enabling Team mode on the root Session adds task-board guidance alongside standard subagent delegation and control tools. Standard subagent controls provide required identity independently of Team mode; their result report instruction appears only while Team mode is off.
 
 <a id="deepseek-aidsh-tool-todo"></a>
 
@@ -2946,9 +3030,9 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 }
 ```
 
-来源：[`packages/todo/tool-todo/src/index.ts`](../packages/todo/tool-todo/src/index.ts)
+Source: [`packages/todo/tool-todo/src/index.ts`](../packages/todo/tool-todo/src/index.ts)
 
-todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。
+todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task.
 
 <a id="deepseek-aidsh-experimental-tool-worktree"></a>
 
@@ -2974,7 +3058,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
+Source: [`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
 
 ### `exit_worktree`
 
@@ -2987,9 +3071,9 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
+Source: [`packages/experimental/tool-worktree/src/index.ts`](../packages/experimental/tool-worktree/src/index.ts)
 
-在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。
+Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain.
 
 <a id="deepseek-aidsh-tool-workflow"></a>
 
@@ -2999,14 +3083,13 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 
 运行用于大规模编排 subagent 的 JavaScript 工作流脚本。当工作会分散到许多相互独立的部分时，请使用此工具，例如审查大量文件、执行迁移、开展多角度研究或对发现进行对抗式验证；此时应将编排写成脚本，而不是逐轮委派。
 
-脚本函数体提供以下钩子：
+Script-body hooks:
+- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.
+- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.
+- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.
+- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.
 
-- `agent(prompt, opts?): Promise<any>`：运行一个 subagent 直至完成。不提供 `opts.schema` 时，解析为子级最终文本；提供 `opts.schema` 时，它必须是以对象为根、且**只能**使用 type/properties/required/additionalProperties/items/enum/const/oneOf 的 JSON Schema，此时解析为通过校验的对象。子级失败时解析为 `null`，可使用 `.filter(Boolean)` 过滤。其他选项包括 `label`（显示名称）、`phase`（进度组），以及相互独立的 `provider`／`model` LLM（大语言模型）目标覆盖项。
-- `pipeline(items, ...stages): Promise<any[]>`：让每个条目分别经过各阶段，阶段之间**没有**屏障；多阶段工作优先使用它。每个阶段接收 `(prev, item, index)`。阶段异常会将该**条目**变为 `null`，并跳过它的剩余阶段。
-- `parallel(thunks): Promise<any[]>`：并发运行零参数函数并等待**全部**完成。它会形成屏障，仅当某个阶段确实需要汇总全部先前结果时使用。抛出异常的 thunk 解析为 `null`。
-- `phase(title)`：开始一个进度阶段；`log(message)`：说明进度；`args`：工具调用的 `args` 输入，原样提供。
-
-如果误用钩子（参数错误、未知选项、不受支持的 schema、触发上限），整个脚本会终止，而不会产生 `null`。脚本没有文件系统、网络、定时器或 Node.js API；具体工作由 agent 完成。
+Misused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.
 
 ```json
 {
@@ -3085,7 +3168,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/workflow/tool-workflow/src/index.ts`](../packages/workflow/tool-workflow/src/index.ts)
+Source: [`packages/workflow/tool-workflow/src/index.ts`](../packages/workflow/tool-workflow/src/index.ts)
 
 <a id="deepseek-aidsh-tool-workspace-dependencies"></a>
 
@@ -3102,7 +3185,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/skill/tool-workspace-dependencies/src/index.ts`](../packages/skill/tool-workspace-dependencies/src/index.ts)
+Source: [`packages/skill/tool-workspace-dependencies/src/index.ts`](../packages/skill/tool-workspace-dependencies/src/index.ts)
 
 <a id="deepseek-aidsh-tool-web"></a>
 
@@ -3127,7 +3210,7 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
+Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 ### `web_search`
 
@@ -3151,6 +3234,2518 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 }
 ```
 
-来源：[`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
+Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
-web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。
+web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.
+
+<a id="deepseek-aidsh-workspace-tools"></a>
+
+## `@deepseek-ai/dsh-workspace-tools`
+
+### `ask_user_question_plus`
+
+在继续之前需要确认、选择或缺失信息时，向用户提一个简洁的问题。当这一轮由其他 agent 发起（带 `[workspace_message]` 或 `[workspace_session]` 头）时本工具会拒绝：请改用 `workspace_message.send` 把问题发给那个 Session，因为只有 super agent 才与人对话。super agent 的轮次总能触达用户。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "questions": {
+      "type": "array",
+      "description": "Questions to ask the user before continuing.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable id for this question; echoed in the answer."
+          },
+          "question": {
+            "type": "string",
+            "description": "The specific question to ask the user."
+          },
+          "header": {
+            "type": "string",
+            "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+          },
+          "options": {
+            "type": "array",
+            "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "description": "Short user-facing option label."
+                },
+                "description": {
+                  "type": "string",
+                  "description": "One sentence explaining the tradeoff or impact."
+                }
+              },
+              "required": [
+                "label"
+              ]
+            }
+          },
+          "multi_select": {
+            "type": "boolean",
+            "description": "Whether the user may select more than one option. Defaults to false."
+          }
+        },
+        "required": [
+          "id",
+          "question"
+        ]
+      }
+    }
+  },
+  "required": [
+    "questions"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
+
+### `workspace_artifacts`
+
+在工作区中发布、引用、请求、批准与读取 artifact 引用。`publish` 登记工作区根内一个文件并返回不可变引用（路径、版本、sha256、大小），不复制文件。`reference` 把既有引用挂到消息或任务上而不复制。`request` 申请某个已登记的版本：在调用者自己的工作区立即解析；跨工作区时保持 `pending`，直到持有方执行 `grant`（带有效期的版本级决定），`denied` 或 `expired` 不会暴露持有方未做出的决定。`requests` 列出本工作区待处理的跨工作区请求，便于持有方先看清请求者再决定。`grant` 记录该决定，向 artifact 所在工作区的 agent 与 super agent 开放。`list` 返回每个 artifact 的最新引用，可按 session、task、kind 或路径前缀过滤；`resolve` 报告某个已登记版本与文件是否仍一致（`ok`、`changed`、`missing`、`denied`），不返回内容。取内容用 `read`。调用者的工作区是默认作用域。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`publish` registers a file; `reference` cites it on a message or task; `request` asks for a version; `requests` lists pending cross-workspace requests; `grant` records the holder's decision; `list` and `resolve` read.",
+      "enum": [
+        "publish",
+        "reference",
+        "request",
+        "requests",
+        "grant",
+        "list",
+        "resolve"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace."
+    },
+    "path": {
+      "type": "string",
+      "description": "Workspace-relative path for `publish`; must resolve inside the workspace root."
+    },
+    "kind": {
+      "type": "string",
+      "description": "Artifact kind for `publish`; for `list`, filters references of this kind."
+    },
+    "summary": {
+      "type": "string",
+      "description": "Optional one-line summary recorded on a published reference."
+    },
+    "artifactId": {
+      "type": "string",
+      "description": "Artifact to `reference`, `request`, `grant`, or `resolve`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to `reference`, `request`, `grant`, or `resolve`; defaults to the latest published version."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message `reference` attaches the citation to."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task `reference` attaches the citation to; for `list`, filters references recorded for a task."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Only list references published by this session."
+    },
+    "pathPrefix": {
+      "type": "string",
+      "description": "Only list references whose path starts with this prefix."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key for `publish` and `reference`; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    },
+    "decision": {
+      "type": "string",
+      "description": "`grant`: the holder's decision for the requested version. Required there.",
+      "enum": [
+        "granted",
+        "denied"
+      ]
+    },
+    "expiresInSeconds": {
+      "type": "integer",
+      "description": "`grant`: how long a granted decision stays valid; defaults to 86400 (24 hours), minimum 60."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uitstalie/workspace-tools/src/artifacts.ts)
+
+### `workspace_intents`
+
+已弃用的别名，请改用 `<name>_<action>`。创建、读取、确认与更正经由工作区 intent 卡片：一张记录用户请求的卡片，其中每个 goal、acceptance、boundary 与 output-form 条目都标注为用户原话、指名的文档或推断。`create` 由这些标注推出状态：全部可追溯为 `active`，含推断则为 `proposed` 并附带一次合并的确认请求。`confirm` 记录该确认；`correct` 追加新版本并取代上一版。`history` 列出版本，`metrics` 汇总派发对齐情况。读取对所有 agent 开放；`create`、`confirm`、`correct` 向卡片所在工作区的 agent 开放，跨工作区写入需要 super agent。调用者的工作区是默认作用域。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Action to run.",
+      "enum": [
+        "create",
+        "get",
+        "confirm",
+        "correct",
+        "history",
+        "metrics"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    },
+    "rawUserText": {
+      "type": "string",
+      "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
+    },
+    "items": {
+      "type": "object",
+      "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Item text; verbatim for `user-verbatim`."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Workspace-relative document path."
+                  },
+                  "heading": {
+                    "type": "string",
+                    "description": "Heading inside that document."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why an `inference` item was inferred."
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        }
+      }
+    },
+    "sourceSessionId": {
+      "type": "string",
+      "description": "Session where the user stated the request; defaults to the calling session."
+    },
+    "sourceTurn": {
+      "type": "integer",
+      "description": "Turn where the user stated the request; defaults to the calling session's current turn."
+    },
+    "decision": {
+      "type": "string",
+      "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
+      "enum": [
+        "confirm",
+        "reject"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional note recorded with a confirmation or rejection."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the correction was made; required by `correct`."
+    },
+    "correctionText": {
+      "type": "string",
+      "description": "The user's correcting words, verbatim, when the correction came from the user."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task the correction is attributed to; its task type feeds the metrics."
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type to attribute the correction to, when no task is named.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_confirm`
+
+确认或拒绝 intent 卡片中处于 proposed 的部分。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    },
+    "decision": {
+      "type": "string",
+      "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
+      "enum": [
+        "confirm",
+        "reject"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional note recorded with a confirmation or rejection."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_correct`
+
+追加一版更正后的 intent 卡片。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    },
+    "correctionText": {
+      "type": "string",
+      "description": "The user's correcting words, verbatim, when the correction came from the user."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the correction was made; required by `correct`."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task the correction is attributed to; its task type feeds the metrics."
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type to attribute the correction to, when no task is named.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_create`
+
+把用户的请求记录为一张 intent 卡片。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "rawUserText": {
+      "type": "string",
+      "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
+    },
+    "items": {
+      "type": "object",
+      "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Item text; verbatim for `user-verbatim`."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "description": "Workspace-relative document path."
+                  },
+                  "heading": {
+                    "type": "string",
+                    "description": "Heading inside that document."
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why an `inference` item was inferred."
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "user-verbatim",
+                  "user-anchor",
+                  "inference"
+                ]
+              },
+              "anchor": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "heading": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "path"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ]
+          }
+        }
+      }
+    },
+    "sourceSessionId": {
+      "type": "string",
+      "description": "Session where the user stated the request; defaults to the calling session."
+    },
+    "sourceTurn": {
+      "type": "integer",
+      "description": "Turn where the user stated the request; defaults to the calling session's current turn."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_get`
+
+读取某个 intent 卡片版本。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_history`
+
+列出已记录的 intent 卡片版本。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_intents_metrics`
+
+汇总派发相对 intent 卡片的对齐情况。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
+
+### `workspace_message`
+
+已弃用的别名，请改用 `<name>_<action>`。向一个 Session 发送消息或跟进、重投一次失败投递、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message.send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。调用者的工作区是默认作用域。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+      "enum": [
+        "send",
+        "read",
+        "status",
+        "retry"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    },
+    "text": {
+      "type": "string",
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+    },
+    "kind": {
+      "type": "string",
+      "description": "`message` (default) or `followup` for a later check on the same work.",
+      "enum": [
+        "message",
+        "followup"
+      ]
+    },
+    "priority": {
+      "type": "string",
+      "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+      "enum": [
+        "normal",
+        "urgent"
+      ]
+    },
+    "urgentReason": {
+      "type": "string",
+      "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+      "enum": [
+        "wrong-conclusion",
+        "stop-order",
+        "instruction-change"
+      ]
+    },
+    "replyTo": {
+      "type": "string",
+      "description": "Message this one answers."
+    },
+    "references": {
+      "type": "array",
+      "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactId"
+        ]
+      }
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task this message reports on or follows up."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_read`
+
+读取一条消息，或某个 session 收件箱的一页。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_retry`
+
+以原身份重投一条失败消息。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_send`
+
+向一个 session 发送一条消息。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "text": {
+      "type": "string",
+      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+    },
+    "kind": {
+      "type": "string",
+      "description": "`message` (default) or `followup` for a later check on the same work.",
+      "enum": [
+        "message",
+        "followup"
+      ]
+    },
+    "priority": {
+      "type": "string",
+      "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+      "enum": [
+        "normal",
+        "urgent"
+      ]
+    },
+    "urgentReason": {
+      "type": "string",
+      "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+      "enum": [
+        "wrong-conclusion",
+        "stop-order",
+        "instruction-change"
+      ]
+    },
+    "replyTo": {
+      "type": "string",
+      "description": "Message this one answers."
+    },
+    "references": {
+      "type": "array",
+      "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactId"
+        ]
+      }
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task this message reports on or follows up."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_status`
+
+读取一条消息的投递状态与回执。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_sessions`
+
+已弃用的别名，请改用 `<name>_<action>`。列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。指名 `taskId` 的派发还计入该任务的预算（默认 3 次派发、200,000 上下文 token、两小时）：会超出的派发在写入或投递之前以 `WORKSPACE_BUDGET_EXCEEDED` 拒绝。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 会在接收前被拒，拒绝携带可复制的 `remedy` 调用（压缩目标，或当它正在运行时先停止它）；报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接任务的新 Session（`new_session: true`）；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the super agent.",
+      "enum": [
+        "list",
+        "list_workspaces",
+        "get",
+        "run",
+        "start",
+        "append",
+        "prompt",
+        "stop",
+        "abort",
+        "fork",
+        "archive",
+        "compact",
+        "delete"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "task": {
+      "type": "string",
+      "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+    },
+    "title": {
+      "type": "string",
+      "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "atSeq": {
+      "type": "integer",
+      "description": "`fork`: branch from this exact event seq; defaults to the latest completed turn."
+    },
+    "confirm": {
+      "type": "string",
+      "description": "`delete`: required; repeat the target Session id exactly. Deletion is irreversible."
+    },
+    "new_session": {
+      "type": "boolean",
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
+    },
+    "agentPreset": {
+      "type": "string",
+      "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list sessions in this status.",
+      "enum": [
+        "running",
+        "idle",
+        "blocked",
+        "done"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_abort`
+
+停止 session 运行中的轮次，然后投递文本。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_append`
+
+用新文本继续一个已有的 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_archive`
+
+归档一个已存储的 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_compact`
+
+压缩一个 session 的历史。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_delete`
+
+在宿主暴露删除时删除一个已存储的 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "confirm": {
+      "type": "string",
+      "description": "`delete`: required; repeat the target Session id exactly. Deletion is irreversible."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_fork`
+
+在已记录的事件序列处分支一个 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "atSeq": {
+      "type": "integer",
+      "description": "`fork`: branch from this exact event seq; defaults to the latest completed turn."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_get`
+
+读取一个工作区 session：状态、组成与近期进展。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_list`
+
+列出某工作区的 session，含状态、活动与近期进展。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list sessions in this status.",
+      "enum": [
+        "running",
+        "idle",
+        "blocked",
+        "done"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_list_workspaces`
+
+列出已注册的工作区，含 id、标题、角色与 session 数。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_prompt`
+
+向一个显式的 session 发送文本。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_run`
+
+默认新建 session，或复用 sessionId 指定的 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "task": {
+      "type": "string",
+      "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+    },
+    "title": {
+      "type": "string",
+      "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+    },
+    "text": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+    },
+    "delivery": {
+      "type": "string",
+      "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+      "enum": [
+        "queue",
+        "interrupt"
+      ]
+    },
+    "new_session": {
+      "type": "boolean",
+      "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
+    },
+    "agentPreset": {
+      "type": "string",
+      "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_start`
+
+在工作区中以首个任务新建一个 session。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "task": {
+      "type": "string",
+      "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+    },
+    "title": {
+      "type": "string",
+      "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+    },
+    "agentPreset": {
+      "type": "string",
+      "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+    },
+    "provider": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+    },
+    "model": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+    },
+    "reasoning_effort": {
+      "type": "string",
+      "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_stop`
+
+停止 session 运行中的轮次，且不接受新输入。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_tasks`
+
+已弃用的别名，请改用 `<name>_<action>`。创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 迁移任务状态，`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。回执可报告其所依据的状态卡 `stateVersion`：回执会记录它，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。任务带有派发预算 —— `maxRounds`、`maxTokens`、`maxWallClockMs`，默认 3 次派发、200000 上下文 token、7200000 ms —— 可在 `create` 时覆盖；`run` / `start` 会拒绝会超出预算的派发（`WORKSPACE_BUDGET_EXCEEDED`）且不投递任何内容。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` returns summaries; `get` returns one task; `create`, `update`, and `receipt` mutate.",
+      "enum": [
+        "list",
+        "get",
+        "create",
+        "update",
+        "receipt"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "title": {
+      "type": "string",
+      "description": "Short task title; defaults to the goal's first line."
+    },
+    "goal": {
+      "type": "string",
+      "description": "What the task must achieve; required by `create`."
+    },
+    "acceptance": {
+      "type": "array",
+      "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "description": "Boundaries the executor must respect; optional, defaults to none.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outputForm": {
+      "type": "array",
+      "description": "Expected deliverable items the card's output form requires.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
+    },
+    "intentVersion": {
+      "type": "integer",
+      "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
+    },
+    "coverage": {
+      "type": "array",
+      "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string",
+            "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
+          },
+          "brief": {
+            "type": "string",
+            "description": "Exact text of the task-brief item that covers the point."
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "brief"
+        ]
+      }
+    },
+    "nonCoverage": {
+      "type": "array",
+      "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "reason"
+        ]
+      }
+    },
+    "alignment": {
+      "type": "object",
+      "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
+      "additionalProperties": false,
+      "properties": {
+        "intentId": {
+          "type": "string",
+          "description": "Card the checklist checks; defaults to the task's card and must match it."
+        },
+        "intentVersion": {
+          "type": "integer",
+          "description": "Card version the checklist checks; defaults to the task's version and must match it."
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "satisfied",
+                  "not_satisfied",
+                  "out_of_scope"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "respected",
+                  "violated"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "not_matched"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        }
+      }
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type; optional, defaults to `other`.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Session expected to execute the task; optional on `create`."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    },
+    "stateVersion": {
+      "type": "object",
+      "description": "`receipt`: the state-card version the executor worked from. The receipt records it and marks itself `stale` when the card has moved on; the marker never blocks the receipt.",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "hash"
+      ]
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_create`
+
+创建一个派发任务，可选地挂到生效的 intent 卡片上。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "title": {
+      "type": "string",
+      "description": "Short task title; defaults to the goal's first line."
+    },
+    "goal": {
+      "type": "string",
+      "description": "What the task must achieve; required by `create`."
+    },
+    "acceptance": {
+      "type": "array",
+      "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "description": "Boundaries the executor must respect; optional, defaults to none.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outputForm": {
+      "type": "array",
+      "description": "Expected deliverable items the card's output form requires.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "intentId": {
+      "type": "string",
+      "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
+    },
+    "intentVersion": {
+      "type": "integer",
+      "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
+    },
+    "coverage": {
+      "type": "array",
+      "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string",
+            "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
+          },
+          "brief": {
+            "type": "string",
+            "description": "Exact text of the task-brief item that covers the point."
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "brief"
+        ]
+      }
+    },
+    "nonCoverage": {
+      "type": "array",
+      "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "reason"
+        ]
+      }
+    },
+    "taskType": {
+      "type": "string",
+      "description": "Six-category task type; optional, defaults to `other`.",
+      "enum": [
+        "analysis-diagnosis",
+        "fix",
+        "test-verification",
+        "migration-deployment",
+        "design-document",
+        "other"
+      ]
+    },
+    "budget": {
+      "type": "object",
+      "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+      "additionalProperties": false,
+      "properties": {
+        "maxRounds": {
+          "type": "integer",
+          "description": "Dispatches the task may record."
+        },
+        "maxTokens": {
+          "type": "integer",
+          "description": "Context tokens a dispatch target may occupy."
+        },
+        "maxWallClockMs": {
+          "type": "integer",
+          "description": "Wall-clock milliseconds from the task's start."
+        }
+      }
+    },
+    "targetSessionId": {
+      "type": "string",
+      "description": "Session expected to execute the task; optional on `create`."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_get`
+
+读取一个派发任务及其回执。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_list`
+
+列出某工作区的派发任务。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_receipt`
+
+追加按 intent 卡片核对任务的执行方回执。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "alignment": {
+      "type": "object",
+      "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
+      "additionalProperties": false,
+      "properties": {
+        "intentId": {
+          "type": "string",
+          "description": "Card the checklist checks; defaults to the task's card and must match it."
+        },
+        "intentVersion": {
+          "type": "integer",
+          "description": "Card version the checklist checks; defaults to the task's version and must match it."
+        },
+        "acceptance": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "satisfied",
+                  "not_satisfied",
+                  "out_of_scope"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "boundaries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "respected",
+                  "violated"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        },
+        "outputForm": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "point": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "matched",
+                  "not_matched"
+                ]
+              },
+              "evidence": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "point",
+              "status",
+              "evidence"
+            ]
+          }
+        }
+      }
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+### `workspace_tasks_update`
+
+把一个派发任务迁移到其他状态或负责人。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+    },
+    "status": {
+      "type": "string",
+      "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+      "enum": [
+        "pending",
+        "in_progress",
+        "waiting_review",
+        "done",
+        "blocked",
+        "cancelled"
+      ]
+    },
+    "assignee": {
+      "type": "string",
+      "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional one-line note."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
+
+The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.
+
+<a id="deepseek-aidsh-token-calculator"></a>
+
+## `@deepseek-ai/dsh-token-calculator`
+
+### `count_tokens`
+
+用自带的 tokenizer 在花掉之前统计一段文本的 DeepSeek V4 token 数。当提示词、系统指令、memory 块或生成的文档必须装进 token 预算时使用；超过 256 KiB 的文本会被拒绝。计数不包含 chat-template 框架，除非 `addSpecialTokens` 为真（此时加上 BOS token）。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "The exact text to measure; whitespace and markup count."
+    },
+    "addSpecialTokens": {
+      "type": "boolean",
+      "description": "Prepend the DeepSeek BOS token to the count; default false."
+    }
+  },
+  "required": [
+    "text"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/token-calculator/src/tool.ts`](../packages/uitstalie/token-calculator/src/tool.ts)
+
+Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate.
+
+<a id="deepseek-aidsh-memory"></a>
+
+## `@deepseek-ai/dsh-memory`
+
+### `memory_forget`
+
+按 `topic` 或 `entryId` 删除一条全局 memory 条目，并把删除记录进 `GLOBAL.archive.md`。没有 session、turn、kind、tag 或 TTL 过滤：全局 memory 是小型跨工作区存储，条目由其 topic 或 id 标识。用于腾出空间或退役已被取代的约定。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "topic": {
+      "type": "string",
+      "description": "Archive the active entry with this topic.",
+      "enum": [
+        "global-model",
+        "global-server",
+        "global-convention",
+        "global-account",
+        "global-tooling"
+      ]
+    },
+    "entryId": {
+      "type": "string",
+      "description": "Remove the entry with this id from the active file or the archive."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
+
+### `memory_search`
+
+搜索全局 memory 存储（跨工作区的事实与约定）；设置 `includeArchived` 时一并搜索归档。返回精确 topic 或子串匹配，附带 topic、文本与来源 session。这里不搜索 session 历史：查旧 session 用 `session_search`，读某一轮用 `session_event_read`，看某个 session 在做什么用 `workspace_sessions`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "description": "Text to look for; matched literally against topic and text, case-insensitively."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Maximum number of results, from 1 to 10; defaults to 10."
+    },
+    "includeArchived": {
+      "type": "boolean",
+      "description": "Include entries that were superseded or forgotten; archived entries are never injected."
+    }
+  },
+  "required": [
+    "query"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
+
+### `memory_write`
+
+把一条跨工作区的事实或约定记入全局 memory 存储（`$DSH_HOME/memory/GLOBAL.md`），以便每个工作区的 session 都能取回。topic 相同的新条目会归档旧条目。仅用于处处适用的事实：共享服务器、harness 默认模型、共享账号或工具事实、共享约定。业务事实、派发或 session 状态、persona/风格说明会被拒绝，并指向拥有它们的工具：`workspace_tasks`、`workspace_intents`、`workspace_sessions`、`workspace_message`、`workspace_artifacts`、`session_search`、`session_event_read`、`read` 或 `personality_apply`。不要用文件工具编辑 `.dsh/memory`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "topic": {
+      "type": "string",
+      "description": "One of the closed global topics: global-model, global-server, global-convention, global-account, global-tooling. A business fact, dispatch state, or persona/style note is refused; it belongs to the workspace toolset or the personality capability.",
+      "enum": [
+        "global-model",
+        "global-server",
+        "global-convention",
+        "global-account",
+        "global-tooling"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "description": "One line stating the fact or convention, at most 8 KiB; a business fact, dispatch state, or persona/style note is refused."
+    }
+  },
+  "required": [
+    "topic",
+    "text"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
+
+Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.
+
+<a id="deepseek-aidsh-tool-writing-lint"></a>
+
+## `@deepseek-ai/dsh-tool-writing-lint`
+
+### `writing_lint`
+
+对一个或多个文件运行内置写作规则，返回每个文件的 error、warn、info 计数与机器可读命中。error 会阻断交付，warning 不会。交付中文散文、HTML 报告或 Markdown 之前先跑一遍；即使报告有 error 也照常返回。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "array",
+      "description": "Files to check, as paths the process can read.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rules": {
+      "type": "string",
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+    },
+    "noInfo": {
+      "type": "boolean",
+      "description": "Drop info-severity hits from the report; default false."
+    }
+  },
+  "required": [
+    "files"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)
