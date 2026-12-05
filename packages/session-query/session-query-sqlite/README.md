@@ -151,6 +151,7 @@ These limits define when this package is a poor fit or needs special operational
 - **Token recall, not arbitrary substrings** — the `unicode61` tokenizer does not match substrings inside a larger token; use `filterEvents()` for literal scans.
 - **Single-owner derived index** — one service in one process must own each index path; external writers and multi-process sharing are unsupported.
 - **The index is about the size of the compressed session store** — a 441-session / 602 MiB corpus produced 326,351 documents and a 522 MiB index in one local build. FTS5 keeps a second, uncompressed copy of the searchable text (302 MiB measured: tool results 143 MiB, assistant messages 65 MiB, tool calls 59 MiB, user messages 20 MiB) plus postings and per-row metadata (246 MiB). It is accepted because the index is derived and disposable, its size is bounded by the corpus, and re-reading 441 compressed logs per query would cost far more than the index does; a rebuild takes one background pass (about 6.5 minutes for that corpus on this host). If that growth becomes a problem, the measured options in order are: drop or truncate oversized tool-result documents (47% of the indexed text, with a real recall cost), move to a contentless FTS5 table plus a compressed snippet store (loses `highlight()` positions and needs query-time text reads), or prune sessions older than a retention window. None is implemented; measure the document mix before choosing. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 索引体积的实测判断与收敛方向 -->
+
 <a id="dev-note"></a>
 ### Dev Note
 
