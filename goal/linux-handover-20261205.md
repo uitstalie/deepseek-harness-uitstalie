@@ -174,7 +174,42 @@
 - 网页快照回放：CI 以只读回放模式跑；Windows 上按约定不跑快照通道（Windows 上路径归一化不同，未改动的场景也会红）。
 - 构建产物检查（`pnpm run build:check`）、覆盖率门禁、macOS 车道（签名、快照）：本轮在这台 Windows 机器上没有跑，留给 CI 作判断依据。
 
-## 5. 词汇表
+## 5. 文档索引（仓库内）
+
+下面这批是历史的审计与回执，2026-12-05 从本地 `work/` 导入到 [goal/audit/](audit/)。它们只作背景；当前待办仍以第 2、3 节为准。
+
+导入时做了两件事：一是把能解析成本仓库提交的哈希统一替换成 `[commit]`（仓库的引用检查禁止受管文件出现提交号）；二是原样保留文中的测试名、提交主题和命令输出，追溯时用这些。`work/` 下没有 `regression-report` 文件；更早的 `task-*` 与 `v4alpha*` 单任务回执不在本轮范围。
+
+| 文档 | 里面是什么 | 仍未验证 |
+| --- | --- | --- |
+| [兜底审计合并报告](audit/fallback-audit-merged.md) | 三条线审计的汇总判定标准、优先修哪些 | 审计结论是待验证假设，未逐条复现 |
+| [核心线审计](audit/fallback-audit-core.md) | 会话/提示词核心 84 条（高 27、中 45、低 12） | 只读审计，未跑构建与测试 |
+| [工具与平台线审计](audit/fallback-audit-tools.md) | 工具/执行/平台 62 条（高 15、中 39、低 8） | 只读审计，未跑构建与测试 |
+| [产品与应用线审计](audit/fallback-audit-product.md) | 产品/应用/脚本 61 条（高 22、中 35、低 4） | 只读审计，未跑构建与测试 |
+| [第 1 波回执](audit/M-中置信-第1波-回执-20261203.md) | core/session/llm/api 45 条，本轮修 13 条 | 需决策条目未改；全量套件交 CI |
+| [M1a 内部语义回执](audit/M-中置信-内部语义-回执-20261203.md) | 20 条：修 12、需再决策 5、转波 2、遗留 1 | M12 时序变更未做；M13 vendor 条目挂账 |
+| [第 2 波回执（工具与平台）](audit/M-中置信-工具与平台-回执-20261204.md) | 39 条，本轮修 12 条 | 27 条需方案未改；office 快照回放未在 Windows 上通过 |
+| [M1b 公开 wire 回执](audit/M1b-公开-wire-回执-20261203.md) | 3 条公开接口改动，均为增量、无破坏 | M32 仍表示“会话忙”；M18 只覆盖激活/挂载拒绝 |
+| [M1c 持久化迁移回执](audit/M1c-持久化迁移-回执-20261203.md) | 5 条持久化迁移与小文件改动 | M30 产物级 producer 声明未做；5 条既有红未修 |
+| [M2a 加性诊断回执](audit/M2a-加性诊断-回执-20261204.md) | 16 条加性/诊断类，15 条已修 | M20 未改；快照与全量测试交 CI |
+| [M2b 格式与产品语义回执](audit/M2b-中置信-格式与产品语义-回执-20261204.md) | 10 条格式与语义修正 | 网页快照未重录；`build:check` 未跑 |
+| [M3 产品/应用/脚本回执](audit/M3-中置信-产品应用脚本-回执-20261204.md) | 35 条产品层修正 | 全量 `test`/`coverage` 未跑；打包/签名未在 Windows 上执行 |
+| [M3a 决策项回执](audit/M3a-中置信-决策项-回执-20261204.md) | 10 条非打包决策项，8 条已做 | #54 Python manifest 入包、#55 VitePress 花括号改写未做 |
+| [M08 回执](audit/M08-回执-20261204.md) | `composeEntries` 的 `warn` 改为必填，73 处调用方收拢 | 文内未列未验证项；以文中的测试与 typecheck 为准 |
+| [A 档收口回执](audit/F3-回执-A档收口.md) | A 档修复汇总与逐项状态 | 4800 条模块解析矩阵在 Windows 上挂死，原因未定性 |
+| [F3 座位/职责回执](audit/F3-回执.md) | 六个预设的人格前缀收成一行，职责交给 seat-brief | 未刷新网页快照 |
+| [B 档 1/2 回执](audit/B档1of2-回执-20261202.md) | session/context/api/ptc 四块修复 | H21 的 describe 阶段能力回答待方案 |
+| [B 档 2/2 回执](audit/B档2of2-回执-20261203.md) | 工具与产品侧修复 | tool-bash 套件只能靠 Linux CI；P-16 坏 PE 产出方未定位 |
+| [N-1 拉闸级联回执](audit/N-1-receipt.md) | 级联失败修复与验证记录 | 只验证 typecheck 与受影响包；全量交 CI |
+| [N-2 回执](audit/N2-回执-20261203.md) | 4 条基线 + H19/H20 + H21 方案 | manager.spec 13 例环境红；中置信 119 条未开始 |
+| [N-3 doc-sync 回执](audit/N3-doc-sync-receipt.md) | doc-sync 基线红清理 | 侧栏工作区行动作渲染缺失待决；models-dev 只有公共 JSDoc 英译 |
+| [P-19/P-20 回执](audit/P19-P20-第二步-回执-20261203.md) | 重新打开会话的基准测量与根因分析 | A/B 方案待裁决，48.6 毫秒超 40 毫秒预算仍会红 |
+| [C 档收口回执](audit/c-closeout.md) | 门禁/测试/配置豁免 17 项的处理结果 | P-38 的 deploy 未去掉 `--legacy`；P-33、P-39/P-40/P-48 挂账 |
+| [收尾回执（Python manifest + VitePress）](audit/收尾-python-manifest与vitepress-回执-20261204.md) | 平台清单统一、花括号渲染修复 | 真实 macOS/arm64 runtime 未在 Windows 上验证 |
+| [e2e 剩余失败清理回执](audit/e2e-剩余失败清理-回执-20261204.md) | 28 条稳定失败逐条归因与修复 | Linux/bubblewrap 车道未跑；ralph 超时、terminal ENOENT 未解；headless 的 llm-plus 告警未决 |
+| [Windows 打包记录（12-04）](audit/win-package-2026-12-04.md) | fuses 修复后的打包步骤与产物校验 | 未安装、未启动；当时未 push |
+
+## 6. 词汇表
 
 | 内部说法 | 意思是 |
 | --- | --- |
