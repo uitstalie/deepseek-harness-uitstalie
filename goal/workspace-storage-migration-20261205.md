@@ -23,15 +23,34 @@
 - **回滚**：返回 `rolled-back`；v2 单元回到 `{ name: workspace, version: 2 }`，归档集合按 `archived.json` 重写（测试里追加的 `s-9` 生效），`registry.json` / `archived.json` / `migration.json` 均已删除，旧记录目录仍在。
 - **记录复制**：真实 home 的 `workspaces/` 下 4 个目录复制到 `workspace/`，旧目录保留（只复制不移动）。
 
-## 未做（下一批，前置依赖）
+## 第二轮：双写写端、读端、开关（2026-12-05）
 
-- **运行期写索引（双写的写端）**：钩子已定位在 `domain/changed`（`packages/api/workspace-controller/src/feed.ts:67` 就是这么订阅的）。接上它才能让索引随运行期变更更新；当前索引只在迁移时写一次。
-- **store 读路径双兼容**：`packages/uitstalie/workspace-tools/src/store.ts:33` 仍写 `workspaces`，读端也没有「新布局优先、旧布局可读、冲突标出」。
-- **文档**：08 §8.4/§7.4、`2026-12-01-实现对齐.md` 的两条缺口、04 的对应行号。
+| 落点 | 文件:行 | 作用 |
+|---|---|---|
+| seam | `packages/storage/storage-domain/src/domain.ts`（`DomainMirror`、`mirrorCommitted`）、`src/index.ts`（`registerMirror`） | 按域注册的 mirror，在 `set()`／`put`／`delete`／`deleteMany`／`update` 落盘并置内存之后运行；失败只记日志，不改写入的错误语义 |
+| 镜像 | `packages/uitstalie/workspace-tools/src/workspace-storage-mirror.ts` | 每次提交后投影成 `workspace/registry.json` + `workspace/archived.json`；写前先与 v2 单元比对，不一致则拒写并抛 `WORKSPACE_STORAGE_DIVERGED` |
+| 读端 | `src/workspace-storage-dual.ts`（`readWorkspaceIndexes`） | registry 优先；缺了读 v2 并计数；两者都在且不一致抛 `WORKSPACE_STORAGE_DIVERGED`；`unified` 不回落 v2 |
+| 计数 | 同上（`updateDualWriteCounters`）+ `workspace/.dual-write.json` | `legacyReadHits`、`lastVerify{at,ok,differences}`、`lastMirror{at,ok,error}` |
+| 开关 | 同上（`resolveWorkspaceStorageMode`） | `DSH_WORKSPACE_STORAGE=legacy|dual|unified`，缺省 `legacy`；未知值以 `WORKSPACE_STORAGE_MODE_INVALID` 失败 |
+| CLI | `scripts/workspace-storage-migrate.ts` | 新增 `status`；`verify` 落 `lastVerify`；`rollback` 连计数一起删 |
+| 装配 | `src/api.ts` | `mountWorkspaceStorageMirror(ctx, { home: resolveDshHome(), mode })`；`legacy` 分支什么都不做 |
+| 测试 | `tests/workspace-storage-dual.spec.ts`（27 例）、`tests/workspace-storage.spec.ts`（14 例）、`packages/storage/storage-domain/tests/domain.spec.ts`（6 例 seam） | 三态、双写一致、不一致拒写、旧路径命中计数、迁移与采纳同字节、无 mirror 时调用序与文档逐字节一致 |
+
+## 仍未做
+
+- **停写 v2**：要新单元（v3 或独立 `registry` 单元）加后端路由，且必须先过四条窗口条件；`unified` 本轮只停用读取面。
+- **工具记录根**：`packages/uitstalie/workspace-tools/src/store.ts:33` 仍写 `workspaces`；迁移只复制了一份记录目录，迁移后的新记录仍落旧根。
+- **`pinnedSessionIds`**：仍只在 v2 单元里，索引条目只有 `sessionCount`。
 
 ## 门禁
 
-真实 home 未迁移：本轮只对副本跑过。上面两项（写端、读路径）落地前，不要对 `$DSH_HOME` 执行 `migrate`——迁移后运行期仍读旧根，索引也不会随变更更新。
+真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。
+
+副本实测（2026-12-05，`tmp/g5-dual-a`／`tmp/g5-dual-b`，均从 `C:\Users\TS\.dsh` 复制 `storages/workspace.json` 与 `workspaces/`）：
+
+- `migrate` → `migratedRecords: 5`、`presentRecords: 0`；`verify` → `workspaces: 10`、`archivedSessionIds: 199`、`differences: []`，exit 0；`status` 记 `lastVerify.ok: true`。
+- 运行期双写（真组合：storage-domain + json 后端 + 打开的 workspace 域 + `mountWorkspaceStorageMirror`）：一次真实注册表写入后，索引条目的 `updatedAt` 跟随，`verify` 仍 `differences: []`，计数 `lastMirror.ok: true`、`legacyReadHits: 0`。
+- 回滚演练：`rollback` → `rolled-back`，v2 单元回到 `{ name: workspace, version: 2 }`、归档集合 199 条，三个新文件与 `.dual-write.json` 均已删除。
 
 迁移前快照：`C:\Users\TS\dsh-backups\snapshot-2026-12-05T07-55-53-243Z`（550 文件 / 1,105,452,147 B）。
 

@@ -154,3 +154,28 @@ export class WorkspaceTaskError extends HarnessError {
     this.name = 'WorkspaceTaskError'
   }
 }
+
+/** Code of a workspace storage refusal. */
+export type WorkspaceStorageCode =
+  | 'WORKSPACE_STORAGE_MODE_INVALID'
+  | 'WORKSPACE_STORAGE_FACILITY_MISSING'
+  | 'WORKSPACE_STORAGE_INDEX_MISSING'
+  | 'WORKSPACE_STORAGE_STATE_CORRUPT'
+  | 'WORKSPACE_STORAGE_DIVERGED'
+  | 'WORKSPACE_STORAGE_COUNTER_CORRUPT'
+
+/**
+ * The two workspace storage representations could not be used together: an
+ * unusable mode, a missing or corrupt representation, or two representations
+ * that disagree.
+ */
+export class WorkspaceStorageError extends HarnessError {
+  /**
+   * @param message - the path, mode value, or difference that failed.
+   * @param code - which storage rule refused the call.
+   */
+  constructor(message: string, code: WorkspaceStorageCode) {
+    super(message, code)
+    this.name = 'WorkspaceStorageError'
+  }
+}

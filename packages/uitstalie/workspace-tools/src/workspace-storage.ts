@@ -36,6 +36,9 @@ export const ARCHIVE_INDEX_PATH = 'workspace/archived.json'
 /** Home-relative path of the migration state it starts from and wrote. */
 export const MIGRATION_STATE_PATH = 'workspace/migration.json'
 
+/** Home-relative path of the dual-write counters; the mirror and the verify write it. */
+export const DUAL_WRITE_COUNTER_PATH = 'workspace/.dual-write.json'
+
 /** Home-relative path of the legacy registry unit. */
 export const LEGACY_REGISTRY_PATH = 'storages/workspace.json'
 
@@ -122,6 +125,41 @@ export async function readJson(path: string): Promise<unknown> {
 }
 
 /**
+ * Read one text file, treating an absent file as absent rather than as empty.
+ * @param path - absolute path.
+ * @returns the text, or `undefined` when no file exists at that path.
+ */
+export async function readOptionalText(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, 'utf8')
+  } catch (error: unknown) {
+    // Only an absent file is absence; a permission or handle failure is not.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+/**
+ * Write both indexes, registry first: a reader that finds the registry always
+ * finds its archive sibling too.
+ * @param home - harness home.
+ * @param registry - the registry index.
+ * @param archive - the archive index.
+ * @returns the two absolute paths written.
+ */
+export async function writeIndexes(
+  home: string,
+  registry: RegistryIndex,
+  archive: ArchiveIndex,
+): Promise<{ readonly registryPath: string; readonly archivePath: string }> {
+  const registryPath = homePath(home, REGISTRY_INDEX_PATH)
+  const archivePath = homePath(home, ARCHIVE_INDEX_PATH)
+  await writeJsonAtomic(registryPath, registry)
+  await writeJsonAtomic(archivePath, archive)
+  return { registryPath, archivePath }
+}
+
+/**
  * Write one JSON file through a same-directory temporary name, so a reader never
  * sees a half-written index.
  * @param path - absolute target path.
@@ -193,20 +231,48 @@ export function makeRegistryIndex(
  * @returns the registry index.
  */
 export function buildRegistryIndex(legacy: LegacyRegistry): RegistryIndex {
-  const ordered = legacy.order.filter(id => legacy.workspaces.has(id))
-  const extras = [...legacy.workspaces.keys()].filter(id => !legacy.order.includes(id)).sort()
-  return makeRegistryIndex([...ordered, ...extras].map((id) => {
-    const record = legacy.workspaces.get(id) ?? {}
-    return {
+  return makeRegistryIndex(
+    orderedRecords(legacy).map(([id, record]) => ({
       id,
-      path: String(record.path ?? ''),
-      title: String(record.title ?? ''),
+      path: recordText(record.path),
+      title: recordText(record.title),
       role: record.role === 'super' ? 'super' as const : 'agent' as const,
-      createdAt: String(record.createdAt ?? ''),
-      updatedAt: String(record.updatedAt ?? ''),
+      createdAt: recordText(record.createdAt),
+      updatedAt: recordText(record.updatedAt),
       sessionCount: Array.isArray(record.sessionIds) ? record.sessionIds.length : 0,
-    }
-  }), legacy.defaultWorkspaceId)
+    })),
+    legacy.defaultWorkspaceId,
+  )
+}
+
+/**
+ * Coerce one legacy record field to text.
+ *
+ * This module reads raw JSON, so a field holds whatever the medium carries; a
+ * value that is not a string reads as empty instead of as `[object Object]`.
+ * @param value - stored field value.
+ * @returns the stored text, or the empty string for any other value.
+ */
+function recordText(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/**
+ * Pair each stored record with its display position.
+ *
+ * A record the order array names comes first, in that order; a record it omits
+ * follows, sorted by id. Iterating the record map means every position has a
+ * record, so this cannot hand back a missing one.
+ * @param legacy - parsed legacy unit.
+ * @returns record pairs in display order.
+ */
+function orderedRecords(legacy: LegacyRegistry): readonly (readonly [string, LegacyRecord])[] {
+  const position = new Map(legacy.order.map((id, index) => [id, index]))
+  return [...legacy.workspaces.entries()].sort(([left], [right]) => {
+    const leftPosition = position.get(left) ?? Number.POSITIVE_INFINITY
+    const rightPosition = position.get(right) ?? Number.POSITIVE_INFINITY
+    return leftPosition === rightPosition ? left.localeCompare(right) : leftPosition - rightPosition
+  })
 }
 
 /**
@@ -236,14 +302,15 @@ export function buildArchiveIndex(legacy: LegacyRegistry): ArchiveIndex {
  * @returns the index.
  */
 export function parseRegistryIndex(value: unknown): RegistryIndex {
-  const document = value as RegistryIndex
-  if (document?.unit?.name !== REGISTRY_UNIT.name || document.unit.version !== REGISTRY_UNIT.version) {
+  const unit = (value as { unit?: { name?: unknown; version?: unknown } }).unit
+  if (unit === undefined || unit.name !== REGISTRY_UNIT.name || unit.version !== REGISTRY_UNIT.version) {
     throw new Error(`expected unit ${REGISTRY_UNIT.name} v${String(REGISTRY_UNIT.version)}`)
   }
+  const document = value as { workspaces?: unknown; order?: unknown }
   if (!Array.isArray(document.workspaces) || !Array.isArray(document.order)) {
     throw new Error('registry index is missing its workspaces or order array')
   }
-  return document
+  return value as RegistryIndex
 }
 
 /**
@@ -252,12 +319,13 @@ export function parseRegistryIndex(value: unknown): RegistryIndex {
  * @returns the index.
  */
 export function parseArchiveIndex(value: unknown): ArchiveIndex {
-  const document = value as ArchiveIndex
-  if (document?.unit?.name !== ARCHIVE_UNIT.name || document.unit.version !== ARCHIVE_UNIT.version) {
+  const unit = (value as { unit?: { name?: unknown; version?: unknown } }).unit
+  if (unit === undefined || unit.name !== ARCHIVE_UNIT.name || unit.version !== ARCHIVE_UNIT.version) {
     throw new Error(`expected unit ${ARCHIVE_UNIT.name} v${String(ARCHIVE_UNIT.version)}`)
   }
+  const document = value as { archivedSessionIds?: unknown }
   if (!Array.isArray(document.archivedSessionIds)) throw new Error('archive index is missing its archivedSessionIds array')
-  return document
+  return value as ArchiveIndex
 }
 
 /**
@@ -310,7 +378,7 @@ export interface MigrationOptions {
 }
 
 /** Absolute path of a home-relative entry. */
-function homePath(home: string, relative: string): string {
+export function homePath(home: string, relative: string): string {
   return join(home, ...relative.split('/'))
 }
 
@@ -380,8 +448,7 @@ export async function migrateWorkspaceStorage(options: MigrationOptions): Promis
   const legacy = parseLegacyRegistry(await readJson(homePath(home, LEGACY_REGISTRY_PATH)))
   const registry = buildRegistryIndex(legacy)
   const archive = buildArchiveIndex(legacy)
-  await writeJsonAtomic(homePath(home, REGISTRY_INDEX_PATH), registry)
-  await writeJsonAtomic(homePath(home, ARCHIVE_INDEX_PATH), archive)
+  await writeIndexes(home, registry, archive)
   const records = await copyWorkspaceRecords(home)
   const state: MigrationState = {
     unit: { name: 'workspace-storage-migration', version: 1 },
@@ -423,7 +490,9 @@ export async function rollbackWorkspaceStorage(options: MigrationOptions): Promi
   const legacyDocument = await readJson(legacyPath) as { global?: Record<string, unknown> }
   legacyDocument.global = { ...legacyDocument.global, archivedSessionIds: archive.archivedSessionIds }
   await writeJsonAtomic(legacyPath, legacyDocument)
-  for (const relative of [REGISTRY_INDEX_PATH, ARCHIVE_INDEX_PATH, MIGRATION_STATE_PATH]) {
+  // The counters belong to the window the rollback ends: a later attempt must
+  // start its own read-hit and verify history instead of inheriting this one's.
+  for (const relative of [REGISTRY_INDEX_PATH, ARCHIVE_INDEX_PATH, MIGRATION_STATE_PATH, DUAL_WRITE_COUNTER_PATH]) {
     await rm(homePath(home, relative), { force: true })
   }
   return { status: 'rolled-back', migratedRecords: 0, presentRecords: 0 }

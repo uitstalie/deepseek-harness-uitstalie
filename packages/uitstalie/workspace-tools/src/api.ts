@@ -21,6 +21,10 @@ import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-store-atom'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { createWorkspaceTasksService } from './service.ts'
+// uitstalie-deepseek-flash, 2026/12/05, P30, dual-write mirror mount
+import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
+import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
   LEASE_IDLE_MS,
   LEASE_MAX_MS,
@@ -108,6 +112,11 @@ export const Config: z<Config> = z.object({
  */
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
+  // uitstalie-deepseek-flash, 2026/12/05, P30, mirror the workspace registry into the unified layout
+  mountWorkspaceStorageMirror(ctx, {
+    home: resolveDshHome(),
+    mode: resolveWorkspaceStorageMode(process.env),
+  })
   mountWorkspaceLease(ctx, {
     home: defaultLeaseHome(),
     mode: config.mode ?? 'enforce',

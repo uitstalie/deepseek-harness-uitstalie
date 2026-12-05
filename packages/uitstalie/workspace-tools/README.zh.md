@@ -17,6 +17,7 @@ kind: "package-reference"
 - [工具](#tools)
 - [作用域](#scope)
 - [存储](#storage)
+- [注册表双写](#workspace-registry-dual-write)
 - [模型体验](#model-experience)
 - [已知限制与后续工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
@@ -99,6 +100,26 @@ kind: "package-reference"
 
 卡索引保存每个版本的当前状态、最新 active 版本、逐条确认时间与版本列表；每个版本文件保存不可变的卡内容，从不重写。纠正追加一个版本，并让被 supersede 的旧版本仍可读；确认只改索引。`proposed` 版本携带一个带稳定 id 的汇总确认请求。意图 id 由工作区与其幂等键推导，因此重试的 create 返回它已经写过的版本。
 
+<a id="workspace-registry-dual-write"></a>
+
+### 注册表双写
+
+`$DSH_HOME/storages/workspace.json` 是由工作区注册表自己写入的带版本单元（`workspace` v2），消费方无从包裹这次写入。因此工具集在领域设施上注册镜像（`ctx.storageDomain.registerMirror`），把每次已提交的注册表状态投影成 `$DSH_HOME/workspace/` 下的两个索引文档：`registry.json`（v1，条目加顺序、默认工作区、会话与投影缓存指针）与 `archived.json`（v1，归档集合）。整个窗口内 v2 单元仍是权威：镜像只读它，与它不一致的投影被拒绝写入，而不是被写下去。
+
+`DSH_WORKSPACE_STORAGE` 选择模式；缺省或空串即 `legacy`。
+
+| 模式 | 写入 | 读取 |
+|---|---|---|
+| `legacy`（默认） | 只写 v2 单元，不注册镜像 | 只读 v2 单元，不读索引 |
+| `dual` | 先写 v2 单元，每次提交后再写两个索引 | 索引优先；没有索引时读 v2（计入计数）；两者都在且不一致时 `WORKSPACE_STORAGE_DIVERGED` |
+| `unified` | 写 v2 单元与两个索引 | 只读索引；只有 v2 而没有索引时为 `WORKSPACE_STORAGE_INDEX_MISSING` |
+
+无法识别的取值在加载时以 `WORKSPACE_STORAGE_MODE_INVALID` 失败，而不是回落到某个布局。`unified` 只停用 v2 的**读取**；v2 的写入属于注册表介质，停写是另一项改动。
+
+`workspace/.dual-write.json` 保存窗口计数：`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）、`lastVerify`（`at`、`ok`、`differences`）与 `lastMirror`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录后两项，`verify` 记录 `lastVerify`。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
+
+窗口需同时满足四条才关闭：`dual` 已满七天、每天 verify 均无差异、`legacyReadHits` 连续七天为零、副本上的回滚演练成功一次。`scripts/workspace-storage-migrate.ts` 提供 `migrate`、`rollback`、`verify`、`status`（`--home` 缺省 `$DSH_HOME`）；`rollback` 删除两个索引、迁移状态与计数，并按 `archived.json` 恢复 v2 单元的归档集合。
+
 <a id="model-experience"></a>
 
 ## 模型体验
@@ -129,6 +150,7 @@ agent 可见这些工具时，每次请求的固定 schema 成本，加上每次
 - **每次 shell 调用都是写** —— 设计里的 shell 只读白名单未实现；`pwsh` 与任何终端工具都会获取租约。
 - **状态是推导的，不是存储的** —— `running` 来自 live agent，`done` 来自注册表归档集合，`blocked` 来自最近一次 `turn/end` 原因，其余会话报 `idle`。
 - **工作区会话扫描会读每个账目日志** —— `workspace_sessions` 在分页前对账目中每个会话折叠状态，因此会话较多的工作区每次 list 都要为每个日志付费。
+- **双写计数是参考值** —— `legacyReadHits` 由单个文件的读改写递增，两个进程同时计数可能丢一次。计数只会偏小；带时间的 `lastVerify` 记录才是窗口的权威依据。
 
 <a id="dev-note"></a>
 

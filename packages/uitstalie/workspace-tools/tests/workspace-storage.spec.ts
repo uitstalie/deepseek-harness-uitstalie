@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ARCHIVE_INDEX_PATH,
+  DUAL_WRITE_COUNTER_PATH,
   LEGACY_REGISTRY_PATH,
   MIGRATION_STATE_PATH,
   REGISTRY_INDEX_PATH,
@@ -19,6 +20,8 @@ import {
   parseArchiveIndex,
   parseLegacyRegistry,
   parseRegistryIndex,
+  readOptionalText,
+  readJson,
   rollbackWorkspaceStorage,
 } from '../src/workspace-storage.ts'
 
@@ -117,7 +120,8 @@ describe('workspace storage migration', () => {
     expect(second.status).toBe('already-migrated')
     expect(await text(join(home, MIGRATION_STATE_PATH))).toBe(first)
     expect(await text(join(home, REGISTRY_INDEX_PATH))).toBe(registryFirst)
-    expect(JSON.parse(first).migratedAt).toBe('2026-12-05T00:00:00.000Z')
+    expect((await readJson(join(home, MIGRATION_STATE_PATH)) as { migratedAt: string }).migratedAt)
+      .toBe('2026-12-05T00:00:00.000Z')
   })
 
   it('resumes a half-migrated home without overwriting a record root already in place', async () => {
@@ -141,9 +145,11 @@ describe('workspace storage migration', () => {
     expect(registry.workspaces.find(entry => entry.id === 'ws-a')?.role).toBe('super')
     expect(registry.workspaces.find(entry => entry.id === 'ws-b')?.role).toBe('agent')
 
-    const legacy = JSON.parse(await text(join(home, LEGACY_REGISTRY_PATH)))
-    expect(legacy.tables.workspaces['ws-b'].role).toBeUndefined()
-    expect(legacy.tables.workspaces['ws-a'].role).toBe('super')
+    const legacy = await readJson(join(home, LEGACY_REGISTRY_PATH)) as {
+      tables: { workspaces: Record<string, { role?: string }> }
+    }
+    expect(legacy.tables.workspaces['ws-b']?.role).toBeUndefined()
+    expect(legacy.tables.workspaces['ws-a']?.role).toBe('super')
   })
 
   it('rolls back to the legacy unit at version 2 and restores the archive set', async () => {
@@ -161,12 +167,17 @@ describe('workspace storage migration', () => {
     const result = await rollbackWorkspaceStorage({ home })
     expect(result.status).toBe('rolled-back')
 
-    const legacy = JSON.parse(await text(join(home, LEGACY_REGISTRY_PATH)))
+    const legacy = await readJson(join(home, LEGACY_REGISTRY_PATH)) as {
+      unit: unknown
+      global: { archivedSessionIds: unknown }
+    }
     expect(legacy.unit).toEqual({ name: 'workspace', version: 2 })
     expect(legacy.global.archivedSessionIds).toEqual(['s-1', 's-2', 's-9'])
     await expect(stat(join(home, REGISTRY_INDEX_PATH))).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(stat(join(home, ARCHIVE_INDEX_PATH))).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(stat(join(home, MIGRATION_STATE_PATH))).rejects.toMatchObject({ code: 'ENOENT' })
+    // The counters of the window are gone too: a later attempt starts fresh.
+    await expect(stat(join(home, DUAL_WRITE_COUNTER_PATH))).rejects.toMatchObject({ code: 'ENOENT' })
     // Records stay where the copy put them; the legacy root was never removed.
     expect(await text(join(home, 'workspaces', 'ws-a', 'tasks', 'task-1.json'))).toContain('task-1')
   })
@@ -187,5 +198,103 @@ describe('workspace storage migration', () => {
     }
     expect(compareIndexes(legacy, tampered, archive)).toEqual(['ws-b: title Other != Beta'])
     expect(compareIndexes(legacy, registry, { ...archive, archivedSessionIds: [] })).toContain('archive set differs')
+  })
+})
+
+describe('workspace storage documents', () => {
+  it('reads an absent file as absent and propagates a read that failed for another reason', async () => {
+    const home = await makeHome()
+    expect(await readOptionalText(join(home, 'missing.json'))).toBeUndefined()
+    // A directory is present but unreadable as a file; that is a failure, not
+    // an absence, so it must not read as "no file here".
+    await expect(readOptionalText(home)).rejects.toBeInstanceOf(Error)
+  })
+
+  it('rejects a document that is not the declared unit', () => {
+    expect(() => parseLegacyRegistry({ unit: { name: 'other', version: 2 }, tables: {} }))
+      .toThrow(/expected unit workspace v2/)
+    expect(() => parseRegistryIndex({ unit: { name: 'workspace-registry', version: 1 } }))
+      .toThrow(/missing its workspaces or order array/)
+    expect(() => parseRegistryIndex({ unit: { name: 'workspace', version: 2 }, workspaces: [], order: [] }))
+      .toThrow(/expected unit workspace-registry v1/)
+    expect(() => parseArchiveIndex({ unit: { name: 'workspace-archive', version: 1 } }))
+      .toThrow(/missing its archivedSessionIds array/)
+    expect(() => parseArchiveIndex({ unit: { name: 'workspace', version: 2 }, archivedSessionIds: [] }))
+      .toThrow(/expected unit workspace-archive v1/)
+  })
+
+  it('fills a sparse legacy record with defaults and orders records the order array omits', () => {
+    const sparse = parseLegacyRegistry({
+      unit: { name: 'workspace', version: 2 },
+      global: { workspaceIds: ['ws-b'] },
+      tables: { workspaces: { 'ws-a': {}, 'ws-b': { path: 'C:/work/b', title: 'Beta', sessionIds: ['s-1', 's-2'] } } },
+    })
+    const index = buildRegistryIndex(sparse)
+
+    expect(index.order).toEqual(['ws-b', 'ws-a'])
+    expect(index.workspaces[1]).toEqual({
+      id: 'ws-a', path: '', title: '', role: 'agent', createdAt: '', updatedAt: '', sessionCount: 0,
+    })
+    expect(index.workspaces[0]).toMatchObject({ id: 'ws-b', role: 'agent', sessionCount: 2 })
+    // No recorded default Workspace: the field stays out of the document.
+    expect(index).not.toHaveProperty('defaultWorkspaceId')
+
+    // A unit that carries no record table at all represents no workspaces.
+    const tableless = parseLegacyRegistry({
+      unit: { name: 'workspace', version: 2 },
+      global: { workspaceIds: ['ws-a'] },
+    })
+    expect(buildRegistryIndex(tableless).workspaces).toEqual([])
+  })
+
+  it('reports every field a tampered index changes', () => {
+    const legacy = parseLegacyRegistry(LEGACY)
+    const registry = buildRegistryIndex(legacy)
+    const archive = buildArchiveIndex(legacy)
+    const tampered = {
+      ...registry,
+      defaultWorkspaceId: 'ws-b',
+      order: ['ws-b', 'ws-a'],
+      workspaces: [{ ...registry.workspaces[0]!, path: 'C:/elsewhere' }, { ...registry.workspaces[1]!, sessionCount: 9 }],
+    }
+    expect(compareIndexes(legacy, tampered, archive)).toEqual([
+      'ws-a: path C:/elsewhere != C:/work/a',
+      'ws-b: sessionCount 9 != 2',
+      'workspace order differs',
+      'default workspace differs',
+    ])
+
+    const missing = { ...registry, workspaces: registry.workspaces.filter(entry => entry.id !== 'ws-b') }
+    expect(compareIndexes(legacy, missing, archive)).toContain('ws-b: missing from the registry index')
+
+    const rerolled = {
+      ...registry,
+      workspaces: registry.workspaces.map(entry => entry.id === 'ws-b' ? { ...entry, role: 'super' as const } : entry),
+    }
+    expect(compareIndexes(legacy, rerolled, archive)).toContain('ws-b: role super != agent')
+  })
+
+  it('copies only directories under the legacy root and resumes over a partial index', async () => {
+    const home = await makeHome()
+    await writeFile(join(home, 'workspaces', 'stray.txt'), 'not a workspace root\n', 'utf8')
+    // An index written without its migration state (an interrupted run).
+    await mkdir(join(home, 'workspace'), { recursive: true })
+
+    const result = await migrateWorkspaceStorage({ home })
+    expect(result.migratedRecords).toBe(2)
+    await expect(stat(join(home, 'workspace', 'stray.txt'))).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('fails loud on a corrupt migration state instead of migrating over it', async () => {
+    const home = await makeHome()
+    await mkdir(join(home, 'workspace'), { recursive: true })
+    await writeFile(join(home, MIGRATION_STATE_PATH), 'not json', 'utf8')
+    await expect(migrateWorkspaceStorage({ home })).rejects.toBeInstanceOf(Error)
+  })
+
+  it('fails loud when the home path itself is unusable', async () => {
+    const unusable = 'C:\\dsh-invalid\u0000path'
+    await expect(migrateWorkspaceStorage({ home: unusable })).rejects.toBeInstanceOf(Error)
+    await expect(rollbackWorkspaceStorage({ home: unusable })).rejects.toBeInstanceOf(Error)
   })
 })

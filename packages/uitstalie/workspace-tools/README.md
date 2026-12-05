@@ -17,6 +17,7 @@ English | [中文](README.zh.md)
 - [Tools](#tools)
 - [Scope](#scope)
 - [Storage](#storage)
+- [Workspace registry dual write](#workspace-registry-dual-write)
 - [Model Experience](#model-experience)
 - [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
 - [Dev Note](#dev-note)
@@ -92,6 +93,24 @@ Records live under `$DSH_HOME/workspaces/<workspace-id>/`: `tasks/<taskId>.json`
 
 A card index holds the current state of each version, the latest active version, per-item confirmation times, and the version list; each version file holds the immutable card content and is never rewritten. A correction appends a version and leaves the superseded one readable; confirmation changes only the index. A proposed version carries one consolidated confirmation request with a stable id. An intent id is derived from the workspace and its idempotency key, so a retried create returns the version it already wrote.
 
+### Workspace registry dual write
+
+`$DSH_HOME/storages/workspace.json` is a versioned unit (`workspace` v2) written by the workspace registry itself, so no consumer can wrap that write. The toolset therefore registers a mirror on the domain facility (`ctx.storageDomain.registerMirror`) and projects every committed registry state into two index documents under `$DSH_HOME/workspace/`: `registry.json` (v1, entries plus order, default Workspace, and the session and projection-cache pointers) and `archived.json` (v1, the archive set). The v2 unit stays authoritative for the whole window: the mirror only ever reads it, and a projection that disagrees with it is refused instead of written.
+
+`DSH_WORKSPACE_STORAGE` selects the mode; an absent or empty value is `legacy`.
+
+| Mode | Writes | Reads |
+|---|---|---|
+| `legacy` (default) | the v2 unit only; no mirror is registered | the v2 unit only; the index is not consulted |
+| `dual` | the v2 unit, then both indexes after every commit | the index first; the v2 unit when no index exists (counted); `WORKSPACE_STORAGE_DIVERGED` when both exist and disagree |
+| `unified` | the v2 unit and both indexes | the index only; a v2 unit without an index is `WORKSPACE_STORAGE_INDEX_MISSING` |
+
+An unrecognized value fails at load with `WORKSPACE_STORAGE_MODE_INVALID` instead of falling back to a layout. `unified` retires the v2 unit as a *read* source; the write itself belongs to the registry's medium, so stopping it is a separate change.
+
+`workspace/.dual-write.json` holds the window's counters: `legacyReadHits` (reads served by the v2 unit because no index existed), `lastVerify` (`at`, `ok`, `differences`), and `lastMirror` (`at`, `ok`, optional `error`). The mirror records both after every commit, and `verify` records `lastVerify`. A present-but-unreadable counter file throws `WORKSPACE_STORAGE_COUNTER_CORRUPT` rather than reading as "no hits yet".
+
+The window closes only when all four conditions hold: `dual` has been in force at least seven days, every day's verify reports no differences, `legacyReadHits` has been zero for seven consecutive days, and a rollback drill on a copy succeeded. `scripts/workspace-storage-migrate.ts` runs `migrate`, `rollback`, `verify`, and `status` (`--home` defaults to `$DSH_HOME`); `rollback` removes both indexes, the migration state, and the counters, and restores the v2 unit's archive set.
+
 
 ## Model Experience
 
@@ -120,6 +139,7 @@ Prefix-stable while the tool definitions and their visibility are unchanged. Eve
 - **Every shell call is a write** — the design's shell read whitelist is not implemented; `pwsh` and any terminal tool always acquire.
 - **Status is derived, not stored** — `running` comes from the live agent, `done` from the registry archive set, `blocked` from the last `turn/end` reason, and every other session reports `idle`.
 - **A workspace's session scan reads every accounted log** — `workspace_sessions` folds status from each session in the account before paging, so a workspace with many sessions pays for each log read on every list call.
+- **Dual-write counters are advisory** — `legacyReadHits` is incremented by a read-modify-write over one file, so two processes counting at the same instant can lose one. The count can only undercount; the dated `lastVerify` rows are the authoritative evidence for the window.
 
 
 ### Dev Note

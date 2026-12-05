@@ -27,6 +27,15 @@
       "path": "../../session-query/session-query"
     },
     {
+      "path": "../../storage/storage"
+    },
+    {
+      "path": "../../storage/storage-domain"
+    },
+    {
+      "path": "../../storage/storage-json"
+    },
+    {
       "path": "../../util/error"
     },
     {
