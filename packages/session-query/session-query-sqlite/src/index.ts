@@ -101,6 +101,13 @@ const STABLE_OBSERVATION_ATTEMPTS = 2
  */
 const SESSION_INDEX_BATCH_SESSIONS = 1
 
+/**
+ * Reconciliation passes allowed while a writer this process does not own keeps
+ * moving the stored corpus. Sessions this process owns are excluded from the
+ * stability comparison, so only foreign writes consume a pass.
+ */
+const INDEX_STABILITY_ATTEMPTS = 4
+
 /** SQLite module/handle opening phase; `never` disables full-text search entirely. */
 export type OpenAt = 'startup' | 'first-search' | 'never'
 
@@ -169,6 +176,10 @@ interface ObservedSession {
 interface ListedPersistenceSession { // uitstalie-deepseek-flash, 2026/12/05, P24, 列出结果只带修订，分批读取替代整库载入
   header: SessionHeader
   revision: SessionPersistenceRevision
+  /** Header-only format classification of the selected artifact. */
+  formatStatus?: 'current' | 'migration-required'
+  /** Byte size of the selected artifact, when the backend reports one. */
+  sizeBytes?: number
 }
 
 interface PersistenceBinding {
@@ -622,14 +633,19 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
    * `SESSION_INDEX_BATCH_SESSIONS`, commits every batch with its own
    * generation, then lists again to prove the corpus did not change while it
    * was read. A committed batch survives shutdown, so an interrupted first
-   * build resumes from the last batch and a second attempt reconciles only the
-   * drift. Live sessions reconcile in one final transaction because only this
-   * process owns them.
+   * build resumes from the last batch and another attempt reconciles only the
+   * drift.
+   *
+   * Sessions this process owns (`ctx.sessions`) are excluded from the stored
+   * comparison: their log grows with every append this process makes, so their
+   * revision can never hold still during a multi-minute build. The live
+   * transaction indexes them from the in-memory projection instead, and
+   * `live_docs` suppresses their stored copies at query time.
    * @param signal - cancellation for the reads and each transaction boundary.
    * @returns the persistence binding and skipped sources for this generation.
    */
   private async _reconcile(signal: AbortSignal | undefined): Promise<Reconciliation> {
-    for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < INDEX_STABILITY_ATTEMPTS; attempt += 1) {
       assertNotAborted(signal)
       const db = this._requireDb()
       const persistedRows = db.prepare(
@@ -640,6 +656,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
       ).all() as unknown as IndexedLiveRow[]
       const persistedById = new Map(persistedRows.map(row => [row.id as SessionId, row]))
       const liveById = new Map(liveRows.map(row => [row.id as SessionId, row]))
+      const owned = new Set(this.ctx.sessions.listSessions().map(session => session.id))
       const persistenceBinding = this._persistenceBinding
       const persistence = persistenceBinding.service
       const warnings: SessionSearchWarning[] = []
@@ -659,9 +676,11 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
         if (this._persistenceBinding !== persistenceBinding) continue
         const canReuseIndexed = this._lastPersistenceIdentity === undefined
           || this._lastPersistenceIdentity === persistenceBinding.identity
-        const deleted = persistedRows.filter(row => !listed?.has(row.id as SessionId))
+        const deleted = persistedRows.filter(row =>
+          !owned.has(row.id as SessionId) && !listed?.has(row.id as SessionId))
         const changed = [...listed.values()].filter(entry =>
-          !(canReuseIndexed && persistedById.get(entry.header.id)?.revision === entry.revision))
+          !owned.has(entry.header.id)
+          && !(canReuseIndexed && persistedById.get(entry.header.id)?.revision === indexContentToken(entry)))
         const batches = chunk(changed, SESSION_INDEX_BATCH_SESSIONS)
         if (this._indexState === 'building') {
           this._indexProgress.totalSessions = listed.size
@@ -704,7 +723,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
           throw error
         }
         if (this._persistenceBinding !== persistenceBinding) continue
-        if (!sameListedRevisions(listed, after)) continue
+        if (!sameStoredCorpus(listed, after, owned)) continue
       }
 
       assertNotAborted(signal)
@@ -756,7 +775,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
       return { binding: persistenceBinding, warnings }
     }
     throw new SessionQueryError(
-      'session-search persistence observation did not stabilize after one retry',
+      `session-search did not observe a stable stored corpus after ${INDEX_STABILITY_ATTEMPTS} attempts`,
       'SESSION_QUERY_PERSISTENCE_FAILED',
     )
   }
@@ -821,7 +840,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
         assertSessionHeadersCompatible(candidate.header, log.header)
         loaded.push({
           entry: observeSession(log.header, log.inheritedEventCount, log.events),
-          revision: candidate.revision,
+          revision: indexContentToken(candidate),
         })
       } catch (error: unknown) {
         // One damaged stored log must not make the workspace unsearchable. Keep any index
@@ -1241,7 +1260,12 @@ function materializePersistenceSnapshots(
     if (result.has(header.id)) {
       throw new Error(`persistence listed duplicate session "${header.id}"`)
     }
-    result.set(header.id, { header, revision: snapshot.revision })
+    result.set(header.id, {
+      header,
+      revision: snapshot.revision,
+      ...(snapshot.formatStatus === undefined ? {} : { formatStatus: snapshot.formatStatus }),
+      ...(snapshot.sizeBytes === undefined ? {} : { sizeBytes: snapshot.sizeBytes }),
+    })
   }
   return result
 }
@@ -1264,13 +1288,45 @@ function sameSessionIds(
  * @param after - listing taken after the reads.
  * @returns true when no session appeared, vanished, or changed revision.
  */
-function sameListedRevisions(
+/**
+ * Change token the index records for one listed stored session.
+ *
+ * A historical artifact's revision also fingerprints the whole stored corpus,
+ * so any append anywhere moves it even though this artifact did not change.
+ * The index only needs the artifact's own content, which moves with its byte
+ * size; every other source keeps the revision the backend reports.
+ * @param entry - one listed stored session.
+ * @returns the token stored beside the indexed documents.
+ */
+function indexContentToken(entry: ListedPersistenceSession): SessionPersistenceRevision {
+  return entry.formatStatus === 'migration-required' && entry.sizeBytes !== undefined
+    ? brandString<SessionPersistenceRevision>(`size:${entry.sizeBytes}`)
+    : entry.revision
+}
+
+/**
+ * Compare two listings while ignoring sessions this process writes itself.
+ * @param before - listing read before the batch reads.
+ * @param after - listing read after the batch reads.
+ * @param owned - sessions this process writes itself; their revisions move with every append.
+ * @returns whether every stored session this process does not own kept its content token.
+ */
+function sameStoredCorpus(
   before: ReadonlyMap<SessionId, ListedPersistenceSession>,
   after: ReadonlyMap<SessionId, ListedPersistenceSession>,
+  owned: ReadonlySet<SessionId>,
 ): boolean {
-  if (before.size !== after.size) return false
+  const count = (listing: ReadonlyMap<SessionId, ListedPersistenceSession>): number => {
+    let total = 0
+    for (const id of listing.keys()) if (!owned.has(id)) total += 1
+    return total
+  }
+  if (count(before) !== count(after)) return false
   for (const [id, first] of before) {
-    if (after.get(id)?.revision !== first.revision) return false
+    if (owned.has(id)) continue
+    const second = after.get(id)
+    if (second === undefined) return false
+    if (indexContentToken(first) !== indexContentToken(second)) return false
   }
   return true
 }

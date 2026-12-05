@@ -1157,7 +1157,64 @@ describe('SQLite reconciliation and source lifecycle', () => {
     expect(TestPersistence.reads.get(added.id)).toBe(1)
   })
 
-  it('fails after one retry when persistence snapshots keep changing', async () => {
+  it('keeps reconciling while this process appends to its own stored session', async () => {
+    const shared = header('own-appending', 10)
+    TestPersistence.reset([{ meta: shared, events: messageEvents('persisted needle') }])
+    const ctx = await liveContext()
+    ctx.sessions.create(shared.id, {
+      seed: messageEvents('live needle'),
+      meta: { createdAt: shared.createdAt },
+    })
+    const persistence = await ctx.plugin(TestPersistence)
+    // The owner's log grows with every append this process makes, so its own
+    // revision can never hold still during the build.
+    TestPersistence.listEffect = () => {
+      TestPersistence.revisions.set(shared.id, ++TestPersistence.nextRevision)
+    }
+
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' })).resolves.toMatchObject({
+      items: [{ header: shared, live: true, persisted: true }],
+    })
+    expect(TestPersistence.reads.get(shared.id)).toBeUndefined()
+    await persistence.dispose()
+  })
+
+  it('keeps a historical artifact indexed while the corpus fingerprint moves', async () => {
+    const historical = header('historical-artifact', 10)
+    TestPersistence.reset([{ meta: historical, events: messageEvents('historical needle') }])
+    const ctx = await liveContext()
+    const persistence = await ctx.plugin(TestPersistence)
+    let sizeBytes = 100
+    let digests = 0
+    TestPersistence.listOverride = () => {
+      digests += 1
+      return [{
+        header: structuredClone(historical),
+        revision: brandString<SessionPersistenceRevision>(`1:${sizeBytes}:${digests}`),
+        formatStatus: 'migration-required',
+        sizeBytes,
+      }]
+    }
+
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: [{ header: historical }] })
+    expect(TestPersistence.reads.get(historical.id)).toBe(1)
+
+    // A later listing moves only the corpus fingerprint: the artifact size did
+    // not change, so the indexed documents stay valid.
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: [{ header: historical }] })
+    expect(TestPersistence.reads.get(historical.id)).toBe(1)
+
+    // A real size change still re-reads the artifact.
+    sizeBytes = 200
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: [{ header: historical }] })
+    expect(TestPersistence.reads.get(historical.id)).toBe(2)
+    await persistence.dispose()
+  })
+
+  it('fails after the bounded attempts when persistence snapshots keep changing', async () => {
     const durable = header('continuous-mutation')
     TestPersistence.reset([{ meta: durable, events: messageEvents('durable needle') }])
     const ctx = await liveContext()
@@ -1170,7 +1227,8 @@ describe('SQLite reconciliation and source lifecycle', () => {
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
       .rejects.toThrow(expectCode('SESSION_QUERY_PERSISTENCE_FAILED'))
-    expect(lists).toBe(4)
+    // Four reconciliation passes, each listing before and after its reads.
+    expect(lists).toBe(8)
   })
 
   it('retries if the persistence binding changes while live sessions are observed', async () => {
@@ -1183,8 +1241,12 @@ describe('SQLite reconciliation and source lifecycle', () => {
     }
     const originalList = ctx.sessions.listSessions.bind(ctx.sessions)
     let bumped = false
+    let calls = 0
     const list = vi.spyOn(ctx.sessions, 'listSessions').mockImplementation(() => {
-      if (!bumped) {
+      calls += 1
+      // The first call reports the sessions this process owns; the second one is
+      // the live observation this test swaps the binding under.
+      if (!bumped && calls === 2) {
         bumped = true
         internals._persistenceBinding = {
           ...internals._persistenceBinding,
