@@ -66,6 +66,8 @@ interface Definition {
   activating: Promise<void> | undefined
   /** Inheritance failure a later definition registration retries once the missing base appears. */
   failure: RemoteError | undefined
+  /** Tool-registration round the failed mount observed; a later round retries it once. */
+  brokenEpoch: number | undefined
 }
 interface Binding {
   parent: ScopeParentBinding
@@ -216,6 +218,8 @@ export class AgentPresetRegistry extends TypertRemoteService {
   private readonly switches = new Map<string, Promise<unknown>>()
   /** Pending bindings released by the next `loader/settled` announcement. */
   private readonly settledWaiters: Array<() => void> = []
+  /** Tool-registration rounds observed so far; a mount retries when this moved. */
+  private toolEpoch = 0
 
   constructor(ctx: Context, public config: Config) {
     super(ctx, 'agentPresets')
@@ -229,6 +233,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     ctx.on('session/event', (session, event) => {
       if (event.type === 'agent-preset/selected') ctx.emit('agent-preset/selected', session.id, event.data.agentPreset)
     })
+    ctx.on('tools/change', () => { this.toolEpoch += 1 })
     ctx.on('loader/settled', () => {
       for (const release of this.settledWaiters.splice(0)) release()
       if ([...this.definitions.values()].some(record => record.pending)) this.owner.emit('agent-preset/roster')
@@ -282,6 +287,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       pending: false,
       activating: undefined,
       failure: undefined,
+      brokenEpoch: undefined,
     }
     this.definitions.set(definition.id, record)
     let disposed = false
@@ -450,6 +456,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     } catch (error) {
       if (error instanceof RemoteError) record.failure = error
       record.broken = (error as Error).message
+      record.brokenEpoch = this.toolEpoch
       this.owner.logger.warn(`agent preset ${record.config.id}: ${record.broken}`)
       for (const rejection of presetRejections(record.config.id, error)) {
         this.owner.emit('agent-preset/rejected', rejection)
@@ -593,6 +600,16 @@ export class AgentPresetRegistry extends TypertRemoteService {
       if (record === undefined) throw new RemoteError('agent-preset/not-found', `Unknown agent preset: ${wanted}`,
         { agentPreset: wanted, available: [...this.definitions.keys()] })
       let broken = await this.diagnostic(record)
+      // A mount that reported a row of a bundle layer that had not applied is
+      // retried once the tool set moved: the face then names the settled
+      // composition instead of the layer order it observed at boot.
+      if (broken !== undefined && record.generation === undefined && record.failure === undefined
+        && record.brokenEpoch !== undefined && record.brokenEpoch !== this.toolEpoch) {
+        record.broken = undefined
+        record.brokenEpoch = undefined
+        await this.ensure(record)
+        broken = await this.diagnostic(record)
+      }
       if (record.pending) {
         // A provider may still be activating; wait for the Loader's one
         // settlement announcement instead of deciding from startup order.
