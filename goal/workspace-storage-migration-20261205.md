@@ -42,6 +42,16 @@
 - **工具记录根**：`packages/uitstalie/workspace-tools/src/store.ts:33` 仍写 `workspaces`；迁移只复制了一份记录目录，迁移后的新记录仍落旧根。
 - **`pinnedSessionIds`**：仍只在 v2 单元里，索引条目只有 `sessionCount`。
 
+## 决定：索引里的 `role` 是必填值，不是迁移保真（2026-12-05）
+
+`RegistryEntry.role` 的类型是必填的 `'agent' | 'super'`，所以真机上 9 个在 v2 单元里没有 `role` 字段的工作区，在 `workspace/registry.json` 里写成 `agent`（唯一的 `super` 是 `cad033ff…`）。这是决定，不是迁移副作用：
+
+- 读规则本来就是「缺省按 `agent` 读」；索引把这条读规则固化成值，消费方不必各自复制一份默认。
+- v2 单元的原值不动、不写回（真机上 10 条记录里 9 条的 `role` 依然缺失），回滚后字段的去留完全由 v2 决定。
+- `compareIndexes` 两侧走同一个投影函数，所以「索引写 `agent`、v2 缺字段」不报差异；索引与单元的保真度是**同一投影**，不是逐字段相同。
+
+后来人不要把它当作保真迁移的反例，也不要为了「看起来一致」把 `role` 改成可选。
+
 ## 门禁
 
 真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。
