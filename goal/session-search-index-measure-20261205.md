@@ -140,12 +140,14 @@
 
 | 层 | 文件 | 变化 |
 |---|---|---|
-| t1 配置 | `packages/experimental/session-search/cordis.patch.yml:11-15` | 隔离行改 `dshHomePath('storages', 'session-search.sqlite')` + `openAt: startup` + `indexAt: startup` |
+| t1 配置 | `packages/experimental/session-search/cordis.patch.yml:11-15` | 隔离行改 `dshHomePath('cache', 'session-search.sqlite')`（§6.6 决定，初版曾用 `storages`）+ `openAt: startup` + `indexAt: startup` |
 | t2 引擎 | `packages/session-query/session-query-sqlite/src/index.ts` | 新增 `indexAt`；`startup` 时后台对账（无调用方信号）；`building` 期间 `searchSessions`/`searchEvents` 立即以 `SESSION_QUERY_INDEX_NOT_READY` 拒绝；`failed` 以 `SESSION_QUERY_INDEX_FAILED` 返回并 `logger.error` 原因与路径；`searchIndexStatus()` 报告 ready/building/failed/disabled；关闭时中止构建并按批保留进度 |
 | t3 分批 | 同上 | 逐会话事务提交（`SESSION_INDEX_BATCH_SESSIONS = 1`），每批一个世代，批间 `yieldToEventLoop()`；会话在批间按修订重列覆盖检查 |
 | t4 服务与工具 | `packages/session-query/session-query/src/{types,index,config}.ts`、`packages/experimental/tool-session-query/src/{operations,presentation,service-boundary}.ts` | `SessionSearchIndexStatus` / `searchIndexStatus()` / `SESSION_QUERY_INDEX_NOT_READY`；工具搜索前读状态，`building` 返回「已索引 X/Y（P%），阶段，索引路径」文本，`failed` 返回原因与路径；30 s 超时保持不动，只兜底查询 |
 
 ### 6.2 实测（新代码，同一语料副本）
+
+本节记录索引位于 `storages/` 时的数字；§6.6 把路径改到 `cache/` 后复测结果一致（冷建库 263 s、重启对账 0.53 s）。
 
 语料 `tmp/measure/sessions` 副本（441 个 `session.v4.jsonl.zstd`，631,400,013 B），测量脚本 `tmp/measure/e2e-index.mjs`（未入库），索引 `tmp/measure/e2e-stream.db`，Node v26.13.1 / Windows。
 
@@ -176,3 +178,11 @@
 - **dsh-jira 台账未建单**：本 checkout 不含台账，标记里的 mission_id 暂用 `P22`–`P28`；台账可用后补建 DH issue 并把 key 回填到标记与 inventory。
 - **快照**：工具文本与状态文本对模型可见，需要 keyless 快照；按 `goal/AGENTS.md` 本机不跑快照通道，交 CI 录制。
 - **门禁连带的原生小改**（P27/P28，均为让 P22 的改动可验证）：`scripts/optional-bundles.spec.ts` 与 `packages/preset/agent-preset/tests/optional-tool-bundles.spec.ts` 跟上新配置（期望行、`!!js` 标签、`ships all five lightweight bundles` 的默认选择断言——该断言在 P22 之前就已红）；`scripts/gen-cordis-catalog.ts` 登记 `SessionSearchIndexStatus` 的文档归属，并重生成 `docs/subsystems/session-query.*` 与 `packages/extensions/cordis-host-runner/src/api-catalog.ts`。
+
+### 6.6 索引位置：storages → cache（2026-12-05 决定）
+
+- 决定：派生索引放 `cache/session-search.sqlite`，不再放 `storages/`。
+- 理由：索引可由会话日志重建（后台一次建库约 4.4 min），而快照是唯一的数据兜底；home-backup 默认复制 `sessions` 与 `storages`（`packages/uitstalie/home-backup/src/api.ts:35`），索引留在 `storages/` 会让每份快照多 522 MiB，retain 24 约 12.2 GiB，而 C 盘只剩 20.7 GB。
+- 实测（同一语料副本，cache 路径）：冷建库 263.2 s（4 min 23 s，后台，无调用方信号），峰值 RSS 1.12 GB，未就绪搜索 0 ms 返回；ready 后宽查询 8.3 s / 8.2 s，窄查询 0.12 s；重启对账 0.53 s、零会话冷读、RSS 184 MB、索引复用 441 会话 / 326,351 文档；索引 547,737,600 B（522 MiB），关闭后 WAL 0。
+- 快照体积增量：`cache/` 不在 home-backup 默认选择里，快照相对「没有索引」时增量为 0；代价是删掉 `cache/` 或换机后要重建一次（约 4.4 min 后台）。
+- 旧测量索引（`tmp/measure/e2e-cold.db`、`e2e-stream.db`、`search-cold.db`）已删除，新测量只用 `tmp/measure/cache-home/`。

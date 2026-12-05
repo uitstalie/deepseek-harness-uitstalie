@@ -46,6 +46,8 @@
 
 后果：只有当 `DSH_HOME` 是机器/用户级环境变量时，卸载器才真正保护 home；`~/.dsh` 的默认保护依赖「删除目标恰好都在 `%APPDATA%` / `%LOCALAPPDATA%` 下」这一事实，而不是依赖守卫。今天的目标路径确实都在 `%APPDATA%` 下，所以不构成当前的数据丢失原因；但这条守卫在默认配置下等于没有，且 `uninstall.nsh:129` 的注释（"Only a DSH_HOME published as a Windows environment variable is visible here"）说明这是已知限制，不是意外。
 
+影响：同一类「默认 home 依赖」意味着未显式设置 `DSH_HOME` 的无人值守跑会直接写入真实 `~/.dsh`；脚本路径另有 `assertIsolatedHarnessHome` 兜底（`apps/desktop/src/home-isolation.ts:58-84`，需要 `DSH_ALLOW_USER_HOME=1` 才放行），而卸载器这条没有对应的强制性校验。本轮只记录，不改代码。
+
 ## 6 与现场时间戳对照
 
 - `profiles` 内容 12:07:36 被重写、`workspaces` 12:07:40 被新建：与「桌面启动 → 写 `profiles/desktop` → workspace 状态目录挂载时创建」的正常顺序一致。
