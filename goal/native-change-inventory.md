@@ -110,6 +110,19 @@
 | `tsconfig.host.json` | `DH-12,DH-13,DH-302,DH-309,DH-310,DH-311,DH-7,task14,task16,task6` | 注册 uitstalie 组两个新包进 Host 聚合程序 |
 | `vitest.config.ts` | `DH-13` | jira 组级边界/冒烟套件随 jira 包入仓，根 vitest 必须收进来 |
 
+## P 类补丁：上游包（非 vendor，2026-12-05）
+
+本批改动落在上游包（`packages/experimental/session-search`、`packages/experimental/tool-session-query`、`packages/session-query/{session-query,session-query-sqlite}`）而非 `vendor/`。按用户 2026-12-05 裁定登记为 P 类，编号接在 `vendor/README.md` 的 P21 之后；`vendor/README.md` 的 P 系列仍只覆盖 `vendor/`。本 checkout 不含 dsh-jira 台账，DH issue 未创建；台账可用后应补建并把 key 回填到标记的 mission_id 字段（当前标记用 P22–P26）。
+
+| 编号 | 文件 | 变更 | 覆盖测试/门禁 | 退役条件 |
+|---|---|---|---|---|
+| P22 | `packages/experimental/session-search/cordis.patch.yml` | 隔离行索引改为 `dshHomePath('storages', 'session-search.sqlite')` + `openAt: startup` + `indexAt: startup` | `packages/preset/agent-preset/tests/optional-tool-bundles.spec.ts`、`scripts/optional-bundles.spec.ts` | 上游 bundle 自己落盘并提供后台建库时 |
+| P23 | `packages/session-query/session-query/src/{index,types,config}.ts` | 服务定义新增 `searchIndexStatus()` / `SessionSearchIndexStatus`（ready/building/failed/disabled），新增 `SESSION_QUERY_INDEX_NOT_READY` 错误码 | `packages/experimental/tool-session-query/tests` 的索引状态用例；类型门禁 | 上游服务定义原生提供索引状态时 |
+| P24 | `packages/session-query/session-query-sqlite/src/index.ts` | 新增 `indexAt`；`startup` 时启动后台对账（不绑调用方信号）；改为逐会话事务提交（每事务一个世代）以压峰值内存，中断后续建；`searchIndexStatus()` 与未就绪/失败快速拒绝；失败与启动日志点名原因和索引路径；关闭时中止构建并按已提交会话保留进度 | `packages/session-query/session-query-sqlite/tests/sqlite.spec.ts`（新增 4 例 + 既有 279 例） | 上游原生提供后台建库/流式入库时 |
+| P25 | `packages/experimental/tool-session-query/src/{operations,presentation,service-boundary}.ts` | 搜索前读索引状态：building 返回进度+阶段+路径文本，failed 返回原因+路径文本；新增安全错误映射 | 同包 `tests/tool-session-query.spec.ts`（新增 3 例） | 上游工具原生处理就绪状态时 |
+| P26 | `packages/session-query/session-query-sqlite/README{,.zh}.md`、`packages/experimental/session-search/README{,.zh}.md`、`packages/experimental/tool-session-query/README{,.zh}.md`、`docs/upgrade-guide/v0.2.3-alpha.4/session-search-bundle-owned/guide{,.zh}.md`（另有生成物 `docs/config-catalog.*`） | 记录 `indexAt`、后台建库、未就绪文本、索引体积实测与收敛判断 | `verify-translation-pairing`、`verify-package-readme-limitations`、`verify-upgrade-guides`、`gen-config-catalog` | 上游文档吸收时 |
+| P27 | `scripts/optional-bundles.spec.ts`、`packages/preset/agent-preset/tests/optional-tool-bundles.spec.ts` | P22 的断言与读取方式跟上新配置：期望行改为落盘路径（`!!js` 表达式保留为 `__jsExpr`）+ `openAt: startup` + `indexAt: startup`；读取 bundle patch 时接受 Loader 的 `!!js` 标签；`ships all five lightweight bundles` 按「session-search 已是 web/desktop 默认」改写（该断言在 P22 之前就已红） | 同上两个 spec 全绿（58 例） | 上游把这两个 spec 的读取方式统一后 |
+
 ## 生成物与生成命令
 
 | 文件 | 生成命令 |
