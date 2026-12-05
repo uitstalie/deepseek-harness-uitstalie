@@ -35,6 +35,7 @@ import type {
   SessionSearchHit,
   SessionSearchPage,
   SessionSearchAvailability,
+  SessionSearchIndexStatus,
   SessionListMetadata,
   SessionSearchRequest,
   SessionSurfaceSnapshot,
@@ -195,6 +196,21 @@ export abstract class SessionQueryEngine extends Service {
   searchAvailability(): SessionSearchAvailability {
     return { available: true }
   }
+
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P23, 服务定义新增索引构建状态读取
+  /**
+   * Report the provider's full-text index build state.
+   *
+   * Providers that build no index report `ready`. A provider that builds one
+   * reports progress while the first reconciliation runs and names the index
+   * path, so consumers can tell "no matches" apart from "not searchable yet"
+   * and can report a failed build with its cause.
+   * @returns ready, building with progress and path, failed with reason and path, or disabled.
+   */
+  searchIndexStatus(): SessionSearchIndexStatus {
+    return { state: 'ready' }
+  }
+  // END uitstalie-deepseek-flash
 
   /**
    * List the complete logical corpus using live-preferred records.

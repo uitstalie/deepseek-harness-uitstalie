@@ -28,6 +28,7 @@ import SessionQueryEngine, {
   type SessionLineageNode,
   type SessionSearchExecContext,
   type SessionSearchHit,
+  type SessionSearchIndexStatus, // uitstalie-deepseek-flash, 2026/12/05, P25, 索引状态替身
   type SessionSearchPage,
   type SessionSearchRequest,
   type SessionTitleObservationResult,
@@ -145,6 +146,7 @@ class FakeQuery extends SessionQueryEngine {
   static eventRequests: SessionEventSearchRequest[] = []
   static searchSignals: Array<AbortSignal | undefined> = []
   static titles = new Map<SessionIdValue, string | Error>()
+  static indexStatus: SessionSearchIndexStatus = { state: 'ready' } // uitstalie-deepseek-flash, 2026/12/05, P25, 索引状态替身
 
   static reset(): void {
     this.sessionSearch = () => Promise.resolve({ items: [] })
@@ -156,6 +158,7 @@ class FakeQuery extends SessionQueryEngine {
     this.eventRequests = []
     this.searchSignals = []
     this.titles = new Map()
+    this.indexStatus = { state: 'ready' } // uitstalie-deepseek-flash, 2026/12/05, P25, 索引状态替身
   }
 
   override searchSessions(
@@ -174,6 +177,10 @@ class FakeQuery extends SessionQueryEngine {
     FakeQuery.eventRequests.push(request)
     FakeQuery.searchSignals.push(exec?.signal)
     return FakeQuery.eventSearch(request, exec)
+  }
+
+  override searchIndexStatus(): SessionSearchIndexStatus { // uitstalie-deepseek-flash, 2026/12/05, P25, 索引状态替身
+    return FakeQuery.indexStatus
   }
 
   override async readTitleSnapshots(
@@ -2052,10 +2059,13 @@ describe('trace and exact read rendering', () => {
         message: createMessage({
           role: 'assistant',
           content: [{ type: 'text', text: 'target full text' }],
+          // BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, unicorn/no-useless-spread：展开字面量与直接列出字段等价
           source: {
             kind: 'model',
-            ...{ provider: 'test', model: 'test' },
+            provider: 'test',
+            model: 'test',
           },
+          // END uitstalie-deepseek-flash
         }),
       },
       { surfaceOp: 'append' },
@@ -2126,3 +2136,52 @@ describe('trace and exact read rendering', () => {
     expect(errorCode(await mounted.call(name, args))).toBe(expected)
   })
 })
+
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪与失败的工具返回文本用例
+describe('session search index readiness surface', () => {
+  it('returns explicit progress instead of searching while the index builds', async () => {
+    FakeQuery.indexStatus = {
+      state: 'building',
+      path: '/home/user/.dsh/storages/session-search.sqlite',
+      phase: 'reading',
+      indexedSessions: 120,
+      totalSessions: 441,
+    }
+    const mounted = await mount()
+
+    const result = text(await mounted.call('session_search', { query: 'needle' }))
+    expect(result).toContain('not ready yet')
+    expect(result).toContain('120 of 441 sessions (27%)')
+    expect(result).toContain('/home/user/.dsh/storages/session-search.sqlite')
+    expect(result).toContain('This search did not run')
+    expect(FakeQuery.sessionRequests).toEqual([])
+  })
+
+  it('returns the build failure cause and index path for both search tools', async () => {
+    FakeQuery.indexStatus = {
+      state: 'failed',
+      path: '/home/user/.dsh/storages/session-search.sqlite',
+      reason: 'SQLITE_IOERR: disk I/O error',
+    }
+    const mounted = await mount()
+
+    for (const name of ['session_search', 'session_event_search']) {
+      const result = text(await mounted.call(name, { query: 'needle' }))
+      expect(result).toContain('unavailable')
+      expect(result).toContain('SQLITE_IOERR: disk I/O error')
+      expect(result).toContain('/home/user/.dsh/storages/session-search.sqlite')
+      expect(result).toContain('This search did not run')
+    }
+    expect(FakeQuery.sessionRequests).toEqual([])
+    expect(FakeQuery.eventRequests).toEqual([])
+  })
+
+  it('searches normally when the index is ready', async () => {
+    const mounted = await mount()
+
+    expect(text(await mounted.call('session_search', { query: 'needle' })))
+      .toBe('No prior session matches found.')
+    expect(FakeQuery.sessionRequests).toHaveLength(1)
+  })
+})
+// END uitstalie-deepseek-flash

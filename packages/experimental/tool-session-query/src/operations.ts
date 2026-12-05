@@ -52,12 +52,29 @@ interface SearchCollection<T> {
   readonly capped: boolean
 }
 
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 搜索前先看索引状态：建库中返回进度，失败返回原因与路径
+/**
+ * Report an index that is still building or whose build failed, instead of
+ * letting the search block on the build or return a silent empty result.
+ * @param ctx - context carrying the session-query provider.
+ * @returns model-facing text, or `undefined` when search can run.
+ */
+function indexUnavailableText(ctx: Context): string | undefined {
+  const status = ctx.sessionQuery.searchIndexStatus()
+  if (status.state === 'building') return presentation.formatSearchIndexBuilding(status)
+  if (status.state === 'failed') return presentation.formatSearchIndexFailed(status)
+  return undefined
+}
+// END uitstalie-deepseek-flash
+
 async function executeSessionSearch(
   ctx: Context,
   args: SessionSearchArgs,
   exec: ToolRunContext,
   maxResults: number,
 ): Promise<string> {
+  const indexUnavailable = indexUnavailableText(ctx) // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪显式返回
+  if (indexUnavailable !== undefined) return indexUnavailable
   const caller = workspaceAccess.callerOf(exec, ctx)
   const cwd = caller.header.cwd
   if (cwd === undefined) {
@@ -120,6 +137,8 @@ async function executeEventSearch(
   exec: ToolRunContext,
   maxResults: number,
 ): Promise<string> {
+  const indexUnavailable = indexUnavailableText(ctx) // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪显式返回
+  if (indexUnavailable !== undefined) return indexUnavailable
   const caller = workspaceAccess.callerOf(exec, ctx)
   const sessionId = workspaceAccess.targetId(args, caller)
   await workspaceAccess.authorizeTarget(ctx, caller, sessionId, exec.signal)

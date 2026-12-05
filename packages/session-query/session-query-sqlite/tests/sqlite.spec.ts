@@ -6,7 +6,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { DatabaseSync } from 'node:sqlite'
 import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path' // uitstalie-deepseek-flash, 2026/12/05, P24, 失败状态断言需要绝对索引路径
 import SessionStore, { SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { SessionEvent, SessionHeader, SessionId as SessionIdType } from '@deepseek-ai/dsh-session'
@@ -104,6 +104,7 @@ class TestHandle implements SessionHandle {
     if (assigned !== undefined) throw assigned
     const entry = TestPersistence.entries.get(this.id)
     if (entry === undefined) throw new SessionPersistenceNotFoundError(this.id)
+    await TestPersistence.readHook?.(entry) // uitstalie-deepseek-flash, 2026/12/05, P24, 建库中途停机的测试钩子
     await TestPersistence.readEffect?.(entry, options?.signal)
     TestPersistence.readEffect = undefined
     return { eventState: 'detached', events: structuredClone(entry.events) }
@@ -143,6 +144,8 @@ class TestPersistence extends SessionPersistence {
     entry: { meta: SessionHeader; events: SessionEvent[] },
     signal?: AbortSignal,
   ) => void | Promise<void>) | undefined
+  // uitstalie-deepseek-flash, 2026/12/05, P24, 建库中途停机的测试钩子
+  static readHook: ((entry: { meta: SessionHeader; events: SessionEvent[] }) => void | Promise<void>) | undefined
   static listGate: Promise<void> | undefined
   static listStarted: (() => void) | undefined
   static listEffect: ((signal?: AbortSignal) => void | Promise<void>) | undefined
@@ -157,6 +160,7 @@ class TestPersistence extends SessionPersistence {
     this.readSignals = []
     this.listSignals = []
     this.readEffect = undefined
+    this.readHook = undefined
     for (const entry of entries) this.set(entry)
     this.listGate = undefined
     this.listStarted = undefined
@@ -1146,7 +1150,10 @@ describe('SQLite reconciliation and source lifecycle', () => {
 
     const page = await ctx.sessionQuery.searchSessions({ query: 'needle' })
     expect(page.items.map(item => item.header.id).sort()).toEqual([added.id, first.id].sort())
-    expect(TestPersistence.reads.get(first.id)).toBe(2)
+    // uitstalie-deepseek-flash, 2026/12/05, P24, 分批提交后重试只补差异：首条会话不再重读
+    // The first batch committed before the population change was detected, so
+    // the retry reconciles only the session that appeared.
+    expect(TestPersistence.reads.get(first.id)).toBe(1)
     expect(TestPersistence.reads.get(added.id)).toBe(1)
   })
 
@@ -1987,3 +1994,137 @@ describe('SQLite schema, cancellation, and real persistence integration', () => 
     await persistenceB.dispose()
   })
 })
+
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 启动后台建库/重启复用/失败状态/分批续建用例
+describe('session search index build lifecycle', () => {
+  const ready = (ctx: Context): Promise<void> => vi.waitFor(() => {
+    expect(ctx.sessionQuery.searchIndexStatus().state).toBe('ready')
+  })
+
+  const mountEngine = async (
+    config: ConstructorParameters<typeof SqliteSessionQueryEngine>[1],
+  ): Promise<Context> => {
+    const ctx = new Context()
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(TestPersistence)
+    await ctx.plugin(SqliteSessionQueryEngine, config)
+    return ctx
+  }
+
+  it('builds at startup without a caller signal and reports progress while refusing searches', async () => {
+    TestPersistence.reset([
+      { meta: header('build-progress-a'), events: messageEvents('alpha needle') },
+      { meta: header('build-progress-b'), events: messageEvents('beta needle') },
+    ])
+    const gate = Promise.withResolvers<undefined>()
+    const reading = Promise.withResolvers<undefined>()
+    TestPersistence.readHook = async () => {
+      reading.resolve(undefined)
+      await gate.promise
+    }
+    const ctx = await mountEngine({ path: ':memory:', openAt: 'startup', indexAt: 'startup' })
+
+    await reading.promise
+    expect(ctx.sessionQuery.searchIndexStatus()).toEqual({
+      state: 'building',
+      path: ':memory:',
+      phase: 'reading',
+      indexedSessions: 0,
+      totalSessions: 2,
+    })
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .rejects.toThrow('session search index is not ready: 0 of 2 sessions indexed (reading)')
+
+    gate.resolve(undefined)
+    await ready(ctx)
+    const page = await ctx.sessionQuery.searchSessions({ query: 'needle' })
+    expect(page.items.map(hit => hit.header.id).sort()).toEqual(['build-progress-a', 'build-progress-b'])
+    expect(ctx.sessionQuery.searchIndexStatus()).toEqual({
+      state: 'ready',
+      path: ':memory:',
+      sessions: 2,
+    })
+    await ctx.fiber.dispose()
+  })
+
+  it('serves a durable index on restart without re-reading stored sessions', async () => {
+    const path = await temporaryPath('durable-restart.db')
+    TestPersistence.reset([
+      { meta: header('restart-a'), events: messageEvents('alpha needle') },
+      { meta: header('restart-b'), events: messageEvents('beta needle') },
+    ])
+    const first = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
+    await ready(first)
+    expect(Object.fromEntries(TestPersistence.reads)).toEqual({ 'restart-a': 1, 'restart-b': 1 })
+    await first.fiber.dispose()
+
+    const reopened = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
+    await ready(reopened)
+    expect(Object.fromEntries(TestPersistence.reads)).toEqual({ 'restart-a': 1, 'restart-b': 1 })
+    const page = await reopened.sessionQuery.searchSessions({ query: 'needle' })
+    expect(page.items.map(hit => hit.header.id).sort()).toEqual(['restart-a', 'restart-b'])
+    await reopened.fiber.dispose()
+  })
+
+  it('publishes a failed build with its cause and index path and refuses searches', async () => {
+    const path = await temporaryPath('failed-build.db')
+    TestPersistence.reset([{ meta: header('failed-build'), events: messageEvents('needle') }])
+    TestPersistence.failure = new Error('storage offline')
+    const ctx = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
+
+    await vi.waitFor(() => {
+      expect(ctx.sessionQuery.searchIndexStatus().state).toBe('failed')
+    })
+    const failed = ctx.sessionQuery.searchIndexStatus()
+    if (failed.state !== 'failed') throw new Error('expected a failed index state')
+    expect(failed.path).toBe(resolve(path))
+    expect(failed.reason).toContain('storage offline')
+    await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
+      .rejects.toThrow(`session search index build failed at ${resolve(path)}: `)
+
+    TestPersistence.failure = undefined
+    await ctx.fiber.dispose()
+  })
+
+  it('resumes a shutdown-interrupted build from the last committed batch', async () => {
+    const path = await temporaryPath('resume-build.db')
+    const sessions = Array.from({ length: 60 }, (_, index) => {
+      const id = `resume-${String(index).padStart(3, '0')}`
+      return { meta: header(id), events: messageEvents(`needle ${id}`) }
+    })
+    TestPersistence.reset(sessions)
+    const blockedId = brandString<SessionId>(sessions[50]!.meta.id)
+    const gate = Promise.withResolvers<undefined>()
+    const blocked = Promise.withResolvers<undefined>()
+    TestPersistence.readHook = async (entry) => {
+      if (entry.meta.id !== blockedId) return
+      blocked.resolve(undefined)
+      await gate.promise
+    }
+    const ctx = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
+
+    await blocked.promise
+    const disposing = ctx.fiber.dispose()
+    gate.resolve(undefined)
+    await disposing
+
+    const interrupted = new DatabaseSync(path)
+    expect(interrupted.prepare('SELECT COUNT(*) AS count FROM persisted_sessions').get()).toEqual({ count: 50 })
+    interrupted.close()
+    const firstId = brandString<SessionId>(sessions[0]!.meta.id)
+    expect(TestPersistence.reads.get(firstId)).toBe(1)
+
+    const resumed = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
+    await ready(resumed)
+    expect(TestPersistence.reads.get(firstId)).toBe(1)
+    await expect(resumed.sessionQuery.searchSessions({ query: 'needle' }))
+      .resolves.toMatchObject({ items: expect.any(Array) })
+    const completed = new DatabaseSync(path)
+    expect(completed.prepare('SELECT COUNT(*) AS count FROM persisted_sessions').get()).toEqual({ count: 60 })
+    completed.close()
+    await resumed.fiber.dispose()
+    TestPersistence.readHook = undefined
+  })
+})
+// END uitstalie-deepseek-flash

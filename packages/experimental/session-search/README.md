@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Give every Agent five experimental read-only global tools to search earlier sessions. The content index opens on the first search and is shared by all Agents. The bundle ships switched off in Web and Desktop and is hidden from the default plugin lists.
+Give every Agent five experimental read-only global tools to search earlier sessions. The durable content index is built once at startup, reused across restarts, and shared by all Agents. The bundle ships switched off in Web and Desktop and is hidden from the default plugin lists. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 落盘索引与后台建库 -->
 
 ## Table of Contents
 
@@ -41,7 +41,7 @@ This bundle enables Agent search tools. Sidebar search keeps its existing behavi
 
 [`cordis.patch.yml`](cordis.patch.yml) inserts the Host group `optional-session-search`, which registers the tools in the global tool layer. Later profile patches can override its rows by id. The [profile composer](../../boot/app-boot/README.md) owns patch ordering and errors.
 
-The group owns an isolated `sessionQuery` provider with a lazy `:memory:` index, released when the bundle is switched off. The host's metadata service keeps `openAt: never`.
+The group owns an isolated `sessionQuery` provider whose index lives at `storages/session-search.sqlite` under the DSH home, released when the bundle is switched off. The store opens at startup and its first reconciliation runs in the background without a tool's cancellation signal; until that pass commits, both search tools return the current progress and the index path instead of blocking or reporting no matches. Later passes read only new or changed sessions, and each changed session commits on its own, so a restart during the first build resumes where it stopped. The host's metadata service keeps `openAt: never`. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 索引路径、后台建库与逐会话续建 -->
 
 </details>
 
@@ -67,7 +67,8 @@ The layer adds no request content directly; the capability implementation owns c
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- The bundle keeps one in-memory index after the first search. The index is rebuilt after restarting the application or switching the bundle off and on. Search remains restricted to authorized workspaces.
+- The index is durable, so switching the bundle off leaves `storages/session-search.sqlite` in place; it is reused when the bundle is enabled again and can be deleted at any time to force a rebuild. Search remains restricted to authorized workspaces. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 落盘索引的保留与重建 -->
+- The first start after enabling the bundle builds the whole index in the background. On a local 441-session / 602 MiB corpus that took about 6.5 minutes and produced a 522 MiB index (326,351 documents); until it finishes, searches return progress instead of results. The size is the cost of keeping an uncompressed FTS5 copy of the searchable text, and it is bounded by the corpus; the [backend README](../../session-query/session-query-sqlite/README.md#known-limitations-and-deferred-work) records why it is accepted and which measured options would shrink it. <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 首次建库耗时与索引体积 -->
 
 -----
 

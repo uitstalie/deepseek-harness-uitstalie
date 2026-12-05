@@ -662,6 +662,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   SessionRespondRequest: 'session.md',
   SessionSearchValue: 'session.md',
   SessionSearchAvailability: 'session-query.md',
+  SessionSearchIndexStatus: 'session-query.md', // uitstalie-deepseek-flash, 2026/12/05, P28, 索引构建状态类型的文档归属
   SessionSelectModelRequest: 'session.md',
   SessionSelectModelValue: 'session.md',
   SessionSummary: 'session.md',

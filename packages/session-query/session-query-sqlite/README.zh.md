@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-使用本包可为会话历史增加带排序的 SQLite FTS5 搜索，既能跨会话搜索，也能在单个会话内搜索，并支持游标分页。它把实时与持久化历史索引到独立的派生数据库，因此搜索反映当前状态，同时不会修改会话持久化存储。精确读取、过滤与追踪仍通过同一查询 API 提供。已发布组合中的搜索是可选能力；配置 `openAt` 可让索引在启动时、首次搜索时打开，或永不打开。结果匹配 token 与短语，而非任意子字符串；每个索引路径只能由一个进程持有。
+使用本包可为会话历史增加带排序的 SQLite FTS5 搜索，既能跨会话搜索，也能在单个会话内搜索，并支持游标分页。它把实时与持久化历史索引到独立的派生数据库，因此搜索从不修改会话持久化存储；精确读取、过滤与追踪仍通过同一查询 API 提供。搜索是可选能力；配置 `openAt` 可让索引在启动时、首次搜索时打开，或永不打开。落盘索引可跨重启复用，`indexAt: startup` 在后台补建缺失的行，期间的搜索返回进度。结果匹配 token 与短语，而非任意子字符串。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 记录落盘索引与后台建库 -->
 
 ## 目录
 
@@ -44,6 +44,7 @@ kind: "package-reference"
 |---|---|---|
 | `path` | 必填 | 专用派生索引 SQLite 路径，或 `:memory:`；POSIX 上缺失的路径会以仅所有者可访问的方式创建 |
 | `openAt` | `startup` | `startup` 在激活时打开；`first-search` 把 SQLite 模块推迟到首次搜索；`never` 关闭全文搜索，继承的读取保持可用 |
+| `indexAt` | `first-search` | 首次完整对账的时机：`startup` 在后台执行、不绑定调用方信号，完成前搜索以 `SESSION_QUERY_INDEX_NOT_READY` 拒绝；`first-search` 把建库留在首次搜索调用内 |
 | `journalMode` | `wal` | `wal`、`delete`、`truncate` 或 `persist` |
 | `defaultLimit` | `20` | 请求省略 `limit` 时的分页大小 |
 | `maxLimit` | `100` | 接受的最大请求分页大小 |
@@ -51,6 +52,7 @@ kind: "package-reference"
 | `readWindowMax` | `50` | 继承的 `readEvent()` 的 `before`/`after` 原始事件数上限 |
 | `persistedReadConcurrency` | `4` | 继承批量读取的并发持久化日志读取数 |
 | `preparedSessionCacheSize` | `5` | 继承的 `observeSession` 读取器为复用保留的冷 prepared-Session 观察数 |
+<!-- uitstalie-deepseek-flash, 2026/12/05, P26, 上表新增 indexAt 行 -->
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-session-query-sqlite)是每个受支持字段及其 JSDoc 的穷尽式真源。
 
@@ -68,9 +70,11 @@ kind: "package-reference"
 
 `searchAvailability()` 不尝试搜索就报告同一策略：`openAt: never` 返回带部署原因的 `{ available: false }`，其余模式报告可用。
 
+`indexAt: startup` 要求 `openAt: startup`。服务在激活期间打开索引，并在后台对账语料库，不绑定任何调用方的取消信号：首次对账提交前，全文搜索以 `SESSION_QUERY_INDEX_NOT_READY` 快速失败（消息中带进度与索引路径），提交后正常运行。`indexAt: first-search` 保留原契约——首次搜索建库并持有该次构建的取消。`searchIndexStatus()` 报告 `ready`、`building`（阶段、已索引/总会话数、路径）、`failed`（原因与路径）或 `disabled`，让消费方能区分「没有匹配」与「还不能搜索」。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, indexAt 与未就绪契约 -->
+
 ### 失败与恢复
 
-带类型的 `SessionQueryError` 失败携带稳定代码：搜索配置为关闭时 `SESSION_QUERY_SEARCH_DISABLED`；索引无法打开或对账时 `SESSION_QUERY_INDEX_FAILED`；搜索目标不存在时 `SESSION_QUERY_SESSION_NOT_FOUND`；语料库在分页之间变化时 `SESSION_QUERY_STALE_CURSOR`——请重试完整的搜索调用；游标不属于该请求时 `SESSION_QUERY_INVALID_CURSOR`。取消在同步 SQLite 调用之间被尊重；已在 JavaScript 线程上执行的语句无法被中断。
+带类型的 `SessionQueryError` 失败携带稳定代码：搜索配置为关闭时 `SESSION_QUERY_SEARCH_DISABLED`；启动建库进行中时 `SESSION_QUERY_INDEX_NOT_READY`；索引无法打开或对账时 `SESSION_QUERY_INDEX_FAILED`（含启动建库失败的状态，点名原因与路径）；搜索目标不存在时 `SESSION_QUERY_SESSION_NOT_FOUND`；语料库在分页之间变化时 `SESSION_QUERY_STALE_CURSOR`——请重试完整的搜索调用；游标不属于该请求时 `SESSION_QUERY_INVALID_CURSOR`。取消在同步 SQLite 调用之间被尊重；已在 JavaScript 线程上执行的语句无法被中断。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 新增未就绪错误码 -->
 
 -----
 
@@ -103,7 +107,7 @@ kind: "package-reference"
 
 ### 索引生命周期
 
-持久化 FTS 行存放在专用派生数据库中并跨重启保留；实时会话使用连接本地 TEMP 表，遮蔽同一会话的持久化基库，并在实时所有者脱离后再次显示基库。两类表都在数字 `seed_length` 中保留精确继承切点；重建的 header 只公开 `isSeeded`，而切点参与实时指纹与持久来源修订。每次搜索执行一次串行化观察：列出持久化快照、把逐会话修订与已索引行比较、只通过读取句柄读取新增或已更改日志（在内存中补齐被中断的末尾轮次，从不写回）、提取语义文档，并在运行查询前于一个事务中提交对账。重复查询与不变的重新打开不读取任何内容；切换存储或观察到新增、已更改、已删除或经外部修复的来源时，会在下次稳定观察时对账。来源或事务失败不提交任何内容，下一次搜索重试。
+持久化 FTS 行存放在专用派生数据库中并跨重启保留；实时会话使用连接本地 TEMP 表，遮蔽同一会话的持久化基库，并在实时所有者脱离后再次显示基库。两类表都在数字 `seed_length` 中保留精确继承切点；重建的 header 只公开 `isSeeded`，而切点参与实时指纹与持久来源修订。每次对账先列出持久化快照、把逐会话修订与已索引行比较，只通过读取句柄读取新增或已更改日志（在内存中补齐被中断的末尾轮次，从不写回），提取语义文档，并逐会话提交、每个事务一个世代；随后再次列出快照，证明读取期间语料库保持稳定。逐会话流式提交把峰值内存压到最大单个日志的量级，并让被中断的构建从最后提交的会话继续，而不是重读整个语料库。重复查询与不变的重新打开不读取任何内容。来源或事务失败不提交该会话的任何内容，下一次搜索重试。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 逐会话流式提交与续建语义 -->
 
 ### Schema 归属
 
@@ -146,6 +150,7 @@ kind: "package-reference"
 - **同步查询执行**——`DatabaseSync` 在 MATCH 执行期间会阻塞 JavaScript 线程，且无法中断已运行的语句。
 - **Token 召回，而非任意子字符串**——`unicode61` tokenizer 不会匹配更大 token 中的子字符串；对字面扫描使用 `filterEvents()`。
 - **单一所有者的派生索引**——每个索引路径必须仅归一个进程中的一个服务所有；不支持外部写入者与多进程共享。
+- **索引大小接近压缩后的会话库**——本地一次构建中，441 个会话 / 602 MiB 的语料库产生 326,351 条文档与 522 MiB 索引。FTS5 会保留一份未压缩的可搜索文本副本（实测 302 MiB：工具结果 143 MiB、assistant 消息 65 MiB、工具调用 59 MiB、用户消息 20 MiB），另加倒排与逐行元数据 246 MiB。接受该大小是因为：索引是派生的、可随时删除重建，体积受语料库约束，而每次查询都重读 441 个压缩日志的代价远高于索引；本机一次重建约 6.5 分钟（后台）。如果增长成为问题，按先后可选的实测方向是：丢弃或截断超大工具结果文档（占索引文本 47%，有真实召回代价）、改为无内容 FTS5 表加压缩摘录存储（失去 `highlight()` 位置并需查询时读文本）、或按保留窗口修剪旧会话。以上均未实现；先测量文档构成再决定。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 索引体积的实测判断与收敛方向 -->
 
 <a id="dev-note"></a>
 ### 开发备注

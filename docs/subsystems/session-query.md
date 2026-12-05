@@ -422,6 +422,17 @@ abstract searchEvents( request: SessionEventSearchRequest, exec?: SessionSearchE
 searchAvailability(): SessionSearchAvailability
 
 /**
+ * Report the provider's full-text index build state.
+ *
+ * Providers that build no index report `ready`. A provider that builds one
+ * reports progress while the first reconciliation runs and names the index
+ * path, so consumers can tell "no matches" apart from "not searchable yet"
+ * and can report a failed build with its cause.
+ * @returns ready, building with progress and path, failed with reason and path, or disabled.
+ */
+searchIndexStatus(): SessionSearchIndexStatus
+
+/**
  * List the complete logical corpus using live-preferred records.
  * @param signal - optional cancellation for persistence listing.
  * @returns deterministic newest-first cloned session records.

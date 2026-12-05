@@ -294,6 +294,51 @@ export type SessionSearchAvailability =
     readonly reason: string
   }
 
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P23, 服务定义暴露索引构建状态，供工具面区分「无匹配/未就绪/失败」
+/** Stage of a provider's full-text index build that reports progress. */
+export type SessionSearchIndexPhase = 'reading' | 'writing'
+
+/**
+ * Observability of the provider's full-text index.
+ *
+ * A provider that builds no index reports `ready` with no counts. Providers
+ * that build one report `building` (with progress and the index path) until
+ * the first complete reconciliation commits, then `ready`, or `failed` with
+ * the reason and path that need operator attention.
+ */
+export type SessionSearchIndexStatus =
+  | {
+    readonly state: 'ready'
+    /** Absolute index path when the provider reports one. */
+    readonly path?: string
+    /** Sessions currently represented in the index. */
+    readonly sessions?: number
+  }
+  | {
+    readonly state: 'building'
+    /** Absolute index path the build writes. */
+    readonly path: string
+    /** Whether the build is reading sources or writing indexed rows. */
+    readonly phase: SessionSearchIndexPhase
+    /** Corpus sessions whose index entry is already current. */
+    readonly indexedSessions: number
+    /** Corpus sessions the finished index will cover. */
+    readonly totalSessions: number
+  }
+  | {
+    readonly state: 'failed'
+    /** Absolute index path whose build failed. */
+    readonly path: string
+    /** Failure cause reported by the indexing provider. */
+    readonly reason: string
+  }
+  | {
+    readonly state: 'disabled'
+    /** Deployment fact that disables full-text search. */
+    readonly reason: string
+  }
+// END uitstalie-deepseek-flash
+
 /** Cross-session full-text search request. */
 export interface SessionSearchRequest {
   /** Full-text query interpreted as data, never executable FTS syntax. */

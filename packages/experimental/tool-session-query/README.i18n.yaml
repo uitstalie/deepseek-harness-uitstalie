@@ -84,8 +84,20 @@
   en: 8078153192ce8c6b
   zh: 839e94c31f741241
 /deepseek-ai-dsh-tool-session-query/model-experience/tool-results/kv-cache-effect:
-  en: 9dbeb5d10d26d110
-  zh: 277d8574207bcb90
+  en: adf47e912c3cc20f
+  zh: a95d29428d6024b2
+/deepseek-ai-dsh-tool-session-query/model-experience/index-readiness-results:
+  en: 2db851f3e80998a5
+  zh: 0e47fb777da18103
+/deepseek-ai-dsh-tool-session-query/model-experience/index-readiness-results/what-the-model-sees:
+  en: 86b6997e7d0e8693
+  zh: 784576b1ad1e5771
+/deepseek-ai-dsh-tool-session-query/model-experience/index-readiness-results/token-effect:
+  en: dd3bcd2d7a9c5682
+  zh: 0babc66c8ec077db
+/deepseek-ai-dsh-tool-session-query/model-experience/index-readiness-results/kv-cache-effect:
+  en: d61f14fe4e0b963e
+  zh: 2f9cdf802c187b33
 /deepseek-ai-dsh-tool-session-query/known-limitations-and-deferred-work:
   en: 6aaaf928811fde0d
   zh: ee1735af14560915

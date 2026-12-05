@@ -4460,6 +4460,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'availability and, when unavailable, the deployment reason.',
       },
       {
+        signature: 'searchIndexStatus(): SessionSearchIndexStatus',
+        description: 'Report the provider\'s full-text index build state.\n\nProviders that build no index report `ready`. A provider that builds one reports progress while the first reconciliation runs and names the index path, so consumers can tell "no matches" apart from "not searchable yet" and can report a failed build with its cause.',
+        parameters: [],
+        returns: 'ready, building with progress and path, failed with reason and path, or disabled.',
+      },
+      {
         signature: 'listSessions(signal?: AbortSignal): Promise<SessionRecord[]>',
         description: 'List the complete logical corpus using live-preferred records.',
         parameters: [{ name: 'signal', description: 'optional cancellation for persistence listing.' }],
@@ -12019,6 +12025,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SessionSearchHit',
     declaration: 'export interface SessionSearchHit extends SessionRecord {\n    bestMatch: SessionEventSearchHit;\n}',
+  },
+  {
+    name: 'SessionSearchIndexPhase',
+    declaration: 'export type SessionSearchIndexPhase = \'reading\' | \'writing\';',
+  },
+  {
+    name: 'SessionSearchIndexStatus',
+    declaration: 'export type SessionSearchIndexStatus = {\n    readonly state: \'ready\';\n    readonly path?: string;\n    readonly sessions?: number;\n} | {\n    readonly state: \'building\';\n    readonly path: string;\n    readonly phase: SessionSearchIndexPhase;\n    readonly indexedSessions: number;\n    readonly totalSessions: number;\n} | {\n    readonly state: \'failed\';\n    readonly path: string;\n    readonly reason: string;\n} | {\n    readonly state: \'disabled\';\n    readonly reason: string;\n};',
   },
   {
     name: 'SessionSearchItem',

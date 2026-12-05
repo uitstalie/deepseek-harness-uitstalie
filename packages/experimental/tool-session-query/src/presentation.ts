@@ -11,6 +11,7 @@ import {
   type SessionEventWindow,
   type SessionLineageTrace,
   type SessionRecord,
+  type SessionSearchIndexStatus, // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪/失败文本需要状态类型
   type SessionSearchHit,
 } from '@deepseek-ai/dsh-session-query'
 import type {
@@ -81,6 +82,43 @@ function formatSessionSearch(
 function formatEmptySessionSearch(): string {
   return 'No prior session matches found.'
 }
+
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 建库未就绪与失败时给模型显式文本（进度+原因+索引路径）
+/**
+ * Report an in-progress index build instead of blocking the call.
+ * @param status - building state with progress and store path.
+ * @returns model-facing text stating the search did not run and how far the build got.
+ */
+function formatSearchIndexBuilding(
+  status: Extract<SessionSearchIndexStatus, { state: 'building' }>,
+): string {
+  const percent = status.totalSessions === 0
+    ? 0
+    : Math.min(100, Math.round((status.indexedSessions / status.totalSessions) * 100))
+  return [
+    'Session search is not ready yet: the full-text index is still being built.',
+    `Progress: ${status.indexedSessions} of ${status.totalSessions} sessions (${percent}%), phase: ${status.phase}.`,
+    `Index: ${status.path}`,
+    'This search did not run. Retry in a moment; exact reads, traces, and event reads stay available.',
+  ].join('\n')
+}
+
+/**
+ * Report a failed index build with the reason and the index path.
+ * @param status - failed state naming the cause and store path.
+ * @returns model-facing text stating the search did not run.
+ */
+function formatSearchIndexFailed(
+  status: Extract<SessionSearchIndexStatus, { state: 'failed' }>,
+): string {
+  return [
+    'Session search is unavailable: the full-text index build failed.',
+    `Reason: ${status.reason}`,
+    `Index: ${status.path}`,
+    'This search did not run. Exact reads, traces, and event reads stay available; restarting the application retries the build.',
+  ].join('\n')
+}
+// END uitstalie-deepseek-flash
 
 function formatEventSearch(
   sessionId: SessionId,
@@ -244,6 +282,8 @@ function presentEventTargetCall(
 export const presentation = {
   formatSessionSearch,
   formatEmptySessionSearch,
+  formatSearchIndexBuilding, // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪文本
+  formatSearchIndexFailed, // uitstalie-deepseek-flash, 2026/12/05, P25, 失败文本
   formatEventSearch,
   formatSessionTrace,
   formatEventTrace,

@@ -35,6 +35,10 @@ const SAFE_SESSION_QUERY_FAILURES = {
     code: 'SESSION_QUERY_INDEX_FAILED',
     message: 'session search index is unavailable',
   },
+  SESSION_QUERY_INDEX_NOT_READY: { // uitstalie-deepseek-flash, 2026/12/05, P25, 后台建库未就绪的安全错误映射
+    code: 'SESSION_QUERY_INDEX_NOT_READY',
+    message: 'session search index is still being built',
+  },
   SESSION_QUERY_INVALID_CONFIG: {
     code: 'SESSION_QUERY_TOOL_FAILED',
     message: 'session query operation failed',

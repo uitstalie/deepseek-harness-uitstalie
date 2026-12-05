@@ -206,13 +206,18 @@ describe('optional bundles', () => {
     expect(composed.find(row => row.id === 'forge-panel')?.disabled).toBe(true)
   })
 
-  it('ships all five lightweight bundles without selecting them in a default template', () => {
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P27, session-search 已成为 web/desktop 的默认 bundle，默认选择断言按该组合事实改写
+  it('ships all five lightweight bundles without selecting the switched-off ones in a default template', () => {
     const defaults = Object.values(PROFILE_TEMPLATES).flatMap(template => template.bundles)
     for (const name of lightweight) {
       expect(OPTIONAL_BUNDLES).toContain(name)
+    }
+    for (const name of lightweight.filter(candidate => candidate !== '@deepseek-ai/dsh-experimental-session-search')) {
       expect(defaults).not.toContain(name)
     }
+    expect(defaults).toContain('@deepseek-ai/dsh-experimental-session-search')
   })
+  // END uitstalie-deepseek-flash
 
   it('composes every lightweight selection as Host rows without changing any preset', () => {
     const baseline = composeEntries(shipped, vi.fn())
@@ -242,7 +247,7 @@ describe('optional bundles', () => {
     const search = composed.find(row => row.id === 'optional-session-search')
     expect(search?.isolate).toEqual({ sessionQuery: true })
     expect(search?.config).toEqual([
-      { id: 'optional-session-query-sqlite', name: '@deepseek-ai/dsh-session-query-sqlite', config: { path: ':memory:', openAt: 'first-search' } },
+      { id: 'optional-session-query-sqlite', name: '@deepseek-ai/dsh-session-query-sqlite', config: { path: { __jsExpr: "dshHomePath('storages', 'session-search.sqlite')" }, openAt: 'startup', indexAt: 'startup' } }, // uitstalie-deepseek-flash, 2026/12/05, P27, 该行改为落盘索引并在启动时后台建库
       { id: 'optional-tool-session-query', name: '@deepseek-ai/dsh-tool-session-query' },
     ])
     expect(composed.find(row => row.id === 'session-query-sqlite')?.config).toEqual({ path: ':memory:', openAt: 'never' })

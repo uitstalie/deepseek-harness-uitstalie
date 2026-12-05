@@ -160,6 +160,24 @@ Results are data-dependent and remain in logged tool history until compaction; `
 
 Append-only result text follows the reusable request prefix and does not invalidate earlier cache entries.
 
+<!-- BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 索引未就绪/失败的模型可见文本 -->
+
+### Index readiness results
+
+#### What the model sees
+
+While the search provider reports its full-text index as `building`, both search tools return a plain-text result naming the progress, the phase, and the index path, and state that the search did not run. When the provider reports `failed`, they return the build failure cause and the index path. A `disabled` provider keeps flowing through the sanitized `SESSION_QUERY_SEARCH_DISABLED` failure. The exact reads and traces never wait on the index.
+
+#### Token effect
+
+Two extra short result lines only while the build is running or failed; no request-prefix change.
+
+#### KV Cache effect
+
+None; the result is ordinary append-only tool output.
+
+<!-- END uitstalie-deepseek-flash -->
+
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>

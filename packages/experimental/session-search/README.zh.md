@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-为所有智能体提供五个实验性只读全局工具，用于搜索历史会话。内容索引在首次搜索时打开，由所有智能体共享。Web 和 Desktop 随附此配置包，默认关闭，且不在默认插件列表中展示。
+为所有智能体提供五个实验性只读全局工具，用于搜索历史会话。落盘的内容索引在启动时构建一次、跨重启复用，由所有智能体共享。Web 和 Desktop 随附此配置包，默认关闭，且不在默认插件列表中展示。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 落盘索引与后台建库 -->
 
 ## 目录
 
@@ -41,7 +41,7 @@ kind: "package-bundle"
 
 [`cordis.patch.yml`](cordis.patch.yml) 插入 Host 组 `optional-session-search`，在全局工具层注册这些工具。后续配置补丁可以按 id 覆盖其条目。[配置组合器](../../boot/app-boot/README.zh.md) 负责补丁顺序和错误处理。
 
-该组拥有独立的 `sessionQuery` 提供方和惰性打开的 `:memory:` 索引，关闭组合包时释放。Host 的元数据服务仍使用 `openAt: never`。
+该组拥有独立的 `sessionQuery` 提供方，索引位于 DSH home 下的 `storages/session-search.sqlite`，关闭组合包时释放。存储在启动时打开，首次对账在后台运行，不绑定任何工具的取消信号；该次对账提交前，两个搜索工具返回当前进度与索引路径，而不是阻塞或报告「无匹配」。之后的运行只读取新增或已更改的会话，每个变更会话单独提交，因此首次构建期间重启会从断点继续。Host 的元数据服务仍使用 `openAt: never`。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 索引路径、后台建库与逐会话续建 -->
 
 </details>
 
@@ -67,7 +67,8 @@ kind: "package-bundle"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- 组合包在首次搜索后持有一个内存索引。应用重启或重新开关组合包后索引会重建。搜索仍仅限获授权的工作区。
+- 索引是落盘的，关闭组合包会保留 `storages/session-search.sqlite`；再次启用时复用，删除它可强制重建。搜索仍仅限获授权的工作区。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 落盘索引的保留与重建 -->
+- 启用后的首次启动会在后台构建整个索引。本机 441 个会话 / 602 MiB 的语料库约需 6.5 分钟，产出 522 MiB 索引（326,351 条文档）；完成前搜索返回进度而不是结果。该体积是保留一份未压缩 FTS5 可搜索文本副本的代价，并受语料库约束；[后端 README](../../session-query/session-query-sqlite/README.zh.md#known-limitations-and-deferred-work)记录了接受理由与可缩小它的实测方向。 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 首次建库耗时与索引体积 -->
 
 -----
 

@@ -7,7 +7,9 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import { load } from 'js-yaml'
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P27, bundle patch 现在带 !!js 索引路径，读取结构时需要接受该标签
+import { DEFAULT_SCHEMA, Type, load } from 'js-yaml'
+// END uitstalie-deepseek-flash
 import { afterEach, describe, expect, it } from 'vitest'
 import { OPTIONAL_TOOL_BUNDLES } from '../src/tool-face.ts'
 
@@ -44,9 +46,15 @@ function rowsOf(values: readonly unknown[]): PatchRow[] {
   })
 }
 
+/** A patch file's `!!js` expression, which the Loader evaluates; this test reads structure only. */
+const JsExpression = new Type('tag:yaml.org,2002:js', {
+  kind: 'scalar',
+  construct: (data: string) => ({ js: data }),
+})
+
 /** Tool-providing plugin names the bundle's patch inserts. */
 function toolPluginNames(url: URL): string[] {
-  const patches = load(readFileSync(fileURLToPath(url), 'utf8')) as { insert?: readonly PatchRow[] }[]
+  const patches = load(readFileSync(fileURLToPath(url), 'utf8'), { schema: DEFAULT_SCHEMA.extend([JsExpression]) }) as { insert?: readonly PatchRow[] }[]
   return rowsOf(patches.flatMap(patch => patch.insert ?? []))
     .map(row => row.name)
     .filter((name): name is string => typeof name === 'string' && name.startsWith('@deepseek-ai/dsh-tool-'))

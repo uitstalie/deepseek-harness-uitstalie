@@ -5,6 +5,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
+import { resolve } from 'node:path' // uitstalie-deepseek-flash, 2026/12/05, P24, 建库状态需要报告绝对索引路径
 import { SESSION_FORMAT_VERSION, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { DatabaseSync } from 'node:sqlite'
 import { Context, Service, type Fiber } from '@deepseek-ai/cordis'
@@ -34,6 +35,10 @@ import type {
   SessionSearchExecContext,
   SessionSearchHit,
   SessionSearchAvailability,
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 索引构建状态与进度类型
+  SessionSearchIndexPhase,
+  SessionSearchIndexStatus,
+  // END uitstalie-deepseek-flash
   SessionSearchCursor as SessionSearchCursorValue,
   SessionSearchPage,
   SessionSearchRequest,
@@ -87,8 +92,21 @@ export const SESSION_QUERY_SQLITE_SNIPPET_CHARS = 240
 // One transient source change gets a retry; repeated churn fails rather than monopolizing the queue.
 const STABLE_OBSERVATION_ATTEMPTS = 2
 
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 分批建库参数与启动建库时机
+/**
+ * Sessions one reconciliation transaction indexes. One session per transaction
+ * streams the corpus: peak memory is bounded by the largest stored log instead
+ * of the whole corpus, the source-stability window stays a single read, and a
+ * build interrupted by shutdown resumes from the last committed session.
+ */
+const SESSION_INDEX_BATCH_SESSIONS = 1
+
 /** SQLite module/handle opening phase; `never` disables full-text search entirely. */
 export type OpenAt = 'startup' | 'first-search' | 'never'
+
+/** When the first full reconciliation of the derived index runs. */
+export type IndexAt = 'startup' | 'first-search'
+// END uitstalie-deepseek-flash
 
 /** Combined session-query configuration backed by SQLite full-text search. */
 export interface Config extends SessionQueryConfig {
@@ -106,6 +124,14 @@ export interface Config extends SessionQueryConfig {
    * never imported or opened. Defaults to `startup`.
    */
   openAt?: OpenAt
+  /**
+   * When the first full reconciliation runs. `startup` builds the index in the
+   * background without any caller's cancellation signal; full-text calls report
+   * `SESSION_QUERY_INDEX_NOT_READY` with progress until it completes.
+   * `first-search` keeps the build inside the first search call and tied to
+   * that caller's signal. Defaults to `first-search`.
+   */
+  indexAt?: IndexAt // uitstalie-deepseek-flash, 2026/12/05, P24, 首次对账时机：startup 后台建库
   /** SQLite journal mode. Defaults to `wal`. */
   journalMode?: JournalMode
   /** Page size when a request omits `limit`. At most `Number.MAX_SAFE_INTEGER - 1`; defaults to 20. */
@@ -123,6 +149,7 @@ export interface Config extends SessionQueryConfig {
 interface ResolvedConfig {
   path: string
   openAt: OpenAt
+  indexAt: IndexAt // uitstalie-deepseek-flash, 2026/12/05, P24, 首次对账时机：startup 后台建库
   journalMode: JournalMode
   defaultLimit: number
   maxLimit: number
@@ -139,22 +166,14 @@ interface ObservedSession {
   fingerprint: string
 }
 
-interface ObservedPersistedSession {
+interface ListedPersistenceSession { // uitstalie-deepseek-flash, 2026/12/05, P24, 列出结果只带修订，分批读取替代整库载入
   header: SessionHeader
   revision: SessionPersistenceRevision
-  loaded?: ObservedSession
 }
 
 interface PersistenceBinding {
   readonly identity: symbol
   readonly service?: SessionPersistence
-}
-
-interface Observation {
-  persistenceBinding: PersistenceBinding
-  persisted: Map<SessionId, ObservedPersistedSession>
-  live: Map<SessionId, ObservedSession>
-  warnings: SessionSearchWarning[]
 }
 
 /** Binding plus the sources this reconciliation skipped. */
@@ -217,6 +236,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   static Config: z<Config> = z.object({
     path: z.string().required(),
     openAt: z.union(['startup', 'first-search', 'never'] as const).default('startup'),
+    indexAt: z.union(['first-search', 'startup'] as const).default('first-search'), // uitstalie-deepseek-flash, 2026/12/05, P24, 首次对账时机
     journalMode: z.union(['wal', 'delete', 'truncate', 'persist'] as const).default('wal'),
     defaultLimit: z.number().step(1).min(1).max(SQLITE_MAX_PAGE_LIMIT).default(SESSION_QUERY_SQLITE_DEFAULT_LIMIT),
     maxLimit: z.number().step(1).min(1).max(SQLITE_MAX_PAGE_LIMIT).default(SESSION_QUERY_SQLITE_MAX_LIMIT),
@@ -248,6 +268,18 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
   private _tail: Promise<void> = Promise.resolve()
   private _closed = false
   private _closePromise: Promise<void> | undefined
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 后台建库状态、进度与中止控制
+  private _indexState: 'idle' | 'building' | 'ready' | 'failed' = 'idle'
+  private _backgroundBuilding = false
+  private _indexFailure: string | undefined
+  private _indexProgress: {
+    phase: SessionSearchIndexPhase
+    indexedSessions: number
+    totalSessions: number
+  } = { phase: 'reading', indexedSessions: 0, totalSessions: 0 }
+  private _indexedSessions = 0
+  private _buildAbort: AbortController | undefined
+  // END uitstalie-deepseek-flash
   private readonly _optionalPersistenceFiber: Fiber
 
   constructor(ctx: Context, config: Config) {
@@ -271,22 +303,30 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     ctx.effect(() => async () => this.close(), 'sessionQuerySqlite.close')
   }
 
-  /** Open eagerly only when activation owns the configured readiness boundary. */
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, startup 时在后台开始首次建库
+  /**
+   * Open eagerly only when activation owns the configured readiness boundary,
+   * and start the background build when the deployment indexes at startup.
+   */
   protected override async [Service.init](): Promise<void> {
     await super[Service.init]()
-    if (this.config.openAt === 'startup') await this._ensureReady(undefined)
+    if (this.config.openAt !== 'startup') return
+    await this._ensureReady(undefined)
+    if (this.config.indexAt === 'startup') this._startBackgroundBuild()
   }
+  // END uitstalie-deepseek-flash
 
   override async searchSessions(
     request: SessionSearchRequest,
     exec?: SessionSearchExecContext,
   ): Promise<SessionSearchPage<SessionSearchHit>> {
     this._assertSearchEnabled()
+    this._assertIndexReady() // uitstalie-deepseek-flash, 2026/12/05, P24, 建库期间快速返回未就绪
     const normalized = normalizeSessionRequest(request, this.config)
     const signal = exec?.signal
     return this._serialized(signal, async () => {
       await this._ensureReady(signal)
-      const reconciliation = await this._reconcile(signal)
+      const reconciliation = await this._reconcileForSearch(signal) // uitstalie-deepseek-flash, 2026/12/05, P24, 首次建库归属与进度
       const persistenceBinding = reconciliation.binding
       assertNotAborted(signal)
       const generation = String(this._globalGeneration)
@@ -319,16 +359,54 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
       : { available: true }
   }
 
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 对外报告索引构建状态与进度
+  /**
+   * Report the derived index build state so consumers can tell "no matches"
+   * apart from "not searchable yet" or "index build failed".
+   * @returns ready, building with progress and store path, failed with cause, or disabled.
+   */
+  override searchIndexStatus(): SessionSearchIndexStatus {
+    if (this.config.openAt === 'never') {
+      return {
+        state: 'disabled',
+        reason: 'session search is disabled: this deployment configures the session-query index with openAt "never"',
+      }
+    }
+    if (this._indexState === 'building') {
+      return {
+        state: 'building',
+        path: this._storePath(),
+        phase: this._indexProgress.phase,
+        indexedSessions: this._indexProgress.indexedSessions,
+        totalSessions: this._indexProgress.totalSessions,
+      }
+    }
+    if (this._indexState === 'failed') {
+      return {
+        state: 'failed',
+        path: this._storePath(),
+        reason: this._indexFailure ?? 'unknown index build failure',
+      }
+    }
+    return {
+      state: 'ready',
+      path: this._storePath(),
+      ...this._indexState === 'ready' ? { sessions: this._indexedSessions } : {},
+    }
+  }
+  // END uitstalie-deepseek-flash
+
   override async searchEvents(
     request: SessionEventSearchRequest,
     exec?: SessionSearchExecContext,
   ): Promise<SessionEventSearchPage> {
     this._assertSearchEnabled()
+    this._assertIndexReady() // uitstalie-deepseek-flash, 2026/12/05, P24, 建库期间快速返回未就绪
     const normalized = normalizeEventRequest(request, this.config)
     const signal = exec?.signal
     return this._serialized(signal, async () => {
       await this._ensureReady(signal)
-      const reconciliation = await this._reconcile(signal)
+      const reconciliation = await this._reconcileForSearch(signal) // uitstalie-deepseek-flash, 2026/12/05, P24, 首次建库归属与进度
       const persistenceBinding = reconciliation.binding
       assertNotAborted(signal)
       const target = this._targetObservation(normalized.sessionId, persistenceBinding)
@@ -370,8 +448,27 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     )
   }
 
+  /** Refuse a full-text call while the first build runs or after it failed. */
+  private _assertIndexReady(): void {
+    if (this._indexState === 'building' && this._backgroundBuilding) {
+      throw new SessionQueryError(
+        `session search index is not ready: ${this._indexProgress.indexedSessions} of `
+        + `${this._indexProgress.totalSessions} sessions indexed (${this._indexProgress.phase}); `
+        + `index at ${this._storePath()}`,
+        'SESSION_QUERY_INDEX_NOT_READY',
+      )
+    }
+    if (this._indexState === 'failed') {
+      throw new SessionQueryError(
+        `session search index build failed at ${this._storePath()}: ${this._indexFailure ?? 'unknown index build failure'}`,
+        'SESSION_QUERY_INDEX_FAILED',
+      )
+    }
+  }
+
   private async _close(): Promise<void> {
     this._closed = true
+    this._buildAbort?.abort() // uitstalie-deepseek-flash, 2026/12/05, P24, 关闭时中止后台建库，按批保留已提交进度
     await this._tail
     if (this._ready !== undefined) {
       try {
@@ -431,177 +528,376 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     }
   }
 
-  private async _reconcile(signal: AbortSignal | undefined): Promise<Reconciliation> {
-    assertNotAborted(signal)
-    const db = this._requireDb()
-    const persistedRows = db.prepare(
-      'SELECT id, revision, generation FROM persisted_sessions',
-    ).all() as unknown as IndexedPersistedRow[]
-    const liveRows = db.prepare(
-      'SELECT id, fingerprint, persisted, generation FROM temp.live_sessions',
-    ).all() as unknown as IndexedLiveRow[]
-    const persistedById = new Map(persistedRows.map(row => [row.id as SessionId, row]))
-    const liveById = new Map(liveRows.map(row => [row.id as SessionId, row]))
-    const observation = await this._observeStable(persistedById, signal)
-    assertNotAborted(signal)
-    const persistentChanges = observation.persistenceBinding.service === undefined
-      ? []
-      : [...observation.persisted.values()].filter(entry => entry.loaded !== undefined)
-    const persistentDeletes = observation.persistenceBinding.service === undefined
-      ? []
-      : persistedRows.filter(row => !observation.persisted.has(row.id as SessionId))
-    const liveChanges = [...observation.live.values()].filter((entry) => {
-      const indexed = liveById.get(entry.header.id)
-      const persisted = observation.persisted.has(entry.header.id) ? 1 : 0
-      return indexed?.fingerprint !== entry.fingerprint || indexed.persisted !== persisted
-    })
-    const liveDeletes = liveRows.filter(row => !observation.live.has(row.id as SessionId))
-    const pointerChanged = this._lastPersistenceIdentity !== undefined
-      && this._lastPersistenceIdentity !== observation.persistenceBinding.identity
-    const hasWrites = persistentChanges.length > 0
-      || persistentDeletes.length > 0
-      || liveChanges.length > 0
-      || liveDeletes.length > 0
-
-    let nextMainGeneration = this._mainGeneration()
-    let nextLocalGeneration = this._localGeneration
-    if (persistentChanges.length > 0 || persistentDeletes.length > 0) nextMainGeneration += 1
-    const liveReplacements = liveChanges.map((entry) => {
-      nextLocalGeneration = Math.max(nextLocalGeneration, nextMainGeneration) + 1
-      return {
-        entry,
-        generation: nextLocalGeneration,
-        persisted: observation.persisted.has(entry.header.id),
-      }
-    })
-
-    if (hasWrites) {
-      let began = false
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 后台建库、分批提交、按批续建与状态查询
+  /**
+   * Start the first full reconciliation in the background. It owns no
+   * caller's cancellation signal, so a tool timeout cannot cancel it;
+   * disposal aborts it after the last committed batch.
+   */
+  private _startBackgroundBuild(): void {
+    if (this._indexState !== 'idle' || this._closed) return
+    const abort = new AbortController()
+    this._buildAbort = abort
+    this._indexState = 'building'
+    this._backgroundBuilding = true
+    this._indexProgress = { phase: 'reading', indexedSessions: 0, totalSessions: 0 }
+    const startedAt = performance.now()
+    this.ctx.logger.info('session-search: building full-text index at %s', this._storePath())
+    void (async () => {
       try {
-        db.exec('BEGIN IMMEDIATE')
-        began = true
-        for (const row of persistentDeletes) this._deleteSession('persisted', row.id as SessionId)
-        for (const entry of persistentChanges) {
-          /* v8 ignore next -- observation loads every entry whose revision differs */
-          if (entry.loaded === undefined) throw new Error(`missing loaded revision for session "${entry.header.id}"`)
-          this._replacePersistedSession(entry.loaded, entry.revision, nextMainGeneration)
-        }
-        if (persistentChanges.length > 0 || persistentDeletes.length > 0) {
-          db.prepare('UPDATE search_state SET global_generation = ? WHERE singleton = 1').run(nextMainGeneration)
-        }
-        for (const row of liveDeletes) this._deleteSession('live', row.id as SessionId)
-        for (const { entry, generation, persisted } of liveReplacements) {
-          this._replaceLiveSession(entry, generation, persisted)
-        }
-        db.exec('COMMIT')
+        await this._serialized(abort.signal, async () => {
+          await this._ensureReady(abort.signal)
+          await this._reconcile(abort.signal)
+        })
       } catch (error: unknown) {
-        /* v8 ignore next -- a BEGIN failure has no transaction to roll back; the common wrapper still reports it. */
-        if (began) {
-          /* v8 ignore next 5 -- ROLLBACK failure requires a SQLite double fault; the original failure remains actionable. */
-          try {
-            db.exec('ROLLBACK')
-          } catch (_rollbackFailed) {
-            // The original SQLite failure remains the actionable cause.
-          }
-        }
-        throw new SessionQueryError(
-          `session-search reconciliation failed: ${errorMessage(error)}`,
-          'SESSION_QUERY_INDEX_FAILED',
-          { cause: error },
+        this._backgroundBuilding = false
+        if (abort.signal.aborted || this._closed) return
+        this._indexFailure = errorMessage(error)
+        this._indexState = 'failed'
+        this.ctx.logger.error(
+          'session-search: full-text index build failed at %s: %s',
+          this._storePath(),
+          this._indexFailure,
         )
+        return
       }
-    }
-
-    if (hasWrites || pointerChanged) this._globalGeneration += 1
-    if (pointerChanged) this._persistenceEpoch += 1
-    this._localGeneration = nextLocalGeneration
-    this._lastPersistenceIdentity = observation.persistenceBinding.identity
-    return { binding: observation.persistenceBinding, warnings: observation.warnings }
+      this._backgroundBuilding = false
+      this._indexState = 'ready'
+      this.ctx.logger.info(
+        'session-search: full-text index ready at %s (%d sessions, %d ms)',
+        this._storePath(),
+        this._indexedSessions,
+        Math.round(performance.now() - startedAt),
+      )
+    })()
   }
 
-  private async _observeStable(
-    indexed: ReadonlyMap<SessionId, IndexedPersistedRow>,
-    signal: AbortSignal | undefined,
-  ): Promise<Observation> {
+  /**
+   * Reconcile for a search call, owning the first build when `indexAt` is
+   * `first-search`. That build keeps reporting progress for concurrent callers.
+   * @param signal - caller cancellation for this search.
+   * @returns the persistence binding and skipped sources for the indexed generation.
+   */
+  private async _reconcileForSearch(signal: AbortSignal | undefined): Promise<Reconciliation> {
+    const initialBuild = this._indexState === 'idle' && this.config.indexAt === 'first-search'
+    if (initialBuild) {
+      this._indexState = 'building'
+      this._indexProgress = { phase: 'reading', indexedSessions: 0, totalSessions: 0 }
+      this.ctx.logger.info('session-search: building full-text index at %s', this._storePath())
+    }
+    try {
+      const reconciliation = await this._reconcile(signal)
+      if (initialBuild && this._indexState === 'building') {
+        this._indexState = 'ready'
+        this.ctx.logger.info(
+          'session-search: full-text index ready at %s (%d sessions)',
+          this._storePath(),
+          this._indexedSessions,
+        )
+      }
+      return reconciliation
+    } catch (error: unknown) {
+      if (!initialBuild || this._indexState !== 'building') throw error
+      if (isAbort(error) || signal?.aborted) {
+        this._indexState = 'idle'
+        throw error
+      }
+      // `first-search` keeps the upstream contract: the failing call reports the
+      // cause and the next search retries. Only the startup build publishes a
+      // sticky failure because no caller is waiting on it.
+      this._indexState = 'idle'
+      throw error
+    }
+  }
+
+  /** Absolute index path reported to operators; the ephemeral store keeps its SQLite spelling. */
+  private _storePath(): string {
+    return this.config.path === ':memory:' ? ':memory:' : resolve(this.config.path)
+  }
+
+  /**
+   * Reconcile the index against the live-preferred corpus in committed batches.
+   *
+   * Each attempt lists stored sessions, reads the changed ones in batches of
+   * `SESSION_INDEX_BATCH_SESSIONS`, commits every batch with its own
+   * generation, then lists again to prove the corpus did not change while it
+   * was read. A committed batch survives shutdown, so an interrupted first
+   * build resumes from the last batch and a second attempt reconciles only the
+   * drift. Live sessions reconcile in one final transaction because only this
+   * process owns them.
+   * @param signal - cancellation for the reads and each transaction boundary.
+   * @returns the persistence binding and skipped sources for this generation.
+   */
+  private async _reconcile(signal: AbortSignal | undefined): Promise<Reconciliation> {
     for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
       assertNotAborted(signal)
+      const db = this._requireDb()
+      const persistedRows = db.prepare(
+        'SELECT id, revision, generation FROM persisted_sessions',
+      ).all() as unknown as IndexedPersistedRow[]
+      const liveRows = db.prepare(
+        'SELECT id, fingerprint, persisted, generation FROM temp.live_sessions',
+      ).all() as unknown as IndexedLiveRow[]
+      const persistedById = new Map(persistedRows.map(row => [row.id as SessionId, row]))
+      const liveById = new Map(liveRows.map(row => [row.id as SessionId, row]))
       const persistenceBinding = this._persistenceBinding
       const persistence = persistenceBinding.service
-      const initiallyLive = new Set(this.ctx.sessions.listSessions().map(session => session.id))
-      let persisted = new Map<SessionId, ObservedPersistedSession>()
       const warnings: SessionSearchWarning[] = []
+      let nextMainGeneration = this._mainGeneration()
+      let nextLocalGeneration = this._localGeneration
+      let persistedWrote = false
+      let listed: Map<SessionId, ListedPersistenceSession> | undefined
+
       if (persistence !== undefined) {
         try {
-          const canReuseIndexed = this._lastPersistenceIdentity === undefined
-            || this._lastPersistenceIdentity === persistenceBinding.identity
-          const listOptions = signal === undefined ? undefined : { signal }
-          const before = await persistence.list(listOptions)
-          assertNotAborted(signal)
-          persisted = materializePersistenceSnapshots(before)
-          for (const entry of persisted.values()) {
-            if (canReuseIndexed && indexed.get(entry.header.id)?.revision === entry.revision) continue
-            // Skip work already shadowed by a live owner. The cold read is
-            // non-mutating (interrupted turns are balanced in memory only), so
-            // an owner attaching after this check cannot cause side effects;
-            // the live-membership retry below makes the returned observation
-            // live-preferred.
-            if (initiallyLive.has(entry.header.id) || this.ctx.sessions.get(entry.header.id) !== undefined) continue
-            assertNotAborted(signal)
-            try {
-              const loaded = await readColdSessionLog(persistence, entry.header.id, signal)
-              assertNotAborted(signal)
-              assertSessionHeadersCompatible(entry.header, loaded.header)
-              entry.loaded = observeSession(loaded.header, loaded.inheritedEventCount, loaded.events)
-            } catch (error: unknown) {
-              // One damaged stored log must not make the workspace unsearchable. Keep any index
-              // entry the session already has, skip this source, and report it beside the results.
-              if (isAbort(error) || signal?.aborted) throw error
-              const code = error instanceof SessionQueryError ? error.code : 'SESSION_QUERY_SESSION_SKIPPED'
-              const message = errorMessage(error)
-              warnings.push({
-                sessionId: entry.header.id,
-                code,
-                message: `session ${entry.header.id} was skipped: ${message}`,
-              })
-              this.ctx.logger.warn('session-search: skipping session %s: %s', entry.header.id, message)
-            }
-          }
-          assertNotAborted(signal)
-          const afterSnapshots = await persistence.list(listOptions)
-          assertNotAborted(signal)
-          const after = materializePersistenceSnapshots(afterSnapshots)
-          if (!samePersistenceSnapshots(persisted, after)) continue
-          if (this._persistenceBinding !== persistenceBinding) continue
+          listed = await this._listSnapshots(persistence, signal)
         } catch (error: unknown) {
-          if (isAbort(error) || signal?.aborted) {
-            throw new SessionQueryError('session-search aborted', 'SESSION_QUERY_ABORTED', {
-              cause: error,
-            })
-          }
+          if (isAbort(error) || signal?.aborted) throw abortError(error)
           if (this._persistenceBinding !== persistenceBinding) continue
-          if (error instanceof SessionQueryError) throw error
+          throw error
+        }
+        if (this._persistenceBinding !== persistenceBinding) continue
+        const canReuseIndexed = this._lastPersistenceIdentity === undefined
+          || this._lastPersistenceIdentity === persistenceBinding.identity
+        const deleted = persistedRows.filter(row => !listed?.has(row.id as SessionId))
+        const changed = [...listed.values()].filter(entry =>
+          !(canReuseIndexed && persistedById.get(entry.header.id)?.revision === entry.revision))
+        const batches = chunk(changed, SESSION_INDEX_BATCH_SESSIONS)
+        if (this._indexState === 'building') {
+          this._indexProgress.totalSessions = listed.size
+          this._indexProgress.indexedSessions = listed.size - changed.length
+        }
+        let processed = 0
+        for (const [batchIndex, batch] of batches.entries()) {
+          assertNotAborted(signal)
+          const loaded = await this._readPersistedSessions(batch, persistence, signal, warnings)
+          assertNotAborted(signal)
+          nextMainGeneration += 1
+          this._commitPersistedBatch(batchIndex === 0 ? deleted : [], loaded, nextMainGeneration)
+          persistedWrote = true
+          this._lastPersistenceIdentity = persistenceBinding.identity
+          processed += batch.length
+          if (this._indexState === 'building' && (processed === changed.length || processed % 50 === 0)) {
+            this._indexProgress.indexedSessions = listed.size - changed.length + processed
+            this._indexProgress.phase = 'writing'
+            this.ctx.logger.info(
+              'session-search: indexed %d of %d sessions (store %s)',
+              this._indexProgress.indexedSessions,
+              listed.size,
+              this._storePath(),
+            )
+          }
+          await yieldToEventLoop()
+        }
+        if (deleted.length > 0 && batches.length === 0) {
+          nextMainGeneration += 1
+          this._commitPersistedBatch(deleted, [], nextMainGeneration)
+          persistedWrote = true
+          this._lastPersistenceIdentity = persistenceBinding.identity
+        }
+        let after: Map<SessionId, ListedPersistenceSession>
+        try {
+          after = await this._listSnapshots(persistence, signal)
+        } catch (error: unknown) {
+          if (isAbort(error) || signal?.aborted) throw abortError(error)
+          if (this._persistenceBinding !== persistenceBinding) continue
+          throw error
+        }
+        if (this._persistenceBinding !== persistenceBinding) continue
+        if (!sameListedRevisions(listed, after)) continue
+      }
+
+      assertNotAborted(signal)
+      let live!: Map<SessionId, ObservedSession>
+      try {
+        live = await this._observeLive(listed)
+      } catch (error: unknown) {
+        if (isAbort(error) || signal?.aborted) throw abortError(error)
+        if (this._persistenceBinding !== persistenceBinding) continue
+        throw error
+      }
+      if (this._persistenceBinding !== persistenceBinding) continue
+      const liveChanges = [...live.values()].filter((entry) => {
+        const indexed = liveById.get(entry.header.id)
+        const stored = listed?.has(entry.header.id) === true ? 1 : 0
+        return indexed?.fingerprint !== entry.fingerprint || indexed.persisted !== stored
+      })
+      const liveDeletes = liveRows.filter(row => !live.has(row.id as SessionId))
+      if (liveChanges.length > 0 || liveDeletes.length > 0) {
+        let began = false
+        try {
+          db.exec('BEGIN IMMEDIATE')
+          began = true
+          for (const row of liveDeletes) this._deleteSession('live', row.id as SessionId)
+          for (const entry of liveChanges) {
+            nextLocalGeneration = Math.max(nextLocalGeneration, nextMainGeneration) + 1
+            this._replaceLiveSession(entry, nextLocalGeneration, listed?.has(entry.header.id) === true)
+          }
+          db.exec('COMMIT')
+        } catch (error: unknown) {
+          if (began) rollback(db)
           throw new SessionQueryError(
-            `session-search persistence observation failed: ${errorMessage(error)}`,
-            'SESSION_QUERY_PERSISTENCE_FAILED',
+            `session-search reconciliation failed: ${errorMessage(error)}`,
+            'SESSION_QUERY_INDEX_FAILED',
             { cause: error },
           )
         }
       }
-      const live = new Map<SessionId, ObservedSession>()
-      for (const session of this.ctx.sessions.listSessions()) {
-        const observed = observeLive(session)
-        const durable = persisted.get(session.id)
-        if (durable !== undefined) assertSessionHeadersCompatible(observed.header, durable.header)
-        live.set(session.id, observed)
-      }
-      if (!sameSessionIds(initiallyLive, live)) continue
-      return { persistenceBinding, persisted, live, warnings }
+
+      const pointerChanged = this._lastPersistenceIdentity !== undefined
+        && this._lastPersistenceIdentity !== persistenceBinding.identity
+      const liveWrote = liveChanges.length > 0 || liveDeletes.length > 0
+      if (persistedWrote) this._globalGeneration = nextMainGeneration
+      else if (liveWrote || pointerChanged) this._globalGeneration += 1
+      if (pointerChanged) this._persistenceEpoch += 1
+      this._localGeneration = nextLocalGeneration
+      this._lastPersistenceIdentity = persistenceBinding.identity
+      this._indexedSessions = this._countIndexedSessions()
+      return { binding: persistenceBinding, warnings }
     }
     throw new SessionQueryError(
       'session-search persistence observation did not stabilize after one retry',
       'SESSION_QUERY_PERSISTENCE_FAILED',
     )
   }
+
+  /**
+   * Commit one batch: deletes and replaced sessions, then the new generation.
+   * @param deletes - indexed sessions the corpus no longer lists.
+   * @param loaded - read sessions with the revision each was read from.
+   * @param generation - generation this batch publishes.
+   */
+  private _commitPersistedBatch(
+    deletes: readonly IndexedPersistedRow[],
+    loaded: ReadonlyArray<{ entry: ObservedSession; revision: SessionPersistenceRevision }>,
+    generation: number,
+  ): void {
+    const db = this._requireDb()
+    let began = false
+    try {
+      db.exec('BEGIN IMMEDIATE')
+      began = true
+      for (const row of deletes) this._deleteSession('persisted', row.id as SessionId)
+      for (const { entry, revision } of loaded) {
+        this._replacePersistedSession(entry, revision, generation)
+      }
+      db.prepare('UPDATE search_state SET global_generation = ? WHERE singleton = 1').run(generation)
+      db.exec('COMMIT')
+    } catch (error: unknown) {
+      if (began) rollback(db)
+      throw new SessionQueryError(
+        `session-search reconciliation failed: ${errorMessage(error)}`,
+        'SESSION_QUERY_INDEX_FAILED',
+        { cause: error },
+      )
+    }
+  }
+
+  /**
+   * Read one batch of changed stored sessions.
+   * One damaged stored log is skipped with a warning; cancellation propagates
+   * before the batch is committed.
+   * @param entries - listed sessions this batch reads.
+   * @param persistence - mounted persistence service.
+   * @param signal - cancellation for each read.
+   * @param warnings - collector for skipped sources.
+   * @returns loaded observations paired with the revision they were read from.
+   */
+  private async _readPersistedSessions(
+    entries: readonly ListedPersistenceSession[],
+    persistence: SessionPersistence,
+    signal: AbortSignal | undefined,
+    warnings: SessionSearchWarning[],
+  ): Promise<Array<{ entry: ObservedSession; revision: SessionPersistenceRevision }>> {
+    const loaded: Array<{ entry: ObservedSession; revision: SessionPersistenceRevision }> = []
+    for (const candidate of entries) {
+      assertNotAborted(signal)
+      // Skip work already shadowed by a live owner; the live overlay wins at
+      // query time and an owner attaching later re-reconciles its session.
+      if (this.ctx.sessions.get(candidate.header.id) !== undefined) continue
+      try {
+        const log = await readColdSessionLog(persistence, candidate.header.id, signal)
+        assertNotAborted(signal)
+        assertSessionHeadersCompatible(candidate.header, log.header)
+        loaded.push({
+          entry: observeSession(log.header, log.inheritedEventCount, log.events),
+          revision: candidate.revision,
+        })
+      } catch (error: unknown) {
+        // One damaged stored log must not make the workspace unsearchable. Keep any index
+        // entry the session already has, skip this source, and report it beside the results.
+        if (isAbort(error) || signal?.aborted) throw abortError(error)
+        const code = error instanceof SessionQueryError ? error.code : 'SESSION_QUERY_SESSION_SKIPPED'
+        const message = errorMessage(error)
+        warnings.push({
+          sessionId: candidate.header.id,
+          code,
+          message: `session ${candidate.header.id} was skipped: ${message}`,
+        })
+        this.ctx.logger.warn('session-search: skipping session %s: %s', candidate.header.id, message)
+      }
+    }
+    return loaded
+  }
+
+  /**
+   * Observe live sessions and confirm the membership stayed stable.
+   * @param persisted - listed stored sessions for header compatibility checks.
+   * @returns one observation per live session.
+   */
+  private async _observeLive(
+    persisted: ReadonlyMap<SessionId, ListedPersistenceSession> | undefined,
+  ): Promise<Map<SessionId, ObservedSession>> {
+    for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
+      const before = new Set(this.ctx.sessions.listSessions().map(session => session.id))
+      const live = new Map<SessionId, ObservedSession>()
+      for (const session of this.ctx.sessions.listSessions()) {
+        const observed = observeLive(session)
+        const durable = persisted?.get(session.id)
+        if (durable !== undefined) assertSessionHeadersCompatible(observed.header, durable.header)
+        live.set(session.id, observed)
+      }
+      if (sameSessionIds(before, live)) return live
+    }
+    throw new SessionQueryError(
+      'session-search live observation did not stabilize after one retry',
+      'SESSION_QUERY_PERSISTENCE_FAILED',
+    )
+  }
+
+  /**
+   * List the stored corpus and materialize its session headers.
+   * @param persistence - mounted persistence service.
+   * @param signal - cancellation for the listing.
+   * @returns one entry per listed stored session.
+   */
+  private async _listSnapshots(
+    persistence: SessionPersistence,
+    signal: AbortSignal | undefined,
+  ): Promise<Map<SessionId, ListedPersistenceSession>> {
+    try {
+      const snapshots = await persistence.list(signal === undefined ? undefined : { signal })
+      return materializePersistenceSnapshots(snapshots)
+    } catch (error: unknown) {
+      if (isAbort(error) || signal?.aborted) {
+        throw abortError(error)
+      }
+      if (error instanceof SessionQueryError) throw error
+      throw new SessionQueryError(
+        `session-search persistence observation failed: ${errorMessage(error)}`,
+        'SESSION_QUERY_PERSISTENCE_FAILED',
+        { cause: error },
+      )
+    }
+  }
+
+  private _countIndexedSessions(): number {
+    const db = this._requireDb()
+    const persisted = db.prepare('SELECT count(*) AS n FROM persisted_sessions').get() as { n: number }
+    const live = db.prepare('SELECT count(*) AS n FROM temp.live_sessions').get() as { n: number }
+    return persisted.n + live.n
+  }
+  // END uitstalie-deepseek-flash
 
   private _mainGeneration(): number {
     const row = this._requireDb().prepare(
@@ -934,9 +1230,9 @@ function observeSession(
 
 function materializePersistenceSnapshots(
   snapshots: readonly SessionPersistenceSnapshot[],
-): Map<SessionId, ObservedPersistedSession> {
+): Map<SessionId, ListedPersistenceSession> {
   if (!isRuntimeArray(snapshots)) throw new Error('persistence snapshots must be an array')
-  const result = new Map<SessionId, ObservedPersistedSession>()
+  const result = new Map<SessionId, ListedPersistenceSession>()
   for (const snapshot of snapshots) {
     if (typeof snapshot.revision !== 'string') {
       throw new Error('persistence snapshot revision must be a string')
@@ -950,22 +1246,6 @@ function materializePersistenceSnapshots(
   return result
 }
 
-function samePersistenceSnapshots(
-  before: ReadonlyMap<SessionId, ObservedPersistedSession>,
-  after: ReadonlyMap<SessionId, ObservedPersistedSession>,
-): boolean {
-  if (before.size !== after.size) return false
-  for (const [id, first] of before) {
-    const second = after.get(id)
-    if (
-      second === undefined
-      || first.revision !== second.revision
-      || !sameHeader(first.header, second.header)
-    ) return false
-  }
-  return true
-}
-
 function sameSessionIds(
   before: ReadonlySet<SessionId>,
   after: ReadonlyMap<SessionId, ObservedSession>,
@@ -977,15 +1257,67 @@ function sameSessionIds(
   return true
 }
 
-function sameHeader(a: SessionHeader, b: SessionHeader): boolean {
-  return a.id === b.id
-    && a.createdAt === b.createdAt
-    && a.cwd === b.cwd
-    && a.parentSession === b.parentSession
-    && a.isSeeded === b.isSeeded
-    && (a.delegationDepth ?? 0) === (b.delegationDepth ?? 0)
-    && a.agentPreset === b.agentPreset
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P24, 分批对账辅助（修订比较、取消归一、回滚、分批与让出事件循环）
+/**
+ * Whether two listings carry the same sessions at the same revisions.
+ * @param before - listing the reconciliation read from.
+ * @param after - listing taken after the reads.
+ * @returns true when no session appeared, vanished, or changed revision.
+ */
+function sameListedRevisions(
+  before: ReadonlyMap<SessionId, ListedPersistenceSession>,
+  after: ReadonlyMap<SessionId, ListedPersistenceSession>,
+): boolean {
+  if (before.size !== after.size) return false
+  for (const [id, first] of before) {
+    if (after.get(id)?.revision !== first.revision) return false
+  }
+  return true
 }
+
+/**
+ * Normalize any cancellation cause to the typed aborted failure.
+ * @param cause - error the cancelled operation surfaced.
+ * @returns the typed `SESSION_QUERY_ABORTED` failure.
+ */
+function abortError(cause: unknown): SessionQueryError {
+  return isAbort(cause)
+    ? cause as SessionQueryError
+    : new SessionQueryError('session-search aborted', 'SESSION_QUERY_ABORTED', { cause })
+}
+
+/**
+ * Roll back a failed transaction; the original failure stays the actionable cause.
+ * @param db - database whose transaction failed.
+ */
+function rollback(db: DatabaseSync): void {
+  /* v8 ignore next 4 -- ROLLBACK failure requires a SQLite double fault; the original failure remains actionable. */
+  try {
+    db.exec('ROLLBACK')
+  } catch (_rollbackFailed) {
+    // The original SQLite failure remains the actionable cause.
+  }
+}
+
+/**
+ * Split a list into fixed-size batches.
+ * @param items - complete list.
+ * @param size - maximum items per batch.
+ * @returns contiguous batches in input order.
+ */
+function chunk<T>(items: readonly T[], size: number): T[][] {
+  const batches: T[][] = []
+  for (let index = 0; index < items.length; index += size) {
+    batches.push(items.slice(index, index + size))
+  }
+  return batches
+}
+
+/** Yield one event-loop turn so a background build cannot starve live work. */
+function yieldToEventLoop(): Promise<void> {
+  return new Promise(resolve => setImmediate(resolve))
+}
+// END uitstalie-deepseek-flash
 
 function rowHeader(row: SessionHeaderRow): SessionHeader {
   return {
@@ -1065,6 +1397,7 @@ function resolveConfig(config: Config): ResolvedConfig {
   const resolved: ResolvedConfig = {
     path: config.path,
     openAt: config.openAt ?? 'startup',
+    indexAt: config.indexAt ?? 'first-search', // uitstalie-deepseek-flash, 2026/12/05, P24, 首次对账时机默认保持 first-search
     journalMode: config.journalMode ?? 'wal',
     defaultLimit: config.defaultLimit ?? SESSION_QUERY_SQLITE_DEFAULT_LIMIT,
     maxLimit: config.maxLimit ?? SESSION_QUERY_SQLITE_MAX_LIMIT,
@@ -1080,6 +1413,9 @@ function resolveConfig(config: Config): ResolvedConfig {
   }
   const openPhases: readonly string[] = ['startup', 'first-search', 'never']
   if (!openPhases.includes(resolved.openAt)) throw invalidConfig('openAt is not supported')
+  const indexPhases: readonly string[] = ['first-search', 'startup']
+  // uitstalie-deepseek-flash, 2026/12/05, P24, 首次对账时机的闭集校验
+  if (!indexPhases.includes(resolved.indexAt)) throw invalidConfig('indexAt is not supported')
   assertPageLimit('defaultLimit', resolved.defaultLimit)
   assertPageLimit('maxLimit', resolved.maxLimit)
   assertPositiveInteger('snippetChars', resolved.snippetChars)

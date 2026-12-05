@@ -160,6 +160,24 @@ Use session_search to find relevant work from prior sessions, or session_event_s
 
 仅追加的结果文本位于可重用请求前缀之后，不会使较早的缓存条目失效。
 
+<!-- BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 索引未就绪/失败的模型可见文本 -->
+
+### 索引就绪结果
+
+#### 模型看到什么
+
+当搜索提供方报告全文索引处于 `building` 时，两个搜索工具返回纯文本结果，点名进度、阶段与索引路径，并说明本次搜索未执行。提供方报告 `failed` 时，返回建库失败原因与索引路径。`disabled` 仍走经清洗的 `SESSION_QUERY_SEARCH_DISABLED` 失败。精确读取与追踪从不等候索引。
+
+#### Token 影响
+
+仅在建库进行中或失败时多两行短结果；请求前缀不变。
+
+#### KV Cache 影响
+
+无；该结果是普通仅追加的工具输出。
+
+<!-- END uitstalie-deepseek-flash -->
+
 ## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
