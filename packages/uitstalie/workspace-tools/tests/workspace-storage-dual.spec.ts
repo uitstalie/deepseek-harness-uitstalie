@@ -38,6 +38,7 @@ import {
   readDualWriteCounters,
   readWorkspaceIndexes,
   resolveWorkspaceStorageMode,
+  updateDualWriteCounters,
   verifyWorkspaceStorage,
 } from '../src/workspace-storage-dual.ts'
 import {
@@ -399,7 +400,9 @@ describe('read side', () => {
     expect(await readWorkspaceIndexes({ home, mode: 'dual', now: () => new Date(AT) }))
       .toMatchObject({ source: 'legacy', differences: [] })
     const first = await readDualWriteCounters(home)
-    expect(first).toMatchObject({ mode: 'dual', legacyReadHits: 1 })
+    // Counting a fallback is a reader action: it does not claim a writer mode.
+    expect(first).toMatchObject({ legacyReadHits: 1 })
+    expect(first?.mode).toBeUndefined()
 
     expect((await readWorkspaceIndexes({ home, mode: 'dual' })).source).toBe('legacy')
     expect((await readDualWriteCounters(home))?.legacyReadHits).toBe(2)
@@ -493,11 +496,28 @@ describe('verify and counters', () => {
     // A second verify carries no clock; it still records the wall clock.
     expect((await verifyWorkspaceStorage({ home })).differences).toEqual([])
     expect((await readDualWriteCounters(home))?.lastVerify?.at).not.toBe(AT)
-    // The recorded mode is the one in force: no clock and no mode means the
-    // environment selects it, which is `legacy` unless a host set otherwise.
-    expect((await readDualWriteCounters(home))?.mode).toBe('legacy')
+    // The check's own mode is recorded with the check, never as the writer's.
+    expect((await readDualWriteCounters(home))?.lastVerify?.mode).toBe('legacy')
     await verifyWorkspaceStorage({ home, mode: 'unified' })
-    expect((await readDualWriteCounters(home))?.mode).toBe('unified')
+    expect((await readDualWriteCounters(home))?.lastVerify?.mode).toBe('unified')
+    expect((await readDualWriteCounters(home))?.mode).toBeUndefined()
+  })
+
+  it('keeps the writer\'s mode when a diagnostic runs from a shell without the variable', async () => {
+    const home = await makeHome()
+    await writeLegacyUnit(home)
+    await adoptWorkspaceStorageIndexes(home)
+    // The app writes in dual and declares it.
+    await updateDualWriteCounters(home, { mode: 'dual', lastMirror: { at: AT, ok: true } })
+
+    // A diagnostic shell has no variable, so it verifies as `legacy`.
+    const counters = await readDualWriteCounters(home)
+    expect(counters?.mode).toBe('dual')
+    await verifyWorkspaceStorage({ home, now: () => new Date(AT), mode: 'legacy' })
+
+    const after = await readDualWriteCounters(home)
+    expect(after?.mode).toBe('dual')
+    expect(after?.lastVerify).toMatchObject({ mode: 'legacy', ok: true })
   })
 
   it('reports the differences a verify exits on and records them', async () => {

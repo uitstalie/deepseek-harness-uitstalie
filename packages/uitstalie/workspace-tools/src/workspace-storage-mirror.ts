@@ -97,15 +97,17 @@ export function createWorkspaceStorageMirror(
           + `(${differences.join('; ')}); the index write was refused`,
           'WORKSPACE_STORAGE_DIVERGED',
         )
-        await updateDualWriteCounters(options.home, options.mode, {
-          lastVerify: { at, ok: false, differences },
+        await updateDualWriteCounters(options.home, {
+          mode: options.mode,
+          lastVerify: { at, ok: false, differences, mode: options.mode },
           lastMirror: { at, ok: false, error: error.message },
         })
         throw error
       }
       await writeWorkspaceIndexes(options.home, indexes)
-      await updateDualWriteCounters(options.home, options.mode, {
-        lastVerify: { at, ok: true, differences: [] },
+      await updateDualWriteCounters(options.home, {
+        mode: options.mode,
+        lastVerify: { at, ok: true, differences: [], mode: options.mode },
         lastMirror: { at, ok: true },
       })
     },

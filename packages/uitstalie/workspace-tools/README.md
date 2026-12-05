@@ -107,7 +107,9 @@ A card index holds the current state of each version, the latest active version,
 
 An unrecognized value fails at load with `WORKSPACE_STORAGE_MODE_INVALID` instead of falling back to a layout. `unified` retires the v2 unit as a *read* source; the write itself belongs to the registry's medium, so stopping it is a separate change.
 
-`workspace/.dual-write.json` holds the window's counters: `legacyReadHits` (reads served by the v2 unit because no index existed), `lastVerify` (`at`, `ok`, `differences`), and `lastMirror` (`at`, `ok`, optional `error`). The mirror records both after every commit, and `verify` records `lastVerify`. A present-but-unreadable counter file throws `WORKSPACE_STORAGE_COUNTER_CORRUPT` rather than reading as "no hits yet".
+`workspace/.dual-write.json` holds the window's counters: `legacyReadHits` (reads served by the v2 unit because no index existed), `lastVerify` (`at`, `ok`, `differences`, `mode`), and `lastMirror` (`at`, `ok`, optional `error`). The mirror records both after every commit, and `verify` records `lastVerify`. A present-but-unreadable counter file throws `WORKSPACE_STORAGE_COUNTER_CORRUPT` rather than reading as "no hits yet".
+
+The document's `mode` belongs to the writer: only a mirror write sets it, and it names the process that projected the index. A verify never touches it — it records its own environment as `lastVerify.mode` — because a diagnostic shell's `DSH_WORKSPACE_STORAGE` says nothing about the running app. Until a mirror write has happened, `mode` is absent and `status` reports no writer mode instead of guessing one.
 
 The window closes only when all four conditions hold: `dual` has been in force at least seven days, every day's verify reports no differences, `legacyReadHits` has been zero for seven consecutive days, and a rollback drill on a copy succeeded. `scripts/workspace-storage-migrate.ts` runs `migrate`, `rollback`, `verify`, and `status` (`--home` defaults to `$DSH_HOME`); `rollback` removes both indexes, the migration state, and the counters, and restores the v2 unit's archive set.
 

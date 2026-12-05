@@ -70,6 +70,18 @@
 
 两条都会改变用户的备份行为，由用户决定。本次只记录：`DEFAULT_HOME_PATHS` 与 manifest 读取逻辑都没动。
 
+## 决定：计数文件的 `mode` 属于写者，不属于诊断者（2026-12-05）
+
+真机切 dual 后立刻踩到：应用在 dual 跑（18:22:54 索引被重写），但人跑的 CLI `verify` 用自己的空环境把它盖成了 `mode=legacy`，`status` 从此不可信。原因是我上一版让 `verify` 记录「当前生效的模式」，而诊断 shell 的 `DSH_WORKSPACE_STORAGE` 与运行中的应用无关。
+
+决定：
+
+- `mode` 只由镜像写入设置——它指「真正投影索引的那个进程」，缺省表示还没有任何镜像写入。
+- `verify` 不碰 `mode`，把自己的环境记进 `lastVerify.mode`，两者在文档里分开放。
+- `status` 报 `mirrorMode`（写者的模式，缺省为 `null` 并给一句说明），不再有「谁跑诊断就留谁的模式」。
+
+因此 `mode` 与 `lastVerify.mode` 不一致不是异常，而是正常信息：一个说明应用在 dual，一个说明诊断在 legacy 的 shell 里跑。要让 `lastMirror` 出现、把 `mode` 写回 `dual`，需要一次真实的注册表写入（建/改/删工作区），不能靠诊断工具伪造。
+
 ## 门禁
 
 真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。

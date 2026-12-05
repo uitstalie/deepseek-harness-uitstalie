@@ -81,6 +81,12 @@ export interface VerifyRecord {
   readonly ok: boolean
   /** Differences the verify found; empty exactly when `ok`. */
   readonly differences: readonly string[]
+  /**
+   * Mode the verifying process ran with. This is the checker's environment,
+   * not the writer's: a shell without the variable verifies `legacy` while the
+   * running app may be `dual`.
+   */
+  readonly mode?: WorkspaceStorageMode
 }
 
 /** One recorded mirror write. */
@@ -105,10 +111,16 @@ export interface MirrorRecord {
  * authoritative window evidence. `lastVerify` is written by both the mirror's
  * post-write self-check and an explicit verify, so its `at` dates the most
  * recent agreement check.
+ *
+ * `mode` belongs to the writer and only a mirror write sets it: it is the mode
+ * of the process that actually projects the index. A diagnostic reading the
+ * same home must never overwrite it, because a shell's environment says
+ * nothing about the running app — that is what `lastVerify.mode` records.
  */
 export interface DualWriteCounters {
   readonly unit: { readonly name: string; readonly version: number }
-  readonly mode: WorkspaceStorageMode
+  /** Mode of the process that last ran the mirror; absent until it has run. */
+  readonly mode?: WorkspaceStorageMode
   readonly legacyReadHits: number
   readonly lastVerify?: VerifyRecord
   readonly lastMirror?: MirrorRecord
@@ -116,6 +128,8 @@ export interface DualWriteCounters {
 
 /** Fields one counter update sets; omitted fields keep their stored value. */
 export interface DualWriteCounterPatch {
+  /** Set only by the mirror: the writer's mode. */
+  readonly mode?: WorkspaceStorageMode
   readonly legacyReadHits?: number
   readonly lastVerify?: VerifyRecord
   readonly lastMirror?: MirrorRecord
@@ -146,7 +160,7 @@ export async function readDualWriteCounters(home: string): Promise<DualWriteCoun
   }
   const document = raw as Partial<DualWriteCounters>
   if (document.unit?.name !== DUAL_WRITE_UNIT.name || document.unit.version !== DUAL_WRITE_UNIT.version
-    || typeof document.mode !== 'string' || !WORKSPACE_STORAGE_MODES.includes(document.mode)
+    || (document.mode !== undefined && !WORKSPACE_STORAGE_MODES.includes(document.mode))
     || typeof document.legacyReadHits !== 'number') {
     throw new WorkspaceStorageError(
       `${DUAL_WRITE_COUNTER_PATH} is not a ${DUAL_WRITE_UNIT.name} v${String(DUAL_WRITE_UNIT.version)} counter document`,
@@ -158,20 +172,22 @@ export async function readDualWriteCounters(home: string): Promise<DualWriteCoun
 
 /**
  * Merge one patch into the counters and write them back.
+ *
+ * `mode` is a field of the patch rather than an argument so that only the
+ * mirror, which is the writer, can set it; a verify or a read counting a
+ * fallback leaves the writer's mode alone.
  * @param home - harness home.
- * @param mode - mode the update runs under.
  * @param patch - the fields to set.
  * @returns the counters as written.
  */
 export async function updateDualWriteCounters(
   home: string,
-  mode: WorkspaceStorageMode,
   patch: DualWriteCounterPatch,
 ): Promise<DualWriteCounters> {
   const current = await readDualWriteCounters(home)
   const next: DualWriteCounters = {
     unit: { name: DUAL_WRITE_UNIT.name, version: DUAL_WRITE_UNIT.version },
-    mode,
+    ...pick('mode', patch.mode ?? current?.mode),
     legacyReadHits: patch.legacyReadHits ?? current?.legacyReadHits ?? 0,
     ...pick('lastVerify', patch.lastVerify ?? current?.lastVerify),
     ...pick('lastMirror', patch.lastMirror ?? current?.lastMirror),
@@ -186,7 +202,7 @@ export async function updateDualWriteCounters(
  * @param value - field value.
  * @returns an object holding the field, or nothing.
  */
-function pick<K extends 'lastVerify' | 'lastMirror'>(
+function pick<K extends 'mode' | 'lastVerify' | 'lastMirror'>(
   key: K,
   value: DualWriteCounters[K],
 ): Partial<Pick<DualWriteCounters, K>> {
@@ -254,20 +270,20 @@ export async function readWorkspaceIndexes(options: WorkspaceIndexReadOptions): 
       if (indexes === undefined) {
         if (legacy === undefined) return { source: 'none', mode, differences: [] }
         const current = await readDualWriteCounters(home)
-        await updateDualWriteCounters(home, mode, { legacyReadHits: (current?.legacyReadHits ?? 0) + 1 })
+        await updateDualWriteCounters(home, { legacyReadHits: (current?.legacyReadHits ?? 0) + 1 })
         return { source: 'legacy', mode, legacy, differences: [] }
       }
       const differences = legacy === undefined ? [] : compareIndexes(legacy, indexes.registry, indexes.archive)
       const at = (options.now?.() ?? new Date()).toISOString()
       if (differences.length > 0) {
-        await updateDualWriteCounters(home, mode, { lastVerify: { at, ok: false, differences } })
+        await updateDualWriteCounters(home, { lastVerify: { at, ok: false, differences, mode } })
         throw new WorkspaceStorageError(
           `${REGISTRY_INDEX_PATH} and ${LEGACY_REGISTRY_PATH} disagree (${differences.join('; ')}); `
           + 'refusing to pick one — rebuild the index with workspace-storage-migrate.ts migrate',
           'WORKSPACE_STORAGE_DIVERGED',
         )
       }
-      await updateDualWriteCounters(home, mode, { lastVerify: { at, ok: true, differences: [] } })
+      await updateDualWriteCounters(home, { lastVerify: { at, ok: true, differences: [], mode } })
       return { source: 'registry', mode, registry: indexes.registry, archive: indexes.archive, ...spread('legacy', legacy), differences }
     }
   }
@@ -287,9 +303,10 @@ export interface WorkspaceStorageVerifyResult {
  * This is the daily check of the dual-write window: it always reads both
  * representations, so it also fails on a home where only one exists.
  * The recorded `mode` is the one in force, not the mode this check would
- * prefer: a verify run while the host still boots `legacy` must not leave a
- * counter document claiming the mirror was on.
- * @param options - home, clock, and the mode to record.
+ * belong to this process, so it goes into `lastVerify.mode` and never into the
+ * writer's `mode`: whichever shell runs a diagnostic, the mode of the process
+ * that actually projects the index must survive.
+ * @param options - home, clock, and the mode this check ran with.
  * @returns the counts a person reads and the differences found.
  * @throws WorkspaceStorageError when a representation is absent or corrupt.
  */
@@ -306,8 +323,13 @@ export async function verifyWorkspaceStorage(
     )
   }
   const differences = compareIndexes(legacy, indexes.registry, indexes.archive)
-  await updateDualWriteCounters(home, options.mode ?? resolveWorkspaceStorageMode(), {
-    lastVerify: { at: (options.now?.() ?? new Date()).toISOString(), ok: differences.length === 0, differences },
+  await updateDualWriteCounters(home, {
+    lastVerify: {
+      at: (options.now?.() ?? new Date()).toISOString(),
+      ok: differences.length === 0,
+      differences,
+      mode: options.mode ?? resolveWorkspaceStorageMode(),
+    },
   })
   return {
     home,

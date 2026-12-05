@@ -116,7 +116,9 @@ kind: "package-reference"
 
 无法识别的取值在加载时以 `WORKSPACE_STORAGE_MODE_INVALID` 失败，而不是回落到某个布局。`unified` 只停用 v2 的**读取**；v2 的写入属于注册表介质，停写是另一项改动。
 
-`workspace/.dual-write.json` 保存窗口计数：`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）、`lastVerify`（`at`、`ok`、`differences`）与 `lastMirror`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录后两项，`verify` 记录 `lastVerify`。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
+`workspace/.dual-write.json` 保存窗口计数：`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）、`lastVerify`（`at`、`ok`、`differences`、`mode`）与 `lastMirror`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录后两项，`verify` 记录 `lastVerify`。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
+
+文档里的 `mode` 属于写者：只有镜像写入会设置它，它指的是真正投影索引的那个进程。`verify` 从不碰它——它把自己的环境记在 `lastVerify.mode`——因为诊断 shell 的 `DSH_WORKSPACE_STORAGE` 说明不了运行中的应用。还没发生过镜像写入时 `mode` 缺省，`status` 报「没有写者模式」而不是猜一个。
 
 窗口需同时满足四条才关闭：`dual` 已满七天、每天 verify 均无差异、`legacyReadHits` 连续七天为零、副本上的回滚演练成功一次。`scripts/workspace-storage-migrate.ts` 提供 `migrate`、`rollback`、`verify`、`status`（`--home` 缺省 `$DSH_HOME`）；`rollback` 删除两个索引、迁移状态与计数，并按 `archived.json` 恢复 v2 单元的归档集合。
 

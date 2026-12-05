@@ -39,7 +39,17 @@ if (action === 'migrate') {
   const result = await rollbackWorkspaceStorage({ home })
   console.log(JSON.stringify(result, undefined, 2))
 } else if (action === 'status') {
-  console.log(JSON.stringify({ home, counters: await readDualWriteCounters(home) ?? null }, undefined, 2))
+  const counters = await readDualWriteCounters(home) ?? null
+  console.log(JSON.stringify({
+    home,
+    counters,
+    // The writer's mode, not this shell's: a diagnostic shell says nothing
+    // about the running app.
+    mirrorMode: counters?.mode ?? null,
+    note: counters?.mode === undefined
+      ? 'no mirror write is recorded yet, so the writing process has not declared a mode'
+      : 'mode recorded by the last mirror write, i.e. the process that projected the index',
+  }, undefined, 2))
 } else {
   const result = await verifyWorkspaceStorage({ home })
   console.log(JSON.stringify(result, undefined, 2))
