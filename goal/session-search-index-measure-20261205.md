@@ -186,3 +186,13 @@
 - 实测（同一语料副本，cache 路径）：冷建库 263.2 s（4 min 23 s，后台，无调用方信号），峰值 RSS 1.12 GB，未就绪搜索 0 ms 返回；ready 后宽查询 8.3 s / 8.2 s，窄查询 0.12 s；重启对账 0.53 s、零会话冷读、RSS 184 MB、索引复用 441 会话 / 326,351 文档；索引 547,737,600 B（522 MiB），关闭后 WAL 0。
 - 快照体积增量：`cache/` 不在 home-backup 默认选择里，快照相对「没有索引」时增量为 0；代价是删掉 `cache/` 或换机后要重建一次（约 4.4 min 后台）。
 - 旧测量索引（`tmp/measure/e2e-cold.db`、`e2e-stream.db`、`search-cold.db`）已删除，新测量只用 `tmp/measure/cache-home/`。
+
+### 6.7 建库稳定性缺陷与修复（2026-12-05，第二轮）
+
+- 现象：用户装 1.7 后 `session_search` 两次都报 `session-search persistence observation did not stabilize after one retry`；索引 270 MB、`persisted_sessions 259`、docs 108,747、generation 320，状态粘性 `failed`。
+- 复现：隔离 HOME 副本（拷 `~/.dsh/sessions` 与 `storages`，共 201 个真实会话，235 MB），驱动 = `Context + SessionStore + SessionProjectionRegistry + session-persistence-jsonl + session-query-sqlite(first-search)`，同时让一条会话每 150 ms 追加。修前 29 s 失败：`SESSION_QUERY_PERSISTENCE_FAILED`。
+- 根因：两处漂移叠加。(1) 本进程持有的会话在 `ctx.sessions` 里，它的日志随每次追加增长，`list()` 修订（dev:ino:size:mtime:ctime）永不静止；(2) 历史格式产物的修订额外携带整个存储语料的 SHA-256 指纹（`session-persistence-jsonl` 的 `corpusDigest`，README 明示「相似无关的改动也会保守地让历史修订失效」），所以任何一次追加都会让 60 个已迁移会话的修订一起移动。原实现要求两次列出的「id → 修订」完全一致、且只给 2 次机会，于是必然失败。
+- 修法（根因，不放宽不变量）：对账的稳定不变量改成「这一轮读到的会话内容没有在读取期间被改掉」。本进程持有（`ctx.sessions`）的会话排除出存储语料比较，由实时事务从内存索引；历史格式产物按 `sizeBytes` 比较（索引只需要产物自身内容，字节大小随内容增长）；比较用同一套内容令牌，索引行里存的也是它。外部写者持续变化时仍有界失败（4 轮，`SESSION_QUERY_PERSISTENCE_FAILED`），不静默接受过期内容。
+- 修后实测（同一驱动、同一副本）：冷建库 22 s 成功，265 条索引；就绪后再起搜索 138 ms，不重读历史会话（此前每次追加都会让 60 个历史会话被判为已变更）。
+- 测试：`packages/session-query/session-query-sqlite/tests/sqlite.spec.ts` 新增两条——「本进程自己的会话持续追加时仍能建成」「历史产物只移动语料指纹时不重读、字节变化时重读」；原「持续变化即失败」的用例改为按 4 轮（8 次 listing）断言。
+- 文档：`docs/design/v4/08-存储分层与决策生命周期.md` §8.7 增补稳定性契约；包 README（en/zh）更新对账与错误码说明。
