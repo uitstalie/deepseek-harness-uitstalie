@@ -39,9 +39,12 @@ import * as SandboxPolicyPlugin from '@deepseek-ai/dsh-sandbox-policy'
 import * as SchedulePlugin from '@deepseek-ai/dsh-schedule'
 import * as ScheduleToolsPlugin from '@deepseek-ai/dsh-tool-schedule'
 import * as SessionPersistenceJsonlPlugin from '@deepseek-ai/dsh-session-persistence-jsonl'
-import * as SessionPlugin from '@deepseek-ai/dsh-session'
+import * as SessionStorePlugin from '@deepseek-ai/dsh-session-store'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
+import * as SessionProjectionCachePlugin from '@deepseek-ai/dsh-session-projection-cache'
+import * as SessionDataPersistedPlugin from '@deepseek-ai/dsh-session-data-persisted'
+import * as ToolSessionQueryPlugin from '@deepseek-ai/dsh-tool-session-query'
 import * as SessionQueryPlugin from '@deepseek-ai/dsh-session-query'
 import * as ShellEnvPlugin from '@deepseek-ai/dsh-shell-env'
 import * as SkillFsPlugin from '@deepseek-ai/dsh-skill-filesystem'
@@ -92,9 +95,12 @@ import { expect, test } from 'vitest'
 const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-llm': LlmPlugin,
   '@deepseek-ai/dsh-llm-retry': LlmRetryPlugin,
-  '@deepseek-ai/dsh-session': SessionPlugin,
+  '@deepseek-ai/dsh-session-store': SessionStorePlugin,
   '@deepseek-ai/dsh-session-persistence-jsonl': SessionPersistenceJsonlPlugin,
   '@deepseek-ai/dsh-session-projection': SessionProjectionPlugin,
+  '@deepseek-ai/dsh-session-projection-cache': SessionProjectionCachePlugin,
+  '@deepseek-ai/dsh-session-data-persisted': SessionDataPersistedPlugin,
+  '@deepseek-ai/dsh-tool-session-query': ToolSessionQueryPlugin,
   '@deepseek-ai/dsh-session-query': SessionQueryPlugin,
   '@deepseek-ai/dsh-system-prompt': SystemPromptPlugin,
   '@deepseek-ai/dsh-tools': ToolsPlugin,
@@ -182,11 +188,14 @@ const MODULE_HOOKS = {
 const SUPPORT = [
   "- name: '@deepseek-ai/dsh-llm'",
   "- name: '@deepseek-ai/dsh-llm-retry'",
-  "- name: '@deepseek-ai/dsh-session'",
+  "- name: '@deepseek-ai/dsh-session-store'",
   "- name: '@deepseek-ai/dsh-session-persistence-jsonl'",
   '  config:',
   `    root: ${JSON.stringify(join(tmpdir(), 'dsh-wire-faces-sessions').replaceAll('\\', '/'))}`,
   "- name: '@deepseek-ai/dsh-session-projection'",
+  "- name: '@deepseek-ai/dsh-session-projection-cache'",
+  "- name: '@deepseek-ai/dsh-session-data-persisted'",
+  "- name: '@deepseek-ai/dsh-tool-session-query'",
   "- name: '@deepseek-ai/dsh-session-query'",
   '  config:',
   '    path: ":memory:"',
