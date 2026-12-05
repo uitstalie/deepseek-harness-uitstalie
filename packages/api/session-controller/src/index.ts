@@ -113,8 +113,6 @@ export class SessionController extends TypertRemoteService {
   private readonly listWorkSliceMs: number
   private readonly promotions = new Set<Promise<void>>()
 
-  // uitstalie-deepseek-flash, 2026/12/05, merge-20261205, nativeOpen moved to the workspace-files plugin
-  private readonly nativeOpenUnavailableReason = 'native workspace-path opening is served by the workspace-files plugin configuration'
 
   /**
    * @param ctx - Host context containing the Session capability assembly.
@@ -224,10 +222,7 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('describe')
   describe(): SessionDescribeValue {
-    return describeSessionCapabilities(this.ctx, {
-      available: false,
-      reason: this.nativeOpenUnavailableReason,
-    })
+    return describeSessionCapabilities(this.ctx)
   }
 
   /**

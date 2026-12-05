@@ -221,8 +221,12 @@ export interface SessionSearchValue {
   readonly hasMore: boolean
 }
 
-/** Deployment capability names reported by `session.describe`. */
-export type SessionCapabilityName = 'projections.cache' | 'search' | 'attachments' | 'nativeOpen'
+/**
+ * Deployment capability names reported by `session.describe`. Native
+ * workspace-path opening is not one of them: the `@deepseek-ai/dsh-api-workspace-files`
+ * plugin owns that fact and answers it through `desktopFiles.canOpen`.
+ */
+export type SessionCapabilityName = 'projections.cache' | 'search' | 'attachments'
 
 /**
  * One deployment capability a caller can rely on before calling the endpoint
@@ -236,8 +240,8 @@ export interface SessionCapability {
 
 /**
  * Deployment facts answered without a Session instance: whether this assembly
- * can read the persisted projection cache, search Session content, read
- * attachments, and hand workspace paths to the serving desktop.
+ * can read the persisted projection cache, search Session content, and read
+ * attachments. Desktop facts live with the plugin that serves them.
  */
 export interface SessionDescribeValue {
   readonly projections: {
@@ -246,7 +250,6 @@ export interface SessionDescribeValue {
   }
   readonly search: SessionCapability
   readonly attachments: SessionCapability
-  readonly nativeOpen: SessionCapability
 }
 
 /** Request for a Session for a new conversation. */

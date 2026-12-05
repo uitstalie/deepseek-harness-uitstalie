@@ -738,7 +738,6 @@ describe('search', () => {
       projections: { cache: { available: true } },
       search: { available: false, reason: 'this deployment configures search with openAt "never"' },
       attachments: { available: true },
-      nativeOpen: { available: true },
     }))
     const manager = makeManager(mock, remote)
     const signal = new AbortController().signal
@@ -760,7 +759,6 @@ describe('search', () => {
       projections: { cache: { available: true } },
       search: { available: true },
       attachments: { available: true },
-      nativeOpen: { available: true },
     }))
     remote.session.search.mockResolvedValue(ok({ items: [], hasMore: false }))
     const manager = makeManager(mock, remote)
@@ -1116,7 +1114,6 @@ describe('subagent catalogs', () => {
       projections: { cache: { available: false, reason: 'no projection cache in this deployment' } },
       search: { available: true },
       attachments: { available: true },
-      nativeOpen: { available: true },
     }))
     const manager = makeManager(mock, remote)
     manager.handleSessionAdded({ ...summary(S1), formatStatus: 'migration-required' })

@@ -50,17 +50,12 @@ export function attachmentsCapability(ctx: Context): SessionCapability {
 /**
  * Compose the deployment facts `session.describe` returns.
  * @param ctx - Host context carrying the Session capability assembly.
- * @param nativeOpen - native workspace-path opening answered by its owner.
  * @returns one capability entry per fact; an unavailable entry names its reason.
  */
-export function describeSessionCapabilities(
-  ctx: Context,
-  nativeOpen: SessionCapability,
-): SessionDescribeValue {
+export function describeSessionCapabilities(ctx: Context): SessionDescribeValue {
   return {
     projections: { cache: projectionCacheCapability(ctx) },
     search: searchCapability(ctx),
     attachments: attachmentsCapability(ctx),
-    nativeOpen,
   }
 }

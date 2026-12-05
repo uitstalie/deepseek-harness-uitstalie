@@ -47,14 +47,10 @@ class SearchlessQuery extends SessionQueryEngine {
   }
 }
 
-function remote(
-  ctx: Context,
-  defaults: { readonly nativeOpen?: boolean } = {},
-): Promise<TestSessionRemote> {
+function remote(ctx: Context): Promise<TestSessionRemote> {
   return createSessionTestRemote(ctx, {
     defaultModelSelection: () => ({ provider: 'test', model: 'test' }),
     cwd: '/tmp',
-    ...defaults,
   })
 }
 
@@ -67,16 +63,16 @@ async function described(value: Awaited<ReturnType<TestSessionRemote['describe']
 describe('session.describe', () => {
   it('reports every capability without inventing fields or available-only reasons', async () => {
     const ctx = await baseContext()
-    const value = await described(await remote(ctx, { nativeOpen: true }).then(r => r.describe()))
+    const value = await described(await remote(ctx).then(r => r.describe()))
 
-    expect(Object.keys(value).sort()).toEqual(['attachments', 'nativeOpen', 'projections', 'search'])
+    // Native workspace-path opening is answered by @deepseek-ai/dsh-api-workspace-files
+    // (desktopFiles.canOpen), so it is deliberately absent here.
+    expect(Object.keys(value).sort()).toEqual(['attachments', 'projections', 'search'])
     expect(Object.keys(value.projections)).toEqual(['cache'])
     expect(value).not.toHaveProperty('writable')
     expect(value.search).toEqual({ available: true })
     expect(value.attachments).toEqual({ available: true })
-    expect(value.nativeOpen).toEqual({ available: true })
     expect(Object.hasOwn(value.search, 'reason')).toBe(false)
-    expect(Object.hasOwn(value.nativeOpen, 'reason')).toBe(false)
   })
 
   it('reports the absent projection cache provider with its package and reason', async () => {
@@ -110,19 +106,9 @@ describe('session.describe', () => {
     expect(value.projections.cache.available).toBe(false)
   })
 
-  it('reports configured native opening as unavailable with the disabling configuration', async () => {
-    const ctx = await baseContext()
-    const value = await described(await remote(ctx, { nativeOpen: false }).then(r => r.describe()))
-
-    expect(value.nativeOpen).toEqual({
-      available: false,
-      reason: expect.stringContaining('nativeOpen: false') as string,
-    })
-  })
-
   it('does not need a Session instance or read persisted history', async () => {
     const ctx = await baseContext()
-    const r = await remote(ctx, { nativeOpen: true })
+    const r = await remote(ctx)
     // No Session is created anywhere in this composition: an identity read is
     // not needed to answer a deployment fact.
     expect(ctx.sessions.get('absent' as SessionId)).toBeUndefined()

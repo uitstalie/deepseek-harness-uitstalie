@@ -151,7 +151,6 @@ export const sessionWorld: RemoteTable = {
       projections: { cache: { available: true } },
       search: { available: true },
       attachments: { available: true },
-      nativeOpen: { available: true },
     }),
     'subagents/prompt': ok({ messageId: 'fake-message' }),
     'subagents/interruptByUser': ok({ accepted: true }),
