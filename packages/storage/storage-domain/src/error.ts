@@ -10,6 +10,8 @@ export type DomainErrorCode =
   | 'invalid-record'
   | 'missing-key'
   | 'closed'
+  // uitstalie-deepseek-flash, 2026/12/05, P30, a second mirror for one domain
+  | 'mirror-registered'
 
 /** Location of the record that failed schema validation at the durable boundary. */
 export interface InvalidRecordDetail {

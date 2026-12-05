@@ -5098,6 +5098,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the open domain runtime, or `undefined` when not open.',
       },
       {
+        signature: 'registerMirror<S extends DomainSpec>(spec: S, mirror: DomainMirror<S>): () => void',
+        description: 'Register the mirror of one domain.\n\nThe mirror runs after every committed write of that domain, including writes of a domain that was already open when it registered; the caller projects state that predates the registration itself. One live mirror per domain: a second registration of the same name throws instead of silently displacing the first.',
+        parameters: [{ name: 'spec', description: 'the domain declaration the mirror projects.' }, { name: 'mirror', description: 'the projection to run after each commit.' }],
+        returns: 'the disposer that removes the registration.',
+      },
+      {
         signature: 'async closeAll(): Promise<void>',
         description: 'Close every domain still open on this facility. The unmount path for consumers that never called `Domain.close()` themselves; closing is idempotent, so double-closing an already-closed domain is harmless.',
         parameters: [],
@@ -8680,7 +8686,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'DomainImpl',
-    declaration: 'export class DomainImpl {\n    readonly name: string;\n    readonly health: DomainHealth;\n    constructor(private readonly ctx: Context, spec: DomainSpec, private readonly unit: KvUnit, records: Map<string, Map<string, unknown>>, globalValue: unknown, health: DomainHealth, private readonly onClosed: () => void);\n    get global(): DomainGlobal<unknown>;\n    table(name: string): KvTable<string, unknown>;\n    close(): Promise<void>;\n}',
+    declaration: 'export class DomainImpl {\n    readonly name: string;\n    readonly health: DomainHealth;\n    constructor(private readonly ctx: Context, spec: DomainSpec, private readonly unit: KvUnit, records: Map<string, Map<string, unknown>>, globalValue: unknown, health: DomainHealth, private readonly onClosed: () => void, private readonly mirrorOf: () => ((domain: DomainImpl) => Promise<void>) | undefined);\n    get global(): DomainGlobal<unknown>;\n    table(name: string): KvTable<string, unknown>;\n    close(): Promise<void>;\n}',
+  },
+  {
+    name: 'DomainMirror',
+    declaration: 'export interface DomainMirror<S extends DomainSpec> {\n    mirror(domain: Domain<S>): Promise<void>;\n}',
   },
   {
     name: 'DomainSpec',

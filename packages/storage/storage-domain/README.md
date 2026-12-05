@@ -57,6 +57,12 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 The caller owns the handle's lifecycle and releases it with `domain.close()` when the feature shuts down (typically its own `ctx.effect` disposer); domains still open when the plugin unmounts are closed by the facility.
 
+### Mirroring a domain
+
+A consumer that needs a second representation of a domain's state registers a mirror instead of wrapping the write: `ctx.storageDomain.registerMirror(spec, mirror)` runs the mirror once after every write that reached the medium, inside that write's chain slot. Calls therefore arrive in write order, no other write of the domain interleaves, and the mirror reads the state the write just committed. Registration is resolved per write, so a mirror registered after the open applies from the next write on; the returned disposer removes it, and a second registration for one domain throws `mirror-registered`.
+
+The hook exists here rather than in a consumer because the domain's only writer is the consumer that opened it, and that writer holds `domain.table(…)` and `domain.global` directly — there is no call to wrap. A mirror runs after the commit point, so its failure is contained: it is logged, the write that triggered it still resolves, and the mirror owns its own alarm. A mirror must not write to the domain it mirrors, because that write would queue behind the one it is following.
+
 ### Routing domains to backends
 
 The domain plugin's configuration decides which backend serves which domain — never the hub. `backend` names the default route; `routes` overrides it per domain name. A route naming an unregistered backend fails loudly at open with `backend-not-found`.
@@ -70,7 +76,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 ### Observable behavior and failures
 
-Every write resolves only after the backend acknowledges durability, and each emits one `domain/changed` event in write order. Failures carry stable `DomainError` codes: `already-open` (the name is open or still closing), `facet-unsupported` (the routed backend serves no `kv` facet), `invalid-record` (a stored record or global fails its schema, naming the table and key), `missing-key` (an `update` on an absent record), and `closed` (any use after close). Backend failures such as `version-mismatch` pass through unchanged.
+Every write resolves only after the backend acknowledges durability, and each emits one `domain/changed` event in write order. Failures carry stable `DomainError` codes: `already-open` (the name is open or still closing), `mirror-registered` (a second mirror for one domain), `facet-unsupported` (the routed backend serves no `kv` facet), `invalid-record` (a stored record or global fails its schema, naming the table and key), `missing-key` (an `update` on an absent record), and `closed` (any use after close). Backend failures such as `version-mismatch` pass through unchanged.
 
 A spec may declare `invalidRecords: 'backup-and-skip'` for disposable derived records. Such an open moves a schema-invalid record aside only when the medium stamped it with an older accepted version; a record stamped by the current version is corruption and still fails with `invalid-record` instead of being hidden as legacy data. The successful open reports the outcome through `Domain.health`: `{ status: 'healthy', skippedRecords: 0 }`, or `{ status: 'degraded', skippedRecords: n }` after n records were backed up and skipped.
 
@@ -90,6 +96,7 @@ The domain layer is a single implementation, not an abstracted seam: consumers d
 - **Memory is authoritative; the medium is the durable projection.** Reads are synchronous from validated in-memory state. Every write queues on one per-domain write chain: backend durability first, then memory mutation, then `domain/changed`. A rejected backend write does not publish a domain change; an `unknown-state` rejection quarantines reads and later writes until close. Any unknown durable outcome requires closing and reopening the backend and domain before further use.
 - **One write chain per domain.** `put`, `delete`, `deleteMany`, `update`, and `global.set` all queue on it; `update`'s transform runs at its chain slot, so concurrent updates never interleave. Records are plain immutable data — returned values are the stored objects themselves and must not be mutated in place.
 - **Writes emit after the commit point.** `domain/changed` is a notification, not a transaction participant: a throwing listener is contained with a logged warning rather than rejecting the already-durable write.
+- **A mirror runs after the same commit point.** The per-domain mirror registered with `registerMirror` is invoked after each durable write, before the write promise settles; a rejection is contained with a logged error for the same reason.
 
 ### Open sequence
 
@@ -99,9 +106,9 @@ The domain layer is a single implementation, not an abstracted seam: consumers d
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | Plugin entry: `DomainFacility`, routing, `Config`, form mounting |
+| [`src/index.ts`](src/index.ts) | Plugin entry: `DomainFacility`, routing, `Config`, form mounting, mirror registration |
 | [`src/spec.ts`](src/spec.ts) | Domain declarations: `defineDomain`, `domainTable`, descriptor projection |
-| [`src/domain.ts`](src/domain.ts) | Open-domain runtime: write chain, table and global handles, close |
+| [`src/domain.ts`](src/domain.ts) | Open-domain runtime: write chain, table and global handles, mirror invocation, close |
 | [`src/events.ts`](src/events.ts) | The `domain/changed` event vocabulary |
 | [`src/error.ts`](src/error.ts) | `DomainError` codes |
 

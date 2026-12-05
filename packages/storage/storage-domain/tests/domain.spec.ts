@@ -4,7 +4,7 @@ import { z } from 'zod'
 import Storage, { StorageError, storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import type { KvUnit, StorageBackend } from '@deepseek-ai/dsh-storage'
 import { apply, defineDomain, descriptorOf, DomainFacility, domainTable } from '../src/index.ts'
-import type { Config } from '../src/index.ts'
+import type { Config, Domain, KvTable } from '../src/index.ts' // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam types
 import type { DomainChanged } from '../src/events.ts'
 import { MemoryMediaPool, MemoryStorageBackend } from './helpers/memory-backend.ts'
 
@@ -588,3 +588,215 @@ describe('close and lifecycle', () => {
     await expect(table.delete('a')).resolves.toBe(true)
   })
 })
+
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam
+/** One backend primitive call in order: `[primitive, table, ...keys]`. */
+type BackendCall = readonly string[]
+
+/**
+ * Wrap a memory backend so every write primitive is recorded in call order.
+ * @param inner - the backend to wrap.
+ * @param calls - sink receiving one entry per primitive call.
+ * @returns the wrapping backend.
+ */
+function recordingBackend(inner: MemoryStorageBackend, calls: BackendCall[]): StorageBackend {
+  const kv = inner.kv
+  return {
+    close: () => inner.close(),
+    kv: {
+      open: async (descriptor) => {
+        if (kv === undefined) throw new Error('memory backend is missing its kv facet')
+        const unit = await kv.open(descriptor)
+        return {
+          loadAll: () => unit.loadAll(),
+          putRecord: async (table, key, value) => {
+            calls.push(['putRecord', table, key])
+            await unit.putRecord(table, key, value)
+          },
+          deleteRecord: async (table, key) => {
+            calls.push(['deleteRecord', table, key])
+            await unit.deleteRecord(table, key)
+          },
+          deleteRecords: async (table, keys) => {
+            calls.push(['deleteRecords', table, ...keys])
+            await unit.deleteRecords(table, keys)
+          },
+          setGlobal: async (value) => {
+            calls.push(['setGlobal'])
+            await unit.setGlobal(value)
+          },
+          close: () => unit.close(),
+        }
+      },
+    },
+  }
+}
+
+/**
+ * The write sequence the mirror seam must leave untouched: record put, record
+ * update, one batch delete, single deletes that change nothing, and a global
+ * write. It ends with one surviving record so the committed document is
+ * observable.
+ * @param domain - the opened demo domain.
+ */
+async function runWriteSequence(domain: Domain<typeof spec> & {
+  readonly table: (name: 'items') => KvTable<string, Item>
+}): Promise<void> {
+  const table = domain.table('items')
+  await table.put('a', { label: 'x', count: 1 })
+  await table.update('a', current => ({ ...current, count: 2 }))
+  await table.put('b', { label: 'y', count: 3 })
+  await table.deleteMany(['a', 'b', 'missing'])
+  await table.put('c', { label: 'z', count: 4 })
+  await table.delete('c')
+  await table.delete('missing')
+  await table.deleteMany(['missing'])
+  await table.put('d', { label: 'w', count: 5 })
+  await domain.global.set({ theme: 'dark' })
+}
+
+/** The backend calls the sequence must produce, with and without a mirror. */
+const SEQUENCE_CALLS = [
+  ['putRecord', 'items', 'a'],
+  ['putRecord', 'items', 'a'],
+  ['putRecord', 'items', 'b'],
+  ['deleteRecords', 'items', 'a', 'b'],
+  ['putRecord', 'items', 'c'],
+  ['deleteRecord', 'items', 'c'],
+  ['putRecord', 'items', 'd'],
+  ['setGlobal'],
+]
+
+/** The committed document the sequence must produce, byte for byte. */
+const SEQUENCE_DOCUMENT = '{"global":{"theme":"dark"},"tables":{"items":{"d":{"label":"w","count":5}}}}'
+
+/**
+ * Snapshot a memory medium as the document its records and global compose.
+ * @param pool - pool holding the `demo` medium.
+ * @returns the JSON text the medium's content represents.
+ */
+function mediumDocument(pool: MemoryMediaPool): string {
+  const medium = pool.media.get('demo')!
+  const items = Object.fromEntries(medium.tables.get('items') ?? [])
+  return JSON.stringify({ global: medium.global, tables: { items } })
+}
+
+describe('domain mirror seam', () => {
+  it('leaves the backend calls, events, and committed document byte-identical with no mirror registered', async () => {
+    const pool = new MemoryMediaPool()
+    const calls: BackendCall[] = []
+    const { facility, changes } = await harness({ pool, backend: recordingBackend(new MemoryStorageBackend(pool), calls) })
+    await runWriteSequence(await facility.open(spec))
+
+    expect(calls).toEqual(SEQUENCE_CALLS)
+    expect(mediumDocument(pool)).toBe(SEQUENCE_DOCUMENT)
+    expect(changes.map(change => `${change.operation}:${change.table}:${change.key}`)).toEqual([
+      'put:items:a',
+      'put:items:a',
+      'put:items:b',
+      'deleted:items:a',
+      'deleted:items:b',
+      'put:items:c',
+      'deleted:items:c',
+      'put:items:d',
+      'put::',
+    ])
+  })
+
+  it('mirrors once per committed write, in write order, seeing the committed state', async () => {
+    const pool = new MemoryMediaPool()
+    const calls: BackendCall[] = []
+    const { facility } = await harness({ pool, backend: recordingBackend(new MemoryStorageBackend(pool), calls) })
+    const seen: string[] = []
+    let projected = 0
+    const dispose = facility.registerMirror(spec, {
+      mirror: async (domain) => {
+        projected += 1
+        seen.push(`${[...domain.table('items').keys()].join(',')}|${domain.global.get().theme}`)
+      },
+    })
+    await runWriteSequence(await facility.open(spec))
+    dispose()
+
+    // The authoritative path is unchanged by the mirror: same primitives, same
+    // order, same committed document.
+    expect(calls).toEqual(SEQUENCE_CALLS)
+    expect(mediumDocument(pool)).toBe(SEQUENCE_DOCUMENT)
+    // One call per committed write; the no-op deletes at the tail mirror nothing.
+    expect(projected).toBe(8)
+    expect(seen).toEqual([
+      'a|plain',
+      'a|plain',
+      'a,b|plain',
+      '|plain',
+      'c|plain',
+      '|plain',
+      'd|plain',
+      'd|dark',
+    ])
+  })
+
+  it('runs the mirror after the write resolves its in-memory state, not before the medium holds it', async () => {
+    const { facility, ctx } = await harness()
+    const domain = await facility.open(spec)
+    const observed: string[] = []
+    ctx.on('domain/changed', () => { observed.push('event') })
+    facility.registerMirror(spec, {
+      mirror: async (source) => {
+        observed.push(`mirror:${source.table('items').get('a')?.label ?? 'absent'}`)
+      },
+    })
+    await domain.table('items').put('a', { label: 'first', count: 1 })
+    // The change notification precedes the projection, and the projection sees
+    // the record the write committed.
+    expect(observed).toEqual(['event', 'mirror:first'])
+  })
+
+  it('contains a mirror failure without rejecting the committed write', async () => {
+    const { facility } = await harness()
+    const domain = await facility.open(spec)
+    let fail = true
+    let successful = 0
+    facility.registerMirror(spec, {
+      mirror: async () => {
+        if (fail) throw new Error('hostile projection')
+        successful += 1
+      },
+    })
+    await expect(domain.table('items').put('a', { label: 'x', count: 1 })).resolves.toBeUndefined()
+    expect(domain.table('items').get('a')).toEqual({ label: 'x', count: 1 })
+    // The chain stays usable and the mirror runs again on the next commit.
+    fail = false
+    await expect(domain.table('items').put('b', { label: 'y', count: 2 })).resolves.toBeUndefined()
+    expect(successful).toBe(1)
+  })
+
+  it('applies a registration that lands after the open from the next write on', async () => {
+    const { facility } = await harness()
+    const domain = await facility.open(spec)
+    await domain.table('items').put('a', { label: 'before', count: 1 })
+    const seen: string[] = []
+    facility.registerMirror(spec, {
+      mirror: async (source) => { seen.push([...source.table('items').keys()][0] ?? 'none') },
+    })
+    await domain.table('items').put('b', { label: 'after', count: 2 })
+    // Only the write after the registration mirrors, and it sees both records.
+    expect(seen).toEqual(['a'])
+  })
+
+  it('unregisters on disposal and refuses a second mirror for the same domain', async () => {
+    const { facility } = await harness()
+    const domain = await facility.open(spec)
+    let mirrored = 0
+    const dispose = facility.registerMirror(spec, { mirror: async () => { mirrored += 1 } })
+    expect(() => facility.registerMirror(spec, { mirror: async () => {} }))
+      .toThrow(expect.objectContaining({ code: 'mirror-registered' }))
+    await domain.table('items').put('a', { label: 'x', count: 1 })
+    dispose()
+    await domain.table('items').put('b', { label: 'y', count: 2 })
+    expect(mirrored).toBe(1)
+    // The name is free again after disposal.
+    expect(() => facility.registerMirror(spec, { mirror: async () => {} })).not.toThrow()
+  })
+})
+// END uitstalie-deepseek-flash

@@ -1139,6 +1139,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   DomainSpec: 'storage.md',
   DomainChanged: 'storage.md',
   DomainFacility: 'storage.md',
+  DomainMirror: 'storage.md', // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam type
   Workspace: 'workspace.md',
   ArchiveSessionOptions: 'workspace.md',
   SessionActivity: 'workspace.md',

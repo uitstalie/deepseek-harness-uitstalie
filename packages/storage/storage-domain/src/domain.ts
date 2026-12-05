@@ -152,6 +152,30 @@ export interface Domain<S extends DomainSpec> {
   close(): Promise<void>
 }
 
+// BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, per-domain mirror seam for the uitstalie workspace storage dual write
+/**
+ * A per-domain mirror: a projection kept in step with a domain's committed
+ * state.
+ *
+ * The facility runs it once after each write that reached the medium, inside
+ * that write's chain slot, so calls arrive in write order and no other write of
+ * the same domain interleaves. It runs AFTER the commit point — medium and
+ * in-memory state both hold the new value — so its failures are contained: a
+ * rejected projection is logged and never rejects the write that triggered it,
+ * and the write promise settles only afterwards. A mirror must not write to the
+ * domain it mirrors; that would queue behind its own write.
+ */
+export interface DomainMirror<S extends DomainSpec> {
+  /**
+   * Project the domain's committed state onto wherever the mirror keeps it.
+   * @param domain - the domain, typed by the spec the mirror was registered
+   * with; reads observe the write that just landed.
+   * @returns resolution after the projection is durable.
+   */
+  mirror(domain: Domain<S>): Promise<void>
+}
+// END uitstalie-deepseek-flash
+
 /** Internal boundary handing table handles their domain-owned write machinery. */
 interface TableHost {
   readonly domainName: string
@@ -162,6 +186,8 @@ interface TableHost {
   assertReadable(): void
   /** Emit `domain/changed` for one durably landed write. */
   emitChanged(change: DomainChanged): void
+  /** Run the domain's mirror after one durably landed write (contained). */ // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam
+  mirrorCommitted(): Promise<void> // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam
 }
 
 const noop = () => {}
@@ -203,6 +229,8 @@ export class DomainImpl {
    * @param health - Open-time record health from the facility.
    * @param onClosed - Facility hook run once after teardown completes; frees
    * the domain name for a later open.
+   * @param mirrorOf - Facility lookup of this domain's mirror, resolved per
+   * write so a registration that lands after the open still applies.
    */
   constructor(
     private readonly ctx: Context,
@@ -212,6 +240,9 @@ export class DomainImpl {
     globalValue: unknown,
     health: DomainHealth,
     private readonly onClosed: () => void,
+    // BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, this domain's mirror lookup
+    private readonly mirrorOf: () => ((domain: DomainImpl) => Promise<void>) | undefined,
+    // END uitstalie-deepseek-flash
   ) {
     this.name = spec.name
     this.health = health
@@ -221,6 +252,7 @@ export class DomainImpl {
       enqueue: job => this.enqueue(job),
       assertReadable: () => { this.assertReadable() },
       emitChanged: (change) => { this.emitChanged(change) },
+      mirrorCommitted: () => this.mirrorCommitted(), // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam
     }
     for (const [table, tableRecords] of records) {
       this.tables.set(table, new KvTableImpl(host, table, tableRecords))
@@ -236,6 +268,7 @@ export class DomainImpl {
           await this.unit.setGlobal(value)
           this.globalValue = value
           this.emitChanged({ domain: this.name, table: '', key: '', operation: 'put', value })
+          await this.mirrorCommitted() // uitstalie-deepseek-flash, 2026/12/05, P30, mirror after the global write lands
         }),
       }
     }
@@ -301,6 +334,25 @@ export class DomainImpl {
     }
   }
 
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, contain a mirror failure after the commit point
+  /**
+   * Run this domain's mirror after one committed write.
+   *
+   * The commit point has passed (medium and in-memory state agree), so a
+   * rejected projection is logged, not propagated: rejecting here would report
+   * a failure for a write that is durable, and the mirror owns its own alarm.
+   */
+  private async mirrorCommitted(): Promise<void> {
+    const runMirror = this.mirrorOf()
+    if (runMirror === undefined) return
+    try {
+      await runMirror(this)
+    } catch (error: unknown) {
+      this.ctx.logger.error(`domain '${this.name}': mirror failed after a committed write: ${String(error)}`)
+    }
+  }
+  // END uitstalie-deepseek-flash
+
   private enqueue<T>(job: () => Promise<T>): Promise<T> {
     if (this.disposing) {
       return Promise.reject(new DomainError('closed', `domain '${this.name}' is closed`))
@@ -363,6 +415,7 @@ class KvTableImpl<K extends string, V> implements KvTable<K, V> {
       await this.host.unit.putRecord(this.tableName, key, value)
       this.records.set(key, value)
       this.emitPut(key, value)
+      await this.host.mirrorCommitted() // uitstalie-deepseek-flash, 2026/12/05, P30, mirror after the record write lands
     })
   }
 
@@ -374,6 +427,7 @@ class KvTableImpl<K extends string, V> implements KvTable<K, V> {
       await this.host.unit.deleteRecord(this.tableName, key)
       this.records.delete(key)
       this.emitDeleted(key)
+      await this.host.mirrorCommitted() // uitstalie-deepseek-flash, 2026/12/05, P30, mirror after the tombstone lands
       return true
     })
   }
@@ -389,6 +443,7 @@ class KvTableImpl<K extends string, V> implements KvTable<K, V> {
       // so every `domain/changed` observes the same removed set as the medium.
       for (const key of present) this.records.delete(key)
       for (const key of present) this.emitDeleted(key)
+      await this.host.mirrorCommitted() // uitstalie-deepseek-flash, 2026/12/05, P30, one mirror per committed batch
       return present.length
     })
   }
@@ -405,6 +460,7 @@ class KvTableImpl<K extends string, V> implements KvTable<K, V> {
       await this.host.unit.putRecord(this.tableName, key, next)
       this.records.set(key, next)
       this.emitPut(key, next)
+      await this.host.mirrorCommitted() // uitstalie-deepseek-flash, 2026/12/05, P30, mirror after the updated record lands
       return next
     })
   }

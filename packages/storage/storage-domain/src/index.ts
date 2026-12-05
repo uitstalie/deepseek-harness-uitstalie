@@ -14,7 +14,7 @@ import { DomainError } from './error.ts'
 import { descriptorOf } from './spec.ts'
 import type { DomainSpec } from './spec.ts'
 import { DomainImpl } from './domain.ts'
-import type { Domain, DomainHealth } from './domain.ts'
+import type { Domain, DomainHealth, DomainMirror } from './domain.ts' // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam type
 
 export { DomainError } from './error.ts'
 export type { DomainErrorCode, DomainErrorOptions, InvalidRecordDetail } from './error.ts'
@@ -25,6 +25,7 @@ export type {
 } from './spec.ts'
 export type { DomainChanged } from './events.ts'
 export type { Domain, DomainGlobal, DomainGlobalHandleOf, DomainHealth, KvTable } from './domain.ts'
+export type { DomainMirror } from './domain.ts' // uitstalie-deepseek-flash, 2026/12/05, P30, mirror seam type
 
 declare module '@deepseek-ai/dsh-storage' {
   interface StorageForms {
@@ -70,6 +71,13 @@ export class DomainFacility {
   private readonly domains = new Map<string, DomainImpl>()
   /** Names reserved by an in-flight or completed open, so concurrent opens of one name fail loud. */
   private readonly reserved = new Set<string>()
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, per-domain mirrors
+  /**
+   * Mirrors by domain name, stored as the invoked form so the registration
+   * type parameter stays at its own call site.
+   */
+  private readonly mirrors = new Map<string, (domain: DomainImpl) => Promise<void>>()
+  // END uitstalie-deepseek-flash
 
   /**
    * @param ctx - Context of the domain plugin; open-domain effects and change
@@ -172,10 +180,19 @@ export class DomainFacility {
           status: skippedRecords === 0 ? 'healthy' : 'degraded',
           skippedRecords,
         }
-        const domain: DomainImpl = new DomainImpl(this.ctx, spec, unit, tables, globalValue, health, () => {
-          this.domains.delete(spec.name)
-          this.reserved.delete(spec.name)
-        })
+        const domain: DomainImpl = new DomainImpl(
+          this.ctx,
+          spec,
+          unit,
+          tables,
+          globalValue,
+          health,
+          () => {
+            this.domains.delete(spec.name)
+            this.reserved.delete(spec.name)
+          },
+          () => this.mirrors.get(spec.name), // uitstalie-deepseek-flash, 2026/12/05, P30, mirror lookup per write
+        )
         this.domains.set(spec.name, domain)
         // The single type-erasure point: DomainImpl is the untyped runtime,
         // Domain<S> the spec-typed view; the unknown hop is required because
@@ -202,6 +219,31 @@ export class DomainFacility {
   get(name: string): DomainImpl | undefined {
     return this.domains.get(name)
   }
+
+  // BEGIN uitstalie-deepseek-flash, 2026/12/05, P30, register the domain's mirror
+  /**
+   * Register the mirror of one domain.
+   *
+   * The mirror runs after every committed write of that domain, including
+   * writes of a domain that was already open when it registered; the caller
+   * projects state that predates the registration itself. One live mirror per
+   * domain: a second registration of the same name throws instead of silently
+   * displacing the first.
+   * @param spec - the domain declaration the mirror projects.
+   * @param mirror - the projection to run after each commit.
+   * @returns the disposer that removes the registration.
+   */
+  registerMirror<S extends DomainSpec>(spec: S, mirror: DomainMirror<S>): () => void {
+    if (this.mirrors.has(spec.name)) {
+      throw new DomainError('mirror-registered', `domain '${spec.name}' already has a mirror`)
+    }
+    // The single erasure point of a mirror, the counterpart of open()'s:
+    // Domain<S> is the spec-typed view the registrar sees, DomainImpl the
+    // untyped runtime that invokes it.
+    this.mirrors.set(spec.name, domain => mirror.mirror(domain as unknown as Domain<S>))
+    return () => { this.mirrors.delete(spec.name) }
+  }
+  // END uitstalie-deepseek-flash
 
   /**
    * Close every domain still open on this facility. The unmount path for

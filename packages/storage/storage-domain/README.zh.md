@@ -57,6 +57,12 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 调用方拥有句柄的生命周期，并在功能关闭时用 `domain.close()` 释放它（通常作为其自身的 `ctx.effect` 资源释放函数）；插件卸载时，设施会关闭仍处于打开状态的领域。
 
+### 为领域挂镜像
+
+需要同一状态第二种表示的消费方注册镜像，而不是包裹写入：`ctx.storageDomain.registerMirror(spec, mirror)` 在每次落到介质的写入之后、于该写入的队列槽内运行一次镜像。因此调用按写入顺序到达，同一领域没有别的写入插入，镜像读到的是该写入刚提交的状态。注册按写入解析，所以打开之后才注册的镜像从下一次写入起生效；返回的释放函数移除注册，同一领域第二次注册以 `mirror-registered` 失败。
+
+钩子落在这里而不是消费方，是因为领域唯一的写者就是打开它的消费方，而那个写者直接持有 `domain.table(…)` 与 `domain.global`——没有可包裹的调用。镜像在提交点之后运行，所以它的失败被隔离：记日志，触发它的写入照常完成，告警归镜像自己。镜像不得写回它所镜像的领域，那会排在自己正在跟随的写入后面。
+
 ### 把领域路由到后端
 
 哪个后端服务哪个领域由领域插件的配置决定——绝非枢纽。`backend` 指定默认路由；`routes` 按领域名覆盖。路由到未注册后端的领域会在打开时以 `backend-not-found` 明确报错。
@@ -70,7 +76,7 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 ### 可观察行为与失败
 
-每次写入都要等后端确认已持久化后才完成，并按写入顺序各发出一次 `domain/changed` 事件。失败携带稳定的 `DomainError` 代码：`already-open`（名称已打开或仍在关闭）、`facet-unsupported`（已路由后端不提供 `kv` 分面）、`invalid-record`（已存记录或全局不符合其 schema，并指明表与键）、`missing-key`（对不存在的记录执行 `update`）与 `closed`（关闭后的任何使用）。`version-mismatch` 等后端失败会原样透传。
+每次写入都要等后端确认已持久化后才完成，并按写入顺序各发出一次 `domain/changed` 事件。失败携带稳定的 `DomainError` 代码：`already-open`（名称已打开或仍在关闭）、`mirror-registered`（同一领域注册了第二个镜像）、`facet-unsupported`（已路由后端不提供 `kv` 分面）、`invalid-record`（已存记录或全局不符合其 schema，并指明表与键）、`missing-key`（对不存在的记录执行 `update`）与 `closed`（关闭后的任何使用）。`version-mismatch` 等后端失败会原样透传。
 
 声明可以为可丢弃的派生记录设置 `invalidRecords: 'backup-and-skip'`。此时只有介质以更旧且被接受的版本戳写入的 schema 无效记录才会被移到一边；以当前版本戳写入的记录属于损坏，仍以 `invalid-record` 失败，而不是被当作旧格式数据隐藏。打开成功的结果通过 `Domain.health` 暴露：`{ status: 'healthy', skippedRecords: 0 }`，或有 n 条记录被备份并跳过时的 `{ status: 'degraded', skippedRecords: n }`。
 
@@ -90,6 +96,7 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 - **内存具有最终决定权；介质是持久投影。** 读取同步取自经过校验的内存状态。每次写入都在每个领域一条的写入链上排队：先到达后端持久状态，再变更内存，然后发出 `domain/changed`。后端写入被拒绝时不发布领域变更；`unknown-state` 拒绝会隔离读取和后续写入，直至关闭。持久化结果未知时，必须先关闭并重新打开后端与领域，才能继续使用。
 - **每个领域一条写入链。** `put`、`delete`、`deleteMany`、`update` 与 `global.set` 都在其上排队；`update` 的变换在链上自己的槽位运行，因此并发更新绝不会交错。记录是普通不可变数据——返回值就是已存对象本身，绝不能原地修改。
 - **写入在提交点之后发出。** `domain/changed` 是通知，不是事务参与者：监听器抛出异常时，系统会隔离该异常并记录警告，而不会让已经持久的写入被拒绝。
+- **镜像在同一提交点之后运行。** 通过 `registerMirror` 注册的逐领域镜像在每次持久写入之后被调用，写入 promise 随后才完成；出于同样的理由，它的拒绝也被隔离并记一条错误日志。
 
 ### 打开顺序
 
@@ -99,9 +106,9 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | 插件入口：`DomainFacility`、路由、`Config`、数据形式挂载 |
+| [`src/index.ts`](src/index.ts) | 插件入口：`DomainFacility`、路由、`Config`、数据形式挂载、镜像注册 |
 | [`src/spec.ts`](src/spec.ts) | 领域声明：`defineDomain`、`domainTable`、描述符投影 |
-| [`src/domain.ts`](src/domain.ts) | 已打开领域的运行时：写入链、表与全局句柄、关闭 |
+| [`src/domain.ts`](src/domain.ts) | 已打开领域的运行时：写入链、表与全局句柄、镜像调用、关闭 |
 | [`src/events.ts`](src/events.ts) | `domain/changed` 事件词汇 |
 | [`src/error.ts`](src/error.ts) | `DomainError` 代码 |
 

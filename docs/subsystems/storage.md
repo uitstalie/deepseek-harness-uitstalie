@@ -264,6 +264,20 @@ async open<S extends DomainSpec>(spec: S): Promise<Domain<S>>
 get(name: string): DomainImpl | undefined
 
 /**
+ * Register the mirror of one domain.
+ *
+ * The mirror runs after every committed write of that domain, including
+ * writes of a domain that was already open when it registered; the caller
+ * projects state that predates the registration itself. One live mirror per
+ * domain: a second registration of the same name throws instead of silently
+ * displacing the first.
+ * @param spec - the domain declaration the mirror projects.
+ * @param mirror - the projection to run after each commit.
+ * @returns the disposer that removes the registration.
+ */
+registerMirror<S extends DomainSpec>(spec: S, mirror: DomainMirror<S>): () => void
+
+/**
  * Close every domain still open on this facility. The unmount path for
  * consumers that never called `Domain.close()` themselves; closing is
  * idempotent, so double-closing an already-closed domain is harmless.
