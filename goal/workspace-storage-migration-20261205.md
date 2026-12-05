@@ -34,3 +34,9 @@
 真实 home 未迁移：本轮只对副本跑过。上面两项（写端、读路径）落地前，不要对 `$DSH_HOME` 执行 `migrate`——迁移后运行期仍读旧根，索引也不会随变更更新。
 
 迁移前快照：`C:\Users\TS\dsh-backups\snapshot-2026-12-05T07-55-53-243Z`（550 文件 / 1,105,452,147 B）。
+
+## 双写与读路径的落点（2026-12-05 第二次决定后核实）
+
+- 规格：`DSH_WORKSPACE_STORAGE=legacy|dual|unified`，默认 legacy；读端 `registry.json` 优先、缺了读 v2、两者不一致抛 `WORKSPACE_STORAGE_DIVERGED` 并拒写；双写后立即用 workingIds 与 archived 集合比对；计数器落 `workspace/.dual-write.json`；窗口条件四条（开关满 7 天、每天 verify 为空、旧路径读命中连续 7 天为 0、副本回滚演练成功一次）。
+- 方案 (b)（消费侧包一层 `set()`）不成立：唯一的写者是核心注册表，它直接持有域对象——`packages/workspace/workspace/src/index.ts:225-229` 打开域后保存 `domain.table(…)` 与 `domain.global`，没有可供分支包裹的消费者。按「出现任何调用方持有原域对象就停手改走 (a)」的停止条件，应走 (a)。
+- (a) 的范围：在 `packages/storage/storage-domain/src/domain.ts` 的单元写入处（`set()` 与表的 `put`/`delete`，`domain.ts:235` 起）加按域注册的 mirror 钩子，标 `uitstalie-…` 注释并同步 `api-catalog`；分支侧实现 mirror（写 `workspace/registry.json` 与 `workspace/archived.json`、读端 registry 优先与 `WORKSPACE_STORAGE_DIVERGED`）、`.dual-write.json` 计数、模式开关；补测试：不一致抛错、dual 自检、mode 三态、旧路径命中计数。
