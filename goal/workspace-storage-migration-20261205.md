@@ -52,6 +52,24 @@
 
 后来人不要把它当作保真迁移的反例，也不要为了「看起来一致」把 `role` 改成可选。
 
+## 发现：默认备份不含记录根，不能当灾难恢复用（2026-12-05）
+
+`home-backup` 的 `DEFAULT_HOME_PATHS` 是 `['sessions', 'storages']`，不含 `workspaces/`。定时任务按默认拍，所以那批快照从来没有带走工作区记录根（tasks／decisions／state 共 153 个文件）。
+
+- 09:26 的定时快照：`entries` = sessions(542 文件) + storages(13 文件)，共 556；`inventory` 里 `workspaces=false`。
+- 09:38 手动那份：显式加了 `workspaces`，`entries` 三项、709 文件，`inventory` 里 `workspaces=true`。
+
+清单没有说谎——`covered=false` 的 JSDoc 原文就是「记下这次快照无法恢复的数据」。问题在于这个缺口只落在一个布尔里，任务本身照常报成功：除了专门去读 `inventory`，没有任何信号提示「这份备份少了 153 个文件」。
+
+结论：**在这批快照上做灾难恢复会丢记录根**；能恢复的是带 `workspaces` 的快照（例如 09:38 那份）。
+
+## 建议：备份默认值与缺口可见性（未采纳，默认值未改）
+
+1. 默认 `paths` 改成 `['sessions', 'storages', 'workspaces']`——记录根和会话一样是用户数据，且现在正是迁移要读的那份。
+2. 让「备份成功」不再掩盖缺口：`inventory` 有条目而 `entries` 里没有时，把这份快照显式标成不完整（`covered:false` 已经是事实，缺的是在结果与日志里说出来），定时任务至少记一条 warning。
+
+两条都会改变用户的备份行为，由用户决定。本次只记录：`DEFAULT_HOME_PATHS` 与 manifest 读取逻辑都没动。
+
 ## 门禁
 
 真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。
