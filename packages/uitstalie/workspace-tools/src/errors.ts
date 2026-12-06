@@ -163,11 +163,12 @@ export type WorkspaceStorageCode =
   | 'WORKSPACE_STORAGE_STATE_CORRUPT'
   | 'WORKSPACE_STORAGE_DIVERGED'
   | 'WORKSPACE_STORAGE_COUNTER_CORRUPT'
+  | 'WORKSPACE_STORAGE_ROUTE_UNSUPPORTED'
 
 /**
  * The two workspace storage representations could not be used together: an
- * unusable mode, a missing or corrupt representation, or two representations
- * that disagree.
+ * unusable mode, a missing or corrupt representation, a backend the route
+ * cannot serve units from, or two representations that disagree.
  */
 export class WorkspaceStorageError extends HarnessError {
   /**

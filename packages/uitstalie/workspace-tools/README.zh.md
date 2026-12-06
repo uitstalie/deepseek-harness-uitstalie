@@ -104,7 +104,7 @@ kind: "package-reference"
 
 ### 注册表双写
 
-`$DSH_HOME/storages/workspace.json` 是由工作区注册表自己写入的带版本单元（`workspace` v2），消费方无从包裹这次写入。因此工具集在领域设施上注册镜像（`ctx.storageDomain.registerMirror`），把每次已提交的注册表状态投影成 `$DSH_HOME/workspace/` 下的两个索引文档：`registry.json`（v1，条目加顺序、默认工作区、会话与投影缓存指针）与 `archived.json`（v1，归档集合）。整个窗口内 v2 单元仍是权威：镜像只读它，与它不一致的投影被拒绝写入，而不是被写下去。
+`$DSH_HOME/storages/workspace.json` 是由工作区注册表自己写入的带版本单元（`workspace` v2），消费方无从包裹这次写入。注册表用哪块介质由 `storage-domain` 的路由决定：工具集注册 `workspace-route` 后端，`legacy` 与 `dual` 原样转发到该单元，`unified` 服务 `$DSH_HOME/storages-v3/workspace.json`。因此工具集在领域设施上注册镜像（`ctx.storageDomain.registerMirror`），把每次已提交的注册表状态投影成 `$DSH_HOME/workspace/` 下的两个索引文档：`registry.json`（v1，条目加顺序、默认工作区、会话与投影缓存指针）与 `archived.json`（v1，归档集合）。整个窗口内 v2 单元仍是权威：镜像只读它，与它不一致的投影被拒绝写入，而不是被写下去。
 
 `DSH_WORKSPACE_STORAGE` 选择模式；缺省或空串即 `legacy`。
 
@@ -112,9 +112,9 @@ kind: "package-reference"
 |---|---|---|
 | `legacy`（默认） | 只写 v2 单元，不注册镜像 | 只读 v2 单元，不读索引 |
 | `dual` | 先写 v2 单元，每次提交后再写两个索引 | 索引优先；没有索引时读 v2（计入计数）；两者都在且不一致时 `WORKSPACE_STORAGE_DIVERGED` |
-| `unified` | 写 v2 单元与两个索引 | 只读索引；只有 v2 而没有索引时为 `WORKSPACE_STORAGE_INDEX_MISSING` |
+| `unified` | 写路由后的单元（`storages-v3/workspace.json`）与两个索引 | 只读索引；只有单元而没有索引时为 `WORKSPACE_STORAGE_INDEX_MISSING` |
 
-无法识别的取值在加载时以 `WORKSPACE_STORAGE_MODE_INVALID` 失败，而不是回落到某个布局。`unified` 只停用 v2 的**读取**；v2 的写入属于注册表介质，停写是另一项改动。
+无法识别的取值在加载时以 `WORKSPACE_STORAGE_MODE_INVALID` 失败，而不是回落到某个布局。首次以 `unified` 打开时把 v2 单元的文档复制到路由后的位置，此后不再写 v2 单元；目标已存在则不覆盖，逐记录单元拒绝复制并报 `WORKSPACE_STORAGE_ROUTE_UNSUPPORTED`，不会开一个空单元。v2 单元继续可读，作为回滚副本与播种源。
 
 `workspace/.dual-write.json` 保存窗口计数：`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）、`lastVerify`（`at`、`ok`、`differences`、`mode`）与 `lastMirror`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录后两项，`verify` 记录 `lastVerify`。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
 

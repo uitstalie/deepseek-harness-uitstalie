@@ -23,6 +23,7 @@ import type {} from '@deepseek-ai/dsh-workspace'
 import { createWorkspaceTasksService } from './service.ts'
 // uitstalie-deepseek-flash, 2026/12/05, P30, dual-write mirror mount
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
+import { mountWorkspaceStorageRoute } from './workspace-storage-route.ts'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
@@ -112,6 +113,8 @@ export const Config: z<Config> = z.object({
  */
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
+  // uitstalie-deepseek-flash, 2026/12/06, P30, route the workspace domain so mode unified stops writing the v2 unit
+  mountWorkspaceStorageRoute(ctx, resolveDshHome())
   // uitstalie-deepseek-flash, 2026/12/05, P30, mirror the workspace registry into the unified layout
   mountWorkspaceStorageMirror(ctx, {
     home: resolveDshHome(),

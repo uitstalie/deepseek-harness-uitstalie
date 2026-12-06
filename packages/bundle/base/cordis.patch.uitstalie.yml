@@ -19,3 +19,17 @@
         routes: {}
     - id: models-dev
       name: '@deepseek-ai/dsh-models-dev'
+
+# 停写 v2 的落点：`workspace` 域改由分支自带后端 `workspace-route`
+# （`workspace-tools` 的 `mountWorkspaceStorageRoute`）服务。该后端按
+# `DSH_WORKSPACE_STORAGE` 分流：legacy/dual 原样转发到 `json`（`storages/`），
+# unified 从 `storages-v3/` 服务并在切换后首次打开时从 v2 单元播种。
+#
+# 补丁行的 config 是整段替换，不是合并，所以 `backend` 与 `superagent_dispatch`
+# 路由在此复述；原生 cordis.patch.yml 改动这两项时必须同步本行。
+- id: storage-domain
+  config:
+    backend: json
+    routes:
+      superagent_dispatch: sqlite
+      workspace: workspace-route

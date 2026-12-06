@@ -15,12 +15,15 @@
  * @module @deepseek-ai/dsh-workspace-tools/workspace-storage-dual
  */
 
+import { stat } from 'node:fs/promises'
 import { WorkspaceStorageError } from './errors.ts'
 import {
   ARCHIVE_INDEX_PATH,
   DUAL_WRITE_COUNTER_PATH,
+  LEGACY_STORAGE_ROOT,
   LEGACY_REGISTRY_PATH,
   REGISTRY_INDEX_PATH,
+  UNIFIED_STORAGE_ROOT,
   buildArchiveIndex,
   buildRegistryIndex,
   compareIndexes,
@@ -212,6 +215,27 @@ function pick<K extends 'mode' | 'lastVerify' | 'lastMirror'>(
 /** Which representation answered one read. */
 export type WorkspaceIndexSource = 'registry' | 'legacy' | 'none'
 
+/** Unit document the mode writes and reads; the route and every read consult it. */
+export interface StorageUnitLocation {
+  /** Home-relative path of the unit's document. */
+  readonly path: string
+  /** Home-relative root directory holding it. */
+  readonly root: string
+}
+
+/**
+ * Unit location for one mode.
+ *
+ * `unified` serves the workspace domain from `storages-v3/`, so its reads must
+ * name that document; every other mode reads the v2 unit it still writes.
+ * @param mode - active storage mode.
+ * @returns the root directory and document path for that mode.
+ */
+export function storageUnitLocation(mode: WorkspaceStorageMode): StorageUnitLocation {
+  const root = mode === 'unified' ? UNIFIED_STORAGE_ROOT : LEGACY_STORAGE_ROOT
+  return { path: `${root}/workspace.json`, root }
+}
+
 /** One read of the workspace storage paths. */
 export interface WorkspaceIndexRead {
   /** Representation that answered: the new indexes, the v2 unit, or neither. */
@@ -250,15 +274,23 @@ export interface WorkspaceIndexReadOptions {
 export async function readWorkspaceIndexes(options: WorkspaceIndexReadOptions): Promise<WorkspaceIndexRead> {
   const { home, mode } = options
   const indexes = await readIndexes(home)
-  const legacy = await readLegacyUnit(home)
+  const unitPath = storageUnitLocation(mode).path
+  const legacy = await readLegacyUnit(home, mode)
   switch (mode) {
     case 'legacy':
       return { source: legacy === undefined ? 'none' : 'legacy', mode, differences: [], ...spread('legacy', legacy) }
     case 'unified':
       if (indexes === undefined) {
-        if (legacy === undefined) return { source: 'none', mode, differences: [] }
+        // A home that has never carried a workspace registry has nothing to
+        // migrate. Once either location holds a unit, the index is required:
+        // the v2 unit is this mode's seed source, so it counts as unmigrated
+        // input rather than as a retired representation to fall back to.
+        const seededFrom = legacy === undefined && !(await unitFileExists(home, LEGACY_REGISTRY_PATH))
+          ? undefined
+          : legacy === undefined ? LEGACY_REGISTRY_PATH : unitPath
+        if (seededFrom === undefined) return { source: 'none', mode, differences: [] }
         throw new WorkspaceStorageError(
-          `${REGISTRY_INDEX_PATH} is absent while ${LEGACY_REGISTRY_PATH} exists; `
+          `${REGISTRY_INDEX_PATH} is absent while ${seededFrom} exists; `
           + 'mode unified reads the index only, so run workspace-storage-migrate.ts migrate first',
           'WORKSPACE_STORAGE_INDEX_MISSING',
         )
@@ -314,11 +346,13 @@ export async function verifyWorkspaceStorage(
   options: { readonly home: string; readonly now?: Clock; readonly mode?: WorkspaceStorageMode },
 ): Promise<WorkspaceStorageVerifyResult> {
   const { home } = options
-  const legacy = await readRequiredLegacyUnit(home)
+  const mode = options.mode ?? resolveWorkspaceStorageMode()
+  const legacy = await readRequiredLegacyUnit(home, mode)
   const indexes = await readIndexes(home)
   if (indexes === undefined) {
+    const location = storageUnitLocation(mode)
     throw new WorkspaceStorageError(
-      `${REGISTRY_INDEX_PATH} is absent; there is nothing to compare with ${LEGACY_REGISTRY_PATH}`,
+      `${REGISTRY_INDEX_PATH} is absent; there is nothing to compare with ${location.path}`,
       'WORKSPACE_STORAGE_INDEX_MISSING',
     )
   }
@@ -328,7 +362,7 @@ export async function verifyWorkspaceStorage(
       at: (options.now?.() ?? new Date()).toISOString(),
       ok: differences.length === 0,
       differences,
-      mode: options.mode ?? resolveWorkspaceStorageMode(),
+      mode,
     },
   })
   return {
@@ -395,22 +429,51 @@ export async function readIndexes(home: string): Promise<WorkspaceIndexes | unde
  * @returns the parsed unit, or `undefined` when the medium holds none yet.
  * @throws WorkspaceStorageError when the unit exists but is not a v2 unit.
  */
-export async function readLegacyUnit(home: string): Promise<LegacyRegistry | undefined> {
-  const text = await readOptionalText(homePath(home, LEGACY_REGISTRY_PATH))
-  return text === undefined ? undefined : parseObject(LEGACY_REGISTRY_PATH, text, parseLegacyRegistry)
+export async function readLegacyUnit(
+  home: string,
+  mode: WorkspaceStorageMode = 'legacy',
+): Promise<LegacyRegistry | undefined> {
+  const location = storageUnitLocation(mode)
+  const text = await readOptionalText(homePath(home, location.path))
+  return text === undefined ? undefined : parseObject(location.path, text, parseLegacyRegistry)
 }
 
 /**
- * Read the v2 unit, requiring it.
+ * Whether a home carries a unit document at one path.
+ *
+ * Existence only: the caller needs to tell "never migrated" from "nothing to
+ * migrate", not to parse the document, and a present-but-broken unit must not
+ * read as absent.
  * @param home - harness home.
- * @returns the parsed unit.
- * @throws WorkspaceStorageError when the unit is absent or is not a v2 unit.
+ * @param relative - home-relative document path.
+ * @returns true when a file exists there.
+ * @throws the underlying error for anything but a missing path.
  */
-export async function readRequiredLegacyUnit(home: string): Promise<LegacyRegistry> {
-  const legacy = await readLegacyUnit(home)
+async function unitFileExists(home: string, relative: string): Promise<boolean> {
+  try {
+    return (await stat(homePath(home, relative))).isFile()
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
+/**
+ * Read the unit the mode serves, requiring it.
+ * @param home - harness home.
+ * @param mode - active storage mode, naming the document to read.
+ * @returns the parsed unit.
+ * @throws WorkspaceStorageError when the unit is absent or is not a registry unit.
+ */
+export async function readRequiredLegacyUnit(
+  home: string,
+  mode: WorkspaceStorageMode = 'legacy',
+): Promise<LegacyRegistry> {
+  const legacy = await readLegacyUnit(home, mode)
   if (legacy === undefined) {
+    const location = storageUnitLocation(mode)
     throw new WorkspaceStorageError(
-      `${LEGACY_REGISTRY_PATH} is absent; nothing to read or compare`,
+      `${location.path} is absent; nothing to read or compare`,
       'WORKSPACE_STORAGE_INDEX_MISSING',
     )
   }
@@ -435,8 +498,11 @@ export interface WorkspaceStorageAdoption {
  * @param home - harness home.
  * @returns whether an index was written and how many workspaces it holds.
  */
-export async function adoptWorkspaceStorageIndexes(home: string): Promise<WorkspaceStorageAdoption> {
-  const legacy = await readLegacyUnit(home)
+export async function adoptWorkspaceStorageIndexes(
+  home: string,
+  mode: WorkspaceStorageMode = 'legacy',
+): Promise<WorkspaceStorageAdoption> {
+  const legacy = await readLegacyUnit(home, mode)
   if (legacy === undefined) return { adopted: false, workspaces: 0 }
   await writeWorkspaceIndexes(home, projectIndexes(legacy))
   return { adopted: true, workspaces: legacy.workspaces.size }

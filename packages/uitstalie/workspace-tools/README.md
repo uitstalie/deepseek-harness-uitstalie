@@ -95,7 +95,7 @@ A card index holds the current state of each version, the latest active version,
 
 ### Workspace registry dual write
 
-`$DSH_HOME/storages/workspace.json` is a versioned unit (`workspace` v2) written by the workspace registry itself, so no consumer can wrap that write. The toolset therefore registers a mirror on the domain facility (`ctx.storageDomain.registerMirror`) and projects every committed registry state into two index documents under `$DSH_HOME/workspace/`: `registry.json` (v1, entries plus order, default Workspace, and the session and projection-cache pointers) and `archived.json` (v1, the archive set). The v2 unit stays authoritative for the whole window: the mirror only ever reads it, and a projection that disagrees with it is refused instead of written.
+`$DSH_HOME/storages/workspace.json` is a versioned unit (`workspace` v2) written by the workspace registry itself, so no consumer can wrap that write. The registry's medium is chosen by the `storage-domain` route: the toolset registers the `workspace-route` backend, which forwards to that unit in `legacy` and `dual` and serves `$DSH_HOME/storages-v3/workspace.json` in `unified`. The toolset therefore registers a mirror on the domain facility (`ctx.storageDomain.registerMirror`) and projects every committed registry state into two index documents under `$DSH_HOME/workspace/`: `registry.json` (v1, entries plus order, default Workspace, and the session and projection-cache pointers) and `archived.json` (v1, the archive set). The v2 unit stays authoritative for the whole window: the mirror only ever reads it, and a projection that disagrees with it is refused instead of written.
 
 `DSH_WORKSPACE_STORAGE` selects the mode; an absent or empty value is `legacy`.
 
@@ -103,9 +103,9 @@ A card index holds the current state of each version, the latest active version,
 |---|---|---|
 | `legacy` (default) | the v2 unit only; no mirror is registered | the v2 unit only; the index is not consulted |
 | `dual` | the v2 unit, then both indexes after every commit | the index first; the v2 unit when no index exists (counted); `WORKSPACE_STORAGE_DIVERGED` when both exist and disagree |
-| `unified` | the v2 unit and both indexes | the index only; a v2 unit without an index is `WORKSPACE_STORAGE_INDEX_MISSING` |
+| `unified` | the routed unit (`storages-v3/workspace.json`) and both indexes | the index only; a unit without an index is `WORKSPACE_STORAGE_INDEX_MISSING` |
 
-An unrecognized value fails at load with `WORKSPACE_STORAGE_MODE_INVALID` instead of falling back to a layout. `unified` retires the v2 unit as a *read* source; the write itself belongs to the registry's medium, so stopping it is a separate change.
+An unrecognized value fails at load with `WORKSPACE_STORAGE_MODE_INVALID` instead of falling back to a layout. The first `unified` open copies the v2 unit's document into the routed location and never writes the v2 unit again; an existing routed document is not overwritten, and a per-record unit refuses the copy with `WORKSPACE_STORAGE_ROUTE_UNSUPPORTED` instead of opening empty. The v2 unit stays readable as the rollback copy and as the seed source.
 
 `workspace/.dual-write.json` holds the window's counters: `legacyReadHits` (reads served by the v2 unit because no index existed), `lastVerify` (`at`, `ok`, `differences`, `mode`), and `lastMirror` (`at`, `ok`, optional `error`). The mirror records both after every commit, and `verify` records `lastVerify`. A present-but-unreadable counter file throws `WORKSPACE_STORAGE_COUNTER_CORRUPT` rather than reading as "no hits yet".
 

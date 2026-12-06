@@ -498,6 +498,10 @@ describe('verify and counters', () => {
     expect((await readDualWriteCounters(home))?.lastVerify?.at).not.toBe(AT)
     // The check's own mode is recorded with the check, never as the writer's.
     expect((await readDualWriteCounters(home))?.lastVerify?.mode).toBe('legacy')
+    // `unified` compares the unit that mode serves, so the check reads the
+    // unified location rather than the v2 one.
+    await mkdir(join(home, 'storages-v3'), { recursive: true })
+    await writeFile(join(home, 'storages-v3', 'workspace.json'), await text(join(home, LEGACY_REGISTRY_PATH)), 'utf8')
     await verifyWorkspaceStorage({ home, mode: 'unified' })
     expect((await readDualWriteCounters(home))?.lastVerify?.mode).toBe('unified')
     expect((await readDualWriteCounters(home))?.mode).toBeUndefined()

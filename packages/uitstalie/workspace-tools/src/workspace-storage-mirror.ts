@@ -32,11 +32,12 @@ import {
   adoptWorkspaceStorageIndexes,
   projectIndexes,
   readLegacyUnit,
+  storageUnitLocation,
   updateDualWriteCounters,
   writeWorkspaceIndexes,
 } from './workspace-storage-dual.ts'
 import type { Clock, WorkspaceStorageMode } from './workspace-storage-dual.ts'
-import { LEGACY_REGISTRY_PATH, compareIndexes } from './workspace-storage.ts'
+import { compareIndexes } from './workspace-storage.ts'
 import type { LegacyRegistry } from './workspace-storage.ts'
 
 /** Options the mirror and its mount accept. */
@@ -89,11 +90,11 @@ export function createWorkspaceStorageMirror(
       await ready
       const indexes = projectIndexes(domainRegistry(domain))
       const at = (options.now?.() ?? new Date()).toISOString()
-      const legacy = await readLegacyUnit(options.home)
+      const legacy = await readLegacyUnit(options.home, options.mode)
       const differences = legacy === undefined ? [] : compareIndexes(legacy, indexes.registry, indexes.archive)
       if (differences.length > 0) {
         const error = new WorkspaceStorageError(
-          `the committed registry projects to an index that does not match ${LEGACY_REGISTRY_PATH} `
+          `the committed registry projects to an index that does not match ${storageUnitLocation(options.mode).path} `
           + `(${differences.join('; ')}); the index write was refused`,
           'WORKSPACE_STORAGE_DIVERGED',
         )
@@ -137,7 +138,7 @@ export function mountWorkspaceStorageMirror(ctx: Context, options: WorkspaceStor
       'WORKSPACE_STORAGE_FACILITY_MISSING',
     )
   }
-  const adoption = adoptWorkspaceStorageIndexes(options.home)
+  const adoption = adoptWorkspaceStorageIndexes(options.home, options.mode)
   // The first mirrored write awaits `adoption` and reports its failure; this
   // handler only keeps a mount-time rejection from going unhandled.
   adoption.catch((error: unknown) => {

@@ -42,6 +42,12 @@ export const DUAL_WRITE_COUNTER_PATH = 'workspace/.dual-write.json'
 /** Home-relative path of the legacy registry unit. */
 export const LEGACY_REGISTRY_PATH = 'storages/workspace.json'
 
+/** Home-relative root holding the v2 units; the mode `unified` stops writing here. */
+export const LEGACY_STORAGE_ROOT = 'storages'
+
+/** Home-relative root holding the units the mode `unified` serves the workspace domain from. */
+export const UNIFIED_STORAGE_ROOT = 'storages-v3'
+
 /** Home-relative session log root recorded as a pointer, never copied. */
 export const SESSIONS_POINTER = 'sessions'
 
