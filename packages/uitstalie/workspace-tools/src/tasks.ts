@@ -50,6 +50,8 @@ import type {
 } from './records.ts'
 import { TASK_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
+import { archivedDecisions, residentDecisions } from './decision-residency.ts'
+import type { DecisionView } from './decision-residency.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { budgetLimitsOf, DEFAULT_MAX_ROUNDS, DEFAULT_MAX_TOKENS, DEFAULT_MAX_WALL_CLOCK_MS } from './budget.ts'
@@ -181,6 +183,16 @@ export interface WorkspaceTasksValue {
   readonly artifacts?: ArtifactView[]
   /** Cursor of the next page. */
   readonly nextCursor?: string
+  /** Resident ledger rows returned by `decisions` with no query. */
+  readonly resident?: DecisionView[]
+  /** Archived ledger rows a `decisions` query matched. */
+  readonly matches?: DecisionView[]
+  /** Ids of closed decisions the resident set left out. */
+  readonly archived?: string[]
+  /** Ids whose pointer the read withheld because the decision aged out. */
+  readonly pointerExpired?: string[]
+  /** Residency bounds the read applied. */
+  readonly policy?: { readonly residentClosedRows: number; readonly pointerTtlDays: number }
 }
 
 /**
@@ -217,8 +229,8 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       action: {
         type: 'string',
         required: true,
-        enum: ['list', 'get', 'create', 'update', 'receipt'],
-        description: '`list` returns summaries; `get` returns one task; `create`, `update`, and `receipt` mutate.',
+        enum: ['list', 'get', 'create', 'update', 'receipt', 'decisions'],
+        description: '`list` returns summaries; `get` returns one task; `decisions` reads the workspace ledger; `create`, `update`, and `receipt` mutate.',
       },
       workspace: {
         type: 'string',
@@ -236,6 +248,10 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       assignee: {
         type: 'string',
         description: 'Only list tasks assigned to this identity, or the assignee `update` records.',
+      },
+      query: {
+        type: 'string',
+        description: '`decisions` only: a decision id or a term; omit to read the resident set.',
       },
       title: {
         type: 'string',
@@ -383,7 +399,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       },
       limit: {
         type: 'integer',
-        description: 'Page size, 1 to 100; defaults to 20.',
+        description: 'Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit.',
       },
     },
     output: {
@@ -477,6 +493,18 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
               },
             },
           },
+          resident: { type: 'array', items: decisionViewSchema },
+          matches: { type: 'array', items: decisionViewSchema },
+          archived: { type: 'array', items: { type: 'string' } },
+          pointerExpired: { type: 'array', items: { type: 'string' } },
+          policy: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              residentClosedRows: { type: 'integer', required: true },
+              pointerTtlDays: { type: 'integer', required: true },
+            },
+          },
           nextCursor: { type: 'string' },
         },
       },
@@ -499,6 +527,8 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
             ...page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor },
           }
         }
+        case 'decisions':
+          return await readDecisions(ctx, scope.workspace, args, exec.signal)
         case 'create':
           return await createTask(ctx, scope.workspace, args, exec.agent, scope.crossWorkspace, exec.signal)
         case 'update':
@@ -511,6 +541,33 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
     },
   })
 }
+
+/** Output schema of one decision row as a ledger read returns it. */
+const decisionViewSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string', required: true },
+    at: { type: 'string', required: true },
+    request: { type: 'string', required: true },
+    judgment: { type: 'string', required: true },
+    target: { type: 'string', required: true },
+    taskId: { type: 'string' },
+    result: { type: 'string', required: true },
+    closedAt: { type: 'string' },
+    pointerExpired: { type: 'boolean' },
+    pointer: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        sessionId: { type: 'string', required: true },
+        seqFrom: { type: 'integer' },
+        seqTo: { type: 'integer' },
+        taskId: { type: 'string' },
+      },
+    },
+  },
+} as const satisfies ObjectValueSchemaSpec
 
 /** Output schema of one coverage entry. */
 const coverageSchema = {
@@ -1663,6 +1720,44 @@ async function artifactReferences(
 }
 
 /**
+ * Answer one ledger read.
+ *
+ * No `query` reads the resident set: every open decision plus the most recent
+ * closed ones, which is what a reader sees without asking for history. A
+ * `query` reads the archive by id or term. Rows past the pointer TTL carry
+ * their five elements and no pointer, in both cases: an old decision does not
+ * drag its reasoning back into the conversation.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspace - workspace whose ledger is read.
+ * @param args - the query and limit the caller passed.
+ * @param signal - cancellation for the store reads.
+ * @returns the resident set, or the archived matches.
+ */
+async function readDecisions(
+  ctx: Context,
+  workspace: Workspace,
+  args: { readonly query?: string | undefined; readonly limit?: number | undefined },
+  signal?: AbortSignal,
+): Promise<WorkspaceTasksValue> {
+  const query = args.query?.trim() ?? ''
+  if (query === '') {
+    const residency = await residentDecisions(ctx, String(workspace.id), signal === undefined ? {} : { signal })
+    return {
+      workspace: String(workspace.id),
+      resident: [...residency.resident],
+      archived: [...residency.archived],
+      pointerExpired: [...residency.pointerExpired],
+      policy: residency.policy,
+    }
+  }
+  const matches = await archivedDecisions(ctx, String(workspace.id), query, {
+    ...args.limit === undefined ? {} : { limit: args.limit },
+    ...signal === undefined ? {} : { signal },
+  })
+  return { workspace: String(workspace.id), matches: [...matches] }
+}
+
+/**
  * List one workspace's tasks, filtered and paged.
  * @param ctx - context carrying the store.
  * @param workspace - workspace whose tasks are listed.
@@ -1689,11 +1784,32 @@ async function listWorkspaceTasks(
 }
 
 /**
+ * Render one ledger read for the model.
+ * @param value - the `decisions` result.
+ * @returns one line per row, with the residency bounds stated once.
+ */
+function renderDecisions(value: WorkspaceTasksValue): string {
+  const rows = [...value.resident ?? [], ...value.matches ?? []]
+  const header = value.policy === undefined
+    ? `${String(rows.length)} archived decision(s)`
+    : `${String(value.resident?.length ?? 0)} resident decision(s); ${String(value.archived?.length ?? 0)} archived; `
+      + `closed rows kept: ${String(value.policy.residentClosedRows)}; pointer TTL: ${String(value.policy.pointerTtlDays)} day(s)`
+  if (rows.length === 0) return `${header}\n-`
+  return [
+    header,
+    ...rows.map(row => `- \`${row.id}\` · ${row.judgment} · ${oneLine(row.request, 160)} → ${row.taskId ?? row.target}`
+      + (row.closedAt === undefined ? ' · open' : ` · closed ${row.closedAt}`)
+      + (row.pointerExpired === true ? ' · reasoning pointer withheld' : '')),
+  ].join('\n')
+}
+
+/**
  * Render one tasks value for the model.
  * @param value - the tool result.
  * @returns the model-facing text.
  */
 function renderTasks(value: WorkspaceTasksValue): string {
+  if (value.resident !== undefined || value.matches !== undefined) return renderDecisions(value)
   const task = value.task
   if (task !== undefined) {
     const lines = [

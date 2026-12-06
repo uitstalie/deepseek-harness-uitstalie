@@ -22,6 +22,12 @@ import type {} from '@deepseek-ai/dsh-store-atom'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { createWorkspaceTasksService } from './service.ts'
 // uitstalie-deepseek-flash, 2026/12/05, P30, dual-write mirror mount
+import {
+  DECISION_POLICY_SERVICE,
+  DEFAULT_DECISION_POINTER_TTL_DAYS,
+  DEFAULT_RESIDENT_CLOSED_DECISIONS,
+} from './decision-residency.ts'
+import type { DecisionPolicy } from './decision-residency.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { mountWorkspaceStorageRoute } from './workspace-storage-route.ts'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
@@ -88,6 +94,10 @@ export interface Config {
   noticeTtlMs?: number
   /** Enforce that a turn started by a workspace_message must send a reply; default true. */
   replyGate?: boolean
+  /** Closed decisions kept resident by a ledger read; open ones are always resident. */
+  decisionResidentClosedRows?: number
+  /** Days after which a closed decision is answered without its reasoning pointer. */
+  decisionPointerTtlDays?: number
 }
 
 /** Validated lease schema; the minimums keep a typo from turning the idle window into no lease at all. */
@@ -100,6 +110,8 @@ export const Config: z<Config> = z.object({
   noticeMaxPerTask: z.number().step(1).min(1).default(DEFAULT_NOTICE_MAX_PER_TASK),
   noticeTtlMs: z.number().step(1).min(1).default(DEFAULT_NOTICE_TTL_MS),
   replyGate: z.boolean().default(true),
+  decisionResidentClosedRows: z.number().step(1).min(0).default(DEFAULT_RESIDENT_CLOSED_DECISIONS),
+  decisionPointerTtlDays: z.number().step(1).min(0).default(DEFAULT_DECISION_POINTER_TTL_DAYS),
 })
 
 /**
@@ -133,6 +145,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
   })
   mountReplyGate(ctx, { mode: (config.replyGate ?? true) ? 'enforce' : 'off' })
+  ctx.provide(DECISION_POLICY_SERVICE, {
+    residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
+    pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
+  } satisfies DecisionPolicy)
   const registration = ctx.dafeiyu.register({
     id: WORKSPACE_TOOLSET_CAPABILITY_ID,
     contractVersion: WORKSPACE_TOOLSET_CONTRACT_VERSION,
