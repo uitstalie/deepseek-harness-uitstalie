@@ -166,7 +166,7 @@ Use session_search to find relevant work from prior sessions, or session_event_s
 
 #### 模型看到什么
 
-当搜索提供方报告全文索引处于 `building` 时，两个搜索工具返回纯文本结果，点名进度、阶段与索引路径，并说明本次搜索未执行。提供方报告 `failed` 时，返回建库失败原因与索引路径。`disabled` 仍走经清洗的 `SESSION_QUERY_SEARCH_DISABLED` 失败。精确读取与追踪从不等候索引。
+当搜索提供方报告全文索引处于 `building` 时，两个搜索工具返回纯文本结果，点名进度、阶段与索引路径，并说明本次搜索未执行。提供方报告 `failed` 时，返回建库失败原因与索引路径。`disabled` 仍走经清洗的 `SESSION_QUERY_SEARCH_DISABLED` 失败。精确读取与追踪从不等候索引。 <!-- BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 索引未就绪/失败的模型可见文本 -->
 
 #### Token 影响
 
@@ -174,9 +174,7 @@ Use session_search to find relevant work from prior sessions, or session_event_s
 
 #### KV Cache 影响
 
-无；该结果是普通仅追加的工具输出。
-
-<!-- END uitstalie-deepseek-flash -->
+无；该结果是普通仅追加的工具输出。 <!-- END uitstalie-deepseek-flash -->
 
 ## 已知限制与延期工作
 
