@@ -1257,6 +1257,13 @@ async function appendReceipt(
   if (args.stateVersion !== undefined && (!Number.isInteger(args.stateVersion.version) || args.stateVersion.version < 1)) {
     throw new ToolArgsError(['stateVersion.version must be a positive integer'])
   }
+  // uitstalie-deepseek-flash, 2026/12/06, P33, 收工必须引用它读过的状态卡版本
+  if (effective === 'done' && args.stateVersion === undefined) {
+    throw new ToolArgsError([
+      'a done receipt must cite the state card version it worked from '
+      + '(read the card with workspace_context first, then pass stateVersion)',
+    ])
+  }
   const currentState = await readCaseVersion(ctx, String(workspace.id), taskId, signal)
   const stale = isStateStale(args.stateVersion, currentState)
   const receipt = {

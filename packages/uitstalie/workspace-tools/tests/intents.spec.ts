@@ -18,6 +18,7 @@ import {
   mountWorkspaceTools,
   objectValue,
   registerWorkspace,
+  stateVersionOf,
   textOf,
   valueOf,
 } from './harness.ts'
@@ -216,6 +217,20 @@ async function updateTask(
  * @param taskId - task to start.
  */
 let startCounter = 0
+/**
+ * Record one milestone so a closing receipt has a card version to cite.
+ * @param workspace - workspace owning the task.
+ * @param taskId - task whose card is written.
+ * @returns the version and hash the card now carries.
+ */
+async function citeCard(workspace: TestWorkspace, taskId: string): Promise<{ readonly version: number; readonly hash: string }> {
+  const written = await callTool(mounted.ctx, superAgent, 'workspace_context', {
+    action: 'write', workspace: String(workspace.id), taskId, next: 'closing',
+  })
+  expect(written.isError, written.isError ? textOf(written) : '').toBe(false)
+  return stateVersionOf(written)
+}
+
 async function startTask(workspace: TestWorkspace, taskId: string): Promise<void> {
   startCounter += 1
   const started = await updateTask(workspace, taskId, 'in_progress', `start-${taskId}-${String(startCounter)}`)
@@ -491,12 +506,14 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
   const noAlignment = await updateTask(workspaceA, taskId, 'done', 'done-no-alignment')
   expectCode(noAlignment, 'INTENT_ALIGNMENT_MISSING')
 
+  const cited = await citeCard(workspaceA, taskId)
   const incompleteAlignment = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt',
     workspace: String(workspaceA.id),
     taskId,
     status: 'done',
     requestId: 'receipt-incomplete',
+    stateVersion: cited,
     alignment: alignmentOf(card,
       [{ point: 'acceptance[0]', status: 'satisfied', evidence: 'the suite passes' }],
       []),
@@ -509,6 +526,7 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
     taskId,
     status: 'done',
     requestId: 'receipt-unsatisfied',
+    stateVersion: cited,
     alignment: alignmentOf(card,
       [{ point: 'acceptance[0]', status: 'not_satisfied', evidence: 'the suite still fails' }],
       [{ point: 'boundaries[0]', status: 'respected', evidence: 'git diff shows no docs change' }]),
@@ -544,6 +562,7 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
     taskId,
     status: 'done',
     requestId: 'receipt-passed',
+    stateVersion: cited,
     alignment: alignmentOf(card,
       [{ point: 'acceptance[0]', status: 'satisfied', evidence: 'the suite passes' }],
       [{ point: 'boundaries[0]', status: 'respected', evidence: 'git diff shows no docs change' }]),
@@ -683,7 +702,7 @@ test('a task with only a goal gets defaults and a generated request id', async (
   // A receipt without requestId still completes a cardless task.
   await startTask(workspaceA, firstId)
   const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
-    action: 'receipt', workspace: String(workspaceA.id), taskId: firstId, status: 'done',
+    action: 'receipt', workspace: String(workspaceA.id), taskId: firstId, status: 'done', stateVersion: await citeCard(workspaceA, firstId),
   })
   expect(receipt.isError, textOf(receipt)).toBe(false)
 })
@@ -719,6 +738,7 @@ test('a task without an intent card records and completes without an alignment c
     taskId,
     status: 'done',
     requestId: 'receipt-cardless',
+    stateVersion: await citeCard(workspaceA, taskId),
   })
   expect(done.isError).toBe(false)
   expect(valueOf(done)).toMatchObject({ status: 'done' })

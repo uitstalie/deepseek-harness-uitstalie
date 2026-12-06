@@ -55,7 +55,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`, `ctx.workflowEngine`, `ctx.systemPrompt`, `a calling Agent (exec.agent parents the script children)` | `tool/call`, `tool/result` | `workflow`: exempt | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -3400,6 +3400,72 @@ Publish, reference, request, grant, and read artifact references in a workspace.
 
 Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uitstalie/workspace-tools/src/artifacts.ts)
 
+### `workspace_context`
+
+Read or write the state card of one dispatch task. `read` returns the card and its version; `write` records a milestone — settled conclusions, open questions, failed paths, key files, next step — and mints the next version. The card is a workspace file, so a milestone survives an interrupted session; a done receipt must cite the version it worked from. Omit `taskId` for this session's task. Write at milestones.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`read` the card; `write` a milestone.",
+      "enum": [
+        "read",
+        "write"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task; defaults to this session's task."
+    },
+    "request": {
+      "type": "string",
+      "description": "`write`: the current task in one line; defaults to the goal."
+    },
+    "judgment": {
+      "type": "string",
+      "description": "`write`: settled conclusion and reason; keeps the current value."
+    },
+    "open": {
+      "type": "array",
+      "description": "`write`: open questions (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "type": "array",
+      "description": "`write`: tried and rejected paths (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "`write`: key files (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next": {
+      "type": "string",
+      "description": "`write`: the one-line next step."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitstalie/workspace-tools/src/context.ts)
+
 ### `workspace_intents`
 
 Deprecated alias; use `<name>_<action>` instead. Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope.
@@ -4883,13 +4949,14 @@ Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispat
   "properties": {
     "action": {
       "type": "string",
-      "description": "`list` returns summaries; `get` returns one task; `create`, `update`, and `receipt` mutate.",
+      "description": "`list` returns summaries; `get` returns one task; `decisions` reads the workspace ledger; `create`, `update`, and `receipt` mutate.",
       "enum": [
         "list",
         "get",
         "create",
         "update",
-        "receipt"
+        "receipt",
+        "decisions"
       ]
     },
     "workspace": {
@@ -4915,6 +4982,10 @@ Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispat
     "assignee": {
       "type": "string",
       "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "query": {
+      "type": "string",
+      "description": "`decisions` only: a decision id or a term; omit to read the resident set."
     },
     "title": {
       "type": "string",
@@ -5161,7 +5232,7 @@ Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispat
     },
     "limit": {
       "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
+      "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
     }
   },
   "required": [
@@ -5391,7 +5462,7 @@ List the dispatch tasks of a workspace.
     },
     "limit": {
       "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
+      "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
     }
   }
 }

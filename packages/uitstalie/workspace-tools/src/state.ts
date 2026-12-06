@@ -54,6 +54,13 @@ export interface CaseCard {
   readonly decisions: readonly string[]
   /** ISO-8601 instant of the state write. */
   readonly updatedAt: string
+  // uitstalie-deepseek-flash, 2026/12/06, P33, 里程碑卡的三段：未决、失败路径、关键文件
+  /** Open questions the next session still has to answer. */
+  readonly open?: readonly string[]
+  /** Paths already tried and rejected, kept so they are not re-tried. */
+  readonly failed?: readonly string[]
+  /** Files that carry the work, so a successor reads them first. */
+  readonly files?: readonly string[]
 }
 
 /** One parsed case card: its body, version, and hash. */
@@ -108,8 +115,35 @@ export function caseBody(card: CaseCard): string {
     `- next: ${oneLine(card.next, CASE_NEXT_LIMIT) || '-'}`,
     `- updated: ${card.updatedAt}`,
     `- decisions: ${card.decisions.length === 0 ? '-' : card.decisions.join(', ')}`,
+    ...milestoneBullets(card),
     '',
   ].join('\n')
+}
+
+/**
+ * Render the milestone bullets a card carries.
+ *
+ * Absent and empty are the same thing here: a card that names no open question
+ * writes no `open` bullet, so an older card and a card written without them
+ * read identically.
+ * @param card - the case to render.
+ * @returns one bullet per non-empty milestone section.
+ */
+function milestoneBullets(card: CaseCard): readonly string[] {
+  return ([['open', card.open], ['failed', card.failed], ['files', card.files]] as const)
+    .filter(([, values]) => values !== undefined && values.length > 0)
+    .map(([name, values]) => `- ${name}: ${(values ?? []).map(item => oneLine(item, CASE_NEXT_LIMIT)).join('; ')}`)
+}
+
+/**
+ * Read one milestone section back.
+ * @param value - the bullet's value, or undefined when the card has none.
+ * @returns the items, or undefined when the section is absent or `-`.
+ */
+function milestoneItems(value: string | undefined): readonly string[] | undefined {
+  if (value === undefined || value === '-') return undefined
+  const items = value.split(';').map(item => item.trim()).filter(item => item !== '')
+  return items.length === 0 ? undefined : items
 }
 
 /**
@@ -141,6 +175,10 @@ export function parseCaseCard(text: string): ParsedCaseCard | undefined {
     fields.set(field[1] ?? '', field[2] ?? '')
   }
   const taskId = (lines.find(line => line.startsWith('# Case ')) ?? '').slice('# Case '.length).trim()
+  const open = milestoneItems(fields.get('open'))
+  const failed = milestoneItems(fields.get('failed'))
+  const files = milestoneItems(fields.get('files'))
+
   const decisions = (fields.get('decisions') ?? '-') === '-'
     ? []
     : (fields.get('decisions') ?? '').split(',').map(part => part.trim()).filter(part => part !== '')
@@ -154,6 +192,9 @@ export function parseCaseCard(text: string): ParsedCaseCard | undefined {
       next: fields.get('next') ?? '-',
       decisions,
       updatedAt: fields.get('updated') ?? '',
+      ...open === undefined ? {} : { open },
+      ...failed === undefined ? {} : { failed },
+      ...files === undefined ? {} : { files },
     },
     version: Number(matched[1]),
     hash: matched[2] ?? '',
@@ -182,6 +223,26 @@ export async function readCaseVersion(
   if (stored === undefined) return undefined
   const parsed = parseCaseCard(stored.text)
   return parsed === undefined ? undefined : { version: parsed.version, hash: parsed.bodyHash }
+}
+
+/**
+ * Read one case card with its parsed content.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param workspaceId - workspace that owns the card.
+ * @param taskId - task whose card is read.
+ * @param signal - cancellation for the store read.
+ * @returns the text and its parse, or undefined when the card is absent or unparseable.
+ */
+export async function readCaseCard(
+  ctx: Context,
+  workspaceId: string,
+  taskId: string,
+  signal?: AbortSignal,
+): Promise<{ readonly text: string; readonly parsed: ParsedCaseCard } | undefined> {
+  const stored = await readStateText(ctx, caseStatePath(workspaceId, taskId), signal)
+  if (stored === undefined) return undefined
+  const parsed = parseCaseCard(stored.text)
+  return parsed === undefined ? undefined : { text: stored.text, parsed }
 }
 
 /**

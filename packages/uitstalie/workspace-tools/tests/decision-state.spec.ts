@@ -17,6 +17,7 @@ import {
   mountWorkspaceTools,
   registerWorkspace,
   seedRecord,
+  stateVersionOf,
   textOf,
   valueOf,
 } from './harness.ts'
@@ -434,8 +435,15 @@ test('done without a receipt is refused until one is appended', async () => {
     action: 'update', workspace: String(workspace.id), taskId: receiptTask, status: 'in_progress',
   })
   expect(open.isError, textOf(open)).toBe(false)
+  // A closing receipt cites the card version it worked from, so the worker
+  // records a milestone first (the dispatch path would normally have written one).
+  const card = await callTool(mounted.ctx, superAgent, 'workspace_context', {
+    action: 'write', workspace: String(workspace.id), taskId: receiptTask, next: 'finish',
+  })
+  expect(card.isError, textOf(card)).toBe(false)
   const closing = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt', workspace: String(workspace.id), taskId: receiptTask, status: 'done', note: 'finished',
+    stateVersion: stateVersionOf(card),
   })
   expect(closing.isError, textOf(closing)).toBe(false)
   expect((valueOf(closing) as { readonly status: string }).status).toBe('done')

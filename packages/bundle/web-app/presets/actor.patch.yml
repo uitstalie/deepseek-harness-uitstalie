@@ -48,6 +48,7 @@
             config:
               allow:
                 - session_event_read
+                - workspace_context
                 - read
                 - write
                 - edit

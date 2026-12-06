@@ -198,12 +198,21 @@ describe('workspace toolset writes under workspace-write', () => {
       requestId: 'task-sandbox-start',
     }))
     expect(started.status).toBe('in_progress')
+    // The worker records a milestone first: a closing receipt cites the card
+    // version it worked from.
+    const milestone = valueOf(await callTool(mounted.agent, 'workspace_context', {
+      action: 'write',
+      workspace: String(mounted.workspace.id),
+      taskId,
+      next: 'close the case',
+    }))
     const receipt = valueOf(await callTool(mounted.agent, 'workspace_tasks', {
       action: 'receipt',
       workspace: String(mounted.workspace.id),
       taskId,
       status: 'done',
       requestId: 'task-sandbox-done',
+      stateVersion: { version: milestone.version as number, hash: milestone.hash as string },
       alignment: {
         intentId: card.intentId,
         intentVersion: card.version,

@@ -13,6 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { workspaceArtifactsTool } from './artifacts.ts'
 import { askUserQuestionPlusTool } from './ask.ts'
+import { workspaceContextTool } from './context.ts'
 import { workspaceIntentsTool } from './intents.ts'
 import { workspaceMessageTool } from './messages.ts'
 import { workspaceSessionsTool } from './sessions.ts'
@@ -55,5 +56,6 @@ export function workspaceTools(ctx: Context): readonly ToolDefinition[] {
     { ...workspaceArtifactsTool(ctx), minRole: 'subagent' },
     alias(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
+    { ...workspaceContextTool(ctx), minRole: 'subagent' },
   ]
 }

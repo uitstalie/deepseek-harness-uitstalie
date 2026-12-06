@@ -43,6 +43,18 @@ import * as WorkspaceTools from '../src/api.ts'
 /** Signal for tool calls that are not cancelled. */
 export const signal = new AbortController().signal
 
+/**
+ * The state version a `workspace_context write` returned, in the shape a
+ * receipt cites.
+ * @param result - the tool result of the milestone write.
+ * @returns the version and hash the card now carries.
+ */
+export function stateVersionOf(result: ToolExecutionResult): { readonly version: number; readonly hash: string } {
+  if (result.isError) throw new Error(`the milestone write failed: ${textOf(result)}`)
+  const value = valueOf(result) as { readonly version: number; readonly hash: string }
+  return { version: value.version, hash: value.hash }
+}
+
 /** Minimal concrete query service: no search backend, so session search is empty. */
 export class TestSessionQueryEngine extends SessionQueryEngine {
   override searchSessions(
