@@ -22,6 +22,8 @@ import {
   objectValue,
   registerWorkspace,
   seedRecord,
+  stateVersionOf,
+  textOf,
   valueOf,
 } from './harness.ts'
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
@@ -253,7 +255,12 @@ test('done and cancelled tasks stop notifying', async () => {
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: cancelled, status: 'cancelled' })
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: done, status: 'in_progress' })
   await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'receipt', taskId: done, status: 'in_progress' })
-  await callTool(mounted.ctx, dispatcher, 'workspace_tasks', { action: 'update', taskId: done, status: 'done' })
+  const card = await callTool(mounted.ctx, dispatcher, 'workspace_context', { action: 'read', taskId: done })
+  expect(card.isError, textOf(card)).toBe(false)
+  const closed = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', {
+    action: 'receipt', taskId: done, status: 'done', stateVersion: stateVersionOf(card),
+  })
+  expect(closed.isError, textOf(closed)).toBe(false)
 
   await finishTurn()
   await sleep(80)

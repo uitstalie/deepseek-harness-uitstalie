@@ -407,7 +407,7 @@ test('a failed delivery appends a failed row and keeps the pending row', async (
   expect(await ledgerRows()).toHaveLength(3)
 })
 
-test('done without a receipt is refused until one is appended', async () => {
+test('update never closes a task; only a done receipt does', async () => {
   const taskId = await createTask('done gate')
   const started = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'update', workspace: String(workspace.id), taskId, status: 'in_progress',
@@ -416,14 +416,18 @@ test('done without a receipt is refused until one is appended', async () => {
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'update', workspace: String(workspace.id), taskId, status: 'done',
   })
-  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_TASK_NO_RECEIPT' } } })
+  expect(refused).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_TASK_TRANSITION' } } })
 
   const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt', workspace: String(workspace.id), taskId, status: 'in_progress', note: 'work recorded',
   })
   expect(receipt.isError, textOf(receipt)).toBe(false)
+  const cited = await callTool(mounted.ctx, superAgent, 'workspace_context', {
+    action: 'read', workspace: String(workspace.id), taskId,
+  })
+  expect(cited.isError, textOf(cited)).toBe(false)
   const done = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
-    action: 'update', workspace: String(workspace.id), taskId, status: 'done',
+    action: 'receipt', workspace: String(workspace.id), taskId, status: 'done', stateVersion: stateVersionOf(cited),
   })
   expect(done.isError, textOf(done)).toBe(false)
   expect((valueOf(done) as { readonly status: string }).status).toBe('done')

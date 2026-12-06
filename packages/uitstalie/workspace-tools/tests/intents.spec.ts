@@ -503,10 +503,17 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
   await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt', workspace: String(workspaceA.id), taskId, status: 'in_progress',
   })
-  const noAlignment = await updateTask(workspaceA, taskId, 'done', 'done-no-alignment')
+  const cited = await citeCard(workspaceA, taskId)
+  const noAlignment = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'receipt',
+    workspace: String(workspaceA.id),
+    taskId,
+    status: 'done',
+    requestId: 'done-no-alignment',
+    stateVersion: cited,
+  })
   expectCode(noAlignment, 'INTENT_ALIGNMENT_MISSING')
 
-  const cited = await citeCard(workspaceA, taskId)
   const incompleteAlignment = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt',
     workspace: String(workspaceA.id),
@@ -536,7 +543,6 @@ test('§11.10(6) a receipt with a deviation cannot move the task to done', async
   expect((valueOf(unsatisfied) as { deviations: string[] }).deviations).toContain('acceptance acceptance[0]: not_satisfied')
   const afterUnsatisfied = await callTool(mounted.ctx, agentA, 'workspace_tasks', { action: 'get', taskId })
   expect((valueOf(afterUnsatisfied) as { task: { status: string } }).task.status).toBe('waiting_review')
-  expectCode(await updateTask(workspaceA, taskId, 'done', 'done-deviation'), 'INTENT_ALIGNMENT_UNSATISFIED')
 
   await startTask(workspaceA, taskId)
   const violated = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {

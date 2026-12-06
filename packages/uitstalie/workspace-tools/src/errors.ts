@@ -141,7 +141,6 @@ export class WorkspaceQuestionError extends HarnessError {
 export type WorkspaceTaskCode =
   | 'WORKSPACE_TASK_FORBIDDEN'
   | 'WORKSPACE_TASK_TRANSITION'
-  | 'WORKSPACE_TASK_NO_RECEIPT'
 
 /** A task mutation was refused by the dispatcher rule or the state machine. */
 export class WorkspaceTaskError extends HarnessError {

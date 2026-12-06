@@ -152,11 +152,33 @@ test('a citation that no longer matches the task record is stale and still recor
   expect(stored?.task.stateStale).toBe(true)
 })
 
-test('a task with no card still needs a receipt before update closes it', async () => {
-  await seedTaskWithoutCard('task-legacy', 'pending')
-  const refused = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+test('update never closes a task, with or without a card', async () => {
+  const carded = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'done',
+  })
+  expect(carded.isError).toBe(true)
+  expect(textOf(carded)).toContain('append a receipt with status done')
+
+  await seedTaskWithoutCard('task-legacy', 'waiting_review')
+  const cardless = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'update', workspace: String(workspace.id), taskId: 'task-legacy', status: 'done',
   })
-  expect(refused.isError).toBe(true)
-  expect(textOf(refused)).toContain('cannot move from pending to done')
+  expect(cardless.isError).toBe(true)
+  expect(textOf(cardless)).toContain('append a receipt with status done')
+
+  const stored = await readTask(mounted.ctx, String(workspace.id), 'task-legacy')
+  expect(stored?.task.status).toBe('waiting_review')
+})
+
+test('update still moves a task to the other statuses', async () => {
+  const moved = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'in_progress',
+  })
+  expect(moved.isError, textOf(moved)).toBe(false)
+  expect((valueOf(moved) as { readonly status: string }).status).toBe('in_progress')
+  const cancelled = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'update', workspace: String(workspace.id), taskId, status: 'cancelled',
+  })
+  expect(cancelled.isError, textOf(cancelled)).toBe(false)
+  expect((valueOf(cancelled) as { readonly status: string }).status).toBe('cancelled')
 })

@@ -215,8 +215,9 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       + 'idempotent). When the caller supplies an active intent card version in the task\'s workspace, `create` also '
       + 'requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, '
       + 'proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. '
-      + '`update` moves the task state and `receipt` appends the executor\'s alignment against the referenced card '
-      + 'version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
+      + '`update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; '
+      + '`receipt` appends the executor\'s alignment against the referenced card version, when the task has one, and '
+      + 'is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
       + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the '
       + 'task\'s state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked '
       + '`stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` '
@@ -1199,8 +1200,15 @@ async function updateTask(
     }
   }
   if (args.status !== undefined) {
+    // uitstalie-deepseek-flash, 2026/12/06, P36, 收工只有一条路径：done 由 receipt 追加，update 不再能置 done
+    if (args.status === 'done') {
+      throw new WorkspaceTaskError(
+        'update cannot move a task to done; append a receipt with status done instead '
+        + '(a task with no state card cites taskUpdatedAt there)',
+        'WORKSPACE_TASK_TRANSITION',
+      )
+    }
     assertTransition(stored.task.status, args.status)
-    if (args.status === 'done') await requireDoneGate(ctx, workspace, stored.task, undefined, signal)
   }
   const next: TaskRecord = {
     ...stored.task,
@@ -1270,7 +1278,7 @@ async function appendReceipt(
   let effective = status
   let deviations: string[] | undefined
   if (status === 'done') {
-    const gate = await doneGate(ctx, workspace, stored.task, alignment, signal, { withReceipt: true })
+    const gate = await doneGate(ctx, workspace, stored.task, alignment, signal)
     if (!gate.ok) {
       if (gate.code === 'INTENT_ALIGNMENT_UNSATISFIED') {
         effective = gate.effectiveStatus
@@ -1353,32 +1361,11 @@ async function appendReceipt(
   }
 }
 
-/**
- * Refuse `done` unless the latest recorded alignment covers every card point
- * and reports no unsatisfied acceptance point or violated boundary.
- * @param ctx - context carrying the store.
- * @param workspace - workspace that owns the task.
- * @param task - task about to move to `done`.
- * @param alignment - alignment supplied by this call, when it supplied one.
- * @param signal - cancellation for the store reads.
- * @returns the gate outcome.
- */
-async function requireDoneGate(
-  ctx: Context,
-  workspace: Workspace,
-  task: TaskRecord,
-  alignment: TaskAlignment | undefined,
-  signal: AbortSignal | undefined,
-): Promise<void> {
-  const gate = await doneGate(ctx, workspace, task, alignment, signal)
-  if (!gate.ok) throw gate.error
-}
-
 /** Refusal from the `done` gate, with the state a deviation moves the task to. */
 type DoneGateRefusal =
   | {
     readonly ok: false
-    readonly code: 'NO_RECEIPT' | 'INTENT_ALIGNMENT_MISSING' | 'INTENT_ALIGNMENT_INCOMPLETE' | 'INTENT_INVALID' | 'INTENT_INCOMPLETE'
+    readonly code: 'INTENT_ALIGNMENT_MISSING' | 'INTENT_ALIGNMENT_INCOMPLETE' | 'INTENT_INVALID' | 'INTENT_INCOMPLETE'
     readonly error: WorkspaceIntentError | WorkspaceTaskError
   }
   | {
@@ -1399,7 +1386,6 @@ type DoneGate = { readonly ok: true } | DoneGateRefusal
  * @param task - task about to move to `done`.
  * @param alignment - alignment supplied by this call, when it supplied one.
  * @param signal - cancellation for the store reads.
- * @param options - whether the call appends the receipt that closes the task.
  * @returns the gate outcome.
  */
 async function doneGate(
@@ -1408,19 +1394,7 @@ async function doneGate(
   task: TaskRecord,
   alignment: TaskAlignment | undefined,
   signal: AbortSignal | undefined,
-  options: { readonly withReceipt?: boolean } = {},
 ): Promise<DoneGate> {
-  if (options.withReceipt !== true && task.receipts.length === 0) {
-    return {
-      ok: false,
-      code: 'NO_RECEIPT',
-      error: new WorkspaceTaskError(
-        `task ${task.taskId} cannot move to done without a receipt; append one with `
-        + 'workspace_tasks receipt (status done) or record the work it did first',
-        'WORKSPACE_TASK_NO_RECEIPT',
-      ),
-    }
-  }
   if (task.intentId === undefined || task.intentVersion === undefined) return { ok: true }
   const effective = alignment ?? latestAlignment(task)
   if (effective === undefined) {
