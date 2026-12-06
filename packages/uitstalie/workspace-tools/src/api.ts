@@ -30,7 +30,6 @@ import {
 import type { DecisionPolicy } from './decision-residency.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { provideDispatchRelations } from './dispatch-relations.ts'
-import { mountWorkspaceStorageRoute } from './workspace-storage-route.ts'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
@@ -126,8 +125,6 @@ export const Config: z<Config> = z.object({
  */
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
-  // uitstalie-deepseek-flash, 2026/12/06, P30, route the workspace domain so mode unified stops writing the v2 unit
-  mountWorkspaceStorageRoute(ctx, resolveDshHome())
   // uitstalie-deepseek-flash, 2026/12/06, P32, 把派发关系发布成服务，供会话回读授权判定
   provideDispatchRelations(ctx)
   // uitstalie-deepseek-flash, 2026/12/05, P30, mirror the workspace registry into the unified layout

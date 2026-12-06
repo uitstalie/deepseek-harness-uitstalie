@@ -21,7 +21,7 @@
       name: '@deepseek-ai/dsh-models-dev'
 
 # 停写 v2 的落点：`workspace` 域改由分支自带后端 `workspace-route`
-# （`workspace-tools` 的 `mountWorkspaceStorageRoute`）服务。该后端按
+# （`@deepseek-ai/dsh-workspace-tools/startup` 注册）服务。该后端按
 # `DSH_WORKSPACE_STORAGE` 分流：legacy/dual 原样转发到 `json`（`storages/`），
 # unified 从 `storages-v3/` 服务并在切换后首次打开时从 v2 单元播种。
 #
@@ -33,3 +33,10 @@
     routes:
       superagent_dispatch: sqlite
       workspace: workspace-route
+
+# 路由后端必须由只依赖 storage 的插件发布：workspace-tools 自身 inject 了
+# workspaceRegistry，若由它提供这个后端就会形成环
+# （registry → storageDomain → workspace-route → workspace-tools → registry）。
+- insert:
+    - id: workspace-storage-route
+      name: '@deepseek-ai/dsh-workspace-tools/startup'
