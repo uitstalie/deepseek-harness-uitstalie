@@ -542,6 +542,10 @@
       "@deepseek-ai/dsh-persona-card/src/*": ["./packages/uitstalie/persona-card/src/*"],
       "@deepseek-ai/dsh-system-environment/src/*": ["./packages/uitstalie/system-environment/src/*"],
       // END uitstalie-k3
+      // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 两个子路径入口（workspace-tools/startup、agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
+      "@deepseek-ai/dsh-workspace-tools/startup": ["./packages/uitstalie/workspace-tools/src/startup.ts"],
+      "@deepseek-ai/dsh-agent-preset/tool-defer": ["./packages/preset/agent-preset/src/tool-defer.ts"],
+      // END uitstalie-deepseek-flash
       // BEGIN uitstalie-k3, 2026/08/31, task8, client 包命名（dsh-client-ui-*）与 uitstalie 目录前缀不吻合，生成器无法推断，手写根别名
       "@deepseek-ai/dsh-client-ui-models-dev": ["./packages/uitstalie/ui-models-dev/src"],
       "@deepseek-ai/dsh-client-ui-tool-dsh-store": ["./packages/uitstalie/ui-tool-dsh-store/src"],

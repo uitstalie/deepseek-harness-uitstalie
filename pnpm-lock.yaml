@@ -3300,6 +3300,9 @@ importers:
       '@deepseek-ai/dsh-working-directory':
         specifier: workspace:*
         version: link:../../session/working-directory
+      '@deepseek-ai/dsh-workspace-tools':
+        specifier: workspace:*
+        version: link:../../uitstalie/workspace-tools
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
