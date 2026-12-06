@@ -1243,6 +1243,67 @@ describe('workspace authority and lineage redaction', () => {
     expect(text(titled)).not.toContain('secret moved title')
   })
 
+  // uitstalie-deepseek-flash, 2026/12/06, P32, 派发关系授权的跨工作区回读
+  it('lets a dispatcher read the cross-workspace Session it dispatched into', async () => {
+    const mounted = await mount()
+    const target = await createSession(mounted.ctx, 'dispatched-target', '/outside')
+    target.append(
+      'user/message',
+      createUserMessage({
+        content: [{ type: 'text', text: 'dispatched payload' }], source: { kind: 'user' },
+      }),
+      { surfaceOp: 'append' },
+    )
+    mounted.ctx.provide('workspaceDispatchRelations', {
+      sentBy: (source: string, destination: string) =>
+        Promise.resolve(source === String(mounted.caller.id) && destination === String(target.id)),
+    })
+
+    const read = await mounted.call('session_event_read', { session_id: target.id, seq: 0 })
+    expect(errorCode(read)).toBeUndefined()
+    expect(text(read)).toContain('dispatched payload')
+
+    const trace = await mounted.call('session_trace', { session_id: target.id })
+    expect(errorCode(trace)).toBeUndefined()
+  })
+
+  it('refuses the relation another pair recorded, and the reverse direction', async () => {
+    const mounted = await mount()
+    const target = await createSession(mounted.ctx, 'unrelated-target', '/outside')
+    target.append(
+      'user/message',
+      createUserMessage({
+        content: [{ type: 'text', text: 'other payload' }], source: { kind: 'user' },
+      }),
+      { surfaceOp: 'append' },
+    )
+    mounted.ctx.provide('workspaceDispatchRelations', {
+      // Records a relation, but never for this caller and target.
+      sentBy: (source: string, destination: string) =>
+        Promise.resolve(source === String(target.id) && destination === String(mounted.caller.id)),
+    })
+
+    const read = await mounted.call('session_event_read', { session_id: target.id, seq: 0 })
+    expect(errorCode(read)).toBe('SESSION_QUERY_TOOL_UNAUTHORIZED')
+    expect(text(read)).not.toContain('other payload')
+  })
+
+  it('keeps the same-workspace grant without any dispatch relation provider', async () => {
+    const mounted = await mount()
+    const sibling = await createSession(mounted.ctx, 'sibling', '/work')
+    sibling.append(
+      'user/message',
+      createUserMessage({
+        content: [{ type: 'text', text: 'sibling payload' }], source: { kind: 'user' },
+      }),
+      { surfaceOp: 'append' },
+    )
+
+    const read = await mounted.call('session_event_read', { session_id: sibling.id, seq: 0 })
+    expect(errorCode(read)).toBeUndefined()
+    expect(text(read)).toContain('sibling payload')
+  })
+
   it('rejects a default self read when its same-id observation moved after caller capture', async () => {
     const mounted = await mount()
     const appendLegacy = mounted.caller.append.bind(mounted.caller) as unknown as (

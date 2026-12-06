@@ -24,7 +24,36 @@ interface Caller {
   readonly header: SessionHeader
   /** The caller's own-session boundary fold (the `turnBoundary` projection). */
   readonly boundary: TurnBoundaryProjection
+  // uitstalie-deepseek-flash, 2026/12/06, P32, 派发关系授权的目标会话（仅本次工具调用有效）
+  /** Targets this run may read because the caller dispatched into them. */
+  readonly dispatchedTargets: Set<string>
 }
+
+// uitstalie-deepseek-flash, 2026/12/06, P32, 派发关系查询：读 workspace-tools 发布的服务
+/** The dispatch-relation lookup another package publishes, when it is mounted. */
+interface DispatchRelationsLookup {
+  sentBy(sourceSessionId: string, targetSessionId: string, signal?: AbortSignal): Promise<boolean>
+}
+
+/**
+ * Whether the caller dispatched into the target.
+ *
+ * A missing provider answers `false`: the relation is one package's record, and
+ * an assembly without it cannot authorize a cross-workspace read at all. The
+ * caller still gets the unnamed-target denial, so nothing here speaks for a
+ * relation that was never recorded.
+ */
+async function dispatchedByCaller(
+  ctx: Context,
+  caller: Caller,
+  target: SessionIdValue,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const lookup = ctx.get('workspaceDispatchRelations') as DispatchRelationsLookup | undefined
+  if (lookup === undefined || typeof lookup.sentBy !== 'function') return false
+  return await lookup.sentBy(String(caller.id), String(target), signal)
+}
+// END uitstalie-deepseek-flash
 
 interface TitleView {
   readonly text: string
@@ -64,6 +93,7 @@ function callerOf(exec: ToolRunContext, ctx: Context): Caller {
     id: agent.session.id,
     header: agent.session.header,
     boundary: ctx.agents.turnBoundaryOf(agent.session),
+    dispatchedTargets: new Set<string>(),
   }
 }
 
@@ -85,7 +115,14 @@ async function authorizeTarget(
       { kind: 'id', values: [target] },
       { kind: 'cwd', values: [cwd] },
     ], signal))
-  if (records.length !== 1) throw serviceBoundary.unauthorizedTarget()
+  if (records.length !== 1) {
+    // uitstalie-deepseek-flash, 2026/12/06, P32, 跨工作区：派发方可读它的目标会话（最小面）
+    if (await dispatchedByCaller(ctx, caller, target, signal)) {
+      caller.dispatchedTargets.add(String(target))
+      return
+    }
+    throw serviceBoundary.unauthorizedTarget()
+  }
 }
 
 function recordAuthorized(record: SessionRecord, caller: Caller): boolean {
@@ -94,6 +131,8 @@ function recordAuthorized(record: SessionRecord, caller: Caller): boolean {
 
 function headerAuthorized(header: SessionHeader, caller: Caller): boolean {
   if (header.id === caller.id) return header.cwd === caller.header.cwd
+  // uitstalie-deepseek-flash, 2026/12/06, P32, 本次调用已按派发关系放行的目标不再受 cwd 限制
+  if (caller.dispatchedTargets.has(String(header.id))) return true
   return caller.header.cwd !== undefined && header.cwd === caller.header.cwd
 }
 
