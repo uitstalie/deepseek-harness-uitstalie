@@ -80,7 +80,9 @@ export interface TaskReceipt {
   readonly alignment?: TaskAlignment | undefined
   /** State-card version the executor reported it worked from. */
   readonly stateVersion?: StateVersion | undefined
-  /** Whether the reported state version no longer matched the current state card. */
+  /** Task-record `updatedAt` a task without a state card reported it worked from. */
+  readonly taskUpdatedAt?: string | undefined
+  /** Whether the reported state version or task record no longer matched the stored one. */
   readonly stale?: boolean | undefined
 }
 

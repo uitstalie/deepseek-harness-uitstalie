@@ -122,6 +122,7 @@ const taskSchema = z.strictObject({
       })),
     }).optional(),
     stateVersion: stateVersionSchema.optional(),
+    taskUpdatedAt: z.string().optional(),
     stale: z.boolean().optional(),
   })),
   artifactIds: z.array(z.string()),

@@ -137,7 +137,7 @@ export function workspaceContextTool(ctx: Context): ToolDefinition {
         ...failed === undefined ? {} : { failed },
         ...files === undefined ? {} : { files },
       }
-      const version = await writeCaseState(ctx, scope.workspace, card, {
+      const version = await writeCaseState(ctx, String(scope.workspace.id), card, {
         ...(exec.agent?.session === undefined ? {} : { session: exec.agent.session }),
         signal: exec.signal,
       })

@@ -216,13 +216,13 @@ test('each state write mints the next version and a new content hash', async () 
 
   const firstCard = await readFile(casePath(taskId), 'utf8')
   const firstHeader = /^<!-- state version: (\d+) hash: ([0-9a-f]{12}) -->$/mu.exec(firstCard)
-  expect(firstHeader?.[1]).toBe('1')
+  expect(firstHeader?.[1]).toBe('2')
   const firstHash = firstHeader?.[2]
 
   await dispatch('do the versioned work again', taskId)
   const secondCard = await readFile(casePath(taskId), 'utf8')
   const secondHeader = /^<!-- state version: (\d+) hash: ([0-9a-f]{12}) -->$/mu.exec(secondCard)
-  expect(secondHeader?.[1]).toBe('2')
+  expect(secondHeader?.[1]).toBe('3')
   expect(secondHeader?.[2]).not.toBe(firstHash)
   expect(secondCard).not.toBe(firstCard)
 
@@ -237,7 +237,7 @@ test('a receipt reporting an old state version is marked stale without blocking 
   await dispatch('second dispatch', taskId)
   const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
   const beforeReceipt = stored?.task.stateVersion
-  expect(beforeReceipt?.version).toBe(2)
+  expect(beforeReceipt?.version).toBe(3)
 
   const receipt = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt',
@@ -266,7 +266,7 @@ test('a receipt reporting an old state version is marked stale without blocking 
   expect(invalid.isError).toBe(true)
   const afterReceipt = await readTask(mounted.ctx, String(workspace.id), taskId)
   expect(afterReceipt?.task.stateStale).toBe(true)
-  expect(afterReceipt?.task.stateVersion?.version).toBe(3)
+  expect(afterReceipt?.task.stateVersion?.version).toBe(4)
 
   const current = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'receipt',
@@ -295,7 +295,7 @@ test('a card body edited without its header makes the next dispatch stale', asyn
   const stored = await readTask(mounted.ctx, String(workspace.id), taskId)
   expect(stored?.task.stateStale).toBe(true)
   const rewritten = await readFile(casePath(taskId), 'utf8')
-  expect(rewritten).toMatch(/^<!-- state version: 2 hash: [0-9a-f]{12} -->$/mu)
+  expect(rewritten).toMatch(/^<!-- state version: 3 hash: [0-9a-f]{12} -->$/mu)
 })
 
 test('a receipt reporting a version whose body changed is stale', async () => {
@@ -307,7 +307,7 @@ test('a receipt reporting a version whose body changed is stale', async () => {
   const reported = (valueOf(read) as {
     readonly task: { readonly stateVersion: { readonly version: number; readonly hash: string } }
   }).task.stateVersion
-  expect(reported.version).toBe(1)
+  expect(reported.version).toBe(2)
 
   const card = await readFile(casePath(taskId), 'utf8')
   await writeFile(casePath(taskId), card.replace('- status: ', '- status: noted, '), 'utf8')

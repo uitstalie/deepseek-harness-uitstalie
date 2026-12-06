@@ -3404,6 +3404,76 @@ Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/
 
 Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uitstalie/workspace-tools/src/artifacts.ts)
 
+### `workspace_context`
+
+读取或写入一张派发任务的状态卡。`read` 返回卡片及其版本；`write` 记录一个里程碑——已定结论、未决问题、已失败路径、关键文件、下一步——并生成下一个版本。卡片是工作区文件，因此里程碑能在 session 被中断后存活；`done` 回执必须引用它依据的版本。省略 `taskId` 时使用本 session 的任务。在里程碑处写入。
+
+
+Read or write the state card of one dispatch task. `read` returns the card and its version; `write` records a milestone — settled conclusions, open questions, failed paths, key files, next step — and mints the next version. The card is a workspace file, so a milestone survives an interrupted session; a done receipt must cite the version it worked from, and a task created before cards existed has none, so its receipt mints version 1. Omit `taskId` for this session's task. Write at milestones.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`read` the card; `write` a milestone.",
+      "enum": [
+        "read",
+        "write"
+      ]
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    },
+    "taskId": {
+      "type": "string",
+      "description": "Task; defaults to this session's task."
+    },
+    "request": {
+      "type": "string",
+      "description": "`write`: the current task in one line; defaults to the goal."
+    },
+    "judgment": {
+      "type": "string",
+      "description": "`write`: settled conclusion and reason; keeps the current value."
+    },
+    "open": {
+      "type": "array",
+      "description": "`write`: open questions (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "type": "array",
+      "description": "`write`: tried and rejected paths (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "`write`: key files (max 8); replaces the list.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next": {
+      "type": "string",
+      "description": "`write`: the one-line next step."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitstalie/workspace-tools/src/context.ts)
+
+
 ### `workspace_intents`
 
 已弃用的别名，请改用 `<name>_<action>`。创建、读取、确认与更正经由工作区 intent 卡片：一张记录用户请求的卡片，其中每个 goal、acceptance、boundary 与 output-form 条目都标注为用户原话、指名的文档或推断。`create` 由这些标注推出状态：全部可追溯为 `active`，含推断则为 `proposed` 并附带一次合并的确认请求。`confirm` 记录该确认；`correct` 追加新版本并取代上一版。`history` 列出版本，`metrics` 汇总派发对齐情况。读取对所有 agent 开放；`create`、`confirm`、`correct` 向卡片所在工作区的 agent 开放，跨工作区写入需要 super agent。调用者的工作区是默认作用域。
@@ -4879,7 +4949,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_tasks`
 
-已弃用的别名，请改用 `<name>_<action>`。创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 迁移任务状态，`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。回执可报告其所依据的状态卡 `stateVersion`：回执会记录它，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。任务带有派发预算 —— `maxRounds`、`maxTokens`、`maxWallClockMs`，默认 3 次派发、200000 上下文 token、7200000 ms —— 可在 `create` 时覆盖；`run` / `start` 会拒绝会超出预算的派发（`WORKSPACE_BUDGET_EXCEEDED`）且不投递任何内容。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
+已弃用的别名，请改用 `<name>_<action>`。创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 迁移任务状态，`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。任务带有派发预算 —— `maxRounds`、`maxTokens`、`maxWallClockMs`，默认 3 次派发、200000 上下文 token、7200000 ms —— 可在 `create` 时覆盖；`run` / `start` 会拒绝会超出预算的派发（`WORKSPACE_BUDGET_EXCEEDED`）且不投递任何内容。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
 
 ```json
 {
@@ -4887,13 +4957,14 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
   "properties": {
     "action": {
       "type": "string",
-      "description": "`list` returns summaries; `get` returns one task; `create`, `update`, and `receipt` mutate.",
+      "description": "`list` returns summaries; `get` returns one task; `decisions` reads the workspace ledger; `create`, `update`, and `receipt` mutate.",
       "enum": [
         "list",
         "get",
         "create",
         "update",
-        "receipt"
+        "receipt",
+        "decisions"
       ]
     },
     "workspace": {
@@ -4919,6 +4990,10 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "assignee": {
       "type": "string",
       "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+    },
+    "query": {
+      "type": "string",
+      "description": "`decisions` only: a decision id or a term; omit to read the resident set."
     },
     "title": {
       "type": "string",
@@ -5155,6 +5230,10 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
         "hash"
       ]
     },
+    "taskUpdatedAt": {
+      "type": "string",
+      "description": "`receipt`: a cardless task's `task.updatedAt`; required on `done`."
+    },
     "requestId": {
       "type": "string",
       "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
@@ -5165,7 +5244,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "limit": {
       "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
+      "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
     }
   },
   "required": [
@@ -5395,7 +5474,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
     },
     "limit": {
       "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
+      "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
     }
   }
 }

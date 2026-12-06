@@ -73,7 +73,9 @@ export interface TaskReceiptView {
   readonly alignment?: TaskAlignment
   /** State-card version the executor reported it worked from. */
   readonly stateVersion?: { readonly version: number; readonly hash: string }
-  /** Whether that version no longer matched the current case card. */
+  /** Task-record `updatedAt` a task without a state card reported it worked from. */
+  readonly taskUpdatedAt?: string
+  /** Whether that version or task record no longer matched the stored one. */
   readonly stale?: boolean
 }
 
@@ -173,6 +175,8 @@ export interface WorkspaceTasksValue {
   readonly createdAt?: string
   /** Receipt appended by `receipt`. */
   readonly receipt?: TaskReceiptView
+  /** State-card version the task records after the call, including one this receipt minted. */
+  readonly stateVersion?: { readonly version: number; readonly hash: string }
   /** Card points whose alignment blocked `done`. */
   readonly deviations?: string[]
   /** Whether an idempotent retry replayed an earlier result. */
@@ -213,9 +217,10 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       + 'proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. '
       + '`update` moves the task state and `receipt` appends the executor\'s alignment against the referenced card '
       + 'version, when the task has one. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
-      + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. A receipt may report the '
-      + 'state-card `stateVersion` it worked from: the receipt records it and marks itself `stale` when the card has '
-      + 'moved on, and the marker never blocks the transition. '
+      + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the '
+      + 'task\'s state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked '
+      + '`stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` '
+      + 'instead and mints version 1. '
       + 'A task carries a dispatch budget — `maxRounds`, `maxTokens`, and `maxWallClockMs`, defaulting to '
       + `${String(DEFAULT_MAX_ROUNDS)} dispatches, ${String(DEFAULT_MAX_TOKENS)} context tokens, and `
       + `${String(DEFAULT_MAX_WALL_CLOCK_MS)} ms — overridable on \`create\`; \`run\` / \`start\` refuse a dispatch that `
@@ -389,6 +394,10 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
           hash: { type: 'string', required: true },
         },
       },
+      taskUpdatedAt: {
+        type: 'string',
+        description: '`receipt`: a cardless task\'s `task.updatedAt`; required on `done`.',
+      },
       requestId: {
         type: 'string',
         description: 'Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result.',
@@ -463,6 +472,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
           dispatcherSessionId: { type: 'string' },
           createdAt: { type: 'string' },
           receipt: receiptSchema,
+          stateVersion: stateVersionSchema,
           deviations: { type: 'array', items: { type: 'string' } },
           replayed: { type: 'boolean' },
           targetSession: {
@@ -683,6 +693,7 @@ const receiptSchema = {
     requestId: { type: 'string' },
     alignment: alignmentSchema,
     stateVersion: stateVersionSchema,
+    taskUpdatedAt: { type: 'string' },
     stale: { type: 'boolean' },
   },
 } as const satisfies ObjectValueSchemaSpec
@@ -788,6 +799,8 @@ interface ReceiptInput {
   readonly note?: string
   readonly alignment?: AlignmentInput
   readonly stateVersion?: { readonly version: number; readonly hash: string }
+  /** Task-record `updatedAt` a cardless task cites instead of a state-card version. */
+  readonly taskUpdatedAt?: string
   readonly requestId?: string
 }
 
@@ -973,7 +986,26 @@ export async function createDispatchTask(
     receipts: [],
     artifactIds: [],
   }
-  await writeTask(ctx, workspaceId, task, options.session === undefined ? {} : { session: options.session })
+  const written = await writeTask(ctx, workspaceId, task, options.session === undefined ? {} : { session: options.session })
+  // uitstalie-deepseek-flash, 2026/12/06, P34, 建任务即建卡：收工要引用卡版本的前提是卡从任务存在起就在。
+  // 记录先落盘，卡随后建：卡写失败留下的是一张没有任务卡的可读任务，而不是一张指向不存在任务的卡。
+  const stateVersion = await writeCaseState(ctx, workspaceId, {
+    taskId,
+    request: task.goal,
+    judgment: 'pending',
+    target: task.targetSessionId ?? 'new',
+    status: task.status,
+    next: '-',
+    decisions: [],
+    updatedAt: now,
+  }, {
+    ...options.session === undefined ? {} : { session: options.session },
+    ...options.signal === undefined ? {} : { signal: options.signal },
+  })
+  await writeTask(ctx, workspaceId, { ...task, stateVersion }, {
+    ...written.version === undefined ? {} : { expected: written.version },
+    ...options.session === undefined ? {} : { session: options.session },
+  })
   return {
     workspace: workspaceId,
     taskId,
@@ -1257,15 +1289,26 @@ async function appendReceipt(
   if (args.stateVersion !== undefined && (!Number.isInteger(args.stateVersion.version) || args.stateVersion.version < 1)) {
     throw new ToolArgsError(['stateVersion.version must be a positive integer'])
   }
-  // uitstalie-deepseek-flash, 2026/12/06, P33, 收工必须引用它读过的状态卡版本
-  if (effective === 'done' && args.stateVersion === undefined) {
-    throw new ToolArgsError([
-      'a done receipt must cite the state card version it worked from '
-      + '(read the card with workspace_context first, then pass stateVersion)',
-    ])
-  }
   const currentState = await readCaseVersion(ctx, String(workspace.id), taskId, signal)
-  const stale = isStateStale(args.stateVersion, currentState)
+  // uitstalie-deepseek-flash, 2026/12/06, P33, 收工必须引用它读过的状态卡版本
+  // uitstalie-deepseek-flash, 2026/12/06, P34, 建卡前创建的任务没有卡：改引用任务记录自己的版本时间戳，收据仍必须带引用
+  if (effective === 'done') {
+    if (currentState !== undefined && args.stateVersion === undefined) {
+      throw new ToolArgsError([
+        'a done receipt must cite the state card version it worked from '
+        + '(read the card with workspace_context first, then pass stateVersion)',
+      ])
+    }
+    if (currentState === undefined && args.taskUpdatedAt === undefined) {
+      throw new ToolArgsError([
+        'a done receipt on a task with no state card must cite the task record updatedAt it worked from '
+        + '(read it with workspace_tasks get, then pass task.updatedAt as taskUpdatedAt)',
+      ])
+    }
+  }
+  const recordStale = currentState === undefined && args.taskUpdatedAt !== undefined
+    && args.taskUpdatedAt !== stored.task.updatedAt
+  const stale = isStateStale(args.stateVersion, currentState) || recordStale
   const receipt = {
     receiptId: receiptIdFor(taskId, requestId),
     at: now,
@@ -1274,9 +1317,10 @@ async function appendReceipt(
     requestId,
     ...alignment === undefined ? {} : { alignment },
     ...args.stateVersion === undefined ? {} : { stateVersion: args.stateVersion },
-    ...args.stateVersion === undefined || !stale ? {} : { stale: true },
+    ...args.taskUpdatedAt === undefined ? {} : { taskUpdatedAt: args.taskUpdatedAt },
+    ...!stale ? {} : { stale: true },
   }
-  const stateVersion = await writeCaseState(ctx, workspace, {
+  const stateVersion = await writeCaseState(ctx, String(workspace.id), {
     taskId,
     request: stored.task.goal,
     judgment: 'approved',
@@ -1304,6 +1348,7 @@ async function appendReceipt(
     status: effective,
     ...next.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: next.dispatcherSessionId },
     receipt: receiptView(receipt),
+    stateVersion,
     ...deviations === undefined ? {} : { deviations },
   }
 }
@@ -1668,6 +1713,7 @@ function receiptView(receipt: {
   readonly requestId?: string | undefined
   readonly alignment?: TaskAlignment | undefined
   readonly stateVersion?: { readonly version: number; readonly hash: string } | undefined
+  readonly taskUpdatedAt?: string | undefined
   readonly stale?: boolean | undefined
 }): TaskReceiptView {
   return {
@@ -1678,6 +1724,7 @@ function receiptView(receipt: {
     ...receipt.requestId === undefined ? {} : { requestId: receipt.requestId },
     ...receipt.alignment === undefined ? {} : { alignment: receipt.alignment },
     ...receipt.stateVersion === undefined ? {} : { stateVersion: receipt.stateVersion },
+    ...receipt.taskUpdatedAt === undefined ? {} : { taskUpdatedAt: receipt.taskUpdatedAt },
     ...receipt.stale === undefined ? {} : { stale: receipt.stale },
   }
 }

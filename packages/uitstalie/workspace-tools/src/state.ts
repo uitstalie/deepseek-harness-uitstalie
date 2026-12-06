@@ -13,7 +13,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import type { StateVersion } from './records.ts'
 import { oneLine } from './tooling.ts'
 import {
@@ -271,38 +270,38 @@ export function isStateStale(
  * preceding version starts at 1. The task stores the returned version, so the
  * receipt and the dispatcher compare the same pair.
  * @param ctx - context carrying the `.dsh` store.
- * @param workspace - workspace that owns the case.
+ * @param workspaceId - workspace that owns the case.
  * @param card - the complete case to write.
  * @param options - Session supplying the store mode, and cancellation.
  * @returns the version this write minted.
  */
 export async function writeCaseState(
   ctx: Context,
-  workspace: Workspace,
+  workspaceId: string,
   card: CaseCard,
   options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
 ): Promise<StateVersion> {
-  const path = caseStatePath(workspace.id, card.taskId)
-  const previous = await readCaseVersion(ctx, String(workspace.id), card.taskId, options.signal)
+  const path = caseStatePath(workspaceId, card.taskId)
+  const previous = await readCaseVersion(ctx, workspaceId, card.taskId, options.signal)
   const version = (previous?.version ?? 0) + 1
   const body = caseBody(card)
   await writeStateText(ctx, path, `<!-- state version: ${String(version)} hash: ${cardHash(body)} -->\n\n${body}`, options)
-  await refreshWorkspaceIndex(ctx, workspace, options)
+  await refreshWorkspaceIndex(ctx, workspaceId, options)
   return { version, hash: cardHash(body) }
 }
 
 /**
  * Rewrite the workspace case index from the case cards on disk.
  * @param ctx - context carrying the `.dsh` store.
- * @param workspace - workspace whose index is written.
+ * @param workspaceId - workspace whose index is written.
  * @param options - Session supplying the store mode, and cancellation.
  */
 export async function refreshWorkspaceIndex(
   ctx: Context,
-  workspace: Workspace,
+  workspaceId: string,
   options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
 ): Promise<void> {
-  const paths = await listCaseStatePaths(ctx, workspace.id, options.signal)
+  const paths = await listCaseStatePaths(ctx, workspaceId, options.signal)
   const cards: CaseCard[] = []
   for (const path of paths) {
     const stored = await readStateText(ctx, path, options.signal)
@@ -326,7 +325,7 @@ export async function refreshWorkspaceIndex(
     ...open.length === 0 ? ['| - | - | - | - | - |'] : [],
     '',
   ].join('\n')
-  await writeStateText(ctx, workspaceStatePath(workspace.id), text, options)
+  await writeStateText(ctx, workspaceStatePath(workspaceId), text, options)
 }
 
 /** Render one table cell without breaking the table. */

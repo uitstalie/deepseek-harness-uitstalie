@@ -1670,7 +1670,7 @@ async function linkDispatchDecision(
     const current = await readCaseVersion(ctx, String(workspace.id), input.taskId, signal)
     const stale = isStateStale(stored.task.stateVersion, current)
     const decisions = [...new Set([...(stored.task.decisions ?? []), input.decision.id])]
-    const version = await writeCaseState(ctx, workspace, {
+    const version = await writeCaseState(ctx, String(workspace.id), {
       taskId: input.taskId,
       request: stored.task.goal,
       judgment: input.decision.judgment,

@@ -74,7 +74,7 @@ test('a milestone write carries the six fields and mints the next version', asyn
   })
   expect(first.isError, textOf(first)).toBe(false)
   expect(await card()).toMatchObject({
-    version: 1,
+    version: 2,
     judgment: 'ship the route',
     next: 'run the gates',
     open: ['does the window hold?'],
@@ -87,7 +87,7 @@ test('a milestone write carries the six fields and mints the next version', asyn
   })
   expect(second.isError, textOf(second)).toBe(false)
   const after = await card()
-  expect(after.version).toBe(2)
+  expect(after.version).toBe(3)
   expect(after.next).toBe('ship it')
   // A section the second write did not name keeps the first write's value.
   expect(after.open).toEqual(['does the window hold?'])
@@ -105,17 +105,17 @@ test('a milestone survives disposing the context that wrote it', async () => {
   const read = await readCaseCard(remounted.ctx, String(workspace.id), taskId)
   expect(read?.parsed.card.next).toBe('resume after the interruption')
   expect(read?.parsed.card.files).toEqual(['src/a.ts'])
-  expect(read?.parsed.version).toBe(1)
+  expect(read?.parsed.version).toBe(2)
 })
 
-test('an ordinary call writes no card', async () => {
+test('an ordinary call leaves the card create wrote alone', async () => {
   await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'get', workspace: String(workspace.id), taskId,
   })
   await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
     action: 'list', workspace: String(workspace.id),
   })
-  expect(await readCaseCard(mounted.ctx, String(workspace.id), taskId)).toBeUndefined()
+  expect((await card()).version).toBe(1)
 })
 
 test('a done receipt cites the card version and the task records it', async () => {
