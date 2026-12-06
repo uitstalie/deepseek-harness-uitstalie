@@ -387,9 +387,12 @@ export async function readDecisionLog(
       skipped.push({ line: lineNumber, reason })
       continue
     }
-    const parsed = decisionSchema.safeParse(raw)
+    // Same forward rule as a whole record file: a newer build's row keeps its
+    // extra fields instead of being skipped as unreadable.
+    const { candidate, extras } = splitUnknownKeys(raw, decisionSchema)
+    const parsed = decisionSchema.safeParse(candidate)
     if (parsed.success) {
-      records.push(parsed.data)
+      records.push({ ...extras, ...parsed.data })
       continue
     }
     const reason = parsed.error.issues
@@ -1026,11 +1029,63 @@ async function readJson<T>(
       'WORKSPACE_RECORD_CORRUPT',
     )
   }
-  const parsed = schema.safeParse(raw)
+  // A record written by a newer build carries fields this build does not know.
+  // Those are not corruption: keep them on the parsed value, so a later spread
+  // rewrite writes them back, and let the known fields keep full validation.
+  const { candidate, extras } = splitUnknownKeys(raw, schema)
+  const unknown = Object.keys(extras)
+  if (unknown.length > 0) {
+    ctx.logger.warn('workspace-tools: %s carries fields this build does not know (%s); kept as read', path, unknown.join(', '))
+  }
+  const parsed = schema.safeParse(candidate)
   if (!parsed.success) {
     throw new WorkspaceRecordError(`${path} does not match its record schema: ${parsed.error.message}`, 'WORKSPACE_RECORD_CORRUPT')
   }
-  return { value: parsed.data, ...read.version === undefined ? {} : { version: read.version } }
+  return {
+    value: { ...extras, ...parsed.data },
+    ...read.version === undefined ? {} : { version: read.version },
+  }
+}
+
+/**
+ * Whether a schema names a set of top-level fields.
+ * @param schema - the schema being checked.
+ * @returns true when it carries a field map to split against.
+ */
+function hasShape<T>(schema: z.ZodType<T>): schema is z.ZodType<T> & { readonly shape: Readonly<Record<string, unknown>> } {
+  if (!('shape' in schema)) return false
+  const shape: unknown = schema.shape
+  return typeof shape === 'object' && shape !== null && !Array.isArray(shape)
+}
+
+/**
+ * Split a raw record into the value its schema validates and the keys it does not name.
+ *
+ * Only a top-level object schema is split; every other shape is validated as
+ * read. The split matters in one direction: a build meeting a newer record must
+ * not reject it wholesale, and must not drop the newer fields when it later
+ * rewrites the record. Damage keeps failing: the remaining value is still
+ * validated by the full schema, so a wrong type, a missing required field, or an
+ * out-of-enum value is reported exactly as before.
+ * @param raw - the parsed record.
+ * @param schema - the schema the record must satisfy.
+ * @returns the object to validate, and the keys the schema does not name.
+ */
+function splitUnknownKeys<T>(
+  raw: unknown,
+  schema: z.ZodType<T>,
+): { readonly candidate: unknown; readonly extras: Readonly<Record<string, unknown>> } {
+  if (!hasShape(schema)) return { candidate: raw, extras: {} }
+  const shape = schema.shape
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { candidate: raw, extras: {} }
+  const known = new Set(Object.keys(shape))
+  const extras: Record<string, unknown> = {}
+  const candidate: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (known.has(key)) candidate[key] = value
+    else extras[key] = value
+  }
+  return { candidate, extras }
 }
 
 /**
