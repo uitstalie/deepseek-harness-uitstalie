@@ -82,6 +82,22 @@
 
 因此 `mode` 与 `lastVerify.mode` 不一致不是异常，而是正常信息：一个说明应用在 dual，一个说明诊断在 legacy 的 shell 里跑。要让 `lastMirror` 出现、把 `mode` 写回 `dual`，需要一次真实的注册表写入（建/改/删工作区），不能靠诊断工具伪造。
 
+## 基线事实：`9e66721c9a`（2026-12-07）
+
+从 `be2176a0e3` 快进到上游头 `9e66721c9a`，中间 764 个提交；本 checkout 用 `git -c http.version=HTTP/1.1 pull --ff-only` 拉平（SSH 不可用、HTTPS 会被 reset 时加该参数）。
+
+依赖与构建：
+
+- 离线装会报 `@tsrs/win32-x64`、`@fuman/utils` 缺失——那是本地 pnpm store 过期，不是缺件：前者来自 root devDep `tsrs`，后者来自 vendored telegram 适配器的 `@mtcute/*`。在线 `pnpm install` 后两者都在。
+- `pnpm rebuild` 真跑了安装脚本：esbuild×3、node-pty（conpty）、lefthook，全部成功。
+- `pnpm run build:artifacts` 8 门全过。
+
+**桌面包在本机不可构建**：新基线给 Windows CUA helper 加了 `dotnet publish native/entry/CuaWindows.csproj`，本机没有 .NET SDK（`PATH` 与 `Program Files` 都没有）。决定：不为此装 SDK（1 GB 机器级安装），v3 用 vitest 验证；真要打包时再装。
+
+预检假绿已修：`package:desktop:win:x64:unsigned --check` 过去只探 `pwsh` 与 `vswhere`，报 “toolchain valid” 后在建 helper 时才失败。`desktop-toolchain-preflight.ts` 现在探 `dotnet --list-sdks`，缺 SDK 与缺 pwsh 一样报缺；回归 `apps/desktop/tests/desktop-toolchain-preflight.spec.ts` 用注入的 runner 覆盖「可执行缺失 / 只有 runtime 没 SDK / SDK 已装」三种情形，并断言 `requireDesktopToolchain` 报错点名 dotnet。
+
+会话持久化的上游改动：47 个提交把 Session 换成 data-backed 并加 `readonlyView()`，分数测试的假 Session 因此失效。`lease.spec` 的替身只服务 `seq 0` 之前的空前缀、越界即抛，所以「没测到」不会再装成「测过了」。
+
 ## 门禁
 
 真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。
