@@ -95,9 +95,18 @@ function agentOf(sessionId: string, parentSession?: string): Agent {
   } as unknown as Agent
 }
 
-/** The Session-shaped object the `session/event` listeners receive. */
+/**
+ * The Session-shaped object the `session/event` listeners receive.
+ *
+ * The projection registry reads the committed log through `readonlyView()`,
+ * so the stand-in exposes the same method with an empty log; the cases here
+ * assert lease behavior and never fold a projection.
+ * @param sessionId - Session id the listeners read.
+ * @returns the stand-in Session.
+ */
 function sessionOf(sessionId: string): never {
-  return { id: sessionId, header: { cwd: project }, snapshotEvents: () => [], inheritedEventCount: 0 } as never
+  const view = { snapshotEvents: () => [] }
+  return { id: sessionId, header: { cwd: project }, inheritedEventCount: 0, readonlyView: () => view } as never
 }
 
 /**
