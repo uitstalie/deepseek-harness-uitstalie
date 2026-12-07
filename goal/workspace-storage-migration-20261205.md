@@ -98,6 +98,20 @@
 
 会话持久化的上游改动：47 个提交把 Session 换成 data-backed 并加 `readonlyView()`，分数测试的假 Session 因此失效。`lease.spec` 的替身只服务 `seq 0` 之前的空前缀、越界即抛，所以「没测到」不会再装成「测过了」。
 
+## 决定：`--check` 保持「先报第一个缺件」（2026-12-07）
+
+`package-target.ts:421` 先 `validateDesktopPackageEnvironment`（签名 env 缺失在此抛出），`:422` 才 `requireDesktopToolchain`，所以缺签名配置的机器走不到 dotnet 探针，两个缺口只能分两次报。有人提出把前置校验改成「收集全部缺失再一起报」。决定：**不做**。
+
+理由：
+
+- 先报第一个缺件本身就是最早可解点（最早能确定、也最早能修的那个），不是掩盖失败；两条报错各自可执行（设签名 env / 装 .NET SDK），逐次修即可收敛。
+- 要「一次报全」得把 `validateDesktopPackageEnvironment` 的抛错契约拆成收集器，并改 `package-target.ts` 的校验流程；收益只是少跑一轮，而这台机器无论如何出不了包。
+- 收集期间若顺手改进程 env（签名 stage 会做），「先校验后探测」的顺序前提就被破坏，改动面比收益大。
+
+重议条件：桌面打包变成常态预检，或 CI 里每轮多跑一轮的代价变高时再做。届时的形状是：两处校验各自返回失败清单、由一处统一抛出，且收集期间不修改进程 env。
+
+排查入口：`apps/desktop/scripts/desktop-toolchain-probe.ts`（`pnpm exec tsx … --platform win32`）只跑工具探针、打印全部失败并以非零退出，绕开配置校验；本机现输出单条 `dotnet … spawn dotnet ENOENT`，`tar`/`pwsh`/`vswhere` 均通过。packaging README 的排查段已记这条命令。
+
 ## 门禁
 
 真实 home 未迁移，也未切 `dual`：本轮只在副本上跑。写端与读端已就位，但真机开 `dual` 仍要先做一次迁移（`workspace/registry.json` 是镜像的落点），并由人点头。
