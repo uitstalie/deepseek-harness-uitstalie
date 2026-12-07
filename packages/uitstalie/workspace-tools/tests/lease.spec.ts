@@ -98,14 +98,26 @@ function agentOf(sessionId: string, parentSession?: string): Agent {
 /**
  * The Session-shaped object the `session/event` listeners receive.
  *
- * The projection registry reads the committed log through `readonlyView()`,
- * so the stand-in exposes the same method with an empty log; the cases here
- * assert lease behavior and never fold a projection.
+ * The projection registry folds the committed log through `readonlyView()`, so
+ * the stand-in models a Session whose log starts at the event under test: the
+ * only slice such a Session can serve is the empty prefix before `seq 0`, and
+ * any request beyond it throws instead of folding a log that does not exist.
  * @param sessionId - Session id the listeners read.
  * @returns the stand-in Session.
  */
 function sessionOf(sessionId: string): never {
-  const view = { snapshotEvents: () => [] }
+  const view = {
+    /**
+     * Serve the empty prefix of a log that begins at this event.
+     * @param from - first log offset requested.
+     * @param to - exclusive end offset requested.
+     * @returns the events in that slice, which is only ever empty.
+     */
+    snapshotEvents: (from: number, to: number): readonly never[] => {
+      if (from !== 0 || to !== 0) throw new Error(`the lease spec's Session log ends before ${to}`)
+      return []
+    },
+  }
   return { id: sessionId, header: { cwd: project }, inheritedEventCount: 0, readonlyView: () => view } as never
 }
 
