@@ -17,8 +17,9 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
+import { readDecisionLedger } from './decision-archive.ts'
 import { recordDecisionFrom } from './ledger.ts'
-import { resolveWorkspace } from './scope.ts'
+import { resolveWorkspace, workspaceOwningSession } from './scope.ts'
 
 /** Service key the decision-recording seam publishes. */
 export const WORKSPACE_DECISIONS_SERVICE = 'workspaceDecisions'
@@ -35,6 +36,20 @@ export interface WorkspaceDispatchDecision {
   readonly dispatcher: Session
 }
 
+/** Which turns of one Session recorded a decision. */
+export interface SessionDecisionTurns {
+  /** Whether the Session belongs to a registered workspace whose ledger was read. */
+  readonly registered: boolean
+  /** Turns of that Session that hold at least one decision row, ascending. */
+  readonly turns: readonly number[]
+  /**
+   * Rows that could have been written in a turn this answer cannot name: rows of
+   * this Session without a turn, and rows without a dispatcher at all. A caller
+   * must not read a turn as decision-free while any of these could belong to it.
+   */
+  readonly unknownTurnRows: number
+}
+
 /** What the decision seam offers its callers. */
 export interface WorkspaceDecisionsService {
   /**
@@ -49,6 +64,19 @@ export interface WorkspaceDecisionsService {
     input: WorkspaceDispatchDecision,
     signal?: AbortSignal,
   ): Promise<{ readonly decisionId: string; readonly workspaceId: string }>
+
+  /**
+   * Report which turns of one Session recorded a decision.
+   *
+   * A caller that unloads turns of deciding nothing needs the answer to be
+   * exact, so the result separates "no row names this turn" from "a row could
+   * name this turn and does not say which": only an empty turn list with no
+   * unknown rows proves a turn decided nothing.
+   * @param sessionId - Session whose turns are asked about.
+   * @param signal - cancellation for the ledger read.
+   * @returns the registered flag, the deciding turns, and the unattributable rows.
+   */
+  decidedTurns(sessionId: string, signal?: AbortSignal): Promise<SessionDecisionTurns>
 }
 
 /**
@@ -70,6 +98,27 @@ export function provideWorkspaceDecisions(ctx: Context): void {
         ...input.taskId === undefined ? {} : { taskId: input.taskId },
       }, signal === undefined ? {} : { signal })
       return { decisionId: row.id, workspaceId: String(scope.workspace.id) }
+    },
+    async decidedTurns(sessionId, signal) {
+      const workspace = workspaceOwningSession(ctx, sessionId)
+      // A Session outside every workspace has no ledger to decide anything in;
+      // that is "unknown", not "no decisions", and the caller treats it so.
+      if (workspace === undefined) return { registered: false, turns: [], unknownTurnRows: 0 }
+      const ledger = await readDecisionLedger(ctx, String(workspace.id), signal)
+      const turns = new Set<number>()
+      let unknownTurnRows = 0
+      for (const row of ledger.records) {
+        // A row written before the ledger named its dispatcher could belong to
+        // any Session in this workspace, so it makes every turn unsure.
+        if (row.dispatcherSessionId === undefined) {
+          unknownTurnRows += 1
+          continue
+        }
+        if (row.dispatcherSessionId !== sessionId) continue
+        if (row.dispatcherTurn === undefined) unknownTurnRows += 1
+        else turns.add(row.dispatcherTurn)
+      }
+      return { registered: true, turns: [...turns].sort((left, right) => left - right), unknownTurnRows }
     },
   }
   ctx.provide(WORKSPACE_DECISIONS_SERVICE, service)
