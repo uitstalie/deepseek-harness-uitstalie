@@ -3,6 +3,7 @@
  * @module @deepseek-ai/dsh-workspace-tools/tooling
  */
 
+import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 
@@ -27,4 +28,31 @@ export function requireCallerSession(session: Session | undefined, tool: string)
 export function oneLine(text: string, max: number): string {
   const collapsed = text.replace(/\s+/gu, ' ').trim()
   return collapsed.length <= max ? collapsed : `${collapsed.slice(0, Math.max(max - 1, 0))}…`
+}
+
+/**
+ * Latest turn number recorded in one Session log.
+ *
+ * The turn a call belongs to is a fact of the log, not of the process: a
+ * Session resumed from disk has no in-memory counter to read at the call site,
+ * so the number comes from the last `turn/start` the log recorded.
+ * @param ctx - context carrying session-query.
+ * @param session - Session whose log is read.
+ * @param signal - cancellation for the observation.
+ * @returns the latest turn number, or undefined when the log records none.
+ */
+export async function currentTurnOf(
+  ctx: Context,
+  session: Session,
+  signal?: AbortSignal,
+): Promise<number | undefined> {
+  using observation = await ctx.sessionQuery.observeSession(session.id, {
+    projectionMode: 'none',
+    ...signal === undefined ? {} : { signal },
+  })
+  let turn: number | undefined
+  for (const event of observation.events) {
+    if (event.type === 'turn/start') turn = event.data.turn
+  }
+  return turn
 }

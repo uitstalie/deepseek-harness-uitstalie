@@ -5,7 +5,9 @@
  * its tools onto every agent, and provides the `ctx.workspaceTasks` service so
  * a trusted in-process caller records the same task, validated against its
  * intent card when the task references one, instead of a
- * second list. It owns no records of its
+ * second list. `ctx.workspaceDecisions` records a dispatch another package makes
+ * itself, and `ctx.workspaceDispatchRelations` answers whether one Session
+ * dispatched into another. It owns no records of its
  * own beyond the task, message, intent, and artifact state under
  * `$DSH_HOME/workspaces/`; sessions come from the session store, workspaces
  * from the workspace registry, and artifact content from the workspace
@@ -30,6 +32,7 @@ import {
 import type { DecisionPolicy } from './decision-residency.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { provideDispatchRelations } from './dispatch-relations.ts'
+import { provideWorkspaceDecisions } from './decision-service.ts'
 import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
@@ -127,6 +130,8 @@ export function apply(ctx: Context, config: Config = {}): void {
   ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
   // uitstalie-deepseek-flash, 2026/12/06, P32, 把派发关系发布成服务，供会话回读授权判定
   provideDispatchRelations(ctx)
+  // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行
+  provideWorkspaceDecisions(ctx)
   // uitstalie-deepseek-flash, 2026/12/05, P30, mirror the workspace registry into the unified layout
   mountWorkspaceStorageMirror(ctx, {
     home: resolveDshHome(),

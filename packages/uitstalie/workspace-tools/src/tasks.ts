@@ -51,6 +51,7 @@ import type {
 import { TASK_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
 import { archivedDecisions, residentDecisions } from './decision-residency.ts'
+import { recordDecisionFrom } from './ledger.ts'
 import type { DecisionView } from './decision-residency.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
@@ -258,6 +259,14 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       query: {
         type: 'string',
         description: '`decisions` only: a decision id or a term; omit to read the resident set.',
+      },
+      dispatcherSessionId: {
+        type: 'string',
+        description: '`decisions` only: keep the rows that Session decided. Combine with `turn` to read one turn of it, or omit both to read every row it decided.',
+      },
+      turn: {
+        type: 'integer',
+        description: '`decisions` only: keep the rows belonging to this turn of `dispatcherSessionId`.',
       },
       title: {
         type: 'string',
@@ -566,6 +575,8 @@ const decisionViewSchema = {
     taskId: { type: 'string' },
     result: { type: 'string', required: true },
     closedAt: { type: 'string' },
+    dispatcherSessionId: { type: 'string' },
+    dispatcherTurn: { type: 'integer' },
     pointerExpired: { type: 'boolean' },
     pointer: {
       type: 'object',
@@ -962,6 +973,19 @@ export async function createDispatchTask(
       )
     }
   }
+  // A create that names the Session expected to execute the task hands work to
+  // that Session, so it records a decision row before the task exists; a create
+  // without a target Session plans work nobody holds yet and dispatches nothing.
+  // The row is written first, so a task that fails to persist cannot leave a
+  // decision that points at nothing.
+  const decision = input.targetSessionId === undefined || options.session === undefined
+    ? undefined
+    : await recordDecisionFrom(ctx, workspaceId, options.session, {
+      request: input.goal as string,
+      targetSessionId: input.targetSessionId,
+      taskId,
+    }, options.signal === undefined ? {} : { signal: options.signal })
+  const decisions = decision === undefined ? [] : [decision.id]
   const now = new Date().toISOString()
   const task: TaskRecord = {
     taskId,
@@ -984,6 +1008,7 @@ export async function createDispatchTask(
     updatedAt: now,
     requestId,
     ...input.note === undefined ? {} : { note: input.note },
+    ...decisions.length === 0 ? {} : { decisions },
     receipts: [],
     artifactIds: [],
   }
@@ -997,7 +1022,7 @@ export async function createDispatchTask(
     target: task.targetSessionId ?? 'new',
     status: task.status,
     next: '-',
-    decisions: [],
+    decisions,
     updatedAt: now,
   }, {
     ...options.session === undefined ? {} : { session: options.session },
@@ -1764,12 +1789,23 @@ async function artifactReferences(
 async function readDecisions(
   ctx: Context,
   workspace: Workspace,
-  args: { readonly query?: string | undefined; readonly limit?: number | undefined },
+  args: {
+    readonly query?: string | undefined
+    readonly limit?: number | undefined
+    readonly dispatcherSessionId?: string | undefined
+    readonly turn?: number | undefined
+  },
   signal?: AbortSignal,
 ): Promise<WorkspaceTasksValue> {
   const query = args.query?.trim() ?? ''
+  const dispatcher = args.dispatcherSessionId === undefined
+    ? {}
+    : { dispatcher: { sessionId: args.dispatcherSessionId, ...args.turn === undefined ? {} : { turn: args.turn } } }
   if (query === '') {
-    const residency = await residentDecisions(ctx, String(workspace.id), signal === undefined ? {} : { signal })
+    const residency = await residentDecisions(ctx, String(workspace.id), {
+      ...dispatcher,
+      ...signal === undefined ? {} : { signal },
+    })
     return {
       workspace: String(workspace.id),
       resident: [...residency.resident],
@@ -1779,6 +1815,7 @@ async function readDecisions(
     }
   }
   const matches = await archivedDecisions(ctx, String(workspace.id), query, {
+    ...dispatcher,
     ...args.limit === undefined ? {} : { limit: args.limit },
     ...signal === undefined ? {} : { signal },
   })

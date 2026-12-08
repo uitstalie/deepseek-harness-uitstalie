@@ -41,6 +41,7 @@ import { resolveWorkspace } from './scope.ts'
 import type { WorkspaceScope } from './scope.ts'
 import { hasInboundDelivery, noteDispatch, workspaceOfSession } from './dispatch.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
+import { recordDecisionFrom, recordFailedDispatch } from './ledger.ts'
 
 /** Longest accepted message body, in characters. */
 export const MESSAGE_TEXT_MAX_CHARS = 600
@@ -702,6 +703,14 @@ async function sendMessage(
   } else {
     const delivery = messageDeliveryController(ctx)
     if (delivery !== undefined) {
+      // The row is written before the delivery attempt and carries the
+      // dispatcher, so the ledger answers "this Session, this turn messaged
+      // that one" for a delivery that is not a Session dispatch.
+      const decision = await recordDecisionFrom(ctx, String(workspace.id), session, {
+        request: `workspace_message ${kind} to ${targetSessionId}`,
+        targetSessionId,
+        ...taskId === undefined ? {} : { taskId },
+      }, signal === undefined ? {} : { signal })
       const outcome = await admit(ctx, delivery, messageId, targetSessionId, priority, header, text, signal)
       if (outcome.accepted) {
         status = 'delivered'
@@ -709,6 +718,22 @@ async function sendMessage(
       } else {
         status = 'failed'
         error = outcome.error
+        // The pending row stays as written; the failure is a second line.
+        try {
+          await recordFailedDispatch(ctx, String(workspace.id), {
+            request: decision.request,
+            targetSessionId,
+            ...taskId === undefined ? {} : { taskId },
+            ...decision.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: decision.dispatcherSessionId },
+            ...decision.dispatcherTurn === undefined ? {} : { dispatcherTurn: decision.dispatcherTurn },
+          }, { session, ...signal === undefined ? {} : { signal } })
+        } catch (error: unknown) {
+          ctx.logger.warn(
+            'workspace-tools: the failed-message decision row for workspace %s was not recorded: %s',
+            String(workspace.id),
+            error instanceof Error ? error.message : String(error),
+          )
+        }
       }
     }
   }

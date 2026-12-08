@@ -13,10 +13,10 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import type { DecisionJudgment, DecisionRecord } from './records.ts'
-import { oneLine } from './tooling.ts'
+import { currentTurnOf, oneLine } from './tooling.ts'
 import { appendDecision, listTasks, readDecisionLog } from './store.ts'
+import { WorkspaceRecordError } from './errors.ts'
 
 /** Longest request excerpt one decision row keeps. */
 export const DECISION_REQUEST_LIMIT = 200
@@ -37,21 +37,25 @@ export interface DispatchDecisionInput {
   readonly seqTo?: number | undefined
   /** Outcome the row records; `pending` until a delivery outcome is appended. */
   readonly result?: string | undefined
+  /** Session that made the decision, when the caller knows it. */
+  readonly dispatcherSessionId?: string | undefined
+  /** Turn of the dispatching Session, when one was observed. */
+  readonly dispatcherTurn?: number | undefined
 }
 
 /**
  * Build the row a dispatch records.
- * @param workspace - workspace the dispatch went into.
- * @param input - the request, target, judgment, and optional task pointer.
+ * @param workspaceId - workspace the dispatch went into.
+ * @param input - the request, target, judgment, optional task pointer, and dispatcher.
  * @returns a complete decision row; nothing is written.
  */
-export function dispatchDecisionOf(workspace: Workspace, input: DispatchDecisionInput): DecisionRecord {
+export function dispatchDecisionOf(workspaceId: string, input: DispatchDecisionInput): DecisionRecord {
   return {
     id: `decision-${randomUUID()}`,
     at: new Date().toISOString(),
     request: oneLine(input.request, DECISION_REQUEST_LIMIT),
     judgment: input.judgment ?? 'approved',
-    target: String(workspace.id),
+    target: workspaceId,
     result: input.result ?? 'pending',
     pointer: {
       sessionId: input.targetSessionId,
@@ -59,25 +63,27 @@ export function dispatchDecisionOf(workspace: Workspace, input: DispatchDecision
       ...input.seqTo === undefined ? {} : { seqTo: input.seqTo },
       ...input.taskId === undefined ? {} : { taskId: input.taskId },
     },
+    ...input.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: input.dispatcherSessionId },
+    ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
   }
 }
 
 /**
  * Append one dispatch decision.
  * @param ctx - context carrying the `.dsh` store.
- * @param workspace - workspace whose ledger is appended.
+ * @param workspaceId - workspace whose ledger is appended.
  * @param input - the request, target, judgment, and optional task pointer.
  * @param options - Session supplying the store mode, and cancellation.
  * @returns the appended row.
  */
 export async function recordDispatchDecision(
   ctx: Context,
-  workspace: Workspace,
+  workspaceId: string,
   input: DispatchDecisionInput,
   options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
 ): Promise<DecisionRecord> {
-  const record = dispatchDecisionOf(workspace, input)
-  await appendDecision(ctx, workspace.id, record, options)
+  const record = dispatchDecisionOf(workspaceId, input)
+  await appendDecision(ctx, workspaceId, record, options)
   return record
 }
 
@@ -87,20 +93,68 @@ export async function recordDispatchDecision(
  * The row is a second line rather than an edit: the ledger is append-only, so the
  * pending row written before the attempt stays exactly as written.
  * @param ctx - context carrying the `.dsh` store.
- * @param workspace - workspace whose ledger is appended.
+ * @param workspaceId - workspace whose ledger is appended.
  * @param input - the request, target, judgment, and optional task pointer.
  * @param options - Session supplying the store mode, and cancellation.
  * @returns the appended row.
  */
 export async function recordFailedDispatch(
   ctx: Context,
-  workspace: Workspace,
+  workspaceId: string,
   input: DispatchDecisionInput,
   options: { readonly session?: Session; readonly signal?: AbortSignal } = {},
 ): Promise<DecisionRecord> {
-  const record = dispatchDecisionOf(workspace, { ...input, result: 'failed' })
-  await appendDecision(ctx, workspace.id, record, options)
+  const record = dispatchDecisionOf(workspaceId, { ...input, result: 'failed' })
+  await appendDecision(ctx, workspaceId, record, options)
   return record
+}
+
+/**
+ * Append the decision row of a dispatch one Session makes without dispatching
+ * Session text: a message delivery, a task that hands work to a target
+ * Session, or a delegation to a child agent.
+ *
+ * The dispatcher's turn is read from its own log rather than supplied by the
+ * caller, so every such row can be found again by "this Session, this turn"
+ * without the call sites inventing the number.
+ * @param ctx - context carrying the store, session-query, and logger.
+ * @param workspaceId - workspace the dispatch goes into.
+ * @param dispatcher - Session that made the decision.
+ * @param input - the bounded request, the target Session, and the task it serves.
+ * @param options - cancellation for the reads and the write.
+ * @returns the appended row.
+ * @throws WorkspaceRecordError when the row cannot be appended; the caller must
+ * not dispatch in that case.
+ */
+export async function recordDecisionFrom(
+  ctx: Context,
+  workspaceId: string,
+  dispatcher: Session,
+  input: {
+    readonly request: string
+    readonly targetSessionId: string
+    readonly taskId?: string | undefined
+  },
+  options: { readonly signal?: AbortSignal } = {},
+): Promise<DecisionRecord> {
+  let turn: number | undefined
+  try {
+    turn = await currentTurnOf(ctx, dispatcher, options.signal)
+    return await recordDispatchDecision(ctx, workspaceId, {
+      request: input.request,
+      targetSessionId: input.targetSessionId,
+      dispatcherSessionId: String(dispatcher.id),
+      ...input.taskId === undefined ? {} : { taskId: input.taskId },
+      ...turn === undefined ? {} : { dispatcherTurn: turn },
+    }, { session: dispatcher, ...options.signal === undefined ? {} : { signal: options.signal } })
+  } catch (error: unknown) {
+    throw new WorkspaceRecordError(
+      `the decision row for the dispatch from ${String(dispatcher.id)} into ${input.targetSessionId} could not be `
+      + `appended to the workspace ${workspaceId} ledger (${error instanceof Error ? error.message : String(error)}); `
+      + 'nothing was dispatched, because a dispatch with no recorded decision is not made',
+      'WORKSPACE_DECISION_UNRECORDED',
+    )
+  }
 }
 
 /** Reconstructed task-to-decision mapping of one workspace. */

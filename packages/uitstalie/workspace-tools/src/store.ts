@@ -32,6 +32,16 @@ import { WorkspaceRecordError } from './errors.ts'
 /** Directory, under `$DSH_HOME`, that owns every workspace's toolset state. */
 export const WORKSPACE_STATE_ROOT = 'workspaces'
 
+/**
+ * Relative directory of one record kind inside one workspace.
+ * @param workspaceId - workspace owning the records.
+ * @param leaf - record directory inside it.
+ * @returns the store-relative path.
+ */
+export function workspaceRecordsDirectory(workspaceId: WorkspaceId | string, leaf: string): string {
+  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/${leaf}`
+}
+
 /** Durable state-card version schema. */
 export const stateVersionSchema = z.strictObject({
   version: z.number().int().positive(),
@@ -52,6 +62,8 @@ const decisionSchema = z.strictObject({
     seqTo: z.number().int().nonnegative().optional(),
     taskId: z.string().min(1).optional(),
   }),
+  dispatcherSessionId: z.string().min(1).optional(),
+  dispatcherTurn: z.number().int().nonnegative().optional(),
 }) satisfies z.ZodType<DecisionRecord>
 
 /** Durable task schema. */
@@ -246,37 +258,37 @@ const artifactAccessRequestSchema = z.strictObject({
 
 /** Relative directory of one workspace's dispatch tasks. */
 export function tasksDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/tasks`
+  return workspaceRecordsDirectory(workspaceId, 'tasks')
 }
 
 /** Relative directory of one workspace's messages. */
 export function messagesDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/messages`
+  return workspaceRecordsDirectory(workspaceId, 'messages')
 }
 
 /** Relative directory of one workspace's artifact references. */
 export function artifactsDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/artifacts`
+  return workspaceRecordsDirectory(workspaceId, 'artifacts')
 }
 
 /** Relative directory of one workspace's session-roster entries. */
 export function rosterDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/sessions`
+  return workspaceRecordsDirectory(workspaceId, 'sessions')
 }
 
 /** Relative directory of one workspace's artifact grants. */
 export function grantsDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/grants`
+  return workspaceRecordsDirectory(workspaceId, 'grants')
 }
 
 /** Relative directory of one workspace's pending artifact-access requests. */
 export function requestsDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/requests`
+  return workspaceRecordsDirectory(workspaceId, 'requests')
 }
 
 /** Relative directory of one workspace's recorded dispatch relations. */
 export function dispatchesDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/dispatches`
+  return workspaceRecordsDirectory(workspaceId, 'dispatches')
 }
 
 /** Relative path of one task record. */
@@ -316,7 +328,7 @@ export function dispatchPath(workspaceId: WorkspaceId | string, sourceSessionId:
 
 /** Relative directory of one workspace's append-only decision ledger. */
 export function decisionsDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/decisions`
+  return workspaceRecordsDirectory(workspaceId, 'decisions')
 }
 
 /** Relative path of one workspace's decision ledger. */
@@ -326,7 +338,7 @@ export function decisionLogPath(workspaceId: WorkspaceId | string): string {
 
 /** Relative directory of one workspace's two-level state card. */
 export function stateDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/state`
+  return workspaceRecordsDirectory(workspaceId, 'state')
 }
 
 /** Relative path of the workspace-level case index. */

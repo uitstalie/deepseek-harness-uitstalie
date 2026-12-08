@@ -17,11 +17,11 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { z } from 'zod'
 import { WorkspaceRecordError } from './errors.ts'
 import type { IntentIndex, IntentVersionRecord } from './records.ts'
-import { WORKSPACE_STATE_ROOT, safeRecordSegment } from './store.ts'
+import { safeRecordSegment, workspaceRecordsDirectory } from './store.ts'
 
 /** Relative directory of one workspace's intent cards. */
 export function intentsDirectory(workspaceId: WorkspaceId | string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/intents`
+  return workspaceRecordsDirectory(workspaceId, 'intents')
 }
 
 /** Relative directory of one intent card. */

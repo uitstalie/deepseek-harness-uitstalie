@@ -29,6 +29,7 @@ export type WorkspaceRecordCode =
   | 'WORKSPACE_RECORD_NOT_FOUND'
   | 'WORKSPACE_RECORD_CORRUPT'
   | 'WORKSPACE_CURSOR_INVALID'
+  | 'WORKSPACE_DECISION_UNRECORDED'
 
 /** A durable workspace record could not be read or does not exist. */
 export class WorkspaceRecordError extends HarnessError {

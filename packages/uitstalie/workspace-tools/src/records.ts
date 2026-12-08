@@ -125,6 +125,18 @@ export interface DecisionRecord {
   readonly result: string
   /** Pointer into the target Session log and the task the dispatch serves. */
   readonly pointer: DecisionPointer
+  /**
+   * Session that made the decision. Absent on rows written before the row
+   * carried the dispatcher, which is why a reverse lookup by dispatcher only
+   * finds the rows written since.
+   */
+  readonly dispatcherSessionId?: string | undefined
+  /**
+   * Turn of the dispatching Session the decision belongs to. Named for the
+   * dispatcher because `pointer.sessionId` already names the target, so a bare
+   * `turn` would read as the target's.
+   */
+  readonly dispatcherTurn?: number | undefined
 }
 
 /** One card point mapped to the task-brief item that covers it. */

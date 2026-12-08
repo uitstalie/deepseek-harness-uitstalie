@@ -87,6 +87,10 @@ export interface DecisionView {
   readonly taskId?: string
   /** Outcome the row records. */
   readonly result: string
+  /** Session that made the decision; absent on rows written before it was recorded. */
+  readonly dispatcherSessionId?: string
+  /** Turn of that Session the decision belongs to; absent when the row or the log has none. */
+  readonly dispatcherTurn?: number
   /** ISO-8601 instant the decision closed, when it is closed. */
   readonly closedAt?: string
   /**
@@ -119,6 +123,11 @@ export interface DecisionReadOptions {
   readonly now?: () => Date
   /** Cancellation for the store reads. */
   readonly signal?: AbortSignal
+  /**
+   * Keep only the rows one Session decided, and only that turn's rows when a
+   * turn is named. This is the reverse lookup the dispatcher fields exist for.
+   */
+  readonly dispatcher?: { readonly sessionId: string; readonly turn?: number | undefined }
 }
 
 /**
@@ -136,7 +145,7 @@ export interface DecisionReadOptions {
  */
 export function closureOf(record: DecisionRecord, task: TaskRecord | undefined): { closed: boolean; closedAt?: string } {
   if (task !== undefined) {
-    return task.status !== undefined && CLOSED_TASK_STATUSES.has(task.status)
+    return CLOSED_TASK_STATUSES.has(task.status)
       ? { closed: true, closedAt: task.updatedAt }
       : { closed: false }
   }
@@ -169,6 +178,8 @@ export function viewOf(
     target: record.target,
     ...record.pointer.taskId === undefined ? {} : { taskId: record.pointer.taskId },
     result: record.result,
+    ...record.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: record.dispatcherSessionId },
+    ...record.dispatcherTurn === undefined ? {} : { dispatcherTurn: record.dispatcherTurn },
     ...closure.closedAt === undefined ? {} : { closedAt: closure.closedAt },
     ...expired
       ? { pointerExpired: true }
@@ -197,7 +208,7 @@ export async function residentDecisions(
 ): Promise<DecisionResidency> {
   const policy = options.policy ?? decisionPolicyOf(ctx)
   const now = (options.now ?? (() => new Date()))()
-  const { records, tasks } = await loadLedger(ctx, workspaceId, options.signal)
+  const { records, tasks } = await loadLedger(ctx, workspaceId, options)
   const views = records.map(record => ({
     record,
     closure: closureOf(record, tasks.get(record.pointer.taskId ?? '')),
@@ -238,7 +249,7 @@ export async function archivedDecisions(
 ): Promise<readonly DecisionView[]> {
   const policy = options.policy ?? decisionPolicyOf(ctx)
   const now = (options.now ?? (() => new Date()))()
-  const { records, tasks } = await loadLedger(ctx, workspaceId, options.signal)
+  const { records, tasks } = await loadLedger(ctx, workspaceId, options)
   const term = query.trim().toLowerCase()
   const matches = records.filter(record => record.id === query
     || (term !== '' && [
@@ -254,18 +265,24 @@ export async function archivedDecisions(
 }
 
 /**
- * Load the ledger rows and the tasks they cite.
+ * Load the ledger rows and the tasks they cite, filtered to one dispatcher.
  * @param ctx - context carrying the `.dsh` store.
  * @param workspaceId - workspace whose ledger is read.
- * @param signal - cancellation for the store reads.
+ * @param options - the dispatcher filter and cancellation for the store reads.
  * @returns the rows and a task lookup by id.
  */
 async function loadLedger(
   ctx: Context,
   workspaceId: string,
-  signal?: AbortSignal,
+  options: DecisionReadOptions,
 ): Promise<{ readonly records: readonly DecisionRecord[]; readonly tasks: ReadonlyMap<string, TaskRecord> }> {
-  const log = await readDecisionLog(ctx, workspaceId, signal)
-  const tasks = new Map((await listTasks(ctx, workspaceId, signal)).map(task => [task.taskId, task]))
-  return { records: log.records, tasks }
+  const log = await readDecisionLog(ctx, workspaceId, options.signal)
+  const tasks = new Map((await listTasks(ctx, workspaceId, options.signal)).map(task => [task.taskId, task]))
+  const dispatcher = options.dispatcher
+  return {
+    records: dispatcher === undefined ? log.records : log.records.filter(record =>
+      record.dispatcherSessionId === dispatcher.sessionId
+      && (dispatcher.turn === undefined || record.dispatcherTurn === dispatcher.turn)),
+    tasks,
+  }
 }

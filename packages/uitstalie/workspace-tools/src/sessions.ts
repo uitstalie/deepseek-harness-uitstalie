@@ -34,7 +34,7 @@ import type { SessionRosterEntry, TaskRecord } from './records.ts'
 import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileRoster } from './roster.ts'
 import { noteDispatch } from './dispatch.ts'
 import { noteDispatchBudget, requireDispatchBudget } from './budget.ts'
-import { oneLine, requireCallerSession } from './tooling.ts'
+import { currentTurnOf, oneLine, requireCallerSession } from './tooling.ts'
 
 /** One derived status of a workspace session. */
 export type WorkspaceSessionStatus = 'running' | 'idle' | 'blocked' | 'done'
@@ -1557,6 +1557,31 @@ async function lastSeqOf(ctx: Context, sessionId: string): Promise<number | unde
 }
 
 /**
+ * Latest turn the dispatching Session's log recorded.
+ *
+ * The row records it so a reader can ask "what did this Session decide at this
+ * turn" without replaying the log. A log that cannot be observed costs the row
+ * this one field and is logged at debug: the dispatch itself does not depend on
+ * it, and refusing a dispatch over missing metadata would be the larger harm.
+ * @param ctx - context carrying session-query and the logger.
+ * @param caller - Session the dispatch comes from.
+ * @param signal - cancellation for the observation.
+ * @returns the turn number, or undefined when the log records no turn.
+ */
+async function dispatcherTurnOf(ctx: Context, caller: Session, signal: AbortSignal): Promise<number | undefined> {
+  try {
+    return await currentTurnOf(ctx, caller, signal)
+  } catch (error: unknown) {
+    ctx.logger.debug(
+      'workspace-tools: could not read the dispatcher turn of %s for the decision row: %s',
+      String(caller.id),
+      error instanceof Error ? error.message : String(error),
+    )
+    return undefined
+  }
+}
+
+/**
  * Append the decision row a dispatch is authorized by, before anything is delivered.
  *
  * A dispatch without a recorded decision is not dispatched at all, so the refusal
@@ -1579,15 +1604,18 @@ async function recordDecisionOrFail(
     readonly targetSessionId: string
     readonly taskId?: string | undefined
     readonly seqFrom?: number | undefined
+    readonly dispatcherTurn?: number | undefined
   },
   signal: AbortSignal | undefined,
 ): Promise<DecisionRecord> {
   try {
-    return await recordDispatchDecision(ctx, workspace, {
+    return await recordDispatchDecision(ctx, String(workspace.id), {
       request: input.request,
       targetSessionId: input.targetSessionId,
+      dispatcherSessionId: String(caller.id),
       ...input.taskId === undefined ? {} : { taskId: input.taskId },
       ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+      ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
     }, { session: caller, ...signal === undefined ? {} : { signal } })
   } catch (error: unknown) {
     throw new WorkspaceSessionError(
@@ -1620,15 +1648,18 @@ async function noteDispatchFailure(
     readonly targetSessionId: string
     readonly taskId?: string | undefined
     readonly seqFrom?: number | undefined
+    readonly dispatcherTurn?: number | undefined
   },
   signal: AbortSignal | undefined,
 ): Promise<void> {
   try {
-    await recordFailedDispatch(ctx, workspace, {
+    await recordFailedDispatch(ctx, String(workspace.id), {
       request: input.request,
       targetSessionId: input.targetSessionId,
+      dispatcherSessionId: String(caller.id),
       ...input.taskId === undefined ? {} : { taskId: input.taskId },
       ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+      ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
     }, { session: caller, ...signal === undefined ? {} : { signal } })
   } catch (error: unknown) {
     ctx.logger.warn(
@@ -1743,11 +1774,13 @@ async function dispatchWithDecision(
     readonly signal: AbortSignal
   },
 ): Promise<DispatchAttempt> {
+  const dispatcherTurn = await dispatcherTurnOf(ctx, caller, input.signal)
   const record = {
     request: input.request,
     targetSessionId: input.targetSessionId,
     ...input.taskId === undefined ? {} : { taskId: input.taskId },
     ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+    ...dispatcherTurn === undefined ? {} : { dispatcherTurn },
   }
   const decision = await recordDecisionOrFail(ctx, workspace, caller, record, input.signal)
   if (input.budget !== undefined) {

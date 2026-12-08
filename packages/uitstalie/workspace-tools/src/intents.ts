@@ -54,7 +54,7 @@ import type {
 import { INTENT_ITEM_KINDS, INTENT_ITEM_SOURCES, INTENT_STATUSES, TASK_TYPES } from './records.ts'
 import { resolveWorkspace } from './scope.ts'
 import { listTasks } from './store.ts'
-import { oneLine, requireCallerSession } from './tooling.ts'
+import { currentTurnOf, oneLine, requireCallerSession } from './tooling.ts'
 
 /** One card item as the tool returns it. */
 export interface IntentItemView {
@@ -1175,25 +1175,6 @@ function requireIntentWrite(agent: Agent | undefined, action: string, crossWorks
     `workspace_intents.${action} from another workspace requires the super agent`,
     'INTENT_PERMISSION_DENIED',
   )
-}
-
-/**
- * Latest turn number recorded in the calling session.
- * @param ctx - context carrying session-query.
- * @param session - calling session.
- * @param signal - cancellation for the observation.
- * @returns the current turn number, or undefined before any turn.
- */
-async function currentTurnOf(ctx: Context, session: Session, signal: AbortSignal | undefined): Promise<number | undefined> {
-  using observation = await ctx.sessionQuery.observeSession(session.id, {
-    projectionMode: 'none',
-    ...signal === undefined ? {} : { signal },
-  })
-  let turn: number | undefined
-  for (const event of observation.events) {
-    if (event.type === 'turn/start') turn = event.data.turn
-  }
-  return turn
 }
 
 /**
