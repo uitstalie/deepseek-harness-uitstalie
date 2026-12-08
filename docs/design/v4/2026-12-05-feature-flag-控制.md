@@ -1,6 +1,6 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，运行时层默认全部关闭，关闭时行为与 upstream 一致。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
+结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
 ## 1. 统一机制：两层 + 读取 API
 
@@ -14,7 +14,8 @@
 |---|---|---|
 | `false` | 任意（含 `true` 与未设置） | disabled：运行时值被忽略，只读层优先 |
 | `true` | `true` | enabled |
-| `true` | `false` / 未设置 | 取 `feature.ts` 的运行时默认值；默认 `false` 即 disabled |
+| `true` | `false` | disabled：退回 upstream 对应行为 |
+| `true` | 未设置 | 取 `feature.ts` 的 `runtimeDefault`；本发行版为 `true` |
 
 表里的 `false` 行是构建语义：只读层 `false` 的 feature 不进构建产物；若产物里出现该 feature 的模块或注册代码，属构建缺陷，不是运行期兜底。`isEnabled()` / `isDisabled()` 仍按表回答，供已被包含的代码防御。
 
@@ -27,7 +28,7 @@
 - **强绑项**：只能在只读层或构建期决定、没有运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单；它们没有运行时层，只读层 `true` 即常驻、`false` 即整段不构建，不另开开关。
 - **命名**：`feature.<name>`，日志与诊断里原样出现；名字与第 5 节的表、`feature.ts` 的联合类型一一对应，同一行为只有一个名字。
 
-评估结论不变：TypeScript 侧不需要编译期宏——只读层是字面量或静态推导，构建期按它选入口或排除模块，`false` 的 feature 不进产物，tree-shaking 只兜漏网的静态引用、不是裁剪手段本身；运行时层的非法值在 settings 读取处 fail loud，不做运行期兜底；默认关闭是硬性要求（运行时层默认 `false`，`feature.ts` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「只读层 `false` 时运行时层打开不生效」。
+评估结论不变：TypeScript 侧不需要编译期宏——只读层是字面量或静态推导，构建期按它选入口或排除模块，`false` 的 feature 不进产物，tree-shaking 只兜漏网的静态引用、不是裁剪手段本身；运行时层的非法值在 settings 读取处 fail loud，不做运行期兜底。默认值（2026-12-09 修订）：发行版默认全开，`feature.ts` 的 `runtimeDefault` 与 base 组合的 `feature` 条目同源；等价 upstream 仍由「不组合该条目即全关」与「显式置 `false`」两条路径保证，所以测试面不变——每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「只读层 `false` 时运行时层打开不生效」。
 
 ## 2. 开关粒度与放置层
 
@@ -62,12 +63,12 @@
 
 **落点建议**：新增一节到 `02-设计判断.md`（如 §「特性开关与差异收敛」），不新开章、不重编号；`00-索引.md` 的 02 行补一句说明。理由：开关是「设计判断」层面的取舍规则（哪些偏离要常驻、哪些要能关闭），与 02 的「设计判断」定位一致；独立成章会与 02/10 的纪律条目重复。
 
-定义点已定为 `packages/uitstalie/feature/src/feature.ts`（见 §1），本节以下结构（目的、规则、清单、强绑、验收）是给 02 的建议，尚未落地。
+定义点已定为 `packages/uitstalie/feature/src/feature.ts`（见 §1），本节以下结构（目的、规则、清单、强绑、验收）是给 02 的建议；2026-12-09 已按此结构在 02 补上「四、特性开关与差异收敛」。
 
 草案结构：
 
 1. 目的：本地偏离 upstream 的最小化与可回退。
-2. 规则：默认关闭、只加不改、共用数据结构、开关不进持久化、fail loud。
+2. 规则：默认值随发行方（本发行版全开）、只加不改、共用数据结构、开关不进持久化、fail loud。
 3. 开关清单（下表）。
 4. 强绑清单（8 项）与合并时核对方式。
 5. 验收：关时跑 upstream 用例；开时单开用例；只读层 `false` 时运行时打开不生效；settings 非法值用例。
@@ -76,15 +77,15 @@
 
 | 开关 | 只读层 | 运行时默认 | settings 键 | 读取 | 关闭时 |
 |---|---|---|---|---|---|
-| `feature.softToolPolicy` | `true` | `false` | `feature.softToolPolicy` | `tool-fs`、`fs-local` 的 `apply` 首句 | 与 upstream 完全一致 |
-| `feature.writableRoots` | `true` | `false` | `feature.writableRoots` | `fs-local` 的 `apply` 首句 | 只读 upstream 行为 |
-| `feature.sandboxSoftPolicy` | `true` | `false` | `feature.sandboxSoftPolicy` | `sandbox-policy`、`sandbox` 的 `apply` 首句 | 用 upstream denylist |
-| `feature.bashGuards` | `true` | `false` | `feature.bashGuards` | `tool-bash` 的 `apply` 首句 | 只用 upstream 路径 |
-| `feature.agentInstructions` | `true` | `false` | `feature.agentInstructions` | `agent-instructions` 的 `apply` 首句 | 无注入 |
-| `feature.workspaceSlots` | `true` | `false` | `feature.workspaceSlots` | `ui-workspace` 的 `apply` 首句 | 与 upstream 布局一致 |
+| `feature.softToolPolicy` | `true` | `true` | `feature.softToolPolicy` | `tool-fs`、`fs-local` 的 `apply` 首句 | 与 upstream 完全一致 |
+| `feature.writableRoots` | `true` | `true` | `feature.writableRoots` | `fs-local` 的 `apply` 首句 | 只读 upstream 行为 |
+| `feature.sandboxSoftPolicy` | `true` | `true` | `feature.sandboxSoftPolicy` | `sandbox-policy`、`sandbox` 的 `apply` 首句 | 用 upstream denylist |
+| `feature.bashGuards` | `true` | `true` | `feature.bashGuards` | `tool-bash` 的 `apply` 首句 | 只用 upstream 路径 |
+| `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions` 的 `apply` 首句 | 无注入 |
+| `feature.workspaceSlots` | `true` | `true` | `feature.workspaceSlots` | `ui-workspace` 的 `apply` 首句 | 与 upstream 布局一致 |
 | `feature.catalogEntries` | `true` | 无 | 无 | 生成器参数（无运行期 API） | 输出等同 upstream |
 
-「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；六个有运行时层的开关里，只有 `softToolPolicy` 与 `agentInstructions` 当前树里有消费点，其余四个的打开不改变行为——偏差对账见 [2026-12-08-差距复查.md](2026-12-08-差距复查.md) 的 F 系列。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 
