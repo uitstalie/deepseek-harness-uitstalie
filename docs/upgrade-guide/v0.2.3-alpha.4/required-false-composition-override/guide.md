@@ -9,7 +9,7 @@ English | [中文](guide.zh.md)
 
 ## Change
 
-Startup judges these ids as required wherever a composition declares their rows: `agent-loop`, `webserver`, `web-runtime`, `modules`, `connection`, and `headless-runner`. A required row that is disabled or missing rejected the whole boot with `startup failed: 1 required plugin did not activate`, even when a profile kept that capability out deliberately — a test profile disables `headless-runner` because its own driver boots the application and drives the Agent.
+Startup judges these ids as required wherever a composition declares their rows: `agent-loop`, `webserver`, `web-runtime`, `modules`, `connection`, `headless-runner`, `acp`, and `sdk-jsonrpc-server`. A required row that is disabled or missing rejected the whole boot with `startup failed: 1 required plugin did not activate`, even when a profile kept that capability out deliberately — a test profile disables `headless-runner` because its own driver boots the application and drives the Agent.
 
 A Loader row may now declare `required: false`. The audit drops that id for that composition only; the id stays required in every composition whose row does not carry the override, and a required row that exists but never activates still rejects startup. The shipped profile templates declare no override.
 
