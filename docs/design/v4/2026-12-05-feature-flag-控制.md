@@ -1,25 +1,35 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-结论：TypeScript 侧可用「`feature.ts` 定义点 + 各插件 `Config` 字段 + `apply` 内条件注册」实现，不需要编译期宏；开关只切换*附加*行为，默认全部关闭，关闭时行为与 upstream 一致。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
+结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，运行时层默认全部关闭，关闭时行为与 upstream 一致。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
-## 1. 统一机制
+## 1. 统一机制：两层 + 读取 API
 
-本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 只是这套机制里「名字与默认值的唯一定义点」。五个部件：
+本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 是这套机制里「名字、两层取值与默认值的唯一定义点」。
 
-- **定义点**：`packages/uitstalie/feature/src/feature.ts`——一张 `features` 常量、一个名字联合类型、每个名字的默认值；一个 feature 一个名字，不在别处重复定义。
-- **取值点**：各插件 validated `Config` 的 feature 字段（`feature.<name>`，由 schema 校验、按定义点取默认值）。不新开第二套环境变量或全局开关；env 只是部署默认值的入口（`cordis.yml` 里写 `feature.softToolPolicy: true`），读点永远在插件内部。
-- **读取点**：`apply(ctx, config)` 的第一条语句读 `config.feature.<name>`；关闭时在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前 `return`，不注册监听器、不挂 tool face、不改 prompt 段。已注册的扩展点用 `ctx.effect()` 收集 disposer，开关在 fiber 重载时自然生效。
-- **强绑项**：不能运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单，不是另一套开关；它们由版本化保留与合并时核对承担。
+- **定义点**：`packages/uitstalie/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键。一个 feature 一个名字，不在别处重复定义。
+- **读取 API**：`feature.<name>.isEnabled()` / `feature.<name>.isDisabled()`（后者是 `!isEnabled()`），句柄由 `feature.ts` 导出；代码 gate 只走这两个方法，不直接读 `Config` 字段、不读环境变量。
+- **两层**：只读层在构建期决定（ro 属性、写死、静态推导），改它要重新构建；运行时层是 settings / SP 类可变值，默认值取自 `feature.ts`，来源是 `ctx.settings`（本分支目前未用）。组合规则：
+
+| 只读层 | 运行时层 | 结果 |
+|---|---|---|
+| `false` | 任意（含 `true` 与未设置） | disabled：运行时值被忽略，只读层优先 |
+| `true` | `true` | enabled |
+| `true` | `false` / 未设置 | 取 `feature.ts` 的运行时默认值；默认 `false` 即 disabled |
+
+只读层优先的理由：只读层表达「这个构建里是否包含该偏离」，代码不在构建里时运行期无法把它打开；运行时层只是构建允许范围内的偏好，不得越过只读层。反方向同理：构建关掉的偏离不会被 settings 复活。
+
+- **gate**：`apply` 第一句 `if (feature.<name>.isDisabled()) return`，在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前；不注册监听器、不挂 tool face、不改 prompt 段。已注册的扩展点用 `ctx.effect()` 收集 disposer，fiber 重载时按当时的 API 结果重建。
+- **强绑项**：只能在只读层或构建期决定、没有运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单；它们没有运行时层，只读层 `true` 即常驻、`false` 即整段不构建，不另开开关。
 - **命名**：`feature.<name>`，日志与诊断里原样出现；名字与第 5 节的表、`feature.ts` 的联合类型一一对应，同一行为只有一个名字。
 
-评估结论不变：TypeScript 侧不需要编译期宏；类型窄化用可辨识联合（`{ softToolPolicy: false } | { softToolPolicy: true; policy: PolicyConfig }`），「开着却没给策略」在编译期就被拒绝，非法配置在加载期由 schema 报错，不进入运行期兜底；默认关闭是硬性要求（所有字段默认 `false`/缺省分支，`Config` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「配置缺失/非法值 fail loud」。
+评估结论不变：TypeScript 侧不需要编译期宏——只读层是字面量或静态推导，打包器能把 `false` 分支当死代码剪掉；运行时层的非法值在 settings 读取处 fail loud，不做运行期兜底；默认关闭是硬性要求（运行时层默认 `false`，`feature.ts` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「只读层 `false` 时运行时层打开不生效」。
 
 ## 2. 开关粒度与放置层
 
 放置层分三档，判据是「关闭时能否让代码路径完全消失」：
 
-- **工具面**（`tool-fs`、`tool-bash`、`fs-local`、`agent-instructions`、`ui-workspace`）：开关放在各自插件的 `Config`，关闭时不注册额外 face/策略断言，upstream 路径原样执行。
-- **策略面**（`sandbox-policy`、`sandbox`）：开关放在策略插件的 `Config`，关闭时退回 upstream 的 denylist/标准 profile；本地「软策略」块已经是独立函数，条件化成本最低。
+- **工具面**（`tool-fs`、`tool-bash`、`fs-local`、`agent-instructions`、`ui-workspace`）：gate 在该插件 `apply` 首句，读 `feature.<name>.isEnabled()`；关闭时不注册额外 face/策略断言，upstream 路径原样执行。
+- **策略面**（`sandbox-policy`、`sandbox`）：gate 在策略插件 `apply` 首句，关闭时退回 upstream 的 denylist/标准 profile；本地「软策略」块已经是独立函数，条件化成本最低。
 - **强绑面**（`apps/desktop` 打包脚本与验收用例、`web-app/presets/*.patch.yml`、`permission-presets` 预设表、`scripts/run-gates.ts` 门禁清单、生成物 catalogs）：无法让差异在运行期消失，只能版本化保留 + 合并时手工核对；这类不进开关体系，进「合并差异清单」。
 
 生成物（`docs/tool-catalog.md`、`docs/config-catalog.md`、`packages/*/README` 的生成区段）属于生成器行为：给生成器加 `--include-uitstalie` 之类选项（默认关），默认输出等同 upstream，开启时才写入本地条目。
@@ -54,19 +64,21 @@
 2. 规则：默认关闭、只加不改、共用数据结构、开关不进持久化、fail loud。
 3. 开关清单（下表）。
 4. 强绑清单（8 项）与合并时核对方式。
-5. 验收：关时跑 upstream 用例；开时单开用例；配置非法值用例；`verify-config-catalog` 收录新字段。
+5. 验收：关时跑 upstream 用例；开时单开用例；只读层 `false` 时运行时打开不生效；settings 非法值用例。
 
 开关清单（初版）：
 
-| 开关 | 默认 | 读点 | 所有者 | 关闭时 |
-|---|---|---|---|---|
-| `feature.softToolPolicy` | `false` | `tool-fs`、`fs-local` 的 policy 断言 | 对应插件 `Config` | 与 upstream 完全一致 |
-| `feature.writableRoots` | `false` | `fs-local` 的写入根判断 | `fs-local` `Config` | 只读 upstream 行为 |
-| `feature.sandboxSoftPolicy` | `false` | `sandbox-policy`、`sandbox` | 策略插件 `Config` | 用 upstream denylist |
-| `feature.bashGuards` | `false` | `tool-bash` 的守护与后台任务 | `tool-bash` `Config` | 只用 upstream 路径 |
-| `feature.agentInstructions` | `false` | `agent-instructions` 的注入 | 插件 `Config` | 无注入 |
-| `feature.workspaceSlots` | `false` | `ui-workspace` 的逐工作区 slot | client 插件 `Config` | 与 upstream 布局一致 |
-| `feature.catalogEntries` | `false` | 生成器（catalog 生成脚本） | 脚本参数 | 输出等同 upstream |
+| 开关 | 只读层 | 运行时默认 | settings 键 | 读取 | 关闭时 |
+|---|---|---|---|---|---|
+| `feature.softToolPolicy` | `true` | `false` | `feature.softToolPolicy` | `tool-fs`、`fs-local` 的 `apply` 首句 | 与 upstream 完全一致 |
+| `feature.writableRoots` | `true` | `false` | `feature.writableRoots` | `fs-local` 的 `apply` 首句 | 只读 upstream 行为 |
+| `feature.sandboxSoftPolicy` | `true` | `false` | `feature.sandboxSoftPolicy` | `sandbox-policy`、`sandbox` 的 `apply` 首句 | 用 upstream denylist |
+| `feature.bashGuards` | `true` | `false` | `feature.bashGuards` | `tool-bash` 的 `apply` 首句 | 只用 upstream 路径 |
+| `feature.agentInstructions` | `true` | `false` | `feature.agentInstructions` | `agent-instructions` 的 `apply` 首句 | 无注入 |
+| `feature.workspaceSlots` | `true` | `false` | `feature.workspaceSlots` | `ui-workspace` 的 `apply` 首句 | 与 upstream 布局一致 |
+| `feature.catalogEntries` | `true` | 无 | 无 | 生成器参数（无运行期 API） | 输出等同 upstream |
+
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 
@@ -80,6 +92,6 @@
 
 ## 8. 待决
 
-1. 已定：命名统一为 `feature.<name>`，名字与 `feature.ts` 的联合类型一一对应；插件局部名只作 `Config` 字段的尾段，不再另立一套开关名。
+1. 已定：命名统一为 `feature.<name>`，名字与 `feature.ts` 的联合类型一一对应；读取只经 `feature.<name>.isEnabled()` / `isDisabled()`，不存在 `Config` 字段这一层，也不再另立一套开关名。
 2. `permission-presets` 是否也要拆成「upstream 档位 + 本地附加档位」两段数据，从而具备开关可能。
-3. 部署级开关（G5 的 `DSH_WORKSPACE_STORAGE`，`packages/uitstalie/workspace-tools/src/workspace-storage-dual.ts:47`；以及生成器开关）如何进统一机制：收编为部署级 mode 映射进 `feature.ts`，还是记为唯一例外并在注释写明理由。现状是未收编，按待定的唯一例外记，不让它变成第二套开关。
+3. 部署级开关（G5 的 `DSH_WORKSPACE_STORAGE`，`packages/uitstalie/workspace-tools/src/workspace-storage-dual.ts:47`）如何进两层模型：它读一次环境变量、改动要重启、值是 `legacy | dual | unified` 而非布尔，所以两层都不完全贴合——只读层要求重新构建，运行时层要求运行期可变。归法二选一：收编进 `feature.ts` 的只读层（部署期决定、改需重启，按静态推导登记），或记为唯一例外并在注释写明理由；不放进运行时层。定之前按例外记，不让它变成第二套开关。
