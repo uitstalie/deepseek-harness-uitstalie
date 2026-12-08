@@ -15,7 +15,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { DecisionJudgment, DecisionRecord } from './records.ts'
 import { currentTurnOf, oneLine } from './tooling.ts'
-import { appendDecision, listTasks, readDecisionLog } from './store.ts'
+import { appendDecision, listTasks } from './store.ts'
+import { readDecisionLedger } from './decision-archive.ts'
 import { WorkspaceRecordError } from './errors.ts'
 
 /** Longest request excerpt one decision row keeps. */
@@ -187,7 +188,7 @@ export async function rebuildDecisionIndex(
   workspaceId: string,
   signal?: AbortSignal,
 ): Promise<DecisionIndex> {
-  const log = await readDecisionLog(ctx, workspaceId, signal)
+  const log = await readDecisionLedger(ctx, workspaceId, signal)
   const tasks = await listTasks(ctx, workspaceId, signal)
   const decisions = new Map(log.records.map(record => [record.id, record]))
   const byTask = new Map<string, string[]>()

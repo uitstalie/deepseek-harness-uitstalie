@@ -28,8 +28,8 @@ import {
   DECISION_POLICY_SERVICE,
   DEFAULT_DECISION_POINTER_TTL_DAYS,
   DEFAULT_RESIDENT_CLOSED_DECISIONS,
-} from './decision-residency.ts'
-import type { DecisionPolicy } from './decision-residency.ts'
+} from './decision-policy.ts'
+import type { DecisionPolicy } from './decision-policy.ts'
 import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { provideDispatchRelations } from './dispatch-relations.ts'
 import { provideWorkspaceDecisions } from './decision-service.ts'

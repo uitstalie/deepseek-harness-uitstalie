@@ -18,46 +18,11 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { DecisionRecord, TaskRecord } from './records.ts'
-import { listTasks, readDecisionLog } from './store.ts'
-
-/** Closed decisions that stay resident by default. */
-export const DEFAULT_RESIDENT_CLOSED_DECISIONS = 7
-
-/** Days after which a closed decision's pointer stops being returned by default. */
-export const DEFAULT_DECISION_POINTER_TTL_DAYS = 7
-
-/** Task states that close the decision which dispatched them. */
-const CLOSED_TASK_STATUSES: ReadonlySet<string> = new Set(['done', 'cancelled'])
-
-/** Service key of the residency policy the plugin mounts from its config. */
-export const DECISION_POLICY_SERVICE = 'workspaceDecisionPolicy'
-
-/** The residency bounds one read applies. */
-export interface DecisionPolicy {
-  /** Closed rows kept resident; open rows are always resident. */
-  readonly residentClosedRows: number
-  /** Age in days after which a closed row loses its pointer on read. */
-  readonly pointerTtlDays: number
-}
-
-/** The default policy: both bounds seven. */
-export const DEFAULT_DECISION_POLICY: DecisionPolicy = {
-  residentClosedRows: DEFAULT_RESIDENT_CLOSED_DECISIONS,
-  pointerTtlDays: DEFAULT_DECISION_POINTER_TTL_DAYS,
-}
-
-/**
- * Resolve the policy the surrounding plugin mounted.
- *
- * Called per read rather than captured, so a composition that changes the
- * bounds changes what the next read returns.
- * @param ctx - context that may carry the mounted policy.
- * @returns the mounted policy, or the defaults when none is mounted.
- */
-export function decisionPolicyOf(ctx: Context): DecisionPolicy {
-  const mounted = ctx.get(DECISION_POLICY_SERVICE) as DecisionPolicy | undefined
-  return mounted ?? DEFAULT_DECISION_POLICY
-}
+import { readDecisionLedger } from './decision-archive.ts'
+import { closureOf } from './decision-closure.ts'
+import { decisionPolicyOf } from './decision-policy.ts'
+import type { DecisionPolicy } from './decision-policy.ts'
+import { listTasks } from './store.ts'
 
 /** Pointer as a read returns it: absent fields are omitted, not `undefined`. */
 export interface DecisionPointerView {
@@ -128,29 +93,6 @@ export interface DecisionReadOptions {
    * turn is named. This is the reverse lookup the dispatcher fields exist for.
    */
   readonly dispatcher?: { readonly sessionId: string; readonly turn?: number | undefined }
-}
-
-/**
- * Decide whether one row closed, and when.
- *
- * A dispatch decision closes with the task it dispatched: the task reaching
- * `done` or `cancelled` is the moment it stops being a live decision, and the
- * task's last mutation is that moment. A row with no task closes on its own
- * failure, because a failed delivery is a finished attempt. Everything else is
- * open — a row whose task is still running has no closure to age against, so
- * it cannot expire.
- * @param record - the ledger row.
- * @param task - the task the row cites, when it cites one and the task is readable.
- * @returns whether the decision is closed, with the instant it closed.
- */
-export function closureOf(record: DecisionRecord, task: TaskRecord | undefined): { closed: boolean; closedAt?: string } {
-  if (task !== undefined) {
-    return CLOSED_TASK_STATUSES.has(task.status)
-      ? { closed: true, closedAt: task.updatedAt }
-      : { closed: false }
-  }
-  if (record.pointer.taskId !== undefined) return { closed: false }
-  return record.result === 'failed' ? { closed: true, closedAt: record.at } : { closed: false }
 }
 
 /**
@@ -276,7 +218,7 @@ async function loadLedger(
   workspaceId: string,
   options: DecisionReadOptions,
 ): Promise<{ readonly records: readonly DecisionRecord[]; readonly tasks: ReadonlyMap<string, TaskRecord> }> {
-  const log = await readDecisionLog(ctx, workspaceId, options.signal)
+  const log = await readDecisionLedger(ctx, workspaceId, options.signal)
   const tasks = new Map((await listTasks(ctx, workspaceId, options.signal)).map(task => [task.taskId, task]))
   const dispatcher = options.dispatcher
   return {

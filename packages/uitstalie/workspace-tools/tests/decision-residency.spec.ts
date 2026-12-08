@@ -23,12 +23,10 @@ import {
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
 import {
   DEFAULT_DECISION_POLICY,
-  archivedDecisions,
-  closureOf,
-  residentDecisions,
-  viewOf,
-} from '../src/decision-residency.ts'
-import type { DecisionPolicy } from '../src/decision-residency.ts'
+} from '../src/decision-policy.ts'
+import type { DecisionPolicy } from '../src/decision-policy.ts'
+import { archivedDecisions, residentDecisions, viewOf } from '../src/decision-residency.ts'
+import { closureOf } from '../src/decision-closure.ts'
 import type { DecisionRecord, TaskRecord } from '../src/records.ts'
 
 const DAY = 86_400_000

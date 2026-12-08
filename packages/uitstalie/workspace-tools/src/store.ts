@@ -352,6 +352,29 @@ export function decisionLogPath(workspaceId: WorkspaceId | string): string {
   return `${decisionsDirectory(workspaceId)}/log.jsonl`
 }
 
+/** Relative path of one workspace's decision-segment index. */
+export function decisionSegmentsIndexPath(workspaceId: WorkspaceId | string): string {
+  return `${decisionsDirectory(workspaceId)}/index.json`
+}
+
+/**
+ * Relative path of one monthly decision segment.
+ * @param workspaceId - workspace owning the ledger.
+ * @param month - `YYYY-MM`.
+ * @returns the store-relative path.
+ * @throws WorkspaceRecordError when the month is not `YYYY-MM`, so a value from
+ * a record cannot escape the decisions directory.
+ */
+export function decisionSegmentPath(workspaceId: WorkspaceId | string, month: string): string {
+  if (!/^\d{4}-\d{2}$/u.test(month)) {
+    throw new WorkspaceRecordError(
+      `decision segment ${JSON.stringify(month)} is not a YYYY-MM month`,
+      'WORKSPACE_RECORD_CORRUPT',
+    )
+  }
+  return `${decisionsDirectory(workspaceId)}/${month}.jsonl`
+}
+
 /** Relative directory of one workspace's two-level state card. */
 export function stateDirectory(workspaceId: WorkspaceId | string): string {
   return workspaceRecordsDirectory(workspaceId, 'state')
@@ -373,13 +396,7 @@ export function caseStatePath(workspaceId: WorkspaceId | string, taskId: string)
 }
 
 /**
- * Read one decision ledger, in append order.
- *
- * A line that is not a valid decision row is skipped so a torn append cannot
- * make every later decision unreadable, but it is never skipped silently: each
- * dropped line is logged with its 1-based line number and returned in
- * `skipped`, because a writer emitting rows the reader rejects is the only
- * signal of schema drift between the two sides.
+ * Read one workspace's active decision ledger, in append order.
  * @param ctx - context carrying the `.dsh` store.
  * @param workspaceId - workspace whose ledger is read.
  * @param signal - cancellation for the store read.
@@ -389,15 +406,43 @@ export async function readDecisionLog(
   ctx: Context,
   workspaceId: WorkspaceId | string,
   signal?: AbortSignal,
-): Promise<{
+): Promise<DecisionFileRead> {
+  return await readDecisionFile(ctx, decisionLogPath(workspaceId), signal)
+}
+
+/** One decision file as the reader returns it. */
+export interface DecisionFileRead {
+  /** Rows the file holds, in append order. */
   readonly records: DecisionRecord[]
+  /** Raw text of the file; empty when the file is absent. */
   readonly text: string
+  /** Whether no file exists at the path, which a segment boundary must not accept. */
+  readonly absent: boolean
+  /** Store version of the file, when the medium reports one. */
   readonly version?: string
   /** Lines that were dropped, with their 1-based number and the reason. */
   readonly skipped: readonly { readonly line: number; readonly reason: string }[]
-}> {
-  const path = decisionLogPath(workspaceId)
-  const read = await ctx.dshStore.readFile(undefined, decisionLogPath(workspaceId), {
+}
+
+/**
+ * Read one decision file: the active ledger or one archive segment.
+ *
+ * A line that is not a valid decision row is skipped so a torn append cannot
+ * make every later row unreadable, but it is never skipped silently: each
+ * dropped line is logged with its 1-based line number and returned in
+ * `skipped`, because a writer emitting rows the reader rejects is the only
+ * signal of schema drift between the two sides.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param path - store-relative path of the decision file.
+ * @param signal - cancellation for the store read.
+ * @returns the parsed rows, the raw text, the store version, and the skipped lines.
+ */
+export async function readDecisionFile(
+  ctx: Context,
+  path: string,
+  signal?: AbortSignal,
+): Promise<DecisionFileRead> {
+  const read = await ctx.dshStore.readFile(undefined, path, {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
@@ -435,7 +480,7 @@ export async function readDecisionLog(
     )
     skipped.push({ line: lineNumber, reason })
   }
-  return { records, text, skipped, ...read.version === undefined ? {} : { version: read.version } }
+  return { records, text, absent: read.text === undefined, skipped, ...read.version === undefined ? {} : { version: read.version } }
 }
 
 /** Attempts one ledger append makes when a concurrent writer moved the file. */
