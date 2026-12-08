@@ -175,6 +175,7 @@ Real-API tests/demos read `DEEPSEEK_API_KEY`, optional `DEEPSEEK_BASE_URL`, and 
 - **PR descriptions:** write and update every PR description with [dsh-pr-description](.agents/skills/dsh-pr-description/SKILL.md).
 - TODO markers: `FIXME`/`TODO`/`XXX` by urgency ([semantics](docs/development.md)).
 - Files end with exactly one trailing newline; pre-commit and CI gate it with `git diff --check`.
+- **Commit messages end with a `下一步：` line naming the next step** ([convention](docs/design/v4/2026-12-09-提交约定.md)).
 
 ## No fallback that hides a failure
 
