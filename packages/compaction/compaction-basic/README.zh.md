@@ -104,7 +104,7 @@ kind: "package-reference"
 
 `unload.toolResults` 默认开启。开启后，后端把已结束轮次的 probe 工具结果换成一行指针 `[unloaded tool result: <工具名> "<首行摘录，超长截断>" session=<id> seq=<call>-<result>; original length=<bytes> bytes]`，模型仍能识别这是何种证据，原文仍可从会话日志恢复。两个边界会触发批量：turn 即将结束时（`agent/turn-stopping`，包含刚结束这一轮的结果），以及派发工具调用之后的步骤（`unload.dispatchTools`，此时保留当前轮次结果）。非 probe 结果不受影响；可卸载集合累计达到 `unload.minPendingTokens` 才执行，否则什么都不写；每批受 `unload.maxBatchTokens` 限制，但首个候选总是放行，因此单条超过上限的结果仍能卸载；超出的候选留到下一次触发。每个替换前都会写一条 `compaction/prune` 事件，记录被替换的 seq 与启发式 token 价格。
 
-`unload.wholeTurns`（同样默认开启）把**没有记录任何决策**的已结束轮次整段替换：该轮在表面上的整段变成一个 `[unloaded turn: turn N, <k> node(s), ~<t> tokens "<首行摘录>" session=<id> seq=<start>-<end>; original length=<bytes> bytes]`，价格由一条 `compaction/prune` 记录。「没有决策」由工作区决策账经可选的 `workspaceDecisions` 服务回答：只有当没有任何行指向该轮、该会话的行都带有轮次、且账本里不存在没有派发方的行时，该轮才可卸载。不在任何工作区的会话、无法归到某一轮的行、读不出的账本都算「未知」，此时保留整轮——猜「没有决策」会删掉读者真正需要的那一轮。轮次内含失败结果或已有指针、其节点在表面上不是连续一段（中间夹了压缩检查点）、或只有一个节点时，也都保留。批量里轮次优先，两类共用 `unload.minPendingTokens` 与 `unload.maxBatchTokens`。
+`unload.wholeTurns`（同样默认开启）把**没有记录任何决策**的已结束轮次整段替换：该轮在表面上的整段变成一个 `[unloaded turn: turn N, <k> node(s), ~<t> tokens "<首行摘录>" session=<id> seq=<start>-<end>; original length=<bytes> bytes]`，价格由一条 `compaction/prune` 记录。「没有决策」由工作区决策账经可选的 `workspaceDecisions` 服务回答：只有当没有任何行指向该轮、该会话的行都带有轮次、且账本里不存在没有派发方的行时，该轮才可卸载。不在任何工作区的会话、本会话中无法归到某一轮的行、读不出的账本都算「未知」，此时保留整轮——猜「没有决策」会删掉读者真正需要的那一轮。账本还没有派发方时写下的行，只有当它写在该会话创建之后才算「未知」：会话开始之前不可能有它的决策，所以满是无派发旧行的账本不会把更新的会话拖进未知，却会让旧会话自己的答案保持未知。轮次内含失败结果或已有指针、其节点在表面上不是连续一段（中间夹了压缩检查点）、或只有一个节点时，也都保留。批量里轮次优先，两类共用 `unload.minPendingTokens` 与 `unload.maxBatchTokens`。
 
 ### 修剪超大工具输出
 
