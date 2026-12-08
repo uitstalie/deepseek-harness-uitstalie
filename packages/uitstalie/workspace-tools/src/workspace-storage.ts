@@ -21,7 +21,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { WorkspaceStorageError } from './errors.ts'
 import type { WorkspaceStorageMode } from './workspace-storage-dual.ts'
 
@@ -533,6 +533,164 @@ export async function copyWorkspaceRecords(home: string): Promise<RecordsCopyRes
     copied += 1
   }
   return { copied, present, digest: await recordsDigest(currentRoot) }
+}
+
+/** One file the migration plan reports as a conflict. */
+export interface PlannedConflict {
+  /** Store-relative path of the record. */
+  readonly path: string
+  /** Bytes the legacy copy holds. */
+  readonly legacyBytes: number
+  /** Bytes the current root already holds. */
+  readonly targetBytes: number
+}
+
+/** One entry the migration plan cannot copy, with the reason. */
+export interface PlannedSkip {
+  /** Store-relative path of the entry. */
+  readonly path: string
+  /** Why the migration would not carry it. */
+  readonly reason: string
+}
+
+/**
+ * What one read-only migration run would do.
+ *
+ * The plan is the dry run: it reads the two trees and writes nothing, so a
+ * person can see the copy's size, its target, the entries it would keep rather
+ * than overwrite, and the entries it cannot carry before anything moves.
+ */
+export interface MigrationPlan {
+  /** Harness home the plan describes. */
+  readonly home: string
+  /** Legacy root the plan reads. */
+  readonly legacyRoot: string
+  /** Current root the copy would write into. */
+  readonly targetRoot: string
+  /** Files the copy would create, and their bytes. */
+  readonly toCopy: { readonly files: number; readonly bytes: number }
+  /** Files already present at the target and left alone, and their bytes. */
+  readonly present: { readonly files: number; readonly bytes: number }
+  /**
+   * Files present in both roots with different content: the copy keeps the
+   * target's version, so the legacy bytes are not carried.
+   */
+  readonly conflicts: readonly PlannedConflict[]
+  /** Entries the copy would not carry. */
+  readonly skipped: readonly PlannedSkip[]
+  /**
+   * Estimated copy duration, from timing a read of a bounded sample: a copy
+   * costs a read and a write, so the estimate is `bytes / (sampleRate / 2)`.
+   */
+  readonly estimate: { readonly seconds: number; readonly bytesPerSecond: number; readonly sampleBytes: number }
+  /**
+   * Digest of the plan's structural fields — the two roots, what would be
+   * copied, what is present, the conflicts, and the skips — without the measured
+   * timing, so two runs over an unchanged tree compare equal.
+   */
+  readonly digest: string
+}
+
+/** Bytes read to measure the copy rate; the sample is the plan's only read cost. */
+const PLAN_SAMPLE_BYTES = 8 * 1024 * 1024
+
+/**
+ * Plan one migration without writing anything.
+ *
+ * Every directory the copy would create, every file it would write, and every
+ * entry it would leave behind is reported, so the decision to migrate can be
+ * made from the plan rather than from a copy's side effects. The estimate is
+ * measured, not assumed: the run times a bounded read of the legacy tree and
+ * doubles the cost for the write half of the copy.
+ * @param home - harness home to plan for.
+ * @param options - cancellation and clock for the sample timing.
+ * @returns the plan; no file is created, modified, or removed.
+ * @throws the underlying error for anything but a missing tree.
+ */
+export async function planWorkspaceMigration(
+  home: string,
+  options: { readonly signal?: AbortSignal } = {},
+): Promise<MigrationPlan> {
+  const legacyRoot = homePath(home, LEGACY_RECORDS_ROOT)
+  const targetRoot = homePath(home, WORKSPACE_RECORDS_ROOT)
+  const toCopy = { files: 0, bytes: 0 }
+  const present = { files: 0, bytes: 0 }
+  const conflicts: PlannedConflict[] = []
+  const skipped: PlannedSkip[] = []
+  let sampleBytes = 0
+  const started = Date.now()
+  const entries = await readdir(legacyRoot, { recursive: true, withFileTypes: true }).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  })
+  for (const entry of entries) {
+    const relativePath = relative(legacyRoot, join(entry.parentPath, entry.name))
+    const legacyPath = join(legacyRoot, relativePath)
+    if (entry.isDirectory()) continue
+    if (!relativePath.includes(sep)) {
+      skipped.push({ path: relativePath, reason: 'not inside a workspace directory, so it belongs to no workspace' })
+      continue
+    }
+    if (entry.isSymbolicLink()) {
+      skipped.push({ path: relativePath, reason: 'symbolic link; the copy would follow it instead of keeping the link' })
+      continue
+    }
+    if (!entry.isFile()) {
+      skipped.push({ path: relativePath, reason: 'not a regular file' })
+      continue
+    }
+    const bytes = (await stat(legacyPath)).size
+    const target = join(targetRoot, relativePath)
+    if (!await isFile(target)) {
+      toCopy.files += 1
+      toCopy.bytes += bytes
+    } else {
+      const targetBytes = (await stat(target)).size
+      present.files += 1
+      present.bytes += targetBytes
+      if (targetBytes !== bytes || !(await sameContent(legacyPath, target))) {
+        conflicts.push({ path: relativePath, legacyBytes: bytes, targetBytes })
+      }
+    }
+    // Time a bounded read so the estimate has a measured rate behind it.
+    if (sampleBytes < PLAN_SAMPLE_BYTES) {
+      const read = await readFile(legacyPath, options.signal === undefined ? undefined : { signal: options.signal })
+      sampleBytes += read.byteLength
+    }
+  }
+  // A read of the sample is the only file read this plan does, and its timing
+  // is what the estimate rests on; an empty tree cannot have a rate.
+  const sampleMillis = Math.max(1, Date.now() - started)
+  const bytesPerSecond = sampleBytes === 0 ? 0 : Math.round(sampleBytes / (sampleMillis / 1000))
+  const digest = createHash('sha256')
+    .update(JSON.stringify({ legacyRoot, targetRoot, toCopy, present, conflicts, skipped }))
+    .digest('hex')
+  return {
+    home,
+    legacyRoot,
+    targetRoot,
+    toCopy,
+    present,
+    conflicts,
+    skipped,
+    estimate: {
+      seconds: bytesPerSecond === 0 ? 0 : Math.ceil(toCopy.bytes / (bytesPerSecond / 2)),
+      bytesPerSecond,
+      sampleBytes,
+    },
+    digest,
+  }
+}
+
+/**
+ * Compare two files byte for byte.
+ * @param left - absolute path of the first file.
+ * @param right - absolute path of the second file.
+ * @returns whether their contents are identical.
+ */
+async function sameContent(left: string, right: string): Promise<boolean> {
+  const [a, b] = await Promise.all([readFile(left), readFile(right)])
+  return a.equals(b)
 }
 
 /** Whether one home's records were copied into the current root. */

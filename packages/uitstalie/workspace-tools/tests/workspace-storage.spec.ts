@@ -3,7 +3,7 @@
  * and the unit version move in both directions.
  */
 
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -20,6 +20,7 @@ import {
   drillWorkspaceRollback,
   migrateWorkspaceStorage,
   parseArchiveIndex,
+  planWorkspaceMigration,
   parseLegacyRegistry,
   parseRegistryIndex,
   readOptionalText,
@@ -160,6 +161,43 @@ describe('workspace storage migration', () => {
     expect(third.status).toBe('already-migrated')
     expect(third.migratedRecords).toBe(0)
     expect(third.recordsDigest).toBe(rerun.recordsDigest)
+  })
+
+  it('plans the copy read-only, naming what it cannot carry and what it would keep', async () => {
+    const home = await makeHome()
+    // A stray file at the legacy root belongs to no workspace; a symlink would
+    // be followed by a copy instead of carried as a link.
+    await writeFile(join(home, 'workspaces', 'stray.txt'), 'not a workspace\n', 'utf8')
+    await symlink(join(home, 'workspaces', 'ws-a', 'tasks', 'task-1.json'), join(home, 'workspaces', 'ws-a', 'link.json'))
+
+    const plan = await planWorkspaceMigration(home)
+    expect(plan.toCopy.files).toBe(2)
+    expect(plan.toCopy.bytes).toBeGreaterThan(0)
+    expect(plan.present.files).toBe(0)
+    expect(plan.conflicts).toEqual([])
+    expect(plan.skipped.map(entry => [entry.path, entry.reason.slice(0, 8)])).toEqual([
+      ['stray.txt', 'not insi'],
+      ['ws-a/link.json', 'symbolic'],
+    ])
+    expect(plan.estimate.bytesPerSecond).toBeGreaterThan(0)
+    expect(plan.targetRoot).toBe(join(home, 'workspace'))
+
+    // The plan writes nothing.
+    expect(await recordsMigrationState(home)).toBe('unmigrated')
+    await expect(stat(join(home, 'workspace'))).rejects.toMatchObject({ code: 'ENOENT' })
+
+    await migrateWorkspaceStorage({ home })
+    const settled = await planWorkspaceMigration(home)
+    expect(settled.toCopy).toEqual({ files: 0, bytes: 0 })
+    expect(settled.present.files).toBe(2)
+
+    // A target copy that differs from the legacy file is a conflict: the copy
+    // would keep the target's version, so the plan reports it instead of
+    // quietly accepting the divergence.
+    await writeFile(join(home, 'workspaces', 'ws-a', 'tasks', 'task-1.json'), '{"taskId":"rewritten"}\n', 'utf8')
+    const diverged = await planWorkspaceMigration(home)
+    expect(diverged.conflicts).toHaveLength(1)
+    expect(diverged.conflicts[0]?.path).toBe('ws-a/tasks/task-1.json')
   })
 
   it('reports where the records live and refuses unified mode before the copy', async () => {
