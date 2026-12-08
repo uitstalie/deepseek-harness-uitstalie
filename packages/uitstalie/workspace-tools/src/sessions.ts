@@ -764,7 +764,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             additionalProperties: false,
             properties: {
               id: { type: 'string', required: true },
-              judgment: { type: 'string', required: true, enum: ['approved', 'rejected'] },
+              judgment: { type: 'string', required: true, enum: ['approved', 'rejected', 'noted'] },
             },
           },
           stale: { type: 'boolean' },

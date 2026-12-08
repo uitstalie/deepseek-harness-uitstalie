@@ -22,6 +22,23 @@ import { WorkspaceRecordError } from './errors.ts'
 /** Longest request excerpt one decision row keeps. */
 export const DECISION_REQUEST_LIMIT = 200
 
+/** Longest reason a judgment row keeps. */
+const DECISION_REASON_LIMIT = 600
+
+/** What a judgment row records, before it is written. */
+export interface JudgmentDecisionInput {
+  /** The question the judgment answers, bounded to one line. */
+  readonly question: string
+  /** What was settled. */
+  readonly conclusion: string
+  /** Why it was settled that way. */
+  readonly reason: string
+  /** Session that made the judgment, when the caller knows it. */
+  readonly dispatcherSessionId?: string | undefined
+  /** Turn of that Session, when one was observed. */
+  readonly dispatcherTurn?: number | undefined
+}
+
 /** One dispatch whose decision the dispatching Session records. */
 export interface DispatchDecisionInput {
   /** The dispatched request text; bounded to one line before it is stored. */
@@ -53,6 +70,9 @@ export interface DispatchDecisionInput {
 export function dispatchDecisionOf(workspaceId: string, input: DispatchDecisionInput): DecisionRecord {
   return {
     id: `decision-${randomUUID()}`,
+    // New rows state their kind; a row written before the field existed reads
+    // as a dispatch, so the default lives in the reader, not the writer.
+    kind: 'dispatch',
     at: new Date().toISOString(),
     request: oneLine(input.request, DECISION_REQUEST_LIMIT),
     judgment: input.judgment ?? 'approved',
@@ -108,6 +128,88 @@ export async function recordFailedDispatch(
   const record = dispatchDecisionOf(workspaceId, { ...input, result: 'failed' })
   await appendDecision(ctx, workspaceId, record, options)
   return record
+}
+
+/**
+ * Build the row a judgment records: something an agent settled without
+ * dispatching — starting on its own, or deciding not to dispatch at all.
+ *
+ * The row has no pointer because a judgment handed work to no target, and it is
+ * closed the moment it is written ({@link closureOf}), so it ages into the
+ * archive like any other finished decision instead of occupying a resident slot
+ * for good.
+ * @param workspaceId - workspace the judgment belongs to.
+ * @param input - the question, the conclusion, the reason, and the dispatcher.
+ * @returns a complete judgment row; nothing is written.
+ */
+export function judgmentDecisionOf(workspaceId: string, input: JudgmentDecisionInput): DecisionRecord {
+  return {
+    id: `decision-${randomUUID()}`,
+    kind: 'judgment',
+    at: new Date().toISOString(),
+    request: oneLine(input.question, DECISION_REQUEST_LIMIT),
+    judgment: 'noted',
+    target: workspaceId,
+    result: 'recorded',
+    conclusion: oneLine(input.conclusion, DECISION_REQUEST_LIMIT),
+    reason: oneLine(input.reason, DECISION_REASON_LIMIT),
+    ...input.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: input.dispatcherSessionId },
+    ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
+  }
+}
+
+/**
+ * Append the row of a judgment one Session made.
+ *
+ * The agent writes this explicitly: nothing records a judgment automatically,
+ * because a ledger filled with every passing consideration would bury the ones
+ * that mattered. The turn is read from the dispatcher's own log so the row can
+ * be found by "this Session, this turn" beside the dispatch rows.
+ * @param ctx - context carrying the store and session-query.
+ * @param workspaceId - workspace the judgment belongs to.
+ * @param dispatcher - Session that made the judgment.
+ * @param input - the question, the conclusion, and the reason.
+ * @param options - cancellation for the reads and the write.
+ * @returns the appended row.
+ * @throws WorkspaceRecordError `WORKSPACE_DECISION_UNRECORDED` when the row cannot be appended.
+ */
+export async function recordJudgment(
+  ctx: Context,
+  workspaceId: string,
+  dispatcher: Session,
+  input: { readonly question: string; readonly conclusion: string; readonly reason: string },
+  options: { readonly signal?: AbortSignal } = {},
+): Promise<DecisionRecord> {
+  let turn: number | undefined
+  try {
+    turn = await currentTurnOf(ctx, dispatcher, options.signal)
+  } catch (error: unknown) {
+    ctx.logger.debug(
+      'workspace-tools: could not read the dispatcher turn of %s for the judgment row: %s',
+      String(dispatcher.id),
+      error instanceof Error ? error.message : String(error),
+    )
+  }
+  const record = judgmentDecisionOf(workspaceId, {
+    question: input.question,
+    conclusion: input.conclusion,
+    reason: input.reason,
+    dispatcherSessionId: String(dispatcher.id),
+    ...turn === undefined ? {} : { dispatcherTurn: turn },
+  })
+  try {
+    await appendDecision(ctx, workspaceId, record, {
+      session: dispatcher,
+      ...options.signal === undefined ? {} : { signal: options.signal },
+    })
+    return record
+  } catch (error: unknown) {
+    throw new WorkspaceRecordError(
+      `the judgment ${record.id} could not be appended to the workspace ${workspaceId} ledger `
+      + `(${error instanceof Error ? error.message : String(error)}); it was not recorded, and nothing pretends it was`,
+      'WORKSPACE_DECISION_UNRECORDED',
+    )
+  }
 }
 
 /**
@@ -199,7 +301,7 @@ export async function rebuildDecisionIndex(
     byTask.set(taskId, ids)
   }
   for (const record of log.records) {
-    if (record.pointer.taskId !== undefined) add(record.pointer.taskId, record.id)
+    if (record.pointer?.taskId !== undefined) add(record.pointer.taskId, record.id)
   }
   const missing: string[] = []
   for (const task of tasks) {

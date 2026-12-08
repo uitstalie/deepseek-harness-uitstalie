@@ -67,9 +67,10 @@ export const stateVersionSchema = z.strictObject({
 /** Durable decision-ledger row schema. */
 const decisionSchema = z.strictObject({
   id: z.string().min(1),
+  kind: z.enum(['dispatch', 'judgment']).optional(),
   at: z.string(),
   request: z.string(),
-  judgment: z.enum(['approved', 'rejected']),
+  judgment: z.enum(['approved', 'rejected', 'noted']),
   target: z.string().min(1),
   result: z.string(),
   pointer: z.strictObject({
@@ -77,7 +78,9 @@ const decisionSchema = z.strictObject({
     seqFrom: z.number().int().nonnegative().optional(),
     seqTo: z.number().int().nonnegative().optional(),
     taskId: z.string().min(1).optional(),
-  }),
+  }).optional(),
+  conclusion: z.string().min(1).optional(),
+  reason: z.string().min(1).optional(),
   dispatcherSessionId: z.string().min(1).optional(),
   dispatcherTurn: z.number().int().nonnegative().optional(),
 }) satisfies z.ZodType<DecisionRecord>

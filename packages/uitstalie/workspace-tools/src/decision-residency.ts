@@ -17,7 +17,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { DecisionRecord, TaskRecord } from './records.ts'
+import type { DecisionKind, DecisionRecord, TaskRecord } from './records.ts'
 import { readDecisionLedger } from './decision-archive.ts'
 import { closureOf } from './decision-closure.ts'
 import { decisionPolicyOf } from './decision-policy.ts'
@@ -40,6 +40,8 @@ export interface DecisionPointerView {
 export interface DecisionView {
   /** Stable decision id. */
   readonly id: string
+  /** What the row records; absent reads as `dispatch`. */
+  readonly kind?: DecisionKind
   /** ISO-8601 instant the dispatcher recorded the decision. */
   readonly at: string
   /** The request the decision answers, bounded to one line. */
@@ -52,6 +54,10 @@ export interface DecisionView {
   readonly taskId?: string
   /** Outcome the row records. */
   readonly result: string
+  /** What a `judgment` row settled. */
+  readonly conclusion?: string
+  /** Why the judgment was made. */
+  readonly reason?: string
   /** Session that made the decision; absent on rows written before it was recorded. */
   readonly dispatcherSessionId?: string
   /** Turn of that Session the decision belongs to; absent when the row or the log has none. */
@@ -93,6 +99,8 @@ export interface DecisionReadOptions {
    * turn is named. This is the reverse lookup the dispatcher fields exist for.
    */
   readonly dispatcher?: { readonly sessionId: string; readonly turn?: number | undefined }
+  /** Keep only the rows of one kind; absent keeps both. */
+  readonly kind?: DecisionKind
 }
 
 /**
@@ -109,28 +117,33 @@ export function viewOf(
   now: Date,
   policy: DecisionPolicy,
 ): DecisionView {
-  const expired = closure.closed
+  const pointer = record.pointer
+  const expired = pointer !== undefined
+    && closure.closed
     && closure.closedAt !== undefined
     && now.getTime() - Date.parse(closure.closedAt) > policy.pointerTtlDays * 86_400_000
   return {
     id: record.id,
+    ...record.kind === undefined ? {} : { kind: record.kind },
     at: record.at,
     request: record.request,
     judgment: record.judgment,
     target: record.target,
-    ...record.pointer.taskId === undefined ? {} : { taskId: record.pointer.taskId },
+    ...pointer?.taskId === undefined ? {} : { taskId: pointer.taskId },
     result: record.result,
+    ...record.conclusion === undefined ? {} : { conclusion: record.conclusion },
+    ...record.reason === undefined ? {} : { reason: record.reason },
     ...record.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: record.dispatcherSessionId },
     ...record.dispatcherTurn === undefined ? {} : { dispatcherTurn: record.dispatcherTurn },
     ...closure.closedAt === undefined ? {} : { closedAt: closure.closedAt },
-    ...expired
+    ...pointer === undefined ? {} : expired
       ? { pointerExpired: true }
       : {
         pointer: {
-          sessionId: record.pointer.sessionId,
-          ...record.pointer.seqFrom === undefined ? {} : { seqFrom: record.pointer.seqFrom },
-          ...record.pointer.seqTo === undefined ? {} : { seqTo: record.pointer.seqTo },
-          ...record.pointer.taskId === undefined ? {} : { taskId: record.pointer.taskId },
+          sessionId: pointer.sessionId,
+          ...pointer.seqFrom === undefined ? {} : { seqFrom: pointer.seqFrom },
+          ...pointer.seqTo === undefined ? {} : { seqTo: pointer.seqTo },
+          ...pointer.taskId === undefined ? {} : { taskId: pointer.taskId },
         },
       },
   }
@@ -153,7 +166,7 @@ export async function residentDecisions(
   const { records, tasks } = await loadLedger(ctx, workspaceId, options)
   const views = records.map(record => ({
     record,
-    closure: closureOf(record, tasks.get(record.pointer.taskId ?? '')),
+    closure: closureOf(record, tasks.get(record.pointer?.taskId ?? '')),
   }))
   const open = views.filter(view => !view.closure.closed)
   const closed = views
@@ -199,11 +212,11 @@ export async function archivedDecisions(
       record.request,
       record.judgment,
       record.target,
-      record.pointer.taskId ?? '',
+      record.pointer?.taskId ?? '',
     ].some(field => field.toLowerCase().includes(term))))
   return matches
     .slice(0, options.limit ?? 20)
-    .map(record => viewOf(record, closureOf(record, tasks.get(record.pointer.taskId ?? '')), now, policy))
+    .map(record => viewOf(record, closureOf(record, tasks.get(record.pointer?.taskId ?? '')), now, policy))
 }
 
 /**
@@ -222,9 +235,11 @@ async function loadLedger(
   const tasks = new Map((await listTasks(ctx, workspaceId, options.signal)).map(task => [task.taskId, task]))
   const dispatcher = options.dispatcher
   return {
-    records: dispatcher === undefined ? log.records : log.records.filter(record =>
-      record.dispatcherSessionId === dispatcher.sessionId
-      && (dispatcher.turn === undefined || record.dispatcherTurn === dispatcher.turn)),
+    records: log.records.filter(record =>
+      (options.kind === undefined || (record.kind ?? 'dispatch') === options.kind)
+      && (dispatcher === undefined
+        || (record.dispatcherSessionId === dispatcher.sessionId
+          && (dispatcher.turn === undefined || record.dispatcherTurn === dispatcher.turn)))),
     tasks,
   }
 }

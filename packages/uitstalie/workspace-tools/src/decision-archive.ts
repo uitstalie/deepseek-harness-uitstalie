@@ -192,7 +192,7 @@ export async function segmentDecisionLedger(
   const log = await readDecisionLog(ctx, workspaceId, options.signal)
   const tasks = new Map((await listTasks(ctx, workspaceId, options.signal)).map(task => [task.taskId, task]))
   const closed = log.records
-    .map(record => ({ record, closure: closureOf(record, tasks.get(record.pointer.taskId ?? '')) }))
+    .map(record => ({ record, closure: closureOf(record, tasks.get(record.pointer?.taskId ?? '')) }))
     .filter(entry => entry.closure.closed)
     .sort((left, right) => (right.closure.closedAt ?? right.record.at).localeCompare(left.closure.closedAt ?? left.record.at))
   // Everything the resident set would still show stays in the active ledger.

@@ -95,7 +95,19 @@ export interface StateVersion {
 }
 
 /** One dispatcher judgment in the append-only workspace decision ledger. */
-export type DecisionJudgment = 'approved' | 'rejected'
+/**
+ * Disposition of a row: `approved` or `rejected` for a dispatch, `noted` for a
+ * judgment recorded without one.
+ */
+export type DecisionJudgment = 'approved' | 'rejected' | 'noted'
+
+/**
+ * What a row records. A `dispatch` handed work to a target Session; a
+ * `judgment` settled something the agent decided without dispatching — start on
+ * its own, or deciding not to dispatch at all. Rows written before the field
+ * existed are dispatches.
+ */
+export type DecisionKind = 'dispatch' | 'judgment'
 
 /** Where a decision points: the dispatch target Session, its log range, and the task. */
 export interface DecisionPointer {
@@ -113,6 +125,8 @@ export interface DecisionPointer {
 export interface DecisionRecord {
   /** Stable decision id. */
   readonly id: string
+  /** What the row records; absent reads as `dispatch`. */
+  readonly kind?: DecisionKind | undefined
   /** ISO-8601 instant the dispatcher recorded the decision. */
   readonly at: string
   /** The request the decision answers, bounded to one line. */
@@ -123,8 +137,16 @@ export interface DecisionRecord {
   readonly target: string
   /** Outcome the row records: `pending` while the attempt runs, `failed` on an outcome row. */
   readonly result: string
-  /** Pointer into the target Session log and the task the dispatch serves. */
-  readonly pointer: DecisionPointer
+  /**
+   * Pointer into the target Session log and the task the dispatch serves.
+   * Absent on a judgment row, which dispatched nothing and therefore has no
+   * target to point at.
+   */
+  readonly pointer?: DecisionPointer | undefined
+  /** Conclusion a `judgment` row records: what was settled. */
+  readonly conclusion?: string | undefined
+  /** Why the judgment was made, in the dispatcher's own words. */
+  readonly reason?: string | undefined
   /**
    * Session that made the decision. Absent on rows written before the row
    * carried the dispatcher, which is why a reverse lookup by dispatcher only

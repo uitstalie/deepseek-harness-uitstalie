@@ -42,6 +42,7 @@
               allow:
                 - session_event_read
                 - workspace_context
+                - workspace_judgment
                 - workspace_tasks
                 - workspace_sessions
                 - subagent

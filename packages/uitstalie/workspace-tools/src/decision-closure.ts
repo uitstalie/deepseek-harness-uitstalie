@@ -28,11 +28,14 @@ const CLOSED_TASK_STATUSES: ReadonlySet<string> = new Set(['done', 'cancelled'])
  * @returns whether the decision is closed, with the instant it closed.
  */
 export function closureOf(record: DecisionRecord, task: TaskRecord | undefined): { closed: boolean; closedAt?: string } {
+  // A judgment is a finished act the moment it is written: nothing waits on it,
+  // so it ages like a closed row instead of holding a resident slot forever.
+  if (record.kind === 'judgment') return { closed: true, closedAt: record.at }
   if (task !== undefined) {
     return CLOSED_TASK_STATUSES.has(task.status)
       ? { closed: true, closedAt: task.updatedAt }
       : { closed: false }
   }
-  if (record.pointer.taskId !== undefined) return { closed: false }
+  if (record.pointer?.taskId !== undefined) return { closed: false }
   return record.result === 'failed' ? { closed: true, closedAt: record.at } : { closed: false }
 }

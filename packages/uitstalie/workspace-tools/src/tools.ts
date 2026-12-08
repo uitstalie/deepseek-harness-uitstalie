@@ -14,6 +14,7 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { workspaceArtifactsTool } from './artifacts.ts'
 import { askUserQuestionPlusTool } from './ask.ts'
 import { workspaceContextTool } from './context.ts'
+import { workspaceJudgmentTool } from './judgment.ts'
 import { workspaceIntentsTool } from './intents.ts'
 import { workspaceMessageTool } from './messages.ts'
 import { workspaceSessionsTool } from './sessions.ts'
@@ -57,5 +58,8 @@ export function workspaceTools(ctx: Context): readonly ToolDefinition[] {
     alias(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
+    // A judgment is the agent's own explicit act, so it is a tool rather than a
+    // hook: only the composing agent can say what it decided and why.
+    { ...workspaceJudgmentTool(ctx), minRole: 'subagent' },
   ]
 }

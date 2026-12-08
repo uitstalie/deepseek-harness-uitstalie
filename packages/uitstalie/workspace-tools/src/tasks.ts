@@ -268,6 +268,11 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
         type: 'integer',
         description: '`decisions` only: keep the rows belonging to this turn of `dispatcherSessionId`.',
       },
+      kind: {
+        type: 'string',
+        enum: ['dispatch', 'judgment'],
+        description: '`decisions` only: keep the dispatch rows or the judgment rows.',
+      },
       title: {
         type: 'string',
         description: 'Short task title; defaults to the goal\'s first line.',
@@ -574,6 +579,9 @@ const decisionViewSchema = {
     target: { type: 'string', required: true },
     taskId: { type: 'string' },
     result: { type: 'string', required: true },
+    kind: { type: 'string', enum: ['dispatch', 'judgment'] },
+    conclusion: { type: 'string' },
+    reason: { type: 'string' },
     closedAt: { type: 'string' },
     dispatcherSessionId: { type: 'string' },
     dispatcherTurn: { type: 'integer' },
@@ -1794,13 +1802,17 @@ async function readDecisions(
     readonly limit?: number | undefined
     readonly dispatcherSessionId?: string | undefined
     readonly turn?: number | undefined
+    readonly kind?: 'dispatch' | 'judgment' | undefined
   },
   signal?: AbortSignal,
 ): Promise<WorkspaceTasksValue> {
   const query = args.query?.trim() ?? ''
-  const dispatcher = args.dispatcherSessionId === undefined
-    ? {}
-    : { dispatcher: { sessionId: args.dispatcherSessionId, ...args.turn === undefined ? {} : { turn: args.turn } } }
+  const dispatcher = {
+    ...args.dispatcherSessionId === undefined
+      ? {}
+      : { dispatcher: { sessionId: args.dispatcherSessionId, ...args.turn === undefined ? {} : { turn: args.turn } } },
+    ...args.kind === undefined ? {} : { kind: args.kind },
+  }
   if (query === '') {
     const residency = await residentDecisions(ctx, String(workspace.id), {
       ...dispatcher,
