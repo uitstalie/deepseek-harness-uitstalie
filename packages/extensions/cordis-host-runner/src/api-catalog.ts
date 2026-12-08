@@ -1686,6 +1686,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'feature',
+    summary: 'Named, settings-editable feature switches; see FeatureService.',
+    description: 'Named, settings-editable feature switches; see FeatureService.',
+    methods: [
+      {
+        signature: 'isEnabled(name: FeatureName): boolean',
+        description: 'Whether one named feature is active.',
+        parameters: [{ name: 'name', description: 'The feature name.' }],
+        returns: '`true` only when the build contains the feature and the runtime layer enables it.',
+      },
+      {
+        signature: 'isDisabled(name: FeatureName): boolean',
+        description: 'The inverse of FeatureService.isEnabled.',
+        parameters: [{ name: 'name', description: 'The feature name.' }],
+        returns: '`true` when the feature is inactive.',
+      },
+    ],
+  },
+  {
     key: 'fileReferences',
     summary: 'Host capability for cancellable file-reference discovery.',
     description: 'Host capability for cancellable file-reference discovery. The seam owns the `fileReferences` Remote namespace, so every provider exports it.',
@@ -9266,6 +9285,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ExtraParams {\n    headers?: Record<string, string>;\n    body?: Record<string, JsonValue>;\n}',
   },
   {
+    name: 'FeatureName',
+    declaration: 'export type FeatureName = (typeof FEATURE_NAMES)[number];',
+  },
+  {
     name: 'FeedbackCategory',
     declaration: 'export type FeedbackCategory = \'task-result\' | \'instruction-following\' | \'product-interaction\' | \'service-stability\' | \'resource-cost\' | \'security-privacy-permission\' | \'other\';',
   },
@@ -12255,7 +12278,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SessionDescribeValue',
-    declaration: 'export interface SessionDescribeValue {\n    readonly projections: {\n        readonly cache: SessionCapability;\n    };\n    readonly search: SessionCapability;\n    readonly attachments: SessionCapability;\n    readonly nativeOpen: SessionCapability;\n}',
+    declaration: 'export interface SessionDescribeValue {\n    readonly projections: {\n        readonly cache: SessionCapability;\n    };\n    readonly search: SessionCapability;\n    readonly attachments: SessionCapability;\n}',
   },
   {
     name: 'SessionEndInput',

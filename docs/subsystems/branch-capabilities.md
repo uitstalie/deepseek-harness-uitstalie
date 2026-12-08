@@ -277,6 +277,32 @@ Types: [Session](session.md)
 
 Source: [`packages/uitstalie/store-atom/src/service.ts`](../../packages/uitstalie/store-atom/src/service.ts)
 
+<a id="ctxfeature--featureservice"></a>
+
+### `ctx.feature` — `FeatureService`
+
+Named, settings-editable feature switches; see FeatureService.
+
+```ts cordis-catalog
+/**
+ * Whether one named feature is active.
+ *
+ * @param name - The feature name.
+ * @returns `true` only when the build contains the feature and the runtime layer enables it.
+ */
+isEnabled(name: FeatureName): boolean
+
+/**
+ * The inverse of {@link FeatureService.isEnabled}.
+ *
+ * @param name - The feature name.
+ * @returns `true` when the feature is inactive.
+ */
+isDisabled(name: FeatureName): boolean
+```
+
+Source: [`packages/uitstalie/feature/src/api.ts`](../../packages/uitstalie/feature/src/api.ts)
+
 <a id="ctxmodelsdev--modelsdevcatalog"></a>
 
 ### `ctx.modelsDev` — `ModelsDevCatalog`

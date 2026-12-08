@@ -40,3 +40,13 @@
 - insert:
     - id: workspace-storage-route
       name: '@deepseek-ai/dsh-workspace-tools/startup'
+
+# 特性开关服务（`feature.ts` 是唯一定义点）：六个运行时开关默认关，关闭时分支
+# 附加行为等同 upstream；分支现在需要的两项在此显式打开，其余按 profile 需要再开。
+# 消费方在 gate 时解析服务，所以 settings 编辑本条目后会经该条目的重放生效。
+- insert:
+    - id: feature
+      name: '@deepseek-ai/dsh-feature'
+      config:
+        softToolPolicy: true
+        agentInstructions: true

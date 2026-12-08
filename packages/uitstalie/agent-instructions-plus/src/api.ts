@@ -25,6 +25,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { FileSystem } from '@deepseek-ai/dsh-fs'
 import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import type { ResolvedConfig } from '@deepseek-ai/dsh-agent-instructions'
+import { featureEnabled } from '@deepseek-ai/dsh-feature'
 import { Config, resolveRulesConfig } from './config.ts'
 import type { ResolvedRulesConfig } from './config.ts'
 import { createRulesSource } from './rules-source.ts'
@@ -66,6 +67,9 @@ function isBaselineMessage(message: UserMessage): boolean {
  * @param config - the always-on sources this seam contributes.
  */
 export function apply(ctx: Context, config: Config): void {
+  // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate: the plus loader is branch code
+  if (!featureEnabled(ctx, 'agentInstructions')) return
+  // END uitstalie-deepseek-flash
   const rules: ResolvedRulesConfig = resolveRulesConfig(config.rules)
   const nativeLoader = ctx.agentInstructionsApi
   const native: ResolvedConfig = nativeLoader.resolveConfig({ maxBytes: NATIVE_BASELINE_MAX_BYTES })

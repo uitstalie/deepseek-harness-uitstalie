@@ -19,6 +19,7 @@ import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tool-policy'
 import type { FileAccessOperation } from '@deepseek-ai/dsh-tool-policy'
+import { featureEnabled } from '@deepseek-ai/dsh-feature'
 
 /**
  * Enforce the active soft tool policy for one file-tool target.
@@ -34,6 +35,9 @@ export function assertFilePolicy(
   operation: FileAccessOperation,
   target: FsTarget,
 ): void {
+  // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate: the bridge is branch code
+  if (!featureEnabled(ctx, 'softToolPolicy')) return
+  // END uitstalie-deepseek-flash
   const policy = ctx.get('toolPolicy')
   if (policy === undefined) return
   policy.assertFileAccess(operation, ctx.fs.processPath(target), exec)

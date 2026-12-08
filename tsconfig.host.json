@@ -753,6 +753,8 @@
     { "path": "./packages/uitstalie/agent-instructions-plus" },
     // uitstalie-k3, 2026/09/30, task14, 注册 .dsh 存储工具进 Host 聚合程序
     { "path": "./packages/uitstalie/tool-dsh-store" },
+    // uitstalie-deepseek-flash, 2026/12/08, feature flag, 注册特性开关服务进 Host 聚合程序
+    { "path": "./packages/uitstalie/feature" },
     // BEGIN uitstalie-k3, 2026/10/21, DH-7, 注册能力组织者 dafeiyu 进 Host 聚合程序
     { "path": "./packages/uitstalie/dafeiyu" },
     // END uitstalie-k3

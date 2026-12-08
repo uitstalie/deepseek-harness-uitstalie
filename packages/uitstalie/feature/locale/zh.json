@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "特性开关",
+    "description": "定义每个分支特性及其构建期层与运行时层，并提供 isEnabled()/isDisabled()。"
+  }
+}

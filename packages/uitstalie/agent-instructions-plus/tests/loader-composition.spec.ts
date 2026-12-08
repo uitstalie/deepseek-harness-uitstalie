@@ -25,6 +25,7 @@ import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
 import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 import * as WorkingDirectoryPlugin from '@deepseek-ai/dsh-working-directory'
 import * as AgentInstructionsPlugin from '@deepseek-ai/dsh-agent-instructions'
+import * as FeaturePlugin from '@deepseek-ai/dsh-feature'
 import * as PlusPlugin from '../src/api.ts'
 
 let context: Context | undefined
@@ -60,6 +61,7 @@ async function boot(project: string): Promise<Context> {
     ['@deepseek-ai/dsh-agent-loop', AgentLoopPlugin],
     ['@deepseek-ai/dsh-agent-instructions', AgentInstructionsPlugin],
     ['@deepseek-ai/dsh-agent-instructions-plus', PlusPlugin],
+    ['@deepseek-ai/dsh-feature', FeaturePlugin],
   ])
   ctx.loader.internal = {
     version: 'v2',

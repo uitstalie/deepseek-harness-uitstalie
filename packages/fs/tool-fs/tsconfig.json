@@ -76,6 +76,9 @@
     },
     {
       "path": "../../experimental/environment"
+    },
+    {
+      "path": "../../uitstalie/feature"
     }
   ]
 }

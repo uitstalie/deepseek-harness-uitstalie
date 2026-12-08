@@ -13,6 +13,7 @@ import { SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
 import { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
 import * as AgentInstructions from '@deepseek-ai/dsh-agent-instructions'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
 import {
   mountAgentLoopTestDependencies,
@@ -57,6 +58,9 @@ async function mountLoader(
   await ctx.plugin(LocalFileSystem, { cwd: project })
   await ctx.plugin(StoreAtom, { ensureRoot: false })
   const harness = await mountAgentLoopTestHarness(ctx)
+  // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate, the plus loader is gated on the branch feature layer
+  await ctx.plugin(FeatureService, { agentInstructions: true })
+  // END uitstalie-deepseek-flash
   // Plus registers its decorator first, so its listener wraps the native one.
   if (plugin !== undefined) await ctx.plugin(plugin, config)
   await ctx.plugin(AgentInstructions, { maxBytes: MAX_BYTES })

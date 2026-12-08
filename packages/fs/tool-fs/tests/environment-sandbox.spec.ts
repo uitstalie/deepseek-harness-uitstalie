@@ -22,6 +22,7 @@ import * as FsPolicy from '@deepseek-ai/dsh-fs-observation-policy'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { escalationHintMarker, type SandboxExecutionPolicy, type SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import ApprovalService, { type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -174,6 +175,9 @@ async function setup(options: {
   await context.plugin(options.mode === undefined || options.unconfined === true ? RefusingFs : ConfiningRefusingFs)
   await context.plugin(FsPolicy)
   if (options.approval === true) await context.plugin(ApprovalService)
+  // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate, the soft-policy bridge is gated on the branch feature layer
+  await context.plugin(FeatureService, { softToolPolicy: true })
+  // END uitstalie-deepseek-flash
   await context.plugin(ToolFs)
   await context.plugin(FakeEnvironments, registryConfig)
   const fake = context.get('environments') as FakeEnvironments

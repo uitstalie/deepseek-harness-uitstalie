@@ -12,6 +12,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { provideWorkingDirectoryFixture, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
 import ToolPolicyService from '@deepseek-ai/dsh-tool-policy'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
@@ -27,7 +28,11 @@ describe('assertFilePolicy', () => {
   it('forwards the process path, operation, and execution to the mounted policy', () => {
     const assertFileAccess = vi.fn()
     const ctx = {
-      get: (key: string) => key === 'toolPolicy' ? { assertFileAccess } : undefined,
+      get: (key: string) => key === 'toolPolicy'
+        ? { assertFileAccess }
+        : key === 'feature'
+          ? { isEnabled: () => true }
+          : undefined,
       fs: { processPath: () => '/home/u/.ssh/id_rsa' },
     }
     assertFilePolicy(ctx as never, exec, 'read', target)
@@ -63,6 +68,9 @@ describe('mounted soft policy over the real tool stack', () => {
         defaultProfile: 'custom',
         profiles: { custom: { paths: [{ path: secret }] } },
       })
+      // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate, the soft-policy bridge is gated on the branch feature layer
+      await ctx.plugin(FeatureService, { softToolPolicy: true })
+      // END uitstalie-deepseek-flash
       await ctx.plugin(LocalFileSystem, { cwd: dir })
       await ctx.plugin(ToolFs)
 

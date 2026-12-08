@@ -12,6 +12,9 @@
 - name: '@deepseek-ai/dsh-agent-loop'
   config:
     agents: []
+- name: '@deepseek-ai/dsh-feature'
+  config:
+    agentInstructions: true
 - name: '@deepseek-ai/dsh-agent-instructions-plus'
   config:
     rules:

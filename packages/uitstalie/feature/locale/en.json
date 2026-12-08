@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Feature switches",
+    "description": "Defines every branch feature with its build-time and runtime layers and exposes isEnabled()/isDisabled()."
+  }
+}

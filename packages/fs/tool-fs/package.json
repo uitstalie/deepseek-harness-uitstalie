@@ -33,12 +33,13 @@
   "license": "MIT",
   "dependencies": {
     "@deepseek-ai/dsh-brand": "workspace:*",
-    "diff": "^9.0.0",
-    "@deepseek-ai/schemastery": "workspace:~",
-    "@deepseek-ai/dsh-util-code-language": "workspace:*",
+    "@deepseek-ai/dsh-feature": "workspace:*",
+    "@deepseek-ai/dsh-fs-env": "workspace:*",
     "@deepseek-ai/dsh-fs-patch": "workspace:*",
+    "@deepseek-ai/dsh-util-code-language": "workspace:*",
     "@deepseek-ai/dsh-util-values": "workspace:*",
-    "@deepseek-ai/dsh-fs-env": "workspace:*"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "diff": "^9.0.0"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-attachment": "workspace:*",

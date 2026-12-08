@@ -7,7 +7,7 @@
 本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 是这套机制里「名字、两层取值与默认值的唯一定义点」。
 
 - **定义点**：`packages/uitstalie/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键。一个 feature 一个名字，不在别处重复定义。
-- **读取 API**：`feature.<name>.isEnabled()` / `feature.<name>.isDisabled()`（后者是 `!isEnabled()`），句柄由 `feature.ts` 导出；代码 gate 只走这两个方法，不直接读 `Config` 字段、不读环境变量。
+- **读取 API**：`feature.<name>.isEnabled()` / `feature.<name>.isDisabled()`（后者是 `!isEnabled()`），由 `feature` 服务（`ctx.feature`）提供：服务插件是一个 Loader 条目，它的 config 就是运行时层，settings 编辑该条目会重放它；消费方在 gate 时解析服务（`ctx.get('feature')`，包内封装成 `featureEnabled(ctx, name)`），所以这次重放不需要重启消费方。宿主侧 settings 没有跨条目订阅，桥接由服务承担。代码 gate 只走这两个方法，不直接读 `Config` 字段、不读环境变量。
 - **两层**：只读层在构建期决定（ro 属性、写死、静态推导），改它要重新构建；运行时层是 settings / SP 类可变值，默认值取自 `feature.ts`，来源是 `ctx.settings`（本分支目前未用）。组合规则：
 
 | 只读层 | 运行时层 | 结果 |
@@ -23,7 +23,7 @@
 - **裁剪**：只读层 `false` 的 feature 不进构建产物——构建期按 `feature.ts` 的只读层值选入口或排除模块，靠 tree-shaking 或模块排除，不把代码留在产物里等运行期 `return`。只读层 `true` 的 feature 才进产物，再由运行时层决定启动与否。
 - **可裁剪的结构要求**：feature 代码按模块或入口隔离；总是加载的代码不得静态 import 关闭 feature 的模块（barrel / 索引导入不得把关闭的 feature 拉进产物）；feature 模块顶层无副作用，导出入口只做注册；构建期按只读层值选入口或排除模块。做不到裁剪的归强绑面——注释写明原因并登记名单。
 
-- **gate**：`apply` 第一句 `if (feature.<name>.isDisabled()) return`，在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前；不注册监听器、不挂 tool face、不改 prompt 段。已注册的扩展点用 `ctx.effect()` 收集 disposer，fiber 重载时按当时的 API 结果重建。
+- **gate**：`apply` 第一句用 `featureEnabled(ctx, '<name>')` 判定并提前返回，在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前；不注册监听器、不挂 tool face、不改 prompt 段。追加在操作内部的调用点按调用解析服务，语义相同。已注册的扩展点用 `ctx.effect()` 收集 disposer，fiber 重载时按当时的 API 结果重建。
 - **强绑项**：只能在只读层或构建期决定、没有运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单；它们没有运行时层，只读层 `true` 即常驻、`false` 即整段不构建，不另开开关。
 - **命名**：`feature.<name>`，日志与诊断里原样出现；名字与第 5 节的表、`feature.ts` 的联合类型一一对应，同一行为只有一个名字。
 
