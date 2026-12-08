@@ -52,6 +52,7 @@ const UNLOAD_CONFIG_KEYS: ReadonlySet<string> = new Set([
   'minPendingTokens',
   'probeTools',
   'dispatchTools',
+  'wholeTurns',
 ])
 
 /** Default heuristic token budget for one unload batch. */
@@ -250,12 +251,16 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
       minPendingTokens: DEFAULT_UNLOAD_MIN_PENDING_TOKENS,
       probeTools: new Set(DEFAULT_PROBE_TOOLS),
       dispatchTools: new Set(DEFAULT_DISPATCH_TOOLS),
+      wholeTurns: true,
     })
   }
   if (!isUnknownRecord(config)) throw new Error('BasicCompactionConfig.unload must be an object')
   validateKeys(config, UNLOAD_CONFIG_KEYS, 'BasicCompactionConfig.unload')
   if (config.toolResults !== undefined && typeof config.toolResults !== 'boolean') {
     throw new Error('BasicCompactionConfig.unload.toolResults must be a boolean')
+  }
+  if (config.wholeTurns !== undefined && typeof config.wholeTurns !== 'boolean') {
+    throw new Error('BasicCompactionConfig.unload.wholeTurns must be a boolean')
   }
   const maxBatchTokens = config.maxBatchTokens ?? DEFAULT_UNLOAD_MAX_BATCH_TOKENS
   assertPositiveInteger('BasicCompactionConfig.unload.maxBatchTokens', maxBatchTokens)
@@ -267,6 +272,7 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
     minPendingTokens,
     probeTools: resolveToolNames('BasicCompactionConfig.unload.probeTools', config.probeTools, DEFAULT_PROBE_TOOLS),
     dispatchTools: resolveToolNames('BasicCompactionConfig.unload.dispatchTools', config.dispatchTools, DEFAULT_DISPATCH_TOOLS),
+    wholeTurns: config.wholeTurns ?? true,
   })
 }
 

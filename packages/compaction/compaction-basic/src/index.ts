@@ -19,8 +19,14 @@ import type { CommandId } from '@deepseek-ai/dsh-commands/types'
 import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
 import { answeredRouteProjectionDefinition } from './answered-route.ts'
 import type { AnsweredRoute } from './answered-route.ts'
-import { applyUnloadBatch, selectUnloadBatch, toolCallIndexProjectionDefinition } from './unload.ts'
-import type { ToolCallIndex } from './unload.ts'
+import {
+  applyTurnUnloadBatch,
+  applyUnloadBatch,
+  selectUnloadBatch,
+  toolCallIndexProjectionDefinition,
+  turnStartIndexProjectionDefinition,
+} from './unload.ts'
+import type { ToolCallIndex, TurnStartIndex } from './unload.ts'
 import {
   DEFAULT_DISPATCH_TOOLS,
   DEFAULT_PROBE_TOOLS,
@@ -212,30 +218,66 @@ export class BasicCompactionEngine extends CompactionEngine {
   }
 
   /** Registered at construction only when closed-turn tool-result unloading is enabled. */
-  private readonly unloadCalls: Promise<ProjectionHandle<ToolCallIndex>> | undefined
+  private readonly unloadCalls: Promise<UnloadProjections> | undefined
+
+  /**
+   * Whether the workspace decision ledger answers which turns of a Session
+   * decided something. `undefined` disables whole-turn unloading: a Session
+   * outside every workspace, a ledger that cannot attribute a row to a turn, and
+   * an unreadable ledger all mean "unknown", never "no decision".
+   */
+  private async decidedTurns(
+    seam: DecisionSeam | undefined,
+    sessionId: string,
+  ): Promise<ReadonlySet<number> | undefined> {
+    if (seam === undefined) return undefined
+    try {
+      const answer = await seam.decidedTurns(sessionId)
+      if (!answer.registered || answer.unknownTurnRows > 0) return undefined
+      return new Set(answer.turns)
+    } catch (error: unknown) {
+      this.ctx.logger.warn(
+        'compaction: the decision ledger could not answer which turns of %s decided something (%s); '
+        + 'whole-turn unloading is skipped for this pass',
+        sessionId,
+        error instanceof Error ? error.message : String(error),
+      )
+      return undefined
+    }
+  }
 
   /**
    * Register the two closed-turn unload boundaries: before a turn closes and at
    * the dispatch step that follows a dispatch tool call. Both passes replace
    * only results from turns that already ended, so the open turn stays intact.
    */
-  private _registerUnload(): Promise<ProjectionHandle<ToolCallIndex>> {
+  private async _registerUnload(): Promise<UnloadProjections> {
     const { ctx } = this
     const calls = ctx.sessionProjections.register(toolCallIndexProjectionDefinition)
+    const turnStarts = ctx.sessionProjections.register(turnStartIndexProjectionDefinition)
+    const seam = ctx.get('workspaceDecisions') as DecisionSeam | undefined
     const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
       const handle = await calls
-      const { selections, remaining } = selectUnloadBatch(
+      const starts = await turnStarts
+      const decided = await this.decidedTurns(seam, String(agent.session.id))
+      const { turns, selections, remaining } = selectUnloadBatch(
         agent.session,
         handle.stateOf(agent.session),
         this.config.unload,
         ctx.tokenMeter,
         turn,
+        decided === undefined
+          ? undefined
+          : { starts: starts.stateOf(agent.session), decided },
       )
-      if (selections.length === 0) return
-      const result = applyUnloadBatch(agent.session, selections, ctx.tokenMeter)
+      if (turns.length === 0 && selections.length === 0) return
+      const result = turns.length === 0 ? undefined : applyTurnUnloadBatch(agent.session, turns)
+      const nodes = selections.length === 0 ? undefined : applyUnloadBatch(agent.session, selections, ctx.tokenMeter)
       ctx.logger.info(
-        `tool-result unload (${trigger}): ${result.unloaded.length} node(s), `
-        + `~${result.tokensFreed} tokens${remaining === 0 ? '' : `, ${remaining} deferred`}`,
+        `unload (${trigger}): ${String(result?.turns.length ?? 0)} turn(s) `
+        + `(~${String(result?.tokensFreed ?? 0)} tokens), ${String(nodes?.unloaded.length ?? 0)} result node(s) `
+        + `(~${String(nodes?.tokensFreed ?? 0)} tokens)`
+        + (remaining === 0 ? '' : `, ${String(remaining)} deferred`),
       )
     }
     ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
@@ -250,7 +292,9 @@ export class BasicCompactionEngine extends CompactionEngine {
       if (dispatched) await unload(agent, turn, 'dispatch')
       return next()
     })
-    return calls
+    // Resolved here so activation fails loud when either projection cannot
+    // register, before any turn boundary reads it.
+    return { calls: await calls, turnStarts: await turnStarts }
   }
 
   /**
@@ -586,3 +630,22 @@ export class BasicCompactionEngine extends CompactionEngine {
 }
 
 export default BasicCompactionEngine
+
+/** Projections the unload pass reads. */
+interface UnloadProjections {
+  readonly calls: ProjectionHandle<ToolCallIndex>
+  readonly turnStarts: ProjectionHandle<TurnStartIndex>
+}
+
+/**
+ * The workspace decision seam, declared locally: compaction must not depend on
+ * the workspace toolset to unload, and an assembly without it simply keeps the
+ * result-level behavior.
+ */
+interface DecisionSeam {
+  decidedTurns(sessionId: string): Promise<{
+    readonly registered: boolean
+    readonly turns: readonly number[]
+    readonly unknownTurnRows: number
+  }>
+}

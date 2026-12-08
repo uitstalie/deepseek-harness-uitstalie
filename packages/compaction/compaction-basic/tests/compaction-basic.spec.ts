@@ -154,10 +154,7 @@ async function conversation(ctx: Context, turns = 4, text = 'fixture '.repeat(40
       message: createMessage({
         role: 'assistant',
         content: [{ type: 'text', text: `${text} assistant ${turn}` }],
-        source: {
-          kind: 'model',
-          ...{ provider: MODEL, model: MODEL },
-        },
+        source: { kind: 'model', provider: MODEL, model: MODEL },
       }),
     }, { surfaceOp: 'append' })
     session.append('step/end', { turn, step: 1 })
@@ -195,10 +192,7 @@ async function toolConversation(ctx: Context): Promise<Session> {
           { type: 'text', text: `calling ${turn} `.repeat(300) },
           { type: 'tool-call', id: callId, name: 'read', arguments: '{}' },
         ],
-        source: {
-          kind: 'model',
-          ...{ provider: MODEL, model: MODEL },
-        },
+        source: { kind: 'model', provider: MODEL, model: MODEL },
       }),
     }, { surfaceOp: 'append' })
     session.append('tool/call', { turn, step: 1, callId, name: 'read', arguments: '{}' })
@@ -241,10 +235,7 @@ async function oversizedToolResult(ctx: Context, chars = 3_000, withCompactableP
     message: createMessage({
       role: 'assistant',
       content: [{ type: 'tool-call', id: callId, name: 'bash', arguments: '{}' }],
-      source: {
-        kind: 'model',
-        ...{ provider: MODEL, model: MODEL },
-      },
+      source: { kind: 'model', provider: MODEL, model: MODEL },
     }),
   }, { surfaceOp: 'append' })
   session.append('tool/call', { turn: 1, step: 1, callId, name: 'bash', arguments: '{}' })
@@ -337,6 +328,7 @@ describe('compact configuration and defaults', () => {
         minPendingTokens: 10_000,
         probeTools: new Set(['read', 'grep', 'glob', 'bash', 'pwsh']),
         dispatchTools: new Set(['workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent']),
+        wholeTurns: true,
       },
     })
     expect(Object.isFrozen(resolved)).toBe(true)
@@ -749,10 +741,7 @@ describe('pressure measurement and retention', () => {
       message: createMessage({
         role: 'assistant',
         content: [{ type: 'tool-call', id: callId, name: 'read', arguments: '{}' }],
-        source: {
-          kind: 'model',
-          ...{ provider: MODEL, model: MODEL },
-        },
+        source: { kind: 'model', provider: MODEL, model: MODEL },
       }),
     }, { surfaceOp: 'append' })
     session.append('tool/call', { turn: 1, step: 1, callId, name: 'read', arguments: '{}' })
@@ -947,10 +936,7 @@ describe('pressure measurement and retention', () => {
       message: createMessage({
         role: 'assistant',
         content: [{ type: 'tool-call', id: callId, name: 'read', arguments: '{}' }],
-        source: {
-          kind: 'model',
-          ...{ provider: MODEL, model: MODEL },
-        },
+        source: { kind: 'model', provider: MODEL, model: MODEL },
       }),
     }, { surfaceOp: 'append' })
     session.append('tool/call', { turn: 1, step: 1, callId, name: 'read', arguments: '{}' })
@@ -1380,10 +1366,7 @@ describe('compaction region transaction', () => {
       message: createMessage({
         role: 'assistant',
         content: [{ type: 'text', text: 'answer '.repeat(100) }],
-        source: {
-          kind: 'model',
-          ...{ provider: 'historical', model: 'historical' },
-        },
+        source: { kind: 'model', provider: 'historical', model: 'historical' },
       }),
     }, { surfaceOp: 'append' })
     session.append('step/end', { turn: 1, step: 1 })
@@ -2716,10 +2699,7 @@ describe('route-priced image pressure', () => {
         message: createMessage({
           role: 'assistant',
           content: [{ type: 'text', text: `ok ${turn}` }],
-          source: {
-            kind: 'model',
-            ...{ provider: MODEL, model: MODEL },
-          },
+          source: { kind: 'model', provider: MODEL, model: MODEL },
         }),
       }, { surfaceOp: 'append' })
       session.append('step/end', { turn, step: 1 })

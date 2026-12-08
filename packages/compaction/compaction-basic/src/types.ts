@@ -10,6 +10,17 @@ declare module '@deepseek-ai/dsh-llm/types' {
   }
 }
 
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    /**
+     * Replacement this backend wrote for a whole turn that recorded no decision.
+     * A restored surface finds the pointer by this source instead of matching
+     * text, so an unloaded turn is never unloaded twice.
+     */
+    'unload-turn': { kind: 'unload-turn' }
+  }
+}
+
 import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
 
 /** Policy fields shared by the default policy and exact model overrides. */
@@ -72,6 +83,17 @@ export interface UnloadToolResultConfig {
    * event at all. Defaults to `10000`; `0` unloads whenever a candidate exists.
    */
   minPendingTokens?: number
+  /**
+   * Replace a closed turn that recorded no decision as one whole segment.
+   *
+   * A turn is a candidate only when the workspace decision ledger answers that
+   * none of its rows belongs to it: no `dispatcherSessionId`/`dispatcherTurn`
+   * pair names the turn, no row of this Session lacks a turn, and no row lacks a
+   * dispatcher at all. A Session outside every workspace, and any ledger that
+   * cannot attribute a row to a turn, disables whole-turn unloading for that
+   * Session instead of guessing. Defaults to `true`.
+   */
+  wholeTurns?: boolean
   /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
   probeTools?: string[]
   /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
@@ -85,6 +107,7 @@ export interface ResolvedUnloadConfig {
   readonly minPendingTokens: number
   readonly probeTools: ReadonlySet<string>
   readonly dispatchTools: ReadonlySet<string>
+  readonly wholeTurns: boolean
 }
 
 

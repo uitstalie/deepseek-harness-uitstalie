@@ -6,8 +6,8 @@
  */
 
 import { z } from 'zod'
-import { freezeMessage } from '@deepseek-ai/dsh-llm'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+import { createUserMessage, freezeMessage } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, Message } from '@deepseek-ai/dsh-llm'
 import { SessionSeq } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent, ToolResultMessage } from '@deepseek-ai/dsh-session'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
@@ -16,6 +16,12 @@ import type { ResolvedUnloadConfig } from './types.ts'
 
 /** Stable prefix of a tool-result pointer; a second pass recognizes unloaded nodes by it. */
 export const UNLOAD_POINTER_PREFIX = '[unloaded tool result:'
+
+/** Stable prefix of a whole-turn pointer. */
+export const UNLOAD_TURN_PREFIX = '[unloaded turn:'
+
+/** Message source carried by a whole-turn unload pointer. */
+const UNLOAD_TURN_SOURCE = Object.freeze({ kind: 'unload-turn' } as const)
 
 /** Longest excerpt of the original first line a pointer keeps, in Unicode code points. */
 export const UNLOAD_SUMMARY_CHARS = 160
@@ -51,6 +57,76 @@ export const toolCallIndexProjectionDefinition = {
     return { calls: { ...state.calls, [callId]: { seq: event.seq, name: event.data.name } } }
   },
 } satisfies ProjectionDefinition<'compactionToolCalls', ToolCallIndex>
+
+/** One turn boundary folded from the log. */
+export interface TurnStart {
+  /** Turn number the boundary opens. */
+  readonly turn: number
+  /** Seq of the `turn/start` event, as the projection state carries it. */
+  readonly seq: number
+}
+
+/** Turn starts in log order; folded so a restored Session indexes identically. */
+export interface TurnStartIndex {
+  /** Boundaries in log order; the array is replaced, never mutated in place. */
+  starts: TurnStart[]
+}
+
+/**
+ * Fold every `turn/start` into the boundary list the turn unload reads.
+ *
+ * Surface nodes do not all carry a turn — a user message does not — so the turn
+ * one node belongs to is decided by the last boundary at or before its seq.
+ */
+export const turnStartIndexProjectionDefinition = {
+  key: 'compactionTurnStarts',
+  stateVersion: 1,
+  stateSchema: z.object({
+    starts: z.array(z.object({ turn: z.number().int().nonnegative(), seq: z.number().int().nonnegative() }).strict()),
+  }).strict(),
+  init: (): TurnStartIndex => ({ starts: [] }),
+  apply: (state, event) => {
+    if (event.type !== 'turn/start') return state
+    return { starts: [...state.starts, { turn: event.data.turn, seq: event.seq }] }
+  },
+} satisfies ProjectionDefinition<'compactionTurnStarts', TurnStartIndex>
+
+/** One selected turn and the facts its pointer records. */
+export interface UnloadTurnSelection {
+  readonly turn: number
+  readonly start: SessionSeq
+  readonly end: SessionSeq
+  readonly seqs: readonly SessionSeq[]
+  readonly nodes: number
+  readonly tokens: number
+  readonly bytes: number
+  readonly summary: string
+}
+
+/** Outcome of one whole-turn unload pass. */
+export interface UnloadTurnBatchResult {
+  /** Turn numbers replaced, in surface order. */
+  readonly turns: readonly number[]
+  /** Heuristic tokens removed from the surface by this batch. */
+  readonly tokensFreed: number
+  /** Every replaced range's shadowed seqs, in surface order. */
+  readonly shadowedSeqs: readonly SessionSeq[]
+}
+
+/**
+ * Turn number one surface seq belongs to.
+ * @param index - turn boundaries folded from the log.
+ * @param seq - surface node seq.
+ * @returns the last turn opened at or before the seq, or undefined before the first turn.
+ */
+function turnOfSeq(index: TurnStartIndex, seq: SessionSeq): number | undefined {
+  let found: number | undefined
+  for (const start of index.starts) {
+    if (start.seq > seq) break
+    found = start.turn
+  }
+  return found
+}
 
 /** One selected tool-result node and the facts its pointer records. */
 export interface UnloadSelection {
@@ -153,6 +229,52 @@ function isUnloadPointer(content: readonly ContentBlock[]): boolean {
 }
 
 /**
+ * First real line of a turn's own content, for the pointer's excerpt.
+ * @param messages - messages of the turn, in surface order.
+ * @param bytes - UTF-8 byte length of the whole turn.
+ * @returns the excerpt, or a shape-only fallback when the turn holds no text.
+ */
+function turnSummary(messages: readonly Message[], bytes: number): string {
+  for (const message of messages) {
+    for (const block of message.content) {
+      if (block.type !== 'text') continue
+      for (const raw of block.text.split('\n')) {
+        const line = raw.trim()
+        if (line.length === 0 || isWrapperLine(line)) continue
+        return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
+      }
+    }
+  }
+  return `no text (${bytes} bytes)`
+}
+
+/**
+ * True when a turn node is a message that carries no unload pointer and no failure.
+ * @param message - derived message of one surface node.
+ * @returns whether the node may be folded into a turn pointer.
+ */
+function isReplaceableTurnNode(message: Message): boolean {
+  if ('isError' in message && message.isError) return false
+  if (message.source.kind === 'unload-turn') return false
+  if (isUnloadPointer(message.content)) return false
+  return true
+}
+
+/**
+ * Render the pointer that replaces one whole turn: its turn number, size, the
+ * excerpt a reader needs to recognize it, and the session and seq range that
+ * locate the original bytes in the log.
+ * @param sessionId - owning session id.
+ * @param selection - the selected turn.
+ * @returns one-line pointer text.
+ */
+export function unloadTurnPointer(sessionId: string, selection: UnloadTurnSelection): string {
+  return `${UNLOAD_TURN_PREFIX} turn ${String(selection.turn)}, ${String(selection.nodes)} node(s), `
+    + `~${String(selection.tokens)} tokens "${selection.summary}" `
+    + `session=${sessionId} seq=${selection.start}-${selection.end}; original length=${selection.bytes} bytes]`
+}
+
+/**
  * Select one batch of closed-turn probe results, in surface order, within the
  * configured heuristic token budget. The current turn is never eligible. The
  * whole eligible set must reach `minPendingTokens`; below it the pass selects
@@ -170,13 +292,20 @@ export function selectUnloadBatch(
   policy: ResolvedUnloadConfig,
   meter: TokenMeter,
   currentTurn: number,
-): { readonly selections: readonly UnloadSelection[]; readonly remaining: number } {
+  decisions?: DecisionTurnInput,
+): { readonly turns: readonly UnloadTurnSelection[]; readonly selections: readonly UnloadSelection[]; readonly remaining: number } {
+  const turnCandidates = selectTurnCandidates(session, policy, meter, currentTurn, decisions)
+  const inTurn = new Set<number>()
+  for (const candidate of turnCandidates) for (const seq of candidate.seqs) inTurn.add(seq)
+
   const candidates: UnloadSelection[] = []
   for (const seq of session.surface.nodes) {
     // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
     const event = session.eventAt(seq)
     if (event?.type !== 'tool/result') continue
     if (event.data.turn >= currentTurn) continue
+    // A whole-turn replacement already covers this node on the same pass.
+    if (inTurn.has(seq)) continue
     const message = session.deriveEventMessage(event) as ToolResultMessage
     if (message.isError === true || isUnloadPointer(message.content)) continue
     const call = index.calls[String(message.toolCallId)]
@@ -191,29 +320,169 @@ export function selectUnloadBatch(
       event,
     })
   }
-  let pending = 0
-  for (const candidate of candidates) pending += candidate.tokens
-  if (pending < policy.minPendingTokens) return { selections: [], remaining: 0 }
 
+  // Both kinds share one threshold and one budget: the pass either pays for
+  // itself or writes nothing, whichever kind the tokens came from.
+  let pending = 0
+  for (const candidate of turnCandidates) pending += candidate.tokens
+  for (const candidate of candidates) pending += candidate.tokens
+  if (pending < policy.minPendingTokens) return { turns: [], selections: [], remaining: 0 }
+
+  const turns: UnloadTurnSelection[] = []
   const selections: UnloadSelection[] = []
   let remaining = 0
   let budget = 0
-  let filled = false
+  const admits = (tokens: number, chosen: number): boolean =>
+    chosen === 0 || budget + tokens <= policy.maxBatchTokens
+  // Turns go first: replacing one costs a prune row, so a turn that fits is
+  // always worth its slot before an equally priced single result.
+  for (const candidate of turnCandidates) {
+    if (!admits(candidate.tokens, turns.length + selections.length)) {
+      remaining += 1
+      continue
+    }
+    budget += candidate.tokens
+    turns.push(candidate)
+  }
   for (const candidate of candidates) {
-    // The first candidate is always admitted, even above the budget: otherwise a
-    // single result larger than the batch cap could never be unloaded.
-    if (filled || (budget + candidate.tokens > policy.maxBatchTokens && selections.length > 0)) {
-      filled = true
+    if (!admits(candidate.tokens, turns.length + selections.length)) {
       remaining += 1
       continue
     }
     budget += candidate.tokens
     selections.push(candidate)
   }
-  return { selections, remaining }
+  return { turns, selections, remaining }
+}
+
+/** The decision answer a pass needs: turn boundaries plus the turns that decided something. */
+export interface DecisionTurnInput {
+  /** Turn boundaries folded from the log. */
+  readonly starts: TurnStartIndex
+  /** Turns of this Session that recorded a decision; none of them is unloaded. */
+  readonly decided: ReadonlySet<number>
 }
 
 /**
+ * Select the closed turns that recorded no decision and hold work worth unloading.
+ *
+ * A turn is a candidate only when every one of its nodes is a plain message: a
+ * failure or an existing pointer disqualifies it, so a failed turn keeps its
+ * evidence and an already-unloaded turn is not replaced twice. Turns before the
+ * first `turn/start` have no boundary and are never candidates, and a turn with
+ * a single node carries no work to unload — its one node is the request itself.
+ * @param session - session whose surface is inspected.
+ * @param policy - resolved unloading policy.
+ * @param meter - token meter pricing each node.
+ * @param currentTurn - turn in progress; turns from this one on stay.
+ * @param decisions - boundaries and deciding turns; absent disables whole-turn unloading.
+ * @returns eligible turns in surface order.
+ */
+function selectTurnCandidates(
+  session: Session,
+  policy: ResolvedUnloadConfig,
+  meter: TokenMeter,
+  currentTurn: number,
+  decisions: DecisionTurnInput | undefined,
+): readonly UnloadTurnSelection[] {
+  if (!policy.wholeTurns || decisions === undefined) return []
+  const surface = session.surface.nodes
+  const byTurn = new Map<number, { position: number; seq: SessionSeq; message: Message }[]>()
+  for (const [position, seq] of surface.entries()) {
+    // oxlint-disable-next-line typescript/no-deprecated -- Surface read; migration tracked by the deprecation note.
+    const event = session.eventAt(seq)
+    if (event === undefined) continue
+    const turn = turnOfSeq(decisions.starts, seq)
+    if (turn === undefined || turn >= currentTurn || decisions.decided.has(turn)) continue
+    const message = session.deriveEventMessage(event)
+    if (message === null) continue
+    const bucket = byTurn.get(turn)
+    if (bucket === undefined) byTurn.set(turn, [{ position, seq, message }])
+    else bucket.push({ position, seq, message })
+  }
+  const selections: UnloadTurnSelection[] = []
+  for (const [turn, nodes] of [...byTurn.entries()].sort((left, right) => firstPosition(left[1]) - firstPosition(right[1]))) {
+    if (nodes.length < 2) continue
+    // The replacement cites a surface POSITION span, so a turn is eligible only
+    // when its nodes occupy one contiguous run. A node of another turn sitting
+    // between them — a compaction checkpoint, an earlier unload pointer — makes
+    // the span cover foreign content, and the turn is left alone.
+    const first = nodes[0]
+    const last = nodes[nodes.length - 1]
+    if (first === undefined || last === undefined) continue
+    if (last.position - first.position + 1 !== nodes.length) continue
+    if (!nodes.every(node => isReplaceableTurnNode(node.message))) continue
+    let tokens = 0
+    let bytes = 0
+    for (const node of nodes) {
+      tokens += meter.estimateMessage(node.message)
+      bytes += new TextEncoder().encode(JSON.stringify(node.message.content)).length
+    }
+    selections.push({
+      turn,
+      start: first.seq,
+      end: last.seq,
+      seqs: nodes.map(node => node.seq),
+      nodes: nodes.length,
+      tokens,
+      bytes,
+      summary: turnSummary(nodes.map(node => node.message), bytes),
+    })
+  }
+  return selections
+}
+
+/**
+ * First surface position of one turn's bucket, for ordering buckets by position.
+ * @param nodes - the turn's nodes.
+ * @returns the first position, or 0 for an empty bucket.
+ */
+function firstPosition(nodes: readonly { readonly position: number }[]): number {
+  return nodes[0]?.position ?? 0
+}
+
+/**
+ * Apply one whole-turn batch: each turn is shadow-priced by a `compaction/prune`
+ * event and replaced by one user message carrying the pointer.
+ *
+ * The replaced nodes are cited as the replacement's source events and stay in
+ * the log untouched, so a reader recovers the original turn by seq. Replacing
+ * costs one prune row per turn, which is why the batch fills turns before
+ * single results.
+ * @param session - session whose surface is rewritten.
+ * @param selections - turns from {@link selectUnloadBatch}.
+ * @returns replaced turns and aggregate tokens freed.
+ * @throws when the session rejects a replacement; earlier replacements stay durable.
+ */
+export function applyTurnUnloadBatch(
+  session: Session,
+  selections: readonly UnloadTurnSelection[],
+): UnloadTurnBatchResult {
+  const turns: number[] = []
+  const shadowedSeqs: SessionSeq[] = []
+  let tokensFreed = 0
+  for (const selection of selections) {
+    const prune = session.append('compaction/prune', {
+      shadowedRange: { start: selection.start, end: selection.end },
+      shadowedSeqs: [...selection.seqs],
+      shadowedTokenCount: selection.tokens,
+    })
+    session.append('user/message', createUserMessage({
+      content: [{ type: 'text', text: unloadTurnPointer(String(session.id), selection) }],
+      source: UNLOAD_TURN_SOURCE,
+    }), {
+      surfaceOp: { op: 'replace', startSeq: selection.start, endSeq: selection.end },
+      sourceEventSeqs: [prune.seq, ...selection.seqs],
+    })
+    turns.push(selection.turn)
+    shadowedSeqs.push(...selection.seqs)
+    tokensFreed += selection.tokens
+  }
+  return { turns, tokensFreed, shadowedSeqs }
+}
+
+/**
+ * Apply one selected batch: each node is shadow-priced by a `compaction/prune`/**
  * Apply one selected batch: each node is shadow-priced by a `compaction/prune`
  * event and replaced by a `tool/result` carrying the pointer, citing the
  * shadowed node so replay recovers the replacement input.

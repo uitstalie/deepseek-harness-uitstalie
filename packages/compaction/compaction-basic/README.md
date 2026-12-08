@@ -81,6 +81,7 @@ All settings are optional. With context window `W`, effective request output cap
 | `unload.minPendingTokens` | `10000` | Minimum accumulated heuristic tokens across eligible closed-turn results before a pass runs; below it no `compaction/prune` event is written. |
 | `unload.probeTools` | `read`, `grep`, `glob`, `bash`, `pwsh` | Tool names whose old results may be unloaded. |
 | `unload.dispatchTools` | `workspace_sessions`, `workspace_tasks`, `workspace_message`, `subagent` | Tool completions that count as a dispatch boundary. |
+| `unload.wholeTurns` | `true` | Replace a closed turn that recorded no decision as one whole segment; see [Unloading old tool results](#unloading-old-tool-results). |
 
 Misconfiguration fails fast: unknown settings, duplicate per-model overrides, invalid token counts, both retention forms together, a retention ratio at least as large as the threshold ratio, or an invalid unload policy reject the plugin at load. When the model is first used, `W − O − B` must be positive and the resolved retained budget must be below the trigger. Zero headroom requires an explicit positive `maxTokens`, globally or in that model policy. Small-window deployments must configure headroom that fits their capacity; lower `thresholdRatio` to compact earlier.
 
@@ -101,6 +102,8 @@ With `dsh-command-compact` mounted, type `/compact` in a chat UI to condense imm
 ### Unloading old tool results
 
 `unload.toolResults` is on by default. When enabled, the backend replaces probe tool results from turns that have already ended with a one-line pointer `[unloaded tool result: <tool> "<first line, clipped>" session=<id> seq=<call>-<result>; original length=<bytes> bytes]`, so the model still recognizes the evidence and the original stays recoverable from the session log. Two boundaries trigger a batch: when a turn stops (`agent/turn-stopping`), including the results of the turn that is ending, and at the step after a dispatch tool call (`unload.dispatchTools`), which keeps the open turn's results. Non-probe results stay untouched. A pass runs only when the eligible set totals at least `unload.minPendingTokens`; otherwise nothing is written. Every batch is capped by `unload.maxBatchTokens` except that the first candidate is always admitted, so a single result larger than the cap can still unload; candidates beyond the cap wait for the next trigger. Each replacement is preceded by a `compaction/prune` event carrying the replaced seqs and their heuristic token price.
+
+With `unload.wholeTurns` (also on by default) a closed turn that *decided nothing* is replaced as one segment: its whole surface span becomes `[unloaded turn: turn N, <k> node(s), ~<t> tokens "<first line, clipped>" session=<id> seq=<start>-<end>; original length=<bytes> bytes]`, priced by one `compaction/prune`. "Decided nothing" is answered by the workspace decision ledger through the optional `workspaceDecisions` service: a turn is eligible only when no row names it, this Session has no row without a turn, and the ledger holds no row without a dispatcher at all. A Session outside every workspace, a row that cannot be attributed to a turn, and an unreadable ledger all count as unknown — the turn is left whole, because guessing "no decision" would delete the turns a reader needs. A turn also stays whole when it holds a failure or an existing pointer, when its nodes do not occupy one contiguous surface span (a compaction checkpoint between them), and when it holds a single node. Turns come first in a batch and both kinds share `unload.minPendingTokens` and `unload.maxBatchTokens`.
 
 ### Trimming oversized tool outputs
 
@@ -207,7 +210,7 @@ A checkpoint invalidates prefix reuse from the first replaced history token. The
 
 #### What the model sees
 
-Once unloading runs, the model sees the pointer line in place of the probe result's content. The tool call, call id, error flag, and metadata stay, and the pointer names the session and the `callSeq-resultSeq` range so a reader can reload the original. The current turn is never rewritten.
+Once unloading runs, the model sees the pointer line in place of the probe result's content. The tool call, call id, error flag, and metadata stay, and the pointer names the session and the `callSeq-resultSeq` range so a reader can reload the original. A whole-turn unload reads the same way: the turn's span becomes one user message carrying the pointer, the replaced nodes stay in the log and are cited as the replacement's source events, and the pointer names the turn, its size, and the `start-end` range. The current turn is never rewritten.
 
 #### Token effect
 
