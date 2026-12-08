@@ -22,10 +22,16 @@ const SIGNAL = new AbortController().signal
 /** The decision answer a mounted seam returns. */
 type DecisionAnswer = { registered: boolean; turns: number[]; unknownTurnRows: number }
 
+/** The query a seam call carries. */
+interface DecisionQuery {
+  readonly sessionId: string
+  readonly createdAt?: number
+}
+
 /** Mount the engine with an optional decision seam answering `answer`. */
 async function harness(
   config: BasicCompactionConfig = {},
-  answer?: DecisionAnswer | 'throws',
+  answer?: DecisionAnswer | ((query: DecisionQuery) => DecisionAnswer) | 'throws',
 ): Promise<Context> {
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
@@ -36,9 +42,9 @@ async function harness(
     // The engine reads the seam when it registers its boundaries, so the seam is
     // published before the plugin loads.
     ctx.provide('workspaceDecisions' as never, {
-      decidedTurns: async () => {
+      decidedTurns: async (query: DecisionQuery) => {
         if (answer === 'throws') throw new Error('ledger unavailable')
-        return answer
+        return typeof answer === 'function' ? answer(query) : answer
       },
     } as never)
   }
@@ -206,6 +212,27 @@ describe('whole-turn unloading', () => {
     // two results are still replaced one for one.
     expect(resultPointers(session)).toHaveLength(2)
     expect(session.deriveMessages().length).toBe(before.length)
+  })
+
+  it('asks the ledger with the Session creation instant, so an older row does not doubt a newer Session', async () => {
+    const legacyAt = '2026-11-01T00:00:00.000Z'
+    const queries: DecisionQuery[] = []
+    const ctx = await harness({ unload: { minPendingTokens: 0 } }, (query) => {
+      queries.push(query)
+      const created = query.createdAt ?? 0
+      // The real seam's rule: a row written before the Session existed cannot
+      // belong to it, so only a Session created before that row is in doubt.
+      return { registered: true, turns: [], unknownTurnRows: created >= Date.parse(legacyAt) ? 0 : 1 }
+    })
+    const session = workSession(1)
+
+    await turnStopping(ctx, agent(session), 2)
+
+    expect(queries).toHaveLength(1)
+    expect(queries[0]?.sessionId).toBe(String(session.id))
+    expect(queries[0]?.createdAt).toBe(session.header.createdAt)
+    // The detached session is created now, after the legacy row, so the tier runs.
+    expect(turnPointers(session)).toHaveLength(1)
   })
 
   it('never unloads a turn of a Session outside every workspace', async () => {

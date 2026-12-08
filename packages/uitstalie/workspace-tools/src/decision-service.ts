@@ -36,6 +36,22 @@ export interface WorkspaceDispatchDecision {
   readonly dispatcher: Session
 }
 
+/** One Session whose decided turns are asked about. */
+export interface DecidedTurnsQuery {
+  /** Session id. */
+  readonly sessionId: string
+  /**
+   * Unix epoch milliseconds the Session was created at.
+   *
+   * A ledger row written before this instant cannot have been decided in one of
+   * the Session's turns, so a row that names no dispatcher — the shape every
+   * pre-dispatcher build wrote — only raises doubt when it was written after the
+   * Session existed. Without the instant the caller cannot be answered exactly,
+   * and every unattributable row counts as doubt.
+   */
+  readonly createdAt?: number
+}
+
 /** Which turns of one Session recorded a decision. */
 export interface SessionDecisionTurns {
   /** Whether the Session belongs to a registered workspace whose ledger was read. */
@@ -72,11 +88,11 @@ export interface WorkspaceDecisionsService {
    * exact, so the result separates "no row names this turn" from "a row could
    * name this turn and does not say which": only an empty turn list with no
    * unknown rows proves a turn decided nothing.
-   * @param sessionId - Session whose turns are asked about.
+   * @param query - the Session and the instant it was created at.
    * @param signal - cancellation for the ledger read.
    * @returns the registered flag, the deciding turns, and the unattributable rows.
    */
-  decidedTurns(sessionId: string, signal?: AbortSignal): Promise<SessionDecisionTurns>
+  decidedTurns(query: DecidedTurnsQuery, signal?: AbortSignal): Promise<SessionDecisionTurns>
 }
 
 /**
@@ -99,7 +115,7 @@ export function provideWorkspaceDecisions(ctx: Context): void {
       }, signal === undefined ? {} : { signal })
       return { decisionId: row.id, workspaceId: String(scope.workspace.id) }
     },
-    async decidedTurns(sessionId, signal) {
+    async decidedTurns({ sessionId, createdAt }, signal) {
       const workspace = workspaceOwningSession(ctx, sessionId)
       // A Session outside every workspace has no ledger to decide anything in;
       // that is "unknown", not "no decisions", and the caller treats it so.
@@ -109,9 +125,13 @@ export function provideWorkspaceDecisions(ctx: Context): void {
       let unknownTurnRows = 0
       for (const row of ledger.records) {
         // A row written before the ledger named its dispatcher could belong to
-        // any Session in this workspace, so it makes every turn unsure.
+        // any Session in this workspace. It only does when it was written after
+        // this Session existed: nothing can be decided in a Session that had not
+        // started yet, so a later Session is not kept in doubt by rows that
+        // predate it. A row whose instant cannot be read counts as doubt.
         if (row.dispatcherSessionId === undefined) {
-          unknownTurnRows += 1
+          const writtenAt = Date.parse(row.at)
+          if (createdAt === undefined || Number.isNaN(writtenAt) || writtenAt >= createdAt) unknownTurnRows += 1
           continue
         }
         if (row.dispatcherSessionId !== sessionId) continue

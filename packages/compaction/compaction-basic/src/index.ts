@@ -228,18 +228,18 @@ export class BasicCompactionEngine extends CompactionEngine {
    */
   private async decidedTurns(
     seam: DecisionSeam | undefined,
-    sessionId: string,
+    session: Session,
   ): Promise<ReadonlySet<number> | undefined> {
     if (seam === undefined) return undefined
     try {
-      const answer = await seam.decidedTurns(sessionId)
+      const answer = await seam.decidedTurns({ sessionId: String(session.id), createdAt: session.header.createdAt })
       if (!answer.registered || answer.unknownTurnRows > 0) return undefined
       return new Set(answer.turns)
     } catch (error: unknown) {
       this.ctx.logger.warn(
         'compaction: the decision ledger could not answer which turns of %s decided something (%s); '
         + 'whole-turn unloading is skipped for this pass',
-        sessionId,
+        String(session.id),
         error instanceof Error ? error.message : String(error),
       )
       return undefined
@@ -259,7 +259,7 @@ export class BasicCompactionEngine extends CompactionEngine {
     const unload = async (agent: Agent, turn: number, trigger: 'dispatch' | 'turn-end'): Promise<void> => {
       const handle = await calls
       const starts = await turnStarts
-      const decided = await this.decidedTurns(seam, String(agent.session.id))
+      const decided = await this.decidedTurns(seam, agent.session)
       const { turns, selections, remaining } = selectUnloadBatch(
         agent.session,
         handle.stateOf(agent.session),
@@ -643,7 +643,7 @@ interface UnloadProjections {
  * result-level behavior.
  */
 interface DecisionSeam {
-  decidedTurns(sessionId: string): Promise<{
+  decidedTurns(query: { readonly sessionId: string; readonly createdAt?: number }): Promise<{
     readonly registered: boolean
     readonly turns: readonly number[]
     readonly unknownTurnRows: number
