@@ -989,7 +989,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-compaction-basic`
 
 - `inject`: `llm` · `tokenMeter` · `sessions` · `sessionProjections`
-- `source`: [`packages/compaction/compaction-basic/src/types.ts:46`](../packages/compaction/compaction-basic/src/types.ts)
+- `source`: [`packages/compaction/compaction-basic/src/types.ts:57`](../packages/compaction/compaction-basic/src/types.ts)
 
 ```ts config-catalog
 /** Basic compaction configuration with an optional exact-target policy table. */
@@ -1052,6 +1052,17 @@ export interface UnloadToolResultConfig {
    * event at all. Defaults to `10000`; `0` unloads whenever a candidate exists.
    */
   minPendingTokens?: number
+  /**
+   * Replace a closed turn that recorded no decision as one whole segment.
+   *
+   * A turn is a candidate only when the workspace decision ledger answers that
+   * none of its rows belongs to it: no `dispatcherSessionId`/`dispatcherTurn`
+   * pair names the turn, no row of this Session lacks a turn, and no row lacks a
+   * dispatcher at all. A Session outside every workspace, and any ledger that
+   * cannot attribute a row to a turn, disables whole-turn unloading for that
+   * Session instead of guessing. Defaults to `true`.
+   */
+  wholeTurns?: boolean
   /** Tool names whose results may be unloaded. Defaults to the read-only probe tools. */
   probeTools?: string[]
   /** Tool names whose completion counts as a dispatch boundary. Defaults to the workspace dispatch tools. */
@@ -2140,6 +2151,32 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-experimental-worktree -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-feature -->
+<a id="deepseek-aidsh-feature"></a>
+
+## `@deepseek-ai/dsh-feature`
+
+- `source`: [`packages/uitstalie/feature/src/api.ts:20`](../packages/uitstalie/feature/src/api.ts)
+
+```ts config-catalog
+/** Runtime-layer values of every feature; the schema supplies the defaults. */
+export interface Config {
+  /** The soft tool policy check. Defaults to `true`. */
+  softToolPolicy?: boolean
+  /** The branch write-root set. Defaults to `true`. */
+  writableRoots?: boolean
+  /** The soft policy profiles. Defaults to `true`. */
+  sandboxSoftPolicy?: boolean
+  /** The shell command guards. Defaults to `true`. */
+  bashGuards?: boolean
+  /** The registered agent-context sources. Defaults to `true`. */
+  agentInstructions?: boolean
+  /** The per-workspace sidebar slots. Defaults to `true`. */
+  workspaceSlots?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-feature -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-feishu -->
 <a id="deepseek-aidsh-feishu"></a>
@@ -6823,7 +6860,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-workspace-tools`
 
 - `inject`: `tools` · `dafeiyu` · `dshStore` · `sessionQuery` · `workspaceRegistry` · `fs`
-- `source`: [`packages/uitstalie/workspace-tools/src/api.ts:70`](../packages/uitstalie/workspace-tools/src/api.ts)
+- `source`: [`packages/uitstalie/workspace-tools/src/api.ts:80`](../packages/uitstalie/workspace-tools/src/api.ts)
 
 ```ts config-catalog
 /** Plugin configuration; every field is optional and the schema supplies the default. */
@@ -6847,6 +6884,10 @@ export interface Config {
   noticeTtlMs?: number
   /** Enforce that a turn started by a workspace_message must send a reply; default true. */
   replyGate?: boolean
+  /** Closed decisions kept resident by a ledger read; open ones are always resident. */
+  decisionResidentClosedRows?: number
+  /** Days after which a closed decision is answered without its reasoning pointer. */
+  decisionPointerTtlDays?: number
 }
 
 /** When completion notices are delivered: never, or only for task-bound dispatches. */
