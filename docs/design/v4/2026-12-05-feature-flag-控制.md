@@ -16,13 +16,18 @@
 | `true` | `true` | enabled |
 | `true` | `false` / 未设置 | 取 `feature.ts` 的运行时默认值；默认 `false` 即 disabled |
 
+表里的 `false` 行是构建语义：只读层 `false` 的 feature 不进构建产物；若产物里出现该 feature 的模块或注册代码，属构建缺陷，不是运行期兜底。`isEnabled()` / `isDisabled()` 仍按表回答，供已被包含的代码防御。
+
 只读层优先的理由：只读层表达「这个构建里是否包含该偏离」，代码不在构建里时运行期无法把它打开；运行时层只是构建允许范围内的偏好，不得越过只读层。反方向同理：构建关掉的偏离不会被 settings 复活。
+
+- **裁剪**：只读层 `false` 的 feature 不进构建产物——构建期按 `feature.ts` 的只读层值选入口或排除模块，靠 tree-shaking 或模块排除，不把代码留在产物里等运行期 `return`。只读层 `true` 的 feature 才进产物，再由运行时层决定启动与否。
+- **可裁剪的结构要求**：feature 代码按模块或入口隔离；总是加载的代码不得静态 import 关闭 feature 的模块（barrel / 索引导入不得把关闭的 feature 拉进产物）；feature 模块顶层无副作用，导出入口只做注册；构建期按只读层值选入口或排除模块。做不到裁剪的归强绑面——注释写明原因并登记名单。
 
 - **gate**：`apply` 第一句 `if (feature.<name>.isDisabled()) return`，在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前；不注册监听器、不挂 tool face、不改 prompt 段。已注册的扩展点用 `ctx.effect()` 收集 disposer，fiber 重载时按当时的 API 结果重建。
 - **强绑项**：只能在只读层或构建期决定、没有运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单；它们没有运行时层，只读层 `true` 即常驻、`false` 即整段不构建，不另开开关。
 - **命名**：`feature.<name>`，日志与诊断里原样出现；名字与第 5 节的表、`feature.ts` 的联合类型一一对应，同一行为只有一个名字。
 
-评估结论不变：TypeScript 侧不需要编译期宏——只读层是字面量或静态推导，打包器能把 `false` 分支当死代码剪掉；运行时层的非法值在 settings 读取处 fail loud，不做运行期兜底；默认关闭是硬性要求（运行时层默认 `false`，`feature.ts` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「只读层 `false` 时运行时层打开不生效」。
+评估结论不变：TypeScript 侧不需要编译期宏——只读层是字面量或静态推导，构建期按它选入口或排除模块，`false` 的 feature 不进产物，tree-shaking 只兜漏网的静态引用、不是裁剪手段本身；运行时层的非法值在 settings 读取处 fail loud，不做运行期兜底；默认关闭是硬性要求（运行时层默认 `false`，`feature.ts` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「只读层 `false` 时运行时层打开不生效」。
 
 ## 2. 开关粒度与放置层
 
@@ -31,6 +36,7 @@
 - **工具面**（`tool-fs`、`tool-bash`、`fs-local`、`agent-instructions`、`ui-workspace`）：gate 在该插件 `apply` 首句，读 `feature.<name>.isEnabled()`；关闭时不注册额外 face/策略断言，upstream 路径原样执行。
 - **策略面**（`sandbox-policy`、`sandbox`）：gate 在策略插件 `apply` 首句，关闭时退回 upstream 的 denylist/标准 profile；本地「软策略」块已经是独立函数，条件化成本最低。
 - **强绑面**（`apps/desktop` 打包脚本与验收用例、`web-app/presets/*.patch.yml`、`permission-presets` 预设表、`scripts/run-gates.ts` 门禁清单、生成物 catalogs）：无法让差异在运行期消失，只能版本化保留 + 合并时手工核对；这类不进开关体系，进「合并差异清单」。
+- **模块隔离**（跨三档的硬约束）：受 feature 控制的附加逻辑必须放在自己的模块里，关闭时不被任何总是加载的模块静态引用；不要用 barrel 把附加模块与 upstream 模块一起导出；模块顶层无副作用。做不到的归强绑面。
 
 生成物（`docs/tool-catalog.md`、`docs/config-catalog.md`、`packages/*/README` 的生成区段）属于生成器行为：给生成器加 `--include-uitstalie` 之类选项（默认关），默认输出等同 upstream，开启时才写入本地条目。
 
