@@ -13,26 +13,42 @@ afterEach(async () => {
   await ctx?.fiber.dispose()
 })
 
-test('every defined feature defaults to disabled', async () => {
+test('every defined feature defaults to enabled', async () => {
   ctx = new Context()
   await ctx.plugin(FeatureService, {})
   const service = ctx.get('feature')!
   for (const name of FEATURE_NAMES) {
-    expect(service.isDisabled(name)).toBe(true)
-    expect(service.isEnabled(name)).toBe(false)
+    expect(FEATURES[name].runtimeDefault).toBe(true)
+    expect(service.isEnabled(name)).toBe(true)
+    expect(service.isDisabled(name)).toBe(false)
   }
-  expect(service.softToolPolicy.isDisabled()).toBe(true)
-  expect(service.agentInstructions.isEnabled()).toBe(false)
+  expect(service.softToolPolicy.isEnabled()).toBe(true)
+  expect(service.agentInstructions.isEnabled()).toBe(true)
 })
 
-test('the runtime layer enables a built feature, and isDisabled is its inverse', async () => {
+test('an explicit false turns a single feature off, and isDisabled is its inverse', async () => {
   ctx = new Context()
-  await ctx.plugin(FeatureService, { softToolPolicy: true })
+  await ctx.plugin(FeatureService, { softToolPolicy: false })
   const service = ctx.get('feature')!
-  expect(service.softToolPolicy.isEnabled()).toBe(true)
-  expect(service.softToolPolicy.isDisabled()).toBe(false)
-  expect(service.isEnabled('softToolPolicy')).toBe(true)
-  expect(service.isDisabled('softToolPolicy')).toBe(false)
+  expect(service.softToolPolicy.isEnabled()).toBe(false)
+  expect(service.softToolPolicy.isDisabled()).toBe(true)
+  expect(service.isEnabled('softToolPolicy')).toBe(false)
+  expect(service.isDisabled('softToolPolicy')).toBe(true)
+  expect(service.agentInstructions.isEnabled()).toBe(true)
+})
+
+test('turning every switch off leaves all of them disabled', async () => {
+  ctx = new Context()
+  await ctx.plugin(FeatureService, {
+    softToolPolicy: false,
+    writableRoots: false,
+    sandboxSoftPolicy: false,
+    bashGuards: false,
+    agentInstructions: false,
+    workspaceSlots: false,
+  })
+  const service = ctx.get('feature')!
+  for (const name of FEATURE_NAMES) expect(service.isDisabled(name)).toBe(true)
 })
 
 test('the build-time layer wins over the runtime layer', () => {
@@ -56,12 +72,12 @@ test('the helper reads disabled while no feature entry is composed', async () =>
 
 test('a consumer resolving the service per call sees the replayed entry', async () => {
   ctx = new Context()
-  const fiber = await ctx.plugin(FeatureService, { softToolPolicy: true })
+  const fiber = await ctx.plugin(FeatureService, {})
   expect(featureEnabled(ctx, 'softToolPolicy')).toBe(true)
   // Settings replay of the feature entry replaces the service; the call-site
   // read picks up the new instance without restarting the consumer.
   await fiber.dispose()
   expect(featureEnabled(ctx, 'softToolPolicy')).toBe(false)
-  await ctx.plugin(FeatureService, {})
+  await ctx.plugin(FeatureService, { softToolPolicy: false })
   expect(featureEnabled(ctx, 'softToolPolicy')).toBe(false)
 })

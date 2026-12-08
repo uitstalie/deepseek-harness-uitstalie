@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## Summary
 
-`feature` 拥有分支的特性开关。`src/feature.ts` 是唯一定义点：每个名字带构建期层（`built`）、运行时默认值与 settings 键。`feature` 服务把运行时层发布为 `ctx.feature.<name>.isEnabled()` / `.isDisabled()`，每个开关默认 `false`，所以关闭的特性行为等同 upstream。
+`feature` 拥有分支的特性开关。`src/feature.ts` 是唯一定义点：每个名字带构建期层、运行时默认值与 settings 键。服务把运行时层发布为 `ctx.feature.<name>.isEnabled()` / `.isDisabled()`。本发行版每个运行时默认值都是 `true`，而 `FeatureService.Config` 从定义点读这些默认值，所以默认值只有一处可改。不组合 `feature` 条目读到全关；把某项置 `false` 即回到 upstream。
 
 消费方在 gate 时解析服务（`featureEnabled(ctx, name)`），因此在 settings 里编辑 feature 条目后无需重启消费方即可生效；服务不存在按关闭处理，构建期层优先。
 

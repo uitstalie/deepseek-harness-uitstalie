@@ -29,7 +29,11 @@ export interface FeatureDefinition {
    * feature, so no runtime value can enable it.
    */
   readonly built: boolean
-  /** Runtime layer default; `false` keeps the branch behavior equal to upstream. */
+  /**
+   * Runtime layer default, applied when the composed `feature` entry omits the
+   * switch. {@link FeatureService.Config} reads it, so this field is the one
+   * place a default changes.
+   */
   readonly runtimeDefault: boolean
   /** The settings key that carries the runtime layer. */
   readonly settingsKey: string
@@ -41,43 +45,44 @@ export interface FeatureDefinition {
  * The defined features.
  *
  * `built` is `true` in this branch's build and `false` in an upstream build;
- * `runtimeDefault` stays `false` so a disabled feature is equivalent to
- * upstream.
+ * `runtimeDefault` is `true` because the uitstalie distribution ships every
+ * branch addition enabled. An upstream composition keeps its behavior by not
+ * composing the `feature` entry at all, which reads as disabled.
  */
 export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object.freeze({
   softToolPolicy: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.softToolPolicy',
     summary: 'The soft tool policy check in file tools and shell calls.',
   }),
   writableRoots: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.writableRoots',
     summary: 'The branch write-root set for filesystem operations.',
   }),
   sandboxSoftPolicy: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.sandboxSoftPolicy',
     summary: 'The soft policy profiles over model tool calls.',
   }),
   bashGuards: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.bashGuards',
     summary: 'The shell command guards and background-job rules.',
   }),
   agentInstructions: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.agentInstructions',
     summary: 'The registered agent-context sources appended to the native baseline.',
   }),
   workspaceSlots: Object.freeze({
     built: true,
-    runtimeDefault: false,
+    runtimeDefault: true,
     settingsKey: 'feature.workspaceSlots',
     summary: 'The per-workspace sidebar slots.',
   }),

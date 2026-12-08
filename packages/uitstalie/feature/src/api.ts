@@ -14,21 +14,21 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { FEATURE_NAMES, resolveEnabled, type FeatureName } from './feature.ts'
+import { FEATURES, FEATURE_NAMES, resolveEnabled, type FeatureName } from './feature.ts'
 
 /** Runtime-layer values of every feature; the schema supplies the defaults. */
 export interface Config {
-  /** The soft tool policy check. Defaults to false (upstream behavior). */
+  /** The soft tool policy check. Defaults to `true`. */
   softToolPolicy?: boolean
-  /** The branch write-root set. Defaults to false (upstream behavior). */
+  /** The branch write-root set. Defaults to `true`. */
   writableRoots?: boolean
-  /** The soft policy profiles. Defaults to false (upstream behavior). */
+  /** The soft policy profiles. Defaults to `true`. */
   sandboxSoftPolicy?: boolean
-  /** The shell command guards. Defaults to false (upstream behavior). */
+  /** The shell command guards. Defaults to `true`. */
   bashGuards?: boolean
-  /** The registered agent-context sources. Defaults to false (upstream behavior). */
+  /** The registered agent-context sources. Defaults to `true`. */
   agentInstructions?: boolean
-  /** The per-workspace sidebar slots. Defaults to false (upstream behavior). */
+  /** The per-workspace sidebar slots. Defaults to `true`. */
   workspaceSlots?: boolean
 }
 
@@ -50,13 +50,19 @@ export interface FeatureHandle {
 
 /** Named, settings-editable feature switches; see {@link FeatureService}. */
 export class FeatureService extends Service {
+  /**
+   * Each schema default is the feature definition's `runtimeDefault`, so a
+   * switch default changes in one place. A composed entry that sets a switch
+   * explicitly still overrides it, and a host that omits the `feature` entry
+   * entirely reads every switch as disabled.
+   */
   static Config = z.object({
-    softToolPolicy: z.boolean().default(false),
-    writableRoots: z.boolean().default(false),
-    sandboxSoftPolicy: z.boolean().default(false),
-    bashGuards: z.boolean().default(false),
-    agentInstructions: z.boolean().default(false),
-    workspaceSlots: z.boolean().default(false),
+    softToolPolicy: z.boolean().default(FEATURES.softToolPolicy.runtimeDefault),
+    writableRoots: z.boolean().default(FEATURES.writableRoots.runtimeDefault),
+    sandboxSoftPolicy: z.boolean().default(FEATURES.sandboxSoftPolicy.runtimeDefault),
+    bashGuards: z.boolean().default(FEATURES.bashGuards.runtimeDefault),
+    agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
+    workspaceSlots: z.boolean().default(FEATURES.workspaceSlots.runtimeDefault),
   })
 
   private readonly values: Readonly<Record<FeatureName, boolean>>
@@ -65,7 +71,7 @@ export class FeatureService extends Service {
   constructor(ctx: Context, config: Config) {
     super(ctx, 'feature')
     this.values = Object.freeze(Object.fromEntries(
-      FEATURE_NAMES.map(name => [name, config[name] ?? false]),
+      FEATURE_NAMES.map(name => [name, config[name] ?? FEATURES[name].runtimeDefault]),
     ) as Record<FeatureName, boolean>)
     this.handles = Object.freeze(Object.fromEntries(
       FEATURE_NAMES.map(name => [name, Object.freeze({
