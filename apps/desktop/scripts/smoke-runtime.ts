@@ -12,6 +12,27 @@ import type { DesktopRuntimeDescriptor } from '../src/runtime-tree.ts'
 import { createScratchHome, removeScratchHome, scratchHomeEnvironment } from './scratch-home.ts'
 
 const OFFICE_SKILLS = ['office']
+/** The branch switches this distribution ships enabled; see `@deepseek-ai/dsh-feature`. */
+const FEATURE_SWITCHES = [
+  'softToolPolicy',
+  'writableRoots',
+  'sandboxSoftPolicy',
+  'bashGuards',
+  'agentInstructions',
+  'workspaceSlots',
+] as const
+
+/**
+ * Require the shipped composition to report every branch switch enabled.
+ * @param states - Switch values the booted Host reported, or `undefined` when it mounts no feature service.
+ * @throws Error naming the switches that read disabled.
+ */
+export function assertFeatureSwitchesEnabled(states: Record<string, boolean> | undefined): void {
+  const disabled = FEATURE_SWITCHES.filter(name => states?.[name] !== true)
+  if (disabled.length > 0) {
+    throw new Error(`desktop runtime: feature switches read disabled: ${disabled.join(', ')}; host reported ${JSON.stringify(states)}`)
+  }
+}
 
 /**
  * Require the bundled `office` skill to be listed and loaded with a nonempty body.
@@ -87,6 +108,8 @@ export function apply(ctx) {
       bytes: readFileSync(join(home, `input.${extension}`)).toString('base64') }))
     const cordis = runtime.sharedPackages.find(entry => entry.name === '@deepseek-ai/cordis')
     if (cordis === undefined) throw new Error('desktop runtime: missing shared Cordis package')
+    const smokeWorkspace = join(home, 'smoke-workspace')
+    mkdirSync(smokeWorkspace, { recursive: true })
     writeFileSync(join(plugin, 'package.json'), JSON.stringify({
       name: pluginName, version: '1.0.0', type: 'module', exports: './index.js',
       peerDependencies: { '@deepseek-ai/cordis': cordis.version }, dsh: { bundle: { patch: './bundle.yml' } },
@@ -99,6 +122,26 @@ export function apply(ctx) {
   if (!(ctx instanceof Context)) throw new Error('desktop runtime: external plugin loaded another Cordis instance')
   ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/desktop-smoke',
     handler(_request, response) { response.end('plugin route ready') } }))
+  ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/desktop-smoke-features',
+    handler(_request, response) {
+      // Read per call, so this reports the value the composed entry applied.
+      const service = ctx.get('feature')
+      const names = ${JSON.stringify(FEATURE_SWITCHES)}
+      response.end(JSON.stringify(service === undefined
+        ? undefined
+        : Object.fromEntries(names.map(name => [name, service.isEnabled(name)]))))
+    } }))
+  ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/desktop-smoke-workspace',
+    async handler(_request, response) {
+      try {
+        const registry = ctx.get('workspaceRegistry')
+        const created = await registry.create(${JSON.stringify(smokeWorkspace)}, 'desktop smoke')
+        response.end(JSON.stringify({ created: created.id, listed: registry.list().map(workspace => workspace.id) }))
+      } catch (error) {
+        response.statusCode = 500
+        response.end(inspect(error, { depth: 5 }))
+      }
+    } }))
   ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/desktop-smoke-install',
     async handler(_request, response) {
       try {
@@ -199,6 +242,18 @@ export function apply(ctx) {
     const loadedSkills = await skills.json() as { name: string; bytes: number }[]
     assertOfficeSkillsLoadable(loadedSkills)
     console.log('desktop runtime: packaged Office skills listed and loaded')
+    const features = await fetch(new URL('/desktop-smoke-features', ready.url), { headers: { cookie } })
+    if (!features.ok) throw new Error(`desktop runtime: feature probe failed: ${await features.text()}`)
+    const switchStates = await features.json() as Record<string, boolean> | undefined
+    assertFeatureSwitchesEnabled(switchStates)
+    console.log(`desktop runtime: shipped feature switches read enabled: ${Object.keys(switchStates ?? {}).join(', ')}`)
+    const workspace = await fetch(new URL('/desktop-smoke-workspace', ready.url), { headers: { cookie } })
+    if (!workspace.ok) throw new Error(`desktop runtime: workspace registration failed: ${await workspace.text()}`)
+    const registered = await workspace.json() as { created: string; listed: string[] }
+    if (!registered.listed.includes(registered.created)) {
+      throw new Error(`desktop runtime: registered workspace is not listed: ${JSON.stringify(registered)}`)
+    }
+    console.log('desktop runtime: workspace registration loads and lists')
     for (const { extension } of inputs) {
       const converted = await fetch(new URL(`/desktop-smoke-office/${extension}`, ready.url), {
         headers: { cookie }, signal: AbortSignal.timeout(120_000),

@@ -9,7 +9,8 @@ import WebServer from '@deepseek-ai/dsh-host-webserver'
 import * as Connection from '@deepseek-ai/dsh-client-connection'
 import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { assertOfficeSkillsLoadable, smokeDesktopRuntime } from '../scripts/smoke-runtime.ts'
+import { assertFeatureSwitchesEnabled, assertOfficeSkillsLoadable, smokeDesktopRuntime } from '../scripts/smoke-runtime.ts'
+import { SCRATCH_HOME_PREFIX } from '../src/home-isolation.ts'
 import { runtimeFixture } from './runtime-fixture.ts'
 
 const boundary = vi.hoisted(() => ({
@@ -75,6 +76,12 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
       else if (path === '/desktop-smoke-install') response.end('{}')
       else if (path === '/desktop-smoke-installed') response.end('installed plugin ready')
       else if (path === '/desktop-smoke-skills') response.end(JSON.stringify(loadedSkills))
+      else if (path === '/desktop-smoke-features') response.end(JSON.stringify(Object.fromEntries(
+        ['softToolPolicy', 'writableRoots', 'sandboxSoftPolicy', 'bashGuards', 'agentInstructions', 'workspaceSlots']
+          .map(name => [name, true]))))
+      else if (path === '/desktop-smoke-workspace') {
+        response.end(JSON.stringify({ created: 'workspace-smoke', listed: ['workspace-smoke'] }))
+      }
       else if (path?.startsWith('/desktop-smoke-office/')) response.end('%PDF-1.7\nfixture\n%%EOF')
       else if (path?.startsWith('/desktop-smoke-office-operations/')) response.end(JSON.stringify({
         images: ['89504e470d0a1a0a'], converted: '504b0304', recalculated: path.endsWith('/xlsx') ? '504b0304' : null,
@@ -96,7 +103,7 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
       if (args.includes('add')) cpSync(join(home, 'desktop-installed-smoke-plugin'), installed, { recursive: true })
       else {
         if (!args.includes('remove') || !isAbsolute(home) || dirname(home) !== resolve(tmpdir())
-          || !basename(home).startsWith('dsh-desktop-smoke-')) throw new Error('unexpected package-manager fixture operation')
+          || !basename(home).startsWith(SCRATCH_HOME_PREFIX)) throw new Error('unexpected package-manager fixture operation')
         expect(readFileSync(join(installed, 'index.js'), 'utf8')).toContain('installed plugin ready')
         rmSync(installed, { recursive: true })
       }
@@ -107,6 +114,7 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
   await smokeDesktopRuntime(join(root, 'payload'), process.execPath, runtime, {}, resources)
   expect(requests.map(request => request.path)).toEqual([
     '/', '/desktop-smoke', '/desktop-smoke-install', '/desktop-smoke-installed', '/desktop-smoke-skills',
+    '/desktop-smoke-features', '/desktop-smoke-workspace',
     '/desktop-smoke-office/docx', '/desktop-smoke-office/xlsx', '/desktop-smoke-office/pptx',
     '/desktop-smoke-office-operations/docx', '/desktop-smoke-office-operations/xlsx', '/desktop-smoke-office-operations/pptx',
   ])
@@ -137,5 +145,30 @@ describe('assertOfficeSkillsLoadable', () => {
 
   it('ignores empty results for skills other than office', () => {
     expect(() => { assertOfficeSkillsLoadable([...loadedSkills, { name: 'other', bytes: 0 }]) }).not.toThrow()
+  })
+})
+
+describe('assertFeatureSwitchesEnabled', () => {
+  const everySwitch = {
+    softToolPolicy: true,
+    writableRoots: true,
+    sandboxSoftPolicy: true,
+    bashGuards: true,
+    agentInstructions: true,
+    workspaceSlots: true,
+  }
+
+  it('accepts a host that reports every branch switch enabled', () => {
+    expect(() => { assertFeatureSwitchesEnabled(everySwitch) }).not.toThrow()
+  })
+
+  it('names each switch that reads disabled', () => {
+    expect(() => { assertFeatureSwitchesEnabled({ ...everySwitch, bashGuards: false, workspaceSlots: false }) })
+      .toThrow('desktop runtime: feature switches read disabled: bashGuards, workspaceSlots')
+  })
+
+  it('rejects a host that mounts no feature service', () => {
+    expect(() => { assertFeatureSwitchesEnabled(undefined) })
+      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, writableRoots, sandboxSoftPolicy, bashGuards, agentInstructions, workspaceSlots')
   })
 })
