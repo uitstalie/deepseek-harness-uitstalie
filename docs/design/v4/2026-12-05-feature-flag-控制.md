@@ -1,20 +1,18 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-结论：TypeScript 侧可用「Config 布尔字段 + `apply` 内条件注册」实现，不需要编译期宏；开关只切换*附加*行为，默认全部关闭，关闭时行为与 upstream 一致。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
+结论：TypeScript 侧可用「`feature.ts` 定义点 + 各插件 `Config` 字段 + `apply` 内条件注册」实现，不需要编译期宏；开关只切换*附加*行为，默认全部关闭，关闭时行为与 upstream 一致。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
-## 1. TS 可行性与机制
+## 1. 统一机制
 
-开关的载体是插件的 validated `Config` 字段（`import type { Config } from './config.ts'` 由 schema 校验），不是环境变量或全局常量；env 只用于部署默认值的入口（`cordis.yml` 里写 `softPolicy: true`），读点永远在插件内部。
+本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 只是这套机制里「名字与默认值的唯一定义点」。五个部件：
 
-条件注册用 `apply(ctx, config)` 里的普通分支：关闭时直接不注册监听器、不挂 tool face、不改 prompt 段；已经注册的扩展点用 `ctx.effect()` 收集 disposer，开关在 fiber 重载时自然生效。
+- **定义点**：`packages/uitstalie/feature/src/feature.ts`——一张 `features` 常量、一个名字联合类型、每个名字的默认值；一个 feature 一个名字，不在别处重复定义。
+- **取值点**：各插件 validated `Config` 的 feature 字段（`feature.<name>`，由 schema 校验、按定义点取默认值）。不新开第二套环境变量或全局开关；env 只是部署默认值的入口（`cordis.yml` 里写 `feature.softToolPolicy: true`），读点永远在插件内部。
+- **读取点**：`apply(ctx, config)` 的第一条语句读 `config.feature.<name>`；关闭时在 `ctx.effect` / `ctx.on` / `ctx.provide` / `defineTool` 之前 `return`，不注册监听器、不挂 tool face、不改 prompt 段。已注册的扩展点用 `ctx.effect()` 收集 disposer，开关在 fiber 重载时自然生效。
+- **强绑项**：不能运行期 gate 的 feature（第 6 节的 8 项）走同一张名单——代码注释写「为什么做不到」并登记强绑清单，不是另一套开关；它们由版本化保留与合并时核对承担。
+- **命名**：`feature.<name>`，日志与诊断里原样出现；名字与第 5 节的表、`feature.ts` 的联合类型一一对应，同一行为只有一个名字。
 
-类型窄化用可辨识联合而不是布尔散落：`{ softPolicy: false } | { softPolicy: true; policy: PolicyConfig }` 使「开着却没给策略」在编译期就被拒绝；校验失败的配置在加载期报错（`Config` schema 的 `required`/`oneOf`），不进入运行期兜底。
-
-默认关闭是硬性要求：所有开关字段的 schema 默认值均为 `false`/缺省分支，`Config` 的 JSDoc 写明「默认关闭等价 upstream」。
-
-测试面：每个开关至少两条用例——关闭时行为快照等同 upstream（可用现有 upstream 用例直接跑），开启时按开关语义断言；再补一条「配置缺失/非法值 fail loud」。
-
-读点命名：统一前缀 `feature.<name>`（如 `feature.softToolPolicy`），在日志与诊断里原样出现；开关名与开关清单（第 6 节表格）一一对应，避免同一行为出现两个名字。
+评估结论不变：TypeScript 侧不需要编译期宏；类型窄化用可辨识联合（`{ softToolPolicy: false } | { softToolPolicy: true; policy: PolicyConfig }`），「开着却没给策略」在编译期就被拒绝，非法配置在加载期由 schema 报错，不进入运行期兜底；默认关闭是硬性要求（所有字段默认 `false`/缺省分支，`Config` 的 JSDoc 写明「默认关闭等价 upstream」）；测试面是每个 feature 两条用例（关闭等同 upstream、开启按语义断言）加一条「配置缺失/非法值 fail loud」。
 
 ## 2. 开关粒度与放置层
 
@@ -48,6 +46,8 @@
 
 **落点建议**：新增一节到 `02-设计判断.md`（如 §「特性开关与差异收敛」），不新开章、不重编号；`00-索引.md` 的 02 行补一句说明。理由：开关是「设计判断」层面的取舍规则（哪些偏离要常驻、哪些要能关闭），与 02 的「设计判断」定位一致；独立成章会与 02/10 的纪律条目重复。
 
+定义点已定为 `packages/uitstalie/feature/src/feature.ts`（见 §1），本节以下结构（目的、规则、清单、强绑、验收）是给 02 的建议，尚未落地。
+
 草案结构：
 
 1. 目的：本地偏离 upstream 的最小化与可回退。
@@ -80,6 +80,6 @@
 
 ## 8. 待决
 
-1. 开关命名前缀是否统一为 `feature.*`，还是按插件局部命名（`softPolicy`）。
+1. 已定：命名统一为 `feature.<name>`，名字与 `feature.ts` 的联合类型一一对应；插件局部名只作 `Config` 字段的尾段，不再另立一套开关名。
 2. `permission-presets` 是否也要拆成「upstream 档位 + 本地附加档位」两段数据，从而具备开关可能。
-3. 生成器开关是否进 `cordis.yml`（部署可配）还是只做脚本参数（构建期确定）。
+3. 部署级开关（G5 的 `DSH_WORKSPACE_STORAGE`，`packages/uitstalie/workspace-tools/src/workspace-storage-dual.ts:47`；以及生成器开关）如何进统一机制：收编为部署级 mode 映射进 `feature.ts`，还是记为唯一例外并在注释写明理由。现状是未收编，按待定的唯一例外记，不让它变成第二套开关。
