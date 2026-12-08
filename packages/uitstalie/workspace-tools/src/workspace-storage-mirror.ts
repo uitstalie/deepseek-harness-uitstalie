@@ -31,13 +31,14 @@ import { WorkspaceStorageError } from './errors.ts'
 import {
   adoptWorkspaceStorageIndexes,
   projectIndexes,
+  readDualWriteCounters,
   readLegacyUnit,
   storageUnitLocation,
   updateDualWriteCounters,
   writeWorkspaceIndexes,
 } from './workspace-storage-dual.ts'
 import type { Clock, WorkspaceStorageMode } from './workspace-storage-dual.ts'
-import { compareIndexes } from './workspace-storage.ts'
+import { assertRecordsMigrated, compareIndexes } from './workspace-storage.ts'
 import type { LegacyRegistry } from './workspace-storage.ts'
 
 /** Options the mirror and its mount accept. */
@@ -68,6 +69,7 @@ export function domainRegistry(domain: Domain<typeof workspaceDomainSpec>): Lega
   return {
     order: state.workspaceIds.map(String),
     archivedSessionIds: state.archivedSessionIds.map(String),
+    pinnedSessionIds: state.pinnedSessionIds.map(String),
     ...state.defaultWorkspaceId === undefined ? {} : { defaultWorkspaceId: String(state.defaultWorkspaceId) },
     workspaces,
   }
@@ -92,6 +94,8 @@ export function createWorkspaceStorageMirror(
       const at = (options.now?.() ?? new Date()).toISOString()
       const legacy = await readLegacyUnit(options.home, options.mode)
       const differences = legacy === undefined ? [] : compareIndexes(legacy, indexes.registry, indexes.archive)
+      const current = await readDualWriteCounters(options.home)
+      const modeSince = current?.mode === options.mode && current.modeSince !== undefined ? current.modeSince : at
       if (differences.length > 0) {
         const error = new WorkspaceStorageError(
           `the committed registry projects to an index that does not match ${storageUnitLocation(options.mode).path} `
@@ -100,6 +104,7 @@ export function createWorkspaceStorageMirror(
         )
         await updateDualWriteCounters(options.home, {
           mode: options.mode,
+          modeSince,
           lastVerify: { at, ok: false, differences, mode: options.mode },
           lastMirror: { at, ok: false, error: error.message },
         })
@@ -108,6 +113,7 @@ export function createWorkspaceStorageMirror(
       await writeWorkspaceIndexes(options.home, indexes)
       await updateDualWriteCounters(options.home, {
         mode: options.mode,
+        modeSince,
         lastVerify: { at, ok: true, differences: [], mode: options.mode },
         lastMirror: { at, ok: true },
       })
@@ -138,7 +144,12 @@ export function mountWorkspaceStorageMirror(ctx: Context, options: WorkspaceStor
       'WORKSPACE_STORAGE_FACILITY_MISSING',
     )
   }
-  const adoption = adoptWorkspaceStorageIndexes(options.home, options.mode)
+  // A `unified` home whose records were never copied would answer every read
+  // with nothing; assert the precondition before adopting the index, so the
+  // first mirrored write fails with that refusal instead of the window
+  // starting on a home that cannot serve its records.
+  const adoption = assertRecordsMigrated(options.home, options.mode)
+    .then(() => adoptWorkspaceStorageIndexes(options.home, options.mode))
   // The first mirrored write awaits `adoption` and reports its failure; this
   // handler only keeps a mount-time rejection from going unhandled.
   adoption.catch((error: unknown) => {

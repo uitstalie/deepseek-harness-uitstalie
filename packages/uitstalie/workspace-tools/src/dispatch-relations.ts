@@ -15,7 +15,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { WORKSPACE_STATE_ROOT, dispatchPath } from './store.ts'
+import { dispatchPath, recordsRoot } from './store.ts'
 
 /** Service key the dispatch-relation provider publishes. */
 export const DISPATCH_RELATIONS_SERVICE = 'workspaceDispatchRelations'
@@ -52,12 +52,13 @@ export async function findDispatchRelation(
   signal?: AbortSignal,
 ): Promise<boolean> {
   if (sourceSessionId === targetSessionId) return false
-  const query = await ctx.dshStore.query(undefined, WORKSPACE_STATE_ROOT, {
+  const root = recordsRoot()
+  const query = await ctx.dshStore.query(undefined, root, {
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
   if (query.kind !== 'directory') return false
-  const prefix = `${WORKSPACE_STATE_ROOT}/`
+  const prefix = `${root}/`
   const workspaces = query.entries.flatMap((entry) => {
     if (entry.kind !== 'directory' || !entry.path.startsWith(prefix)) return []
     const rest = entry.path.slice(prefix.length)

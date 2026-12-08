@@ -106,7 +106,7 @@ kind: "package-reference"
 
 ### 注册表双写
 
-`$DSH_HOME/storages/workspace.json` 是由工作区注册表自己写入的带版本单元（`workspace` v2），消费方无从包裹这次写入。注册表用哪块介质由 `storage-domain` 的路由决定：工具集注册 `workspace-route` 后端，`legacy` 与 `dual` 原样转发到该单元，`unified` 服务 `$DSH_HOME/storages-v3/workspace.json`。因此工具集在领域设施上注册镜像（`ctx.storageDomain.registerMirror`），把每次已提交的注册表状态投影成 `$DSH_HOME/workspace/` 下的两个索引文档：`registry.json`（v1，条目加顺序、默认工作区、会话与投影缓存指针）与 `archived.json`（v1，归档集合）。整个窗口内 v2 单元仍是权威：镜像只读它，与它不一致的投影被拒绝写入，而不是被写下去。
+`$DSH_HOME/storages/workspace.json` 是由工作区注册表自己写入的带版本单元（`workspace` v2），消费方无从包裹这次写入。注册表用哪块介质由 `storage-domain` 的路由决定：工具集注册 `workspace-route` 后端，`legacy` 与 `dual` 原样转发到该单元，`unified` 服务 `$DSH_HOME/storages-v3/workspace.json`。因此工具集在领域设施上注册镜像（`ctx.storageDomain.registerMirror`），把每次已提交的注册表状态投影成 `$DSH_HOME/workspace/` 下的两个索引文档：`registry.json`（v1，条目加顺序、默认工作区、会话与投影缓存指针）与 `archived.json`（v1，两个注册表级会话集合：归档与置顶顺序，因此置顶与归档一样存在索引里，而不只在 v2 单元里）。整个窗口内 v2 单元仍是权威：镜像只读它，与它不一致的投影被拒绝写入，而不是被写下去。
 
 `DSH_WORKSPACE_STORAGE` 选择模式；缺省或空串即 `legacy`。
 
@@ -118,11 +118,13 @@ kind: "package-reference"
 
 无法识别的取值在加载时以 `WORKSPACE_STORAGE_MODE_INVALID` 失败，而不是回落到某个布局。首次以 `unified` 打开时把 v2 单元的文档复制到路由后的位置，此后不再写 v2 单元；目标已存在则不覆盖，逐记录单元拒绝复制并报 `WORKSPACE_STORAGE_ROUTE_UNSUPPORTED`，不会开一个空单元。v2 单元继续可读，作为回滚副本与播种源。
 
-`workspace/.dual-write.json` 保存窗口计数：`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）、`lastVerify`（`at`、`ok`、`differences`、`mode`）与 `lastMirror`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录后两项，`verify` 记录 `lastVerify`。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
+模式同时决定工具集自己的记录落在哪里：任务、消息、决策、意图卡、状态卡、成员关系、授权、请求、制品与投递关系，在 `unified` 下读写 `<home>/workspace/<workspace-id>/`，其余模式下读写 `<home>/workspaces/<workspace-id>/`。迁移按文件复制新根缺的文件，所以中途中断可续、统一布局运行期写下的文件不会被覆盖、回滚窗口内经旧根写入的记录会被下一次运行补上；状态文件记下复制内容树的摘要，因此只有内容确实没变时才报 `already-migrated`。记录从未复制过的库在 `unified` 下以 `WORKSPACE_STORAGE_RECORDS_UNMIGRATED` 拒绝，而不是服务一个空工作区。
+
+`workspace/.dual-write.json` 保存窗口证据：`mode` 与写者在该模式下首次镜像写入的 `modeSince`；`legacyReadHits`（因为没有索引而由 v2 单元提供的读取数）与最近一次命中的 `lastLegacyReadAt`；`verifyDays`（verify 无差异的 UTC 日期，遇到失败即清空）；`lastVerify`（`at`、`ok`、`differences`、`mode`）；`lastMirror`（`at`、`ok`、可选 `error`）；`lastRollbackDrill`（`at`、`ok`、可选 `error`）。镜像在每次提交后记录自己的模式、模式起点与两项检查，`verify` 记录自己的结果与日期，回退读自己带上日期。文件存在却读不出时以 `WORKSPACE_STORAGE_COUNTER_CORRUPT` 失败，而不是当作「尚无命中」。
 
 文档里的 `mode` 属于写者：只有镜像写入会设置它，它指的是真正投影索引的那个进程。`verify` 从不碰它——它把自己的环境记在 `lastVerify.mode`——因为诊断 shell 的 `DSH_WORKSPACE_STORAGE` 说明不了运行中的应用。还没发生过镜像写入时 `mode` 缺省，`status` 报「没有写者模式」而不是猜一个。
 
-窗口需同时满足四条才关闭：`dual` 已满七天、每天 verify 均无差异、`legacyReadHits` 连续七天为零、副本上的回滚演练成功一次。`scripts/workspace-storage-migrate.ts` 提供 `migrate`、`rollback`、`verify`、`status`（`--home` 缺省 `$DSH_HOME`）；`rollback` 删除两个索引、迁移状态与计数，并按 `archived.json` 恢复 v2 单元的归档集合。
+窗口需同时满足四条才关闭：`dual` 已满七天、每天 verify 均无差异、这七天内没有回退读、副本上的回滚演练成功一次。`status` 逐条报出四条判定与它读到的计数（`windowMaturity`），判定是证据而不是对原始计数的解释；开关本身仍是人的决定，因为计数说明不了人愿意承担多少风险。`scripts/workspace-storage-migrate.ts` 提供 `migrate`、`rollback`、`verify`、`status`、`drill`（`--home` 缺省 `$DSH_HOME`）；`drill` 在临时副本上做一次回滚并记录结果，`rollback` 删除两个索引、迁移状态与计数，并按 `archived.json` 恢复 v2 单元的归档集合与置顶顺序。
 
 <a id="model-experience"></a>
 

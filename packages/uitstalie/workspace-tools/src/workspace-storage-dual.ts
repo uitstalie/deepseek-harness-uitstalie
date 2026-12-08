@@ -32,10 +32,11 @@ import {
   parseLegacyRegistry,
   parseRegistryIndex,
   readOptionalText,
+  recordsMigrationState,
   writeIndexes,
   writeJsonAtomic,
 } from './workspace-storage.ts'
-import type { ArchiveIndex, LegacyRegistry, RegistryIndex } from './workspace-storage.ts'
+import type { ArchiveIndex, LegacyRegistry, RecordsMigrationState, RegistryIndex } from './workspace-storage.ts'
 
 /** Write mode of the workspace storage paths. */
 export const WORKSPACE_STORAGE_MODES = ['legacy', 'dual', 'unified'] as const
@@ -124,18 +125,45 @@ export interface DualWriteCounters {
   readonly unit: { readonly name: string; readonly version: number }
   /** Mode of the process that last ran the mirror; absent until it has run. */
   readonly mode?: WorkspaceStorageMode
+  /** ISO-8601 instant the writer first ran the mirror in {@link mode}; absent on counters written before it. */
+  readonly modeSince?: string
   readonly legacyReadHits: number
+  /** ISO-8601 instant of the most recent legacy fallback read; absent while none has happened. */
+  readonly lastLegacyReadAt?: string
   readonly lastVerify?: VerifyRecord
   readonly lastMirror?: MirrorRecord
+  /**
+   * Distinct UTC days on which a verify found no difference, oldest first, since
+   * the last failed verify cleared the list. One entry per calendar day, so the
+   * list can answer "did every day of the window verify cleanly".
+   */
+  readonly verifyDays?: readonly string[]
+  /** Most recent rollback rehearsal on a copy of the home. */
+  readonly lastRollbackDrill?: DrillRecord
+}
+
+/** One recorded rollback rehearsal. */
+export interface DrillRecord {
+  /** ISO-8601 instant of the rehearsal. */
+  readonly at: string
+  /** Whether the copied home rolled back into a consistent legacy unit. */
+  readonly ok: boolean
+  /** Reason it did not, present exactly when `ok` is false. */
+  readonly error?: string
 }
 
 /** Fields one counter update sets; omitted fields keep their stored value. */
 export interface DualWriteCounterPatch {
   /** Set only by the mirror: the writer's mode. */
   readonly mode?: WorkspaceStorageMode
+  /** Set only by the mirror: when the current mode's first write happened. */
+  readonly modeSince?: string
   readonly legacyReadHits?: number
+  readonly lastLegacyReadAt?: string
   readonly lastVerify?: VerifyRecord
   readonly lastMirror?: MirrorRecord
+  readonly verifyDays?: readonly string[]
+  readonly lastRollbackDrill?: DrillRecord
 }
 
 /** Clock used by every record this module writes. */
@@ -164,6 +192,12 @@ export async function readDualWriteCounters(home: string): Promise<DualWriteCoun
   const document = raw as Partial<DualWriteCounters>
   if (document.unit?.name !== DUAL_WRITE_UNIT.name || document.unit.version !== DUAL_WRITE_UNIT.version
     || (document.mode !== undefined && !WORKSPACE_STORAGE_MODES.includes(document.mode))
+    || (document.modeSince !== undefined && typeof document.modeSince !== 'string')
+    || (document.lastLegacyReadAt !== undefined && typeof document.lastLegacyReadAt !== 'string')
+    || (document.verifyDays !== undefined
+      && !(Array.isArray(document.verifyDays) && document.verifyDays.every(day => typeof day === 'string')))
+    || (document.lastRollbackDrill !== undefined
+      && (typeof document.lastRollbackDrill.at !== 'string' || typeof document.lastRollbackDrill.ok !== 'boolean'))
     || typeof document.legacyReadHits !== 'number') {
     throw new WorkspaceStorageError(
       `${DUAL_WRITE_COUNTER_PATH} is not a ${DUAL_WRITE_UNIT.name} v${String(DUAL_WRITE_UNIT.version)} counter document`,
@@ -191,9 +225,13 @@ export async function updateDualWriteCounters(
   const next: DualWriteCounters = {
     unit: { name: DUAL_WRITE_UNIT.name, version: DUAL_WRITE_UNIT.version },
     ...pick('mode', patch.mode ?? current?.mode),
+    ...pick('modeSince', patch.modeSince ?? current?.modeSince),
     legacyReadHits: patch.legacyReadHits ?? current?.legacyReadHits ?? 0,
+    ...pick('lastLegacyReadAt', patch.lastLegacyReadAt ?? current?.lastLegacyReadAt),
     ...pick('lastVerify', patch.lastVerify ?? current?.lastVerify),
     ...pick('lastMirror', patch.lastMirror ?? current?.lastMirror),
+    ...pick('verifyDays', patch.verifyDays ?? current?.verifyDays),
+    ...pick('lastRollbackDrill', patch.lastRollbackDrill ?? current?.lastRollbackDrill),
   }
   await writeJsonAtomic(homePath(home, DUAL_WRITE_COUNTER_PATH), next)
   return next
@@ -205,7 +243,7 @@ export async function updateDualWriteCounters(
  * @param value - field value.
  * @returns an object holding the field, or nothing.
  */
-function pick<K extends 'mode' | 'lastVerify' | 'lastMirror'>(
+function pick<K extends 'mode' | 'modeSince' | 'lastLegacyReadAt' | 'lastVerify' | 'lastMirror' | 'verifyDays' | 'lastRollbackDrill'>(
   key: K,
   value: DualWriteCounters[K],
 ): Partial<Pick<DualWriteCounters, K>> {
@@ -302,7 +340,10 @@ export async function readWorkspaceIndexes(options: WorkspaceIndexReadOptions): 
       if (indexes === undefined) {
         if (legacy === undefined) return { source: 'none', mode, differences: [] }
         const current = await readDualWriteCounters(home)
-        await updateDualWriteCounters(home, { legacyReadHits: (current?.legacyReadHits ?? 0) + 1 })
+        await updateDualWriteCounters(home, {
+          legacyReadHits: (current?.legacyReadHits ?? 0) + 1,
+          lastLegacyReadAt: (options.now?.() ?? new Date()).toISOString(),
+        })
         return { source: 'legacy', mode, legacy, differences: [] }
       }
       const differences = legacy === undefined ? [] : compareIndexes(legacy, indexes.registry, indexes.archive)
@@ -327,6 +368,8 @@ export interface WorkspaceStorageVerifyResult {
   readonly workspaces: number
   readonly archivedSessionIds: number
   readonly differences: readonly string[]
+  /** Where the records live, so a unified home without its copy is visible in the daily check. */
+  readonly records: RecordsMigrationState
 }
 
 /**
@@ -357,20 +400,149 @@ export async function verifyWorkspaceStorage(
     )
   }
   const differences = compareIndexes(legacy, indexes.registry, indexes.archive)
+  const at = (options.now?.() ?? new Date()).toISOString()
+  const previous = await readDualWriteCounters(home)
   await updateDualWriteCounters(home, {
-    lastVerify: {
-      at: (options.now?.() ?? new Date()).toISOString(),
-      ok: differences.length === 0,
-      differences,
-      mode,
-    },
+    lastVerify: { at, ok: differences.length === 0, differences, mode },
+    // A failed verify ends the streak: the window condition is "every day of
+    // the window verified cleanly", not "the latest verify was clean".
+    verifyDays: differences.length === 0
+      ? mergeVerifyDay(previous?.verifyDays ?? [], at)
+      : [],
   })
   return {
     home,
     workspaces: legacy.workspaces.size,
     archivedSessionIds: legacy.archivedSessionIds.length,
     differences,
+    records: await recordsMigrationState(home),
   }
+}
+
+/** Days the maturity window spans. */
+export const WINDOW_DAYS = 7
+
+/**
+ * Add one UTC day to a verify streak, keeping it sorted and unique.
+ * @param days - recorded days, oldest first.
+ * @param at - instant of the verify that succeeded.
+ * @returns the streak with this day included.
+ */
+function mergeVerifyDay(days: readonly string[], at: string): readonly string[] {
+  const day = at.slice(0, 10)
+  return [...new Set([...days, day])].sort().slice(-WINDOW_DAYS * 4)
+}
+
+/** One condition of the dual-write window, with the evidence that decided it. */
+export interface WindowCondition {
+  /** Stable condition id, for a report that names what is missing. */
+  readonly id: 'window-days' | 'daily-verify' | 'legacy-reads' | 'rollback-drill'
+  /** Whether the condition holds. */
+  readonly met: boolean
+  /** The counter values the verdict was read from. */
+  readonly evidence: string
+}
+
+/** Verdict on the four dual-write window conditions. */
+export interface WindowMaturity {
+  /** Whether every condition holds; the mode is still the person's decision. */
+  readonly ready: boolean
+  /** Days the writer has run its current mode for. */
+  readonly days: number
+  /** One entry per condition, in design order. */
+  readonly conditions: readonly WindowCondition[]
+}
+
+/**
+ * Decide the four dual-write window conditions from the recorded counters.
+ *
+ * The window closes when a person sets `DSH_WORKSPACE_STORAGE=unified`; this
+ * function only reports whether the evidence supports that, so nobody has to
+ * read `legacyReadHits` and `lastVerify` themselves and guess a date. The four
+ * conditions are the ones the design records: the writer has run `dual` for
+ * seven days, every one of those days verified with no difference, no read fell
+ * back to the legacy path during them, and a rollback rehearsal on a copy
+ * succeeded.
+ * @param counters - the recorded window evidence, absent on a home that never mirrored.
+ * @param now - instant to age against; tests pin it, production reads the clock.
+ * @returns the per-condition verdicts and whether they all hold.
+ */
+export function windowMaturity(counters: DualWriteCounters | undefined, now: Date = new Date()): WindowMaturity {
+  const at = now.getTime()
+  const since = counters?.modeSince === undefined ? undefined : Date.parse(counters.modeSince)
+  const days = since === undefined || Number.isNaN(since) ? 0 : Math.max(0, Math.floor((at - since) / 86_400_000))
+  const windowDays = lastDays(now, WINDOW_DAYS)
+  const verified = new Set(counters?.verifyDays ?? [])
+  const verifyMet = counters?.lastVerify?.ok === true && windowDays.every(day => verified.has(day))
+  const lastRead = counters?.lastLegacyReadAt === undefined ? undefined : Date.parse(counters.lastLegacyReadAt)
+  const readMet = lastRead === undefined
+    ? (counters?.legacyReadHits ?? 0) === 0
+    : !Number.isNaN(lastRead) && at - lastRead >= WINDOW_DAYS * 86_400_000
+  const drilledAt = counters?.lastRollbackDrill?.at === undefined
+    ? undefined
+    : Date.parse(counters.lastRollbackDrill.at)
+  const drillMet = counters?.lastRollbackDrill?.ok === true
+    && (counters.lastRollbackDrill.error === undefined)
+    && (drilledAt !== undefined && !Number.isNaN(drilledAt))
+    && (counters.lastRollbackDrill.at >= (counters.modeSince ?? ''))
+  const conditions: WindowCondition[] = [
+    {
+      id: 'window-days',
+      met: counters?.mode === 'dual' && days >= WINDOW_DAYS,
+      evidence: `mode ${counters?.mode ?? 'none'} since ${counters?.modeSince ?? 'never'}: ${String(days)} day(s)`,
+    },
+    {
+      id: 'daily-verify',
+      met: verifyMet,
+      evidence: `last verify ${counters?.lastVerify?.at ?? 'never'} ok=${String(counters?.lastVerify?.ok ?? false)}; `
+        + `verified days ${[...verified].sort().join(', ') || 'none'}; needs ${windowDays.join(', ')}`,
+    },
+    {
+      id: 'legacy-reads',
+      met: readMet,
+      evidence: `${String(counters?.legacyReadHits ?? 0)} fallback read(s); last ${counters?.lastLegacyReadAt ?? 'never'}`,
+    },
+    {
+      id: 'rollback-drill',
+      met: drillMet,
+      evidence: `last drill ${counters?.lastRollbackDrill?.at ?? 'never'} `
+        + `ok=${String(counters?.lastRollbackDrill?.ok ?? false)}`,
+    },
+  ]
+  return { ready: conditions.every(condition => condition.met), days, conditions }
+}
+
+/**
+ * List the calendar days a window covers, oldest first.
+ * @param now - instant the window ends at.
+ * @param count - number of days, ending with the day of `now`.
+ * @returns the days as `YYYY-MM-DD`.
+ */
+function lastDays(now: Date, count: number): readonly string[] {
+  const days: string[] = []
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    days.push(new Date(now.getTime() - offset * 86_400_000).toISOString().slice(0, 10))
+  }
+  return days
+}
+
+/**
+ * Record one rollback rehearsal in the counters.
+ * @param home - harness home owning the counters.
+ * @param result - the rehearsal outcome.
+ * @returns the counters as written.
+ */
+export async function recordRollbackDrill(
+  home: string,
+  result: { readonly ok: boolean; readonly error?: string },
+): Promise<DualWriteCounters> {
+  return await updateDualWriteCounters(home, {
+    lastRollbackDrill: {
+      at: new Date().toISOString(),
+      ok: result.ok,
+      ...result.error === undefined ? {} : { error: result.error },
+    },
+  })
 }
 
 /** The two index documents, read together. */

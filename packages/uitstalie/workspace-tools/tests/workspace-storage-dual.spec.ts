@@ -37,10 +37,13 @@ import {
   adoptWorkspaceStorageIndexes,
   readDualWriteCounters,
   readWorkspaceIndexes,
+  recordRollbackDrill,
   resolveWorkspaceStorageMode,
   updateDualWriteCounters,
   verifyWorkspaceStorage,
+  windowMaturity,
 } from '../src/workspace-storage-dual.ts'
+import type { DualWriteCounters } from '../src/workspace-storage-dual.ts'
 import {
   createWorkspaceStorageMirror,
   domainRegistry,
@@ -274,6 +277,137 @@ describe('mirror registration', () => {
     expect(registry.workspaces.map(entry => entry.id)).toEqual(['ws-a'])
     expect(compareIndexes(parseLegacyRegistry(await readDocument(home, LEGACY_REGISTRY_PATH)), registry,
       parseArchiveIndex(await readDocument(home, ARCHIVE_INDEX_PATH)))).toEqual([])
+  })
+})
+
+describe('window maturity', () => {
+  /** Seven clean days measured from the window start. */
+  const DAY = 86_400_000
+  const SINCE = '2026-12-01T00:00:00.000Z'
+  const NOW = new Date(Date.parse(SINCE) + 8 * DAY)
+
+  /**
+   * Build counters as the writer records them.
+   * @param patch - fields to replace in the mature baseline.
+   * @returns the counter document.
+   */
+  function counters(patch: Partial<DualWriteCounters> = {}): DualWriteCounters {
+    return {
+      unit: { name: 'workspace-dual-write', version: 1 },
+      mode: 'dual',
+      modeSince: SINCE,
+      legacyReadHits: 0,
+      lastVerify: { at: new Date(NOW.getTime() - 1000).toISOString(), ok: true, differences: [], mode: 'dual' },
+      verifyDays: Array.from({ length: 7 }, (_, index) =>
+        new Date(NOW.getTime() - index * DAY).toISOString().slice(0, 10)),
+      lastMirror: { at: SINCE, ok: true },
+      lastRollbackDrill: { at: '2026-12-02T00:00:00.000Z', ok: true },
+      ...patch,
+    }
+  }
+
+  it('reports all four conditions met only when the evidence supports the window', () => {
+    const mature = windowMaturity(counters(), NOW)
+    expect(mature.ready).toBe(true)
+    expect(mature.days).toBe(8)
+    expect(mature.conditions.map(condition => [condition.id, condition.met])).toEqual([
+      ['window-days', true],
+      ['daily-verify', true],
+      ['legacy-reads', true],
+      ['rollback-drill', true],
+    ])
+  })
+
+  it('names the condition that is missing instead of answering a bare no', () => {
+    const tooEarly = windowMaturity(counters({ modeSince: new Date(NOW.getTime() - 2 * DAY).toISOString() }), NOW)
+    expect(tooEarly.ready).toBe(false)
+    expect(tooEarly.conditions[0]).toMatchObject({ id: 'window-days', met: false })
+
+    const gaps = windowMaturity(counters({ verifyDays: ['2026-12-08'] }), NOW)
+    expect(gaps.conditions[1]).toMatchObject({ id: 'daily-verify', met: false })
+
+    const readYesterday = windowMaturity(counters({
+      legacyReadHits: 1,
+      lastLegacyReadAt: new Date(NOW.getTime() - 1000).toISOString(),
+    }), NOW)
+    expect(readYesterday.conditions[2]).toMatchObject({ id: 'legacy-reads', met: false })
+
+    const { lastRollbackDrill: _withoutDrill, ...noDrillCounters } = counters()
+    const noDrill = windowMaturity(noDrillCounters, NOW)
+    expect(noDrill.conditions[3]).toMatchObject({ id: 'rollback-drill', met: false })
+
+    const failedDrill = windowMaturity(counters({
+      lastRollbackDrill: { at: '2026-12-02T00:00:00.000Z', ok: false, error: 'x' },
+    }), NOW)
+    expect(failedDrill.ready).toBe(false)
+
+    const unifiedWriter = windowMaturity(counters({ mode: 'unified' }), NOW)
+    expect(unifiedWriter.conditions[0]).toMatchObject({ id: 'window-days', met: false })
+  })
+
+  it('treats a legacy fallback read older than the window as no hit during it', () => {
+    const old = windowMaturity(counters({
+      legacyReadHits: 4,
+      lastLegacyReadAt: new Date(NOW.getTime() - 8 * DAY).toISOString(),
+    }), NOW)
+    expect(old.conditions[2]?.met).toBe(true)
+    // Without the dated hit, a nonzero count cannot be placed inside or outside
+    // the window, so the condition stays unmet rather than guessed.
+    const undated = windowMaturity(counters({ legacyReadHits: 4 }), NOW)
+    expect(undated.conditions[2]?.met).toBe(false)
+  })
+
+  it('records the mode start once and moves it when the writer changes mode', async () => {
+    const home = await makeHome()
+    const { ctx, domain } = await openComposition(home)
+    mountWorkspaceStorageMirror(ctx, { home, mode: 'dual', now: () => new Date('2026-12-01T00:00:00.000Z') })
+    await seedRegistry(domain)
+    expect((await readDualWriteCounters(home))?.modeSince).toBe('2026-12-01T00:00:00.000Z')
+
+    // A later write in the same mode keeps the original start.
+    await domain.table('workspaces').put(WorkspaceId('ws-b'), {
+      path: 'C:/work/b', title: 'Beta', sessionIds: [SessionId('s-9')], createdAt: AT, updatedAt: AT,
+    })
+    expect((await readDualWriteCounters(home))?.modeSince).toBe('2026-12-01T00:00:00.000Z')
+
+    // A writer in another mode starts its own window at its first write.
+    const switched = createWorkspaceStorageMirror(
+      { home, mode: 'unified', now: () => new Date('2026-12-10T00:00:00.000Z') },
+      Promise.resolve(),
+    )
+    await switched.mirror(domain)
+    expect(await readDualWriteCounters(home)).toMatchObject({
+      mode: 'unified',
+      modeSince: '2026-12-10T00:00:00.000Z',
+    })
+  })
+
+  it('dates the fallback read and keeps the verify streak only while it is clean', async () => {
+    const home = await makeHome()
+    await writeLegacyUnit(home)
+    await readWorkspaceIndexes({ home, mode: 'dual', now: () => new Date(AT) })
+    expect((await readDualWriteCounters(home))?.lastLegacyReadAt).toBe(AT)
+
+    await migrateWorkspaceStorage({ home, now: () => new Date(AT) })
+    await verifyWorkspaceStorage({ home, now: () => new Date('2026-12-06T00:00:00.000Z') })
+    expect((await readDualWriteCounters(home))?.verifyDays).toEqual(['2026-12-06'])
+
+    const registry = await readDocument(home, REGISTRY_INDEX_PATH) as { workspaces: { id: string; title: string }[] }
+    await writeIndex(home, REGISTRY_INDEX_PATH, {
+      ...registry,
+      workspaces: registry.workspaces.map(entry => entry.id === 'ws-b' ? { ...entry, title: 'Renamed' } : entry),
+    })
+    await verifyWorkspaceStorage({ home, now: () => new Date('2026-12-07T00:00:00.000Z') })
+    // One failed day ends the streak: the condition is every day of the window.
+    expect((await readDualWriteCounters(home))?.verifyDays).toEqual([])
+  })
+
+  it('records a rollback rehearsal in the counters', async () => {
+    const home = await makeHome()
+    await expect(recordRollbackDrill(home, { ok: true })).resolves.toMatchObject({
+      lastRollbackDrill: { ok: true },
+    })
+    expect((await readDualWriteCounters(home))?.lastRollbackDrill?.at).toBeDefined()
   })
 })
 

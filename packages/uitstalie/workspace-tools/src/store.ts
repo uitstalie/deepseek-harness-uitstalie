@@ -3,9 +3,11 @@
  *
  * Records live under `$DSH_HOME/workspaces/<workspace-id>/` through the `.dsh`
  * store's global scope, beside the workspace's other toolset state and outside
- * every workspace directory. One JSON file per record keeps a single task,
- * message, or artifact version independent: a reader lists a directory and
- * gets bounded identities, then reads only the records it returns.
+ * every workspace directory; the `unified` storage mode reads the migrated
+ * `$DSH_HOME/workspace/<workspace-id>/` layout instead. One JSON file per
+ * record keeps a single task, message, or artifact version independent: a
+ * reader lists a directory and gets bounded identities, then reads only the
+ * records it returns.
  * @module @deepseek-ai/dsh-workspace-tools/store
  */
 
@@ -28,9 +30,23 @@ import type {
 } from './records.ts'
 import { MESSAGE_DELIVERY_STATUSES } from './records.ts'
 import { WorkspaceRecordError } from './errors.ts'
+import { LEGACY_RECORDS_ROOT, WORKSPACE_RECORDS_ROOT } from './workspace-storage.ts'
+import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
 
-/** Directory, under `$DSH_HOME`, that owns every workspace's toolset state. */
-export const WORKSPACE_STATE_ROOT = 'workspaces'
+/**
+ * Root the toolset's records live under, for the workspace storage mode in force.
+ *
+ * `unified` reads the layout the storage migration copies records into
+ * (`workspace/<id>/…`); every other mode keeps writing the `workspaces/<id>/…`
+ * layout it has always written. The mode is resolved per path build rather than
+ * captured at import, so a process cannot answer two callers from two layouts,
+ * and an unrecognized value fails loud here exactly as it does at mount.
+ * @returns the root directory, relative to the global `.dsh` store scope.
+ * @throws WorkspaceStorageError `WORKSPACE_STORAGE_MODE_INVALID` for an unrecognized mode value.
+ */
+export function recordsRoot(): string {
+  return resolveWorkspaceStorageMode() === 'unified' ? WORKSPACE_RECORDS_ROOT : LEGACY_RECORDS_ROOT
+}
 
 /**
  * Relative directory of one record kind inside one workspace.
@@ -39,7 +55,7 @@ export const WORKSPACE_STATE_ROOT = 'workspaces'
  * @returns the store-relative path.
  */
 export function workspaceRecordsDirectory(workspaceId: WorkspaceId | string, leaf: string): string {
-  return `${WORKSPACE_STATE_ROOT}/${String(workspaceId)}/${leaf}`
+  return `${recordsRoot()}/${String(workspaceId)}/${leaf}`
 }
 
 /** Durable state-card version schema. */

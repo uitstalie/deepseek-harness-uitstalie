@@ -164,6 +164,7 @@ export type WorkspaceStorageCode =
   | 'WORKSPACE_STORAGE_DIVERGED'
   | 'WORKSPACE_STORAGE_COUNTER_CORRUPT'
   | 'WORKSPACE_STORAGE_ROUTE_UNSUPPORTED'
+  | 'WORKSPACE_STORAGE_RECORDS_UNMIGRATED'
 
 /**
  * The two workspace storage representations could not be used together: an

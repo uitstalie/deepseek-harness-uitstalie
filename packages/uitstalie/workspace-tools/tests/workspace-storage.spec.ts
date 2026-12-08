@@ -13,15 +13,18 @@ import {
   LEGACY_REGISTRY_PATH,
   MIGRATION_STATE_PATH,
   REGISTRY_INDEX_PATH,
+  assertRecordsMigrated,
   buildArchiveIndex,
   buildRegistryIndex,
   compareIndexes,
+  drillWorkspaceRollback,
   migrateWorkspaceStorage,
   parseArchiveIndex,
   parseLegacyRegistry,
   parseRegistryIndex,
   readOptionalText,
   readJson,
+  recordsMigrationState,
   rollbackWorkspaceStorage,
 } from '../src/workspace-storage.ts'
 
@@ -124,17 +127,110 @@ describe('workspace storage migration', () => {
       .toBe('2026-12-05T00:00:00.000Z')
   })
 
-  it('resumes a half-migrated home without overwriting a record root already in place', async () => {
+  it('merges into a half-migrated home without overwriting a file already in place', async () => {
     const home = await makeHome({ presentInCurrent: ['ws-a'] })
     await writeFile(join(home, 'workspace', 'ws-a', 'marker.txt'), 'already here\n', 'utf8')
+    await mkdir(join(home, 'workspace', 'ws-a', 'tasks'), { recursive: true })
+    await writeFile(join(home, 'workspace', 'ws-a', 'tasks', 'task-1.json'), '{"taskId":"written-in-unified"}\n', 'utf8')
 
     const result = await migrateWorkspaceStorage({ home })
     expect(result.migratedRecords).toBe(1)
     expect(result.presentRecords).toBe(1)
     expect(await text(join(home, 'workspace', 'ws-a', 'marker.txt'))).toBe('already here\n')
     expect(await text(join(home, 'workspace', 'ws-b', 'tasks', 'task-1.json'))).toContain('task-1')
-    // The skipped root did not get a copy of the legacy content either.
-    await expect(stat(join(home, 'workspace', 'ws-a', 'tasks'))).rejects.toMatchObject({ code: 'ENOENT' })
+    // A file the unified runtime already wrote is not overwritten by the copy.
+    expect(await text(join(home, 'workspace', 'ws-a', 'tasks', 'task-1.json'))).toContain('written-in-unified')
+  })
+
+  it('copies a record written during a legacy window on the next run', async () => {
+    const home = await makeHome()
+    await migrateWorkspaceStorage({ home })
+    // A rollback window wrote these through the legacy root; the re-run picks
+    // them up so the unified layout serves them too.
+    await writeFile(join(home, 'workspaces', 'ws-a', 'tasks', 'task-2.json'), '{"taskId":"task-2"}\n', 'utf8')
+    await mkdir(join(home, 'workspaces', 'ws-b', 'messages'), { recursive: true })
+    await writeFile(join(home, 'workspaces', 'ws-b', 'messages', 'message-1.json'), '{"messageId":"message-1"}\n', 'utf8')
+
+    const rerun = await migrateWorkspaceStorage({ home })
+    expect(rerun.status).toBe('migrated')
+    expect(rerun.migratedRecords).toBe(2)
+    expect(await text(join(home, 'workspace', 'ws-a', 'tasks', 'task-2.json'))).toContain('task-2')
+
+    const third = await migrateWorkspaceStorage({ home })
+    expect(third.status).toBe('already-migrated')
+    expect(third.migratedRecords).toBe(0)
+    expect(third.recordsDigest).toBe(rerun.recordsDigest)
+  })
+
+  it('reports where the records live and refuses unified mode before the copy', async () => {
+    const home = await makeHome()
+    expect(await recordsMigrationState(home)).toBe('unmigrated')
+    await expect(assertRecordsMigrated(home, 'unified')).rejects.toMatchObject({
+      code: 'WORKSPACE_STORAGE_RECORDS_UNMIGRATED',
+    })
+    // Every other mode reads the legacy root, so the precondition does not apply.
+    await expect(assertRecordsMigrated(home, 'dual')).resolves.toBeUndefined()
+
+    await migrateWorkspaceStorage({ home })
+    expect(await recordsMigrationState(home)).toBe('migrated')
+    await expect(assertRecordsMigrated(home, 'unified')).resolves.toBeUndefined()
+
+    const empty = await mkdtemp(join(tmpdir(), 'dsh-workspace-empty-'))
+    homes.push(empty)
+    expect(await recordsMigrationState(empty)).toBe('nothing-to-migrate')
+    await expect(assertRecordsMigrated(empty, 'unified')).resolves.toBeUndefined()
+  })
+
+  it('rehearses a rollback on a copy and leaves the home untouched', async () => {
+    const home = await makeHome()
+    await migrateWorkspaceStorage({ home })
+    const before = await text(join(home, LEGACY_REGISTRY_PATH))
+
+    const drill = await drillWorkspaceRollback({ home })
+    expect(drill).toEqual({ ok: true, archiveSize: 2 })
+    // The drill reads the home and writes only its scratch copy.
+    expect(await text(join(home, LEGACY_REGISTRY_PATH))).toBe(before)
+    expect(parseRegistryIndex(JSON.parse(await text(join(home, REGISTRY_INDEX_PATH)))).unit.name)
+      .toBe('workspace-registry')
+
+    const unindexed = await makeHome()
+    const failed = await drillWorkspaceRollback({ home: unindexed })
+    expect(failed.ok).toBe(false)
+    expect(failed.error).toContain(REGISTRY_INDEX_PATH)
+  })
+
+  it('indexes the pin order and reports it as a difference when it moves', async () => {
+    const withPins = {
+      ...LEGACY,
+      global: { ...LEGACY.global, pinnedSessionIds: ['s-2', 's-1'] },
+    }
+    const legacy = parseLegacyRegistry(withPins)
+    const archive = buildArchiveIndex(legacy)
+    expect(archive.pinnedSessionIds).toEqual(['s-2', 's-1'])
+
+    const home = await makeHome()
+    await writeFile(join(home, LEGACY_REGISTRY_PATH), `${JSON.stringify(withPins, undefined, 2)}\n`, 'utf8')
+    await migrateWorkspaceStorage({ home })
+    const stored = parseArchiveIndex(JSON.parse(await text(join(home, ARCHIVE_INDEX_PATH))))
+    expect(stored.pinnedSessionIds).toEqual(['s-2', 's-1'])
+    expect(compareIndexes(parseLegacyRegistry(withPins), buildRegistryIndex(legacy), stored)).toEqual([])
+    expect(compareIndexes(parseLegacyRegistry(withPins), buildRegistryIndex(legacy), { ...stored, pinnedSessionIds: ['s-1', 's-2'] }))
+      .toContain('pin order differs')
+
+    // A rollback restores both registry-global Session sets, not only the archive.
+    await writeFile(
+      join(home, ARCHIVE_INDEX_PATH),
+      `${JSON.stringify({ ...stored, pinnedSessionIds: ['s-1'] }, undefined, 2)}\n`,
+      'utf8',
+    )
+    await rollbackWorkspaceStorage({ home })
+    const rolledBack = parseLegacyRegistry(JSON.parse(await text(join(home, LEGACY_REGISTRY_PATH))))
+    expect(rolledBack.pinnedSessionIds).toEqual(['s-1'])
+  })
+
+  it('parses an index written before pins were recorded', () => {
+    const withoutPins = { unit: { name: 'workspace-archive', version: 1 }, archivedSessionIds: ['s-1'] }
+    expect(parseArchiveIndex(withoutPins).pinnedSessionIds).toEqual([])
   })
 
   it('reads an absent legacy role as agent and leaves the legacy value untouched', async () => {
