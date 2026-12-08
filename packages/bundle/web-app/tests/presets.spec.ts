@@ -127,7 +127,8 @@ describe('minimal agent preset', () => {
 
   it('keeps the read-only script face: image reads and the persistent shell only', () => {
     expect(fs).toMatchObject({ read: false, readImage: true, write: false, edit: false })
-    expect(preset.config.plugins?.map(row => row.id)).toEqual(['persona', 'tool-fs', 'compaction', 'persistent-shell'])
+    expect(preset.config.plugins?.map(row => row.id))
+      .toEqual(['persona', 'tool-fs', 'compaction', 'persistent-shell', 'tool-face'])
   })
 })
 
@@ -235,12 +236,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the sixteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the eighteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
       'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_sessions', 'workspace_tasks', 'write',
+      'workspace_context', 'workspace_judgment', 'workspace_sessions', 'workspace_tasks', 'write',
     ])
   })
 
@@ -282,11 +283,12 @@ describe('actor agent preset', () => {
     }
   })
 
-  it('pins the sixteen tool names of the execution face, with both shells allowed', () => {
+  it('pins the nineteen tool names of the execution face, with both shells allowed', () => {
     expect(preset.config.add?.map(row => row.id)).toEqual(['tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_kill', 'job_list', 'job_output', 'present', 'pwsh', 'read',
-      'read_image', 'session_event_read', 'skill', 'todo_write', 'web_fetch', 'web_search', 'write',
+      'read_image', 'session_event_read', 'skill', 'todo_write', 'web_fetch', 'web_search',
+      'workspace_context', 'workspace_judgment', 'write',
     ])
     // A deployment registers one platform shell; both names stay allowed so the
     // same preset runs on Windows and POSIX.
