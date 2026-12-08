@@ -50,6 +50,7 @@ async function write(relativePath: string, content: string): Promise<void> {
 async function mountLoader(
   plugin?: Parameters<Context['plugin']>[0],
   config: object = {},
+  feature: object = { agentInstructions: true },
 ): Promise<{ ctx: Context; harness: AgentLoopTestHarness }> {
   const ctx = new Context()
   contexts.push(ctx)
@@ -59,7 +60,7 @@ async function mountLoader(
   await ctx.plugin(StoreAtom, { ensureRoot: false })
   const harness = await mountAgentLoopTestHarness(ctx)
   // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate, the plus loader is gated on the branch feature layer
-  await ctx.plugin(FeatureService, { agentInstructions: true })
+  await ctx.plugin(FeatureService, feature)
   // END uitstalie-deepseek-flash
   // Plus registers its decorator first, so its listener wraps the native one.
   if (plugin !== undefined) await ctx.plugin(plugin, config)
@@ -140,6 +141,27 @@ test('an absent rules directory leaves the native text unchanged', async () => {
   expect(messageText(pendingInstructions(agent)[0]!))
     .toBe(messageText(pendingInstructions(nativeAgent)[0]!))
 })
+
+// BEGIN uitstalie-deepseek-flash, 2026/12/09, feature gate: the off path is the native baseline alone
+test('the switch off provides no source seam and appends no rules', async () => {
+  await write('AGENTS.md', '# Repo rules')
+  await write('.dsh/rules/api.md', 'Always document public APIs.')
+  const { ctx, harness } = await mountLoader(
+    Plus,
+    { rules: { maxBytes: 4096 } },
+    { agentInstructions: false },
+  )
+  const native = await mountLoader()
+  expect(ctx.get('agentContextSources')).toBeUndefined()
+  const agent = await createAgent(harness, 'plus-off')
+  const nativeAgent = await createAgent(native.harness, 'native-off')
+  await drivePreStep(ctx, agent)
+  await drivePreStep(native.ctx, nativeAgent)
+  const plusText = messageText(pendingInstructions(agent)[0]!)
+  expect(plusText).toBe(messageText(pendingInstructions(nativeAgent)[0]!))
+  expect(plusText).not.toContain('.dsh/rules')
+})
+// END uitstalie-deepseek-flash
 
 test('a rules edit after the baseline emits a replacement baseline', async () => {
   await write('AGENTS.md', '# Repo rules')

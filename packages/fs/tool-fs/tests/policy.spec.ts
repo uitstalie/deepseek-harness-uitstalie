@@ -100,5 +100,44 @@ describe('mounted soft policy over the real tool stack', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // BEGIN uitstalie-deepseek-flash, 2026/12/09, feature gate: the off path keeps the upstream result
+  it('lets a denied read through while the feature switch is off', async () => {
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-tool-fs-policy-off-')))
+    const secret = join(dir, 'secret')
+    mkdirSync(secret)
+    writeFileSync(join(secret, 'id_rsa'), 'key')
+    const ctx = new Context()
+    try {
+      provideWorkingDirectoryFixture(ctx, dir)
+      await ctx.plugin(SystemPrompt)
+      await ctx.plugin(ToolRuntime)
+      await ctx.plugin(NativeToolExecutor)
+      await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(ToolPolicyService, {
+        defaultProfile: 'custom',
+        profiles: { custom: { paths: [{ path: secret }] } },
+      })
+      await ctx.plugin(FeatureService, { softToolPolicy: false })
+      await ctx.plugin(LocalFileSystem, { cwd: dir })
+      await ctx.plugin(ToolFs)
+
+      const session = createDetachedSession(SessionId('session-policy-off'))
+      const agent = { session } as never
+      const permitted = await executeToolFixture(ctx, {
+        signal: new AbortController().signal,
+        callId: ToolCallId('call-off'),
+        name: 'read',
+        arguments: { file_path: join(secret, 'id_rsa') },
+        agent,
+      })
+      expect(permitted.isError).toBe(false)
+      expect(JSON.stringify(permitted)).toContain('key')
+    } finally {
+      await ctx.fiber.dispose()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  // END uitstalie-deepseek-flash
 })
 // END uitstalie-deepseek-flash
