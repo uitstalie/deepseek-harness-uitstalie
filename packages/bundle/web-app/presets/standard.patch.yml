@@ -119,6 +119,12 @@
                 name: '@deepseek-ai/dsh-tool-workflow'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
+          # The intent contract is a preset decision: short topics ask before
+          # writing, and side-effect tools stay unavailable until the answer.
+          - id: intent-contract
+            name: '@deepseek-ai/dsh-agent-loop/intent-contract'
+            config:
+              intentContract: true
           - id: tool-todo
             name: '@deepseek-ai/dsh-tool-todo'
             config:

@@ -57,6 +57,10 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 A configured resume records the declared route as the Session selection before publication. Programmatic resume preserves the Session choice unless its setup explicitly records another route; initial `agentOptions` alone do not override saved history.
 
+### Intent contract
+
+The package also exports the preset-mounted row `@deepseek-ai/dsh-agent-loop/intent-contract`. A preset that mounts it compiles a topic into a draft `IntentSpec` and appends it as an `intent/spec` Session event: admission compiles a short bare topic ("打包知识库与mcp脚本") and a long request that names a deliverable (`README`/文档/报告/方案/清单) while naming neither a target nor a format. While the newest spec is not `confirmed`, `tools/pre-execute` refuses `write`, `edit`, `apply_patch`, `workspace_artifacts`, `workspace_sessions`, `subagent`, `workflow`, and `subagent_fork`, and it accepts `ask_user_question` only as exactly one question with two concrete options (the recommended default first, no multi-select). The user's answer, or a short correction ("就写现状"), confirms the spec as the next `intent/spec` event; the `harness:intent-contract` reminder then disappears from the next snapshot. A request that names a file, directory, line, or explicit target is a command rather than a topic and is not compiled. The agent loop itself carries no default: `core` stays unmodified, and a preset opts in with `intentContract: true` on that row.
+
 ### Create or resume agents programmatically
 
 Plugins and hosts create agents through `ctx.agents.create()` and resume persisted sessions through `ctx.agents.resume()`; both return an `AgentHandle` whose `dispose()` owns exact teardown. `ctx.agents.createFromData()` creates an agent on Session data that the caller acquired from `ctx.sessionData` and hands over to the loop. The loop runs each created agent to completion — the handle is only needed when the caller must tear the agent down itself.

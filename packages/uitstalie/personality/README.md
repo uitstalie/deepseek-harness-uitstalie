@@ -97,6 +97,9 @@ Status reporting discipline:
 
 Object discipline:
 - A configuration change is confirmed by the value's consumer, not by the value's presence: before changing it, name where it is read (file:line or runtime chain); after changing it, say where the behavior changes.
+
+Intent discipline:
+- Confirm the intent before you act: when a request can be read two ways, ask one question with two concrete options and one recommended default, and write no files until the user answers. A short instruction or a bare noun phrase ("打包知识库与mcp脚本") is a topic, not a command; confirm what to produce and where before touching files.
 ```
 
 ##### Output style section (order 690)

@@ -57,6 +57,10 @@ kind: "package-reference"
 
 配置式恢复会在发布前将声明的路由记录为 Session 选择。程序化恢复保留 Session 选择，除非其 setup 显式记录另一条路由；仅传入初始 `agentOptions` 不会覆盖已有历史。
 
+### Intent contract
+
+本包还导出 preset 挂载行 `@deepseek-ai/dsh-agent-loop/intent-contract`。挂载它的 preset 会把话题编译成 draft `IntentSpec` 并作为 `intent/spec` 会话事件写入：admission 编译短话题（例如“打包知识库与mcp脚本”），以及点名交付物（`README`/文档/报告/方案/清单）却既无目标路径也无格式说明的长请求。最新 spec 不是 `confirmed` 期间，`tools/pre-execute` 拒绝 `write`、`edit`、`apply_patch`、`workspace_artifacts`、`workspace_sessions`、`subagent`、`workflow` 与 `subagent_fork`，并只接受“一个问题、两个具体选项（推荐默认在前、不允许多选）”的 `ask_user_question`。用户回答或短纠正（“就写现状”）会作为下一条 `intent/spec` 事件把 spec 置为 confirmed，`harness:intent-contract` 提醒随之从下一份快照消失。指名文件、目录、行或明确对象的请求属于命令而非话题，不参与编译。agent loop 自身不带默认值：core 保持不改，preset 用该行上的 `intentContract: true` 显式开启。
+
 ### 以编程方式创建或恢复 agent
 
 插件与宿主通过 `ctx.agents.create()` 创建 agent，通过 `ctx.agents.resume()` 恢复持久化会话；两者都返回 `AgentHandle`，其 `dispose()`（资源释放）负责精确拆除对应的 agent。`ctx.agents.createFromData()` 在调用方从 `ctx.sessionData` 取得并移交给循环的 Session 数据上创建 agent。循环会把每个创建的 agent 运行到完成——只有调用方需要自行拆除 agent 时才需要句柄。

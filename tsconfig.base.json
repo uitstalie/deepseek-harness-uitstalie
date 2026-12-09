@@ -546,6 +546,9 @@
       "@deepseek-ai/dsh-workspace-tools/startup": ["./packages/uitstalie/workspace-tools/src/startup.ts"],
       "@deepseek-ai/dsh-agent-preset/tool-defer": ["./packages/preset/agent-preset/src/tool-defer.ts"],
       // END uitstalie-deepseek-flash
+      // BEGIN uitstalie-deepseek-flash, 2026/12/09, intent-contract 子路径入口由 cordis/standard preset 引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
+      "@deepseek-ai/dsh-agent-loop/intent-contract": ["./packages/core/agent-loop/src/intent-contract-plugin.ts"],
+      // END uitstalie-deepseek-flash
       // BEGIN uitstalie-k3, 2026/08/31, task8, client 包命名（dsh-client-ui-*）与 uitstalie 目录前缀不吻合，生成器无法推断，手写根别名
       "@deepseek-ai/dsh-client-ui-models-dev": ["./packages/uitstalie/ui-models-dev/src"],
       "@deepseek-ai/dsh-client-ui-tool-dsh-store": ["./packages/uitstalie/ui-tool-dsh-store/src"],
@@ -618,6 +621,7 @@
       "@deepseek-ai/dsh-environment-ssh": ["./packages/experimental/environment-ssh/src"],
       "@deepseek-ai/dsh-environment-ssh-config": ["./packages/experimental/environment-ssh-config/src"],
       "@deepseek-ai/dsh-error": ["./packages/util/error/src"],
+      "@deepseek-ai/dsh-feature": ["./packages/uitstalie/feature/src"],
       "@deepseek-ai/dsh-feishu": ["./packages/connector/feishu/src"],
       "@deepseek-ai/dsh-file-reference": ["./packages/context/file-reference/src"],
       "@deepseek-ai/dsh-file-reference-local": ["./packages/context/file-reference-local/src"],
@@ -745,7 +749,6 @@
       "@deepseek-ai/dsh-storage-json": ["./packages/storage/storage-json/src"],
       "@deepseek-ai/dsh-storage-sqlite": ["./packages/storage/storage-sqlite/src"],
       "@deepseek-ai/dsh-store-atom": ["./packages/uitstalie/store-atom/src"],
-    "@deepseek-ai/dsh-feature": ["./packages/uitstalie/feature/src"],
       "@deepseek-ai/dsh-subagent": ["./packages/subagent/subagent/src"],
       "@deepseek-ai/dsh-subagent-acp": ["./packages/subagent/subagent-acp/src"],
       "@deepseek-ai/dsh-subagent-claude-code": ["./packages/subagent/subagent-claude-code/src"],
