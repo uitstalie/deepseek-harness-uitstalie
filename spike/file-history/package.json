@@ -1,0 +1,11 @@
+{
+  "name": "@deepseek-ai/dsh-file-history-spike",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "B/C spike: content-defined file history for a workspace, without git",
+  "scripts": {
+    "test": "vitest run",
+    "bench": "tsx src/bench.ts"
+  }
+}
