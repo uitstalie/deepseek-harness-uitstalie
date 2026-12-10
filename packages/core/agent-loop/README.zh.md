@@ -59,7 +59,9 @@ kind: "package-reference"
 
 ### Intent contract
 
-本包还导出 preset 挂载行 `@deepseek-ai/dsh-agent-loop/intent-contract`。挂载它的 preset 会把话题编译成 draft `IntentSpec` 并作为 `intent/spec` 会话事件写入：admission 编译短话题（例如“打包知识库与mcp脚本”），以及点名交付物（`README`/文档/报告/方案/清单）却既无目标路径也无格式说明的长请求。最新 spec 不是 `confirmed` 期间，`tools/pre-execute` 拒绝 `write`、`edit`、`apply_patch`、`workspace_artifacts`、`workspace_sessions`、`subagent`、`workflow` 与 `subagent_fork`，并只接受“一个问题、两个具体选项（推荐默认在前、不允许多选）”的 `ask_user_question`。用户回答或短纠正（“就写现状”）会作为下一条 `intent/spec` 事件把 spec 置为 confirmed，`harness:intent-contract` 提醒随之从下一份快照消失。指名文件、目录、行或明确对象的请求属于命令而非话题，不参与编译。agent loop 自身不带默认值：core 保持不改，preset 用该行上的 `intentContract: true` 显式开启。
+本包还导出 preset 挂载行 `@deepseek-ai/dsh-agent-loop/intent-contract`。挂载该行会加入三件互相独立的部件，且不修改任何其他工具。`intent_check` 是只读工具：把一条用户消息（省略 `text` 时取本会话最近一条用户消息）判为 `answer`、`clarify` 或 `act`，并返回仍缺的维度与命中的已启用启发式 id；它不写会话事件，也不修改已存储条目。`intent_heuristic` 是唯一的写入方，用 `add`、`list`、`disable`、`enable` 维护用户级条目；条目记录 `contains` 或 `regex` 匹配式、可空判定、提问前必做动作、该问什么、不该问什么，以及背后的观察。条目持久化在 `$DSH_HOME/data/agent-loop/intent-heuristics.json`，跨进程、跨会话、跨工作区生效。一段静态 system prompt 说明提问前必做的动作：读工作目录与工作区结构、读会话历史与已有工具输出、读用户点名的文档，只问材料答不了的维度，并在问题被跳过或被纠正后用 `intent_heuristic` 记下漏问的点。
+
+已启用条目按最近添加优先匹配，命中即用其判定；无命中时走通用兜底：空消息或寒暄判为 `answer`，含路径、扩展名、第 N 行、文件、函数、变量、目录或大写标识符的消息判为 `act`，不超过 24 字且不含对象的消息判为 `clarify`，其余判为 `act`。`ask_user_question`、`write` 与 `edit` 保持原行为，不设任何副作用门。agent loop 自身不带默认值：preset 用该行上的 `intentContract: true` 显式开启。
 
 ### 以编程方式创建或恢复 agent
 
@@ -110,6 +112,9 @@ const handle = await ctx.agents.create({
 | [`src/inbox.ts`](src/inbox.ts) | `ReactLoopInbox` 以及维护队列和领取落定的共享投影 |
 | [`src/runtime-context.ts`](src/runtime-context.ts) | 逐步骤运行时上下文快照处理 |
 | [`src/conflict-context.ts`](src/conflict-context.ts) | 重复纠正检测与升级上下文文案 |
+| [`src/intent-contract-plugin.ts`](src/intent-contract-plugin.ts) | preset 行：注册两个意图工具与静态提问前提示段 |
+| [`src/intent-tools.ts`](src/intent-tools.ts) | `intent_check` 与 `intent_heuristic` 工具定义 |
+| [`src/intent-heuristics.ts`](src/intent-heuristics.ts) | 启发式条目、判定与用户级存储 |
 
 ### 创建与拆除
 

@@ -119,8 +119,9 @@
                 name: '@deepseek-ai/dsh-tool-workflow'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
-          # The intent contract is a preset decision: short topics ask before
-          # writing, and side-effect tools stay unavailable until the answer.
+          # The intent contract is a preset decision: the read-only intent_check
+          # tool, the learned intent_heuristic store, and a static pre-ask
+          # prompt section. It changes no other tool.
           - id: intent-contract
             name: '@deepseek-ai/dsh-agent-loop/intent-contract'
             config:

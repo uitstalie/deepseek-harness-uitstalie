@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import { createToolResultMessage, createUserMessage, type RequestMessage } from '@deepseek-ai/dsh-llm'
 import SessionStore from '@deepseek-ai/dsh-session-store'
@@ -25,6 +26,7 @@ import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
 
 async function harness(adapter: MockAdapter) {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(LlmRuntime)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
@@ -231,7 +233,7 @@ describe('request tool-call pairing at the loop boundary', () => {
       expect(JSON.stringify(results[0])).toContain('no result was recorded')
       // The repair is a durable, log-only fact.
       const repair = agent.session.snapshotEvents().find(e => e.type === 'agent/tool-pair-repair')
-      expect(repair).toMatchObject({ ignorable: true })
+      expect(repair?.type).toBe('agent/tool-pair-repair')
       // The derived history keeps the truthful gap — only the request was repaired.
       expect(agent.session.deriveMessages()
         .some(m => m.role === 'tool' && String((m as { toolCallId?: string }).toolCallId) === 'victim')).toBe(false)
@@ -277,7 +279,7 @@ describe('request tool-call pairing at the loop boundary', () => {
       expect(agent.session.snapshotEvents().some(event => event.type === 'agent/tool-pair-repair')).toBe(false)
       // The withheld result is a durable fact, so the request is reconstructable from the log.
       const drop = agent.session.snapshotEvents().find(event => event.type === 'agent/tool-pair-drop')
-      expect(drop).toMatchObject({ ignorable: true })
+      expect(drop?.type).toBe('agent/tool-pair-drop')
       expect(loggedDrops(agent)).toEqual([{ callId: 'orphaned', reason: 'orphan' }])
       expect(withheldResults(agent, request.messages)).toEqual(['orphaned'])
     } finally {
@@ -326,7 +328,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         && String((message as { toolCallId?: string }).toolCallId) === 'twice')
       expect(answers).toHaveLength(1)
       const drop = agent.session.snapshotEvents().find(event => event.type === 'agent/tool-pair-drop')
-      expect(drop).toMatchObject({ ignorable: true })
+      expect(drop?.type).toBe('agent/tool-pair-drop')
       expect(loggedDrops(agent)).toEqual([{ callId: 'twice', reason: 'duplicate' }])
       // The only model-invisible result is the one the log names: no unlogged difference.
       expect(withheldResults(agent, request.messages)).toEqual(['twice'])

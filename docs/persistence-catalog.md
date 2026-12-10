@@ -47,7 +47,6 @@ The [format references](persistence-changes/historical-formats/README.md) cover 
 | `event:hook/invoked` | event | `8a6e1ec9e8db346b0e02f027db73c07a94f067a26d40c1aef1abd09c47ce7ba0` | [`{ type: "hook/invoked" }`](#persistence-type-sha256-8a6e1ec9e8db346b0e02f027db73c07a94f067a26d40c1aef1abd09c47ce7ba0) |
 | `event:hook/result` | event | `e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4` | [`{ type: "hook/result" }`](#persistence-type-sha256-e75916628f3f10c2d50658bd143052a46285fbf1a9a700ba54947614603d26b4) |
 | `event:image/offload` | event | `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e` | [`{ type: "image/offload" }`](#persistence-type-sha256-b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e) |
-| `event:intent/spec` | event | `f0d71aab724f4e3fd0335071bd1086f2f7750888d01e9f904e98e9197edfc609` | [`{ type: "intent/spec" }`](#persistence-type-sha256-f0d71aab724f4e3fd0335071bd1086f2f7750888d01e9f904e98e9197edfc609) |
 | `event:job/registered` | event | `f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1` | [`{ type: "job/registered" }`](#persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1) |
 | `event:job/settled` | event | `edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf` | [`{ type: "job/settled" }`](#persistence-type-sha256-edd37b1e4974af648633014435572089b1e8fb71910468a0767a7e28fdd22abf) |
 | `event:llm/retry` | event | `525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336` | [`{ type: "llm/retry" }`](#persistence-type-sha256-525254db03b1d1e6b74cf55aced52817568331ac1f96c0818728910b6692e336) |
@@ -696,19 +695,6 @@ Source: [`packages/experimental/hook-protocol/src/types.ts:31`](../packages/expe
 ```
 
 Source: [`packages/compaction/compaction-image-offload/src/projection.ts:25`](../packages/compaction/compaction-image-offload/src/projection.ts)
-
-### `intent/*`
-
-<a id="intentspec--log-only"></a>
-
-#### `intent/spec` — log-only
-
-```ts persistence-catalog
-/** Complete post-change IntentSpec snapshot; append-only, latest wins. */
-'intent/spec': IntentSpec
-```
-
-Source: [`packages/core/agent-loop/src/intent-contract.ts:89`](../packages/core/agent-loop/src/intent-contract.ts)
 
 ### `job/*`
 
@@ -1474,14 +1460,6 @@ SHA-256: `1e0b0b66b6f0c53fc72e52289d06b4708d776f1ca9df4c86a22bff621d403cf0`
 
 `"aborted"`
 
-<a id="persistence-type-sha256-76fa805b146cb4f2e9b77ba0d8ba981c61a4be9c850c42ba479b8bd01c560291"></a>
-
-### `"action"`
-
-SHA-256: `76fa805b146cb4f2e9b77ba0d8ba981c61a4be9c850c42ba479b8bd01c560291`
-
-`"action"`
-
 <a id="persistence-type-sha256-05205074b24d8340cfd7995f6cb64779c7f1241490954700115601e264178877"></a>
 
 ### `"action-cards"`
@@ -1577,14 +1555,6 @@ SHA-256: `811229eedcec57979dbadca7dbea832a59f8580cff30cb217fca5e2da16314bd`
 SHA-256: `142c37d302aa22a0a57915b5255939d3ca91c1811ca13fddcf84cf76ea00758a`
 
 `"always"`
-
-<a id="persistence-type-sha256-96e9704d9aa74e9d678c6e2df02d2f5ac15fcf057ee1b4fdc0ccfc4a512a448a"></a>
-
-### `"answer"`
-
-SHA-256: `96e9704d9aa74e9d678c6e2df02d2f5ac15fcf057ee1b4fdc0ccfc4a512a448a`
-
-`"answer"`
 
 <a id="persistence-type-sha256-85d6d96ff884297410ec0026bdacba835f10e56cbcc5a3b9d670739f4aa0494b"></a>
 
@@ -1770,14 +1740,6 @@ SHA-256: `3e0117d776475d424dde4c3ad0f88fc451dfde999a78736179eee7d6ba153e16`
 
 `"cleared"`
 
-<a id="persistence-type-sha256-d3002d14cc1c75e12e3a53da414b41d54e7c4501b57cbe7057bacc5898d8fb88"></a>
-
-### `"code"`
-
-SHA-256: `d3002d14cc1c75e12e3a53da414b41d54e7c4501b57cbe7057bacc5898d8fb88`
-
-`"code"`
-
 <a id="persistence-type-sha256-15495614ccfa9cbdeefb0ec2abd76406435f4c6ff3dae42acae8e09ef42025c9"></a>
 
 ### `"codex"`
@@ -1857,14 +1819,6 @@ SHA-256: `d9196086e41e4dd5c2ce87f5c25529c8112a1731d258cf0728747d41a9ee3241`
 SHA-256: `1ebc6f9ff3aa9e3a38f8695f49bacdab1f8b7a3832741853ca46f40af56ccd01`
 
 `"completed"`
-
-<a id="persistence-type-sha256-b96d60645e45c6a8c7a7e420b45fe21a033825ff921f1d44e5b7ef01800ea56c"></a>
-
-### `"confirmed"`
-
-SHA-256: `b96d60645e45c6a8c7a7e420b45fe21a033825ff921f1d44e5b7ef01800ea56c`
-
-`"confirmed"`
 
 <a id="persistence-type-sha256-e5d3828df1ec3e2a66879de0659e0f4866d9cfffc00825ee731a66f8a0c03d98"></a>
 
@@ -2018,22 +1972,6 @@ SHA-256: `b38f206d59bad891fa58c89f97a0036987b3defe7685acbd318fa55eb85f9751`
 
 `"disposed"`
 
-<a id="persistence-type-sha256-1e1c2afc282eb4dea7ce9b55398001998b22daef0ce06c7bd14e9c997add4114"></a>
-
-### `"doc"`
-
-SHA-256: `1e1c2afc282eb4dea7ce9b55398001998b22daef0ce06c7bd14e9c997add4114`
-
-`"doc"`
-
-<a id="persistence-type-sha256-4715b8fc59c832514a51bb510c4912f8c1d3e9b7359dad86866b428d2e76fa9a"></a>
-
-### `"draft"`
-
-SHA-256: `4715b8fc59c832514a51bb510c4912f8c1d3e9b7359dad86866b428d2e76fa9a`
-
-`"draft"`
-
 <a id="persistence-type-sha256-23af3759678a30de1d11d946772da8c051c63caa67997c5da05d30d7a9fe8a97"></a>
 
 ### `"dsh-session-title-llm"`
@@ -2177,14 +2115,6 @@ SHA-256: `b815d7b91cdd9fc6ccc7dcba05cfc5ce1d55fab5fc0c0801803cd3630cedb602`
 SHA-256: `237c004c73b6b288246816e0d7fde16e09c63a47aa3b1227383d7afe58666163`
 
 `"goal/change"`
-
-<a id="persistence-type-sha256-9e7a511e8611c8ad49a5057b20d570f618d8979027fa170e40b56ba162d58b84"></a>
-
-### `"halted"`
-
-SHA-256: `9e7a511e8611c8ad49a5057b20d570f618d8979027fa170e40b56ba162d58b84`
-
-`"halted"`
 
 <a id="persistence-type-sha256-193f150c52a3dcb8afcab820ec7888591c3f8c9ffbed865a92a0b10b24871275"></a>
 
@@ -2335,14 +2265,6 @@ SHA-256: `e4cac694f8b6e1d52e48c699464f1c4c26111ef87e558f7931040d00fdc8d486`
 SHA-256: `fee1caf8ab6a65c1bc981f5a1730164490f22a2a89ffa3d0b76f1f432c44c8b5`
 
 `"instructions"`
-
-<a id="persistence-type-sha256-651cc6976d749ee7ac27db24716e650f25cd5b1de477e30c61d718b7b233a6ab"></a>
-
-### `"intent/spec"`
-
-SHA-256: `651cc6976d749ee7ac27db24716e650f25cd5b1de477e30c61d718b7b233a6ab`
-
-`"intent/spec"`
 
 <a id="persistence-type-sha256-69d238a6e9b08d67f601b1825962963d8d3523cb69ebf6208c697dc5d058c199"></a>
 
@@ -2528,14 +2450,6 @@ SHA-256: `95a3ffccbf3c8afcf9a2f3b355f724da8e07e98dc47ee741166dde7f9ea058bd`
 
 `"owner"`
 
-<a id="persistence-type-sha256-5d546fcade2f9ae62fd43de6dfd1ecf5995dc8afc6a0e168b4c9da659f5e2d73"></a>
-
-### `"package"`
-
-SHA-256: `5d546fcade2f9ae62fd43de6dfd1ecf5995dc8afc6a0e168b4c9da659f5e2d73`
-
-`"package"`
-
 <a id="persistence-type-sha256-e6411b09c1d982f789bf741ca74e2bea69df56029847f86a6148e722039ee732"></a>
 
 ### `"parent"`
@@ -2655,14 +2569,6 @@ SHA-256: `871bfd6f7bb91061246768d3377f3fd58d6b8ea7c31f44c714ae7ab215650d62`
 SHA-256: `4edec1b770e8ec4ce1220bf42edc5ac46713a1b48d4caa778dcfc98bad1f28a3`
 
 `"ptc-mode"`
-
-<a id="persistence-type-sha256-8b2602351ba61b8288b12b15bbb91ee4bf1c769db3b0a8ae18b9c8c034de419e"></a>
-
-### `"questioning"`
-
-SHA-256: `8b2602351ba61b8288b12b15bbb91ee4bf1c769db3b0a8ae18b9c8c034de419e`
-
-`"questioning"`
 
 <a id="persistence-type-sha256-12a0cfa619ac4a5fc6c3e8e359c8dae15769edc61497a575935c78d5842f8e42"></a>
 
@@ -4302,122 +4208,6 @@ One of:
 
 - `"next-step"`
 - `"next-turn"`
-
-<a id="persistence-type-sha256-f1992b993664c462c5afd0267f6820dcd2b79025d95b654c4a424d075f0aeef8"></a>
-
-<a id="persistence-type-intentdeliverable"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentdeliverable"></a>
-
-### `IntentDeliverable`
-
-SHA-256: `f1992b993664c462c5afd0267f6820dcd2b79025d95b654c4a424d075f0aeef8`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:47`](../packages/core/agent-loop/src/intent-contract.ts)
-
-| Property | Presence | Type |
-|---|---|---|
-| `format` | optional | `string` |
-| `kind` | required | [`IntentDeliverableKind`](#persistence-type-sha256-92708814481841507af566476bff54b78783eb746bd7283b3c1a290ce568068a) |
-| `target` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
-
-<a id="persistence-type-sha256-92708814481841507af566476bff54b78783eb746bd7283b3c1a290ce568068a"></a>
-
-<a id="persistence-type-intentdeliverablekind"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentdeliverablekind"></a>
-
-### `IntentDeliverableKind`
-
-SHA-256: `92708814481841507af566476bff54b78783eb746bd7283b3c1a290ce568068a`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:34`](../packages/core/agent-loop/src/intent-contract.ts)
-
-One of:
-
-- `"action"`
-- `"answer"`
-- `"code"`
-- `"doc"`
-- `"package"`
-
-<a id="persistence-type-sha256-3a281316d5ab7f2fc0e362f26415ab82aba61789a94e165db8cf1e5fbf17f842"></a>
-
-<a id="persistence-type-intentquestion"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentquestion"></a>
-
-### `IntentQuestion`
-
-SHA-256: `3a281316d5ab7f2fc0e362f26415ab82aba61789a94e165db8cf1e5fbf17f842`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:37`](../packages/core/agent-loop/src/intent-contract.ts)
-
-| Property | Presence | Type |
-|---|---|---|
-| `options` | required | [`tuple (2 positions)`](#persistence-type-sha256-4501b4babe46619e10958bcd9a43ac50c154faba89e3a89ec909b69930e1d6c6) |
-| `recommended` | required | [`union (2 variants)`](#persistence-type-sha256-27a38a87e7f53d04dc73825ed1f5c308e4b53fb14e3a790f47b51e8982ece2ef) |
-| `text` | required | `string` |
-
-<a id="persistence-type-sha256-e647153e39d066e6beadc6a600c5f34c00b9f75e6b4cda2cfe41dc33bed5bc7c"></a>
-
-<a id="persistence-type-intentscope"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentscope"></a>
-
-### `IntentScope`
-
-SHA-256: `e647153e39d066e6beadc6a600c5f34c00b9f75e6b4cda2cfe41dc33bed5bc7c`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:57`](../packages/core/agent-loop/src/intent-contract.ts)
-
-| Property | Presence | Type |
-|---|---|---|
-| `nonGoals` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
-| `referenced` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
-
-<a id="persistence-type-sha256-f96e14d062972ac9431c011012b5d6ee5a21ca815cbfae59b7b6e8e1b449cf07"></a>
-
-<a id="persistence-type-intentspec"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentspec"></a>
-
-### `IntentSpec`
-
-SHA-256: `f96e14d062972ac9431c011012b5d6ee5a21ca815cbfae59b7b6e8e1b449cf07`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:65`](../packages/core/agent-loop/src/intent-contract.ts)
-
-| Property | Presence | Type |
-|---|---|---|
-| `constraints` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
-| `deliverable` | required | [`IntentDeliverable`](#persistence-type-sha256-f1992b993664c462c5afd0267f6820dcd2b79025d95b654c4a424d075f0aeef8) |
-| `goal` | required | `string` |
-| `missing` | required | [`string[]`](#persistence-type-sha256-93c33d9687613293f8c95d46c4d922fe9ceae83b84c384beff5c3315abe005f2) |
-| `question` | optional | [`IntentQuestion`](#persistence-type-sha256-3a281316d5ab7f2fc0e362f26415ab82aba61789a94e165db8cf1e5fbf17f842) |
-| `resolution` | optional | `string` |
-| `scope` | required | [`IntentScope`](#persistence-type-sha256-e647153e39d066e6beadc6a600c5f34c00b9f75e6b4cda2cfe41dc33bed5bc7c) |
-| `status` | required | [`IntentStatus`](#persistence-type-sha256-5f8c5b6d7d290fae573a9501bfabee2a524cdc16852dab0589954f535266caa3) |
-| `turn` | required | `number` |
-
-<a id="persistence-type-sha256-5f8c5b6d7d290fae573a9501bfabee2a524cdc16852dab0589954f535266caa3"></a>
-
-<a id="persistence-type-intentstatus"></a>
-
-<a id="persistence-type-packagescoreagent-loopsrcintent-contracttsintentstatus"></a>
-
-### `IntentStatus`
-
-SHA-256: `5f8c5b6d7d290fae573a9501bfabee2a524cdc16852dab0589954f535266caa3`
-
-Sources: [`packages/core/agent-loop/src/intent-contract.ts:31`](../packages/core/agent-loop/src/intent-contract.ts)
-
-One of:
-
-- `"confirmed"`
-- `"draft"`
-- `"halted"`
-- `"questioning"`
 
 <a id="persistence-type-sha256-e3056e0dda3a379e895386e368c3ce42131460ea65e410e1d091cca98a347305"></a>
 
@@ -6421,17 +6211,6 @@ SHA-256: `b993441f8ce7d27b80e619e113e232ae8e62d3d5a8340f6bfe12d8c4c018e62f`
 |---|---|---|
 | 0 | required | [`{ role: "user" }`](#persistence-type-sha256-9a2a9029f8d7ede05336980d8342737557f487b913bfd28853d0ab5214600ab5) |
 
-<a id="persistence-type-sha256-4501b4babe46619e10958bcd9a43ac50c154faba89e3a89ec909b69930e1d6c6"></a>
-
-### `tuple (2 positions)`
-
-SHA-256: `4501b4babe46619e10958bcd9a43ac50c154faba89e3a89ec909b69930e1d6c6`
-
-| Position | Presence | Type |
-|---|---|---|
-| 0 | required | `string` |
-| 1 | required | `string` |
-
 <a id="persistence-type-sha256-06b254393db7f8e38569e5dd508b43e79e9574af8871195b24b83b4fb30902db"></a>
 
 ### `union (2 variants)`
@@ -6453,17 +6232,6 @@ One of:
 
 - `"error"`
 - `"success"`
-
-<a id="persistence-type-sha256-27a38a87e7f53d04dc73825ed1f5c308e4b53fb14e3a790f47b51e8982ece2ef"></a>
-
-### `union (2 variants)`
-
-SHA-256: `27a38a87e7f53d04dc73825ed1f5c308e4b53fb14e3a790f47b51e8982ece2ef`
-
-One of:
-
-- `0`
-- `1`
 
 <a id="persistence-type-sha256-408c748a4653a35622cc843d46171fc22f62e369488fee36cc92247a3ebf8c4f"></a>
 
@@ -9835,22 +9603,6 @@ SHA-256: `b222069eea2d768065161c1147b1f2c78c1b54328c84b3586ae5c8f91b8ed35e`
 | `seq` | required | `number` |
 | `time` | required | `number` |
 | `type` | required | `"image/offload"` |
-
-<a id="persistence-type-sha256-f0d71aab724f4e3fd0335071bd1086f2f7750888d01e9f904e98e9197edfc609"></a>
-
-<a id="persistence-type-eventintentspec"></a>
-
-### `{ type: "intent/spec" }`
-
-SHA-256: `f0d71aab724f4e3fd0335071bd1086f2f7750888d01e9f904e98e9197edfc609`
-
-| Property | Presence | Type |
-|---|---|---|
-| `data` | required | [`IntentSpec`](#persistence-type-sha256-f96e14d062972ac9431c011012b5d6ee5a21ca815cbfae59b7b6e8e1b449cf07) |
-| `ignorable` | optional | `true` |
-| `seq` | required | `number` |
-| `time` | required | `number` |
-| `type` | required | `"intent/spec"` |
 
 <a id="persistence-type-sha256-f5520c1d261ca86ea03735799c311a0a9ede8babb588cf0a65422576d2ee0ad1"></a>
 

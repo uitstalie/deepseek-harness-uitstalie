@@ -194,6 +194,9 @@ const SECTION_ORDERS = {
   HARD_BOUNDARY: 10,
   PERSONALITY: 100,
   WORKING_DISCIPLINE: 300,
+  // BEGIN uitstalie-deepseek-flash, 2026/12/10, intent-contract asks-before-acting guidance
+  INTENT_CONTRACT: 350,
+  // END uitstalie-deepseek-flash
   PLAN_POLICY: 500,
   TEAM_POLICY: 600,
   // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, personality output/style prompt section orders
@@ -242,7 +245,6 @@ const CONTEXT_ORDERS = {
   SANDBOX_POLICY: 110,
   APPROVAL_POLICY: 115,
   SUBAGENT_DELEGATION: 120,
-  INTENT_CONTRACT: 125,
   CONFLICT_ESCALATION: 130,
   // Process-specific paths and endpoints stay out of the cached system prompt.
   HARNESS_SOURCE: 200,

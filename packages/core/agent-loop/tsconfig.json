@@ -12,6 +12,15 @@
       "path": "../../util/brand"
     },
     {
+      "path": "../../util/atomic-write"
+    },
+    {
+      "path": "../../util/error"
+    },
+    {
+      "path": "../../util/home-paths"
+    },
+    {
       "path": "../../../vendor/cosmokit"
     },
     {

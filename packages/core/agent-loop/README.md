@@ -59,7 +59,9 @@ A configured resume records the declared route as the Session selection before p
 
 ### Intent contract
 
-The package also exports the preset-mounted row `@deepseek-ai/dsh-agent-loop/intent-contract`. A preset that mounts it compiles a topic into a draft `IntentSpec` and appends it as an `intent/spec` Session event: admission compiles a short bare topic ("打包知识库与mcp脚本") and a long request that names a deliverable (`README`/文档/报告/方案/清单) while naming neither a target nor a format. While the newest spec is not `confirmed`, `tools/pre-execute` refuses `write`, `edit`, `apply_patch`, `workspace_artifacts`, `workspace_sessions`, `subagent`, `workflow`, and `subagent_fork`, and it accepts `ask_user_question` only as exactly one question with two concrete options (the recommended default first, no multi-select). The user's answer, or a short correction ("就写现状"), confirms the spec as the next `intent/spec` event; the `harness:intent-contract` reminder then disappears from the next snapshot. A request that names a file, directory, line, or explicit target is a command rather than a topic and is not compiled. The agent loop itself carries no default: `core` stays unmodified, and a preset opts in with `intentContract: true` on that row.
+The package also exports the preset-mounted row `@deepseek-ai/dsh-agent-loop/intent-contract`. Mounting the row adds three independent pieces and changes no other tool. `intent_check` is a read-only tool that classifies one user message — or the newest user message of the Session when `text` is omitted — as `answer`, `clarify`, or `act`, and reports the dimensions still missing plus the identifiers of the enabled heuristics that matched; it writes no Session event and changes no stored entry. `intent_heuristic` is the only writer, with `add`, `list`, `disable`, and `enable` over user-level entries that record a `contains` or `regex` match, an optional verdict, the work to finish before asking, the question to ask, what not to ask, and the observation behind it; entries persist at `$DSH_HOME/data/agent-loop/intent-heuristics.json` and apply across processes, Sessions, and workspaces. A static system-prompt section states the work to finish before asking: read the working directory and workspace structure, read the Session history and earlier tool output, read any document the user named, ask only for what those materials cannot answer, and record a missed or corrected question with `intent_heuristic`.
+
+Enabled entries are matched newest first and a hit supplies its verdict; without a hit, the generic fallback answers an empty message or greeting, acts on a message naming a path, extension, line, file, function, variable, directory, or upper-case identifier, asks for a clarification when a message of at most 24 characters names no object, and acts otherwise. `ask_user_question`, `write`, and `edit` keep their behavior; no side effect is gated. The agent loop itself carries no default: a preset opts in with `intentContract: true` on that row.
 
 ### Create or resume agents programmatically
 
@@ -110,6 +112,9 @@ The loop deep-freezes each derived message identity on its first request and reu
 | [`src/inbox.ts`](src/inbox.ts) | `ReactLoopInbox` and the shared projection for queues and claim settlement |
 | [`src/runtime-context.ts`](src/runtime-context.ts) | Per-step runtime-context snapshot handling |
 | [`src/conflict-context.ts`](src/conflict-context.ts) | Repeated-correction detection and the escalation context text |
+| [`src/intent-contract-plugin.ts`](src/intent-contract-plugin.ts) | Preset row: registers the two intent tools and the static pre-ask section |
+| [`src/intent-tools.ts`](src/intent-tools.ts) | `intent_check` and `intent_heuristic` tool definitions |
+| [`src/intent-heuristics.ts`](src/intent-heuristics.ts) | Heuristic records, verdict checking, and the user-level document |
 
 ### Creation and teardown
 

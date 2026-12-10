@@ -1,303 +1,211 @@
 /**
- * Intent-contract replay: the two ambiguous messages recorded in
- * `session-f6005018` plus the ordering the contract must enforce — a side
- * effect is refused before the human answer, a malformed question is refused,
- * and the confirmed request then proceeds.
+ * Intent contract: the read-only classifier, the learned heuristic store, and
+ * the guarantee that no other tool changes behavior.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import { brandString } from '@deepseek-ai/dsh-brand'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { StreamChunk } from '@deepseek-ai/dsh-llm'
-import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import SessionStore from '@deepseek-ai/dsh-session-store'
-import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
-import UserQuestionService from '@deepseek-ai/dsh-user-questions'
-import * as toolAskUser from '@deepseek-ai/dsh-tool-ask-user'
 import * as intentContractPlugin from '../src/intent-contract-plugin.ts'
+import { INTENT_CONTRACT_SECTION_NAME } from '../src/intent-contract-plugin.ts'
 import {
-  confirmFromAnswer,
-  confirmFromCorrection,
-  compileDraft,
-  currentIntentSpec,
-  intentReminderText,
-  isIntentCorrection,
-  requiresIntentCompile,
-  validateIntentQuestion,
-  SIDE_EFFECT_TOOL_NAMES,
-} from '../src/intent-contract.ts'
-import { MockAdapter, textResponse, toolCallResponse } from './mock-adapter.ts'
+  checkIntent,
+  intentHeuristicsPath,
+  loadIntentHeuristics,
+  runIntentHeuristicAction,
+} from '../src/intent-heuristics.ts'
 
-/** One mounted loop with the contract enabled and a stub `write` tool. */
-async function mount(script: readonly StreamChunk[][]): Promise<{ ctx: Context; agent: Agent }> {
-  const ctx = new Context()
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin(SessionStore)
-  await ctx.plugin(PersistedSessionDataService)
-  await ctx.plugin(SessionProjectionRegistry)
-  await ctx.plugin(SystemPrompt, { personaPrefix: '' })
-  await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeToolRegistry)
-  await ctx.plugin(AgentRegistry)
-  await ctx.plugin(UserQuestionService)
-  await ctx.plugin(toolAskUser)
-  await ctx.plugin(AgentLoop, { agents: [], conflictReminder: false })
-  await ctx.plugin(intentContractPlugin, { intentContract: true })
-  ctx.tools.register(defineTool({
-    lease: 'write',
-    name: 'write',
-    environment: 'independent',
-    description: 'Write a file.',
-    parameters: {
-      path: { type: 'string', required: true },
-      content: { type: 'string', required: true },
-    },
-    output: {
-      schema: { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean', required: true } } },
-      render: () => [{ type: 'text', text: 'written' }],
-    },
-    execute: async () => ({ ok: true }),
-  }))
-  // Answer the recommended (first) option of every question.
-  ctx.on('user-questions/request', async request => ({
-    answers: request.questions.map(question => ({
-      id: question.id,
-      selected: [question.options?.[0]?.label ?? 'ok'],
-    })),
-  }))
-  ctx.llm.registerAdapter(['mock'], new MockAdapter([...script]))
-  const agent = await ctx.agentLoop.create(brandString<SessionId>('intent-replay'), { provider: 'mock', model: 'mock' })
-  return { ctx, agent }
+const signal = new AbortController().signal
+
+let project: string
+
+beforeEach(async () => {
+  project = await mkdtemp(join(tmpdir(), 'dsh-intent-heuristics-'))
+  vi.stubEnv('DSH_HOME', join(project, 'home'))
+})
+
+afterEach(async () => {
+  vi.unstubAllEnvs()
+  await rm(project, { recursive: true, force: true })
+})
+
+/** Read one source file of this package. */
+function source(name: string): Promise<string> {
+  return readFile(new URL(`../src/${name}`, import.meta.url), 'utf8')
 }
 
-/** Queue one human message. */
-function send(agent: Agent, text: string): void {
-  agent.followup(createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } }))
-}
-
-/** Wait until the agent settles after a waking send. */
-function waitForIdle(ctx: Context, agent: Agent): Promise<void> {
-  return new Promise((resolve) => {
-    const dispose = ctx.on('agent/status', ({ agent: subject, status }) => {
-      if (subject === agent && status === 'idle') {
-        dispose()
-        resolve()
-      }
-    })
-  })
-}
-
-/** Committed events of one agent. */
-function events(agent: Agent): readonly SessionEvent[] {
-  return agent.session.snapshotEvents()
-}
-
-/** Committed spec snapshots in commit order. */
-function specStatuses(agent: Agent): string[] {
-  return events(agent).flatMap(event => event.type === 'intent/spec' ? [event.data.status] : [])
-}
-
-/** Rendered text of one tool result, selected by call id. */
-function resultText(agent: Agent, callId: string): string | undefined {
-  for (const event of events(agent)) {
-    if (event.type !== 'tool/result' || event.data.message.toolCallId !== callId) continue
-    return event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n')
+/** One learned entry, as the agent would add it. */
+function learnedAnswer() {
+  return {
+    action: 'add' as const,
+    match: '你读过',
+    verdict: 'answer' as const,
+    ask: '要我先读一遍再回答吗？',
+    reason: 'The session asked whether prior reading happened; the materials answered it, so no question was warranted.',
   }
-  return undefined
 }
 
-/** Whether the committed runtime-context snapshots carry the open-intent reminder. */
-function reminderCommitted(agent: Agent): boolean {
-  return events(agent).some(event => event.type === 'user/message'
-    && event.data.source.kind === 'runtime-context'
-    && event.data.content.some(block => block.type === 'text' && block.text.includes('Intent not confirmed')))
-}
-
-describe('intent contract rules', () => {
-  it('compiles a short bare topic and leaves an explicit target alone', () => {
-    expect(requiresIntentCompile('打包知识库与mcp脚本')).toBe(true)
-    expect(requiresIntentCompile('打包 jira 脚本 + README')).toBe(true)
-    expect(requiresIntentCompile('把 packages/core/agent/src/types.ts 第 3 行改成 X')).toBe(false)
-    expect(requiresIntentCompile('把 prompts 文件第 3 行改成 Y')).toBe(false)
-    expect(requiresIntentCompile('hi')).toBe(false)
-    expect(requiresIntentCompile('键盘深睡眠后为什么收不到推送？')).toBe(false)
-    // The recorded session-f6005018 request is 39 characters; the deliverable
-    // noun (readme) with no target or format keeps it a topic.
-    expect(requiresIntentCompile('打包你的jira访问脚本和知识库mcp访问脚本，附上一个readme和使用建议')).toBe(true)
-    expect(requiresIntentCompile('整理一份这个仓库的发布说明文档，包含最近两次版本的变化')).toBe(true)
-    expect(requiresIntentCompile('把 packages/core/agent/src/types.ts 第 3 行改成 X')).toBe(false)
-    expect(requiresIntentCompile('帮我梳理一下整个仓库里所有插件的加载顺序、依赖关系和启动路径，并给出改造建议')).toBe(false)
+describe('intent_check', () => {
+  test('classifies an empty store', () => {
+    expect(checkIntent('打包知识库与mcp脚本', [])).toEqual({
+      verdict: 'clarify',
+      missing: ['deliverable', 'target'],
+      matched: [],
+    })
+    expect(checkIntent('把 README 格式改一下', [])).toEqual({ verdict: 'act', missing: [], matched: [] })
+    expect(checkIntent('你好', [])).toEqual({ verdict: 'answer', missing: [], matched: [] })
   })
 
-  it('compiles a draft with the human-only dimensions still open', () => {
-    const spec = compileDraft('打包知识库与mcp脚本', 1)
-    expect(spec.status).toBe('draft')
-    expect(spec.deliverable.kind).toBe('package')
-    expect(spec.missing).toEqual(['deliverable target', 'output format'])
-    expect(intentReminderText(spec)).toContain('Intent not confirmed')
-    expect(intentReminderText(undefined)).toBe('')
-    expect(intentReminderText({ ...spec, status: 'confirmed' })).toBe('')
+  test('uses the newest matching verdict and returns to the fallback when disabled', async () => {
+    const added = await runIntentHeuristicAction(learnedAnswer(), intentHeuristicsPath(), signal)
+    const id = added.heuristics[0]?.id
+    expect(id).toBeDefined()
+    if (id === undefined) throw new Error('add returned no entry')
+    expect(checkIntent('你读过skills嘛', await loadIntentHeuristics())).toEqual({
+      verdict: 'answer',
+      missing: [],
+      matched: [id],
+    })
+
+    await runIntentHeuristicAction({ action: 'disable', id }, intentHeuristicsPath(), signal)
+    expect(checkIntent('你读过skills嘛', await loadIntentHeuristics()).verdict).toBe('clarify')
+    await runIntentHeuristicAction({ action: 'enable', id }, intentHeuristicsPath(), signal)
+    expect(checkIntent('你读过skills嘛', await loadIntentHeuristics()).verdict).toBe('answer')
   })
 
-  it('validates one question with two concrete options', () => {
-    expect(validateIntentQuestion({
-      questions: [{
-        id: 'q', question: 'README 的边界？',
-        options: [{ label: '只写现状（推荐）' }, { label: '含变更历史' }],
-      }],
-    })).toEqual({ text: 'README 的边界？', options: ['只写现状（推荐）', '含变更历史'] })
-    expect(validateIntentQuestion({ questions: [] })).toBeUndefined()
-    expect(validateIntentQuestion({
-      questions: [{ id: 'q', question: 'Q', options: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] }],
-    })).toBeUndefined()
-    expect(validateIntentQuestion({
-      questions: [{ id: 'q', question: 'Q', options: [{ label: 'A' }], multi_select: true }],
-    })).toBeUndefined()
+  test('matches the most recently added entry first', async () => {
+    await runIntentHeuristicAction({ ...learnedAnswer(), id: 'first' }, intentHeuristicsPath(), signal)
+    await runIntentHeuristicAction({
+      action: 'add',
+      id: 'second',
+      match: 'skills',
+      verdict: 'act',
+      ask: 'Which skills?',
+      reason: 'Later observation.',
+    }, intentHeuristicsPath(), signal)
+    const result = checkIntent('你读过skills嘛', await loadIntentHeuristics())
+    expect(result.verdict).toBe('act')
+    expect(result.matched).toEqual(['second', 'first'])
   })
 
-  it('turns the recommended answer into a constraint and reads corrections', () => {
-    const draft = compileDraft('打包 jira 脚本 + README', 1)
-    const questioning = {
-      ...draft,
-      status: 'questioning' as const,
-      question: { text: 'README 的边界？', options: ['只写现状（推荐）', '含变更历史'] as const, recommended: 0 as const },
-    }
-    const confirmed = confirmFromAnswer(questioning, { selected: ['只写现状（推荐）'] })
-    expect(confirmed.status).toBe('confirmed')
-    expect(confirmed.constraints).toContain('只写现状（推荐）')
-    expect(confirmed.resolution).toBe('只写现状（推荐）')
-    expect(confirmFromCorrection(draft, '就写现状').constraints).toContain('就写现状')
-    expect(isIntentCorrection('就写现状')).toBe(true)
-    expect(isIntentCorrection('把提示词段落再精简一下')).toBe(false)
-    expect(SIDE_EFFECT_TOOL_NAMES.has('write')).toBe(true)
-    expect(SIDE_EFFECT_TOOL_NAMES.has('read')).toBe(false)
+  test('reports the pre-ask work and question of a clarifying entry', async () => {
+    const added = await runIntentHeuristicAction({
+      action: 'add',
+      match: '打包',
+      verdict: 'clarify',
+      before: ['read the workspace listing'],
+      ask: 'What should be packed?',
+      reason: 'A bare packing topic names no deliverable.',
+    }, intentHeuristicsPath(), signal)
+    const id = added.heuristics[0]?.id
+    expect(id).toBeDefined()
+    expect(checkIntent('打包知识库与mcp脚本', await loadIntentHeuristics())).toEqual({
+      verdict: 'clarify',
+      missing: ['read the workspace listing', 'What should be packed?'],
+      matched: [id],
+    })
   })
 })
 
-describe('intent contract replay', () => {
-  it('refuses a write before the answer to "打包知识库与mcp脚本", then proceeds', async () => {
-    const { ctx, agent } = await mount([
-      toolCallResponse('w1', 'write', { path: 'a.txt', content: 'x' }),
-      toolCallResponse('bad-ask', 'ask_user_question', {
-        questions: [{ id: 'q1', question: '交付物？', options: [{ label: '只要这一个' }] }],
-      }),
-      toolCallResponse('good-ask', 'ask_user_question', {
-        questions: [{
-          id: 'q1',
-          question: '这两件事的交付物与目标是什么？',
-          options: [{ label: '按消息字面产物（推荐）' }, { label: '先给方案再执行' }],
-        }],
-      }),
-      toolCallResponse('w2', 'write', { path: 'a.txt', content: 'x' }),
-      textResponse('完成'),
-    ])
-    try {
-      send(agent, '打包知识库与mcp脚本')
-      await waitForIdle(ctx, agent)
+describe('intent_heuristic', () => {
+  test('adds, lists, and reloads one entry from the user-level document', async () => {
+    const added = await runIntentHeuristicAction(learnedAnswer(), intentHeuristicsPath(), signal)
+    const entry = added.heuristics[0]
+    expect(added.action).toBe('add')
+    expect(added.path).toBe(intentHeuristicsPath())
+    expect(entry?.id).toMatch(/^h-/u)
+    expect(entry).toMatchObject({
+      match: { kind: 'contains', pattern: '你读过' },
+      verdict: 'answer',
+      before: [],
+      ask: '要我先读一遍再回答吗？',
+      avoid: '',
+      examples: [],
+      source: 'agent',
+      hits: 0,
+      disabled: false,
+    })
 
-      expect(specStatuses(agent)).toEqual(['draft', 'questioning', 'confirmed'])
-      expect(resultText(agent, 'w1')).toContain('Intent not confirmed')
-      expect(resultText(agent, 'bad-ask')).toContain('Intent question refused')
-      expect(resultText(agent, 'good-ask')).toContain('按消息字面产物')
-      expect(resultText(agent, 'w2')).toBe('written')
-      expect(reminderCommitted(agent)).toBe(true)
-      expect(currentIntentSpec(agent.session)?.constraints).toContain('按消息字面产物（推荐）')
+    const listed = await runIntentHeuristicAction({ action: 'list' }, intentHeuristicsPath(), signal)
+    expect(listed.heuristics).toHaveLength(1)
+    expect(listed.heuristics[0]?.id).toBe(added.heuristics[0]?.id)
+
+    // No in-memory state survives between calls, so this load is what another
+    // process reads from the same user-level document.
+    const reloaded = await loadIntentHeuristics(intentHeuristicsPath())
+    expect(reloaded).toHaveLength(1)
+    expect(reloaded[0]?.match.pattern).toBe('你读过')
+    await expect(readFile(intentHeuristicsPath(), 'utf8')).resolves.toContain('"version": 1')
+  })
+
+  test('rejects a duplicate id and an unknown id without rewriting the document', async () => {
+    await runIntentHeuristicAction({ ...learnedAnswer(), id: 'dup' }, intentHeuristicsPath(), signal)
+    await expect(runIntentHeuristicAction({ ...learnedAnswer(), id: 'dup' }, intentHeuristicsPath(), signal))
+      .rejects.toThrow('already exists')
+    await expect(runIntentHeuristicAction({ action: 'disable', id: 'missing' }, intentHeuristicsPath(), signal))
+      .rejects.toThrow('no heuristic has id')
+    expect(await loadIntentHeuristics()).toHaveLength(1)
+  })
+})
+
+describe('intent contract row', () => {
+  test('registers the two tools and the static pre-ask section', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(SystemPrompt, { personaPrefix: '' })
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(NativeToolRegistry)
+    // A tool the row must leave untouched, registered before the row mounts.
+    const write = defineTool({
+      lease: 'write',
+      name: 'write',
+      description: 'Write a file.',
+      parameters: { path: { type: 'string', required: true } },
+      output: {
+        schema: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { ok: { type: 'boolean', required: true } },
+        },
+        render: () => [{ type: 'text', text: 'written' }],
+      },
+      async execute() {
+        return { ok: true }
+      },
+    })
+    try {
+      ctx.tools.register(write)
+      await ctx.plugin(intentContractPlugin, { intentContract: true })
+
+      expect(ctx.tools.get('intent_check')?.lease).toBe('read')
+      expect(ctx.tools.get('intent_heuristic')?.lease).toBe('exempt')
+      expect(ctx.tools.get('write')).toBe(write)
+
+      const assembly = await ctx.systemPrompt.assemble({})
+      const section = assembly.sections.find(entry => entry.name === INTENT_CONTRACT_SECTION_NAME)
+      expect(section?.text).toContain('intent_check')
+      expect(section?.text).toContain('intent_heuristic')
     } finally {
       await ctx.fiber.dispose()
     }
   })
 
-  it('asks the README boundary for "打包 jira 脚本 + README" and defaults to the status quo', async () => {
-    const { ctx, agent } = await mount([
-      toolCallResponse('ask', 'ask_user_question', {
-        questions: [{
-          id: 'readme',
-          question: 'README 的边界？',
-          options: [{ label: '只写现状（推荐）' }, { label: '含变更历史' }],
-        }],
-      }),
-      toolCallResponse('w1', 'write', { path: 'README.md', content: 'x' }),
-      textResponse('完成'),
-    ])
-    try {
-      send(agent, '打包 jira 脚本 + README')
-      await waitForIdle(ctx, agent)
-
-      expect(specStatuses(agent)).toEqual(['draft', 'questioning', 'confirmed'])
-      const confirmed = currentIntentSpec(agent.session)
-      expect(confirmed?.status).toBe('confirmed')
-      expect(confirmed?.resolution).toBe('只写现状（推荐）')
-      expect(resultText(agent, 'w1')).toBe('written')
-    } finally {
-      await ctx.fiber.dispose()
-    }
-  })
-
-  it('does not compile an explicit request', async () => {
-    const { ctx, agent } = await mount([
-      toolCallResponse('w1', 'write', { path: 'types.ts', content: 'x' }),
-      textResponse('完成'),
-    ])
-    try {
-      send(agent, '把 packages/core/agent/src/types.ts 第 3 行改成 X')
-      await waitForIdle(ctx, agent)
-
-      expect(specStatuses(agent)).toEqual([])
-      expect(resultText(agent, 'w1')).toBe('written')
-    } finally {
-      await ctx.fiber.dispose()
-    }
-  })
-
-  it('compiles the 39-character session-f6005018 request and asks before writing', async () => {
-    const { ctx, agent } = await mount([
-      toolCallResponse('ask', 'ask_user_question', {
-        questions: [{
-          id: 'readme',
-          question: 'README 的边界？',
-          options: [{ label: '只写现状（推荐）' }, { label: '含变更历史' }],
-        }],
-      }),
-      toolCallResponse('w1', 'write', { path: 'README.md', content: 'x' }),
-      textResponse('完成'),
-    ])
-    try {
-      send(agent, '打包你的jira访问脚本和知识库mcp访问脚本，附上一个readme和使用建议')
-      await waitForIdle(ctx, agent)
-
-      expect(specStatuses(agent)).toEqual(['draft', 'questioning', 'confirmed'])
-      expect(currentIntentSpec(agent.session)?.resolution).toBe('只写现状（推荐）')
-      expect(resultText(agent, 'w1')).toBe('written')
-    } finally {
-      await ctx.fiber.dispose()
-    }
-  })
-
-  it('confirms a pending topic from a short correction with no further question', async () => {
-    const { ctx, agent } = await mount([
-      textResponse('请确认要产出什么。'),
-      toolCallResponse('w1', 'write', { path: 'a.txt', content: 'x' }),
-      textResponse('完成'),
-    ])
-    try {
-      send(agent, '打包知识库与mcp脚本')
-      await waitForIdle(ctx, agent)
-      send(agent, '就写现状')
-      await waitForIdle(ctx, agent)
-
-      expect(specStatuses(agent)).toEqual(['draft', 'confirmed'])
-      expect(currentIntentSpec(agent.session)?.constraints).toContain('就写现状')
-      expect(resultText(agent, 'w1')).toBe('written')
-    } finally {
-      await ctx.fiber.dispose()
+  test('intercepts no other tool and writes no Session event', async () => {
+    for (const file of ['intent-contract-plugin.ts', 'intent-tools.ts', 'intent-heuristics.ts']) {
+      const text = await source(file)
+      expect(text).not.toContain("'tools/pre-execute'")
+      expect(text).not.toContain("'tools/result'")
+      expect(text).not.toContain("'agent/pre-step'")
+      expect(text).not.toContain("'ask_user_question'")
+      expect(text).not.toContain("'intent/spec'")
     }
   })
 })
