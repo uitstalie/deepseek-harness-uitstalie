@@ -1,5 +1,7 @@
 # 09 · `writing_lint` 与写作材料
 
+> 状态：现行｜2026-12-10｜2026-12-10 增 opaque_shorthand 分组与先英文后译
+
 一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：所有档位默认可见（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤，2026-12-01 起；该常量现同时含 `writing_lint` 与 `workspace_message`），租约分类已按只读处理。
 
 ## 1. 工具现状
@@ -38,6 +40,18 @@
 | `alignment` / `calibration` | 与旧 `static-check.js` 的对账、四条"为什么不进机检"的证据 |
 
 检查面按 assets README 共 19 项（表格 18 行，`heading.*` 一行拆成问句与口语连接词两项）：`word.jargon` / `word.cliche` / `word.machine` / `word.spoken` / `word.framework` / `pattern.parallel` / `pattern.dash` / `pattern.meta` / `pattern.self_defense` / `pattern.local_path` / `spec.*` / `refs.*` / `tags.balance` / `fig.caption` / `heading.question` / `heading.colloquial` / `sentence.colon` / `table.cols` / `sentence.length`。级别约定：内部工序词、八股词、机器信息、对举、破折号、元叙述、本地路径、规格与引用 → error；口活动补、自造框架词、自我辩护 → warn；句长 → info。
+
+2026-12-10 增补 `opaque_shorthand` 分组（面向用户的文字不许出现读者解不开的记号）：
+
+| 检查项 | 判据 | 级别 |
+|---|---|---|
+| `shorthand.abbrev` | 正文里未解释的全大写缩写（≥8 字符，如跨下划线常量名） | warn |
+| `shorthand.stage` | 阶段代号（`Phase 2`、`阶段3`、`[PS]\d` 形态） | warn |
+| `shorthand.symbol` | 正文中的箭头与数学符号（`→ ← ≈ Δ ⇒ ≥ ≤`），图表与公式块豁免 | info |
+| `shorthand.code_line` | 行首方案编号（`[I-Z]\d+[.、]` 之类）与连续两个缩写 | warn |
+| `shorthand.path_flood` | 单句出现三段以上路径，建议移到括号或附录 | info |
+
+同批加入 `prompt_only` 两条（脚本不查、靠写）：先写英文成稿再翻译，只交译文；代号第一次出现必须用一句普通话解释。写作规范正文见 [2026-12-10-意图确认与快速检索](2026-12-10-意图确认与快速检索.md) 第六节。
 
 ### 1.4 已知限制
 
