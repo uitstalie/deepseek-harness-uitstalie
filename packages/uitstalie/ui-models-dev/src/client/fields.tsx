@@ -78,8 +78,12 @@ export function CredentialFields(props: {
   apiKeyRefLabel: string
   oauthLabel: string
   oauthNoneLabel: string
+  apiKey?: string
+  apiKeyLabel?: string
+  apiKeyPlaceholder?: string
   onApiKeyRef: (value: string) => void
   onOAuth: (value: string) => void
+  onApiKey?: (value: string) => void
 }) {
   return (
     <>
@@ -90,6 +94,17 @@ export function CredentialFields(props: {
         value={props.oauth}
         onChange={props.onOAuth}
       />
+      {props.apiKey === undefined || props.onApiKey === undefined || props.apiKeyLabel === undefined
+        ? null
+        : (
+          <TextField
+            label={props.apiKeyLabel}
+            type="password"
+            value={props.apiKey}
+            {...(props.apiKeyPlaceholder === undefined ? {} : { placeholder: props.apiKeyPlaceholder })}
+            onChange={props.onApiKey}
+          />
+        )}
     </>
   )
 }

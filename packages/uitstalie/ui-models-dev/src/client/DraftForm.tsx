@@ -102,18 +102,15 @@ export function DraftForm(props: DraftFormProps) {
       <CredentialFields
         apiKeyRef={draft.apiKeyRef}
         oauth={draft.oauth}
+        apiKey={draft.apiKey}
+        apiKeyLabel={t('fieldApiKey')}
+        apiKeyPlaceholder={t('apiKeyPlaceholder')}
         apiKeyRefLabel={t('fieldApiKeyRef')}
         oauthLabel={t('fieldOAuth')}
         oauthNoneLabel={t('oauthNone')}
         onApiKeyRef={patch.apiKeyRef}
         onOAuth={patch.oauth}
-      />
-      <TextField
-        label={t('fieldApiKey')}
-        type="password"
-        value={draft.apiKey}
-        placeholder={t('apiKeyPlaceholder')}
-        onChange={patch.apiKey}
+        onApiKey={patch.apiKey}
       />
       <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
       <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
