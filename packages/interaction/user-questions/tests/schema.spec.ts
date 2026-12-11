@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askUserQuestionOutputSchema, askUserQuestionParameters } from '../src/index.ts'
+import { askUserQuestionOutputSchema, askUserQuestionParameters } from '../src/schema.ts'
 
 describe('ask-user schema', () => {
   it('describes the questions the model asks', () => {

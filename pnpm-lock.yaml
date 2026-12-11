@@ -17661,9 +17661,6 @@ importers:
 
   packages/interaction/tool-ask-user:
     dependencies:
-      '@deepseek-ai/dsh-ask-user-schema':
-        specifier: workspace:*
-        version: link:../../util/ask-user-schema
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -24264,9 +24261,6 @@ importers:
       '@deepseek-ai/dsh-agent':
         specifier: workspace:*
         version: link:../../core/agent
-      '@deepseek-ai/dsh-ask-user-schema':
-        specifier: workspace:*
-        version: link:../../util/ask-user-schema
       '@deepseek-ai/dsh-dafeiyu':
         specifier: workspace:*
         version: link:../dafeiyu
@@ -24300,6 +24294,9 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
+      '@deepseek-ai/dsh-user-questions':
+        specifier: workspace:*
+        version: link:../../interaction/user-questions
       '@deepseek-ai/dsh-workspace':
         specifier: workspace:*
         version: link:../../workspace/workspace
@@ -24319,15 +24316,6 @@ importers:
       '@deepseek-ai/dsh-sandbox-policy':
         specifier: workspace:*
         version: link:../../sandbox/sandbox-policy
-
-  packages/util/ask-user-schema:
-    devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: workspace:~
-        version: link:../../../vendor/cordis
-      '@deepseek-ai/dsh-tools':
-        specifier: workspace:*
-        version: link:../../core/tools
 
   packages/util/atomic-write:
     devDependencies:

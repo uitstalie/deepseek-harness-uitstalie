@@ -43,7 +43,6 @@ const NO_MODEL_EXPERIENCE_SECTION: Readonly<Record<string, string>> = {
   'packages/util/workspace-path': 'The package only formats Workspace paths for browser UI; it never constructs model input.',
   'packages/util/values': 'The package only validates, snapshots, compares, freezes, or rejects caller-owned values; consumers own every model-facing use.',
   'packages/util/shell-result-meta': 'The package only narrows a settled result\'s persisted metadata; dsh-tool-bash and the Client card own every rendered use.',
-  'packages/util/ask-user-schema': 'The package only declares the ask-user wire schema; both ask-user tools carry it into their own model-facing definitions.',
   'packages/util/official-bundles': 'The package only lists bundle package names and their display metadata; the loaded plugin tree owns model context.',
   'packages/util/code-language': 'The package only maps a filename suffix to a syntax-highlighting language id; the read consumer owns the persisted hint.',
 }

@@ -39,7 +39,7 @@
       "path": "../../util/error"
     },
     {
-      "path": "../../util/ask-user-schema"
+      "path": "../../interaction/user-questions"
     },
     {
       "path": "../../util/home-paths"

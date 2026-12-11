@@ -30,9 +30,6 @@
       "path": "../../core/tools"
     },
     {
-      "path": "../../util/ask-user-schema"
-    },
-    {
       "path": "../user-questions"
     }
   ]
