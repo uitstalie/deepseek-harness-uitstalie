@@ -19,6 +19,11 @@ describe('creation recommendation after an explicit wish', () => {
   let page: Page
 
   beforeAll(async () => {
+    // The shipped preset deliberately excludes the `official-plugins` and
+    // `personalized-pages` skills (`bundle/web-app/presets/cordis.patch.yml`'s
+    // `excludedSkills` and the all-in-one overlay's action-cards note), so the
+    // replayed receipt records `SKILL_NOT_FOUND` by design: it is the exclusion's
+    // consequence, not a missing capability.
     scaffold = await launchWebScaffold({ replayFixture: fixture, compareReplaySession: true,
       actionCards: true,
     })

@@ -36,6 +36,11 @@ describe('official connector recommendation for a task that needs the app', () =
     root = await mkdtemp(join(tmpdir(), 'connector-recommendations-web-'))
     const overlay = join(root, 'cordis.patch.yml')
     await writeFile(overlay, `- id: plugin-manager\n  config: ${JSON.stringify({ pnpmCommand: process.execPath })}\n`)
+    // The shipped preset deliberately excludes the `official-plugins` and
+    // `personalized-pages` skills (`bundle/web-app/presets/cordis.patch.yml`'s
+    // `excludedSkills` and the all-in-one overlay's action-cards note), so the
+    // replayed receipt records `SKILL_NOT_FOUND` by design: it is the exclusion's
+    // consequence, not a missing capability.
     scaffold = await launchWebScaffold({ replayFixture: fixture, compareReplaySession: true, actionCards: true, extraOverlayPath: overlay })
     // The model-visible catalog lists the Connectors tab bundle and the connectors; other shipped plugins vary by Host.
     // Keep the real inventory read so the profile changes the card makes appear in what it lists.
