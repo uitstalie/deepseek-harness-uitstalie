@@ -162,7 +162,7 @@ async function harness(options: HarnessOptions = {}) {
 }
 
 const mark = (session: SessionInterface, marks: string[]): SessionEvent =>
-  session.append('cache-test/mark', { marks })
+  session.append('cache-test/mark', { marks }, { ignorable: true })
 
 const endTurn = (session: SessionInterface): SessionEvent =>
   session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
@@ -262,7 +262,7 @@ describe('SessionProjectionCache write policy', () => {
     const created = whenWritten(ctx, id)
     const session = await createLiveSession(ctx, {
       id,
-      seed: [{ type: 'cache-test/mark', seq: 0, time: 1, data: { marks: ['seed'] } }] as SessionEvent[],
+      seed: [{ type: 'cache-test/mark', seq: 0, time: 1, data: { marks: ['seed'] }, ignorable: true }] as SessionEvent[],
     })
     await created
     expect((await storedRows(root, session.id))?.['cache-test/marks']?.val)
@@ -802,6 +802,7 @@ describe('SessionProjectionCache cold-read seeding', () => {
         seq: SessionSeq(events.length),
         time: events.length,
         data: { marks: m },
+        ignorable: true,
       })
     }
     events.push({

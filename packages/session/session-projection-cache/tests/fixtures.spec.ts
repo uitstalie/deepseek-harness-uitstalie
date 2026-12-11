@@ -131,7 +131,7 @@ async function placeDoc(root: string, id: string, name: string): Promise<Fixture
  */
 async function assertRewrite(ctx: Context, root: string, id: SessionId): Promise<void> {
   const session = await createLiveSession(ctx, { id })
-  session.append('fixtures-test/set-title', { title: '重写标题' })
+  session.append('fixtures-test/set-title', { title: '重写标题' }, { ignorable: true })
   await ctx.sessionProjectionCache.write(session)
   const path = join(root, projectionCacheDomainSpec.name, 'sessions', `${id}.json`)
   const doc = JSON.parse(await readFile(path, 'utf8')) as FixtureDoc
@@ -311,9 +311,10 @@ describe('archived version recovery', () => {
     roots.push(root)
     const sessionsDir = join(root, projectionCacheDomainSpec.name, 'sessions')
     await mkdir(sessionsDir, { recursive: true })
-    // Current-version stamp, hopeless record content: no compat rung can save it.
+    // A predecessor stamp puts a hopeless record under the backup-and-skip
+    // policy: an older accepted version is disposable, and the boot survives.
     await writeFile(join(sessionsDir, 'broken.json'), JSON.stringify({
-      version: projectionCacheDomainSpec.version,
+      version: 6,
       record: { identity: { createdAt: 'not-a-number' }, rows: 'not-an-object' },
     }))
     const good = await placeDoc(root, brandString<SessionId>('survivor'), 'v5-session-doc.json')
@@ -353,5 +354,28 @@ describe('archived version recovery', () => {
       ['title'],
     )).toBeUndefined()
     await assertRewrite(ctx, root, brandString<SessionId>('survivor'))
+  })
+
+  it('fails the boot when a record stamped by the current version fails schema validation', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-projcache-fx-'))
+    roots.push(root)
+    const sessionsDir = join(root, projectionCacheDomainSpec.name, 'sessions')
+    await mkdir(sessionsDir, { recursive: true })
+    // The current stamp makes this corruption, not a legacy shape: backup-and-skip
+    // must not hide a writer that produced data its own schema rejects.
+    await writeFile(join(sessionsDir, 'corrupt.json'), JSON.stringify({
+      version: projectionCacheDomainSpec.version,
+      record: { identity: { createdAt: 'not-a-number' }, rows: 'not-an-object' },
+    }))
+
+    const ctx = new Context()
+    contexts.push(ctx)
+    await ctx.plugin(Storage)
+    await ctx.plugin({ name: storageJsonName, inject: storageJsonInject, apply: storageJsonApply, Config: storageJsonConfig }, { root })
+    await ctx.plugin({ name: storageDomainName, inject: storageDomainInject, apply: storageDomainApply, Config: storageDomainConfig }, { backend: 'json' })
+    await ctx.plugin(SessionStore)
+    await ctx.plugin(SessionProjectionRegistry)
+    await expect(ctx.plugin(SessionProjectionCache, { writeEveryEvents: 100, writeIntervalMs: 60_000 }))
+      .rejects.toMatchObject({ code: 'invalid-record' })
   })
 })

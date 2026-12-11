@@ -228,7 +228,7 @@ describe('fork boundaries inside an open turn', () => {
 
   it('leaves a plugin bracket left open at the cut untouched (log-only locks belong to their owner)', async () => {
     const { ctx, source } = await openTurnSource('open-bracket')
-    source.append('test/bracket-open', { id: 'op-live' })
+    source.append('test/bracket-open', { id: 'op-live' }, { ignorable: true })
 
     const child = (await forkLive(ctx, source, lastSeq(source), brandString<SessionId>('open-bracket-child')))
 
