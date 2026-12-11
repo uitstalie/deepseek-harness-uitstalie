@@ -9059,7 +9059,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'DispatchTaskInput',
-    declaration: 'export interface DispatchTaskInput {\n    readonly workspaceId: string;\n    readonly goal?: string;\n    readonly title?: string;\n    readonly acceptance?: readonly string[];\n    readonly boundaries?: readonly string[];\n    readonly outputForm?: readonly string[];\n    readonly intentId?: string;\n    readonly intentVersion?: number;\n    readonly coverage?: readonly TaskCoverage[];\n    readonly nonCoverage?: readonly TaskNonCoverage[];\n    readonly taskType?: TaskType;\n    readonly budget?: TaskBudget;\n    readonly targetSessionId?: string;\n    readonly note?: string;\n    readonly requestId?: string;\n}',
+    declaration: 'export interface DispatchTaskInput extends CreateTaskFields {\n    readonly workspaceId: string;\n}',
   },
   {
     name: 'DocumentRenderer',
@@ -13618,24 +13618,8 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type TableValueOf<S extends DomainSpec, N extends keyof S[\'tables\']> = S[\'tables\'][N] extends DomainTableSpec<string, infer V> ? V : never;',
   },
   {
-    name: 'TaskBudget',
-    declaration: 'export interface TaskBudget {\n    readonly maxRounds?: number | undefined;\n    readonly maxTokens?: number | undefined;\n    readonly maxWallClockMs?: number | undefined;\n}',
-  },
-  {
-    name: 'TaskCoverage',
-    declaration: 'export interface TaskCoverage {\n    readonly point: string;\n    readonly brief: string;\n    readonly note?: string | undefined;\n}',
-  },
-  {
-    name: 'TaskNonCoverage',
-    declaration: 'export interface TaskNonCoverage {\n    readonly point: string;\n    readonly reason: string;\n}',
-  },
-  {
     name: 'TaskStatus',
     declaration: 'export type TaskStatus = \'pending\' | \'in_progress\' | \'waiting_review\' | \'done\' | \'blocked\' | \'cancelled\';',
-  },
-  {
-    name: 'TaskType',
-    declaration: 'export type TaskType = \'analysis-diagnosis\' | \'fix\' | \'test-verification\' | \'migration-deployment\' | \'design-document\' | \'other\';',
   },
   {
     name: 'TeamTaskAction',
