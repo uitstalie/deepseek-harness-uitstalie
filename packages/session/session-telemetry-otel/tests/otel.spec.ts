@@ -19,6 +19,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { recordFeedback } from '@deepseek-ai/dsh-command-feedback'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import SessionStore from '@deepseek-ai/dsh-session-store'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { SESSION_FORMAT_VERSION, type SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
 import MessageFeedbackService from '@deepseek-ai/dsh-message-feedback'
 import * as JsonlPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
@@ -562,6 +563,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
     try {
       await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionStore)
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(JsonlPersistence, { root, compression: 'none' })
       await ctx.plugin(MessageFeedbackService, { maxNoteBytes: 1024 })
       await ctx.plugin(OpenTelemetrySessionBackend, {
@@ -643,6 +645,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
     try {
       await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionStore)
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(JsonlPersistence, { root, compression: 'none' })
       await ctx.plugin(MessageFeedbackService, { maxNoteBytes: 1024 })
       await ctx.plugin(OpenTelemetrySessionBackend, { mode, exporter: { url }, processor: { scheduledDelayMillis: 1 } })
@@ -701,6 +704,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
     try {
       await ctx.plugin(MemorySessionDataService)
       await ctx.plugin(SessionStore)
+      await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(JsonlPersistence, { root, compression: 'none' })
       await ctx.plugin(MessageFeedbackService, { maxNoteBytes: 1024 })
       await ctx.plugin(OpenTelemetrySessionBackend, { mode, exporter: { url }, processor: { scheduledDelayMillis: 1 } })
@@ -923,7 +927,7 @@ describe('OpenTelemetrySessionBackend per-batch record format', () => {
       const childId = brandString<SessionId>('parity-child')
       const child = await createLiveSession(ctx, { id: childId, seed: parent.snapshotEvents(),
         inheritedEventCount: parent.seq,
-        meta: { ...parent.header, parentSession: parent.id, isSeeded: true }, })
+        meta: { ...parent.header, parentSession: parent.id, isSeeded: true } })
       child.append('turn/start', { turn: 2 })
       recordFeedback(child, { text: 'parity feedback' })
       await fiber.dispose()
