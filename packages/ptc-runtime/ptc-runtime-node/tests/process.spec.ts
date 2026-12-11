@@ -9,6 +9,23 @@ import { createProcessRpc } from '../src/rpc.ts'
 import type { HostMethods, ProgramMethods } from '../src/protocol.ts'
 import { decodePtcJsonWire, encodePtcJsonWire } from '../src/json-wire.ts'
 
+/**
+ * Drop Node's module-type notices for the copied source closure. The fixture
+ * writes `process.ts` into a directory with no `package.json`, so Node reports
+ * the typeless entry and its ESM reparse while it loads the module; every other
+ * stderr line from the child still fails the assertion.
+ * @param output - captured child stderr.
+ * @returns the output without those notices.
+ */
+function withoutModuleTypeNotice(output: string): string {
+  return output
+    .replace(/^.*\[MODULE_TYPELESS_PACKAGE_JSON\] Warning: [^\n]*\n?/gmu, '')
+    .replace(/^Reparsing as ES module because module syntax was detected\.[^\n]*\n/gmu, '')
+    .replace(/^To eliminate this warning, add "type": "module"[^\n]*\n/gmu, '')
+    .replace(/^\(Use `node --trace-warnings[^\n]*\n/gmu, '')
+    .replace(/^\n/gmu, '')
+}
+
 it.each(['awaited', 'unawaited', 'unawaited script'] as const)('boots an unbuilt source closure outside the workspace with %s tool calls', async (scenario) => {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-node-source-'))
   onTestFinished(async () => { await rm(directory, { recursive: true, force: true }) })
@@ -64,6 +81,6 @@ it.each(['awaited', 'unawaited', 'unawaited script'] as const)('boots an unbuilt
   expect(await completed.promise).toEqual(scenario === 'awaited' ? { answer: 42, env: {} } : 42)
   channel.$close()
   expect(await finished).toBe(0)
-  expect(stderr).toBe('')
+  expect(withoutModuleTypeNotice(stderr)).toBe('')
   expect(logs).toEqual([])
 })
