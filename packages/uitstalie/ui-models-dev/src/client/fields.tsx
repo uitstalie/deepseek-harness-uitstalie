@@ -94,9 +94,10 @@ export function CredentialFields(props: {
         value={props.oauth}
         onChange={props.onOAuth}
       />
-      {props.apiKey === undefined || props.onApiKey === undefined || props.apiKeyLabel === undefined
-        ? null
-        : (
+      {props.apiKey !== undefined
+        && props.onApiKey !== undefined
+        && props.apiKeyLabel !== undefined
+        && (
           <TextField
             label={props.apiKeyLabel}
             type="password"
