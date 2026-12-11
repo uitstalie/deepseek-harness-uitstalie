@@ -364,6 +364,10 @@ export class Session implements SessionInterface {
     return this.batchPublication
   }
 
+  // The two append signatures restate the Session interface's overloads; their
+  // parameter lists are fixed by the public log contract, so the copy is
+  // deliberate and the clone detector is told to skip it.
+  /* jscpd:ignore-start */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
 
   append<T extends SessionEventType>(
@@ -371,6 +375,7 @@ export class Session implements SessionInterface {
     data: SessionEventMap[T],
     ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
   ): SessionEvent<T>
+  /* jscpd:ignore-end */
   append(
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],

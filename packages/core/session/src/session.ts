@@ -129,7 +129,9 @@ export interface Session {
    * @returns immutable committed events in the same order.
    * @throws if the Session cannot accept writes, including an empty append, or any candidate or synchronous dispatch validation fails.
    */
+  /* jscpd:ignore-start */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
+  /* jscpd:ignore-end */
 
   /**
    * Append one typed event to the log and synchronously notify observers via
@@ -175,11 +177,13 @@ export interface Session {
    *   append reentered while this acceptance/publication boundary is open also
    *   rejects before the log changes.
    */
+  /* jscpd:ignore-start */
   append<T extends SessionEventType>(
     type: T,
     data: SessionEventMap[T],
     ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
   ): SessionEvent<T>
+  /* jscpd:ignore-end */
 
   /**
    * The {@link EpochHeader} in force after the log's last header event — the
