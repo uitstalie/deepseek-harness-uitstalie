@@ -19,6 +19,8 @@ import * as LlmPlugin from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as SessionPlugin from '@deepseek-ai/dsh-session'
 import * as SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
+import * as SessionStorePlugin from '@deepseek-ai/dsh-session-store'
+import * as SessionDataPlugin from '@deepseek-ai/dsh-session-data-persisted'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
 import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
 import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native'
@@ -51,6 +53,8 @@ async function boot(project: string): Promise<Context> {
   const modules = new Map<string, unknown>([
     ['@deepseek-ai/dsh-llm', LlmPlugin],
     ['@deepseek-ai/dsh-session', SessionPlugin],
+    ['@deepseek-ai/dsh-session-store', SessionStorePlugin],
+    ['@deepseek-ai/dsh-session-data-persisted', SessionDataPlugin],
     ['@deepseek-ai/dsh-session-projection', SessionProjectionPlugin],
     ['@deepseek-ai/dsh-system-prompt', SystemPromptPlugin],
     ['@deepseek-ai/dsh-tools', ToolsPlugin],
