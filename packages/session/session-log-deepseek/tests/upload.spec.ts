@@ -519,19 +519,16 @@ describe('incremental DeepSeek session-log upload', () => {
     expect(restored.fields.dsh_session_log).toMatchObject({ afterSeq: -1, throughSeq: 0 })
   })
 
-  it('reports a throwing exclusion and omits its log contribution without acknowledgement', async () => {
+  it('fails the preparation of a throwing exclusion and leaves no unacknowledged upload', async () => {
     const { ctx, session } = await harness('failed-exclusion')
     session.append('turn/start', { turn: 1 })
     const failure = new Error('upload exclusion failed')
-    const warnings: unknown[][] = []
-    ctx.logger.exporter({ levels: { default: LoggerLevel.WARN }, export: (message) => { if (message.type === 'warn') warnings.push(message.args) } })
     const dispose = ctx.sessionLogDeepSeek.registerExclusion(() => { throw failure })
-    const prepared = await ctx.deepseekLlmApiExtensions.prepare({ body: body(), ...endpoint, sessionId: session.id })
-    expect(prepared.fields).not.toHaveProperty('dsh_session_log')
-    await prepared.accept()
+    // The registry forwards a failing provider, and the adapter reports the
+    // request as REQUEST_EXTENSION instead of sending it without the field.
+    await expect(ctx.deepseekLlmApiExtensions.prepare({ body: body(), ...endpoint, sessionId: session.id }))
+      .rejects.toBe(failure)
     expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(-1)
-    expect(session.snapshotEvents()).toHaveLength(1)
-    expect(warnings).toEqual([[expect.stringContaining('omitting field "dsh_session_log"'), failure]])
     await dispose()
     const restored = await ctx.deepseekLlmApiExtensions.prepare({ body: body(), ...endpoint, sessionId: session.id })
     expect(restored.fields.dsh_session_log).toMatchObject({ afterSeq: -1, throughSeq: 0 })
