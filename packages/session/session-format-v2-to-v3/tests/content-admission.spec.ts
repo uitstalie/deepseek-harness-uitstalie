@@ -86,6 +86,9 @@ describe('V2 content admission', () => {
     const stream = [
       { type: 'text-chunks', time0: 1, index: 0, dt: [0], texts: [JSON.stringify(opaque), ''] },
       { type: 'tool-call-chunks', time0: 1, index: 1, id: 'opaque-call', name: 'read', dt: [], args: [JSON.stringify(opaque)] },
+      { type: 'chunk', time: 1, chunk: { type: 'block-end', index: 1, block: {
+        type: 'tool-call', id: 'opaque-call', name: 'read', arguments: JSON.stringify(opaque),
+      } } },
       { type: 'chunk', time: 1, chunk: { type: 'finish', reason: { kind: 'tool-calls' }, replayState } },
     ]
     const nestedDispatch = { ...dispatch, arguments: opaque }

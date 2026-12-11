@@ -6,6 +6,7 @@ import type { SessionFormatEvent, SessionFormatEventRun, SessionFormatJsonObject
 import { assertReleasedV2Header } from '@deepseek-ai/dsh-session-format-v1-to-v2'
 import { assertEvent, canonicalizeTransformedEvent, record, SURFACE_TYPES } from './payload.ts'
 import { remapEvent } from './references.ts'
+import { repairV2AssistantStream } from './stream.ts'
 import { assertReleasedV3Header } from './validation.ts'
 
 /** Promote system prompts, remap audited references, and canonicalize envelopes and PTC vocabulary. */
@@ -52,6 +53,10 @@ class ReleasedV2ToV3Stage implements SessionFormatMigrationStage {
       const prompt = typeof system === 'string' ? system : ''
       if (prompt !== this.prompt) this.emitSystem(prompt, event, context)
       source = { ...event, data: { ...data, header } }
+    }
+    if (event.type === 'assistant/message') {
+      const repaired = repairV2AssistantStream(data, `format v2 assistant/message at seq ${event.seq}`)
+      if (repaired !== data) source = { ...source, data: repaired }
     }
     if (SURFACE_TYPES.has(event.type) && this.head === undefined) {
       throw new SessionFormatUnsupportedMigrationError('format v2 surface before first step cannot acquire a system head without changing chronology')

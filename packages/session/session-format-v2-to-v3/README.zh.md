@@ -9,7 +9,7 @@ kind: "package-library"
 
 ## 概述
 
-将受支持的已发布 V2 会话恢复为 V3，同时保留历史请求含义。本页是这条相邻迁移边的单一规范真源：先说明转换、保留与拒绝的内容，再单独说明原生 V3 准入。本库将系统提示词提升为消息，重映射本地事件引用，转换 PTC 与预设名称，并规范化信封。持久化通过静态目录使用本库；本库不读取或发布文件。
+将受支持的已发布 V2 会话恢复为 V3，同时保留历史请求含义。本页是这条相邻迁移边的单一规范真源：先说明转换、保留与拒绝的内容，再单独说明原生 V3 准入。本库将系统提示词提升为消息，重映射本地事件引用，转换 PTC 与预设名称，规范化信封，并落定缺少流 `block-end` 的已发布工具调用。持久化通过静态目录使用本库；本库不读取或发布文件。
 
 ## 目录
 
@@ -20,6 +20,7 @@ kind: "package-library"
   - [序列引用与继承](#sequence-references)
   - [PTC 词汇](#ptc-vocabulary)
   - [规范信封与工具错误](#canonical-envelopes)
+  - [助手流修复](#assistant-stream-repair)
   - [投递保护](#delivery-guards)
   - [源审计与拒绝](#source-audit)
 - [原生 V3 准入](#native-v3-admission)
@@ -109,6 +110,11 @@ const targetHeader = sessionFormatV2ToV3.migrateHeader(sourceHeader)
 
 源 surface 事件本就要求位置标记；迁移不虚构缺失的追加标记。带有 `data.error` 的 `tool/result` 要求其唯一工具结果块携带 `isError: true`。失败结果可以省略结构化错误身份。矛盾结果会被拒绝，绝不通过添加 `isError` 或删除诊断来修复。普通工具与 PTC 生命周期关系仍须在这些事件本地检查后验证。
 
+<a id="assistant-stream-repair"></a>
+### 助手流修复
+
+持久化的工具调用需要它的 `block-end`：只有该 chunk 携带权威的 id 与 name，因此未闭合的调用无法装配，也不能被赋予合成身份。部分已发布的 V2 写入方打包了增量并落定了消息内容，却没有发出该 chunk。对于 `assistant/message`，本边从 `message.content` 中 id 相同的 tool-call 块落定每个未闭合调用，在该块最后一次累积的 run 之后插入一个 `block-end` chunk，使每个增量都保留；其时间取该 run 最后一个成员的时间，并以紧随其后的 chunk 时间封顶。已经闭合该调用的流原样返回；中断消息保留未闭合调用，因为中断先于派发，已落定内容本就不含从未运行的调用。打包 run 缺少 id，或找不到恰好一个匹配的已落定内容块时，抛出 `SessionFormatUnsupportedMigrationError`，而不虚构身份。`assistant/attempt` 流不会为保留的消息装配，因此不做修复。
+
 <a id="delivery-guards"></a>
 ### 投递保护
 
@@ -131,7 +137,7 @@ V2 `session-log-deepseek/delivery-accepted` 若携带 `data.sessionFormatVersion
 
 所有位置共用同一历史种类集合；未完成的起始记录不能引入未知种类。未知种类和归本格式所有的畸形块都会拒绝整次迁移；目录恢复报告 `SessionFormatUnsupportedMigrationError`。诊断标明源事件类型、源序号、包含索引的完整载荷路径和违反的规则。未知种类错误标明违规种类；已知块的畸形错误标明种类和字段错误。畸形内容容器或缺失块报告其位置，而不虚构种类。拒绝时，持久化保留源字节且不发布后继代。
 
-准入不改写内容。特别是，内嵌流虽然接受归本格式所有的块字段检查，其字节仍保持不变。工具参数、`replayState.response` 和 `replayState.blocks` 保持不透明；任意 JSON 内的同名字段不会触发此审计。文件附件元数据接受校验，但标识或字节计数不会被解释为 Session 引用。这不是通用 schema 审计或递归坐标推断，原生 V3 扩展准入与此分开。
+准入不改写内容，只有一个例外：打包了工具调用却缺少收尾 `block-end` 的内嵌助手流，会按[助手流修复](#assistant-stream-repair)落定。除此之外，内嵌流虽然接受归本格式所有的块字段检查，其字节仍保持不变。工具参数、`replayState.response` 和 `replayState.blocks` 保持不透明；任意 JSON 内的同名字段不会触发此审计。文件附件元数据接受校验，但标识或字节计数不会被解释为 Session 引用。这不是通用 schema 审计或递归坐标推断，原生 V3 扩展准入与此分开。
 
 首个步骤前的 surface 事件、开放步骤外的提示词变化或生成标识冲突，会抛出 `SessionFormatUnsupportedMigrationError`，而非移动事件或虚构归属。源字段格式错误、缺失位置、无效引用、不一致切点、投递违规与矛盾工具结果，会在直接阶段或目标校验器中抛出格式错误。目录将迁移阶段和转换后目标校验失败报告为类型化的不支持迁移；物理解码失败仍按所选恢复策略归类为损坏。本迁移边不修复源或目标，不回退代次，也不改写文件。
 
@@ -157,7 +163,7 @@ V2 `session-log-deepseek/delivery-accepted` 若携带 `data.sessionFormatVersion
 
 [阶段](src/migration.ts)拥有每份产物独立的同步序列映射、消息身份集合和提示词/生命周期状态。紧凑事件段增量展开。[编解码器](src/codec.ts)复用冻结的 V2 分帧；[恢复器](src/validation.ts)先校验 V3 结构，再向冻结的普通关系校验提供私有 system/PTC/修复标识与端点视图。该视图为投递检查保留实际目标代次，且绝不对外返回：恢复返回原始 V3 产物与身份。冻结的 V0 到 V1 和 V1 到 V2 语义保持不变。
 
-[组合目录测试](tests/combined-migration.spec.ts)验证转换组合与原生重新打开；[迁移测试](tests/migration.spec.ts)和[规范测试](tests/canonical-envelopes.spec.ts)固定保留与拒绝规则。[持久化集成](../session-persistence-jsonl/tests/v2-ptc-migration.spec.ts)负责发布证据。[已发布格式决策](../../../.agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.zh.md)负责将相邻组合测试与原生准入测试分开的依据。
+[组合目录测试](tests/combined-migration.spec.ts)验证转换组合与原生重新打开；[迁移测试](tests/migration.spec.ts)和[规范测试](tests/canonical-envelopes.spec.ts)固定保留与拒绝规则；[流测试](tests/stream.spec.ts)固定工具调用修复。[持久化集成](../session-persistence-jsonl/tests/v2-ptc-migration.spec.ts)负责发布证据。[已发布格式决策](../../../.agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.zh.md)负责将相邻组合测试与原生准入测试分开的依据。
 
 </details>
 

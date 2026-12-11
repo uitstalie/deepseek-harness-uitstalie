@@ -3,7 +3,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { MemorySessionDataService, replaySessionFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
-import type { SessionFormatEvent } from '@deepseek-ai/dsh-session-format'
+import type { SessionFormatEvent, SessionFormatJsonValue } from '@deepseek-ai/dsh-session-format'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -164,6 +164,17 @@ describe('JSONL V2 PTC publication and restore', () => {
     const expectedEvents: SessionFormatEvent[] = events.map(event => ({ ...event, seq: event.seq < 2 ? event.seq : event.seq + 1 }))
     expectedEvents[5] = { ...expectedEvents[5], type: 'tool/ptc-dispatch-start' } as SessionFormatEvent
     expectedEvents[6] = { ...expectedEvents[6], type: 'tool/ptc-dispatch' } as SessionFormatEvent
+    // The released stream packs the call deltas without the block-end the current
+    // assembler requires, so the V2 migration settles it from the content block.
+    const assistantStream = (events[3]?.data as { stream: readonly SessionFormatJsonValue[] }).stream
+    expectedEvents[3] = { ...expectedEvents[3], data: {
+      ...(events[3]?.data as Record<string, unknown>),
+      stream: [
+        assistantStream[0],
+        { type: 'chunk', time: 1004, chunk: { type: 'block-end', index: 0, block: toolCall } },
+        assistantStream[1],
+      ],
+    } } as SessionFormatEvent
     expectedEvents[7] = { ...expectedEvents[7], data: { turn: 1, step: 1, message: currentToolMessage } } as SessionFormatEvent
     expectedEvents[8] = { ...expectedEvents[8], data: {
       target: 'next-step', start: 0, removedCount: 0, inserted: [currentImageMessage],

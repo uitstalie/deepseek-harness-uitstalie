@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Restore supported released V2 Sessions as V3 without changing historical request meaning. This page is the single specification for this adjacent edge: what it transforms, preserves, and refuses, followed separately by native V3 admission. The library promotes system prompts into messages, remaps local event references, translates PTC and preset names, and canonicalizes envelopes. Persistence consumes it through the static catalog; the library does not read or publish files.
+Restore supported released V2 Sessions as V3 without changing historical request meaning. This page is the single specification for this adjacent edge: what it transforms, preserves, and refuses, followed separately by native V3 admission. The library promotes system prompts into messages, remaps local event references, translates PTC and preset names, canonicalizes envelopes, and settles a released tool call that lacks its stream `block-end`. Persistence consumes it through the static catalog; the library does not read or publish files.
 
 ## Table of Contents
 
@@ -20,6 +20,7 @@ Restore supported released V2 Sessions as V3 without changing historical request
   - [Sequence references and inheritance](#sequence-references)
   - [PTC vocabulary](#ptc-vocabulary)
   - [Canonical envelopes and tool errors](#canonical-envelopes)
+  - [Assistant stream repair](#assistant-stream-repair)
   - [Delivery guards](#delivery-guards)
   - [Source audit and refusal](#source-audit)
 - [Native V3 admission](#native-v3-admission)
@@ -109,6 +110,11 @@ All four V3 surface types (`system/message`, `user/message`, `assistant/message`
 
 Source surface events already require placement; migration does not invent missing append markers. A `tool/result` with `data.error` requires its single tool-result block to carry `isError: true`. Failed results may omit structured error identity. Contradictory outcomes are refused, never repaired by adding `isError` or deleting diagnostics. Ordinary tool and PTC lifecycle relationships still require validation after these event-local checks.
 
+<a id="assistant-stream-repair"></a>
+### Assistant stream repair
+
+A durable tool call needs its `block-end`: only that chunk carries the authoritative id and name, so an unclosed call cannot be assembled and must not receive a synthesized identity. Some released V2 writers packed the deltas and settled the message content without emitting it. For `assistant/message`, the edge settles each unclosed call from the `message.content` tool-call block with the same id, inserting one `block-end` chunk after the last run that accumulates that block so every delta survives. Its time is the run's last member time, clamped to the next recorded chunk time. A stream that already closes the call is returned unchanged, and an interrupted message keeps its unclosed call because interruption precedes dispatch and the settled content omits a call that never ran. A packed run without an id, or a call with no exactly matching settled content block, raises `SessionFormatUnsupportedMigrationError` instead of inventing an identity. `assistant/attempt` streams are never assembled for a retained message, so they are not repaired.
+
 <a id="delivery-guards"></a>
 ### Delivery guards
 
@@ -131,7 +137,7 @@ The content audit admits exactly `text`, `reasoning`, `image`, `file`, `tool-cal
 
 All positions use the same historical kind set; a partial start cannot introduce an unknown kind. Unknown kinds and malformed owned blocks refuse the whole migration; catalog restoration reports `SessionFormatUnsupportedMigrationError`. The diagnostic identifies the source event type, source sequence, full indexed payload path, and violated rule. Unknown-kind errors name the offending kind; malformed known-block errors name the kind and field error. A malformed content container or missing block reports its location without inventing a kind. Persistence leaves source bytes unchanged and publishes no successor on refusal.
 
-Admission does not rewrite content. In particular, embedded stream bytes are preserved although their owned block fields are inspected. Tool arguments, `replayState.response`, and `replayState.blocks` remain opaque; matching field names inside arbitrary JSON do not trigger this audit. File attachment metadata is validated without interpreting ids or byte counts as Session references. This is not a general schema audit or recursive coordinate inference, and native V3 extension acceptance is separate.
+Admission does not rewrite content, with one exception: an embedded Assistant stream that packs a tool call without the closing `block-end` is settled as described in [Assistant stream repair](#assistant-stream-repair). Otherwise embedded stream bytes are preserved although their owned block fields are inspected. Tool arguments, `replayState.response`, and `replayState.blocks` remain opaque; matching field names inside arbitrary JSON do not trigger this audit. File attachment metadata is validated without interpreting ids or byte counts as Session references. This is not a general schema audit or recursive coordinate inference, and native V3 extension acceptance is separate.
 
 A surface event before the first step, a changed prompt outside an open step, or a generated-id collision raises `SessionFormatUnsupportedMigrationError` rather than moving events or inventing ownership. Malformed source fields, missing placement, invalid references, inconsistent cuts, delivery violations, and contradictory tool results raise format errors in the direct stage or target validator. The catalog reports migration-stage and transformed-target validation failures as typed unsupported migration; physical decoding failures remain corruption under its selected recovery policy. No source or target repair, generation fallback, or file rewrite is performed by this edge.
 
@@ -157,7 +163,7 @@ Input already marked V3 does not run V2-to-V3. Native catalog reads with `valida
 
 The [stage](src/migration.ts) owns synchronous per-artifact sequence maps, message identity sets, and prompt/lifecycle state. Compact runs expand incrementally. The [codec](src/codec.ts) reuses frozen V2 framing; the [restorer](src/validation.ts) validates V3 structure before giving frozen ordinary relationship validation a private system/PTC/repair-id and endpoint view. That view retains the actual target generation for delivery checks and never escapes: restoration returns the original V3 artifact and identities. Frozen V0-to-V1 and V1-to-V2 semantics remain unchanged.
 
-[Combined catalog tests](tests/combined-migration.spec.ts) exercise transformation composition and native reopen; [migration tests](tests/migration.spec.ts) and [canonical tests](tests/canonical-envelopes.spec.ts) pin preservation and refusal. [Persistence integration](../session-persistence-jsonl/tests/v2-ptc-migration.spec.ts) owns publication evidence. The [released-format decision](../../../.agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.md) owns the rationale for testing adjacent composition separately from native admission.
+[Combined catalog tests](tests/combined-migration.spec.ts) exercise transformation composition and native reopen; [migration tests](tests/migration.spec.ts) and [canonical tests](tests/canonical-envelopes.spec.ts) pin preservation and refusal; [stream tests](tests/stream.spec.ts) pin the tool-call repair. [Persistence integration](../session-persistence-jsonl/tests/v2-ptc-migration.spec.ts) owns publication evidence. The [released-format decision](../../../.agents/notes/implemented/architecture/2026-08-31-released-session-format-migrations.md) owns the rationale for testing adjacent composition separately from native admission.
 
 </details>
 
