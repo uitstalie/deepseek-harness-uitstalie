@@ -49,6 +49,7 @@ kind: "package-group"
 | [`text-search/`](text-search/README.zh.md) | 过滤内存搜索列表并排序：名称按模糊匹配，较长文本按子串匹配，覆盖值所带的每种语言 |
 | [`code-language/`](code-language/README.zh.md) | 把文件名后缀映射为 Code 预览、diff 审阅与 read 卡片所渲染的语法高亮语言 |
 | [`output-retention/`](output-retention/README.zh.md) | 限制面向模型的输出并报告精确的省略元数据 |
+| [`shell-result-meta/`](shell-result-meta/README.zh.md) | 读取已结算 shell 结果记录的输出主体与进程状态，供 Host 渲染器与 Client 卡片使用 |
 | [`time/`](time/README.zh.md) | 解析严格的时刻、本地日历与调用方所报的 IANA 时区，并持有毫秒精度的时间段 |
 | [`timeout/`](timeout/README.zh.md) | 截止时间运算、信号融合与超时和取消分类 |
 

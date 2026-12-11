@@ -49,6 +49,7 @@ Each package provides one primitive or one data set; open a package page for how
 | [`text-search/`](text-search/README.md) | Filters and ranks in-memory search lists: names fuzzily, longer text as substrings, in every language a value carries |
 | [`code-language/`](code-language/README.md) | Maps a filename suffix to the syntax-highlighting language that the Code preview, diff review, and the read card render |
 | [`output-retention/`](output-retention/README.md) | Bounds model-facing output and reports exact omission metadata |
+| [`shell-result-meta/`](shell-result-meta/README.md) | Reads the output body and process status a settled shell result recorded, for the Host renderer and the Client card |
 | [`time/`](time/README.md) | Parses strict instants, local calendars, and caller-reported IANA zones, and holds a millisecond span |
 | [`timeout/`](timeout/README.md) | Deadline arithmetic, signal fusion, and timeout-versus-cancel classification |
 
