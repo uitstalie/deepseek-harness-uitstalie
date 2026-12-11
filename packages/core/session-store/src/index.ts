@@ -35,11 +35,7 @@ import type {
   SessionSurface,
   SurfaceOp,
 } from '@deepseek-ai/dsh-session'
-import type {
-  Session as SessionInterface,
-  SessionAppendSignatures,
-  SessionStore as SessionStoreInterface,
-} from '@deepseek-ai/dsh-session'
+import type { Session as SessionInterface, SessionStore as SessionStoreInterface } from '@deepseek-ai/dsh-session'
 import type { ReadonlySessionData, SessionData } from '@deepseek-ai/dsh-session-data'
 import { SurfaceManager } from './surface.ts'
 import { requestContextStateDefinition, requestHeaderStateDefinition } from './request-header.ts'
@@ -367,12 +363,12 @@ export class Session implements SessionInterface {
   }
 
   /**
-   * The log's append surface, typed by the one declaration this class and the
-   * Session interface share. The assertion states the implementation's return
+   * The log's append surface, typed by the Session interface's only declaration
+   * of the two overloads. The assertion states the implementation's return
    * union: its two branches return exactly the two overloads' results, which
    * TypeScript cannot distribute over one implementation signature.
    */
-  readonly append: SessionAppendSignatures['append'] = (((
+  readonly append: SessionInterface['append'] = (((
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],
     opts?: AppendMetadata,
@@ -385,7 +381,7 @@ export class Session implements SessionInterface {
     const event = createAppendEvent(snapshot, SessionSeq(this.log.length))
     this.commit(event, entry)
     return event
-  }) as SessionAppendSignatures['append'])
+  }) as SessionInterface['append'])
 
   /**
    * Validate and publish consecutive events together. Observers see the complete log.
