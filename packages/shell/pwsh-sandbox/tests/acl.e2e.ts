@@ -17,6 +17,7 @@ import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import { resolvePwshPath } from '@deepseek-ai/dsh-pwsh-local'
 import { LocalSandboxProvider } from '@deepseek-ai/dsh-sandbox-local'
 import { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import { SandboxPwshExecutor } from '../src/index.ts'
 import type { ShellExecSpec, ShellExecution, ShellRunResult } from '@deepseek-ai/dsh-shell'
@@ -29,11 +30,19 @@ async function run(x: { execute(spec: ShellExecSpec): Promise<ShellExecution> },
 
 const isWin32 = process.platform === 'win32'
 
+// The built-in Windows ACL backend is disabled in this build: sandbox-local's
+// win32 chain is empty (it cannot preserve user permissions and enforce its
+// modes together), and `sandbox-local/tests/acl-disabled.spec.ts` pins the
+// refusal. The assertions below need a host whose provider actually confines,
+// so the suite self-skips where no backend is usable instead of reporting the
+// product's deliberate refusal as an e2e failure.
+const confinementAvailable = process.platform !== 'win32'
+
 function pwshAvailable(): boolean {
   return spawnSync(resolvePwshPath(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '$true'], { encoding: 'utf8' }).status === 0
 }
 
-describe.skipIf(!isWin32 || !pwshAvailable())('pwsh-sandbox real ACL confinement', () => {
+describe.skipIf(!isWin32 || !pwshAvailable() || !confinementAvailable)('pwsh-sandbox real ACL confinement', () => {
   let scratchRoot!: string
   let writableDir!: string
   let outsideTempDir!: string
@@ -55,6 +64,8 @@ describe.skipIf(!isWin32 || !pwshAvailable())('pwsh-sandbox real ACL confinement
 
     const ctx = new Context()
     await ctx.plugin(LocalSandboxProvider, {})
+    // The policy service reads its mode through a Session projection.
+    await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: writableDir })
     await ctx.plugin(LocalSubprocessRuntime)
     await ctx.plugin(SandboxPwshExecutor, {})
