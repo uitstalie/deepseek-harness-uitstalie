@@ -9,7 +9,10 @@
 
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
-import { parseJsonObjectField } from './draft.ts'
+import { applyDraftFields, parseJsonObjectField } from './draft.ts'
+
+/** The four llm-plus protocol options (this order is the dropdown order). */
+export const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'gemini']
 
 /** Route edit draft (the complete carrier of the edit form; empty text field = absent). */
 export interface RouteDraft {
@@ -83,14 +86,7 @@ export function routeDraftError(draft: RouteDraft): 'headers' | 'body' | 'maxTok
  */
 export function draftToRoute(draft: RouteDraft): Record<string, JsonValue> {
   const route: Record<string, JsonValue> = { protocol: draft.protocol }
-  if (draft.displayName.trim() !== '') route.displayName = draft.displayName.trim()
-  if (draft.baseURL.trim() !== '') route.baseURL = draft.baseURL.trim()
-  if (draft.apiKeyRef.trim() !== '') route.apiKeyRef = draft.apiKeyRef.trim()
-  if (draft.oauth !== '') route.oauth = draft.oauth
-  const headers = parseJsonObjectField(draft.headersText)
-  if (headers !== undefined) route.headers = headers
-  const body = parseJsonObjectField(draft.bodyText)
-  if (body !== undefined) route.body = body
+  applyDraftFields(route, draft)
   if (draft.defaultMaxTokensText.trim() !== '') route.defaultMaxTokens = Number(draft.defaultMaxTokensText)
   return route
 }

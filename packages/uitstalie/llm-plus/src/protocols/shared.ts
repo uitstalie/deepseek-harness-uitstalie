@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-llm-plus/protocols/shared
  */
 
-import { LlmError, textOnlyImageText, type ContentBlock, type ImageBlock, type ToolCallBlock } from '@deepseek-ai/dsh-llm'
+import { LlmError, textOnlyImageText, type ContentBlock, type ImageBlock, type LlmDiscoveredModel, type ToolCallBlock, type TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 
 /**
@@ -169,4 +169,41 @@ export function validateEffort(effort: string, pool: string[] | undefined, model
     throw new Error(`llm-plus: reasoning effort ${JSON.stringify(effort)} is not valid for model ${JSON.stringify(model)} (expect one of ${pool.join(', ')})`)
   }
   return effort
+}
+
+/**
+ * OpenAI 系 GET /models 列表端点（completions 与 responses 共用）：响应是
+ * {data: [{id, ...}]}，多数模型字段不披露。
+ * @param baseURL - 模型服务的根地址。
+ * @param apiKey - API key，缺省时不带鉴权头。
+ * @param signal - 取消查询的信号。
+ * @returns 发现的模型 id 列表。
+ */
+export async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
+  const json = await getJson(
+    `${baseURL.replace(/\/+$/, '')}/models`,
+    (apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+    signal,
+  )
+  const data = (json as { data?: { id?: unknown }[] }).data ?? []
+  return data.flatMap(model => typeof model.id === 'string' ? [{ id: model.id }] : [])
+}
+
+/**
+ * OpenAI 系响应共有的 token 字段（total、cached、reasoning）。
+ * @param raw - 原始 usage 对象。
+ * @param cacheRead - 已从输入里拆出的缓存 token 数。
+ * @param reasoning - reasoning token 数。
+ * @returns harness TokenUsage 的共有部分。
+ */
+export function openAiUsageFields(
+  raw: Record<string, unknown>,
+  cacheRead: number | undefined,
+  reasoning: number | undefined,
+): Partial<TokenUsage> {
+  return {
+    ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
+    ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
+    ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
+  }
 }

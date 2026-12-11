@@ -7,15 +7,12 @@
 
 import { useMemo } from 'react'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { OAuthFlowId, ProtocolName } from '@deepseek-ai/dsh-llm-plus'
+import type { OAuthFlowId } from '@deepseek-ai/dsh-llm-plus'
 import type { ProviderDraft } from './draft.ts'
-import { JsonField, TextField } from './fields.tsx'
+import { CredentialFields, JsonField, SelectField, TextField } from './fields.tsx'
 import { fill, type ModelsDevKey } from './locales.ts'
-import { OAUTH_FLOW_CHOICES } from './route-edit.ts'
+import { PROTOCOLS } from './route-edit.ts'
 import styles from './ModelsDevSection.module.css'
-
-/** The four llm-plus protocol options (this order is the dropdown order). */
-const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'gemini']
 
 /** Component inputs (pure data + callbacks). */
 export interface DraftFormProps {
@@ -79,6 +76,8 @@ export function DraftForm(props: DraftFormProps) {
   const patch = useMemo(() => ({
     routeId: (routeId: string): void => { onPatch({ routeId }) },
     displayName: (displayName: string): void => { onPatch({ displayName }) },
+    protocol: (protocol: string): void => { onPatch({ protocol: protocol as ProviderDraft['protocol'] }) },
+    oauth: (oauth: string): void => { onPatch({ oauth: oauth as OAuthFlowId | '' }) },
     baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
     apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
     apiKey: (apiKey: string): void => { onPatch({ apiKey }) },
@@ -89,33 +88,26 @@ export function DraftForm(props: DraftFormProps) {
     <div className={styles.draftForm}>
       <TextField label={t('fieldRouteId')} value={draft.routeId} onChange={patch.routeId} />
       <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>{t('fieldProtocol')}</span>
-        <select
-          className={styles.input}
-          value={draft.protocol}
-          onChange={(event) => { onPatch({ protocol: event.target.value as ProviderDraft['protocol'] }) }}
-        >
-          <option value="">{t('protocolChoose')}</option>
-          {PROTOCOLS.map(protocol => <option key={protocol} value={protocol}>{protocol}</option>)}
-        </select>
-      </label>
+      <SelectField
+        label={t('fieldProtocol')}
+        value={draft.protocol}
+        choices={PROTOCOLS}
+        emptyLabel={t('protocolChoose')}
+        onChange={patch.protocol}
+      />
       <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
       {provider.api?.includes('${') && (
         <span className={styles.notice}>{fill(t('interpolatedUrl'), {})}</span>
       )}
-      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={patch.apiKeyRef} />
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>{t('fieldOAuth')}</span>
-        <select
-          className={styles.input}
-          value={draft.oauth}
-          onChange={(event) => { onPatch({ oauth: event.target.value as OAuthFlowId | '' }) }}
-        >
-          <option value="">{t('oauthNone')}</option>
-          {OAUTH_FLOW_CHOICES.map(flow => <option key={flow} value={flow}>{flow}</option>)}
-        </select>
-      </label>
+      <CredentialFields
+        apiKeyRef={draft.apiKeyRef}
+        oauth={draft.oauth}
+        apiKeyRefLabel={t('fieldApiKeyRef')}
+        oauthLabel={t('fieldOAuth')}
+        oauthNoneLabel={t('oauthNone')}
+        onApiKeyRef={patch.apiKeyRef}
+        onOAuth={patch.oauth}
+      />
       <TextField
         label={t('fieldApiKey')}
         type="password"

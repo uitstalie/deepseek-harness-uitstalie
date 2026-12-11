@@ -118,6 +118,32 @@ export function parseJsonObjectField(text: string): Record<string, JsonValue> | 
 }
 
 /**
+ * Apply the field values every route draft carries; empty text fields stay absent so schema defaults apply.
+ * @param route - route value being built.
+ * @param draft - the draft supplying display name, endpoint, key reference, OAuth flow, headers, and body.
+ */
+export function applyDraftFields(
+  route: Record<string, JsonValue>,
+  draft: {
+    readonly displayName: string
+    readonly baseURL: string
+    readonly apiKeyRef: string
+    readonly oauth: string
+    readonly headersText: string
+    readonly bodyText: string
+  },
+): void {
+  if (draft.displayName.trim() !== '') route.displayName = draft.displayName.trim()
+  if (draft.baseURL.trim() !== '') route.baseURL = draft.baseURL.trim()
+  if (draft.apiKeyRef.trim() !== '') route.apiKeyRef = draft.apiKeyRef.trim()
+  if (draft.oauth !== '') route.oauth = draft.oauth
+  const headers = parseJsonObjectField(draft.headersText)
+  if (headers !== undefined) route.headers = headers
+  const body = parseJsonObjectField(draft.bodyText)
+  if (body !== undefined) route.body = body
+}
+
+/**
  * Materialize one route configuration (the value written into the llm-plus namespace routes.<routeId>).
  * Empty string fields are always absent — the route schema defaults and protocol default endpoints take over;
  * subset mode materializes the checked catalog models into a manual models table (fully overriding catalog data).
@@ -135,14 +161,7 @@ export function materializeRoute(
     protocol: draft.protocol,
     modelsDevProvider: providerId,
   }
-  if (draft.displayName.trim() !== '') route.displayName = draft.displayName.trim()
-  if (draft.baseURL.trim() !== '') route.baseURL = draft.baseURL.trim()
-  if (draft.apiKeyRef.trim() !== '') route.apiKeyRef = draft.apiKeyRef.trim()
-  if (draft.oauth !== '') route.oauth = draft.oauth
-  const headers = parseJsonObjectField(draft.headersText)
-  if (headers !== undefined) route.headers = headers
-  const body = parseJsonObjectField(draft.bodyText)
-  if (body !== undefined) route.body = body
+  applyDraftFields(route, draft)
   if (draft.modelMode === 'subset' && draft.modelIds.length > 0) {
     route.models = models
       .filter(model => draft.modelIds.includes(model.id))

@@ -16,12 +16,15 @@
  * @module @deepseek-ai/dsh-llm-plus/protocols/gemini
  */
 
+// 协议孪生文件共用同一套 import 声明（声明，不是逻辑）；jscpd 按 token 统计会重复计一次。
+/* jscpd:ignore-start */
 import type { GenerateOptions, LlmDiscoveredModel, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { SseEvent } from '../sse.ts'
 import { BaseTranslator, readReplayEnvelope, type Protocol, type ProtocolRequest, type RequestAssets, type StreamTranslator } from '../protocol.ts'
 import type { ResolvedRoute } from '../config.ts'
 import { contentToText, clampBudget, extractImages, extractToolCalls, getJson, imagePlaceholder, parseJsonObject } from './shared.ts'
+/* jscpd:ignore-end */
 
 /** 端点拼接：模型 id 进路径，SSE 走 ?alt=sse 查询参数。 */
 function endpoint(baseURL: string, model: string): string {

@@ -9,12 +9,25 @@
  */
 
 import { WorkspaceRecordError } from './errors.ts'
+import type { IntegerValueSchemaSpec, StringValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 
 /** Default page size of every list action. */
 export const DEFAULT_PAGE_SIZE = 20
 
 /** Largest page a caller may request. */
 export const MAX_PAGE_SIZE = 100
+
+/** Page-cursor parameter shared by the paged tools' `parameters`. */
+export const CURSOR_PARAM = {
+  type: 'string',
+  description: 'Cursor a previous page returned; omit for the first page.',
+} as const satisfies StringValueSchemaSpec
+
+/** Page-size parameter shared by the paged tools' `parameters`. */
+export const LIMIT_PARAM = {
+  type: 'integer',
+  description: 'Page size, 1 to 100; defaults to 20.',
+} as const satisfies IntegerValueSchemaSpec
 
 /** One bounded page plus the cursor of the next page. */
 export interface Page<T> {

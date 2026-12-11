@@ -21,6 +21,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { DecisionJudgment, DecisionRecord } from './records.ts'
 import { recordDispatchDecision, recordFailedDispatch } from './ledger.ts'
+import type { DispatchDecisionInput } from './ledger.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -925,47 +926,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         if (args.taskId !== undefined) {
           await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
         }
-        const created = await createWorkspaceSession(ctx, controller, workspace, session, {
-          task,
-          ...args.title === undefined ? {} : { title: args.title },
-          ...model === undefined ? {} : { model },
-          ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
-          signal,
-        })
-        const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
-          request: task,
-          targetSessionId: created.sessionId,
-          text: task,
-          action,
-          mode: 'queue',
-          ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
-          role: exec.agent?.role ?? 'agent',
-          signal,
-        })
-        if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
-        const dispatchLink = {
-          decision: attempt.decision,
-          targetSessionId: created.sessionId,
-          ...args.taskId === undefined ? {} : { taskId: args.taskId },
-        }
-        const recorded = attempt.admitted
-          ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
-          : {}
-        const started: StartedSession = {
-          sessionId: created.sessionId,
-          workspace: String(workspace.id),
-          cwd: workspace.path,
-          title: created.title,
-          titleRecorded: created.titleRecorded,
-          admitted: attempt.admitted,
-        }
-        return {
-          workspace: String(workspace.id),
-          started,
-          decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
-          ...recorded,
-        }
+        return await startDispatchedSession(ctx, controller, workspace, session, task, 'start', args, model, exec.agent, signal)
       }
 
       if (action === 'run') {
@@ -981,47 +942,7 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           if (args.taskId !== undefined) {
             await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
           }
-          const created = await createWorkspaceSession(ctx, controller, workspace, session, {
-            task: text,
-            ...args.title === undefined ? {} : { title: args.title },
-            ...model === undefined ? {} : { model },
-            ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
-            signal,
-          })
-          const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
-            request: text,
-            targetSessionId: created.sessionId,
-            text,
-            action,
-            mode: 'queue',
-            ...args.taskId === undefined ? {} : { taskId: args.taskId },
-            ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
-            role: exec.agent?.role ?? 'agent',
-            signal,
-          })
-          if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
-          const dispatchLink = {
-            decision: attempt.decision,
-            targetSessionId: created.sessionId,
-            ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          }
-          const recorded = attempt.admitted
-            ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
-            : {}
-          const started: StartedSession = {
-            sessionId: created.sessionId,
-            workspace: String(workspace.id),
-            cwd: workspace.path,
-            title: created.title,
-            titleRecorded: created.titleRecorded,
-            admitted: attempt.admitted,
-          }
-          return {
-            workspace: String(workspace.id),
-            started,
-            decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
-            ...recorded,
-          }
+          return await startDispatchedSession(ctx, controller, workspace, session, text, 'run', args, model, exec.agent, signal)
         }
         const sessionId = String(target.sessionId)
         const observedTokens = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))?.tokens ?? 0
@@ -1064,33 +985,20 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       if (action === 'append') {
         const text = requiredText(args.text, 'text', action)
         const target = await appendTargetOf(controller, workspace, args.sessionId, signal)
-        const sessionId = String(target.sessionId)
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
-        const model = modelChoiceOf(args)
-        await applySessionModel(controller, sessionId, model)
-        const delivery = decideDelivery(requestedDelivery, target.running)
-        const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
-        if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
-        return {
-          workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
-        }
+        return await deliverToSession(
+          ctx, controller, workspace, session, String(target.sessionId), target.running,
+          requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
+        )
       }
 
       if (action === 'prompt') {
         const text = requiredText(args.text, 'text', action)
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
-        const model = modelChoiceOf(args)
-        await applySessionModel(controller, sessionId, model)
-        const delivery = decideDelivery(requestedDelivery, target.running)
-        const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
-        if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
-        return {
-          workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, admitted, measured),
-        }
+        return await deliverToSession(
+          ctx, controller, workspace, session, sessionId, target.running,
+          requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
+        )
       }
 
       if (action === 'stop') {
@@ -1522,6 +1430,117 @@ function deliveryHeader(workspace: Workspace, role: AgentRole, sourceSessionId: 
  * @param role - sender's role, when known.
  * @param action - lifecycle action that delivered.
  */
+/**
+ * Create a new Session in the workspace, dispatch its first turn through the
+ * decision ledger, and assemble the result with the started Session summary.
+ * @param ctx - context carrying the store, ledger, and roster.
+ * @param controller - host Session controller.
+ * @param workspace - workspace the Session belongs to.
+ * @param caller - dispatching Session.
+ * @param text - instruction the new Session receives.
+ * @param action - `start` or `run`, recorded with the dispatch decision.
+ * @param args - lifecycle arguments supplying title, agent preset, and task id.
+ * @param model - model route the caller requested, when any.
+ * @param agent - calling agent, whose role the dispatch records.
+ * @param signal - cancellation for the ledger write, delivery, and link.
+ * @returns the workspace result with `started` and the recorded decision.
+ */
+async function startDispatchedSession(
+  ctx: Context,
+  controller: SessionControllerLike,
+  workspace: Workspace,
+  caller: Session,
+  text: string,
+  action: 'run' | 'start',
+  args: { readonly title?: string; readonly agentPreset?: string; readonly taskId?: string },
+  model: SessionModelChoice | undefined,
+  agent: Agent | undefined,
+  signal: AbortSignal,
+) {
+  const created = await createWorkspaceSession(ctx, controller, workspace, caller, {
+    task: text,
+    ...args.title === undefined ? {} : { title: args.title },
+    ...model === undefined ? {} : { model },
+    ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
+    signal,
+  })
+  const attempt = await dispatchWithDecision(ctx, controller, workspace, caller, {
+    request: text,
+    targetSessionId: created.sessionId,
+    text,
+    action,
+    mode: 'queue',
+    ...args.taskId === undefined ? {} : { taskId: args.taskId },
+    ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
+    role: agent?.role ?? 'agent',
+    signal,
+  })
+  if (attempt.admitted) await noteSessionDispatch(ctx, workspace, caller, created.sessionId, agent?.role, action)
+  const dispatchLink = {
+    decision: attempt.decision,
+    targetSessionId: created.sessionId,
+    ...args.taskId === undefined ? {} : { taskId: args.taskId },
+  }
+  const recorded = attempt.admitted
+    ? await linkDispatchDecision(ctx, workspace, caller, dispatchLink, signal)
+    : {}
+  const started: StartedSession = {
+    sessionId: created.sessionId,
+    workspace: String(workspace.id),
+    cwd: workspace.path,
+    title: created.title,
+    titleRecorded: created.titleRecorded,
+    admitted: attempt.admitted,
+  }
+  return {
+    workspace: String(workspace.id),
+    started,
+    decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
+    ...recorded,
+  }
+}
+
+/**
+ * Apply the model route and deliver one instruction to an existing Session.
+ * @param ctx - context carrying the store, token meter, and roster.
+ * @param controller - host Session controller.
+ * @param workspace - workspace that owns the target Session.
+ * @param caller - dispatching Session.
+ * @param sessionId - target Session.
+ * @param running - whether the target was running at admission.
+ * @param requestedDelivery - delivery mode the caller asked for.
+ * @param text - instruction to deliver.
+ * @param action - lifecycle action recorded with the dispatch.
+ * @param model - model route the caller requested, when any.
+ * @param agent - calling agent, whose role the dispatch records.
+ * @param signal - cancellation for the admission.
+ * @returns the workspace result with `delivery`.
+ */
+async function deliverToSession(
+  ctx: Context,
+  controller: SessionControllerLike,
+  workspace: Workspace,
+  caller: Session,
+  sessionId: string,
+  running: boolean,
+  requestedDelivery: SessionDeliveryMode,
+  text: string,
+  action: WorkspaceSessionAction,
+  model: SessionModelChoice | undefined,
+  agent: Agent | undefined,
+  signal: AbortSignal,
+) {
+  const measured = enforceDispatchContextGate(ctx, sessionId, running, action)
+  await applySessionModel(controller, sessionId, model)
+  const delivery = decideDelivery(requestedDelivery, running)
+  const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, agent?.role ?? 'agent', String(caller.id)), signal)
+  if (admitted) await noteSessionDispatch(ctx, workspace, caller, sessionId, agent?.role, action)
+  return {
+    workspace: String(workspace.id),
+    delivery: deliveryOf(sessionId, requestedDelivery, delivery, running, admitted, measured),
+  }
+}
+
 async function noteSessionDispatch(
   ctx: Context,
   targetWorkspace: Workspace,
@@ -1589,6 +1608,28 @@ async function dispatcherTurnOf(ctx: Context, caller: Session, signal: AbortSign
   }
 }
 
+
+/** The ledger fields a dispatch records, shared by its decision and failure rows. */
+function dispatchRecordOf(
+  caller: Session,
+  input: {
+    readonly request: string
+    readonly targetSessionId: string
+    readonly taskId?: string | undefined
+    readonly seqFrom?: number | undefined
+    readonly dispatcherTurn?: number | undefined
+  },
+): DispatchDecisionInput {
+  return {
+    request: input.request,
+    targetSessionId: input.targetSessionId,
+    dispatcherSessionId: String(caller.id),
+    ...input.taskId === undefined ? {} : { taskId: input.taskId },
+    ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
+    ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
+  }
+}
+
 /**
  * Append the decision row a dispatch is authorized by, before anything is delivered.
  *
@@ -1617,14 +1658,12 @@ async function recordDecisionOrFail(
   signal: AbortSignal | undefined,
 ): Promise<DecisionRecord> {
   try {
-    return await recordDispatchDecision(ctx, String(workspace.id), {
-      request: input.request,
-      targetSessionId: input.targetSessionId,
-      dispatcherSessionId: String(caller.id),
-      ...input.taskId === undefined ? {} : { taskId: input.taskId },
-      ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
-      ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
-    }, { session: caller, ...signal === undefined ? {} : { signal } })
+    return await recordDispatchDecision(
+      ctx,
+      String(workspace.id),
+      dispatchRecordOf(caller, input),
+      { session: caller, ...signal === undefined ? {} : { signal } },
+    )
   } catch (error: unknown) {
     throw new WorkspaceSessionError(
       `the dispatch to ${input.targetSessionId} was refused before delivery: its decision row could not be `
@@ -1661,14 +1700,12 @@ async function noteDispatchFailure(
   signal: AbortSignal | undefined,
 ): Promise<void> {
   try {
-    await recordFailedDispatch(ctx, String(workspace.id), {
-      request: input.request,
-      targetSessionId: input.targetSessionId,
-      dispatcherSessionId: String(caller.id),
-      ...input.taskId === undefined ? {} : { taskId: input.taskId },
-      ...input.seqFrom === undefined ? {} : { seqFrom: input.seqFrom },
-      ...input.dispatcherTurn === undefined ? {} : { dispatcherTurn: input.dispatcherTurn },
-    }, { session: caller, ...signal === undefined ? {} : { signal } })
+    await recordFailedDispatch(
+      ctx,
+      String(workspace.id),
+      dispatchRecordOf(caller, input),
+      { session: caller, ...signal === undefined ? {} : { signal } },
+    )
   } catch (error: unknown) {
     ctx.logger.warn(
       'workspace-tools: the failed-dispatch row for workspace %s was not recorded: %s',
@@ -2420,13 +2457,7 @@ async function listWorkspaceSessions(
       workspaceId: String(workspace.id),
       workspaceTitle: workspace.title,
       ...rosterSummaryOf(id, roster.get(id), facts, archived.has(id), workspace.role, meter, ctx),
-      status: facts.status,
-      currentTurn: facts.currentTurn,
-      ...facts.currentActivity === undefined ? {} : { currentActivity: facts.currentActivity },
-      ...facts.lastProgressAt === undefined ? {} : { lastProgressAt: facts.lastProgressAt },
-      ...facts.latestProgress === undefined ? {} : { latestProgress: facts.latestProgress },
-      ...facts.updatedAt === undefined ? {} : { updatedAt: facts.updatedAt },
-      ...taskId === undefined ? {} : { taskId },
+      ...sessionFactsFields(facts, taskId),
     })
   }
   const page = pageOf(summaries, request.limit, request.cursor)
@@ -2437,6 +2468,22 @@ async function listWorkspaceSessions(
       return title === undefined ? item : { ...item, title }
     }),
     ...page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor },
+  }
+}
+
+/** The fields a session summary and the detailed view derive from the read facts and its task link. */
+function sessionFactsFields(
+  facts: SessionFacts,
+  taskId: string | undefined,
+) {
+  return {
+    status: facts.status,
+    currentTurn: facts.currentTurn,
+    ...facts.currentActivity === undefined ? {} : { currentActivity: facts.currentActivity },
+    ...facts.lastProgressAt === undefined ? {} : { lastProgressAt: facts.lastProgressAt },
+    ...facts.latestProgress === undefined ? {} : { latestProgress: facts.latestProgress },
+    ...facts.updatedAt === undefined ? {} : { updatedAt: facts.updatedAt },
+    ...taskId === undefined ? {} : { taskId },
   }
 }
 
@@ -2478,13 +2525,7 @@ async function describeSession(
     workspaceTitle: workspace.title,
     ...rosterSummaryOf(sessionId, roster.get(sessionId), facts, archived, workspace.role, tokenMeterOf(ctx), ctx),
     ...title === undefined ? {} : { title },
-    status: facts.status,
-    currentTurn: facts.currentTurn,
-    ...facts.currentActivity === undefined ? {} : { currentActivity: facts.currentActivity },
-    ...facts.lastProgressAt === undefined ? {} : { lastProgressAt: facts.lastProgressAt },
-    ...facts.latestProgress === undefined ? {} : { latestProgress: facts.latestProgress },
-    ...facts.updatedAt === undefined ? {} : { updatedAt: facts.updatedAt },
-    ...taskId === undefined ? {} : { taskId },
+    ...sessionFactsFields(facts, taskId),
     recentProgress: facts.recentProgress,
     pendingInbox,
     artifactCount,

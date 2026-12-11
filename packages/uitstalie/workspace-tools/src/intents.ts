@@ -39,7 +39,7 @@ import {
   writeIntentIndex,
   writeIntentVersion,
 } from './intent-store.ts'
-import { pageOf } from './paging.ts'
+import { CURSOR_PARAM, LIMIT_PARAM, pageOf } from './paging.ts'
 import type {
   IntentAnchor,
   IntentIndex,
@@ -199,6 +199,25 @@ export interface WorkspaceIntentsValue {
 /** Window lengths metrics reports. */
 const METRIC_WINDOWS: readonly number[] = [7, 30]
 
+/** One typed card item: text, provenance source, optional anchor, and inference reason. */
+const intentItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    text: { type: 'string', required: true },
+    source: { type: 'string', required: true, enum: [...INTENT_ITEM_SOURCES] },
+    anchor: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', required: true },
+        heading: { type: 'string' },
+      },
+    },
+    reason: { type: 'string' },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
 /**
  * Build `workspace_intents`.
  * @param ctx - context carrying the store, session-query, and registry.
@@ -271,63 +290,15 @@ export function workspaceIntentsTool(ctx: Context): ToolDefinition {
           },
           acceptance: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                text: { type: 'string', required: true },
-                source: { type: 'string', required: true, enum: [...INTENT_ITEM_SOURCES] },
-                anchor: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    path: { type: 'string', required: true },
-                    heading: { type: 'string' },
-                  },
-                },
-                reason: { type: 'string' },
-              },
-            },
+            items: intentItemSchema,
           },
           boundaries: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                text: { type: 'string', required: true },
-                source: { type: 'string', required: true, enum: [...INTENT_ITEM_SOURCES] },
-                anchor: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    path: { type: 'string', required: true },
-                    heading: { type: 'string' },
-                  },
-                },
-                reason: { type: 'string' },
-              },
-            },
+            items: intentItemSchema,
           },
           outputForm: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                text: { type: 'string', required: true },
-                source: { type: 'string', required: true, enum: [...INTENT_ITEM_SOURCES] },
-                anchor: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    path: { type: 'string', required: true },
-                    heading: { type: 'string' },
-                  },
-                },
-                reason: { type: 'string' },
-              },
-            },
+            items: intentItemSchema,
           },
         },
       },
@@ -366,12 +337,10 @@ export function workspaceIntentsTool(ctx: Context): ToolDefinition {
         description: 'Six-category task type to attribute the correction to, when no task is named.',
       },
       cursor: {
-        type: 'string',
-        description: 'Cursor a previous page returned; omit for the first page.',
+        ...CURSOR_PARAM,
       },
       limit: {
-        type: 'integer',
-        description: 'Page size, 1 to 100; defaults to 20.',
+        ...LIMIT_PARAM,
       },
     },
     output: {
@@ -515,17 +484,7 @@ const itemViewSchema = {
   additionalProperties: false,
   properties: {
     point: { type: 'string', required: true },
-    text: { type: 'string', required: true },
-    source: { type: 'string', required: true, enum: [...INTENT_ITEM_SOURCES] },
-    anchor: {
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        path: { type: 'string', required: true },
-        heading: { type: 'string' },
-      },
-    },
-    reason: { type: 'string' },
+    ...intentItemSchema.properties,
     confirmedAt: { type: 'string' },
     confirmedBy: { type: 'string' },
   },

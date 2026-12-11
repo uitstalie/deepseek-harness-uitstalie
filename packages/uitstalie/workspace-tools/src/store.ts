@@ -13,6 +13,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
+import type { StoreEntry } from '@deepseek-ai/dsh-store-atom'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { z } from 'zod'
 import type {
@@ -583,6 +584,30 @@ export async function writeStateText(
 }
 
 /**
+ * List the direct entries of one global-store directory.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param directory - store-relative directory.
+ * @param signal - cancellation for the store query.
+ * @returns the entries in store order; an absent directory lists as empty.
+ * @throws WorkspaceRecordError when the path exists but is not a directory.
+ */
+export async function listDirectoryEntries(
+  ctx: Context,
+  directory: string,
+  signal: AbortSignal | undefined,
+): Promise<StoreEntry[]> {
+  const query = await ctx.dshStore.query(undefined, directory, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  if (query.kind === 'missing') return []
+  if (query.kind !== 'directory') {
+    throw new WorkspaceRecordError(`${directory} is not a directory`, 'WORKSPACE_RECORD_CORRUPT')
+  }
+  return query.entries
+}
+
+/**
  * List the case-card paths of one workspace.
  * @param ctx - context carrying the `.dsh` store.
  * @param workspaceId - workspace whose case cards are listed.
@@ -595,16 +620,8 @@ export async function listCaseStatePaths(
   signal?: AbortSignal,
 ): Promise<string[]> {
   const directory = casesDirectory(workspaceId)
-  const query = await ctx.dshStore.query(undefined, directory, {
-    scope: 'global',
-    ...signal === undefined ? {} : { signal },
-  })
-  if (query.kind === 'missing') return []
-  if (query.kind !== 'directory') {
-    throw new WorkspaceRecordError(`${directory} is not a directory`, 'WORKSPACE_RECORD_CORRUPT')
-  }
   const prefix = `${directory}/`
-  return query.entries
+  return (await listDirectoryEntries(ctx, directory, signal))
     .flatMap(entry => entry.kind === 'file' && entry.path.startsWith(prefix) && entry.path.endsWith('.md') ? [entry.path] : [])
 }
 
@@ -1098,7 +1115,7 @@ export function artifactVersion(record: ArtifactRecord, version?: number): Artif
  * @param signal - cancellation for the store read.
  * @returns the parsed record and its store version, or undefined when absent.
  */
-async function readJson<T>(
+export async function readJson<T>(
   ctx: Context,
   path: string,
   schema: z.ZodType<T>,
@@ -1191,17 +1208,10 @@ async function listJson<T>(
   schema: z.ZodType<T>,
   signal: AbortSignal | undefined,
 ): Promise<T[]> {
-  const query = await ctx.dshStore.query(undefined, directory, {
-    scope: 'global',
-    ...signal === undefined ? {} : { signal },
-  })
-  if (query.kind === 'missing') return []
-  if (query.kind !== 'directory') {
-    throw new WorkspaceRecordError(`${directory} is not a directory`, 'WORKSPACE_RECORD_CORRUPT')
-  }
+  const entries = await listDirectoryEntries(ctx, directory, signal)
   const prefix = `${directory}/`
   const records: T[] = []
-  for (const entry of query.entries) {
+  for (const entry of entries) {
     if (entry.kind !== 'file' || !entry.path.startsWith(prefix) || !entry.path.endsWith('.json')) continue
     const stored = await readJson(ctx, entry.path, schema, signal)
     if (stored !== undefined) records.push(stored.value)

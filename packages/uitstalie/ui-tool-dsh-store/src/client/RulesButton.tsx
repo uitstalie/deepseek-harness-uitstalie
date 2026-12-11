@@ -11,7 +11,7 @@
  */
 
 import { useCallback, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import {
   Button,
   CodeBlock,
@@ -72,6 +72,26 @@ export function SessionRulesMenuItem({ sessionId, displayTitle, useWorkspaces, u
   )
 }
 
+/** The dialog chrome both rule entry points share: title, close label, and footer button. */
+function RuleModalChrome(props: {
+  title: string
+  closeLabel: string
+  onClose: () => void
+  children: ReactNode
+}) {
+  return (
+    <Modal
+      open
+      onClose={props.onClose}
+      closeLabel={props.closeLabel}
+      title={props.title}
+      footer={<Button variant="outline" onClick={props.onClose}>{props.closeLabel}</Button>}
+    >
+      {props.children}
+    </Modal>
+  )
+}
+
 /** One open modal from the session menu: a rule list, a rule, or a notice. */
 type MenuModal =
   | { kind: 'list'; title: string; entries: readonly { path: string; size: number }[] }
@@ -128,13 +148,7 @@ function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, 
         <span>{t('button')}</span>
       </button>
       {modal !== null && (
-        <Modal
-          open
-          onClose={closeModal}
-          closeLabel={t('close')}
-          title={modal.title}
-          footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
-        >
+        <RuleModalChrome title={modal.title} closeLabel={t('close')} onClose={closeModal}>
           {modal.kind === 'list' && (
             <div className={css.ruleList}>
               {modal.entries.map(entry => (
@@ -146,7 +160,7 @@ function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, 
             <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
           )}
           {modal.kind !== 'list' && modal.kind !== 'rule' && <NoticeBody modal={modal} />}
-        </Modal>
+        </RuleModalChrome>
       )}
     </>
   )
@@ -246,18 +260,12 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
         )}
       />
       {modal !== null && (
-        <Modal
-          open
-          onClose={closeModal}
-          closeLabel={t('close')}
-          title={modal.title}
-          footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
-        >
+        <RuleModalChrome title={modal.title} closeLabel={t('close')} onClose={closeModal}>
           {modal.kind === 'rule' && (
             <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
           )}
           {modal.kind !== 'rule' && <NoticeBody modal={modal} />}
-        </Modal>
+        </RuleModalChrome>
       )}
     </>
   )

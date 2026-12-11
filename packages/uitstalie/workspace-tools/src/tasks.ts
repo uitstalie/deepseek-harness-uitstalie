@@ -22,7 +22,7 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceIntentError, WorkspaceRecordError, WorkspaceTaskError } from './errors.ts'
-import { artifactView } from './artifacts.ts'
+import { artifactRecordSchema, artifactView } from './artifacts.ts'
 import type { ArtifactView } from './artifacts.ts'
 import {
   checkAlignment,
@@ -338,39 +338,15 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
           intentVersion: { type: 'integer', description: 'Card version the checklist checks; defaults to the task\'s version and must match it.' },
           acceptance: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                point: { type: 'string', required: true },
-                status: { type: 'string', required: true, enum: ['satisfied', 'not_satisfied', 'out_of_scope'] },
-                evidence: { type: 'string', required: true },
-              },
-            },
+            items: acceptanceAlignmentItemSchema,
           },
           boundaries: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                point: { type: 'string', required: true },
-                status: { type: 'string', required: true, enum: ['respected', 'violated'] },
-                evidence: { type: 'string', required: true },
-              },
-            },
+            items: boundaryAlignmentItemSchema,
           },
           outputForm: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                point: { type: 'string', required: true },
-                status: { type: 'string', required: true, enum: ['matched', 'not_matched'] },
-                evidence: { type: 'string', required: true },
-              },
-            },
+            items: outputFormAlignmentItemSchema,
           },
         },
       },
@@ -500,23 +476,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
           },
           artifacts: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                artifactId: { type: 'string', required: true },
-                workspaceId: { type: 'string', required: true },
-                path: { type: 'string', required: true },
-                sha256: { type: 'string', required: true },
-                size: { type: 'integer', required: true },
-                version: { type: 'integer', required: true },
-                kind: { type: 'string', required: true },
-                sessionId: { type: 'string', required: true },
-                taskId: { type: 'string' },
-                createdAt: { type: 'string', required: true },
-                summary: { type: 'string' },
-              },
-            },
+            items: artifactRecordSchema,
           },
           resident: { type: 'array', items: decisionViewSchema },
           matches: { type: 'array', items: decisionViewSchema },
@@ -620,6 +580,39 @@ const nonCoverageSchema = {
   },
 } as const satisfies ObjectValueSchemaSpec
 
+/** One acceptance alignment point: card point, status, and evidence. */
+const acceptanceAlignmentItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    point: { type: 'string', required: true },
+    status: { type: 'string', required: true, enum: ['satisfied', 'not_satisfied', 'out_of_scope'] },
+    evidence: { type: 'string', required: true },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
+/** One boundary alignment point: card point, status, and evidence. */
+const boundaryAlignmentItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    point: { type: 'string', required: true },
+    status: { type: 'string', required: true, enum: ['respected', 'violated'] },
+    evidence: { type: 'string', required: true },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
+/** One output-form alignment point: deliverable item, status, and evidence. */
+const outputFormAlignmentItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    point: { type: 'string', required: true },
+    status: { type: 'string', required: true, enum: ['matched', 'not_matched'] },
+    evidence: { type: 'string', required: true },
+  },
+} as const satisfies ObjectValueSchemaSpec
+
 /** Output schema of one alignment. */
 const alignmentSchema = {
   type: 'object',
@@ -630,41 +623,17 @@ const alignmentSchema = {
     acceptance: {
       type: 'array',
       required: true,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          point: { type: 'string', required: true },
-          status: { type: 'string', required: true, enum: ['satisfied', 'not_satisfied', 'out_of_scope'] },
-          evidence: { type: 'string', required: true },
-        },
-      },
+      items: acceptanceAlignmentItemSchema,
     },
     boundaries: {
       type: 'array',
       required: true,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          point: { type: 'string', required: true },
-          status: { type: 'string', required: true, enum: ['respected', 'violated'] },
-          evidence: { type: 'string', required: true },
-        },
-      },
+      items: boundaryAlignmentItemSchema,
     },
     outputForm: {
       type: 'array',
       required: true,
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          point: { type: 'string', required: true },
-          status: { type: 'string', required: true, enum: ['matched', 'not_matched'] },
-          evidence: { type: 'string', required: true },
-        },
-      },
+      items: outputFormAlignmentItemSchema,
     },
   },
 } as const satisfies ObjectValueSchemaSpec
@@ -729,37 +698,9 @@ interface AlignmentInput {
   readonly outputForm?: readonly { readonly point: string; readonly status: OutputFormAlignmentStatus; readonly evidence: string }[]
 }
 
-/** Caller-supplied create arguments after schema validation. */
-interface CreateTaskInput {
-  readonly workspace?: string
-  readonly taskId?: string
-  readonly title?: string
-  readonly goal?: string
-  readonly acceptance?: readonly string[]
-  readonly boundaries?: readonly string[]
-  readonly outputForm?: readonly string[]
-  readonly intentId?: string
-  readonly intentVersion?: number
-  readonly coverage?: readonly TaskCoverage[]
-  readonly nonCoverage?: readonly TaskNonCoverage[]
-  readonly taskType?: TaskType
-  readonly budget?: TaskBudget
-  readonly targetSessionId?: string
-  readonly note?: string
-  readonly requestId?: string
-}
-
-/**
- * One dispatch task to create, optionally against a workspace's active intent card.
- *
- * This is the programmatic half of `workspace_tasks.create`: the tool supplies
- * the same fields, and a trusted in-process caller creates the task through the
- * service instead of re-implementing the card, coverage, and idempotency rules.
- */
-export interface DispatchTaskInput {
-  /** Workspace that owns both the task and the card. */
-  readonly workspaceId: string
-  /** What the task must achieve; required. */
+/** Create fields shared by the tool input and the programmatic dispatch input. */
+interface CreateTaskFields {
+  /** What the task must achieve; required by `create` but optional here for idempotent replays. */
   readonly goal?: string
   /** Short task title; defaults to the goal's first line. */
   readonly title?: string
@@ -787,6 +728,24 @@ export interface DispatchTaskInput {
   readonly note?: string
   /** Idempotency key; optional. Omit to create a new task, supply it to make a retry idempotent. */
   readonly requestId?: string
+}
+
+/** Caller-supplied create arguments after schema validation. */
+interface CreateTaskInput extends CreateTaskFields {
+  readonly workspace?: string
+  readonly taskId?: string
+}
+
+/**
+ * One dispatch task to create, optionally against a workspace's active intent card.
+ *
+ * This is the programmatic half of `workspace_tasks.create`: the tool supplies
+ * the same fields, and a trusted in-process caller creates the task through the
+ * service instead of re-implementing the card, coverage, and idempotency rules.
+ */
+export interface DispatchTaskInput extends CreateTaskFields {
+  /** Workspace that owns both the task and the card. */
+  readonly workspaceId: string
 }
 
 /** Identity of the task one dispatch create call produced. */
@@ -1204,6 +1163,20 @@ async function findCardOwner(
  * @param signal - cancellation for the store reads and writes.
  * @returns the task id and its state after the call.
  */
+/** Write one mutated task, pinning the version read before the change and attributing the writer's Session. */
+async function writeUpdatedTask(
+  ctx: Context,
+  workspace: Workspace,
+  next: TaskRecord,
+  stored: { readonly version?: string },
+  agent: Agent | undefined,
+): Promise<void> {
+  await writeTask(ctx, workspace.id, next, {
+    ...stored.version === undefined ? {} : { expected: stored.version },
+    ...agent?.session === undefined ? {} : { session: agent.session },
+  })
+}
+
 async function updateTask(
   ctx: Context,
   workspace: Workspace,
@@ -1252,10 +1225,7 @@ async function updateTask(
     updatedAt: new Date().toISOString(),
     ...args.requestId === undefined ? {} : { lastRequestId: args.requestId },
   }
-  await writeTask(ctx, workspace.id, next, {
-    ...stored.version === undefined ? {} : { expected: stored.version },
-    ...agent?.session === undefined ? {} : { session: agent.session },
-  })
+  await writeUpdatedTask(ctx, workspace, next, stored, agent)
   return {
     workspace: String(workspace.id),
     taskId,
@@ -1380,10 +1350,7 @@ async function appendReceipt(
     stateVersion,
     stateStale: stale,
   }
-  await writeTask(ctx, workspace.id, next, {
-    ...stored.version === undefined ? {} : { expected: stored.version },
-    ...agent?.session === undefined ? {} : { session: agent.session },
-  })
+  await writeUpdatedTask(ctx, workspace, next, stored, agent)
   return {
     workspace: String(workspace.id),
     taskId,

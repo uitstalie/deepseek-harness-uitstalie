@@ -12,6 +12,8 @@
  * @module @deepseek-ai/dsh-pwsh-sandbox
  */
 
+// 协议孪生文件共用同一套 import 声明（声明，不是逻辑）；jscpd 按 token 统计会重复计一次。
+/* jscpd:ignore-start */
 import { Context } from '@deepseek-ai/cordis'
 import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellProcess, ShellRunResult } from '@deepseek-ai/dsh-shell'
 // uitstalie-k3, 2026/09/28, task12, 后台路径按 exitCode+stderr 直接分类（前台路径走 helpers 的结果级包装）
@@ -29,6 +31,7 @@ import type {} from '@deepseek-ai/dsh-sandbox-policy'
 import { PwshLocalExecutor } from '@deepseek-ai/dsh-pwsh-local'
 import type { Config as LocalConfig } from '@deepseek-ai/dsh-pwsh-local'
 import { classifyDenial, classifyRunnerFailure, isRunnerSpawnFailure } from './helpers.ts'
+/* jscpd:ignore-end */
 
 /**
  * Plugin config: the local executor's knobs, verbatim. The sandbox policy —

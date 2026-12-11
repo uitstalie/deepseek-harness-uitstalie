@@ -17,7 +17,7 @@ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { z } from 'zod'
 import { WorkspaceRecordError } from './errors.ts'
 import type { IntentIndex, IntentVersionRecord } from './records.ts'
-import { safeRecordSegment, workspaceRecordsDirectory } from './store.ts'
+import { listDirectoryEntries, readJson, safeRecordSegment, workspaceRecordsDirectory } from './store.ts'
 
 /** Relative directory of one workspace's intent cards. */
 export function intentsDirectory(workspaceId: WorkspaceId | string): string {
@@ -62,6 +62,16 @@ const intentItemsSchema = z.strictObject({
   outputForm: z.array(intentItemSchema),
 })
 
+/** Correction annotations shared by the immutable version and its mutable summary. */
+const intentCorrectionFields = {
+  changedPoints: z.array(z.string()).optional(),
+  changedPointRefs: z.array(z.string()).optional(),
+  taskType: z.enum([
+    'analysis-diagnosis', 'fix', 'test-verification', 'migration-deployment', 'design-document', 'other',
+  ]).optional(),
+  requestId: z.string().min(1),
+}
+
 /** Durable immutable version schema. */
 const intentVersionSchema = z.strictObject({
   intentId: z.string().min(1),
@@ -77,12 +87,7 @@ const intentVersionSchema = z.strictObject({
   supersedesVersion: z.number().int().positive().optional(),
   reason: z.string().min(1).optional(),
   correctionText: z.string().min(1).optional(),
-  changedPoints: z.array(z.string()).optional(),
-  changedPointRefs: z.array(z.string()).optional(),
-  taskType: z.enum([
-    'analysis-diagnosis', 'fix', 'test-verification', 'migration-deployment', 'design-document', 'other',
-  ]).optional(),
-  requestId: z.string().min(1),
+  ...intentCorrectionFields,
 }) satisfies z.ZodType<IntentVersionRecord>
 
 /** Mutable version-summary schema. */
@@ -99,12 +104,7 @@ const intentVersionSummarySchema = z.strictObject({
   supersedesVersion: z.number().int().positive().optional(),
   reason: z.string().min(1).optional(),
   correction: z.boolean().optional(),
-  changedPoints: z.array(z.string()).optional(),
-  changedPointRefs: z.array(z.string()).optional(),
-  taskType: z.enum([
-    'analysis-diagnosis', 'fix', 'test-verification', 'migration-deployment', 'design-document', 'other',
-  ]).optional(),
-  requestId: z.string().min(1),
+  ...intentCorrectionFields,
 })
 
 /** Durable index schema. */
@@ -158,16 +158,8 @@ export async function listIntentIndexes(
   signal?: AbortSignal,
 ): Promise<IntentIndex[]> {
   const directory = intentsDirectory(workspaceId)
-  const query = await ctx.dshStore.query(undefined, directory, {
-    scope: 'global',
-    ...signal === undefined ? {} : { signal },
-  })
-  if (query.kind === 'missing') return []
-  if (query.kind !== 'directory') {
-    throw new WorkspaceRecordError(`${directory} is not a directory`, 'WORKSPACE_RECORD_CORRUPT')
-  }
   const indexes: IntentIndex[] = []
-  for (const entry of query.entries) {
+  for (const entry of await listDirectoryEntries(ctx, directory, signal)) {
     if (entry.kind !== 'directory') continue
     const stored = await readJson(ctx, `${entry.path}/index.json`, intentIndexSchema, signal)
     if (stored !== undefined) indexes.push(stored.value)
@@ -287,39 +279,4 @@ export async function writeIntentIndex(ctx: Context, index: IntentIndex, session
  */
 function isStaleVersion(error: unknown): boolean {
   return error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION'
-}
-
-/**
- * Read and validate one JSON record below the global store root.
- * @param ctx - context carrying the `.dsh` store.
- * @param path - store-relative path of the record.
- * @param schema - durable-boundary validator for the record.
- * @param signal - cancellation for the store read.
- * @returns the parsed record and its store version, or undefined when absent.
- */
-async function readJson<T>(
-  ctx: Context,
-  path: string,
-  schema: z.ZodType<T>,
-  signal: AbortSignal | undefined,
-): Promise<{ readonly value: T; readonly version?: string } | undefined> {
-  const read = await ctx.dshStore.readFile(undefined, path, {
-    scope: 'global',
-    ...signal === undefined ? {} : { signal },
-  })
-  if (read.text === undefined) return undefined
-  let raw: unknown
-  try {
-    raw = JSON.parse(read.text)
-  } catch (error: unknown) {
-    throw new WorkspaceRecordError(
-      `${path} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-      'WORKSPACE_RECORD_CORRUPT',
-    )
-  }
-  const parsed = schema.safeParse(raw)
-  if (!parsed.success) {
-    throw new WorkspaceRecordError(`${path} does not match its record schema: ${parsed.error.message}`, 'WORKSPACE_RECORD_CORRUPT')
-  }
-  return { value: parsed.data, ...read.version === undefined ? {} : { version: read.version } }
 }

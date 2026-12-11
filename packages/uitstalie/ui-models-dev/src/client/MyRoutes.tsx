@@ -8,13 +8,10 @@
 import { useCallback, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
-import { JsonField, TextField } from './fields.tsx'
+import { CredentialFields, JsonField, SelectField, TextField } from './fields.tsx'
 import { type ModelsDevKey } from './locales.ts'
-import { OAUTH_FLOW_CHOICES, type RouteDraft } from './route-edit.ts'
+import { PROTOCOLS, type RouteDraft } from './route-edit.ts'
 import styles from './ModelsDevSection.module.css'
-
-/** Protocol options (this order is the dropdown order). */
-const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'gemini']
 
 /** Component inputs (pure data + callbacks). */
 export interface MyRoutesProps {
@@ -41,6 +38,8 @@ function RouteEditForm(props: {
   const { draft, t, onPatch } = props
   const patch = useMemo(() => ({
     displayName: (displayName: string): void => { onPatch({ displayName }) },
+    protocol: (protocol: string): void => { onPatch({ protocol: protocol as ProtocolName }) },
+    oauth: (oauth: string): void => { onPatch({ oauth: oauth as OAuthFlowId | '' }) },
     baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
     apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
     headersText: (headersText: string): void => { onPatch({ headersText }) },
@@ -50,29 +49,22 @@ function RouteEditForm(props: {
   return (
     <div className={styles.draftForm}>
       <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>{t('fieldProtocol')}</span>
-        <select
-          className={styles.input}
-          value={draft.protocol}
-          onChange={(event) => { onPatch({ protocol: event.target.value as ProtocolName }) }}
-        >
-          {PROTOCOLS.map(protocol => <option key={protocol} value={protocol}>{protocol}</option>)}
-        </select>
-      </label>
+      <SelectField
+        label={t('fieldProtocol')}
+        value={draft.protocol}
+        choices={PROTOCOLS}
+        onChange={patch.protocol}
+      />
       <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
-      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={patch.apiKeyRef} />
-      <label className={styles.field}>
-        <span className={styles.fieldLabel}>{t('fieldOAuth')}</span>
-        <select
-          className={styles.input}
-          value={draft.oauth}
-          onChange={(event) => { onPatch({ oauth: event.target.value as OAuthFlowId | '' }) }}
-        >
-          <option value="">{t('oauthNone')}</option>
-          {OAUTH_FLOW_CHOICES.map(flow => <option key={flow} value={flow}>{flow}</option>)}
-        </select>
-      </label>
+      <CredentialFields
+        apiKeyRef={draft.apiKeyRef}
+        oauth={draft.oauth}
+        apiKeyRefLabel={t('fieldApiKeyRef')}
+        oauthLabel={t('fieldOAuth')}
+        oauthNoneLabel={t('oauthNone')}
+        onApiKeyRef={patch.apiKeyRef}
+        onOAuth={patch.oauth}
+      />
       <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
       <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
       <TextField label={t('fieldMaxTokens')} value={draft.defaultMaxTokensText} onChange={patch.defaultMaxTokensText} />

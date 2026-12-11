@@ -18,14 +18,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { ObjectValueSchemaSpec, ParameterPropertySpec, ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceMessageError, WorkspaceRecordError } from './errors.ts'
 import { DELIVERY_ERROR_MAX_CHARS, messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import type { DeliveryOutcome } from './delivery.ts'
-import { pageOf } from './paging.ts'
+import { CURSOR_PARAM, LIMIT_PARAM, pageOf } from './paging.ts'
 import type {
   ArtifactCitation,
   MessageDeliveryStatus,
@@ -115,6 +115,57 @@ export interface WorkspaceMessageValue {
   /** Cursor of the next page. */
   readonly nextCursor?: string
 }
+
+/** One artifact citation carried by a message or a send result. */
+const messageReferencesSchema = {
+  type: 'array',
+  required: true,
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      artifactId: { type: 'string', required: true },
+      version: { type: 'integer', required: true },
+      sha256: { type: 'string', required: true },
+    },
+  },
+} as const satisfies ParameterPropertySpec
+
+/** One stored message record, shared by paged items and the single-message result. */
+const messageRecordSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    messageId: { type: 'string', required: true },
+    targetSessionId: { type: 'string', required: true },
+    sourceSessionId: { type: 'string', required: true },
+    sourceRole: { type: 'string', enum: ['subagent', 'agent', 'super'] },
+    text: { type: 'string', required: true },
+    kind: { type: 'string', required: true, enum: ['message', 'followup'] },
+    priority: { type: 'string', required: true, enum: ['normal', 'urgent'] },
+    urgentReason: { type: 'string', enum: [...URGENT_REASONS] },
+    status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
+    createdAt: { type: 'string', required: true },
+    deliveredAt: { type: 'string' },
+    error: { type: 'string' },
+    attempts: { type: 'integer' },
+    replyTo: { type: 'string' },
+    taskId: { type: 'string' },
+    receipts: {
+      type: 'array',
+      required: true,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          at: { type: 'string', required: true },
+          status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
+        },
+      },
+    },
+    references: messageReferencesSchema,
+  },
+} as const satisfies ObjectValueSchemaSpec
 
 /**
  * Build `workspace_message`.
@@ -221,12 +272,10 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
         description: 'Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result.',
       },
       cursor: {
-        type: 'string',
-        description: 'Cursor a previous page returned; omit for the first page.',
+        ...CURSOR_PARAM,
       },
       limit: {
-        type: 'integer',
-        description: 'Page size, 1 to 100; defaults to 20.',
+        ...LIMIT_PARAM,
       },
     },
     output: {
@@ -237,97 +286,13 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
           workspace: { type: 'string', required: true },
           messages: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                messageId: { type: 'string', required: true },
-                targetSessionId: { type: 'string', required: true },
-                sourceSessionId: { type: 'string', required: true },
-                sourceRole: { type: 'string', enum: ['subagent', 'agent', 'super'] },
-                text: { type: 'string', required: true },
-                kind: { type: 'string', required: true, enum: ['message', 'followup'] },
-                priority: { type: 'string', required: true, enum: ['normal', 'urgent'] },
-                urgentReason: { type: 'string', enum: [...URGENT_REASONS] },
-                status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
-                createdAt: { type: 'string', required: true },
-                deliveredAt: { type: 'string' },
-                error: { type: 'string' },
-                attempts: { type: 'integer' },
-                replyTo: { type: 'string' },
-                taskId: { type: 'string' },
-                receipts: {
-                  type: 'array',
-                  required: true,
-                  items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      at: { type: 'string', required: true },
-                      status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
-                    },
-                  },
-                },
-                references: {
-                  type: 'array',
-                  required: true,
-                  items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      artifactId: { type: 'string', required: true },
-                      version: { type: 'integer', required: true },
-                      sha256: { type: 'string', required: true },
-                    },
-                  },
-                },
-              },
-            },
+            items: messageRecordSchema,
           },
           message: {
             type: 'object',
             additionalProperties: false,
             properties: {
-              messageId: { type: 'string', required: true },
-              targetSessionId: { type: 'string', required: true },
-              sourceSessionId: { type: 'string', required: true },
-              sourceRole: { type: 'string', enum: ['subagent', 'agent', 'super'] },
-              text: { type: 'string', required: true },
-              kind: { type: 'string', required: true, enum: ['message', 'followup'] },
-              priority: { type: 'string', required: true, enum: ['normal', 'urgent'] },
-              urgentReason: { type: 'string', enum: [...URGENT_REASONS] },
-              status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
-              createdAt: { type: 'string', required: true },
-              deliveredAt: { type: 'string' },
-              error: { type: 'string' },
-              attempts: { type: 'integer' },
-              replyTo: { type: 'string' },
-              taskId: { type: 'string' },
-              receipts: {
-                type: 'array',
-                required: true,
-                items: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    at: { type: 'string', required: true },
-                    status: { type: 'string', required: true, enum: [...MESSAGE_DELIVERY_STATUSES] },
-                  },
-                },
-              },
-              references: {
-                type: 'array',
-                required: true,
-                items: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    artifactId: { type: 'string', required: true },
-                    version: { type: 'integer', required: true },
-                    sha256: { type: 'string', required: true },
-                  },
-                },
-              },
+              ...messageRecordSchema.properties,
             },
           },
           sent: {
@@ -340,19 +305,7 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
               deliveredAt: { type: 'string' },
               error: { type: 'string' },
               attempts: { type: 'integer' },
-              references: {
-                type: 'array',
-                required: true,
-                items: {
-                  type: 'object',
-                  additionalProperties: false,
-                  properties: {
-                    artifactId: { type: 'string', required: true },
-                    version: { type: 'integer', required: true },
-                    sha256: { type: 'string', required: true },
-                  },
-                },
-              },
+              references: messageReferencesSchema,
             },
           },
           nextCursor: { type: 'string' },

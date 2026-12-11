@@ -186,15 +186,8 @@ export function unloadSummary(
   content: readonly ContentBlock[],
   bytes: number,
 ): string {
-  for (const block of content) {
-    if (block.type !== 'text') continue
-    for (const raw of block.text.split('\n')) {
-      const line = raw.trim()
-      if (line.length === 0 || isWrapperLine(line)) continue
-      return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
-    }
-  }
-  return `${toolName} result (${bytes} bytes)`
+  const excerpt = firstRealLine(textBlocks(content))
+  return excerpt ?? `${toolName} result (${bytes} bytes)`
 }
 
 /**
@@ -221,6 +214,25 @@ export function unloadPointer(
     + `session=${sessionId} seq=${callSeq}-${resultSeq}; original length=${bytes} bytes]`
 }
 
+/** The text blocks' text, in surface order. */
+function* textBlocks(content: readonly ContentBlock[]): Generator<string> {
+  for (const block of content) {
+    if (block.type === 'text') yield block.text
+  }
+}
+
+/** First real line across the given texts, in order; wrapper-only text yields nothing. */
+function firstRealLine(texts: Iterable<string>): string | undefined {
+  for (const text of texts) {
+    for (const raw of text.split('\n')) {
+      const line = raw.trim()
+      if (line.length === 0 || isWrapperLine(line)) continue
+      return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
+    }
+  }
+  return undefined
+}
+
 /** True when the content is already an unload pointer. */
 function isUnloadPointer(content: readonly ContentBlock[]): boolean {
   return content.length === 1
@@ -236,14 +248,8 @@ function isUnloadPointer(content: readonly ContentBlock[]): boolean {
  */
 function turnSummary(messages: readonly Message[], bytes: number): string {
   for (const message of messages) {
-    for (const block of message.content) {
-      if (block.type !== 'text') continue
-      for (const raw of block.text.split('\n')) {
-        const line = raw.trim()
-        if (line.length === 0 || isWrapperLine(line)) continue
-        return line.length > UNLOAD_SUMMARY_CHARS ? `${line.slice(0, UNLOAD_SUMMARY_CHARS)}…` : line
-      }
-    }
+    const excerpt = firstRealLine(textBlocks(message.content))
+    if (excerpt !== undefined) return excerpt
   }
   return `no text (${bytes} bytes)`
 }

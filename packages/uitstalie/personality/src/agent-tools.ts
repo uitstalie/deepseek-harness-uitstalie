@@ -12,7 +12,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { ObjectValueSchemaSpec, ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { analyzePersonality, renderAnalyzeResult } from './analyze.ts'
 import type { AnalyzeInput } from './analyze.ts'
 import { applyPersonalityCandidates, renderApplyResult } from './apply.ts'
@@ -24,6 +24,18 @@ import {
   runWritingRuleAction,
   WRITING_RULE_WRITE_ACTIONS,
 } from './writing-tool.ts'
+
+/** One evidence item: an exact session excerpt that supports a candidate. */
+const evidenceItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    sessionId: { type: 'string', required: true },
+    seq: { type: 'integer', required: true },
+    quote: { type: 'string', required: true },
+    turn: { type: 'integer' },
+  },
+} as const satisfies ObjectValueSchemaSpec
 
 /** Entry kinds accepted by the non-identity tool paths. */
 const NON_IDENTITY_ENTRY_KINDS = PERSONALITY_ENTRY_KINDS.filter(kind => kind !== 'identity')
@@ -83,16 +95,7 @@ export function personalityAnalyzeTool(ctx: Context): ToolDefinition {
                 evidence: {
                   type: 'array',
                   required: true,
-                  items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    properties: {
-                      sessionId: { type: 'string', required: true },
-                      seq: { type: 'integer', required: true },
-                      quote: { type: 'string', required: true },
-                      turn: { type: 'integer' },
-                    },
-                  },
+                  items: evidenceItemSchema,
                 },
                 occurrences: { type: 'integer', required: true },
                 confidence: { type: 'string', required: true, enum: ['high', 'medium'] },
@@ -143,16 +146,7 @@ export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Pr
               type: 'array',
               required: true,
               description: 'At least one exact session excerpt supporting the candidate.',
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                properties: {
-                  sessionId: { type: 'string', required: true },
-                  seq: { type: 'integer', required: true },
-                  quote: { type: 'string', required: true },
-                  turn: { type: 'integer' },
-                },
-              },
+              items: evidenceItemSchema,
             },
           },
         },

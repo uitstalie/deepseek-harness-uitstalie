@@ -1389,6 +1389,64 @@ async function cleanupForAppend(
 }
 
 /**
+ * Retain, archive, and write one composed memory document, retrying once after a stale-version conflict.
+ * @param ctx - context carrying `dshStore`.
+ * @param session - session the document belongs to.
+ * @param options - window thresholds, body budget, and cleanup settings.
+ * @param signal - cancellation for the store reads and write.
+ * @param compose - builds the composed document from the one read under the version guard.
+ * @param protect - entries the retention pass must keep.
+ * @param newer - the entry cleanup deduplicates against, when appending a single entry.
+ * @returns the written path, its version, every eviction, and the cleanup failure when one occurred.
+ * @throws FsError when the guarded write fails twice or the store refuses the write.
+ */
+async function appendComposedDocument(
+  ctx: Context,
+  session: Session,
+  options: MemoryAppendOptions,
+  signal: AbortSignal | undefined,
+  compose: (document: MemoryDocument) => MemoryDocument,
+  protect: (candidate: MemoryEntry, section: MemorySection) => boolean,
+  newer?: MemoryCleanupNewerEntry,
+): Promise<{
+  readonly path: string
+  readonly evictions: readonly MemoryEvictionRecord[]
+  readonly version?: string
+  readonly cleanup?: MemoryCleanupFailure
+}> {
+  const window = options.window ?? DEFAULT_MEMORY_WINDOW
+  const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
+  const maxEntries = options.maxEntries ?? DEFAULT_MEMORY_MAX_ENTRIES
+  const append = async () => {
+    const current = await readMemoryDocument(ctx, session, signal)
+    const document = current.document ?? createMemoryDocument(window)
+    const composed = compose(document)
+    const cleaned = await cleanupForAppend(ctx, document, composed, options, signal, newer)
+    const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
+    const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
+    assertBodyBudget(archived.document, maxBytes)
+    const written = await ctx.dshStore.writeFile(
+      session,
+      MEMORY_STORE_PATH,
+      renderMemoryDocument(archived.document),
+      writeOptions(signal, current.version),
+    )
+    return {
+      path: written.path,
+      evictions: archived.evictions,
+      ...written.version === undefined ? {} : { version: written.version },
+      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
+    }
+  }
+  try {
+    return await append()
+  } catch (error: unknown) {
+    if (!isStaleVersion(error)) throw error
+    return await append()
+  }
+}
+
+/**
  * Append one entry to the managed block of the workspace MEMORY.md.
  *
  * The entry joins the last section of its session when that section covers the
@@ -1415,48 +1473,25 @@ export async function appendMemoryEntry(
   options: MemoryAppendOptions = {},
 ): Promise<MemoryAppendResult> {
   const kind = assertMemoryEntryKind(entry.kind)
-  const window = options.window ?? DEFAULT_MEMORY_WINDOW
-  const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
-  const maxEntries = options.maxEntries ?? DEFAULT_MEMORY_MAX_ENTRIES
   const protect = (candidate: MemoryEntry, section: MemorySection): boolean =>
     section.sessionId === String(session.id) && candidate.turn === entry.turn
-  const append = async (): Promise<MemoryAppendResult> => {
-    const current = await readMemoryDocument(ctx, session, signal)
-    const document = current.document ?? createMemoryDocument(window)
-    const composed = appendToDocument(document, session, entry, kind)
-    const newer: MemoryCleanupNewerEntry = {
-      sessionId: String(session.id),
-      turn: entry.turn,
-      kind,
-      ...entry.tags === undefined ? {} : { tags: normalizeEntryTags(entry.tags) },
-      ...entry.supersedes === undefined ? {} : { supersedes: normalizeEntryTags(entry.supersedes) },
-    }
-    const cleaned = await cleanupForAppend(ctx, document, composed, options, signal, newer)
-    const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
-    const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
-    assertBodyBudget(archived.document, maxBytes)
-    const next = archived.document
-    const evictions = archived.evictions
-    const written = await ctx.dshStore.writeFile(
-      session,
-      MEMORY_STORE_PATH,
-      renderMemoryDocument(next),
-      writeOptions(signal, current.version),
-    )
-    return {
-      path: written.path,
-      kind,
-      evictions,
-      ...written.version === undefined ? {} : { version: written.version },
-      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
-    }
+  const newer: MemoryCleanupNewerEntry = {
+    sessionId: String(session.id),
+    turn: entry.turn,
+    kind,
+    ...entry.tags === undefined ? {} : { tags: normalizeEntryTags(entry.tags) },
+    ...entry.supersedes === undefined ? {} : { supersedes: normalizeEntryTags(entry.supersedes) },
   }
-  try {
-    return await append()
-  } catch (error: unknown) {
-    if (!isStaleVersion(error)) throw error
-    return await append()
-  }
+  const written = await appendComposedDocument(
+    ctx,
+    session,
+    options,
+    signal,
+    document => appendToDocument(document, session, entry, kind),
+    protect,
+    newer,
+  )
+  return { ...written, kind }
 }
 
 /**
@@ -1505,45 +1540,22 @@ export async function appendTurnSummaries(
       })),
     }
   })
-  const window = options.window ?? DEFAULT_MEMORY_WINDOW
-  const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
-  const maxEntries = options.maxEntries ?? DEFAULT_MEMORY_MAX_ENTRIES
   const turns = new Set(summaries.map(summary => summary.turn))
   const protect = (candidate: MemoryEntry, section: MemorySection): boolean =>
     section.sessionId === String(session.id) && candidate.turn !== undefined && turns.has(candidate.turn)
-  const append = async (): Promise<MemoryTurnSummariesResult> => {
-    const current = await readMemoryDocument(ctx, session, signal)
-    const document = current.document ?? createMemoryDocument(window)
-    let composed = document
-    for (const { summary, entries } of prepared) {
-      composed = appendTurnToDocument(composed, session, summary, entries)
-    }
-    const cleaned = await cleanupForAppend(ctx, document, composed, options, signal)
-    const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
-    const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
-    assertBodyBudget(archived.document, maxBytes)
-    const next = archived.document
-    const evictions = archived.evictions
-    const written = await ctx.dshStore.writeFile(
-      session,
-      MEMORY_STORE_PATH,
-      renderMemoryDocument(next),
-      writeOptions(signal, current.version),
-    )
-    return {
-      path: written.path,
-      turns: prepared.map(item => ({ turn: item.summary.turn, entries: item.entries.length })),
-      evictions,
-      ...written.version === undefined ? {} : { version: written.version },
-      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
-    }
-  }
-  try {
-    return await append()
-  } catch (error: unknown) {
-    if (!isStaleVersion(error)) throw error
-    return await append()
-  }
+  const written = await appendComposedDocument(
+    ctx,
+    session,
+    options,
+    signal,
+    (document) => {
+      let composed = document
+      for (const { summary, entries } of prepared) composed = appendTurnToDocument(composed, session, summary, entries)
+      return composed
+    },
+    protect,
+  )
+  return { ...written, turns: prepared.map(item => ({ turn: item.summary.turn, entries: item.entries.length })) }
 }
 
 /**
@@ -1583,42 +1595,17 @@ export async function appendTurnSummary(
     text: entry.text,
     ...entry.tags === undefined ? {} : { tags: normalizeEntryTags(entry.tags) },
   }))
-  const window = options.window ?? DEFAULT_MEMORY_WINDOW
-  const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
-  const maxEntries = options.maxEntries ?? DEFAULT_MEMORY_MAX_ENTRIES
   const protect = (candidate: MemoryEntry, section: MemorySection): boolean =>
     section.sessionId === String(session.id) && candidate.turn === summary.turn
-  const append = async (): Promise<MemoryTurnSummaryResult> => {
-    const current = await readMemoryDocument(ctx, session, signal)
-    const document = current.document ?? createMemoryDocument(window)
-    const composed = appendTurnToDocument(document, session, summary, entries)
-    const cleaned = await cleanupForAppend(ctx, document, composed, options, signal)
-    const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
-    const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
-    assertBodyBudget(archived.document, maxBytes)
-    const next = archived.document
-    const evictions = archived.evictions
-    const written = await ctx.dshStore.writeFile(
-      session,
-      MEMORY_STORE_PATH,
-      renderMemoryDocument(next),
-      writeOptions(signal, current.version),
-    )
-    return {
-      path: written.path,
-      turn: summary.turn,
-      entries: entries.length,
-      evictions,
-      ...written.version === undefined ? {} : { version: written.version },
-      ...cleaned.failure === undefined ? {} : { cleanup: cleaned.failure },
-    }
-  }
-  try {
-    return await append()
-  } catch (error: unknown) {
-    if (!isStaleVersion(error)) throw error
-    return await append()
-  }
+  const written = await appendComposedDocument(
+    ctx,
+    session,
+    options,
+    signal,
+    document => appendTurnToDocument(document, session, summary, entries),
+    protect,
+  )
+  return { ...written, turn: summary.turn, entries: entries.length }
 }
 
 /**

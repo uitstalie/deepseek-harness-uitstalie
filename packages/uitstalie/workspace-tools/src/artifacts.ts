@@ -21,10 +21,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { DshStore } from '@deepseek-ai/dsh-store-atom'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
+import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceArtifactError, WorkspaceRecordError } from './errors.ts'
-import { pageOf } from './paging.ts'
+import { CURSOR_PARAM, LIMIT_PARAM, pageOf } from './paging.ts'
 import type {
   ArtifactAccessRequest,
   ArtifactCitation,
@@ -62,6 +63,25 @@ export const ARTIFACT_PUBLISH_MAX_BYTES = 64 * 1024 * 1024
 export const ARTIFACT_RESOLUTION_STATUSES: readonly ArtifactResolutionStatus[] = [
   'ok', 'changed', 'missing', 'denied', 'pending', 'expired',
 ]
+
+/** One stored artifact view, shared by paged items, the single result, and task records. */
+export const artifactRecordSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    artifactId: { type: 'string', required: true },
+    workspaceId: { type: 'string', required: true },
+    path: { type: 'string', required: true },
+    sha256: { type: 'string', required: true },
+    size: { type: 'integer', required: true },
+    version: { type: 'integer', required: true },
+    kind: { type: 'string', required: true },
+    sessionId: { type: 'string', required: true },
+    taskId: { type: 'string' },
+    createdAt: { type: 'string', required: true },
+    summary: { type: 'string' },
+  },
+} as const satisfies ObjectValueSchemaSpec
 
 /** The `.dsh` store, when this composition mounts it. */
 function dshStoreOf(ctx: Context): DshStore | undefined {
@@ -285,12 +305,10 @@ export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
         description: '`grant`: how long a granted decision stays valid; defaults to 86400 (24 hours), minimum 60.',
       },
       cursor: {
-        type: 'string',
-        description: 'Cursor a previous page returned; omit for the first page.',
+        ...CURSOR_PARAM,
       },
       limit: {
-        type: 'integer',
-        description: 'Page size, 1 to 100; defaults to 20.',
+        ...LIMIT_PARAM,
       },
     },
     output: {
@@ -301,23 +319,7 @@ export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
           workspace: { type: 'string', required: true },
           items: {
             type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                artifactId: { type: 'string', required: true },
-                workspaceId: { type: 'string', required: true },
-                path: { type: 'string', required: true },
-                sha256: { type: 'string', required: true },
-                size: { type: 'integer', required: true },
-                version: { type: 'integer', required: true },
-                kind: { type: 'string', required: true },
-                sessionId: { type: 'string', required: true },
-                taskId: { type: 'string' },
-                createdAt: { type: 'string', required: true },
-                summary: { type: 'string' },
-              },
-            },
+            items: artifactRecordSchema,
           },
           resolution: {
             type: 'object',
@@ -331,21 +333,7 @@ export function workspaceArtifactsTool(ctx: Context): ToolDefinition {
             },
           },
           artifact: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              artifactId: { type: 'string', required: true },
-              workspaceId: { type: 'string', required: true },
-              path: { type: 'string', required: true },
-              sha256: { type: 'string', required: true },
-              size: { type: 'integer', required: true },
-              version: { type: 'integer', required: true },
-              kind: { type: 'string', required: true },
-              sessionId: { type: 'string', required: true },
-              taskId: { type: 'string' },
-              createdAt: { type: 'string', required: true },
-              summary: { type: 'string' },
-            },
+            ...artifactRecordSchema,
           },
           attachedTo: {
             type: 'object',

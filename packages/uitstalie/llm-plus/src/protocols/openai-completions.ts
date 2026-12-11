@@ -12,12 +12,12 @@
  * @module @deepseek-ai/dsh-llm-plus/protocols/openai-completions
  */
 
-import type { GenerateOptions, LlmDiscoveredModel, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
+import type { GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { SseEvent } from '../sse.ts'
 import { BaseTranslator, type Protocol, type ProtocolRequest, type RequestAssets, type StreamTranslator } from '../protocol.ts'
 import type { ResolvedRoute } from '../config.ts'
-import { contentToText, extractImages, extractToolCalls, getJson, imagePlaceholder, validateEffort } from './shared.ts'
+import { contentToText, discoverModels, extractImages, extractToolCalls, imagePlaceholder, openAiUsageFields, validateEffort } from './shared.ts'
 
 /** API 路径拼接：容忍 baseURL 尾部斜杠。 */
 function endpoint(baseURL: string): string {
@@ -203,24 +203,8 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
   return {
     ...(prompt === undefined ? {} : { inputTokens: prompt - (cacheRead ?? 0) }),
     ...(completion === undefined ? {} : { outputTokens: completion }),
-    ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
-    ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
-    ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
+    ...openAiUsageFields(raw, cacheRead, reasoning),
   }
-}
-
-/**
- * OpenAI 系 GET /models interrogation（openai-completions 与 openai-responses
- * 共用同一个列表端点）：响应是 {data: [{id, ...}]}，多数字段不披露。
- */
-async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
-  const json = await getJson(
-    `${baseURL.replace(/\/+$/, '')}/models`,
-    (apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-    signal,
-  )
-  const data = (json as { data?: { id?: unknown }[] }).data ?? []
-  return data.flatMap(model => typeof model.id === 'string' ? [{ id: model.id }] : [])
 }
 
 /** openai-completions 协议实例。 */

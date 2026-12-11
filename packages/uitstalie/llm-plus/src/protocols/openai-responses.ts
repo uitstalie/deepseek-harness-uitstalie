@@ -19,12 +19,15 @@
  * @module @deepseek-ai/dsh-llm-plus/protocols/openai-responses
  */
 
-import type { GenerateOptions, LlmDiscoveredModel, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
+// 协议孪生文件共用同一套 import 声明（声明，不是逻辑）；jscpd 按 token 统计会重复计一次。
+/* jscpd:ignore-start */
+import type { GenerateOptions, StreamChunk, TokenUsage } from '@deepseek-ai/dsh-llm'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { SseEvent } from '../sse.ts'
 import { BaseTranslator, readReplayEnvelope, type Protocol, type ProtocolRequest, type RequestAssets, type StreamTranslator } from '../protocol.ts'
 import type { ResolvedRoute } from '../config.ts'
-import { contentToText, extractImages, extractToolCalls, getJson, imagePlaceholder, validateEffort } from './shared.ts'
+import { contentToText, discoverModels, extractImages, extractToolCalls, imagePlaceholder, openAiUsageFields, validateEffort } from './shared.ts'
+/* jscpd:ignore-end */
 
 /** 端点拼接。 */
 function endpoint(baseURL: string): string {
@@ -243,21 +246,8 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
   return {
     ...(input === undefined ? {} : { inputTokens: input - (cacheRead ?? 0) }),
     ...(output === undefined ? {} : { outputTokens: output }),
-    ...(typeof raw.total_tokens === 'number' ? { totalTokens: raw.total_tokens } : {}),
-    ...(cacheRead === undefined ? {} : { cacheReadTokens: cacheRead }),
-    ...(reasoning === undefined ? {} : { reasoningTokens: reasoning }),
+    ...openAiUsageFields(raw, cacheRead, reasoning),
   }
-}
-
-/** Responses API 与 Chat Completions 共用 GET /models 列表端点。 */
-async function discoverModels(baseURL: string, apiKey: string | undefined, signal?: AbortSignal): Promise<LlmDiscoveredModel[]> {
-  const json = await getJson(
-    `${baseURL.replace(/\/+$/, '')}/models`,
-    (apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-    signal,
-  )
-  const data = (json as { data?: { id?: unknown }[] }).data ?? []
-  return data.flatMap(model => typeof model.id === 'string' ? [{ id: model.id }] : [])
 }
 
 /** openai-responses 协议实例。 */
