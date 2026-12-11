@@ -656,7 +656,7 @@ describe('client bundle externals gate', () => {
   }
 
   async function bundleFixture(root: string): Promise<string> {
-    const config = clientConfigs(REQUESTING)[0]
+    const config = clientConfigs(root)[0]
     if (config === undefined) throw new Error('client config missing')
     return (await clientChunks(root, config)).map(chunk => chunk.code).join('\n')
   }
@@ -672,7 +672,7 @@ describe('client bundle externals gate', () => {
 
   it('fails the build even when the caller silences build logs', async () => {
     const root = externalsFixture(unresolved)
-    const config = clientConfigs(REQUESTING)[0]
+    const config = clientConfigs(root)[0]
     if (config === undefined) throw new Error('client config missing')
 
     await expect(build({
