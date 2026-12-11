@@ -15,6 +15,7 @@ import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
 import { fakeParent, mountPtcRuntime } from './setup.ts'
+import { confinementAvailable } from '../../../../scripts/sandbox-capability.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 /** Bound observations of process startup and host callbacks on shared CI runners. */
@@ -892,7 +893,7 @@ describe('dsh-workflow-ptc', { timeout: 120_000 }, () => {
   })
 
   describe('process failure and pending child cleanup', () => {
-    it('waits for a late provider publication to release its file after cancellation', async () => {
+    it.skipIf(!confinementAvailable)('waits for a late provider publication to release its file after cancellation', async () => {
       const ctx = new Context()
       const { root } = await mountPtcRuntime(ctx, 'read-only')
       provideWorkingDirectoryFixture(ctx)

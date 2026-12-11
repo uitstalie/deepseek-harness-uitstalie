@@ -9,6 +9,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { SandboxUnavailableError } from '@deepseek-ai/dsh-sandbox'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { mountRuntime } from './setup.ts'
+import { confinementAvailable } from '../../../../scripts/sandbox-capability.ts'
 import type { Config } from '../src/index.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
@@ -33,7 +34,7 @@ async function setup(mode: 'read-only' | 'workspace-write', config: Config) {
 }
 
 describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
-  it('retains variables under read-only confinement and denies writes across calls', async () => {
+  it.skipIf(!confinementAvailable)('retains variables under read-only confinement and denies writes across calls', async () => {
     const { cwd, run } = await setup('read-only', repl)
     expect((await run('const fsp = await import("node:fs/promises"); var count = 1;')).error).toBeUndefined()
     expect((await run('++count')).value).toBe(2)
@@ -43,7 +44,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     expect((await run('count')).value).toBe(2)
   })
 
-  it('retains workspace write access while refusing a sibling path', async () => {
+  it.skipIf(!confinementAvailable)('retains workspace write access while refusing a sibling path', async () => {
     const { root, cwd, run } = await setup('workspace-write', repl)
     expect((await run('const fsp = await import("node:fs/promises"); await fsp.writeFile("inside.txt", "allowed")')).error).toBeUndefined()
     const result = await run(`await fsp.writeFile(${JSON.stringify(join(root, 'outside.txt'))}, "denied")`)
@@ -52,7 +53,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     await expect(readFile(join(root, 'outside.txt'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('refuses reuse under another Session until the owner has been released', async () => {
+  it.skipIf(!confinementAvailable)('refuses reuse under another Session until the owner has been released', async () => {
     const { cwd, runtime, owner, run } = await setup('read-only', repl)
     expect((await run('var retained = 42;')).error).toBeUndefined()
     const spec = runtime.resolve({
@@ -97,7 +98,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     }
   })
 
-  it('clears a registered live REPL through the file-policy setter before starting under the new mode', async () => {
+  it.skipIf(!confinementAvailable)('clears a registered live REPL through the file-policy setter before starting under the new mode', async () => {
     const { ctx, cwd, runtime, owner } = await setup('workspace-write', repl)
     const lost = vi.fn()
     ctx.on('ptc-runtime/state-lost', ({ owner: stateOwner }) => { lost(stateOwner) })
@@ -119,7 +120,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     await expect(readFile(join(cwd, 'denied-after-switch.txt'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('keeps a one-shot wider policy separate from standing variables and subsequent writes', async () => {
+  it.skipIf(!confinementAvailable)('keeps a one-shot wider policy separate from standing variables and subsequent writes', async () => {
     const { ctx, cwd, runtime, owner } = await setup('read-only', repl)
     const lost = vi.fn()
     ctx.on('ptc-runtime/state-lost', ({ owner: stateOwner }) => { lost(stateOwner) })
@@ -140,7 +141,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
     expect(lost).not.toHaveBeenCalled()
   })
 
-  it('preserves the current execution context for bindings in a reused REPL', async () => {
+  it.skipIf(!confinementAvailable)('preserves the current execution context for bindings in a reused REPL', async () => {
     const { ctx, cwd, runtime, owner } = await setup('workspace-write', repl)
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('binding-context'), meta: { cwd } })
     const context = new AsyncLocalStorage<string>()
@@ -153,7 +154,7 @@ describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
   })
 })
 
-it('retires the retained worker and starts a fresh environment when mode or workspace root changes', async () => {
+it.skipIf(!confinementAvailable)('retires the retained worker and starts a fresh environment when mode or workspace root changes', async () => {
   const { ctx, cwd, runtime, owner } = await setup('workspace-write', retainedScript)
   const lost: object[] = []
   ctx.on('ptc-runtime/state-lost', ({ owner: stateOwner }) => { lost.push(stateOwner) })
@@ -246,7 +247,7 @@ it.skipIf(process.platform === 'win32').each([...repls, retainedScript].flatMap(
   }
 })
 
-it.each([{ executionMode: 'per-call' } as const, ...repls])('cancels active $executionMode execution with scoped REPL $replScoped after a synchronous policy change', async (config) => {
+it.skipIf(!confinementAvailable).each([{ executionMode: 'per-call' } as const, ...repls])('cancels active $executionMode execution with scoped REPL $replScoped after a synchronous policy change', async (config) => {
   const { ctx, cwd, runtime, owner } = await setup('workspace-write', config)
   const session = await createLiveSession(ctx, { id: brandString<SessionId>('active-execution'), meta: { cwd } })
   const entered = Promise.withResolvers<undefined>()
