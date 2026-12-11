@@ -23,6 +23,7 @@ import type {
   PluginRecordMap,
   PluginRecordType,
   RequestContext,
+  SessionAppendCompatibility,
   SessionEvent,
   SessionEventInput,
   SessionEventMap,
@@ -176,14 +177,16 @@ export function pluginRecordOf(event: SessionEvent): PluginRecord | undefined {
 function snapshotAppend(
   type: SessionEventType,
   data: SessionEventMap[SessionEventType] | undefined,
-  opts: SurfaceIntent | undefined,
+  opts: (SurfaceIntent & SessionAppendCompatibility) | undefined,
   subject: string,
 ) {
   const surfaceOp = opts?.surfaceOp
   const sourceEventSeqs = opts?.sourceEventSeqs
+  const ignorable = opts?.ignorable
   const dataSnapshot = snapshotJsonValue(data)
   if (dataSnapshot === undefined) throw new Error(`${subject} carries non-JSON-serializable data`)
   const surface = snapshotJsonValue({
+    ...ignorable === undefined ? {} : { ignorable },
     ...sourceEventSeqs === undefined ? {} : { sourceEventSeqs },
     ...surfaceOp === undefined ? {} : { surfaceOp },
   })
@@ -356,12 +359,12 @@ export class Session implements SessionInterface {
   append<T extends SessionEventType>(
     type: T,
     data: SessionEventMap[T],
-    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
+    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
   ): SessionEvent<T>
   append(
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],
-    ...opts: [opts?: SurfaceIntent]
+    ...opts: [opts?: SurfaceIntent & SessionAppendCompatibility]
   ): SessionEvent | readonly SessionEvent[] {
     if (typeof type !== 'string') return this.#appendEvents(type)
     this.publicationEntry()

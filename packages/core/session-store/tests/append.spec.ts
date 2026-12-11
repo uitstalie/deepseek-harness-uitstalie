@@ -10,6 +10,12 @@ import { type SessionId, SessionSeq, type SessionEventInput } from '@deepseek-ai
 import SessionStore, { Session } from '@deepseek-ai/dsh-session-store'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
+declare module '@deepseek-ai/dsh-session/types' {
+  interface SessionEventMap {
+    'test/append-ignorable': { id: string }
+  }
+}
+
 function message(text: string) {
   return createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
 }
@@ -44,6 +50,23 @@ describe('multiple Session appends', () => {
     const events = session.append([['turn/start', { turn: 1 }]])
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({ type: 'turn/start', seq: 0, data: { turn: 1 } })
+  })
+
+  it('carries the ignorable marker a log-only writer sets', async () => {
+    const ctx = await memoryContext()
+    const session = (await fixtureSession(ctx, brandString<SessionId>('ignorable-append')))
+
+    const single = session.append('test/append-ignorable', { id: 'op' }, { ignorable: true })
+    const [batched] = session.append([['test/append-ignorable', { id: 'op-batch' }, { ignorable: true }]])
+
+    expect(single.ignorable).toBe(true)
+    expect(batched).toMatchObject({ type: 'test/append-ignorable', ignorable: true })
+    expect(session.snapshotEvents().map(event => event.ignorable))
+      .toEqual([true, true])
+    // An unmarked unknown record keeps the fail-closed read refusal.
+    expect(() => session.append('test/append-ignorable', { id: 'unmarked' }))
+      .toThrow('unknown session event "test/append-ignorable" must be marked ignorable')
+    expect(session.seq).toBe(2)
   })
 
   it('accepts both call forms through an append wrapper', async () => {
