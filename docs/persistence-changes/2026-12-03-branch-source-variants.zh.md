@@ -27,7 +27,7 @@ id: 2026-12-03-branch-source-variants
 baseline: false
 changes:
   - root: "event:agent/inbox/spliced"
-    previous: "2026-11-24-todo-reminder-source"
+    previous: "2026-11-24-session-auto-resume-source"
     after: "28e2bd8a5aefe41bc8453a6fa62bb0b2e41fef6daade2ce934285ee0502a3b84"
     decision: same-version
   - root: "event:agent/tool-pair-drop"
@@ -35,15 +35,15 @@ changes:
     after: "2ace3f17166a75d574c7ab9fa8a4d55e9d5e14dd07ac17eb2bb3bf8d10194226"
     decision: same-version
   - root: "event:developer/message"
-    previous: "2026-11-24-todo-reminder-source"
+    previous: "2026-11-24-session-auto-resume-source"
     after: "283d44b1485f6a073b1a385a4163f25188b666251f879c56155eb045aa34e06c"
     decision: same-version
   - root: "event:session/title-llm-request"
-    previous: "2026-11-24-todo-reminder-source"
+    previous: "2026-11-24-session-auto-resume-source"
     after: "59b6fbf6788b36b8fb0e5cc2ecea3eca36a67d8d51cf7b90ed3b9a30fcf86fd4"
     decision: same-version
   - root: "event:user/message"
-    previous: "2026-11-24-todo-reminder-source"
+    previous: "2026-11-24-session-auto-resume-source"
     after: "fe9bb960b7d2006d432e85904201ce9d23de49d02502ad6fb9fa1be97ccdedc7"
     decision: same-version
 ```

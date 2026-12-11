@@ -13,6 +13,12 @@ English | [中文](README.zh.md)
 
 Consumers resolve the service when they gate (`featureEnabled(ctx, name)`), so editing the feature entry in settings takes effect without restarting them; a missing service reads as disabled, and the build-time layer wins.
 
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
 ## Use this package
 
 Mount the service from a bundle layer and gate branch additions on it:
@@ -34,3 +40,12 @@ Consumers that must skip registration entirely return from `apply` when the feat
 
 - `workspaceSlots` is a client-side feature; the host service cannot gate a client plugin, so that switch is defined but not wired yet.
 - `writableRoots`, `sandboxSoftPolicy`, and `bashGuards` have no branch-local code in the current tree; their switches exist for the additions that will land behind them.
+
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

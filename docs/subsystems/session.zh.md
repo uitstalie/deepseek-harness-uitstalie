@@ -272,13 +272,9 @@ type SessionEvent<T extends SessionEventType = SessionEventType> = {
     data: SessionEventMap[K]
     /**
      * Marks an event a reader may safely skip when it does not recognize
-     * `type`. Absent means required: a reader meeting an unrecognized type
-     * without this marker MUST refuse to reconstruct the session instead of
-     * silently dropping the event, because an unrecognized required event may
-     * change how the rest of the log is interpreted. A writer sets `true` only
-     * on purely informational records whose loss cannot affect reconstruction;
-     * defaulting to required means a forgotten marker over-refuses (an
-     * inconvenience) rather than silently resuming a gutted session.
+     * `type`. Unknown events are refused unless this marker is present; an
+     * accepted unknown event retains its original sequence number and opaque
+     * payload without affecting state reconstruction.
      */
     ignorable?: true
   } & (K extends SurfaceEventType ? SurfaceIntent<K> : {
@@ -462,7 +458,11 @@ interface SurfaceFoldResult {
 ```ts type-equiv
 /** One positional event call proposed for append, without assigned sequence or time. */
 type SessionEventInput = {
-  [K in SessionEventType]: readonly [type: K, data: SessionEventMap[K], ...opts: K extends SurfaceEventType ? [opts: SurfaceIntent<K>] : []]
+  [K in SessionEventType]: readonly [
+    type: K,
+    data: SessionEventMap[K],
+    ...opts: K extends SurfaceEventType ? [opts: SurfaceIntent<K>] : [opts?: SessionAppendCompatibility],
+  ]
 }[SessionEventType]
 ```
 
@@ -593,7 +593,9 @@ interface Session {
    *
    * @param type - The event type (key of {@link SessionEventMap}).
    * @param data - The event payload; must be JSON-serializable.
-   * @param opts - Surface metadata: `surfaceOp` controls how the event enters
+   * @param opts - A log-only event may set `ignorable` when a reader that does
+   *   not recognize its type may safely skip it. Surface events supply
+   *   `surfaceOp` to control how the event enters
    *   the ordered surface; `sourceEventSeqs` lists the seq numbers of earlier
    *   events this one derives from. REQUIRED for
    *   {@link SurfaceEventType} events (every message-producing event must
@@ -625,7 +627,7 @@ interface Session {
   append<T extends SessionEventType>(
     type: T,
     data: SessionEventMap[T],
-    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
+    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
   ): SessionEvent<T>
 
   /**
@@ -762,10 +764,10 @@ declare class Session implements SessionInterface {
   get seq(): SessionLogOffset;
   get currentBatchPublication(): SessionEvent | undefined;
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[];
-  append<T extends SessionEventType>(
+    append<T extends SessionEventType>(
       type: T,
       data: SessionEventMap[T],
-      ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
+      ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
     ): SessionEvent<T>;
   /**
      * The {@link EpochHeader} in force after the log's last header event — the

@@ -75,7 +75,7 @@ export function transcriptEvents(events: readonly SessionEvent[]): SessionEvent[
 
 ### 事件类型与日志格式
 
-`SessionEventMap` 把每种事件类型映射到其载荷，`SessionEvent` 是一条已提交的日志条目：`type`、`seq`、`time`、`data`，产生消息的事件还带有 `surfaceOp`，并可带有 `sourceEventSeqs`。该映射可通过声明合并扩展：包在 `declare module '@deepseek-ai/dsh-session/types'` 中合并声明自己的事件。读取方必须认识每一种事件类型，除非条目带有 `ignorable: true`。生成的[持久化目录](../../../docs/persistence-catalog.zh.md)列出每个事件及其载荷，声明发生变化时遵循[类型确认流程](../../../docs/cookbook/reviewing-persistence-type-changes.zh.md)。
+`SessionEventMap` 把每种事件类型映射到其载荷，`SessionEvent` 是一条已提交的日志条目：`type`、`seq`、`time`、`data`，产生消息的事件还带有 `surfaceOp`，并可带有 `sourceEventSeqs`。该映射可通过声明合并扩展：包在 `declare module '@deepseek-ai/dsh-session/types'` 中合并声明自己的事件。读取方必须认识每一种事件类型，除非条目带有 `ignorable: true`，或已提供的消息投影能解释它。生成的[持久化目录](../../../docs/persistence-catalog.zh.md)列出每个事件及其载荷，声明发生变化时遵循[类型确认流程](../../../docs/cookbook/reviewing-persistence-type-changes.zh.md)。
 
 surface 事件（`system/message`、`developer/message`、`user/message`、`assistant/message`、`tool/result`）在类型化事件与追加输入中都必须带有 `surfaceOp`。替换操作仅接受 `{ op: 'replace', startSeq, endSeq }`，端点为包含边界的 `SessionSeq`，按当前 surface 顺序解释。assistant 消息会嵌入精确、紧凑的提供方流，并禁止 `sourceEventSeqs`。已知仅日志事件禁止这两个元数据字段，且从不产生消息。
 
@@ -151,7 +151,7 @@ surface 事件（`system/message`、`developer/message`、`user/message`、`assi
 
 ### 已知事件类型
 
-`KNOWN_SESSION_EVENT_TYPES` 是本仓库中声明的全部 `SessionEventMap` 成员的集合。日志中出现该集合之外的事件类型时，读取方拒绝该日志，除非该事件带有 `ignorable: true`。`MESSAGE_PROJECTION_EVENT_TYPES` 是其中的一个子集：这些事件会修改已有消息内容，因而需要已注册的消息投影。两个集合都生成在 [`src/known-event-types.ts`](src/known-event-types.ts) 中：`pnpm run gen-persistence-catalog` 写入该文件，`pnpm run verify-persistence-catalog` 拒绝陈旧的文件。
+`KNOWN_SESSION_EVENT_TYPES` 是本仓库中声明的全部 `SessionEventMap` 成员的集合。日志中出现该集合之外的事件类型时，读取方拒绝该日志，除非该事件带有 `ignorable: true`，或已提供的消息投影能解释该类型；被解释的类型无需该标记即可读取，因为其定义会校验完整的持久载荷，而无定义认领的类型仍会被拒绝。`MESSAGE_PROJECTION_EVENT_TYPES` 是其中的一个子集：这些事件会修改已有消息内容，因而需要已注册的消息投影。两个集合都生成在 [`src/known-event-types.ts`](src/known-event-types.ts) 中：`pnpm run gen-persistence-catalog` 写入该文件，`pnpm run verify-persistence-catalog` 拒绝陈旧的文件。
 
 -----
 

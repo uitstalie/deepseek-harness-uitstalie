@@ -59,7 +59,7 @@
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `tool-dsh-store`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -4137,6 +4137,41 @@ Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitsta
 
 Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
 
+### `workspace_judgment`
+
+记录你没有派发而自行作出的判断：你自己开始工作而没有委派，或你决定不派发。只为一个会改变后来读者理解的决策写行——决策台账不是流水账，每个转瞬即逝的念头都记一行会埋没真正重要的行。写明你当时回答的问题、你最终的结论，以及理由。该行可通过 `workspace_tasks` 的 `action: "decisions"` 按工作区、Session 与轮次重新找到；被拒绝的写入会显式失败，绝不静默。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    },
+    "question": {
+      "type": "string",
+      "description": "What you were deciding, in one line (up to 200 characters kept)."
+    },
+    "conclusion": {
+      "type": "string",
+      "description": "What you settled on, in one line (up to 200 characters kept)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why that is the right call: the evidence or constraint that decided it."
+    }
+  },
+  "required": [
+    "question",
+    "conclusion",
+    "reason"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitstalie/workspace-tools/src/judgment.ts)
+
 ### `workspace_message`
 
 已弃用的别名，请改用 `<name>_<action>`。向一个 Session 发送消息或跟进、重投一次失败投递、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message.send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。调用者的工作区是默认作用域。
@@ -4994,6 +5029,22 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "query": {
       "type": "string",
       "description": "`decisions` only: a decision id or a term; omit to read the resident set."
+    },
+    "dispatcherSessionId": {
+      "type": "string",
+      "description": "`decisions` only: keep the rows that Session decided. Combine with `turn` to read one turn of it, or omit both to read every row it decided."
+    },
+    "turn": {
+      "type": "integer",
+      "description": "`decisions` only: keep the rows belonging to this turn of `dispatcherSessionId`."
+    },
+    "kind": {
+      "type": "string",
+      "description": "`decisions` only: keep the dispatch rows or the judgment rows.",
+      "enum": [
+        "dispatch",
+        "judgment"
+      ]
     },
     "title": {
       "type": "string",

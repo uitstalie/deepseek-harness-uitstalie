@@ -1415,8 +1415,8 @@ describe('workspace context rendering', () => {
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'r'.repeat(1000) },
       { absolutePath: '/repo/packages/app/AGENTS.md', displayPath: 'packages/app/AGENTS.md', content: 'a'.repeat(1000) },
       {
-        absolutePath: '/repo/packages/app/src/feature/AGENTS.md',
-        displayPath: 'packages/app/src/feature/AGENTS.md',
+        absolutePath: '/repo/packages/app/src/nested/AGENTS.md',
+        displayPath: 'packages/app/src/nested/AGENTS.md',
         content: 'f'.repeat(1000),
       },
     ]
@@ -1428,7 +1428,7 @@ describe('workspace context rendering', () => {
     expect(rendered.text).toBe([
       '<system-reminder>',
       'Workspace instruction budget 320 bytes: omitted AGENTS.md, packages/app/AGENTS.md; '
-      + 'truncated packages/app/src/feature/AGENTS.md from 1000 to 0 bytes',
+      + 'truncated packages/app/src/nested/AGENTS.md from 1000 to 0 bytes',
       '',
       baselineIntro,
       '',
@@ -1436,7 +1436,7 @@ describe('workspace context rendering', () => {
       '',
       'Use pnpm.',
       '',
-      'Instructions from: packages/app/src/feature/AGENTS.md',
+      'Instructions from: packages/app/src/nested/AGENTS.md',
       '',
       '',
       '</system-reminder>',

@@ -82,9 +82,9 @@
 
 因此 `mode` 与 `lastVerify.mode` 不一致不是异常，而是正常信息：一个说明应用在 dual，一个说明诊断在 legacy 的 shell 里跑。要让 `lastMirror` 出现、把 `mode` 写回 `dual`，需要一次真实的注册表写入（建/改/删工作区），不能靠诊断工具伪造。
 
-## 基线事实：`9e66721c9a`（2026-12-07）
+## 基线事实：2026-12-07 的上游头（`dsh-v0.2.3-alpha.4` 之后）
 
-从 `be2176a0e3` 快进到上游头 `9e66721c9a`，中间 764 个提交；本 checkout 用 `git -c http.version=HTTP/1.1 pull --ff-only` 拉平（SSH 不可用、HTTPS 会被 reset 时加该参数）。
+从当时的本分支头快进到上游头，中间 764 个提交；本 checkout 用 `git -c http.version=HTTP/1.1 pull --ff-only` 拉平（SSH 不可用、HTTPS 会被 reset 时加该参数）。
 
 依赖与构建：
 

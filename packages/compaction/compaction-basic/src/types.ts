@@ -16,6 +16,7 @@ declare module '@deepseek-ai/dsh-llm' {
      * Replacement this backend wrote for a whole turn that recorded no decision.
      * A restored surface finds the pointer by this source instead of matching
      * text, so an unloaded turn is never unloaded twice.
+     * @persistenceAttribution
      */
     'unload-turn': { kind: 'unload-turn' }
   }

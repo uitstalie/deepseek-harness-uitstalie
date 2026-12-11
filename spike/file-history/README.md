@@ -1,5 +1,7 @@
 # file-history spike
 
+English | [中文](README.zh.md)
+
 B/C spike: content-defined file history for one workspace, with no git, svn, native binary, or external process.
 
 Chunking follows FastCDC: a seeded 32-bit gear table and a 16-bit mask cut 16 KiB–256 KiB chunks averaging 64 KiB, so edits only change the chunks they touch (`.agents`-free pure TypeScript in `src/chunking.ts`). Each chunk is zstd-compressed through `node:zlib` and stored by SHA-256 under `objects/<sha[0:2]>/<sha>`.

@@ -50,7 +50,10 @@ declare module '@deepseek-ai/cordis' {
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
-    /** The continuation request sent to a Session this plugin resumed after a Host restart. */
+    /**
+     * The continuation request sent to a Session this plugin resumed after a Host restart.
+     * @persistenceAttribution
+     */
     'session-auto-resume': { readonly kind: 'session-auto-resume' }
   }
 }

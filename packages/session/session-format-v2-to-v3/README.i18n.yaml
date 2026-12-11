@@ -9,11 +9,11 @@
   en: a60f28fc631f2997
   zh: 105e1f6f31b0477c
 /deepseek-ai-dsh-session-format-v2-to-v3/summary:
-  en: f07931a0033c4f9b
-  zh: aa126cc8c9a2c0df
+  en: 6d580856ea6ada8e
+  zh: b4e98e2707c148b0
 /deepseek-ai-dsh-session-format-v2-to-v3/table-of-contents:
-  en: a53318ab96519b9a
-  zh: 5c0df2c9278c518f
+  en: 4db1141a14a0817f
+  zh: 579b313ce0964fe4
 /deepseek-ai-dsh-session-format-v2-to-v3/use-this-package:
   en: bbff250eba0f1b89
   zh: 0a618f05cc88ee2b
@@ -39,20 +39,23 @@
   en: 00a5c78a2b461538
   zh: 7af981f092f34f1f
 /deepseek-ai-dsh-session-format-v2-to-v3/v2-to-v3-specification/canonical-envelopes-and-tool-errors:
-  en: b95b6f9c72de67c7
-  zh: 0a8a8e43a4a17e3f
+  en: 683b20f9267800b4
+  zh: 0c81861c2551aafd
+/deepseek-ai-dsh-session-format-v2-to-v3/v2-to-v3-specification/assistant-stream-repair:
+  en: 7071337121fd1f11
+  zh: af25d60b4e34101e
 /deepseek-ai-dsh-session-format-v2-to-v3/v2-to-v3-specification/delivery-guards:
   en: deb9d987126fea8b
   zh: f332e6746753b34a
 /deepseek-ai-dsh-session-format-v2-to-v3/v2-to-v3-specification/source-audit-and-refusal:
-  en: 32a16980bf3b1090
-  zh: aebed8681dcfbeca
+  en: 567dfc6c06341e0f
+  zh: 6a45f4af06861d6f
 /deepseek-ai-dsh-session-format-v2-to-v3/native-v3-admission:
   en: a7e2b09cca52e431
   zh: 1f47762acc2ad080
 /deepseek-ai-dsh-session-format-v2-to-v3/understand-the-implementation:
-  en: 65a3f3ea2eeecc3e
-  zh: 5f3b0d5cd55c6baa
+  en: 0945d29d620ea8e0
+  zh: bcebf00e1a834842
 /deepseek-ai-dsh-session-format-v2-to-v3/further-exploration:
   en: 2c07a2d0f6157c4a
   zh: db4910ffa738dd72
