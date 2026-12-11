@@ -129,10 +129,9 @@ export interface Session {
    * @returns immutable committed events in the same order.
    * @throws if the Session cannot accept writes, including an empty append, or any candidate or synchronous dispatch validation fails.
    */
-  // Declarative duplicate: TypeScript requires the interface and the class to
-  // declare the overloads separately; an implementation signature cannot
-  // replace them (verified with tsc).
-  /* jscpd:ignore-start */
+  /* jscpd:ignore-start -- TypeScript requires the interface and the class
+   * to declare the overloads separately; an implementation signature
+   * cannot replace them (verified with tsc). */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
   /* jscpd:ignore-end */
 
@@ -180,10 +179,9 @@ export interface Session {
    *   append reentered while this acceptance/publication boundary is open also
    *   rejects before the log changes.
    */
-  // Declarative duplicate: TypeScript requires the interface and the class to
-  // declare the overloads separately; an implementation signature cannot
-  // replace them (verified with tsc).
-  /* jscpd:ignore-start */
+  /* jscpd:ignore-start -- TypeScript requires the interface and the class
+   * to declare the overloads separately; an implementation signature
+   * cannot replace them (verified with tsc). */
   append<T extends SessionEventType>(
     type: T,
     data: SessionEventMap[T],

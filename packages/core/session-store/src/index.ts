@@ -364,10 +364,9 @@ export class Session implements SessionInterface {
     return this.batchPublication
   }
 
-  // Declarative duplicate: TypeScript requires the interface and the class to
-  // declare the overloads separately; an implementation signature cannot
-  // replace them (verified with tsc).
-  /* jscpd:ignore-start */
+  /* jscpd:ignore-start -- TypeScript requires the interface and the class
+   * to declare the overloads separately; an implementation signature
+   * cannot replace them (verified with tsc). */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
 
   append<T extends SessionEventType>(
