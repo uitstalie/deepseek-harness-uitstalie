@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +10,7 @@ import {
   FUSES_RETRY_ATTEMPTS,
   FUSES_RETRY_DELAY_ENV,
   FUSES_RETRY_DELAY_MS,
+  flipFusesWithRetry,
   fusesRetryPolicy,
 } from '../scripts/fuses-retry.mjs'
 
@@ -42,4 +46,13 @@ describe('Electron fuse retry policy', () => {
     expect(() => fusesRetryPolicy({ [FUSES_ATTEMPTS_ENV]: '12.5' })).toThrow(/must be an integer >= 1/)
     expect(() => fusesRetryPolicy({ [FUSES_RETRY_DELAY_ENV]: '-1' })).toThrow(/must be an integer >= 0/)
   })
+
+  it('fails at once on a missing executable instead of spending every attempt', async () => {
+    const attempts: number[] = []
+    const missing = join(tmpdir(), `dsh-fuses-missing-${randomUUID()}.exe`)
+    await expect(flipFusesWithRetry(missing, {
+      attempts: FUSES_RETRY_ATTEMPTS, delayMs: 0, onRetry: (attempt) => { attempts.push(attempt) },
+    })).rejects.toThrow(/failed after 1 attempt\(s\).*ENOENT/)
+    expect(attempts).toEqual([1])
+  }, 60_000)
 })

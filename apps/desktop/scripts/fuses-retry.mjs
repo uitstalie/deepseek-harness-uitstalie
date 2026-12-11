@@ -13,6 +13,26 @@ export const FUSES_ATTEMPTS_ENV = 'DSH_DESKTOP_FUSES_ATTEMPTS'
 /** Overrides the pause between attempts. */
 export const FUSES_RETRY_DELAY_ENV = 'DSH_DESKTOP_FUSES_RETRY_DELAY_MS'
 
+/**
+ * Error codes a scanner's short-lived exclusive lock can produce.
+ *
+ * Only these are worth another attempt: every other failure (a missing
+ * executable, a directory in its place, a truncated binary) is a permanent
+ * condition of the build, and retrying it hides the real cause for twelve
+ * seconds per call.
+ */
+const TRANSIENT_LOCK_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
+
+/**
+ * Whether a fuse flip failure is the transient lock the retry exists for.
+ * @param {unknown} error - the failure from one flip attempt.
+ * @returns {boolean} true when another attempt may succeed.
+ */
+function isTransientLock(error) {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+  return typeof code === 'string' && TRANSIENT_LOCK_CODES.has(code)
+}
+
 /** Fuses this product requires: the executable must also run as plain Node for the Host. */
 export const HARNESS_FUSES = Object.freeze({
   version: FuseVersion.V1,
@@ -63,7 +83,8 @@ export function fusesRetryPolicy(env = process.env) {
  * @param {typeof HARNESS_FUSES} [options.fuses] - fuse configuration to apply.
  * @param {(attempt: number, error: Error) => void} [options.onRetry] - called after each failed attempt.
  * @returns {Promise<number>} the fuse wire's resulting state from the successful flip.
- * @throws {Error} when every attempt failed, carrying the last error's message.
+ * @throws {Error} on a failure no retry can fix (a missing or unusable executable), or when every
+ *   attempt met a lock, carrying the last error's message.
  */
 export async function flipFusesWithRetry(executablePath, options = {}) {
   const attempts = options.attempts ?? FUSES_RETRY_ATTEMPTS
@@ -73,16 +94,19 @@ export async function flipFusesWithRetry(executablePath, options = {}) {
   if (!Number.isInteger(attempts) || attempts < 1) throw new Error('electron fuses: attempts must be a positive integer')
   if (!Number.isInteger(delayMs) || delayMs < 0) throw new Error('electron fuses: delayMs must be a non-negative integer')
   let lastError
+  let attemptsTaken = 0
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    attemptsTaken = attempt
     try {
       return await flipFuses(executablePath, fuses)
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error))
       onRetry(attempt, lastError)
+      if (!isTransientLock(lastError)) break
       if (attempt < attempts) await new Promise(resolve => { setTimeout(resolve, delayMs) })
     }
   }
-  throw new Error(`electron fuses: failed after ${String(attempts)} attempt(s): ${lastError instanceof Error ? lastError.message : String(lastError)}`)
+  throw new Error(`electron fuses: failed after ${String(attemptsTaken)} attempt(s): ${lastError instanceof Error ? lastError.message : String(lastError)}`)
 }
 
 /**

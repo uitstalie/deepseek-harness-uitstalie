@@ -15,6 +15,9 @@ import { verifyRuntimeArchive } from '../scripts/verify-runtime-archive.ts'
 import { DESKTOP_HOST_PROTOCOL_VERSION } from '../src/host-protocol.ts'
 import { inventoryDesktopRuntime, type DesktopRuntimeDescriptor } from '../src/runtime-tree.ts'
 
+// This suite drives real subprocess and filesystem work, so its own budget measures that IO instead of the 5 s default.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 30_000 })
+
 vi.mock('../scripts/windows-sign.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/windows-sign.mjs')>(),
   createWindowsTokenSigner: () => async () => {},
@@ -29,6 +32,15 @@ vi.mock('../scripts/windows-runtime-signature.mjs', async importOriginal => ({
 vi.mock('../scripts/verify-shared-texture.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/verify-shared-texture.mjs')>(),
   verifySharedTextureAddons: async () => {},
+}))
+// The packaging fixture writes no Electron binary, and flipping fuses needs a real one. The retry
+// policy and the mandatory-fuse read have their own spec (fuses-retry.spec.ts); here the hook only
+// has to receive the packaged executable, so record it and let the packaging steps run.
+const fuseFlips = vi.hoisted(() => ({ targets: [] as string[] }))
+vi.mock('../scripts/fuses-retry.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/fuses-retry.mjs')>(),
+  flipFusesWithRetry: async (executable: string) => { fuseFlips.targets.push(executable); return 1 },
+  verifyHarnessFuses: async () => {},
 }))
 // Vite's root-relative IDs also resolve mocked build outputs on a clean checkout.
 vi.mock('/apps/desktop/lib/types/runtime-tree.js', () => ({ verifyDesktopRuntime: async () => {} }))
@@ -48,6 +60,7 @@ const { AsarPackager } = require('app-builder-lib/out/asar/asarUtil.js') as {
 const roots: string[] = []
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
+  fuseFlips.targets.length = 0
   for (const cleanup of cleanups.splice(0)) await cleanup()
   for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true })
 })
@@ -67,6 +80,8 @@ async function fixture(external: boolean) {
   const source = external ? join(root, 'private', 'dsh') : join(appDir, '.desktop-build', 'dsh')
   const resources = join(root, 'output', 'resources')
   await mkdir(resources, { recursive: true })
+  // afterPack flips fuses on the packaged executable named from the builder metadata.
+  await writeFile(join(dirname(resources), 'fixture.exe'), 'fixture executable')
   await mkdir(appDir, { recursive: true })
   const pe = Buffer.alloc(128)
   pe.writeUInt16LE(0x5a4d, 0)
@@ -238,6 +253,7 @@ it.each([true, false])('validates the real builder hook for unsigned=%s', async 
   await config.beforePack(input.context)
   await packageFixture(input)
   await config.afterPack(input.context)
+  expect(fuseFlips.targets).toEqual([join(dirname(input.resources), 'fixture.exe')])
   if (!unsigned) await config.afterSign(input.context)
   const file = join(input.resources, 'app.asar.unpacked', 'dsh', 'node_modules', 'foo', 'custom.binary')
   await writeFile(file, 'changed after packaging')
