@@ -19,13 +19,19 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import SandboxPolicyService, { setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
 import { type SessionId } from '@deepseek-ai/dsh-session'
-import { createUnpublishedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createUnpublishedSession, MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { Session } from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import { HOME_WRITE_ENABLED, type SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { SandboxedFileSystem } from '@deepseek-ai/dsh-fs-sandbox'
 import { assertWorkspaceOutsideTemp, outsideTempWorkspaceParent } from '../../../../scripts/snapshot-workspace-parent.ts'
+
+/**
+ * Whether `home-write` can be exercised here: this build keeps the mode in the vocabulary but refuses it
+ * everywhere (`HOME_WRITE_ENABLED` is false because the Windows ACL grant relabels the home subtree).
+ */
+const homeWriteUnavailable = !HOME_WRITE_ENABLED
 
 let base: string
 let workspace: string
@@ -39,6 +45,8 @@ async function boot(mode: SandboxMode): Promise<void> {
   await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SandboxPolicyService, { mode, workspaceRoot: workspace })
+  // The policy resolves a Session's workspace root through this seam; these fixtures record no cwd.
+  provideWorkingDirectoryFixture(ctx, workspace)
   fiber = await ctx.plugin(SandboxedFileSystem, { cwd: workspace })
   fs = ctx.fs as SandboxedFileSystem
 }
@@ -256,21 +264,21 @@ describe('workspace-write containment', () => {
 describe('home-write containment', () => {
   beforeEach(() => boot('home-write'))
 
-  it('allows a write outside the workspace but inside a home-write root', async () => {
+  it.skipIf(homeWriteUnavailable)('allows a write outside the workspace but inside a home-write root', async () => {
     const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
     const path = join(outside, 'home-write.txt')
     await fs.writeText(await target(path), 'allowed', undefined, undefined, policy)
     expect(await readFile(path, 'utf8')).toBe('allowed')
   })
 
-  it('keeps the workspace writable even when it is outside the home roots', async () => {
+  it.skipIf(homeWriteUnavailable)('keeps the workspace writable even when it is outside the home roots', async () => {
     const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
     const path = join(workspace, 'workspace.txt')
     await fs.writeText(await target(path), 'workspace', undefined, undefined, policy)
     expect(await readFile(path, 'utf8')).toBe('workspace')
   })
 
-  it('denies a write outside the workspace and outside every home-write root', async () => {
+  it.skipIf(homeWriteUnavailable)('denies a write outside the workspace and outside every home-write root', async () => {
     const policy = { mode: 'home-write' as const, workspaceRoot: workspace, homeWriteRoots: [outside] }
     const other = join(base, 'other')
     await mkdir(other)
@@ -280,7 +288,7 @@ describe('home-write containment', () => {
     expect(existsSync(path)).toBe(false)
   })
 
-  it('forces an excluded path read-only, and the default (no exclusions) stays writable', async () => {
+  it.skipIf(homeWriteUnavailable)('forces an excluded path read-only, and the default (no exclusions) stays writable', async () => {
     const protectedDir = join(outside, 'protected')
     await mkdir(protectedDir, { recursive: true })
     const policy = {
@@ -460,16 +468,18 @@ describe('mkdir and remove fence', () => {
   it('a per-call policy override reaches both operations', async () => {
     await boot('read-only')
     const path = join(workspace, 'escalated-dir')
-    await fs.mkdir(await target(path))
+    // The tool layer stamps an approved escalation for one call; both primitives must honour it.
+    const escalated = { ...ctx.sandboxPolicy.resolve(), mode: 'danger-full-access' as const }
+    await fs.mkdir(await target(path), undefined, escalated)
     expect((await fs.stat(await target(path)))?.type).toBe('directory')
-    await fs.remove(await target(path), { recursive: true })
+    await fs.remove(await target(path), { recursive: true }, undefined, escalated)
     expect(await fs.stat(await target(path))).toBeUndefined()
   })
 })
 // END uitstalie-k3
 
 describe('home-write', () => {
-  it('writes home, denies force-read-only and everywhere else, and does not inherit workspace extras', async () => {
+  it.skipIf(homeWriteUnavailable)('writes home, denies force-read-only and everywhere else, and does not inherit workspace extras', async () => {
     const home = join(base, 'home')
     const secret = join(home, '.ssh')
     await mkdir(secret, { recursive: true })

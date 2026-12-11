@@ -4,7 +4,7 @@
  * text-storage mechanics — resolve, stat, read/stream, list, the atomic
  * write and the read-match-write edit critical section — are the local
  * implementation's, verbatim; this package adds only the per-call POLICY fence
- * on all six mutations. Reads pass through untouched: every mode permits
+ * on all eight mutations. Reads pass through untouched: every mode permits
  * reading.
  *
  * The fence is a policy check in TRUSTED code over a MODEL-CONTROLLED path,
@@ -31,7 +31,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import type { Config as LocalConfig } from '@deepseek-ai/dsh-fs-local'
 import { FsError } from '@deepseek-ai/dsh-fs'
-import type { FsDeleteOutcome, FsMoveOutcome, FsEditOutcome, FsEditRequest, FsTarget, FsVersion, FsWriteIntent, FsWriteBytesOutcome, FsWriteOutcome } from '@deepseek-ai/dsh-fs'
+import type { FsDeleteOutcome, FsMoveOutcome, FsEditOutcome, FsEditRequest, FsRemoveOptions, FsTarget, FsVersion, FsWriteIntent, FsWriteBytesOutcome, FsWriteOutcome } from '@deepseek-ai/dsh-fs'
 import { fsWritableRoots } from '@deepseek-ai/dsh-sandbox'
 import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
@@ -162,6 +162,27 @@ export class SandboxedFileSystem extends LocalFileSystem {
     const checkedSource = await this.checkedTarget(source, sandboxPolicy)
     const checkedDestination = await this.checkedTarget(destination, sandboxPolicy)
     return super.moveFile(checkedSource, checkedDestination, options, signal)
+  }
+
+  /**
+   * Fence directory creation before delegating to the local provider.
+   * @param signal - aborts before the directory is created.
+   * @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+   */
+  override async mkdir(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<void> {
+    return super.mkdir(await this.checkedTarget(target, sandboxPolicy), signal)
+  }
+
+  /**
+   * Fence removal before delegating to the local provider.
+   * @param options - `recursive: true` removes a directory with its entries.
+   * @param signal - aborts before the removal starts.
+   * @param sandboxPolicy - per-call mode and workspace root; omit for the deployment fallback.
+   */
+  override async remove(
+    target: FsTarget, options: FsRemoveOptions = {}, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<void> {
+    return super.remove(await this.checkedTarget(target, sandboxPolicy), options, signal)
   }
 
   /**
