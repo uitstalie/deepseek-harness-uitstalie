@@ -111,12 +111,13 @@ export class FsSandboxController {
     // workspace-write policy would carry mode "home-write" with no roots — the
     // fence then denies everything outside the workspace while the mode claims
     // more, and the Windows backend provisions a workspace-only grant.
-    const policy = mode === undefined
-      ? standingPolicy
-      : (this.policy as SandboxPolicyService).resolve({
+    let policy = standingPolicy
+    if (mode !== undefined) {
+      policy = (this.policy as SandboxPolicyService).resolve({
         ...exec.agent === undefined ? {} : { session: exec.agent.session },
         mode,
       })
+    }
     return target === undefined ? policy : await this.selection.sandbox(exec, target, policy)
   }
 

@@ -32,7 +32,11 @@ const setup = () => {
     },
   }
   const ctx = {
-    get: (key: string) => key === 'configEditor' ? editor : key === 'approval' ? approval : undefined,
+    get: (key: string) => {
+      if (key === 'configEditor') return editor
+      if (key === 'approval') return approval
+      return undefined
+    },
   }
   const view = {
     homeWriteRoots: [home],
@@ -77,7 +81,11 @@ describe('sandbox home-write force-read-only tool', () => {
         async request() { return 'rejected' as const },
       }
       const ctx = {
-        get: (key: string) => key === 'configEditor' ? h.editor : key === 'approval' ? rejecting : undefined,
+        get: (key: string) => {
+          if (key === 'configEditor') return h.editor
+          if (key === 'approval') return rejecting
+          return undefined
+        },
       }
       const view = {
         homeWriteRoots: [h.home],

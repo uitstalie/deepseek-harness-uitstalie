@@ -41,6 +41,7 @@ import {
 } from './intent-store.ts'
 import { pageOf } from './paging.ts'
 import type {
+  IntentAnchor,
   IntentIndex,
   IntentItem,
   IntentItemKind,
@@ -1077,6 +1078,34 @@ async function cardValue(
 }
 
 /**
+ * Project the anchor fields of one item.
+ * @param anchor - the item's anchor, when it quotes a document.
+ * @returns the anchor field; empty when the item has no anchor.
+ */
+function anchorViewOf(anchor: IntentAnchor | undefined): Pick<IntentItemView, 'anchor'> {
+  if (anchor === undefined) return {}
+  return anchor.heading === undefined
+    ? { anchor: { path: anchor.path } }
+    : { anchor: { path: anchor.path, heading: anchor.heading } }
+}
+
+/**
+ * Project the confirmation fields of one item.
+ * @param isConfirmed - whether the current version confirms this point.
+ * @param summary - version summary that carries the confirmation instant and author.
+ * @returns the confirmation fields; empty when the point carries no confirmation.
+ */
+function confirmationViewOf(
+  isConfirmed: boolean,
+  summary: IntentVersionSummary,
+): Pick<IntentItemView, 'confirmedAt' | 'confirmedBy'> {
+  if (!isConfirmed || summary.confirmedAt === undefined) return {}
+  return summary.confirmedBy === undefined
+    ? { confirmedAt: summary.confirmedAt }
+    : { confirmedAt: summary.confirmedAt, confirmedBy: summary.confirmedBy }
+}
+
+/**
  * Project stored items with their point identities and confirmation instants.
  * @param items - stored items.
  * @param summary - version summary that carries confirmations.
@@ -1093,19 +1122,9 @@ function itemsView(
       point,
       text: item.text,
       source: item.source,
-      ...item.anchor === undefined ? {} : {
-        anchor: {
-          path: item.anchor.path,
-          ...item.anchor.heading === undefined ? {} : { heading: item.anchor.heading },
-        },
-      },
+      ...anchorViewOf(item.anchor),
       ...item.reason === undefined ? {} : { reason: item.reason },
-      ...!confirmed.has(point) || summary.confirmedAt === undefined
-        ? {}
-        : {
-          confirmedAt: summary.confirmedAt,
-          ...summary.confirmedBy === undefined ? {} : { confirmedBy: summary.confirmedBy },
-        },
+      ...confirmationViewOf(confirmed.has(point), summary),
     }
   })
   return {

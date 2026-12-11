@@ -281,13 +281,10 @@ export class SandboxPolicyService extends Service {
     this.additionalWritableRoots = resolveAdditionalWritableRoots(config.additionalWritableRoots)
     const allowSymlinked = config.homeWriteAllowSymlinkedRoots === true
     this.homeWriteAllowSymlinkedRoots = allowSymlinked
-    const rootInputs = (config.homeWriteRoots?.length ?? 0) > 0
-      ? config.homeWriteRoots
-      : (config.nonCriticalRoots?.length ?? 0) > 0
-        ? config.nonCriticalRoots
-        : config.homeWriteRoot !== undefined
-          ? [config.homeWriteRoot]
-          : undefined
+    let rootInputs: readonly string[] | undefined
+    if ((config.homeWriteRoots?.length ?? 0) > 0) rootInputs = config.homeWriteRoots
+    else if ((config.nonCriticalRoots?.length ?? 0) > 0) rootInputs = config.nonCriticalRoots
+    else if (config.homeWriteRoot !== undefined) rootInputs = [config.homeWriteRoot]
     this.homeWriteRoots = Object.freeze(homeWriteRoots(rootInputs === undefined ? {} : { configured: rootInputs })
       // configuredRoot owns the diagnostic (symlink spelling, not a directory,
       // unresolvable); homeWriteRoots already dropped a missing entry.
@@ -365,6 +362,7 @@ export class SandboxPolicyService extends Service {
     const additionalWritableRoots = registrations === undefined
       ? this.additionalWritableRoots
       : resolveAdditionalWritableRoots([...(this.additionalWritableRoots ?? []), ...registrations.values()])
+    const excludePaths = this.excludePaths === undefined ? {} : { excludePaths: this.excludePaths }
     return {
       mode,
       workspaceRoot: this.sessionWorkspaceRoot(session),
@@ -376,7 +374,7 @@ export class SandboxPolicyService extends Service {
         ? {
           homeWriteRoots: this.homeWriteRoots,
           homeWriteTempRoots: this.homeWriteTempRoots,
-          ...this.excludePaths === undefined ? {} : { excludePaths: this.excludePaths },
+          ...excludePaths,
         }
         : {},
       ...session === undefined ? {} : { sessionId: session.id },

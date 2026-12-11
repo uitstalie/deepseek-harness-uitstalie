@@ -155,7 +155,9 @@ class OpenAiResponsesTranslator extends BaseTranslator {
       case 'response.output_item.added': {
         const item = frame.item as { type?: string } | undefined
         const outputIndex = typeof frame.output_index === 'number' ? frame.output_index : 0
-        const blockType = item?.type === 'reasoning' ? 'reasoning' : item?.type === 'function_call' ? 'tool-call' : 'text'
+        let blockType: 'reasoning' | 'tool-call' | 'text' = 'text'
+        if (item?.type === 'reasoning') blockType = 'reasoning'
+        else if (item?.type === 'function_call') blockType = 'tool-call'
         // message item 与 reasoning item 都走这里；function_call 的参数增量随后到
         if (item?.type === 'message' || item?.type === 'reasoning' || item?.type === 'function_call') {
           const opened = this.openBlock(blockType)
@@ -236,9 +238,8 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
   const cached = typeof inputDetails?.cached_tokens === 'number' ? inputDetails.cached_tokens : undefined
   const outputDetails = raw.output_tokens_details as Record<string, unknown> | undefined
   const reasoning = typeof outputDetails?.reasoning_tokens === 'number' ? outputDetails.reasoning_tokens : undefined
-  const cacheRead = cached === undefined
-    ? undefined
-    : input === undefined ? cached : Math.min(input, cached)
+  let cacheRead: number | undefined
+  if (cached !== undefined) cacheRead = input === undefined ? cached : Math.min(input, cached)
   return {
     ...(input === undefined ? {} : { inputTokens: input - (cacheRead ?? 0) }),
     ...(output === undefined ? {} : { outputTokens: output }),

@@ -153,9 +153,9 @@ export function cleanupMemoryDocument(
   for (const section of [...current.sections]) {
     for (const entry of [...section.entries]) {
       if (removed.has(entry)) continue
-      const days = entry.kind === 'open'
-        ? options.openTtlDays ?? DEFAULT_MEMORY_OPEN_TTL_DAYS
-        : entry.kind === 'files' ? options.filesTtlDays ?? DEFAULT_MEMORY_FILES_TTL_DAYS : 0
+      let days = 0
+      if (entry.kind === 'open') days = options.openTtlDays ?? DEFAULT_MEMORY_OPEN_TTL_DAYS
+      else if (entry.kind === 'files') days = options.filesTtlDays ?? DEFAULT_MEMORY_FILES_TTL_DAYS
       if (days <= 0) continue
       const time = timeOf(entry, section)
       if (time === undefined || now - time < days * DAY_MS) continue

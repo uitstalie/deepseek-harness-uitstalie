@@ -389,11 +389,12 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
 
 it.each(['platform', 'requirement'] as const)(
   'skips a bundle the profile cannot admit (%s), lists its error, and permits deselection without enabling it', async (admission) => {
+    const otherPlatform = process.platform === 'darwin' ? 'win32' : 'darwin'
     const { manager, dir, ctx } = await fixture('live', false, undefined, {}, undefined, (dir) => {
       const path = join(dir, 'node_modules', 'extra')
       const metadata = readProfileManifest('test', path)
       writeFileSync(join(path, 'package.json'), JSON.stringify(admission === 'platform'
-        ? { ...metadata, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'] } } }
+        ? { ...metadata, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [otherPlatform] } } }
         : { ...metadata, peerDependencies: { '@deepseek-ai/dsh': '999.0.0' } }))
     })
     // Admission is decided at startup, so its rows never start and the listing names the policy that refused it.
@@ -401,7 +402,7 @@ it.each(['platform', 'requirement'] as const)(
     expect((await manager.listBundles()).find(row => row.name === 'extra')).toMatchObject({
       enabled: true, source: 'extra@1.0.0',
       error: admission === 'platform'
-        ? { code: 'unsupported-platform', platforms: [process.platform === 'darwin' ? 'win32' : 'darwin'] }
+        ? { code: 'unsupported-platform', platforms: [otherPlatform] }
         : { code: 'incompatible-version' },
     })
     // The saved selection may be dropped...
@@ -2159,8 +2160,10 @@ it('lists newer registry versions with tags, times, deprecation, bundle declarat
 it('lists versions from the next registry while one is unreachable, and refuses what no registry answered', async () => {
   const { manager } = await fixture(undefined, false, undefined, { inspectTimeoutMs: 1000 })
   const unreachable = { exitCode: 1, stdout: '', stderr: 'ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/extra: ETIMEDOUT\n', timedOut: false }
-  viewAnswers((spec, fields, registry) => registry === null ? unreachable
-    : fields.includes('versions') ? { versions: ['1.0.0', '1.1.0'], 'dist-tags': { latest: '1.1.0' } } : extraRegistry(spec, fields))
+  viewAnswers((spec, fields, registry) => {
+    if (registry === null) return unreachable
+    return fields.includes('versions') ? { versions: ['1.0.0', '1.1.0'], 'dist-tags': { latest: '1.1.0' } } : extraRegistry(spec, fields)
+  })
   // A requested registry is asked first.
   expect(await manager.listVersions('extra', { registry: MIRROR })).toMatchObject({ status: 'listed', registry: MIRROR, attempts: [{ registry: MIRROR }] })
   expect(await manager.listVersions('extra')).toMatchObject({
@@ -2335,9 +2338,13 @@ it('reports a reinstallation that fails too, leaving the package uninstalled', a
 
 it('refuses an update before changing anything when the target is not a newer compatible bundle', async () => {
   const { manager, dir, bundle } = await fixture()
-  viewAnswers((spec, fields) => spec === 'extra@3.0.0' ? { exitCode: 1, stdout: '', stderr: 'ERR_PNPM_NO_MATCHING_VERSION  No matching version found for extra@3.0.0', timedOut: false }
-    : spec === 'extra@1.5.0' ? { name: 'extra', version: '1.5.0', peerDependencies: { '@deepseek-ai/dsh': 7 }, dsh: BUNDLE }
-      : extraRegistry(spec, fields))
+  viewAnswers((spec, fields) => {
+    if (spec === 'extra@3.0.0') {
+      return { exitCode: 1, stdout: '', stderr: 'ERR_PNPM_NO_MATCHING_VERSION  No matching version found for extra@3.0.0', timedOut: false }
+    }
+    if (spec === 'extra@1.5.0') return { name: 'extra', version: '1.5.0', peerDependencies: { '@deepseek-ai/dsh': 7 }, dsh: BUNDLE }
+    return extraRegistry(spec, fields)
+  })
   const pnpm = extraPnpm(dir, bundle)
   const before = readFileSync(join(dir, 'package.json'), 'utf8')
   const refused = async (name: string, version: string) => (await manager.updateBundle(name, version)).result.error
@@ -2731,10 +2738,11 @@ it('describes each cited bundle from its full-listing record', async () => {
     const block = decision.messages[1]?.content[0]
     if (block?.type !== 'text') throw new Error('expected plugin context text')
     const payload: unknown = JSON.parse(block.text.split('<referenced-plugins>\n')[1]!.split('\n</referenced-plugins>')[0]!)
+    const version = 'availability' in bundle && bundle.version !== undefined ? { version: bundle.version } : {}
     const expected = 'availability' in bundle
       ? {
         availability: bundle.availability, installed: bundle.installed, selected: bundle.enabled,
-        rowCount: bundle.rows.length, ...(bundle.version === undefined ? {} : { version: bundle.version }),
+        rowCount: bundle.rows.length, ...version,
       }
       : { error: 'not a bundle in this profile' }
     expect(payload).toMatchObject({ plugins: [{ packageName: bundle.name, ...expected }] })

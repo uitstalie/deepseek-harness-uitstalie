@@ -297,6 +297,26 @@ export interface WorkspaceIndexReadOptions {
 }
 
 /**
+ * Name the document a `unified` read would seed its index from.
+ *
+ * A home that carries no unit anywhere has nothing to migrate; otherwise the v2 unit the read
+ * just parsed is the seed, or the unit file at the legacy path when only that file exists.
+ * @param home - harness home.
+ * @param unitPath - unit path the current mode reads.
+ * @param legacy - the v2 unit, when the current mode's path holds one.
+ * @returns the seed document path, or `undefined` when nothing needs migrating.
+ */
+async function seedSourceOf(
+  home: string,
+  unitPath: string,
+  legacy: LegacyRegistry | undefined,
+): Promise<string | undefined> {
+  if (legacy !== undefined) return unitPath
+  if (await unitFileExists(home, LEGACY_REGISTRY_PATH)) return LEGACY_REGISTRY_PATH
+  return undefined
+}
+
+/**
  * Read the workspace storage representation the current mode allows.
  *
  * `legacy` reads the v2 unit alone and never opens the indexes, so an index
@@ -323,9 +343,7 @@ export async function readWorkspaceIndexes(options: WorkspaceIndexReadOptions): 
         // migrate. Once either location holds a unit, the index is required:
         // the v2 unit is this mode's seed source, so it counts as unmigrated
         // input rather than as a retired representation to fall back to.
-        const seededFrom = legacy === undefined && !(await unitFileExists(home, LEGACY_REGISTRY_PATH))
-          ? undefined
-          : legacy === undefined ? LEGACY_REGISTRY_PATH : unitPath
+        const seededFrom = await seedSourceOf(home, unitPath, legacy)
         if (seededFrom === undefined) return { source: 'none', mode, differences: [] }
         throw new WorkspaceStorageError(
           `${REGISTRY_INDEX_PATH} is absent while ${seededFrom} exists; `

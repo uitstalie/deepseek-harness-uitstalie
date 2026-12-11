@@ -336,6 +336,10 @@ export function modelDefaults(model: ModelsDevModel, providerNpm?: string): Mode
     }
   }
   const npm = model.provider?.npm ?? providerNpm
+  // interleaved 裸 true 时按数据集的绝对多数约定落到 reasoning_content
+  let interleavedField: string | undefined
+  if (typeof model.interleaved === 'object' && model.interleaved.field) interleavedField = model.interleaved.field
+  else if (model.interleaved === true) interleavedField = 'reasoning_content'
   return {
     ...(model.limit?.context === undefined ? {} : { contextWindow: model.limit.context }),
     ...(model.limit?.output === undefined ? {} : { maxTokens: model.limit.output }),
@@ -347,10 +351,7 @@ export function modelDefaults(model: ModelsDevModel, providerNpm?: string): Mode
     ...(reasoningBudget === undefined ? {} : { reasoningBudget }),
     ...(model.tool_call === undefined ? {} : { toolCall: model.tool_call }),
     ...(model.structured_output === undefined ? {} : { structuredOutput: model.structured_output }),
-    // interleaved 裸 true 时按数据集的绝对多数约定落到 reasoning_content
-    ...(typeof model.interleaved === 'object' && model.interleaved.field
-      ? { interleavedField: model.interleaved.field }
-      : model.interleaved === true ? { interleavedField: 'reasoning_content' } : {}),
+    ...(interleavedField === undefined ? {} : { interleavedField }),
     ...(npm === undefined ? {} : { npm }),
     ...(model.provider?.shape === undefined ? {} : { shape: model.provider.shape }),
     ...(model.status === undefined ? {} : { status: model.status }),

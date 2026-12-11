@@ -28,11 +28,11 @@ describe('assertFilePolicy', () => {
   it('forwards the process path, operation, and execution to the mounted policy', () => {
     const assertFileAccess = vi.fn()
     const ctx = {
-      get: (key: string) => key === 'toolPolicy'
-        ? { assertFileAccess }
-        : key === 'feature'
-          ? { isEnabled: () => true }
-          : undefined,
+      get: (key: string) => {
+        if (key === 'toolPolicy') return { assertFileAccess }
+        if (key === 'feature') return { isEnabled: () => true }
+        return undefined
+      },
       fs: { processPath: () => '/home/u/.ssh/id_rsa' },
     }
     assertFilePolicy(ctx as never, exec, 'read', target)

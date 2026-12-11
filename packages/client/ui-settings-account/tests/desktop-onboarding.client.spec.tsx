@@ -8,6 +8,22 @@ import { en, zh } from '../src/client/locales.ts'
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
+/** The account details each starting balance outcome under test presents. */
+function accountDetailsOf(
+  balance: 'zero' | 'positive' | 'bonus' | 'failed' | 'loading',
+): NonNullable<DesktopOnboardingProps['account']['details']> {
+  if (balance === 'loading') return {}
+  if (balance === 'failed') return { balance: { status: 'failed', reason: 'network' } }
+  const bonus = balance === 'bonus'
+  return {
+    balance: {
+      status: 'ready',
+      bonusWallets: bonus ? [{ currency: 'CNY', balance: '1' }] : [],
+      value: [{ currency: 'CNY', balance: balance === 'zero' || bonus ? '0E-16' : '12.34' }],
+    },
+  }
+}
+
 function mount(step: DesktopOnboardingState['progress']['step'] = 'welcome', balance: 'zero' | 'positive' | 'bonus' | 'failed' | 'loading' = 'positive', status: DesktopOnboardingState['status'] = 'ready', copy: typeof zh = zh, creditFunded = false, reducedMotion = false, colorScheme: 'light' | 'dark' = 'light') {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   const track = vi.fn()
@@ -37,7 +53,7 @@ function mount(step: DesktopOnboardingState['progress']['step'] = 'welcome', bal
         return saved
       }}
       account={{ view: { status: 'credential-stored', attempt: null, links: { usageUrl: 'https://example.com/usage', topUpUrl: 'https://example.com/top_up' } },
-        avatar: undefined, failed: false, details: balance === 'loading' ? {} : { balance: balance === 'failed' ? { status: 'failed', reason: 'network' } : { status: 'ready', bonusWallets: balance === 'bonus' ? [{ currency: 'CNY', balance: '1' }] : [], value: [{ currency: 'CNY', balance: balance === 'zero' || balance === 'bonus' ? '0E-16' : '12.34' }] } } }}
+        avatar: undefined, failed: false, details: accountDetailsOf(balance) }}
       openPlatformPage={openPlatformPage} />
   }
   render(<App />)

@@ -153,11 +153,10 @@ function rawContentText(content: readonly ContentBlock[]): string | undefined {
 }
 
 function sendDetail(result: TerminalSendResult): string {
-  return result.sessionStatus.kind === 'running'
-    ? `wait: ${result.waitReason}`
-    : result.sessionStatus.kind === 'failed'
-      ? `session failed: ${result.sessionStatus.message}`
-      : `session exited: ${result.sessionStatus.exitCode ?? result.sessionStatus.signal ?? 'unknown'}`
+  const status = result.sessionStatus
+  if (status.kind === 'running') return `wait: ${result.waitReason}`
+  if (status.kind === 'failed') return `session failed: ${status.message}`
+  return `session exited: ${status.exitCode ?? status.signal ?? 'unknown'}`
 }
 
 /** Register all terminal tools and the minimal usage guidance. */

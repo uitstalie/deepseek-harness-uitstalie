@@ -57,11 +57,10 @@ export function processOutcome(proc: ShellProcess, escalationModes: readonly San
   // Real nonzero command exits remain `completed`. A settled process that
   // reports neither an exit code nor a terminating signal is an infrastructure
   // failure: its exit status was never observed, so it must not read as 0.
-  const base: JobOutcome = proc.status === 'killed' && proc.signal !== null
-    ? { status: 'killed', detail: `signal: ${proc.signal}` }
-    : proc.exitCode === null
-      ? { status: 'failed', detail: 'infrastructure failure: process ended without an exit code or terminating signal' }
-      : { status: 'completed', detail: `exit code: ${proc.exitCode}`, exitCode: proc.exitCode }
+  let base: JobOutcome
+  if (proc.status === 'killed' && proc.signal !== null) base = { status: 'killed', detail: `signal: ${proc.signal}` }
+  else if (proc.exitCode === null) base = { status: 'failed', detail: 'infrastructure failure: process ended without an exit code or terminating signal' }
+  else base = { status: 'completed', detail: `exit code: ${proc.exitCode}`, exitCode: proc.exitCode }
   const notes = sandboxNotes(proc.sandbox, escalationModes)
   return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
 }

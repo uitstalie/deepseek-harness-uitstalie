@@ -57,7 +57,8 @@ export function safeOAuthError(error: unknown, redact?: (text: string) => string
   const authorization = oauthFailure(error)
   if (authorization !== undefined) return authorization
   if (error instanceof McpLocalError) return error
-  const code = SdkError.isInstance(error) ? error.code : error instanceof OAuthError ? error.code : undefined
+  let code: number | string | undefined
+  if (SdkError.isInstance(error) || error instanceof OAuthError) code = error.code
   const detail = describeError(error)
   const message = `MCP OAuth request failed${code === undefined ? '' : ` (${code})`}: ${redact === undefined ? detail : redact(detail)}`
   return new McpLocalError(message, 'MCP_OAUTH_FAILED', { cause: error })

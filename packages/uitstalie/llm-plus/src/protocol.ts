@@ -380,12 +380,13 @@ export abstract class BaseTranslator implements StreamTranslator {
  * @returns 带 harness 停止类别的 finish chunk。
  */
 export function mapFinishReason(raw: string | undefined | null): FinishChunk {
-  const kind = raw === 'length' || raw === 'max_tokens' || raw === 'MAX_TOKENS'
-    ? 'max-tokens'
-    : raw === 'tool_calls' || raw === 'function_call' || raw === 'tool_use'
-      ? 'tool-calls'
-      : 'stop'
-  return { type: 'finish', reason: { kind } }
+  if (raw === 'length' || raw === 'max_tokens' || raw === 'MAX_TOKENS') {
+    return { type: 'finish', reason: { kind: 'max-tokens' } }
+  }
+  if (raw === 'tool_calls' || raw === 'function_call' || raw === 'tool_use') {
+    return { type: 'finish', reason: { kind: 'tool-calls' } }
+  }
+  return { type: 'finish', reason: { kind: 'stop' } }
 }
 
 /**

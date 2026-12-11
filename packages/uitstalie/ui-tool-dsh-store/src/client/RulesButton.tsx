@@ -135,24 +135,17 @@ function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, 
           title={modal.title}
           footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
         >
-          {modal.kind === 'list'
-            ? (
-              <div className={css.ruleList}>
-                {modal.entries.map(entry => (
-                  <RuleEntryButton key={entry.path} path={entry.path} openRule={openRule}>{entry.path}</RuleEntryButton>
-                ))}
-              </div>
-            )
-            : modal.kind === 'rule'
-              ? <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
-              : (
-                <div
-                  className={modal.kind === 'alert' ? `${css.notice} ${css.noticeAlert}` : css.notice}
-                  {...modal.kind === 'alert' ? { role: 'alert' } : {}}
-                >
-                  {modal.body}
-                </div>
-              )}
+          {modal.kind === 'list' && (
+            <div className={css.ruleList}>
+              {modal.entries.map(entry => (
+                <RuleEntryButton key={entry.path} path={entry.path} openRule={openRule}>{entry.path}</RuleEntryButton>
+              ))}
+            </div>
+          )}
+          {modal.kind === 'rule' && (
+            <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
+          )}
+          {modal.kind !== 'list' && modal.kind !== 'rule' && <NoticeBody modal={modal} />}
         </Modal>
       )}
     </>
@@ -173,6 +166,19 @@ interface RuleModal {
    * is plain copy, and `alert` is a notice the reader must notice.
    */
   kind: 'rule' | 'notice' | 'alert'
+}
+
+/** Dialog body for a notice, or for an alert the reader must notice. */
+function NoticeBody({ modal }: { modal: RuleModal }) {
+  const isAlert = modal.kind === 'alert'
+  return (
+    <div
+      className={isAlert ? `${css.notice} ${css.noticeAlert}` : css.notice}
+      {...isAlert ? { role: 'alert' } : {}}
+    >
+      {modal.body}
+    </div>
+  )
 }
 
 /**
@@ -247,16 +253,10 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
           title={modal.title}
           footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
         >
-          {modal.kind === 'rule'
-            ? <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
-            : (
-              <div
-                className={modal.kind === 'alert' ? `${css.notice} ${css.noticeAlert}` : css.notice}
-                {...modal.kind === 'alert' ? { role: 'alert' } : {}}
-              >
-                {modal.body}
-              </div>
-            )}
+          {modal.kind === 'rule' && (
+            <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
+          )}
+          {modal.kind !== 'rule' && <NoticeBody modal={modal} />}
         </Modal>
       )}
     </>

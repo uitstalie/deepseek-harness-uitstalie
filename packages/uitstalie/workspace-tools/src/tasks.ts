@@ -986,13 +986,14 @@ export async function createDispatchTask(
   // without a target Session plans work nobody holds yet and dispatches nothing.
   // The row is written first, so a task that fails to persist cannot leave a
   // decision that points at nothing.
+  const decisionSignal = options.signal === undefined ? {} : { signal: options.signal }
   const decision = input.targetSessionId === undefined || options.session === undefined
     ? undefined
     : await recordDecisionFrom(ctx, workspaceId, options.session, {
       request: input.goal as string,
       targetSessionId: input.targetSessionId,
       taskId,
-    }, options.signal === undefined ? {} : { signal: options.signal })
+    }, decisionSignal)
   const decisions = decision === undefined ? [] : [decision.id]
   const now = new Date().toISOString()
   const task: TaskRecord = {
@@ -1663,6 +1664,22 @@ async function readOneTask(
 }
 
 /**
+ * Project the recorded budget consumption of one task.
+ * @param usage - consumption recorded once the task was dispatched.
+ * @returns the usage field; empty when no dispatch consumed budget.
+ */
+function budgetUsageViewOf(usage: TaskRecord['budgetUsage']): Pick<TaskView, 'budgetUsage'> {
+  if (usage === undefined) return {}
+  return {
+    budgetUsage: {
+      rounds: usage.rounds,
+      tokens: usage.tokens,
+      ...usage.wallClockStart === undefined ? {} : { wallClockStart: usage.wallClockStart },
+    },
+  }
+}
+
+/**
  * Project one durable task into the tool's view.
  * @param task - the task record.
  * @returns the task view.
@@ -1690,11 +1707,7 @@ function taskView(task: TaskRecord): TaskView {
     ...task.nonCoverage === undefined ? {} : { nonCoverage: task.nonCoverage.map(entry => ({ point: entry.point, reason: entry.reason })) },
     ...task.taskType === undefined ? {} : { taskType: task.taskType },
     budget: budgetLimitsOf(task.budget),
-    ...task.budgetUsage === undefined ? {} : { budgetUsage: {
-      rounds: task.budgetUsage.rounds,
-      tokens: task.budgetUsage.tokens,
-      ...task.budgetUsage.wallClockStart === undefined ? {} : { wallClockStart: task.budgetUsage.wallClockStart },
-    } },
+    ...budgetUsageViewOf(task.budgetUsage),
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
     requestId: task.requestId,
@@ -1807,11 +1820,12 @@ async function readDecisions(
   signal?: AbortSignal,
 ): Promise<WorkspaceTasksValue> {
   const query = args.query?.trim() ?? ''
+  const dispatcherTurn = args.turn === undefined ? {} : { turn: args.turn }
   const dispatcher = {
     ...args.dispatcherSessionId === undefined
       ? {}
       // proxy-exempt: `dispatcher` is the decision record's dispatching-session reference, not an HTTP transport.
-      : { dispatcher: { sessionId: args.dispatcherSessionId, ...args.turn === undefined ? {} : { turn: args.turn } } },
+      : { dispatcher: { sessionId: args.dispatcherSessionId, ...dispatcherTurn } },
     ...args.kind === undefined ? {} : { kind: args.kind },
   }
   if (query === '') {

@@ -335,125 +335,132 @@ export const ToolRow = memo(function ToolRow({
     </>
   ), [summaryLinkKeyDown, fileContextMenuProps, urlContextMenuProps, linkHref, openFile, fileTargets, openTarget,
     fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel])
-  const expandedContent = useMemo(() => open ? (
-    <div className={clsx(css.bodyWrap, detailsBody !== null && css.detailsBodyWrap)}>
-      {askQuestionBody !== null
-        ? <AskQuestionCard card={askQuestionBody} />
-        : terminalBody !== null
-          ? (
-            <TerminalBlock
-              {...terminalBody.card}
-              maxLines={Infinity}
-              labels={terminalLabels}
-              className={css.terminalBody}
-            />
-          )
-          : diffBody !== null
-            ? (
-              <>
-                {diffBody.noChanges === true
-                  ? <div className={css.diffEmpty}>{t('tool.noChanges')}</div>
-                  : <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />}
-                {state === 'error' && outputText !== null && (
-                  <div className={css.ioCard}>
-                    <div className={css.ioSection}>
-                      <span className={css.ioLabel}>{t('row.output')}</span>
-                      <span className={css.ioText} data-error>{outputText}</span>
-                    </div>
-                  </div>
-                )}
-              </>
-            )
-            : readBody !== null
-              ? <ReadBlock {...readBody} labels={readLabels} maxLines={CHAT_READ_MAX_LINES} className={css.readBody} />
-              : imageBody !== null
-                ? (
-                  /* Gallery, then the full path and each attached image's size.
-                     These come from the image card model, never from the row's
-                     flattened output, which JSON.stringifies the image block. They
-                     stay visible when the attachment slot renders nothing. */
-                  <div className={css.imageBody}>
-                    {renderSlot !== undefined && loadImage !== undefined && renderSlot('tool.call.images', {
-                      images: imageBody.images,
-                      loadImage,
-                      align: 'start',
-                    })}
-                    <div className={css.imageMeta}>
-                      <div>{imageBody.path}</div>
-                      {imageBody.images.map(({ attachment }, index) => (
-                        <div key={index}>
-                          {attachment.originalDimensions === undefined
-                            ? t('row.imageSize', { width: attachment.width, height: attachment.height, bytes: attachment.bytes })
-                            : t('row.imageSizeDownscaled', {
-                              width: attachment.width,
-                              height: attachment.height,
-                              originalWidth: attachment.originalDimensions.width,
-                              originalHeight: attachment.originalDimensions.height,
-                              bytes: attachment.bytes,
-                            })}
-                        </div>
-                      ))}
-                    </div>
-                    {imageBody.extraText !== null && <div className={css.imageExtra}>{imageBody.extraText}</div>}
-                  </div>
-                )
-                : searchBody !== null
-                  ? (
-                    <>
-                      <SearchBlock
-                        {...searchBody.card}
-                        labels={searchLabels}
-                        maxLines={CHAT_SEARCH_MAX_LINES}
-                        className={css.searchBody}
-                      />
-                      {/* A capped search's recovery locator lives only in the result
-                      text; show it below the card so the dropped rows survive. */}
-                      {searchBody.recovery !== undefined && (
-                        <div className={css.searchRecovery}>{searchBody.recovery}</div>
-                      )}
-                    </>
-                  )
-                  : webBody !== null
-                    ? <WebBlock {...webBody} labels={webLabels} className={css.webBody} />
-                    : detailsBody !== null
-                      ? <ToolDetails model={detailsBody} hasInspect={inspect !== undefined} t={t} onOpenFile={onOpenFile} />
-                      : (
-                        <>
-                          {variant === 'code' && bodyText !== null && (
-                            <div className={css.bodyScroll}>
-                              <CodeBlock code={bodyText} lang="typescript" copyLabel={t('copy')} copiedLabel={t('copied')}
-                                toolbarLabels={codeToolbarLabels(t)} className={css.codeBody} />
-                            </div>
-                          )}
-                          {(cardBody !== null || outputText !== null) && (
-                            <div className={css.ioCard}>
-                              {cardBody !== null && (
-                                <div className={css.ioSection}>
-                                  <span className={css.ioLabel}>{t('row.input')}</span>
-                                  <span className={css.ioText}>{cardBody}</span>
-                                </div>
-                              )}
-                              {cardBody !== null && outputText !== null && (
-                                <span className={css.ioDivider} aria-hidden />
-                              )}
-                              {outputText !== null && (
-                                <div className={css.ioSection}>
-                                  <span className={css.ioLabel}>{t('row.output')}</span>
-                                  <span className={css.ioText} data-error={state === 'error' || undefined}>
-                                    {outputText}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-      {inspect !== undefined && (
-        <InspectButton label={t('row.inspect')} onClick={inspect}
-          className={detailsBody !== null ? css.detailsInspect : undefined} />
-      )}
-    </div>
-  ) : undefined, [
+  const expandedContent = useMemo(() => {
+    if (!open) return undefined
+    let body: ReactNode
+    if (askQuestionBody !== null) {
+      body = <AskQuestionCard card={askQuestionBody} />
+    } else if (terminalBody !== null) {
+      body = (
+        <TerminalBlock
+          {...terminalBody.card}
+          maxLines={Infinity}
+          labels={terminalLabels}
+          className={css.terminalBody}
+        />
+      )
+    } else if (diffBody !== null) {
+      body = (
+        <>
+          {diffBody.noChanges === true
+            ? <div className={css.diffEmpty}>{t('tool.noChanges')}</div>
+            : <DiffBlock {...diffBody.card} labels={diffLabels} maxLines={CHAT_DIFF_MAX_LINES} className={css.diffBody} />}
+          {state === 'error' && outputText !== null && (
+            <div className={css.ioCard}>
+              <div className={css.ioSection}>
+                <span className={css.ioLabel}>{t('row.output')}</span>
+                <span className={css.ioText} data-error>{outputText}</span>
+              </div>
+            </div>
+          )}
+        </>
+      )
+    } else if (readBody !== null) {
+      body = <ReadBlock {...readBody} labels={readLabels} maxLines={CHAT_READ_MAX_LINES} className={css.readBody} />
+    } else if (imageBody !== null) {
+      body = (
+        /* Gallery, then the full path and each attached image's size.
+           These come from the image card model, never from the row's
+           flattened output, which JSON.stringifies the image block. They
+           stay visible when the attachment slot renders nothing. */
+        <div className={css.imageBody}>
+          {renderSlot !== undefined && loadImage !== undefined && renderSlot('tool.call.images', {
+            images: imageBody.images,
+            loadImage,
+            align: 'start',
+          })}
+          <div className={css.imageMeta}>
+            <div>{imageBody.path}</div>
+            {imageBody.images.map(({ attachment }, index) => (
+              <div key={index}>
+                {attachment.originalDimensions === undefined
+                  ? t('row.imageSize', { width: attachment.width, height: attachment.height, bytes: attachment.bytes })
+                  : t('row.imageSizeDownscaled', {
+                    width: attachment.width,
+                    height: attachment.height,
+                    originalWidth: attachment.originalDimensions.width,
+                    originalHeight: attachment.originalDimensions.height,
+                    bytes: attachment.bytes,
+                  })}
+              </div>
+            ))}
+          </div>
+          {imageBody.extraText !== null && <div className={css.imageExtra}>{imageBody.extraText}</div>}
+        </div>
+      )
+    } else if (searchBody !== null) {
+      body = (
+        <>
+          <SearchBlock
+            {...searchBody.card}
+            labels={searchLabels}
+            maxLines={CHAT_SEARCH_MAX_LINES}
+            className={css.searchBody}
+          />
+          {/* A capped search's recovery locator lives only in the result
+          text; show it below the card so the dropped rows survive. */}
+          {searchBody.recovery !== undefined && (
+            <div className={css.searchRecovery}>{searchBody.recovery}</div>
+          )}
+        </>
+      )
+    } else if (webBody !== null) {
+      body = <WebBlock {...webBody} labels={webLabels} className={css.webBody} />
+    } else if (detailsBody !== null) {
+      body = <ToolDetails model={detailsBody} hasInspect={inspect !== undefined} t={t} onOpenFile={onOpenFile} />
+    } else {
+      body = (
+        <>
+          {variant === 'code' && bodyText !== null && (
+            <div className={css.bodyScroll}>
+              <CodeBlock code={bodyText} lang="typescript" copyLabel={t('copy')} copiedLabel={t('copied')}
+                toolbarLabels={codeToolbarLabels(t)} className={css.codeBody} />
+            </div>
+          )}
+          {(cardBody !== null || outputText !== null) && (
+            <div className={css.ioCard}>
+              {cardBody !== null && (
+                <div className={css.ioSection}>
+                  <span className={css.ioLabel}>{t('row.input')}</span>
+                  <span className={css.ioText}>{cardBody}</span>
+                </div>
+              )}
+              {cardBody !== null && outputText !== null && (
+                <span className={css.ioDivider} aria-hidden />
+              )}
+              {outputText !== null && (
+                <div className={css.ioSection}>
+                  <span className={css.ioLabel}>{t('row.output')}</span>
+                  <span className={css.ioText} data-error={state === 'error' || undefined}>
+                    {outputText}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )
+    }
+    return (
+      <div className={clsx(css.bodyWrap, detailsBody !== null && css.detailsBodyWrap)}>
+        {body}
+        {inspect !== undefined && (
+          <InspectButton label={t('row.inspect')} onClick={inspect}
+            className={detailsBody !== null ? css.detailsInspect : undefined} />
+        )}
+      </div>
+    )
+  }, [
     open, detailsBody, askQuestionBody, terminalBody, terminalLabels, diffBody, diffLabels, readBody, readLabels,
     imageBody, renderSlot, loadImage, searchBody, searchLabels, webBody, webLabels, inspect, t, onOpenFile,
     variant, bodyText, cardBody, outputText, state,

@@ -1063,6 +1063,28 @@ async function readArtifactRecord(
 }
 
 /**
+ * Describe one artifact resolution status for the model.
+ * @param status - resolution status of the checked artifact.
+ * @returns the model-facing explanation of that status.
+ */
+function resolutionDetail(status: ArtifactResolutionStatus): string {
+  switch (status) {
+    case 'ok':
+      return 'the file matches the recorded version'
+    case 'changed':
+      return 'the file exists but its hash differs from the recorded version'
+    case 'missing':
+      return 'the file no longer exists'
+    case 'denied':
+      return 'the path leaves the workspace or is not a regular file'
+    case 'pending':
+      return 'an access request exists without a decision'
+    case 'expired':
+      return 'the access grant expired'
+  }
+}
+
+/**
  * Render one artifacts value for the model.
  * @param value - the tool result.
  * @returns the model-facing text.
@@ -1084,29 +1106,21 @@ function renderArtifacts(value: WorkspaceArtifactsValue): string {
   }
   const artifact = value.artifact
   if (artifact !== undefined) {
-    const attached = value.attachedTo === undefined
-      ? ''
-      : ` · attached to ${[
-        value.attachedTo.messageId === undefined ? undefined : `message ${value.attachedTo.messageId}`,
-        value.attachedTo.taskId === undefined ? undefined : `task ${value.attachedTo.taskId}`,
-      ].filter((part): part is string => part !== undefined).join(' and ')}`
+    const attachedTo = value.attachedTo
+    let attached = ''
+    if (attachedTo !== undefined) {
+      const parts = [
+        attachedTo.messageId === undefined ? undefined : `message ${attachedTo.messageId}`,
+        attachedTo.taskId === undefined ? undefined : `task ${attachedTo.taskId}`,
+      ].filter((part): part is string => part !== undefined)
+      attached = ` · attached to ${parts.join(' and ')}`
+    }
     return `${artifact.artifactId} v${String(artifact.version)} · ${artifact.path} · ${artifact.kind}`
       + ` · ${String(artifact.size)} bytes · sha256 ${artifact.sha256}${attached}`
   }
   const resolution = value.resolution
   if (resolution !== undefined) {
-    const detail = resolution.status === 'ok'
-      ? 'the file matches the recorded version'
-      : resolution.status === 'changed'
-        ? 'the file exists but its hash differs from the recorded version'
-        : resolution.status === 'missing'
-          ? 'the file no longer exists'
-          : resolution.status === 'denied'
-            ? 'the path leaves the workspace or is not a regular file'
-            : resolution.status === 'pending'
-              ? 'an access request exists without a decision'
-              : 'the access grant expired'
-    return `${resolution.artifactId} v${String(resolution.version)} · ${resolution.status}: ${detail} (${resolution.path})`
+    return `${resolution.artifactId} v${String(resolution.version)} · ${resolution.status}: ${resolutionDetail(resolution.status)} (${resolution.path})`
   }
   const items = value.items ?? []
   if (items.length === 0) return `No artifacts in workspace ${value.workspace}.`

@@ -13,14 +13,17 @@ const target = resolveDesktopBuildTarget()
 const windows = target === 'win-x64'
 const linux = target === 'linux-x64'
 const artifacts = desktopArtifactOutput(paths, { unsigned: values.unsigned, skipNotarization: values['skip-notarization'] }).directory
-const application = windows ? join(artifacts, 'win-unpacked')
-  : linux ? join(artifacts, 'linux-unpacked')
-    : join(artifacts, target === 'mac-arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app', 'Contents')
-const resources = linux ? join(application, 'resources') : join(application, windows ? 'resources' : 'Resources')
+let application: string
+if (windows) application = join(artifacts, 'win-unpacked')
+else if (linux) application = join(artifacts, 'linux-unpacked')
+else application = join(artifacts, target === 'mac-arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app', 'Contents')
+const resourcesDirectory = windows ? 'resources' : 'Resources'
+const resources = linux ? join(application, 'resources') : join(application, resourcesDirectory)
 // Linux runs the Host on the bundled standalone Node; the application executable is not the smoke node.
-const executable = windows ? join(application, 'DeepSeek Harness.exe')
-  : linux ? join(resources, 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node')
-    : join(application, 'MacOS', 'DeepSeek Harness')
+let executable: string
+if (windows) executable = join(application, 'DeepSeek Harness.exe')
+else if (linux) executable = join(resources, 'runtime', 'primary-runtime', 'dependencies', 'node', 'bin', 'node')
+else executable = join(application, 'MacOS', 'DeepSeek Harness')
 const descriptor = await verifyDesktopRuntime(paths.dsh, readDesktopRuntime(paths.dsh).release.version,
   resolveDesktopPackageTarget(target))
 if (windows && !values.unsigned) await verifyWindowsCode(application)

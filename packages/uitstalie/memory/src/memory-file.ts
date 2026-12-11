@@ -1974,10 +1974,14 @@ function applyMigrations(
     const checkpointSeq = checkpoints.get(rangeKey(retry.action, retry))
     if (checkpointSeq !== undefined) turns = updateTurnRange(turns, retry, { checkpointSeq })
   }
-  sections.sort((left, right) =>
-    left.startTurn - right.startTurn
-    || left.endTurn - right.endTurn
-    || (left.tier === right.tier ? 0 : left.tier === 'detail' ? -1 : 1))
+  sections.sort((left, right) => {
+    const byStart = left.startTurn - right.startTurn
+    if (byStart !== 0) return byStart
+    const byEnd = left.endTurn - right.endTurn
+    if (byEnd !== 0) return byEnd
+    if (left.tier === right.tier) return 0
+    return left.tier === 'detail' ? -1 : 1
+  })
   return {
     ...document,
     sections,
@@ -2380,7 +2384,8 @@ function splitEntryTags(raw: string): { text: string; tags?: readonly string[] }
   const serialized = match?.groups?.['tags']
   if (text === undefined || serialized === undefined) return { text: raw }
   const tags = normalizeEntryTags(serialized.split(','))
-  return tags.length === 0 ? { text: raw } : { text: text.length === 0 ? raw : text, tags }
+  if (tags.length === 0) return { text: raw }
+  return { text: text.length === 0 ? raw : text, tags }
 }
 
 /**

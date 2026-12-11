@@ -231,9 +231,8 @@ export class FileSystemSkillProvider implements SkillProvider {
       }
     }
     if (failures.length > 0) complete = false
-    return complete && failures.length === 0
-      ? candidates
-      : { candidates, complete, ...failures.length === 0 ? {} : { failures } }
+    if (complete && failures.length === 0) return candidates
+    return { candidates, complete, ...failures.length === 0 ? {} : { failures } }
   }
 
   /**

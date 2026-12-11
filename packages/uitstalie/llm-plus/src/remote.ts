@@ -206,9 +206,11 @@ export class PlusAuthRemote extends TypertRemoteService {
         promptId: `prompt-${++this.nextPromptId}`,
         kind: prompt.kind,
         message: prompt.message,
-        ...(prompt.kind === 'select'
-          ? { options: prompt.options.map(option => ({ id: option.id, label: option.label })) }
-          : (prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder })),
+      }
+      if (prompt.kind === 'select') {
+        view.options = prompt.options.map(option => ({ id: option.id, label: option.label }))
+      } else if (prompt.placeholder !== undefined) {
+        view.placeholder = prompt.placeholder
       }
       attempt.pending = {
         view,

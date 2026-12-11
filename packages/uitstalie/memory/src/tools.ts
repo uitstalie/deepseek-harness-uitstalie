@@ -152,13 +152,16 @@ function defineMemoryForgetTool(ctx: Context): ToolDefinition {
           topics: { type: 'array', required: true, items: { type: 'string' } },
         },
       },
-      render: (_args, value) => [{
-        type: 'text',
-        text: value.removed === 0
-          ? `No global memory entry matched; ${String(value.remaining)} remain in the active file.`
-          : `Forgot ${String(value.removed)} global memory entr${value.removed === 1 ? 'y' : 'ies'} `
-            + `(${value.topics.join(', ')}); ${String(value.remaining)} remain. The removed text stays searchable in the archive.`,
-      }],
+      render: (_args, value) => {
+        const plural = value.removed === 1 ? 'y' : 'ies'
+        return [{
+          type: 'text',
+          text: value.removed === 0
+            ? `No global memory entry matched; ${String(value.remaining)} remain in the active file.`
+            : `Forgot ${String(value.removed)} global memory entr${plural} `
+              + `(${value.topics.join(', ')}); ${String(value.remaining)} remain. The removed text stays searchable in the archive.`,
+        }]
+      },
     },
     async execute(args, exec) {
       requireSession(exec.agent?.session, 'memory_forget')

@@ -124,11 +124,10 @@ const approve = async (
   justification: string,
 ): Promise<void> => {
   if (approval === undefined) throw new Error('home-write read-only changes require an approval service, and this deployment has none')
-  const subject = action === 'remove'
-    ? `Stop excluding ${JSON.stringify(path)}; under home-write that path becomes writable.`
-    : action === 'add'
-      ? `Exclude (force read-only) the path ${JSON.stringify(path)}.`
-      : 'Roll back the previous force-read-only change.'
+  let subject: string
+  if (action === 'remove') subject = `Stop excluding ${JSON.stringify(path)}; under home-write that path becomes writable.`
+  else if (action === 'add') subject = `Exclude (force read-only) the path ${JSON.stringify(path)}.`
+  else subject = 'Roll back the previous force-read-only change.'
   const reason = `sandbox home-write ${action}: ${subject} Reason: ${justification}`
   const outcome = await approval.request({
     agent,

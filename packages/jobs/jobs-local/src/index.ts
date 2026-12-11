@@ -325,9 +325,11 @@ export class LocalJobRegistry extends JobRegistry {
       if (job.pump !== undefined) await job.pump.done
       // A dead source truncates the output; a producer that still reports
       // success would present that truncation as a complete job.
-      const settledOutcome = outcome.status === 'completed' && job.sourceFailure !== undefined
-        ? { status: 'failed' as const, detail: `${outcome.detail === undefined ? '' : `${outcome.detail}; `}output source failed: ${String(job.sourceFailure)}` }
-        : outcome
+      let settledOutcome = outcome
+      if (outcome.status === 'completed' && job.sourceFailure !== undefined) {
+        const detail = outcome.detail === undefined ? '' : `${outcome.detail}; `
+        settledOutcome = { status: 'failed' as const, detail: `${detail}output source failed: ${String(job.sourceFailure)}` }
+      }
       this.settle(job, settledOutcome, job.settleCause ?? 'producer', producerReported)
     })
     return id

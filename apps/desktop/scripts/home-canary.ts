@@ -191,11 +191,9 @@ export async function watchHome(home: string, logPath: string, signal: AbortSign
         if (typeof filename !== 'string') return
         const path = join(home, filename)
         const exists = existsSync(path)
-        events.push({
-          time: new Date().toISOString(),
-          path,
-          kind: exists ? (eventType === 'rename' ? 'created' : 'changed') : 'removed',
-        })
+        let kind: 'created' | 'changed' | 'removed' = 'removed'
+        if (exists) kind = eventType === 'rename' ? 'created' : 'changed'
+        events.push({ time: new Date().toISOString(), path, kind })
         // A deletion is the event this tool exists for: flush at once so the process snapshot still sees the deleter.
         if (!exists) {
           if (pending !== undefined) clearTimeout(pending)

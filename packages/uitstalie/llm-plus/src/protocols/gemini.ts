@@ -216,9 +216,13 @@ async function discoverModels(baseURL: string, apiKey: string | undefined, signa
     signal,
   )
   const models = (json as { models?: { name?: unknown; displayName?: unknown }[] }).models ?? []
-  return models.flatMap(model => typeof model.name === 'string'
-    ? [{ id: model.name.replace(/^models\//, ''), ...(typeof model.displayName === 'string' ? { name: model.displayName } : {}) }]
-    : [])
+  return models.flatMap((model) => {
+    if (typeof model.name !== 'string') return []
+    return [{
+      id: model.name.replace(/^models\//, ''),
+      ...(typeof model.displayName === 'string' ? { name: model.displayName } : {}),
+    }]
+  })
 }
 
 /** gemini 协议实例。 */

@@ -38,6 +38,17 @@ import { desktopRuntimeFileExclusion } from './runtime-file-policy.ts'
 import { verifyWindowsCuaHelper } from './verify-windows-cua-helper.ts'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
 
+/**
+ * Relative location of the Electron executable inside the extracted distribution.
+ * @param platform - build-host platform.
+ * @returns the executable path relative to the extracted Electron directory.
+ */
+function electronExecutablePath(platform: NodeJS.Platform): string {
+  if (platform === 'win32') return 'electron.exe'
+  if (platform === 'linux') return 'electron'
+  return 'Electron.app/Contents/MacOS/Electron'
+}
+
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
 const DSH_OUTPUT_ROOT = BUILD_PATHS.dsh
@@ -46,9 +57,7 @@ const STORE_ROOT = BUILD_PATHS.pnpmStore
 const RUNTIME_ROOT = BUILD_PATHS.runtime
 const PNPM_BUILD_STATE = BUILD_PATHS.dshPnpm
 const PACKAGE_SET_ROOT = BUILD_PATHS.packageSet
-const NODE = join(BUILD_PATHS.electron, process.platform === 'win32'
-  ? 'electron.exe'
-  : process.platform === 'linux' ? 'electron' : 'Electron.app/Contents/MacOS/Electron')
+const NODE = join(BUILD_PATHS.electron, electronExecutablePath(process.platform))
 const PNPM = join(RUNTIME_ROOT, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')
 // Linux hosts run on the bundled standalone Node so sharp's statically linked libvips symbols are
 // not interposed by Electron's system GLib; the other targets keep the Electron Node runtime.

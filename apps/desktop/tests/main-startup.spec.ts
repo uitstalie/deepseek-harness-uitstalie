@@ -1516,9 +1516,11 @@ describe('desktop main startup', () => {
         [en.speechMenu, [['startSpeaking'], ['stopSpeaking']]]]
       : undefined)
     const application = template[0]!.submenu as MenuItemConstructorOptions[]
+    // Linux does not offer the update check, so its row list omits that command.
+    const updateCommands = platform === 'linux' ? [] : [en.checkUpdatesMenu]
     expect(application.filter(item => item.visible !== false).map(describeItem)).toEqual(platform === 'darwin'
       ? ['about', 'separator', en.settingsMenu, 'separator', en.checkUpdatesMenu, en.cliCommandMenu, 'separator', 'toggleDevTools', 'separator', 'hide', 'hideOthers', 'unhide', 'separator', 'quit']
-      : ['about', 'separator', en.settingsMenu, 'separator', ...platform === 'linux' ? [] : [en.checkUpdatesMenu], 'separator', 'toggleDevTools', 'separator', 'quit'])
+      : ['about', 'separator', en.settingsMenu, 'separator', ...updateCommands, 'separator', 'toggleDevTools', 'separator', 'quit'])
     expect(harness.menu.setApplicationMenu).toHaveBeenCalledOnce()
   })
 

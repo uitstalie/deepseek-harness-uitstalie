@@ -195,7 +195,9 @@ class AnthropicTranslator extends BaseTranslator {
       case 'content_block_start': {
         const data = JSON.parse(event.data) as ContentBlockStartFrame
         const block = data.content_block
-        const type = block?.type === 'thinking' ? 'reasoning' : block?.type === 'tool_use' ? 'tool-call' : 'text'
+        let type: 'reasoning' | 'tool-call' | 'text' = 'text'
+        if (block?.type === 'thinking') type = 'reasoning'
+        else if (block?.type === 'tool_use') type = 'tool-call'
         const opened = this.openBlock(type, data.index)
         out.push(opened.chunk)
         if (type === 'tool-call') {
@@ -292,9 +294,10 @@ async function discoverModels(baseURL: string, apiKey: string | undefined, signa
     ...(apiKey ? { 'x-api-key': apiKey } : {}),
   }, signal)
   const data = (json as { data?: { id?: unknown; display_name?: unknown }[] }).data ?? []
-  return data.flatMap(model => typeof model.id === 'string'
-    ? [{ id: model.id, ...(typeof model.display_name === 'string' ? { name: model.display_name } : {}) }]
-    : [])
+  return data.flatMap((model) => {
+    if (typeof model.id !== 'string') return []
+    return [{ id: model.id, ...(typeof model.display_name === 'string' ? { name: model.display_name } : {}) }]
+  })
 }
 
 /** anthropic-messages 协议实例。 */

@@ -685,7 +685,10 @@ function renderReport(input: {
   lines.push('', '## Files', '')
   if (input.files.length === 0) lines.push('(none)', '')
   for (const file of input.files) {
-    const state = !file.exists ? 'missing' : file.parseError === undefined ? `${String(file.entries)} entries, ${String(file.bytes)} B` : `unreadable: ${file.parseError}`
+    let state: string
+    if (!file.exists) state = 'missing'
+    else if (file.parseError === undefined) state = `${String(file.entries)} entries, ${String(file.bytes)} B`
+    else state = `unreadable: ${file.parseError}`
     lines.push(`- ${file.displayPath} — ${file.kind}, ${state}`)
   }
   lines.push('')

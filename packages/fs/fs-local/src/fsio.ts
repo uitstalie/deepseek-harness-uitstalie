@@ -215,7 +215,9 @@ export async function removeTarget(target: LocalTarget, recursive: boolean, sign
   let type: 'file' | 'directory' | 'other'
   try {
     const info = await fs.stat(target.targetKey)
-    type = info.isDirectory() ? 'directory' : info.isFile() ? 'file' : 'other'
+    if (info.isDirectory()) type = 'directory'
+    else if (info.isFile()) type = 'file'
+    else type = 'other'
   } catch (error: unknown) {
     throw fsErrorFromErrno('remove', target.displayPath, error)
   }

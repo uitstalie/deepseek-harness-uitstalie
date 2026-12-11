@@ -30,10 +30,17 @@ const CATALOG: PermissionCatalog = {
 
 const t: PermissionSelectProps['t'] = makeTranslate(accessZh)
 
+/** The effective sandbox mode a fixture preset records. */
+const sandboxModeOf = (currentValue: string): string => {
+  if (currentValue === 'read-only') return 'read-only'
+  if (currentValue === 'custom') return 'workspace-write'
+  return 'danger-full-access'
+}
+
 /** Complete the effective knobs the Host now publishes beside the selection. */
 const selectionOf = (currentValue: string): PermissionSelection => ({
   currentValue,
-  sandboxMode: currentValue === 'read-only' ? 'read-only' : currentValue === 'custom' ? 'workspace-write' : 'danger-full-access',
+  sandboxMode: sandboxModeOf(currentValue),
   approvalPolicy: currentValue === 'danger-full-access' ? 'never' : 'ask',
   needsRepair: false,
 })

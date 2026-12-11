@@ -557,13 +557,14 @@ export function apply(ctx: Context, config: Config = {}): void {
         // ended, so a terminal card replays the same output and exit pill without
         // re-parsing the model-facing text. Background and promoted results settle
         // no process, so they carry only the launch directory.
-        presentationMeta: (_args, value) => value.kind === 'foreground'
-          ? {
+        presentationMeta: (_args, value) => {
+          if (value.kind !== 'foreground') return { cwd: value.cwd }
+          return {
             cwd: value.cwd,
             output: renderPwshResultBody(value.stdout, value.stderr),
             ...value.signal !== null ? { signal: value.signal } : { exitCode: value.exitCode },
           }
-          : { cwd: value.cwd },
+        },
       },
       /* jscpd:ignore-start -- the execute path mirrors dsh-tool-bash's by design (see the pwsh-tool-and-executor Agent Note). */
       async execute(args: PwshToolArgs, exec) {
@@ -576,12 +577,13 @@ export function apply(ctx: Context, config: Config = {}): void {
         // Resolve the approved mode through the service, never by spreading the
         // standing (narrower) policy: home-write roots ride on the resolved
         // policy, and a spread would leave mode "home-write" with no roots.
-        const policy = approvedMode === undefined
-          ? standingPolicy
-          : (sandboxPolicy as SandboxPolicyService).resolve({
+        let policy = standingPolicy
+        if (approvedMode !== undefined) {
+          policy = (sandboxPolicy as SandboxPolicyService).resolve({
             ...exec.agent === undefined ? {} : { session: exec.agent.session },
             mode: approvedMode,
           })
+        }
         const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
         const workdir = resolveWorkdir(args.workdir, cwd)
         const request: ShellExecRequest = {

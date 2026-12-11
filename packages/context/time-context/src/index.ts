@@ -89,9 +89,8 @@ function renderText(
   timeZone: string,
   browserContext: BrowserTimeZoneContext,
 ): string {
-  const elapsed = previous === undefined
-    ? 'unavailable'
-    : now < previous ? 'unavailable (the clock moved backwards)' : formatDuration(now - previous)
+  let elapsed = 'unavailable'
+  if (previous !== undefined) elapsed = now < previous ? 'unavailable (the clock moved backwards)' : formatDuration(now - previous)
   const baseline = step === 1 ? 'model-visible message' : 'step context'
   const browserText = renderBrowserTimeZoneContext(browserContext)
   return `Time sampled while preparing turn ${turn}, step ${step}: ${formatTimestamp(now, formatter, timeZone)}\n`

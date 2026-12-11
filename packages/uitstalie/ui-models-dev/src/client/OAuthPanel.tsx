@@ -52,6 +52,8 @@ function PromptForm(props: {
     props.onAnswerDraft(prompt.promptId, option.id)
     props.onAnswer(props.routeId, prompt.promptId)
   }])), [prompt.options, props.onAnswerDraft, props.onAnswer, prompt.promptId, props.routeId])
+  const inputType = prompt.kind === 'secret' ? 'password' : 'text'
+  const placeholderProps = prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder }
   return (
     <div className={styles.promptBox}>
       <span className={styles.fieldLabel}>{prompt.message}</span>
@@ -73,9 +75,9 @@ function PromptForm(props: {
           <div className={styles.promptRow}>
             <input
               className={styles.input}
-              type={prompt.kind === 'secret' ? 'password' : 'text'}
+              type={inputType}
               value={props.answerDraft}
-              {...(prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder })}
+              {...placeholderProps}
               onChange={(event) => { props.onAnswerDraft(prompt.promptId, event.target.value) }}
             />
             <Button variant="outline" onClick={answer}>
@@ -134,13 +136,12 @@ function RouteAction(props: {
   const { route, running, onBegin, onCancel, t } = props
   const begin = useCallback((): void => { onBegin(route.routeId) }, [onBegin, route.routeId])
   const cancel = useCallback((): void => { onCancel(route.routeId) }, [onCancel, route.routeId])
-  return running
-    ? <Button variant="outline" onClick={cancel}>{t('oauthCancel')}</Button>
-    : (
-      <Button variant="outline" onClick={begin}>
-        {route.configured ? t('oauthSignInAgain') : route.label}
-      </Button>
-    )
+  if (running) return <Button variant="outline" onClick={cancel}>{t('oauthCancel')}</Button>
+  return (
+    <Button variant="outline" onClick={begin}>
+      {route.configured ? t('oauthSignInAgain') : route.label}
+    </Button>
+  )
 }
 
 /** OAuth sign-in panel (renders nothing when there are no OAuth routes). */

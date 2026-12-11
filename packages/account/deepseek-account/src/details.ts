@@ -1,6 +1,6 @@
 /** Platform Web profile and wallet queries projected for account UI consumers. */
 import { z } from 'zod'
-import type { AccountDetails, AccountProfile, AccountUserId } from './types.ts'
+import type { AccountDetailFailureReason, AccountDetails, AccountProfile, AccountUserId } from './types.ts'
 import { AccountUnauthorizedError, PlatformAuthError, requestAccount } from './protocol.ts'
 
 const user = z.object({
@@ -76,9 +76,9 @@ export async function readAccountDetail<K extends keyof AccountDetails>(field: K
     if (error instanceof AccountUnauthorizedError) throw error
     if (!(error instanceof PlatformAuthError)) throw error
     if (error.code === 'expired') throw error
-    return {
-      status: 'failed',
-      reason: error.code === 'protocol' ? 'protocol' : error.code === 'storage' ? 'storage' : 'network',
-    }
+    let reason: AccountDetailFailureReason = 'network'
+    if (error.code === 'protocol') reason = 'protocol'
+    else if (error.code === 'storage') reason = 'storage'
+    return { status: 'failed', reason }
   }
 }

@@ -341,9 +341,11 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
   const policyFor = (
     scope: StoreScope,
     session: Session | undefined,
-  ): SandboxExecutionPolicy | undefined => scope === 'workspace'
-    ? (session === undefined ? undefined : resolveSessionStorePolicy(ctx, session))
-    : globalStorePolicy(session)
+  ): SandboxExecutionPolicy | undefined => {
+    if (scope !== 'workspace') return globalStorePolicy(session)
+    if (session === undefined) return undefined
+    return resolveSessionStorePolicy(ctx, session)
+  }
 
   /** Refuse a duplicate rule before the write; the load-time set dedups by content. */
   const refuseDuplicateRule = async (

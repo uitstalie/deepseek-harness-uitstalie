@@ -877,7 +877,12 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           throw new ToolArgsError(['workspace_sessions with action "list_workspaces" takes no workspace; it reads the registry index'])
         }
         const workspaces = [...workspaceDirectory(ctx).list()]
-          .sort((left, right) => String(left.id) < String(right.id) ? -1 : String(left.id) > String(right.id) ? 1 : 0)
+          .sort((left, right) => {
+            const leftId = String(left.id)
+            const rightId = String(right.id)
+            if (leftId === rightId) return 0
+            return leftId < rightId ? -1 : 1
+          })
           .map(workspace => ({
             id: String(workspace.id),
             title: workspace.title,
@@ -939,12 +944,13 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           signal,
         })
         if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
+        const dispatchLink = {
+          decision: attempt.decision,
+          targetSessionId: created.sessionId,
+          ...args.taskId === undefined ? {} : { taskId: args.taskId },
+        }
         const recorded = attempt.admitted
-          ? await linkDispatchDecision(ctx, workspace, session, {
-            decision: attempt.decision,
-            targetSessionId: created.sessionId,
-            ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          }, signal)
+          ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
           : {}
         const started: StartedSession = {
           sessionId: created.sessionId,
@@ -994,12 +1000,13 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             signal,
           })
           if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, created.sessionId, exec.agent?.role, action)
+          const dispatchLink = {
+            decision: attempt.decision,
+            targetSessionId: created.sessionId,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          }
           const recorded = attempt.admitted
-            ? await linkDispatchDecision(ctx, workspace, session, {
-              decision: attempt.decision,
-              targetSessionId: created.sessionId,
-              ...args.taskId === undefined ? {} : { taskId: args.taskId },
-            }, signal)
+            ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
             : {}
           const started: StartedSession = {
             sessionId: created.sessionId,
@@ -1038,12 +1045,13 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           signal,
         })
         if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
+        const dispatchLink = {
+          decision: attempt.decision,
+          targetSessionId: sessionId,
+          ...args.taskId === undefined ? {} : { taskId: args.taskId },
+        }
         const recorded = attempt.admitted
-          ? await linkDispatchDecision(ctx, workspace, session, {
-            decision: attempt.decision,
-            targetSessionId: sessionId,
-            ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          }, signal)
+          ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
           : {}
         return {
           workspace: String(workspace.id),
@@ -2767,11 +2775,10 @@ function renderLifecycle(value: WorkspaceSessionsValue): string | undefined {
   if (delivery !== undefined) return renderDelivery(delivery)
   const stopped = value.stopped
   if (stopped !== undefined) {
-    return stopped.accepted
-      ? stopped.wasRunning
-        ? `Stopped ${stopped.sessionId}: the running turn was cancelled and no text was admitted.`
-        : `Stopped the work owned by ${stopped.sessionId}; its own turn was already idle and no text was admitted.`
-      : `No stop sent to ${stopped.sessionId}: it is already idle.`
+    if (!stopped.accepted) return `No stop sent to ${stopped.sessionId}: it is already idle.`
+    return stopped.wasRunning
+      ? `Stopped ${stopped.sessionId}: the running turn was cancelled and no text was admitted.`
+      : `Stopped the work owned by ${stopped.sessionId}; its own turn was already idle and no text was admitted.`
   }
   const forked = value.forked
   if (forked !== undefined) {

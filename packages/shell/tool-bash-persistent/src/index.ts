@@ -183,13 +183,11 @@ function renderShellExitStatus(
   content: string,
   status: Extract<TerminalSessionStatus, { kind: 'exited' | 'failed' }>,
 ): string {
-  const marker = status.kind === 'failed'
-    ? `[shell transport failed: ${status.message}]`
-    : status.signal !== null
-      ? `[shell killed by signal: ${status.signal}]`
-      : status.exitCode !== null
-        ? `[shell exited: code ${status.exitCode}]`
-        : '[shell exited]'
+  let marker: string
+  if (status.kind === 'failed') marker = `[shell transport failed: ${status.message}]`
+  else if (status.signal !== null) marker = `[shell killed by signal: ${status.signal}]`
+  else if (status.exitCode !== null) marker = `[shell exited: code ${status.exitCode}]`
+  else marker = '[shell exited]'
   return appendStatusMarker(content, marker)
 }
 

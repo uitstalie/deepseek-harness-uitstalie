@@ -555,9 +555,9 @@ export async function readStateText(
     scope: 'global',
     ...signal === undefined ? {} : { signal },
   })
-  return read.text === undefined
-    ? undefined
-    : { text: read.text, ...read.version === undefined ? {} : { version: read.version } }
+  if (read.text === undefined) return undefined
+  const text = read.text
+  return read.version === undefined ? { text } : { text, version: read.version }
 }
 
 /**
@@ -623,7 +623,9 @@ export async function readTask(
   signal?: AbortSignal,
 ): Promise<{ readonly task: TaskRecord; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, taskPath(workspaceId, taskId), taskSchema, signal)
-  return stored === undefined ? undefined : { task: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const task = stored.value
+  return stored.version === undefined ? { task } : { task, version: stored.version }
 }
 
 /**
@@ -690,9 +692,9 @@ export async function readMessage(
   signal?: AbortSignal,
 ): Promise<{ readonly message: MessageRecord; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, messagePath(workspaceId, messageId), messageSchema, signal)
-  return stored === undefined
-    ? undefined
-    : { message: normalizeMessage(stored.value), ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const message = normalizeMessage(stored.value)
+  return stored.version === undefined ? { message } : { message, version: stored.version }
 }
 
 /**
@@ -790,13 +792,16 @@ export async function recordDispatchRelation(
     ctx, workspaceId, delivery.sourceSessionId, delivery.targetSessionId, options.signal,
   )
   const at = delivery.at ?? new Date().toISOString()
+  const sender = {
+    ...delivery.sourceWorkspaceId === undefined ? {} : { sourceWorkspaceId: delivery.sourceWorkspaceId },
+    ...delivery.sourceRole === undefined ? {} : { sourceRole: delivery.sourceRole },
+  }
   const relation: DispatchRelation = existing === undefined
     ? {
       workspaceId: String(workspaceId),
       sourceSessionId: delivery.sourceSessionId,
       targetSessionId: delivery.targetSessionId,
-      ...delivery.sourceWorkspaceId === undefined ? {} : { sourceWorkspaceId: delivery.sourceWorkspaceId },
-      ...delivery.sourceRole === undefined ? {} : { sourceRole: delivery.sourceRole },
+      ...sender,
       lastAction: delivery.lastAction,
       firstAt: at,
       lastAt: at,
@@ -804,8 +809,7 @@ export async function recordDispatchRelation(
     }
     : {
       ...existing,
-      ...delivery.sourceWorkspaceId === undefined ? {} : { sourceWorkspaceId: delivery.sourceWorkspaceId },
-      ...delivery.sourceRole === undefined ? {} : { sourceRole: delivery.sourceRole },
+      ...sender,
       lastAction: delivery.lastAction,
       lastAt: at,
       deliveries: existing.deliveries + 1,
@@ -864,7 +868,9 @@ export async function readArtifact(
   signal?: AbortSignal,
 ): Promise<{ readonly record: ArtifactRecord; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, artifactPath(workspaceId, artifactId), artifactSchema, signal)
-  return stored === undefined ? undefined : { record: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const record = stored.value
+  return stored.version === undefined ? { record } : { record, version: stored.version }
 }
 
 /**
@@ -919,7 +925,9 @@ export async function readRoster(
   signal?: AbortSignal,
 ): Promise<{ readonly entry: SessionRosterEntry; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, rosterPath(workspaceId, sessionId), rosterSchema, signal)
-  return stored === undefined ? undefined : { entry: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const entry = stored.value
+  return stored.version === undefined ? { entry } : { entry, version: stored.version }
 }
 
 /**
@@ -976,7 +984,9 @@ export async function readGrant(
   signal?: AbortSignal,
 ): Promise<{ readonly grant: ArtifactGrant; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, grantPath(workspaceId, artifactId, version), artifactGrantSchema, signal)
-  return stored === undefined ? undefined : { grant: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const grant = stored.value
+  return stored.version === undefined ? { grant } : { grant, version: stored.version }
 }
 
 /**
@@ -1020,7 +1030,9 @@ export async function readAccessRequest(
   signal?: AbortSignal,
 ): Promise<{ readonly request: ArtifactAccessRequest; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, requestPath(workspaceId, requestId), artifactAccessRequestSchema, signal)
-  return stored === undefined ? undefined : { request: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const request = stored.value
+  return stored.version === undefined ? { request } : { request, version: stored.version }
 }
 
 /**

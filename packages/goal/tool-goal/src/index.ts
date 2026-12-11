@@ -344,16 +344,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       }
       return Promise.resolve(goalValue(goal))
     },
-    presentCall: args => present(
-      `${args.action === 'blocked' ? 'Mark' : args.action.charAt(0).toUpperCase() + args.action.slice(1)} goal`,
-      'other',
-      args.action === 'blocked' && hasText(args.blocked_reason)
-        ? args.blocked_reason
-        : args.action === 'edit' && hasText(args.objective)
-          ? args.objective
-          : args.action === 'edit' && typeof args.max_goal_rounds === 'number' && args.max_goal_rounds >= 1
-            ? args.max_goal_rounds
-            : args.goal_id,
-    ),
+    presentCall: (args) => {
+      const title = `${args.action === 'blocked' ? 'Mark' : args.action.charAt(0).toUpperCase() + args.action.slice(1)} goal`
+      let detail: string | number = args.goal_id
+      if (args.action === 'blocked' && hasText(args.blocked_reason)) detail = args.blocked_reason
+      else if (args.action === 'edit' && hasText(args.objective)) detail = args.objective
+      else if (args.action === 'edit' && typeof args.max_goal_rounds === 'number' && args.max_goal_rounds >= 1) detail = args.max_goal_rounds
+      return present(title, 'other', detail)
+    },
   }))
 }

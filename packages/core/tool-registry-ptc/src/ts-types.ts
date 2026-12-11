@@ -311,7 +311,11 @@ function renderBashExample(schemas: ToolSdkSchema[]): string {
  * @returns the complete section text.
  */
 export function renderToolsSdk(schemas: readonly ToolSdkSchema[], programFormat: PtcProgramFormat = 'function-body'): string {
-  const sorted = [...schemas].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  const sorted = [...schemas].sort((a, b) => {
+    if (a.name < b.name) return -1
+    if (a.name > b.name) return 1
+    return 0
+  })
   const argsMembers: string[] = []
   const outputMembers: string[] = []
   for (const schema of sorted) {
@@ -319,8 +323,9 @@ export function renderToolsSdk(schemas: readonly ToolSdkSchema[], programFormat:
     argsMembers.push(`${pad(1)}${renderKey(schema.name)}: ${jsonSchemaToTs(schema.parameters, 1)};`)
     // The program sees an Image where the tool declares one, and its own declared value otherwise.
     const value = jsonSchemaToTs(schema.output, 1)
-    const output = schema.programResult === 'image' ? 'Image'
-      : schema.programResult === 'image-or-value' ? `Image | ${value}` : value
+    let output = value
+    if (schema.programResult === 'image') output = 'Image'
+    else if (schema.programResult === 'image-or-value') output = `Image | ${value}`
     outputMembers.push(`${pad(1)}${renderKey(schema.name)}: ${output};`)
   }
   const argsMap = `interface ToolArgsMap {${argsMembers.length > 0 ? `\n${argsMembers.join('\n')}\n` : ''}}`

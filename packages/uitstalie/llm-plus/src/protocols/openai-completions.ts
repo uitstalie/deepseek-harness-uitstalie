@@ -198,9 +198,8 @@ function translateUsage(raw: Record<string, unknown>): TokenUsage {
   // cached 是 prompt 的子集。网关偶尔回报大于 prompt 的 cached 值，直接相减会得到
   // 负的 inputTokens 并让 token-meter 的压力计算反向。prompt 缺失时没有可钳位的
   // 上界，cache 值原样保留，inputTokens 缺席表示未知。
-  const cacheRead = cached === undefined
-    ? undefined
-    : prompt === undefined ? cached : Math.min(prompt, cached)
+  let cacheRead: number | undefined
+  if (cached !== undefined) cacheRead = prompt === undefined ? cached : Math.min(prompt, cached)
   return {
     ...(prompt === undefined ? {} : { inputTokens: prompt - (cacheRead ?? 0) }),
     ...(completion === undefined ? {} : { outputTokens: completion }),

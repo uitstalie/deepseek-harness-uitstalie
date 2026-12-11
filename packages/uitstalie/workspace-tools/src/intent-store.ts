@@ -140,9 +140,9 @@ export async function readIntentIndex(
   signal?: AbortSignal,
 ): Promise<StoredIntentIndex | undefined> {
   const stored = await readJson(ctx, intentIndexPath(workspaceId, intentId), intentIndexSchema, signal)
-  return stored === undefined
-    ? undefined
-    : { index: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const index = stored.value
+  return stored.version === undefined ? { index } : { index, version: stored.version }
 }
 
 /**
@@ -192,7 +192,9 @@ export async function readIntentVersion(
   signal?: AbortSignal,
 ): Promise<{ readonly record: IntentVersionRecord; readonly version?: string } | undefined> {
   const stored = await readJson(ctx, intentVersionPath(workspaceId, intentId, version), intentVersionSchema, signal)
-  return stored === undefined ? undefined : { record: stored.value, ...stored.version === undefined ? {} : { version: stored.version } }
+  if (stored === undefined) return undefined
+  const record = stored.value
+  return stored.version === undefined ? { record } : { record, version: stored.version }
 }
 
 /**

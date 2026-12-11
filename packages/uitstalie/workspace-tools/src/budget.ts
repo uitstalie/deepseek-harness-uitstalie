@@ -118,12 +118,26 @@ export function budgetViolationOf(task: TaskRecord, observedTokens: number, now:
  * @returns the operator-facing sentence, including where the limit came from.
  */
 export function budgetMessage(taskId: string, violation: BudgetViolation): string {
-  const unit = violation.limit === 'rounds'
-    ? 'dispatches'
-    : violation.limit === 'tokens' ? 'context tokens' : 'ms of wall clock'
+  const unit = budgetUnit(violation.limit)
   return `task ${taskId} reached its dispatch budget: ${violation.limit} ${String(violation.used)}/${String(violation.max)} ${unit}. `
     + 'The budget stops further dispatch and does not retry or downgrade: nothing was delivered, so report the '
     + 'situation to the person and wait for their decision on how to continue.'
+}
+
+/**
+ * Name the quantity one budget limit counts.
+ * @param limit - the exhausted limit.
+ * @returns the unit shown in the refusal.
+ */
+function budgetUnit(limit: BudgetLimit): string {
+  switch (limit) {
+    case 'rounds':
+      return 'dispatches'
+    case 'tokens':
+      return 'context tokens'
+    case 'wallclock':
+      return 'ms of wall clock'
+  }
 }
 
 /**

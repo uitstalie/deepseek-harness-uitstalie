@@ -192,8 +192,9 @@ it('writes the organizer gate and shows the state the host reconciled to', async
   const scripted = wire()
   const scriptedGate = gate((ops) => {
     const value = ops[0]?.value === true
+    const state = value ? 'active' : 'disabled'
     scripted.set(ENTRIES.map(entry => entry.id === 'jira'
-      ? { ...entry, enabled: value, state: value ? 'active' : 'disabled' }
+      ? { ...entry, enabled: value, state }
       : entry))
     return true
   })

@@ -83,15 +83,32 @@ export function emitUnit(
     className: [kindClass, className].filter((part): part is string => part !== undefined).join(' '),
     style: {
       '--dsh-common-view-unit-gap': resolved.gap,
-      alignItems: resolved.align === 'start' ? 'flex-start' : resolved.align === 'end' ? 'flex-end' : resolved.align,
-      justifyContent: resolved.justify === 'between'
-        ? 'space-between'
-        : resolved.justify === 'start'
-          ? 'flex-start'
-          : resolved.justify === 'end'
-            ? 'flex-end'
-            : resolved.justify,
+      alignItems: alignCss(resolved.align),
+      justifyContent: justifyCss(resolved.justify),
       ...style,
     } as CSSProperties,
   }
+}
+
+/**
+ * Render one cross-axis value the way CSS names it.
+ * @param align - the unit's cross-axis placement.
+ * @returns the CSS value for that placement.
+ */
+function alignCss(align: UnitAlign): CSSProperties['alignItems'] {
+  if (align === 'start') return 'flex-start'
+  if (align === 'end') return 'flex-end'
+  return align
+}
+
+/**
+ * Render one along-axis value the way CSS names it.
+ * @param justify - the unit's along-axis distribution.
+ * @returns the CSS value for that distribution.
+ */
+function justifyCss(justify: UnitJustify): CSSProperties['justifyContent'] {
+  if (justify === 'between') return 'space-between'
+  if (justify === 'start') return 'flex-start'
+  if (justify === 'end') return 'flex-end'
+  return justify
 }

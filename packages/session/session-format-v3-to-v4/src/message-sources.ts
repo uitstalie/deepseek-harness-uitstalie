@@ -40,10 +40,13 @@ export function assertV4MessageSources(event: SessionFormatEvent): void {
 export function assertV4SourceRowAdmission(row: unknown): void {
   if (!isSessionFormatJsonObject(row) || !isSessionFormatJsonObject(row['data'])) return
   const data = row['data']
-  const messages = row['type'] === 'user/message' ? [data]
-    : row['type'] === 'system/message' || row['type'] === 'assistant/message' || row['type'] === 'tool/result' || row['type'] === 'developer/message' ? [data['message']]
-      : row['type'] === 'agent/inbox/spliced' ? data['inserted']
-        : row['type'] === 'session/title-llm-request' ? data['messages'] : []
+  let messages: unknown
+  if (row['type'] === 'user/message') messages = [data]
+  else if (row['type'] === 'system/message' || row['type'] === 'assistant/message' || row['type'] === 'tool/result' || row['type'] === 'developer/message') {
+    messages = [data['message']]
+  } else if (row['type'] === 'agent/inbox/spliced') messages = data['inserted']
+  else if (row['type'] === 'session/title-llm-request') messages = data['messages']
+  else messages = []
   if (!Array.isArray(messages)) return
   for (const message of messages) {
     if (!isSessionFormatJsonObject(message)) continue

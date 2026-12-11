@@ -405,13 +405,16 @@ async function main(): Promise<void> {
   if (target.platform === 'linux' && !invocation.unsigned) {
     throw new Error('desktop package: linux-x64 supports unsigned local packaging only')
   }
-  const environment = target.platform === 'darwin' && invocation.unsigned
-    ? localMacOSPackageEnvironment()
-    : target.platform === 'linux'
-      ? localLinuxPackageEnvironment()
-      : loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
-        unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
-      })
+  let environment: NodeJS.ProcessEnv
+  if (target.platform === 'darwin' && invocation.unsigned) {
+    environment = localMacOSPackageEnvironment()
+  } else if (target.platform === 'linux') {
+    environment = localLinuxPackageEnvironment()
+  } else {
+    environment = loadDesktopPackageEnvironment(target.platform, process.env, APP_ROOT, {
+      unsigned: invocation.unsigned, prepareOnly: invocation.prepareOnly,
+    })
+  }
   const productVersion = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   // Release settings come from the selected configuration files, so the version this run publishes is an
   // argument; the environment variable below only carries it to the child processes that build.

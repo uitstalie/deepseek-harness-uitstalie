@@ -17,7 +17,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { DecisionKind, DecisionRecord, TaskRecord } from './records.ts'
+import type { DecisionKind, DecisionPointer, DecisionRecord, TaskRecord } from './records.ts'
 import { readDecisionLedger } from './decision-archive.ts'
 import { closureOf } from './decision-closure.ts'
 import { decisionPolicyOf } from './decision-policy.ts'
@@ -104,6 +104,27 @@ export interface DecisionReadOptions {
 }
 
 /**
+ * Project the pointer fields of one decision view.
+ * @param pointer - the row's pointer, when it has one.
+ * @param expired - whether the pointer outlived the policy's TTL.
+ * @returns the pointer fields; empty when the row has no pointer or its pointer expired.
+ */
+function pointerViewOf(
+  pointer: DecisionPointer | undefined,
+  expired: boolean,
+): Pick<DecisionView, 'pointer' | 'pointerExpired'> {
+  if (pointer === undefined) return {}
+  if (expired) return { pointerExpired: true }
+  const view: DecisionPointerView = {
+    sessionId: pointer.sessionId,
+    ...pointer.seqFrom === undefined ? {} : { seqFrom: pointer.seqFrom },
+    ...pointer.seqTo === undefined ? {} : { seqTo: pointer.seqTo },
+    ...pointer.taskId === undefined ? {} : { taskId: pointer.taskId },
+  }
+  return { pointer: view }
+}
+
+/**
  * Project one row for a read.
  * @param record - the ledger row.
  * @param closure - the row's closure, from {@link closureOf}.
@@ -136,16 +157,7 @@ export function viewOf(
     ...record.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: record.dispatcherSessionId },
     ...record.dispatcherTurn === undefined ? {} : { dispatcherTurn: record.dispatcherTurn },
     ...closure.closedAt === undefined ? {} : { closedAt: closure.closedAt },
-    ...pointer === undefined ? {} : expired
-      ? { pointerExpired: true }
-      : {
-        pointer: {
-          sessionId: pointer.sessionId,
-          ...pointer.seqFrom === undefined ? {} : { seqFrom: pointer.seqFrom },
-          ...pointer.seqTo === undefined ? {} : { seqTo: pointer.seqTo },
-          ...pointer.taskId === undefined ? {} : { taskId: pointer.taskId },
-        },
-      },
+    ...pointerViewOf(pointer, expired),
   }
 }
 

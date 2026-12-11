@@ -54,6 +54,17 @@ interface RenderedReadResult {
 const encoder = new TextEncoder()
 const TRUNCATED = '\n[output truncated]'
 
+/**
+ * Name a session status in one line.
+ * @param status - live or settled session status.
+ * @returns the running marker, the failure message, or the exit code and signal.
+ */
+function sessionStatusLabel(status: RenderedSessionStatus): string {
+  if (status.kind === 'running') return 'running'
+  if (status.kind === 'failed') return `failed (${status.message})`
+  return `exited code=${status.exitCode ?? 'null'} signal=${status.signal ?? 'null'}`
+}
+
 function byteLength(text: string): number {
   return encoder.encode(text).byteLength
 }
@@ -124,11 +135,7 @@ export function renderSpawn(result: RenderedSpawnResult, maxBytes: number): stri
  */
 export function renderSend(result: RenderedSendResult, maxBytes: number): string {
   const output = result.viewport || '(no new output)'
-  const status = result.sessionStatus.kind === 'running'
-    ? 'running'
-    : result.sessionStatus.kind === 'failed'
-      ? `failed (${result.sessionStatus.message})`
-      : `exited code=${result.sessionStatus.exitCode ?? 'null'} signal=${result.sessionStatus.signal ?? 'null'}`
+  const status = sessionStatusLabel(result.sessionStatus)
   return boundBodyWithSuffix(
     output,
     `\n[wait: ${result.waitReason}]\n[session: ${status}]`,
@@ -175,11 +182,7 @@ export function renderList(sessions: readonly RenderedSessionSnapshot[], maxByte
   const text = sessions.map((session) => {
     const name = session.name === undefined ? '' : ` (${session.name})`
     const pid = session.pid === undefined ? '' : ` pid=${session.pid}`
-    const status = session.status.kind === 'running'
-      ? 'running'
-      : session.status.kind === 'failed'
-        ? `failed (${session.status.message})`
-        : `exited code=${session.status.exitCode ?? 'null'} signal=${session.status.signal ?? 'null'}`
+    const status = sessionStatusLabel(session.status)
     return `${session.sessionId}${name} [${session.type}] ${status}${pid}`
   }).join('\n')
   return boundBodyWithSuffix(text, '', false, maxBytes)

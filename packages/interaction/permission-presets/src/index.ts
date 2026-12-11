@@ -660,11 +660,14 @@ export class PermissionPresetService extends TypertRemoteService {
       if (previousApproval !== undefined && current().approval !== previousApproval) {
         compensate('approval', () => { setApproval(previousApproval) })
       }
-      const detail = compensationErrors.length === 0
-        ? before.needsRepair
-          ? 'the previous permission state was already incomplete and remains a repair state'
-          : 'the previous permission was restored through compensating events'
-        : `compensation failed (${compensationErrors.join('; ')}); read the effective permission before continuing`
+      let detail: string
+      if (compensationErrors.length > 0) {
+        detail = `compensation failed (${compensationErrors.join('; ')}); read the effective permission before continuing`
+      } else if (before.needsRepair) {
+        detail = 'the previous permission state was already incomplete and remains a repair state'
+      } else {
+        detail = 'the previous permission was restored through compensating events'
+      }
       throw new Error(`permission: could not select "${name}": ${String(error)}; ${detail}`, { cause: error })
     }
   }
