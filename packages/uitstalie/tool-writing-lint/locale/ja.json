@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "文章リント",
+    "description": "モデル向け writing_lint ツール。同梱の rules.yaml で語句・文・構成を検査します。"
+  }
+}

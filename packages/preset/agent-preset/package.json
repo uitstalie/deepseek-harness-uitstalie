@@ -33,9 +33,9 @@
   "files": [
     "locale/*.json",
     "lib/index.js",
+    "skills",
     "lib/tool-face.js",
     "lib/tool-defer.js",
-    "skills",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
     "lib/**/*.js.map",

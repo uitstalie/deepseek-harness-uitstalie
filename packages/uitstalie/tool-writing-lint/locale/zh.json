@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "写作检查",
+    "description": "面向模型的 writing_lint 工具：用随包携带的 rules.yaml 做词、句与结构检查。"
+  }
+}

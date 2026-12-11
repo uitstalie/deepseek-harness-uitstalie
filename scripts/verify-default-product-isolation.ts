@@ -1,7 +1,12 @@
 /**
  * Keep experimental packages outside default installations, runtime imports, and shipped compositions.
- * The one declared exception is a bundle the launcher names in `OPTIONAL_BUNDLES`: shipped for the person to
- * switch on, selected by no shipped template, its own dependency graph outside the default product's.
+ *
+ * The declared exception is a bundle the launcher names in `OPTIONAL_BUNDLES`: shipped for the person to switch on,
+ * selected by no shipped template, its own dependency graph outside the default product's. A second, narrower
+ * exception covers a bundle named in `DEFAULTED_OPTIONAL_BUNDLES`: an optional bundle whose default selection a
+ * shipped template declares as an intentional product decision. Only those names and their runtime dependency
+ * closure are exempt; any other optional bundle in a template, and any other experimental package in the default
+ * product, still fails.
  */
 
 import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
@@ -86,6 +91,28 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   const profilePath = resolve(root, PROFILE_SOURCE)
   const selection = existsSync(profilePath) ? profilePackages(readFileSync(profilePath, 'utf8')) : undefined
   const optionalBundles = new Set(selection?.optionalBundles ?? [])
+  const defaultedOptionalBundles = new Set(selection?.defaultedOptionalBundles ?? [])
+  // The defaulted bundles' runtime dependency closure is part of the declared product decision, so it shares the
+  // exception. Traversal reads only runtime sections: a development-only edge is not part of an installed product.
+  const allowedExperimentalPackages = new Set<string>(defaultedOptionalBundles)
+  const pendingClosure = [...defaultedOptionalBundles]
+  while (pendingClosure.length > 0) {
+    const name = pendingClosure.pop() as string
+    const manifest = packages.get(name)?.manifest
+    if (manifest === undefined) continue
+    for (const section of RUNTIME_SECTIONS) {
+      for (const dependency of Object.keys(manifest[section] ?? {})) {
+        if (!packages.has(dependency) || allowedExperimentalPackages.has(dependency)) continue
+        allowedExperimentalPackages.add(dependency)
+        pendingClosure.push(dependency)
+      }
+    }
+  }
+  for (const name of defaultedOptionalBundles) {
+    if (!optionalBundles.has(name)) {
+      failures.push(`${PROFILE_SOURCE}: defaulted optional bundle ${name} must be declared in OPTIONAL_BUNDLES`)
+    }
+  }
   for (const name of optionalBundles) {
     if (cli?.manifest.dependencies?.[name] === undefined) {
       failures.push(`${PROFILE_SOURCE}: optional bundle ${name} must be a runtime dependency of apps/cli`)
@@ -110,12 +137,13 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
   const isExperimental = (pkg: Package): boolean => isExperimentalPackageName(pkg.manifest.name)
     || display(pkg.directory).startsWith('packages/experimental/')
   const add = (pkg: Package, origin: string): void => {
-    if (isExperimental(pkg)) {
+    if (isExperimental(pkg) && !allowedExperimentalPackages.has(pkg.manifest.name)) {
       failures.push(`${origin} -> ${pkg.manifest.name}: default product must not include experimental packages`)
-    } else if (!visited.has(pkg.directory)) {
-      visited.add(pkg.directory)
-      queue.push(pkg)
+      return
     }
+    if (visited.has(pkg.directory)) return
+    visited.add(pkg.directory)
+    queue.push(pkg)
   }
   const ownerOf = (path: string): Package | undefined => {
     let directory = dirname(path)
@@ -136,7 +164,7 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
       return
     }
     const packageName = barePackageName(name)
-    if (isExperimentalPackageName(packageName)) {
+    if (isExperimentalPackageName(packageName) && !allowedExperimentalPackages.has(packageName)) {
       failures.push(`${origin} -> ${name}: default product must not include experimental packages`)
       return
     }
@@ -246,7 +274,9 @@ export function verifyDefaultProductIsolation(root: string): ProductIsolationRes
       if (packages.get(name)?.manifest.dsh?.bundle?.patch === undefined) {
         failures.push(`${PROFILE_SOURCE}: default bundle ${name} must declare dsh.bundle.patch`)
       }
-      if (optionalBundles.has(name)) failures.push(`${PROFILE_SOURCE}: optional bundle ${name} must not be a default bundle`)
+      if (optionalBundles.has(name) && !defaultedOptionalBundles.has(name)) {
+        failures.push(`${PROFILE_SOURCE}: optional bundle ${name} must not be a default bundle`)
+      }
     }
     const webLayers = selection.webBundles.flatMap((name) => {
       const pkg = packages.get(name)
@@ -356,16 +386,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Read the literal package lists that define installation-owned profile defaults and the optional bundles it ships. */
-function profilePackages(source: string): { packages: string[]; webBundles: string[]; optionalBundles: string[] } {
+function profilePackages(source: string): {
+  packages: string[]
+  webBundles: string[]
+  optionalBundles: string[]
+  defaultedOptionalBundles: string[]
+} {
   const file = ts.createSourceFile(PROFILE_SOURCE, source, ts.ScriptTarget.Latest, true)
   const required = new Set(['PROFILE_TEMPLATES', 'DEFAULT_PROFILE_BUNDLES'])
   const found = new Set<string>()
   const packages: string[] = []
   const webBundles: string[] = []
   const optionalBundles: string[] = []
+  const defaultedOptionalBundles: string[] = []
   const literals = (node: ts.Node, path: string[]): void => {
     if (ts.isStringLiteralLike(node)) {
       if (path[0] === 'OPTIONAL_BUNDLES') optionalBundles.push(node.text)
+      else if (path[0] === 'DEFAULTED_OPTIONAL_BUNDLES') defaultedOptionalBundles.push(node.text)
       else if (node.text.startsWith('@')) packages.push(node.text)
       if (path.join('.') === 'PROFILE_TEMPLATES.web.bundles') webBundles.push(node.text)
     } else if (ts.isArrayLiteralExpression(node)) node.elements.forEach((child) => { literals(child, path) })
@@ -385,19 +422,20 @@ function profilePackages(source: string): { packages: string[]; webBundles: stri
     for (const declaration of statement.declarationList.declarations) {
       if (!ts.isIdentifier(declaration.name)
         || !required.has(declaration.name.text) && declaration.name.text !== 'INSTALLATION_OWNED_PROFILE_TUPLES'
-        && declaration.name.text !== 'OPTIONAL_BUNDLES') continue
+        && declaration.name.text !== 'OPTIONAL_BUNDLES' && declaration.name.text !== 'DEFAULTED_OPTIONAL_BUNDLES') continue
       if (declaration.initializer === undefined) continue
       if (required.has(declaration.name.text)) found.add(declaration.name.text)
       const before = packages.length
       literals(declaration.initializer, [declaration.name.text])
-      if (declaration.name.text !== 'OPTIONAL_BUNDLES' && packages.length === before) {
+      if (declaration.name.text !== 'OPTIONAL_BUNDLES' && declaration.name.text !== 'DEFAULTED_OPTIONAL_BUNDLES'
+        && packages.length === before) {
         throw new Error(`${PROFILE_SOURCE}: ${declaration.name.text} has no default bundles`)
       }
     }
   }
   if (found.size !== required.size) throw new Error(`${PROFILE_SOURCE}: missing default profile declarations`)
   if (webBundles.length === 0) throw new Error(`${PROFILE_SOURCE}: missing default Web bundle list`)
-  return { packages, webBundles, optionalBundles }
+  return { packages, webBundles, optionalBundles, defaultedOptionalBundles }
 }
 
 if (import.meta.main) {

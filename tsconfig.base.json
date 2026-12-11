@@ -545,6 +545,7 @@
       // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 两个子路径入口（workspace-tools/startup、agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
       "@deepseek-ai/dsh-workspace-tools/startup": ["./packages/uitstalie/workspace-tools/src/startup.ts"],
       "@deepseek-ai/dsh-agent-preset/tool-defer": ["./packages/preset/agent-preset/src/tool-defer.ts"],
+      "@deepseek-ai/dsh-agent-preset/tool-face": ["./packages/preset/agent-preset/src/tool-face.ts"],
       // END uitstalie-deepseek-flash
       // BEGIN uitstalie-deepseek-flash, 2026/12/09, intent-contract 子路径入口由 cordis/standard preset 引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
       "@deepseek-ai/dsh-agent-loop/intent-contract": ["./packages/core/agent-loop/src/intent-contract-plugin.ts"],

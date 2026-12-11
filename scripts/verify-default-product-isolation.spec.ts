@@ -163,6 +163,53 @@ describe('default product isolation', () => {
     },
   )
 
+  it('allows a declared defaulted experimental optional bundle and its dependency closure', () => {
+    const root = fixture()
+    const outer = '@deepseek-ai/dsh-experimental-defaulted'
+    const inner = '@deepseek-ai/dsh-experimental-inner'
+    write(root, 'packages/experimental/defaulted/package.json', {
+      name: outer, icon: './icon.svg', exports: { './locale/*.json': './locale/*.json' },
+      dependencies: { [inner]: 'workspace:^' }, dsh: { bundle: { patch: './cordis.patch.yml' } },
+    })
+    write(root, 'packages/experimental/defaulted/cordis.patch.yml', [{ insert: [{ name: inner }] }])
+    write(root, 'packages/experimental/inner/package.json', { name: inner })
+    manifest(root, 'apps/cli/package.json', { dependencies: { [core]: 'workspace:^', [outer]: 'workspace:^' } })
+    write(root, profile, `export const PROFILE_TEMPLATES = { web: { bundles: ['${base}', '${outer}'] } }\n`
+      + `export const DEFAULT_PROFILE_BUNDLES = ['${base}']\n`
+      + `export const OPTIONAL_BUNDLES = ['${outer}']\n`
+      + `export const DEFAULTED_OPTIONAL_BUNDLES = ['${outer}']\n`)
+
+    expect(verifyDefaultProductIsolation(root).failures).toEqual([])
+  })
+
+  it('still rejects an experimental optional bundle a template selects without the declaration', () => {
+    const root = fixture()
+    const outer = '@deepseek-ai/dsh-experimental-defaulted'
+    write(root, 'packages/experimental/defaulted/package.json', {
+      name: outer, icon: './icon.svg', exports: { './locale/*.json': './locale/*.json' },
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    })
+    write(root, 'packages/experimental/defaulted/cordis.patch.yml', [])
+    manifest(root, 'apps/cli/package.json', { dependencies: { [core]: 'workspace:^', [outer]: 'workspace:^' } })
+    write(root, profile, `export const PROFILE_TEMPLATES = { web: { bundles: ['${base}', '${outer}'] } }\n`
+      + `export const DEFAULT_PROFILE_BUNDLES = ['${base}']\n`
+      + `export const OPTIONAL_BUNDLES = ['${outer}']\n`)
+
+    const failures = verifyDefaultProductIsolation(root).failures.join('\n')
+    expect(failures).toContain(`optional bundle ${outer} must not be a default bundle`)
+    expect(failures).toContain(`-> ${outer}: default product must not include experimental packages`)
+  })
+
+  it('rejects a defaulted name that is not a declared optional bundle', () => {
+    const root = fixture()
+    write(root, profile, `export const PROFILE_TEMPLATES = { web: { bundles: ['${base}'] } }\n`
+      + `export const DEFAULT_PROFILE_BUNDLES = ['${base}']\n`
+      + `export const DEFAULTED_OPTIONAL_BUNDLES = ['${experimental}']\n`)
+
+    expect(verifyDefaultProductIsolation(root).failures.join('\n'))
+      .toContain(`defaulted optional bundle ${experimental} must be declared in OPTIONAL_BUNDLES`)
+  })
+
   it('requires each optional bundle to be a runtime dependency that declares a bundle patch, an icon, and locale metadata', () => {
     const root = fixture()
     write(root, profile, `export const PROFILE_TEMPLATES = { web: { bundles: ['${base}'] } }\n`

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interruptores de funciones",
+    "description": "Define cada función de la rama con sus capas de compilación y ejecución, y expone isEnabled()/isDisabled()."
+  }
+}

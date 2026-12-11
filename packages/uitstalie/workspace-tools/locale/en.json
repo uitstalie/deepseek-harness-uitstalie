@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Workspace tools",
+    "description": "Workspace information toolset: sessions, dispatch tasks, intent cards, messages, and artifact references scoped to one registered workspace."
+  }
+}

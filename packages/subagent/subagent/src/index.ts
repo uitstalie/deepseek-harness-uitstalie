@@ -490,6 +490,7 @@ export class SubagentRuntime extends TypertRemoteService {
       await seam.recordDispatch({
         request: spec.label,
         targetSessionId: String(activation.childId),
+        // proxy-exempt: `dispatcher` is the decision record's parent Session, not an HTTP transport.
         dispatcher: spec.parent.session,
       }, spec.signal)
     } catch (error: unknown) {

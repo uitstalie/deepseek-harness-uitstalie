@@ -76,11 +76,18 @@ const pluginMarketGeneratorDirectory = 'apps/plugin-market-generator'
 /** Source-only private release tool, sharing the Desktop version. */
 const desktopPublisherDirectory = 'apps/desktop-publisher'
 /**
+ * The fork's personal plugin tree: workspace packages kept private because they are not published to npm. The
+ * `@deepseek-ai` scope is not ours to publish from, so these packages set `"private": true` and declare no release
+ * metadata or publication payload.
+ */
+const privatePluginTreeDirectory = 'packages/uitstalie'
+/**
  * Ordinary directories whose packages this repository publishes: one release member each. The reference plugin
- * market generator is a private repository tool, not a published application.
+ * market generator is a private repository tool, not a published application, and the personal plugin tree is
+ * private as a whole.
  */
 const standardReleaseMemberDirectory = new RegExp(
-  `^(?:packages/(?!experimental/)[^/]+/[^/]+|apps/(?!desktop(?:-host)?$|${pluginMarketGeneratorDirectory.slice('apps/'.length)}$|${desktopPublisherDirectory.slice('apps/'.length)}$)[^/]+|vendor/(?:im/)?[^/]+)$`,
+  `^(?:packages/(?!experimental/|${privatePluginTreeDirectory.slice('packages/'.length)}/)[^/]+/[^/]+|apps/(?!desktop(?:-host)?$|${pluginMarketGeneratorDirectory.slice('apps/'.length)}$|${desktopPublisherDirectory.slice('apps/'.length)}$)[^/]+|vendor/(?:im/)?[^/]+)$`,
   'u',
 )
 /** Installable application assembled by electron-builder rather than published to npm. */
@@ -237,7 +244,10 @@ const packageFileExtras: Readonly<Record<string, readonly string[]>> = {
   // The Inspector owns a Worker and a mirrored frontend outside package export paths.
   '@deepseek-ai/dsh-experimental-inspector': ['lib/client.*.js', 'lib/worker.js', 'lib/devtools/**'],
   // Creator's composition guidance travels with the declaration package.
-  '@deepseek-ai/dsh-agent-preset': ['skills'],
+  // The preset rows load the tool-face validator and tool-defer policy as their own bundles.
+  '@deepseek-ai/dsh-agent-preset': ['skills', 'lib/tool-face.js', 'lib/tool-defer.js'],
+  // The intent-contract row is its own Loader entry of the loop package.
+  '@deepseek-ai/dsh-agent-loop': ['lib/intent-contract-plugin.js'],
   // Personalized pages ship the location guidance used by their Creator.
   '@deepseek-ai/dsh-creation-recommendations': ['references/*.md', 'skills/*.md'],
   // Official-plugin recommendations ship the skill text their provider loads.
@@ -502,6 +512,11 @@ function isReleaseMemberDirectory(dir: string): boolean {
   return standardReleaseMemberDirectory.test(dir) || isPublicExperimentalPackageDirectory(dir)
 }
 
+/** Whether a workspace directory belongs to the private personal plugin tree. */
+function isPrivatePluginTree(dir: string): boolean {
+  return dir === privatePluginTreeDirectory || dir.startsWith(`${privatePluginTreeDirectory}/`)
+}
+
 /**
  * Require a dsh-family manifest to carry the workspace version.
  *
@@ -647,9 +662,11 @@ export function checkWorkspaceManifest({ dir, manifest }: WorkspaceManifest): st
         errors.push(`${label}: exports["./server/locale/*.json"] must be "./locale/server/*.json"`)
       }
     }
-    const expectedFiles = expectedDshPackageFiles(manifest, detailDocumentFiles(join(root, dir)))
-    if (!sameStringList(manifest.files, expectedFiles)) {
-      errors.push(`${label}: package.json files must be ${JSON.stringify(expectedFiles)}`)
+    if (!isPrivatePluginTree(dir)) {
+      const expectedFiles = expectedDshPackageFiles(manifest, detailDocumentFiles(join(root, dir)))
+      if (!sameStringList(manifest.files, expectedFiles)) {
+        errors.push(`${label}: package.json files must be ${JSON.stringify(expectedFiles)}`)
+      }
     }
   }
 

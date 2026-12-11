@@ -1810,6 +1810,7 @@ async function readDecisions(
   const dispatcher = {
     ...args.dispatcherSessionId === undefined
       ? {}
+      // proxy-exempt: `dispatcher` is the decision record's dispatching-session reference, not an HTTP transport.
       : { dispatcher: { sessionId: args.dispatcherSessionId, ...args.turn === undefined ? {} : { turn: args.turn } } },
     ...args.kind === undefined ? {} : { kind: args.kind },
   }

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Writing lint",
+    "description": "Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml."
+  }
+}

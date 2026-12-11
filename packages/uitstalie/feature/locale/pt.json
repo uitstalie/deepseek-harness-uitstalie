@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interruptores de recursos",
+    "description": "Define cada recurso do branch com suas camadas de compilação e execução e expõe isEnabled()/isDisabled()."
+  }
+}

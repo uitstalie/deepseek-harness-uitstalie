@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Funktionsschalter",
+    "description": "Definiert jede Branch-Funktion mit ihren Build- und Laufzeitschichten und stellt isEnabled()/isDisabled() bereit."
+  }
+}

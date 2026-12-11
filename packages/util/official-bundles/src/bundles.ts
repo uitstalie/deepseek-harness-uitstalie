@@ -6,31 +6,32 @@ export interface ProfileTemplate {
   bundles: readonly string[]
 }
 
-const BASE = '@deepseek-ai/dsh-base'
-const WEB = '@deepseek-ai/dsh-web-app'
-const SESSION_SEARCH = '@deepseek-ai/dsh-experimental-session-search'
-/** The Web surface's bundle layers; the Desktop application initializes its profile from the same list. */
-const WEB_BUNDLES: readonly string[] = [BASE, WEB, SESSION_SEARCH]
-/** The Web and Desktop default lists from before session search became an optional bundle. */
-const WEB_WITHOUT_SESSION_SEARCH: readonly string[] = [BASE, WEB]
-
 /** The shipped profile templates auto-initialized on first use, by name. */
+// The default lists stay literal: the product and isolation verifiers read them
+// from this declaration to prove which packages a default installation mounts.
 export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
   acp: {
-    bundles: [BASE, '@deepseek-ai/dsh-acp-app', SESSION_SEARCH],
+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-acp-app', '@deepseek-ai/dsh-experimental-session-search'],
   },
   web: {
-    bundles: WEB_BUNDLES,
+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-experimental-session-search'],
   },
   headless: {
-    bundles: [BASE, '@deepseek-ai/dsh-headless', SESSION_SEARCH],
+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless', '@deepseek-ai/dsh-experimental-session-search'],
   },
   sdk: {
-    bundles: [BASE, '@deepseek-ai/dsh-sdk-app'],
+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'],
   },
   'sdk-minimal': {
     bundles: ['@deepseek-ai/dsh-sdk-minimal'],
   },
+}
+
+/** Resolve a shipped template's bundle list, refusing a name this module does not ship. */
+function templateBundles(name: string): readonly string[] {
+  const template = PROFILE_TEMPLATES[name]
+  if (template === undefined) throw new Error(`official-bundles: no profile template named ${name}`)
+  return template.bundles
 }
 
 /**
@@ -39,11 +40,11 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
  */
 export const INSTALLATION_OWNED_PROFILE_TUPLES: Readonly<Record<string, readonly (readonly string[])[]>> = {
   web: [
-    WEB_WITHOUT_SESSION_SEARCH,
+    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
   ],
   headless: [
-    [BASE, WEB, '@deepseek-ai/dsh-headless'],
-    [BASE, '@deepseek-ai/dsh-headless'],
+    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-headless'],
+    ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'],
   ],
 }
 
@@ -65,7 +66,10 @@ export interface ApplicationProfileDefaults {
 export const APPLICATION_PROFILE_DEFAULTS: Readonly<Record<string, ApplicationProfileDefaults>> = {
   // The Desktop application initializes its profile from the Web template
   // ([project manager](../../../../apps/desktop/src/project-manager.ts)).
-  desktop: { bundles: WEB_BUNDLES, retired: [WEB_WITHOUT_SESSION_SEARCH] },
+  desktop: {
+    bundles: templateBundles('web'),
+    retired: [['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']],
+  },
 }
 
 /** Bundles an earlier release shipped and the installation no longer carries; app-boot removes them from profiles. */
@@ -118,6 +122,21 @@ export const OPTIONAL_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-client-ui-connectors',
   '@deepseek-ai/dsh-client-ui-environment',
 ]
+
+/**
+ * Optional bundles that a shipped profile template selects by default while they remain experimental. The default
+ * product isolation gate otherwise keeps experimental packages out of shipped templates; the fork keeps session
+ * search on for the `acp`, `web`, and `headless` profiles (and the Desktop default derived from `web`), so that
+ * decision is declared here and the gate exempts only these names and their runtime dependency closure. Every other
+ * optional bundle selected by a template still fails. The bundle itself stays optional: a person can switch it off.
+ * ([design](../../../../docs/design/v4/2026-12-08-alpha4-接口适配.md) §6,
+ * [upgrade guide](../../../../docs/upgrade-guide/v0.2.3-alpha.4/session-search-bundle-owned/guide.md)).
+ */
+// BEGIN uitstalie-deepseek-flash, 2026/12/11, session-search 是默认选中的可选 bundle，隔离门禁按此显式集合放行
+export const DEFAULTED_OPTIONAL_BUNDLES: readonly string[] = [
+  '@deepseek-ai/dsh-experimental-session-search',
+]
+// END uitstalie-deepseek-flash
 
 /** Public DSH release members available through the ordinary on-demand bundle installer. */
 export const ON_DEMAND_BUNDLES: readonly string[] = [

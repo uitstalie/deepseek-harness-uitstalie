@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Commutateurs de fonctionnalités",
+    "description": "Définit chaque fonctionnalité de la branche avec ses couches de compilation et d'exécution, et expose isEnabled()/isDisabled()."
+  }
+}

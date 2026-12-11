@@ -106,8 +106,11 @@ const SAFE_HOST_DEPENDENCY_EXPORTS = {
 /** Runtime exports that require every consumer to resolve the provider's shared peer instance. */
 const PEER_REQUIRED_HOST_EXPORTS = {
   // Agent notifications must use the installed Agent and scope dispatch implementation; a side conversation's
-  // setup installs model selection into the installed Agent scope.
-  '@deepseek-ai/dsh-agent': ['emitAgentEvent', 'installModelSelection'],
+  // setup installs model selection into the installed Agent scope. The forge panel maps a busy Agent with
+  // `instanceof AgentBusyError`, which needs the installed class.
+  '@deepseek-ai/dsh-agent': ['emitAgentEvent', 'installModelSelection', 'AgentBusyError'],
+  // The job controller maps a refused stop with `instanceof JobError`, which needs the installed registry's class.
+  '@deepseek-ai/dsh-jobs': ['JobError'],
   // File queries and launches use the Host's installed desktop integration.
   '@deepseek-ai/dsh-native-command': [
     'canOpenNativePath', 'nativeFileManager', 'nativeFileApplications', 'openNativeFileApplication',

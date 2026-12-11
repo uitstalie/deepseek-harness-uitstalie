@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "機能スイッチ",
+    "description": "各ブランチ機能をビルド時と実行時の層とともに定義し、isEnabled()/isDisabled() を公開します。"
+  }
+}
