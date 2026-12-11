@@ -129,6 +129,8 @@ export interface Session {
    * @returns immutable committed events in the same order.
    * @throws if the Session cannot accept writes, including an empty append, or any candidate or synchronous dispatch validation fails.
    */
+  // Declarative duplicate: the Session Store class restates the overload
+  // signature, and a class cannot inherit an interface's overloads.
   /* jscpd:ignore-start */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
   /* jscpd:ignore-end */
@@ -177,6 +179,8 @@ export interface Session {
    *   append reentered while this acceptance/publication boundary is open also
    *   rejects before the log changes.
    */
+  // Declarative duplicate: the Session Store class restates the overload
+  // signature, and a class cannot inherit an interface's overloads.
   /* jscpd:ignore-start */
   append<T extends SessionEventType>(
     type: T,
