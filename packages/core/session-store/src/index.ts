@@ -364,9 +364,9 @@ export class Session implements SessionInterface {
     return this.batchPublication
   }
 
-  // The two append signatures restate the Session interface's overloads; their
-  // parameter lists are fixed by the public log contract, so the copy is
-  // deliberate and the clone detector is told to skip it.
+  // Declarative duplicate: TypeScript requires the interface and the class to
+  // declare the overloads separately; an implementation signature cannot
+  // replace them (verified with tsc).
   /* jscpd:ignore-start */
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
 
