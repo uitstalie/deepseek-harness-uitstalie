@@ -948,6 +948,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_intents_correct: 'packages/uitstalie/workspace-tools/src/intents.ts',
       workspace_intents_history: 'packages/uitstalie/workspace-tools/src/intents.ts',
       workspace_intents_metrics: 'packages/uitstalie/workspace-tools/src/intents.ts',
+      workspace_judgment: 'packages/uitstalie/workspace-tools/src/judgment.ts',
       ask_user_question_plus: 'packages/uitstalie/workspace-tools/src/ask.ts',
     },
     requires: [
