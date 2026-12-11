@@ -468,7 +468,7 @@ type SessionEventInput = {
 
 数组中的每个成员将事件类型与对应载荷配对，且仅对产生消息的事件要求surface意图。
 
-`Session` 是所有 Session 类型参数、事件 payload 以及 `ctx.sessions` 返回值使用的接口。`@deepseek-ai/dsh-session` 声明该接口，包含状态访问器、append 方法和历史投影。
+`Session` 是所有 Session 类型参数、事件 payload 以及 `ctx.sessions` 返回值使用的接口。`@deepseek-ai/dsh-session` 声明该接口，包含状态访问器与历史投影，并从 `SessionAppendSignatures` 继承两条 append 签名，Session Store 的实现类使用同一份声明。
 
 ```ts type-equiv
 /**
@@ -478,7 +478,7 @@ type SessionEventInput = {
  * Session data, and plugins reach live instances through `ctx.sessions`.
  * @typert object
  */
-interface Session {
+interface Session extends SessionAppendSignatures {
   /** The ordered surface over this session's event log. */
   readonly surface: SessionSurface
 
@@ -568,67 +568,6 @@ interface Session {
 
   /** Current event while synchronously notifying a batch's observers. */
   readonly currentBatchPublication: SessionEvent | undefined
-
-  /**
-   * Append consecutive events together after validating every candidate and dispatch.
-   * Observers read the complete committed log and final message surface.
-   * Listener registration changes during publication take effect on the next append.
-   * Persistence listeners retain their own durability rules.
-   * @param inputs - event payloads and surface intents in commit order. An empty array records no events.
-   * @returns immutable committed events in the same order.
-   * @throws if the Session cannot accept writes, including an empty append, or any candidate or synchronous dispatch validation fails.
-   */
-  append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
-
-  /**
-   * Append one typed event to the log and synchronously notify observers via
-   * the store-owned, module-private publication hooks. The hot path never blocks
-   * on I/O — persistence plugins buffer asynchronously. Once the event enters
-   * the log, the append is committed: observer failures are logged and
-   * contained per listener, so they do not change the return value or prevent
-   * later listeners from observing the same accepted event.
-   * Independent Sessions append without notifying store observers. Once a store
-   * prepares or enters the instance, writes require a completed creation
-   * announcement and remain disabled after removal.
-   *
-   * @param type - The event type (key of {@link SessionEventMap}).
-   * @param data - The event payload; must be JSON-serializable.
-   * @param opts - A log-only event may set `ignorable` when a reader that does
-   *   not recognize its type may safely skip it. Surface events supply
-   *   `surfaceOp` to control how the event enters
-   *   the ordered surface; `sourceEventSeqs` lists the seq numbers of earlier
-   *   events this one derives from. REQUIRED for
-   *   {@link SurfaceEventType} events (every message-producing event must
-   *   declare how it joins the surface, the sole source of derived model
-   *   history) and
-   *   rejected by the compiler for non-surface types like `turn/start` or
-   *   `assistant/attempt`. Assistant messages embed their exact provider
-   *   stream and cannot cite top-level source events.
-   * @returns the logged event — its assigned `seq`/`time` plus the SNAPSHOT of
-   *   `data` that entered the log, so reading `event.data` back sees the logged
-   *   value, never the caller's still-mutable input.
-   * @throws if a store-owned Session is unentered or its creation announcement
-   *   has not completed, or if `data` or surface
-   *   metadata is not losslessly JSON-serializable
-   *   (BigInt, function, symbol, undefined, negative zero, non-finite number,
-   *   circular reference, sparse array, or an exotic object such as
-   *   Map/Set/Date/class instance), or when the candidate violates the
-   *   request-header empty-field or tool-error consistency rules, or the
-   *   canonical surface contract (marker shape and eligibility, unique
-   *   earlier source-event references, positional replacement validity, and complete
-   *   shadowed-node coverage). One iterative pass reads, validates, and
-   *   copies each nested value once, so a stateful getter cannot supply one value
-   *   to validation and another to storage. The event log is the durable source
-   *   of truth, so a bad event fails at the append site rather than later during
-   *   a backend flush. A synchronous internal dispatch validation failure or an
-   *   append reentered while this acceptance/publication boundary is open also
-   *   rejects before the log changes.
-   */
-  append<T extends SessionEventType>(
-    type: T,
-    data: SessionEventMap[T],
-    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
-  ): SessionEvent<T>
 
   /**
    * The {@link EpochHeader} in force after the log's last header event — the
@@ -763,12 +702,13 @@ declare class Session implements SessionInterface {
   isOwnSeq(seq: SessionSeq): boolean;
   get seq(): SessionLogOffset;
   get currentBatchPublication(): SessionEvent | undefined;
-  append(inputs: readonly SessionEventInput[]): readonly SessionEvent[];
-    append<T extends SessionEventType>(
-      type: T,
-      data: SessionEventMap[T],
-      ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
-    ): SessionEvent<T>;
+  /**
+   * The log's append surface, typed by the one declaration this class and the
+   * Session interface share. The assertion states the implementation's return
+   * union: its two branches return exactly the two overloads' results, which
+   * TypeScript cannot distribute over one implementation signature.
+   */
+  readonly append: SessionAppendSignatures['append'];
   /**
      * The {@link EpochHeader} in force after the log's last header event — the
      * header the NEXT request will be compared against — or undefined before

@@ -33,11 +33,13 @@ import type {
   SessionId,
   SessionMessageProjection,
   SessionSurface,
-  SurfaceEventType,
-  SurfaceIntent,
   SurfaceOp,
 } from '@deepseek-ai/dsh-session'
-import type { Session as SessionInterface, SessionStore as SessionStoreInterface } from '@deepseek-ai/dsh-session'
+import type {
+  Session as SessionInterface,
+  SessionAppendSignatures,
+  SessionStore as SessionStoreInterface,
+} from '@deepseek-ai/dsh-session'
 import type { ReadonlySessionData, SessionData } from '@deepseek-ai/dsh-session-data'
 import { SurfaceManager } from './surface.ts'
 import { requestContextStateDefinition, requestHeaderStateDefinition } from './request-header.ts'
@@ -364,32 +366,26 @@ export class Session implements SessionInterface {
     return this.batchPublication
   }
 
-  // The two append signatures restate the Session interface's overloads; their
-  // parameter lists are fixed by the public log contract, so the copy is
-  // deliberate and the clone detector is told to skip it.
-  /* jscpd:ignore-start */
-  append(inputs: readonly SessionEventInput[]): readonly SessionEvent[]
-
-  append<T extends SessionEventType>(
-    type: T,
-    data: SessionEventMap[T],
-    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
-  ): SessionEvent<T>
-  /* jscpd:ignore-end */
-  append(
+  /**
+   * The log's append surface, typed by the one declaration this class and the
+   * Session interface share. The assertion states the implementation's return
+   * union: its two branches return exactly the two overloads' results, which
+   * TypeScript cannot distribute over one implementation signature.
+   */
+  readonly append: SessionAppendSignatures['append'] = (((
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],
-    ...opts: [opts?: AppendMetadata]
-  ): SessionEvent | readonly SessionEvent[] {
+    opts?: AppendMetadata,
+  ): SessionEvent | readonly SessionEvent[] => {
     if (typeof type !== 'string') return this.#appendEvents(type)
     this.publicationEntry()
-    const snapshot = snapshotAppend(type, data, opts[0], `session event "${type}"`)
+    const snapshot = snapshotAppend(type, data, opts, `session event "${type}"`)
     // Payload getters can detach the Session while the snapshots are read.
     const entry = this.publicationEntry()
     const event = createAppendEvent(snapshot, SessionSeq(this.log.length))
     this.commit(event, entry)
     return event
-  }
+  }) as SessionAppendSignatures['append'])
 
   /**
    * Validate and publish consecutive events together. Observers see the complete log.
