@@ -112,7 +112,7 @@ function resolvePhysical(lexical: string, platform: NodeJS.Platform): string | u
   const pm = pathModule(platform)
   try {
     return pm.normalize(realpathSync.native(lexical))
-  } catch {
+  } catch (_missingTarget: unknown) {
     // The target itself is missing; resolve its nearest existing ancestor.
   }
   let current = lexical
@@ -122,12 +122,14 @@ function resolvePhysical(lexical: string, platform: NodeJS.Platform): string | u
     if (parent === current) return undefined
     tail.unshift(pm.basename(current))
     current = parent
+    let base: string
     try {
-      const base = realpathSync.native(current)
-      return pm.normalize(pm.join(base, ...tail))
-    } catch {
-      // Keep walking up.
+      base = realpathSync.native(current)
+    } catch (_missingAncestor: unknown) {
+      // This ancestor is missing as well; keep walking up.
+      continue
     }
+    return pm.normalize(pm.join(base, ...tail))
   }
 }
 

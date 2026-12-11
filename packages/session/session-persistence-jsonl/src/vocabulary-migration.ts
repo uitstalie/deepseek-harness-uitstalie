@@ -863,7 +863,7 @@ async function decodeLog(bytes: Buffer, compression: JsonlCompression): Promise<
   if (tornStart !== undefined) {
     try {
       body = Buffer.concat([body, await decompressZstdPrefix(bytes.subarray(tornStart))])
-    } catch {
+    } catch (_tornTail: unknown) {
       // An interrupted final frame can yield no plaintext at all; the complete
       // frames before it remain authoritative, exactly as the reader treats them.
     }

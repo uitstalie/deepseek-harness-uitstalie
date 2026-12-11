@@ -30,6 +30,20 @@ const BROWSER_METHOD = 'browser'
 /** 设备码登录（headless）。 */
 const DEVICE_METHOD = 'device-code'
 
+/**
+ * 解析响应体为 JSON；非 JSON 时返回 undefined。
+ * @param text - 响应正文。
+ * @returns 解析出的 JSON 值，或 undefined。
+ */
+function parseJsonBody(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch (_notJson: unknown) {
+    // 非 JSON 错误体：没有可读的 error code，调用方按通用失败处理。
+    return undefined
+  }
+}
+
 /** form POST 拿 token 响应（字段缺失即抛）。 */
 async function postTokenForm(
   fields: Record<string, string>,
@@ -143,14 +157,9 @@ async function pollDeviceAuth(device: CodexDeviceAuth, signal: AbortSignal): Pro
       }
       if (response.status === 403 || response.status === 404) return { status: 'pending' }
       const text = await response.text().catch(() => '')
-      let errorCode: unknown
-      try {
-        const parsed = JSON.parse(text) as { error?: unknown }
-        const error = parsed.error
-        errorCode = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : error
-      } catch {
-        // 非 JSON 错误体：errorCode 保持 undefined，走通用失败
-      }
+      const parsed = parseJsonBody(text)
+      const error = typeof parsed === 'object' && parsed !== null ? (parsed as { error?: unknown }).error : undefined
+      const errorCode: unknown = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : error
       if (errorCode === 'deviceauth_authorization_pending') return { status: 'pending' }
       if (errorCode === 'slow_down') return { status: 'slow_down' }
       return { status: 'failed', message: `OpenAI Codex device auth failed with status ${response.status}${text ? `: ${text}` : ''}` }

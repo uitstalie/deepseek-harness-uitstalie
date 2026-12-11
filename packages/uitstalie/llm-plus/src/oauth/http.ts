@@ -17,6 +17,15 @@ export function requestSignal(signal: AbortSignal): AbortSignal {
 }
 
 /**
+ * 把 `JSON.parse` 的结果读成对象记录：null、数组和标量都按 null 处理。
+ * @param value - 解析出的 JSON 值。
+ * @returns 对象记录，或 null。
+ */
+function asJsonRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+}
+
+/**
  * form-urlencoded POST 并解析 JSON 响应（非对象按 null 处理）。
  * @param url - 要提交的端点。
  * @param fields - form 字段。
@@ -43,9 +52,8 @@ export async function postForm(
   const text = await response.text()
   let json: Record<string, unknown> | null = null
   try {
-    const parsed: unknown = JSON.parse(text)
-    json = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null
-  } catch {
+    json = asJsonRecord(JSON.parse(text))
+  } catch (_notJson: unknown) {
     // 非 JSON 响应：json 保持 null，text 里有原文
   }
   return { ok: response.ok, status: response.status, json, text }

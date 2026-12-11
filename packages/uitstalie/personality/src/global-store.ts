@@ -381,12 +381,14 @@ export async function migrateLegacyPersonality(ctx: Context, signal?: AbortSigna
     throw new PersonalityStoreError(`personality legacy source ${sourcePath} is not a regular file`, 'PERSONALITY_LEGACY_CONFLICT')
   }
   const sourceText = await ctx.fs.readText(source, signal)
+  let isCurrentFormat = true
   try {
     parsePersonalityDocument(sourceText)
-    return { status: 'current' }
-  } catch {
+  } catch (_notNewFormat: unknown) {
     // Not a new-format document: treat it as the pre-rewrite profile and move it.
+    isCurrentFormat = false
   }
+  if (isCurrentFormat) return { status: 'current' }
   const already = await findIdenticalLegacy(ctx, legacyDir, sourcePath, signal)
   if (already !== undefined) {
     await ctx.fs.deleteFile(source, { version: info.version }, signal)

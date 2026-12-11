@@ -140,7 +140,7 @@ export function windowsNonSystemDrives(systemDrive = process.env['SystemDrive'] 
     const root = `${letter}:\\`
     try {
       if (statSync(root).isDirectory()) roots.push(root)
-    } catch {
+    } catch (_absentDrive: unknown) {
       // An absent drive letter is simply not a grant.
     }
   }

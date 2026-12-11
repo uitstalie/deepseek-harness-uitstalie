@@ -383,7 +383,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
         let stale = false
         try {
           stale = (Date.now() - (await stat(target)).mtimeMs) > lockStaleMs
-        } catch {
+        } catch (_lockGone: unknown) {
           // The holder removed the lock after the failed create and before this probe.
         }
         if (stale) {
@@ -407,12 +407,18 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
    */
   async function unlock(key: string, token: string): Promise<void> {
     const target = lockPath(key)
+    let holder: { token?: unknown }
     try {
-      const holder = JSON.parse(await readFile(target, 'utf8')) as { token?: unknown }
-      if (holder.token !== token) return
-      await rm(target, { force: true })
-    } catch {
+      holder = JSON.parse(await readFile(target, 'utf8')) as { token?: unknown }
+    } catch (_lockGone: unknown) {
       // The lock is already gone, or it was reclaimed and replaced.
+      return
+    }
+    if (holder.token !== token) return
+    try {
+      await rm(target, { force: true })
+    } catch (_lockRemoved: unknown) {
+      // The holder removed the lock between the check and the removal; its state is what we wanted.
     }
   }
 

@@ -56,6 +56,20 @@ const SUCCESS_HTML = '<!doctype html><title>Signed in</title><p>Authentication c
 const ERROR_HTML = '<!doctype html><title>Sign-in failed</title><p>Authentication did not complete.</p>'
 
 /**
+ * 把候选文本解析成绝对 URL；不是 URL 时返回 undefined。
+ * @param value - 候选文本。
+ * @returns 解析出的 URL，或 undefined。
+ */
+function parseAbsoluteUrl(value: string): URL | undefined {
+  try {
+    return new URL(value)
+  } catch (_notUrl: unknown) {
+    // 不是 URL：调用方继续尝试其他形态。
+    return undefined
+  }
+}
+
+/**
  * 解析用户手贴的授权输入：完整重定向 URL（取 code/state 参数）/
  * `code#state` 片段 / `code=…&state=…` 参数串 / 裸 code。
  *
@@ -67,14 +81,12 @@ const ERROR_HTML = '<!doctype html><title>Sign-in failed</title><p>Authenticatio
 export function parseAuthorizationInput(input: string): { code?: string | undefined; state?: string | undefined } {
   const value = input.trim()
   if (!value) return {}
-  try {
-    const url = new URL(value)
+  const url = parseAbsoluteUrl(value)
+  if (url !== undefined) {
     return {
       code: url.searchParams.get('code') ?? undefined,
       state: url.searchParams.get('state') ?? undefined,
     }
-  } catch {
-    // 不是 URL，继续尝试其他形态
   }
   if (value.includes('#')) {
     const [code, state] = value.split('#', 2)
