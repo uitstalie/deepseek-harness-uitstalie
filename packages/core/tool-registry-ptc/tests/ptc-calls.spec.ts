@@ -8,7 +8,7 @@ import { expect, it, onTestFinished, vi } from 'vitest'
 import { PtcCalls } from '../src/ptc-calls.ts'
 import { CodeRunFailedError } from '../src/errors.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 async function setup() {
   const ctx = new Context()
@@ -18,6 +18,8 @@ async function setup() {
   await ctx.plugin(SessionProjections)
   const calls = new PtcCalls(ctx)
   await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
+  // The policy resolves the Session's workspace root through this seam; the fixture records no cwd.
+  provideWorkingDirectoryFixture(ctx)
   const session = await createLiveSession(ctx, { id: brandString<SessionId>('ptc-calls') })
   const policy = () => ctx.sandboxPolicy.resolve({ session })
   const signal = new AbortController().signal

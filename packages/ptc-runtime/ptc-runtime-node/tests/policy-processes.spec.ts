@@ -7,7 +7,7 @@ import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { PolicyProcesses } from '../src/policy-processes.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 async function setup() {
   const ctx = new Context()
@@ -16,6 +16,8 @@ async function setup() {
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SandboxPolicy, { mode: 'workspace-write' })
+  // The policy resolves the Session's workspace root through this seam; the fixture records no cwd.
+  provideWorkingDirectoryFixture(ctx)
   const session = await createLiveSession(ctx, { id: brandString<SessionId>('policy-processes') })
   const processes = new PolicyProcesses(ctx)
   const policy = ctx.sandboxPolicy.resolve({ session })

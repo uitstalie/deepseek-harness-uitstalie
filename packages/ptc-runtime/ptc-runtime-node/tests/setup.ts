@@ -8,6 +8,7 @@ import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjections from '@deepseek-ai/dsh-session-projection'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import NodeRuntime from '../src/index.ts'
 import type { Config } from '../src/index.ts'
 
@@ -23,6 +24,8 @@ export async function mountConfiguredRuntime(ctx: Context, config: Config, polic
   if (!ctx.get('sessionData')) await ctx.plugin(PersistedSessionDataService)
   if (!ctx.get('sessionProjections')) await ctx.plugin(SessionProjections)
   if (!ctx.get('sandboxPolicy')) await ctx.plugin(SandboxPolicy, { mode: 'danger-full-access', ...policy })
+  // The policy resolves a Session's workspace root through this seam; these suites record no cwd.
+  if (!ctx.get('workingDirectory')) provideWorkingDirectoryFixture(ctx)
   const fiber = await ctx.plugin(NodeRuntime, config)
   return { runtime: ctx.ptcRuntime as NodeRuntime, fiber }
 }
