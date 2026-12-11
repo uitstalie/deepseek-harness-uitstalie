@@ -35,6 +35,7 @@ import type {
   SessionSurface,
   SurfaceEventType,
   SurfaceIntent,
+  SurfaceOp,
 } from '@deepseek-ai/dsh-session'
 import type { Session as SessionInterface, SessionStore as SessionStoreInterface } from '@deepseek-ai/dsh-session'
 import type { ReadonlySessionData, SessionData } from '@deepseek-ai/dsh-session-data'
@@ -173,11 +174,20 @@ export function pluginRecordOf(event: SessionEvent): PluginRecord | undefined {
   return { type, seq: event.seq, time: event.time, data: event.data }
 }
 
+/**
+ * Metadata one append may carry: the surface placement a surface event
+ * requires, and the ignored-record marker a log-only event may set.
+ */
+type AppendMetadata = {
+  readonly surfaceOp?: SurfaceOp
+  readonly sourceEventSeqs?: readonly SessionSeq[]
+} & SessionAppendCompatibility
+
 /** Copy live append inputs before sequence assignment. */
 function snapshotAppend(
   type: SessionEventType,
   data: SessionEventMap[SessionEventType] | undefined,
-  opts: (SurfaceIntent & SessionAppendCompatibility) | undefined,
+  opts: AppendMetadata | undefined,
   subject: string,
 ) {
   const surfaceOp = opts?.surfaceOp
@@ -364,7 +374,7 @@ export class Session implements SessionInterface {
   append(
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],
-    ...opts: [opts?: SurfaceIntent & SessionAppendCompatibility]
+    ...opts: [opts?: AppendMetadata]
   ): SessionEvent | readonly SessionEvent[] {
     if (typeof type !== 'string') return this.#appendEvents(type)
     this.publicationEntry()

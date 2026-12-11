@@ -206,23 +206,24 @@ export class ToolExecutionPipeline {
     // Capture callbacks before argument getters run.
     const capturedFinalizer = visible?.finalizeContent?.bind(visible)
     const capturedProjector = visible?.projectContent?.bind(visible)
-    let args: { readonly value: JsonValue } | { readonly error: unknown }
+    let snapshot: unknown
+    let argumentFailure: { readonly error: unknown } | undefined
     try {
       const detached = snapshotJsonValue(exec.arguments)
       if (detached === undefined) {
         throw new TypeError('tool execution arguments must be losslessly JSON-serializable')
       }
-      args = { value: deepFreeze(detached) }
+      snapshot = deepFreeze(detached)
     } catch (error: unknown) {
-      args = { error }
+      argumentFailure = { error }
     }
     // The target is pinned after the arguments are snapshotted and before
     // policy, so policy, approval, the body, and observers read one value.
     let environment: ToolEnvironmentTarget | undefined
-    if (visible !== undefined && 'value' in args) {
+    if (visible !== undefined && argumentFailure === undefined) {
       try {
         environment = this.resolveCallEnvironment({
-          callId, rootCallId, name, signal, arguments: args.value,
+          callId, rootCallId, name, signal, arguments: snapshot,
           ...agent !== undefined ? { agent } : {},
           ...exec.toolStep !== undefined ? { toolStep: exec.toolStep } : {},
           ...parent !== undefined ? { parent } : {},
@@ -253,12 +254,12 @@ export class ToolExecutionPipeline {
         concludingExecutions.add(this)
       },
     }
-    if ('error' in args) {
+    if (argumentFailure !== undefined) {
       const execution: MutableToolRunContext = { ...base, arguments: undefined }
       this.contentFinalizers.set(execution, capturedFinalizer)
-      return { kind: 'final-result', exec: execution, result: toolErrorResult(args.error) }
+      return { kind: 'final-result', exec: execution, result: toolErrorResult(argumentFailure.error) }
     }
-    const execution: MutableToolRunContext = { ...base, arguments: args.value }
+    const execution: MutableToolRunContext = { ...base, arguments: snapshot }
     this.deferredContexts.set(execution, deferredContexts)
     this.contentFinalizers.set(execution, capturedFinalizer)
     this.cancellationStates.set(execution, {
