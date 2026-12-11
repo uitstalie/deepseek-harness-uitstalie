@@ -152,4 +152,26 @@ describe('plugin-owned message projections', () => {
     definitions.length = 0
     expect(surface.deriveEventMessage(source)).toBe(source.data)
   })
+
+  it('admits a type its supplied interpreter claims without the ignored-record marker', async () => {
+    const ctx = await memoryContext()
+    const session = (await fixtureSession(ctx, brandString<SessionId>('claimed'), undefined, undefined, undefined, [projection]))
+    const source = input(session)
+
+    const admitted = session.append('test/project', { seq: source.seq, text: 'claimed' })
+
+    expect(admitted.ignorable).toBeUndefined()
+    expect(session.deriveMessages()[0]?.content).toEqual([{ type: 'text', text: 'claimed' }])
+  })
+
+  it('still refuses an unclaimed unknown type without the ignored-record marker', async () => {
+    const ctx = await memoryContext()
+    const session = (await fixtureSession(ctx, brandString<SessionId>('unclaimed'), undefined, undefined, undefined, [projection]))
+    const source = input(session)
+    const unclaimed = 'test/unclaimed' as 'test/project'
+
+    expect(() => session.append(unclaimed, { seq: source.seq, text: 'unclaimed' }))
+      .toThrow('unknown session event "test/unclaimed" must be marked ignorable')
+    expect(session.seq).toBe(1)
+  })
 })

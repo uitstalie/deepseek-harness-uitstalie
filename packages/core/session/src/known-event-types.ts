@@ -10,13 +10,16 @@
  * vocabulary this build understands. The persistence read path refuses to
  * interpret a log containing a type outside this set unless the event
  * carries the envelope's `ignorable` marker (see `SessionEvent.ignorable`
- * in `./types.ts`): such a log was likely written by a newer harness, and
- * silently skipping a required event would reconstruct a wrong session.
- * Downstream (out-of-repo) plugin events are outside this list by
- * construction. The persisted `SessionEvent.ignorable` marker is the
- * compatibility mechanism; event-name registration was rejected because
- * it does not classify omission safety and would make reads
- * composition-dependent. The rationale is in
+ * in `./types.ts`) or a supplied message projection interprets its type:
+ * such a log was likely written by a newer harness, and silently skipping
+ * a required event would reconstruct a wrong session. Downstream
+ * (out-of-repo) plugin events are outside this list by construction.
+ * The persisted `SessionEvent.ignorable` marker remains the compatibility
+ * mechanism for a record no interpreter claims; claiming a type through a
+ * message projection differs from registering an event name because the
+ * definition validates the complete durable payload instead of skipping
+ * it, and its absence fails the read instead of changing it silently.
+ * The rationale is in
  * `.agents/notes/implemented/architecture/2026-08-30-retain-ignorable-external-session-events.md`.
  */
 export const KNOWN_SESSION_EVENT_TYPES: ReadonlySet<string> = new Set([

@@ -280,12 +280,19 @@ function isReplaceOp(value: object): value is Extract<SurfaceOp, { op: 'replace'
     && isEventSeq(op['endSeq'])
 }
 
-/** Validate event-local surface eligibility and return its operation. */
-function surfaceOpOf(event: SessionEvent): SurfaceOp | undefined {
+/**
+ * Validate event-local surface eligibility and return its operation.
+ * @param event - event whose type, markers, and source sequences are inspected.
+ * @param projectionTypes - types a supplied message projection interprets; these are readable without `ignorable`.
+ */
+function surfaceOpOf(event: SessionEvent, projectionTypes?: ReadonlySet<string>): SurfaceOp | undefined {
   const raw: { surfaceOp?: unknown; sourceEventSeqs?: unknown } = event
   if (!isSurfaceEligibleType(event.type)) {
-    // Unknown records are readable only when their writer marked them ignorable.
-    if (!KNOWN_SESSION_EVENT_TYPES.has(event.type)) {
+    // Unknown records are readable only when their writer marked them
+    // ignorable or a supplied message projection interprets them. An
+    // interpreted type is a stronger claim than "safe to skip": its definition
+    // validates the complete durable payload, so it needs no `ignorable`.
+    if (!KNOWN_SESSION_EVENT_TYPES.has(event.type) && projectionTypes?.has(event.type) !== true) {
       if (event.ignorable !== true) {
         throw new Error(`unknown session event "${event.type}" must be marked ignorable`)
       }
@@ -359,12 +366,17 @@ export function assertSourceEventReferences(
 /**
  * Validate one event's surface metadata without checking membership in a log or surface.
  * @param event - event whose marker and source sequence values are inspected.
+ * @param projectionTypes - event types a supplied message projection interprets; such a type
+ *   is readable without `ignorable` but still cannot join or change the surface.
  * Unknown records retain opaque metadata and never change the surface.
  * @returns the validated operation, or undefined for a log-only or unknown event.
  * @throws when metadata violates event-local eligibility, marker, or source-sequence rules.
  */
-export function validateSurfaceMetadata(event: SessionEvent): SurfaceOp | undefined {
-  const op = surfaceOpOf(event)
+export function validateSurfaceMetadata(
+  event: SessionEvent,
+  projectionTypes?: ReadonlySet<string>,
+): SurfaceOp | undefined {
+  const op = surfaceOpOf(event, projectionTypes)
   if (op !== undefined && op !== 'append'
     && (op.startSeq >= event.seq || op.endSeq >= event.seq)) {
     throw new Error(`surface replace at seq ${event.seq}: startSeq and endSeq must reference earlier events`)

@@ -75,7 +75,7 @@ export function transcriptEvents(events: readonly SessionEvent[]): SessionEvent[
 
 ### Event types and the log format
 
-`SessionEventMap` maps each event type to its payload, and `SessionEvent` is one committed log entry: `type`, `seq`, `time`, `data`, and, on message-producing events, `surfaceOp` with optional `sourceEventSeqs`. The map is merge-extensible: a package declares its own events by merging into it through `declare module '@deepseek-ai/dsh-session/types'`. A reader must recognize every event type unless the entry carries `ignorable: true`. The generated [persistence catalog](../../../docs/persistence-catalog.md) lists every event with its payload, and a changed declaration follows the [type acknowledgement procedure](../../../docs/cookbook/reviewing-persistence-type-changes.md).
+`SessionEventMap` maps each event type to its payload, and `SessionEvent` is one committed log entry: `type`, `seq`, `time`, `data`, and, on message-producing events, `surfaceOp` with optional `sourceEventSeqs`. The map is merge-extensible: a package declares its own events by merging into it through `declare module '@deepseek-ai/dsh-session/types'`. A reader must recognize every event type unless the entry carries `ignorable: true` or a supplied message projection interprets it. The generated [persistence catalog](../../../docs/persistence-catalog.md) lists every event with its payload, and a changed declaration follows the [type acknowledgement procedure](../../../docs/cookbook/reviewing-persistence-type-changes.md).
 
 Surface events (`system/message`, `developer/message`, `user/message`, `assistant/message`, `tool/result`) require `surfaceOp` in both typed events and append input. A replacement uses exactly `{ op: 'replace', startSeq, endSeq }`, with inclusive `SessionSeq` endpoints in current surface order. An Assistant message embeds its exact compact provider stream and forbids `sourceEventSeqs`. Known log-only events forbid both metadata fields and never produce a message.
 
@@ -151,7 +151,7 @@ The error code is `TOOL_NOT_STARTED` when the log holds no `tool/call` for the r
 
 ### Known event types
 
-`KNOWN_SESSION_EVENT_TYPES` is the set of every `SessionEventMap` member declared in this repository. A reader refuses a log that contains an event type outside this set unless the event carries `ignorable: true`. `MESSAGE_PROJECTION_EVENT_TYPES` is the subset whose events change existing message content and therefore need a registered message projection. Both sets are generated into [`src/known-event-types.ts`](src/known-event-types.ts): `pnpm run gen-persistence-catalog` writes the file, and `pnpm run verify-persistence-catalog` rejects a stale one.
+`KNOWN_SESSION_EVENT_TYPES` is the set of every `SessionEventMap` member declared in this repository. A reader refuses a log that contains an event type outside this set unless the event carries `ignorable: true` or a supplied message projection interprets its type; an interpreted type is readable without the marker because its definition validates the complete durable payload, while a type no definition claims keeps the refusal. `MESSAGE_PROJECTION_EVENT_TYPES` is the subset whose events change existing message content and therefore need a registered message projection. Both sets are generated into [`src/known-event-types.ts`](src/known-event-types.ts): `pnpm run gen-persistence-catalog` writes the file, and `pnpm run verify-persistence-catalog` rejects a stale one.
 
 -----
 

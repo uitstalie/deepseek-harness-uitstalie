@@ -147,7 +147,10 @@ describe('validateSessionLog', () => {
       },
       { type: 'test/session-log-project', seq: SessionSeq(1), time: 0, data: { seq: SessionSeq(0) } },
     ]
-    expect(() => { validateSessionLog(header, events) }).not.toThrow()
+    // No supplied definition claims the type, so the fail-closed vocabulary
+    // refuses it before any interpretation could run.
+    expect(() => { validateSessionLog(header, events) })
+      .toThrow('invalid seed event at index 1: unknown session event "test/session-log-project" must be marked ignorable')
     expect(() => { validateSessionLog(header, events, undefined, undefined, [projection]) })
       .toThrow('invalid seed event at index 1: rejected decision')
     await expect(fixtureSession(ctx, id, events, header, undefined, [projection])).rejects.toThrow('invalid seed event at index 1: rejected decision')

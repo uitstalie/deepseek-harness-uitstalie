@@ -59,6 +59,11 @@ function createFoldState(): SurfaceFoldState {
   return { nodes: [], replaceGeneration: 0, contentGeneration: 0, projectedMessages: new Map(), projections: new Set() }
 }
 
+/** Event types claimed by the supplied message projections. */
+function projectionTypeSet(projections: readonly SessionMessageProjection[]): ReadonlySet<string> {
+  return new Set(projections.map(projection => projection.type))
+}
+
 /** Resolve tool additions against their immutable historical request header. */
 function assertDeveloperHeader(
   event: SessionEvent,
@@ -189,18 +194,23 @@ function planSurfaceEvent(
   events: readonly SessionEvent[],
   baseSeq: SessionLogOffset,
   projections: readonly SessionMessageProjection[],
+  projectionTypes: ReadonlySet<string>,
   candidates?: readonly SessionEvent[],
 ): SurfacePlan | undefined {
   if (event.seq !== expectedSeq) {
     throw new Error(`session event seq ${event.seq} is not contiguous; expected ${expectedSeq}`)
   }
-  const surfaceOp = validateSurfaceMetadata(event)
+  // The registry is consulted first: a type with a supplied interpreter is
+  // readable without the ignored-record marker, and still cannot join or
+  // change the surface. A type whose definition has since been released is
+  // unclaimed again, so the live lookup gates the claim.
+  const projection = projections.find(item => item.type === event.type)
+  const surfaceOp = validateSurfaceMetadata(event, projection === undefined ? undefined : projectionTypes)
   const read = (seq: number): SessionEvent | undefined => {
     const index = seq - baseSeq
     return index < events.length ? events[index] : candidates?.[index - events.length]
   }
   assertDeveloperHeader(event, read)
-  const projection = projections.find(item => item.type === event.type)
   if (projection !== undefined) {
     let projectionEvents: readonly SessionEvent[] | undefined
     return { kind: 'project', projection, messages: projection.project(event, {
@@ -238,8 +248,9 @@ function applySurfaceEvent(
   events: readonly SessionEvent[],
   baseSeq: SessionLogOffset,
   projections: readonly SessionMessageProjection[],
+  projectionTypes: ReadonlySet<string>,
 ): SurfaceFoldReplacement | undefined {
-  const plan = planSurfaceEvent(state, event, expectedSeq, events, baseSeq, projections)
+  const plan = planSurfaceEvent(state, event, expectedSeq, events, baseSeq, projections, projectionTypes)
   return applySurfacePlan(state, plan)
 }
 
@@ -278,6 +289,7 @@ function applySurfacePlan(
 export function foldSurface(events: readonly SessionEvent[], projections: readonly SessionMessageProjection[] = []): SurfaceFoldResult {
   const state = createFoldState()
   const replacements: SurfaceFoldReplacement[] = []
+  const projectionTypes = projectionTypeSet(projections)
   for (const [index, event] of events.entries()) {
     const replacement = applySurfaceEvent(
       state,
@@ -286,6 +298,7 @@ export function foldSurface(events: readonly SessionEvent[], projections: readon
       events,
       SessionLogOffset(0),
       projections,
+      projectionTypes,
     )
     if (replacement !== undefined) replacements.push(replacement)
   }
@@ -300,6 +313,8 @@ export class SurfaceManager implements SessionSurface {
   private _lastProcessedSeq: SessionSeqCursor
   /** Candidate already validated by `validateNext`, pending exact log admission. */
   private _pendingPlan: { event: SessionEvent; expectedSeq: SessionSeq; plan: SurfacePlan | undefined } | undefined
+  /** Types the borrowed definitions claim; the live lookup in `planSurfaceEvent` decides whether a claim holds. */
+  private readonly _projectionTypes: ReadonlySet<string>
 
   /**
    * @param log - Contiguous complete log or loaded event window.
@@ -312,6 +327,7 @@ export class SurfaceManager implements SessionSurface {
     private readonly projections: readonly SessionMessageProjection[] = [],
   ) {
     this._lastProcessedSeq = baseSeq === 0 ? -1 : SessionSeq(baseSeq - 1)
+    this._projectionTypes = projectionTypeSet(projections)
   }
 
   /**
@@ -325,7 +341,7 @@ export class SurfaceManager implements SessionSurface {
     this._pendingPlan = {
       event,
       expectedSeq,
-      plan: planSurfaceEvent(this._state, event, expectedSeq, this.log, this.baseSeq, this.projections),
+      plan: planSurfaceEvent(this._state, event, expectedSeq, this.log, this.baseSeq, this.projections, this._projectionTypes),
     }
   }
 
@@ -341,7 +357,8 @@ export class SurfaceManager implements SessionSurface {
     if (events.every(event => (event.surfaceOp === undefined || event.surfaceOp === 'append')
       && !this.projections.some(projection => projection.type === event.type))) {
       const plans = events.map((event, index) => planSurfaceEvent(
-        this._state, event, SessionSeq(this.baseSeq + this.log.length + index), this.log, this.baseSeq, this.projections, events,
+        this._state, event, SessionSeq(this.baseSeq + this.log.length + index), this.log, this.baseSeq,
+        this.projections, this._projectionTypes, events,
       ))
       return () => {
         for (const plan of plans) applySurfacePlan(this._state, plan)
@@ -357,7 +374,8 @@ export class SurfaceManager implements SessionSurface {
     }
     const plans = events.map((event, index) => {
       const plan = planSurfaceEvent(
-        state, event, SessionSeq(this.baseSeq + this.log.length + index), this.log, this.baseSeq, this.projections, events,
+        state, event, SessionSeq(this.baseSeq + this.log.length + index), this.log, this.baseSeq,
+        this.projections, this._projectionTypes, events,
       )
       applySurfacePlan(state, plan)
       return plan
@@ -422,7 +440,7 @@ export class SurfaceManager implements SessionSurface {
       if (pending?.event === event && pending.expectedSeq === seq) {
         applySurfacePlan(this._state, pending.plan)
       } else {
-        applySurfaceEvent(this._state, event, SessionSeq(seq), this.log, this.baseSeq, this.projections)
+        applySurfaceEvent(this._state, event, SessionSeq(seq), this.log, this.baseSeq, this.projections, this._projectionTypes)
       }
       if (pending !== undefined && pending.expectedSeq <= seq) this._pendingPlan = undefined
       this._lastProcessedSeq = SessionSeq(seq)
