@@ -658,16 +658,7 @@ describe('client bundle externals gate', () => {
   async function bundleFixture(root: string): Promise<string> {
     const config = clientConfigs(REQUESTING)[0]
     if (config === undefined) throw new Error('client config missing')
-    let builds: TsdownBundle[] = []
-    try {
-      builds = await build({
-        ...config, cwd: root, config: false, tsconfig: false,
-        write: false, clean: false, exports: false, report: false, logLevel: 'silent',
-      })
-      return builds.flatMap(bundle => bundle.chunks.filter(chunk => chunk.type === 'chunk').map(chunk => chunk.code)).join('\n')
-    } finally {
-      for (const bundle of builds) await bundle[Symbol.asyncDispose]()
-    }
+    return (await clientChunks(root, config)).map(chunk => chunk.code).join('\n')
   }
 
   const unresolved = 'export { default as marker } from "undeclared-fixture-library"\n'
