@@ -199,7 +199,7 @@ export interface WorkspaceIntentsValue {
 /** Window lengths metrics reports. */
 const METRIC_WINDOWS: readonly number[] = [7, 30]
 
-/** One typed card item: text, provenance source, optional anchor, and inference reason. */
+/** One typed card item: text, its source (user-verbatim, user-anchor, or inference), optional anchor, and inference reason. */
 const intentItemSchema = {
   type: 'object',
   additionalProperties: false,
