@@ -7583,9 +7583,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ownerProps: [
       '/**\n * Owner share of the workspace-row action seat: the row passes the Workspace it\n * shows, so an occupant addresses that workspace\'s own data by identity.\n */\nexport interface WorkspaceRowOwnerProps {\n  /** Identity of the Workspace this row shows. */\n  readonly workspaceId: WorkspaceId\n  /** Display label of the row, for occupant copy such as an accessible name. */\n  readonly label: string\n}',
     ],
-    ownerPropsReferences: [
-      'Workspace',
-    ],
+    ownerPropsReferences: [],
     standardProps: [
       'useRemoteAccess: (action: RemoteEndpoint) => boolean',
       'useResource: UseResource',

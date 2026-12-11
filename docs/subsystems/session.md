@@ -462,7 +462,11 @@ interface SurfaceFoldResult {
 ```ts type-equiv
 /** One positional event call proposed for append, without assigned sequence or time. */
 type SessionEventInput = {
-  [K in SessionEventType]: readonly [type: K, data: SessionEventMap[K], ...opts: K extends SurfaceEventType ? [opts: SurfaceIntent<K>] : []]
+  [K in SessionEventType]: readonly [
+    type: K,
+    data: SessionEventMap[K],
+    ...opts: K extends SurfaceEventType ? [opts: SurfaceIntent<K>] : [opts?: SessionAppendCompatibility],
+  ]
 }[SessionEventType]
 ```
 
@@ -593,7 +597,9 @@ interface Session {
    *
    * @param type - The event type (key of {@link SessionEventMap}).
    * @param data - The event payload; must be JSON-serializable.
-   * @param opts - Surface metadata: `surfaceOp` controls how the event enters
+   * @param opts - A log-only event may set `ignorable` when a reader that does
+   *   not recognize its type may safely skip it. Surface events supply
+   *   `surfaceOp` to control how the event enters
    *   the ordered surface; `sourceEventSeqs` lists the seq numbers of earlier
    *   events this one derives from. REQUIRED for
    *   {@link SurfaceEventType} events (every message-producing event must
@@ -625,7 +631,7 @@ interface Session {
   append<T extends SessionEventType>(
     type: T,
     data: SessionEventMap[T],
-    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
+    ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
   ): SessionEvent<T>
 
   /**
@@ -762,10 +768,10 @@ declare class Session implements SessionInterface {
   get seq(): SessionLogOffset;
   get currentBatchPublication(): SessionEvent | undefined;
   append(inputs: readonly SessionEventInput[]): readonly SessionEvent[];
-  append<T extends SessionEventType>(
+    append<T extends SessionEventType>(
       type: T,
       data: SessionEventMap[T],
-      ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : []
+      ...opts: T extends SurfaceEventType ? [opts: SurfaceIntent<T>] : [opts?: SessionAppendCompatibility]
     ): SessionEvent<T>;
   /**
      * The {@link EpochHeader} in force after the log's last header event — the

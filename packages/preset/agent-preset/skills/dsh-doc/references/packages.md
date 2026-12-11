@@ -604,6 +604,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-plus routes |
 | `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | Web sidebar rules button: per-workspace read-only view of the .dsh rules the instruction loader injects |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side capability organizer: registry, enable gate, per-agent wiring, turn-end dispatch, failure isolation, and the read-only capability status list for capability providers |
+| `@deepseek-ai/dsh-feature` | yes | The branch feature switches: feature.ts names each addition with its build-time and runtime layers, and ctx.feature answers isEnabled()/isDisabled() for consumers that gate on it |
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |
 | `@deepseek-ai/dsh-llm-plus` | yes | Self-owned multi-protocol LLM adapter (openai-completions / anthropic-messages / gemini) with models.dev catalog integration and native extra-params injection |
 | `@deepseek-ai/dsh-memory` | yes | Global memory capability provider: the cross-workspace GLOBAL.md store, the memory_write/memory_forget/memory_search tools, and the one-time migration of legacy per-workspace memory files |
