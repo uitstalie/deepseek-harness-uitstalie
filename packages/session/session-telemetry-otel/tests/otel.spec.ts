@@ -637,9 +637,9 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
     expect(captures).toEqual([])
   })
 
-  it.each([SessionTelemetryMode.FEEDBACK_ONLY])('restores a cold fork with its exact inherited cut in %s', async (mode) => {
+  it.each([SessionTelemetryMode.FEEDBACK_ONLY])('keeps the exact inherited cut of a seeded live fork in %s', async (mode) => {
     const { url, captures } = await mockCollector()
-    const root = mkdtempSync(join(tmpdir(), 'dsh-otel-cold-fork-'))
+    const root = mkdtempSync(join(tmpdir(), 'dsh-otel-fork-cut-'))
     const ctx = new Context()
     ctx.plugin(OTel)
     try {
@@ -649,7 +649,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
       await ctx.plugin(JsonlPersistence, { root, compression: 'none' })
       await ctx.plugin(MessageFeedbackService, { maxNoteBytes: 1024 })
       await ctx.plugin(OpenTelemetrySessionBackend, { mode, exporter: { url }, processor: { scheduledDelayMillis: 1 } })
-      const parent = createDetachedSession(brandString<SessionId>('cold-parent'))
+      const parent = createDetachedSession(brandString<SessionId>('fork-parent'))
       parent.append('turn/start', { turn: 1 })
       parent.append('step/start', { turn: 1, step: 1 })
       parent.append('request/header', { header: { config: { provider: 'mock', model: 'm' } }, reason: 'initial' })
@@ -657,28 +657,23 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
       parent.append('assistant/message', { message, stream: [], turn: 1, step: 1 }, { surfaceOp: 'append' })
       parent.append('step/end', { turn: 1, step: 1 })
       parent.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
-      const child = createDetachedSession(brandString<SessionId>('cold-child'), parent.snapshotEvents(), {
-        ...parent.header, id: brandString<SessionId>('cold-child'), parentSession: parent.id, isSeeded: true,
+      const child = createDetachedSession(brandString<SessionId>('fork-child'), parent.snapshotEvents(), {
+        ...parent.header, id: brandString<SessionId>('fork-child'), parentSession: parent.id, isSeeded: true,
       }, parent.seq)
       recordFeedback(child, { text: 'child-owned stored feedback' })
-      const handle = await ctx.sessionPersistence.create(child.header, { inheritedEventCount: child.inheritedEventCount })
-      try {
-        await handle.append(child.snapshotEvents())
-      } finally {
-        await handle.close()
-      }
+      const live = await createLiveSession(ctx, {
+        id: child.id,
+        seed: child.snapshotEvents(),
+        meta: child.header,
+        inheritedEventCount: child.inheritedEventCount,
+      })
       expect(child.seq).toBeGreaterThan(child.inheritedEventCount)
-      const put = await ctx.messageFeedback.put({ sessionId: child.id, messageId: message.id, rating: 'positive', ifVersion: null })
-      if (!put.ok) throw new Error('cold child feedback failed')
-      expect(ctx.sessions.listSessions()).toEqual([])
-      const read = await ctx.sessionPersistence.open(child.id, 'read')
-      try {
-        const { events } = await read.read()
-        expect(events.at(-1)?.type).toBe('feedback/message-put')
-        expect(events).toHaveLength(child.seq + 1)
-      } finally {
-        await read.close()
-      }
+      expect(live.inheritedEventCount).toBe(child.inheritedEventCount)
+      const put = await ctx.messageFeedback.put({ sessionId: live.id, messageId: message.id, rating: 'positive', ifVersion: null })
+      if (!put.ok) throw new Error('fork child feedback failed')
+      expect(ctx.sessions.listSessions().map(session => session.id)).toEqual([live.id])
+      const own = live.snapshotEvents().slice(live.inheritedEventCount)
+      expect(own.map(event => event.type)).toContain('feedback/message-put')
     } finally {
       await ctx.fiber.dispose()
       rmSync(root, { recursive: true, force: true })
@@ -695,9 +690,9 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
     ['deepseek-official', SessionTelemetryMode.FEEDBACK_ONLY],
     [undefined, SessionTelemetryMode.FEEDBACK_ONLY],
     ['mock', SessionTelemetryMode.DISABLED],
-  ] as const)('captures cold put, note edit and withdrawal for %s in %s without opening a live Session', async (provider, mode) => {
+  ] as const)('captures put, note edit and withdrawal for %s in %s through a live Session', async (provider, mode) => {
     const { url, captures } = await mockCollector()
-    const root = mkdtempSync(join(tmpdir(), 'dsh-otel-cold-'))
+    const root = mkdtempSync(join(tmpdir(), 'dsh-otel-live-'))
     const ctx = new Context()
     ctx.plugin(OTel)
     const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
@@ -708,49 +703,58 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
       await ctx.plugin(JsonlPersistence, { root, compression: 'none' })
       await ctx.plugin(MessageFeedbackService, { maxNoteBytes: 1024 })
       await ctx.plugin(OpenTelemetrySessionBackend, { mode, exporter: { url }, processor: { scheduledDelayMillis: 1 } })
-      const session = createDetachedSession(brandString<SessionId>('cold-feedback'))
-      session.append('turn/start', { turn: 1 })
-      session.append('step/start', { turn: 1, step: 1 })
-      if (provider !== undefined) session.append('request/header', { header: { config: { provider, model: 'm' } }, reason: 'initial' })
-      const message = createAssistantMessage({ content: [{ type: 'text', text: 'answer' }], source: { provider: provider ?? 'mock', model: 'm' } })
-      session.append('assistant/message', { message, stream: [], turn: 1, step: 1 }, { surfaceOp: 'append' })
-      session.append('step/end', { turn: 1, step: 1 })
-      session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+      const session = await createLiveSession(ctx, { id: brandString<SessionId>('live-feedback') })
+      // The persistence handle is the durability listener a feedback write waits for.
       const handle = await ctx.sessionPersistence.create(session.header)
       try {
-        await handle.append(session.snapshotEvents())
+        session.append('turn/start', { turn: 1 })
+        session.append('step/start', { turn: 1, step: 1 })
+        if (provider !== undefined) session.append('request/header', { header: { config: { provider, model: 'm' } }, reason: 'initial' })
+        const message = createAssistantMessage({ content: [{ type: 'text', text: 'answer' }], source: { provider: provider ?? 'mock', model: 'm' } })
+        session.append('assistant/message', { message, stream: [], turn: 1, step: 1 }, { surfaceOp: 'append' })
+        session.append('step/end', { turn: 1, step: 1 })
+        session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+        const observer = vi.fn()
+        const feedbackEvents = (event: { type: string }): boolean =>
+          event.type === 'feedback/message-put' || event.type === 'feedback/message-delete'
+        ctx.on('session/event', (_session, event) => { if (feedbackEvents(event)) observer() })
+        ctx.on('session/event', (_session, event) => {
+          if (feedbackEvents(event)) throw new Error('observer failure')
+        })
+        const request = { sessionId: session.id, messageId: message.id, rating: 'positive' as const, ifVersion: null }
+        expect(captures).toEqual([])
+        const put = await ctx.messageFeedback.put(request)
+        expect(put.ok).toBe(true)
+        if (!put.ok) throw new Error('put failed')
+        if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures).filter(type => type === 'feedback/message-put').length).toBe(1)
+        // A repeated put carrying the current version records nothing.
+        await ctx.messageFeedback.put({ ...request, ifVersion: put.value.version })
+        expect(session.snapshotEvents().filter(event => event.type === 'feedback/message-put')).toHaveLength(1)
+        const edit = await ctx.messageFeedback.put({ ...request, ifVersion: put.value.version, note: 'explanation' })
+        if (!edit.ok) throw new Error('edit failed')
+        if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures).filter(type => type === 'feedback/message-put').length).toBe(2)
+        expect(session.snapshotEvents().filter(event => event.type === 'feedback/message-put')).toHaveLength(2)
+        await ctx.messageFeedback.delete({ sessionId: session.id, messageId: message.id, ifVersion: edit.value.version })
+        if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures)).toContain('feedback/message-delete')
+        expect(observer).toHaveBeenCalledTimes(3)
+        expect(ctx.sessions.listSessions().map(live => live.id)).toEqual([session.id])
+        expect(await ctx.messageFeedback.list({ sessionId: session.id })).toEqual({ ok: true, value: { items: [] } })
       } finally {
         await handle.close()
       }
-      const observer = vi.fn()
-      const feedbackEvents = (event: { type: string }): boolean =>
-        event.type === 'feedback/message-put' || event.type === 'feedback/message-delete'
-      ctx.on('session/event', (_session, event) => { if (feedbackEvents(event)) observer() })
-      ctx.on('session/event', (_session, event) => {
-        if (feedbackEvents(event)) throw new Error('observer failure')
-      })
-      const request = { sessionId: session.id, messageId: message.id, rating: 'positive' as const, ifVersion: null }
-      expect(captures).toEqual([])
-      const put = await ctx.messageFeedback.put(request)
-      expect(put.ok).toBe(true)
-      if (!put.ok) throw new Error('put failed')
-      if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures).filter(type => type === 'feedback/message-put').length).toBe(1)
-      await ctx.messageFeedback.put({ ...request, ifVersion: put.value.version })
-      const edit = await ctx.messageFeedback.put({ ...request, ifVersion: put.value.version, note: 'explanation' })
-      if (!edit.ok) throw new Error('edit failed')
-      if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures).filter(type => type === 'feedback/message-put').length).toBe(3)
-      await ctx.messageFeedback.delete({ sessionId: session.id, messageId: message.id, ifVersion: edit.value.version })
-      if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures)).toContain('feedback/message-delete')
-      expect(observer).toHaveBeenCalledTimes(3)
-      expect(ctx.sessions.listSessions()).toEqual([])
-      expect(await ctx.messageFeedback.list({ sessionId: session.id })).toEqual({ ok: true, value: { items: [] } })
     } finally {
       await ctx.fiber.dispose()
       rmSync(root, { recursive: true, force: true })
     }
-    expect(warn).not.toHaveBeenCalledWith(
-      'OpenTelemetry session upload is DISABLED; this feedback is not uploaded through OpenTelemetry',
-    )
+    if (mode === SessionTelemetryMode.DISABLED) {
+      expect(warn).toHaveBeenCalledWith(
+        'OpenTelemetry session upload is DISABLED; this feedback is not uploaded through OpenTelemetry',
+      )
+    } else {
+      expect(warn).not.toHaveBeenCalledWith(
+        'OpenTelemetry session upload is DISABLED; this feedback is not uploaded through OpenTelemetry',
+      )
+    }
     if (mode === SessionTelemetryMode.DISABLED) expect(captures).toEqual([])
     else {
       expect(eventTypes(captures)).toContain('feedback/message-put')
