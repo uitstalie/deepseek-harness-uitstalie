@@ -32,7 +32,7 @@ kind: "package-reference"
 <a id="register-a-tool"></a>
 ### 注册工具
 
-`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明，以及只返回所声明 JSON 值的 `execute` 主体。模型参数在执行前被校验；无效输入变成普通错误结果。
+`defineTool` 构建类型化工具定义：面向模型的名称、描述与参数 schema、规范输出声明、工作区写租约类别，以及只返回所声明 JSON 值的 `execute` 主体。租约是注册元数据，从不对模型可见：`read` 不改动检出内容，`write` 改动并与其它写入者串行，`exempt` 写到检出之外。模型参数在执行前被校验；无效输入变成普通错误结果。
 
 规范值属于执行过程；Session 记录渲染后的内容及可选展示元数据。替换或脱敏这些内容不会移除程序化调用方可读取的规范值；需要禁止该访问的策略必须阻止执行或替换该值。
 
@@ -55,6 +55,7 @@ ctx.tools.register(defineTool({
     schema: { type: 'string' },
     render: (_args, value) => [{ type: 'text', text: value }],
   },
+  lease: 'read',
   async execute(args, exec) {
     // args is typed: { path: string; offset?: number; limit?: number }
     return readFile(args.path, { encoding: 'utf8', signal: exec.signal })

@@ -18,7 +18,10 @@ kind: "package-reference"
 在 bundle 层挂载服务，并把分支附加行为 gate 在它上面：
 
 ```ts
+import type { Context } from '@deepseek-ai/cordis'
 import { featureEnabled } from '@deepseek-ai/dsh-feature'
+
+declare const ctx: Context
 
 if (featureEnabled(ctx, 'softToolPolicy')) {
   // branch-only work

@@ -31,7 +31,7 @@ Mount `dsh-tools` and one root registry wherever agents call tools: `ctx.tools` 
 
 ### Register a tool
 
-`defineTool` builds a typed tool definition: a model-facing name, description, and parameter schema, a canonical output declaration, and an `execute` body that returns only the declared JSON value. Model arguments are validated before execution; invalid input becomes a normal error result.
+`defineTool` builds a typed tool definition: a model-facing name, description, and parameter schema, a canonical output declaration, a workspace write-lease class, and an `execute` body that returns only the declared JSON value. The lease is registration metadata, never model-visible: `read` never changes the checkout, `write` changes it and serializes with other writers, and `exempt` writes outside it. Model arguments are validated before execution; invalid input becomes a normal error result.
 
 Canonical values belong to execution; the Session records rendered content and optional presentation metadata instead. Replacing or redacting that content does not remove the canonical value available to a programmatic caller; a policy that must deny that access must block execution or replace the value.
 
@@ -54,6 +54,7 @@ ctx.tools.register(defineTool({
     schema: { type: 'string' },
     render: (_args, value) => [{ type: 'text', text: value }],
   },
+  lease: 'read',
   async execute(args, exec) {
     // args is typed: { path: string; offset?: number; limit?: number }
     return readFile(args.path, { encoding: 'utf8', signal: exec.signal })

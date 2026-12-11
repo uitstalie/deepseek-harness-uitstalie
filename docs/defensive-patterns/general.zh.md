@@ -129,6 +129,7 @@ interface Sessions { readonly current: string }
 declare const ctx: { get(name: 'sessions'): Sessions }
 
 const sessions = ctx.get('sessions')   // one owner, lifetime tied to the service
+export {}
 ```
 
 ```ts ignore-check

@@ -18,7 +18,10 @@ Consumers resolve the service when they gate (`featureEnabled(ctx, name)`), so e
 Mount the service from a bundle layer and gate branch additions on it:
 
 ```ts
+import type { Context } from '@deepseek-ai/cordis'
 import { featureEnabled } from '@deepseek-ai/dsh-feature'
+
+declare const ctx: Context
 
 if (featureEnabled(ctx, 'softToolPolicy')) {
   // branch-only work
