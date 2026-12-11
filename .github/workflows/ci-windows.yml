@@ -49,6 +49,7 @@ jobs:
         run: node apps/desktop-publisher/tests/preinstall.mjs
       - uses: pnpm/action-setup@v5.0.0
         with:
+          version: '12.21.0'
           package_json_file: publisher-isolated/package.json
           dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - name: Install only publisher production dependencies
@@ -89,6 +90,7 @@ jobs:
           /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
       - uses: pnpm/action-setup@v5.0.0
         with:
+          version: '12.21.0'
           dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - uses: actions/setup-node@v7.0.0
         with:
@@ -215,6 +217,7 @@ jobs:
           /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
       - uses: pnpm/action-setup@v5.0.0
         with:
+          version: '12.21.0'
           dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - uses: actions/setup-node@v7.0.0
         with:
@@ -278,6 +281,7 @@ jobs:
           /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
       - uses: pnpm/action-setup@v5.0.0
         with:
+          version: '12.21.0'
           dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - uses: actions/setup-node@v7.0.0
         with:
@@ -335,6 +339,7 @@ jobs:
           /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
       - uses: pnpm/action-setup@v5.0.0
         with:
+          version: '12.21.0'
           dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       - uses: actions/setup-node@v7.0.0
         with:
