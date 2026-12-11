@@ -790,6 +790,9 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
 
   it('skips unreadable compressed headers during discovery while rejecting targeted reads', async () => {
     const root = await freshRoot()
+    // Mount before storing: the startup event-type check refuses a root holding a
+    // current log it cannot decode, and this fixture pins discovery-time tolerance.
+    const ctx = await mount(root)
     for (const [id, content] of [
       ['empty', Buffer.alloc(0)],
       ['partial', MAGIC],
@@ -799,7 +802,6 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
       await mkdir(sessionDir(root, undefined, sessionId), { recursive: true })
       await writeFile(logPath(root, undefined, sessionId, 'zstd'), content)
     }
-    const ctx = await mount(root)
     expect(await ctx.sessionPersistence.list()).toEqual([])
 
     const twoLinesId = brandString<SessionId>('two-lines')
@@ -816,6 +818,7 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
 
   it('rejects missing, empty, and checksum-corrupt header frames on targeted reads', async () => {
     const root = await freshRoot()
+    const ctx = await mount(root)
     for (const id of ['partial-only', 'empty-header', 'bad-checksum']) {
       await mkdir(sessionDir(root, undefined, brandString<SessionId>(id)), { recursive: true })
     }
@@ -824,8 +827,6 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
     const corruptHeader = Buffer.from(await compressZstdFrame(`${JSON.stringify(toHeaderLine(meta('bad-checksum')))}\n`))
     corruptHeader[corruptHeader.length - 1] = corruptHeader[corruptHeader.length - 1]! ^ 0xFF
     await writeFile(logPath(root, undefined, brandString<SessionId>('bad-checksum'), 'zstd'), corruptHeader)
-    const ctx = await mount(root)
-
     await expect(ctx.sessionPersistence.open(brandString<SessionId>('partial-only'), 'read'))
       .rejects.toThrow(/empty or header-less Zstandard session log/)
     await expect(ctx.sessionPersistence.open(brandString<SessionId>('empty-header'), 'read'))
@@ -841,15 +842,15 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
 describe('JsonlSessionPersistence: encoding selection', () => {
   it('rejects roots owned by the opposite encoding in both directions', async () => {
     const rawRoot = await freshRoot('dsh-jsonl-raw-mismatch-')
+    const defaultBackend = await mount(rawRoot)
     const raw = await mount(rawRoot, 'none')
     await writeLog(raw.sessionPersistence, meta('raw-log'), oneTurnLog())
-    const defaultBackend = await mount(rawRoot)
     await expect(defaultBackend.sessionPersistence.list()).rejects.toThrow(/configured for compression "zstd"/)
 
     const zstdRoot = await freshRoot('dsh-jsonl-zstd-mismatch-')
+    const rawBackend = await mount(zstdRoot, 'none')
     const zstd = await mount(zstdRoot)
     await writeLog(zstd.sessionPersistence, meta('zstd-log'), oneTurnLog())
-    const rawBackend = await mount(zstdRoot, 'none')
     await expect(rawBackend.sessionPersistence.list()).rejects.toThrow(/configured for compression "none"/)
   })
 

@@ -84,6 +84,26 @@ JSONL fork 创建会把提供的子会话历史复制到子文件，再返回写
 
 卸载后端时，会先等待经由 `sessionPersistence` 注入所触发的消费者卸载，再移除实时事件监听器、排空并关闭剩余句柄。消费者必须在该注入作用域中注册清理；无依赖关系的作用域，以及显式关闭的 Session 或句柄，各自遵循其生命周期。通过代码挂载时，使用插件命名空间（`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`）调用 `ctx.plugin`，并通过 `ctx.sessionPersistence` 访问存储。
 
+### 启动时的事件类型检查
+
+某个构建可能不再声明早期构建按相同格式版本写入的 `SessionEvent` 类型，而读取路径会拒绝这类日志，因为未标记的未知类型可能是必需事件。后端在服务第一次读取之前执行一遍检查，遍历当前代际日志，并复用根编码检查的同一次遍历。
+
+该检查把已安装词汇指纹化为格式版本加排序后的已声明类型，并记录在 `<root>/.vocabulary-migration.json`。指纹一致时跳过检查，因此每个已安装词汇只运行一次，而不是每次启动都运行；该点文件属于根目录产物，绝不会出现在 Session 目录中。
+
+对每个含本构建未声明类型的日志，检查先把迁移前的精确字节写入 `<日志路径>.<UTC 时间戳>.vocab-backup`，再通过已同步的临时文件替换该日志，只把受影响的行改为携带信封字段 `ignorable: true`。其余每一行都保持精确字节。报告记录会话 id、每个受影响类型及其条数与序列号范围，以及备份路径；历次运行都保留在报告中，因此更早的备份仍可追溯。
+
+检查无法完成的迁移——日志不可读、备份或重写失败、标记不可读或不可写——都会使插件加载失败，因此 profile 不会在一个会被误读的根上启动。错误会列出每个受影响的会话、类型、序列号与备份，以及如何从备份恢复日志。
+
+无法解码的当前日志同样会让启动停止：检查无法判断它是否含退役类型，拒绝信息点名该会话、说明文件未被逐字节改动，并重复恢复办法。设置 `DSH_SKIP_VOCAB_MIGRATION=1` 时启动继续且一个字节都不改，会话列表把该会话标为 `unreadable` 并给出解码失败原因，因此应急开关不会让日志消失。历史代际不在检查范围内，因为格式 catalog 会重写它们。
+
+检查只迁移已封存的代际。仍持有写租约的会话属于活跃写入者，检查会推迟它、给出警告并保持标记未写入——这正是让下次启动重新运行检查、在写入者关闭后完成迁移的机制。
+
+发布之前，检查会重新读取即将写入的字节，并证明：会话相同、行数相同、`seq` 连续、被标记的行带有 `ignorable`、其余每一行逐字节未变。未通过这些检查的重写不会被发布：日志保留原始字节，拒绝信息点名备份。回滚就是一次文件复制——备份是迁移前的精确字节，把它覆盖回日志路径即可恢复。
+
+`DSH_SKIP_VOCAB_MIGRATION=1` 可在一次启动中跳过该检查，例如在拒绝之后导出会话或恢复备份。
+
+范围：该检查读取本后端所配置 `root` 下的当前格式日志。SQLite provider 通过同一个后端类导入历史会话，并在加载时为该读取器运行本次检查，因此 SQLite 部署会迁移同一个根。SQLite 的冷存归档通过格式 catalog 还原，遇到未声明类型同样拒绝，本次检查不覆盖它们；这一处仍作为已记录的缺口，而不是假设。
+
 ### 读取日志
 
 已实体化的 `stat` 与 `list` 快照在转换后的逻辑 `header` 之外，通过 `formatStatus` 保留格式 catalog 的头部分类。它们还包含选中物理 generation 的 `location: { kind: 'jsonl', path }`。只读准备不会改变所选历史版本；发布后继之后，状态才变为 `current`。尚未实体化的待定 Session 省略 `formatStatus` 与 `location`。
@@ -123,6 +143,7 @@ JSONL fork 创建会把提供的子会话历史复制到子文件，再返回写
 | [`src/format.ts`](src/format.ts) | 日志路径派生、header 编码与当前记录扫描 |
 | [`src/generation.ts`](src/generation.ts) | 单遍历史还原、有界 stage 编码、源 revision 检查与排他后继发布 |
 | [`src/migration-verifier.ts`](src/migration-verifier.ts) | stage 与竞争 generation 校验的 Worker 生命周期 |
+| [`src/vocabulary-migration.ts`](src/vocabulary-migration.ts) | 启动时的事件类型检查、逐日志备份、ignorable 行重写与迁移报告 |
 | [`src/zstd.ts`](src/zstd.ts) | Zstandard 帧压缩、解码与帧扫描 |
 | [`src/win32.ts`](src/win32.ts) | Windows write-through 发布与目录创建 |
 

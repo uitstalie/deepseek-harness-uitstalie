@@ -34,17 +34,31 @@ export const Config: z<Config> = z.object({
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   let service!: Fiber
+  let legacy: JsonlSessionPersistence | undefined
   ctx.effect(function* () {
     const resources = ctx.plugin({ name: 'session-segment-resources', apply() {} })
     yield resources.dispose
     service = ctx.plugin({
       name: 'session-persistence-sqlite-service',
       apply(serviceCtx: Context) {
-        const legacy = new JsonlSessionPersistence(serviceCtx.isolate('sessionPersistence'), config)
+        legacy = new JsonlSessionPersistence(serviceCtx.isolate('sessionPersistence'), config)
         new SqliteSessionPersistence(serviceCtx, resources.ctx, config, legacy)
       },
     })
     yield service.dispose
   }, 'session-persistence-sqlite resources')
   await service.await()
+  /* v8 ignore next 3 -- the inner plugin constructs the legacy reader before its fiber settles. */
+  if (legacy === undefined) {
+    throw new Error('session-persistence-sqlite: the service plugin did not construct the legacy reader')
+  }
+  // The legacy reader imports v4 logs on first open, so it runs the same stored
+  // event-type pass the JSONL provider runs; a refused root must stop boot here
+  // instead of failing later during an import.
+  try {
+    await legacy.checkStoredVocabulary()
+  } catch (error: unknown) {
+    ctx.logger.error(error instanceof Error ? error.message : String(error))
+    throw error
+  }
 }

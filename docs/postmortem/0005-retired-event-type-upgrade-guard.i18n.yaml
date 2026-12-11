@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for 0005-retired-event-type-upgrade-guard.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/postmortem/0005-retired-event-type-upgrade-guard.md
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type:
+  en: 335a99250e8f5af5
+  zh: de45a69d0df746f8
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/executive-summary:
+  en: 0e52f58f6df583ea
+  zh: d65f385d04a55e87
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/summary:
+  en: 844cff66f2caca70
+  zh: cbce60ddb04f6b7b
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/impact:
+  en: d2977bdb9b0fd860
+  zh: ee39a16bf2e56744
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/timeline:
+  en: b5519851a76f170d
+  zh: 666fb41c738c6142
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/root-cause:
+  en: 1f31d32bda88ac20
+  zh: 08660155c076ac3e
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/guardrails-added:
+  en: c1f5de92ccb81a5c
+  zh: 4466fb114e8c03d6
+/post-mortem-0005-six-stored-sessions-became-unreadable-when-an-upgrade-retired-an-event-type/lessons:
+  en: 28bd3ba65d1acae5
+  zh: f3f18352fbfa0b71

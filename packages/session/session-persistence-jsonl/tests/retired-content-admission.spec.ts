@@ -31,10 +31,12 @@ describe.each(modes)('retired content in JSONL ($compression, $access)', ({ comp
     const lines = [JSON.stringify(header) + '\n', ...(corruptPrefix ? ['{invalid json}\n'] : []), JSON.stringify(event) + '\n']
     const bytes = compression === 'none' ? Buffer.from(lines.join(''))
       : Buffer.concat(await Promise.all(lines.map(compressZstdFrame)))
+    // Mount before storing: the startup event-type check runs at mount, and this
+    // fixture needs the unreadable log to reach the read path uncorrected.
+    await ctx.plugin(JsonlSessionPersistence, { root, compression })
     const path = generationLogPath(root, undefined, id, version, compression)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, bytes)
-    await ctx.plugin(JsonlSessionPersistence, { root, compression })
     return { ctx, path, bytes, event }
   }
 

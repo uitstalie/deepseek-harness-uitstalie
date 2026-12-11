@@ -43,9 +43,11 @@ describe.each(modes)('native developer admission ($compression, $access)', ({ co
     if (corruptPrefix) lines.splice(-1, 0, '{invalid json}\n')
     const bytes = compression === 'none' ? Buffer.from(lines.join('')) : Buffer.concat(await Promise.all(lines.map(compressZstdFrame)))
     const path = generationLogPath(root, undefined, id, SESSION_FORMAT_VERSION, compression)
+    // Mount before storing: the startup event-type check runs at mount, and this
+    // fixture needs its deliberately damaged row to reach the read path.
+    await ctx.plugin(JsonlSessionPersistence, { root, compression })
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, bytes)
-    await ctx.plugin(JsonlSessionPersistence, { root, compression })
     return { ctx, path, bytes, events }
   }
 

@@ -311,6 +311,12 @@ interface SessionPersistenceSnapshot {
    * materialized per-Session file, including an unmaterialized pending Session.
    */
   readonly location?: SessionLocation
+  /**
+   * Why this Session's stored artifact could not be read, when the backend lists
+   * it anyway so the failure stays visible instead of the Session disappearing
+   * from the list. Absent for a readable Session.
+   */
+  readonly unreadable?: string
 }
 ```
 

@@ -1069,6 +1069,9 @@ const FIBER_DISPOSED = 4 as FiberState.DISPOSED
  */
 const requiredStartupEntryIds = new Set<string>([
   'agent-loop',
+  // A refused stored-event-type check must stop boot instead of leaving every
+  // Session consumer inactive while the rest of the application runs on.
+  'session-persistence-jsonl',
   'webserver',
   'web-runtime',
   'modules',

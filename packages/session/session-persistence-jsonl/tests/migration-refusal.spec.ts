@@ -428,9 +428,9 @@ describe.each(modes)('EOF migration refusal ($compression, $access)', ({ compres
   })
 
   it.each(['tool/code-dispatch-start', 'tool/code-dispatch'])('keeps %s unsupported beyond a damaged native suffix', async (type) => {
+    const ctx = await mount(compression)
     const path = await store(SESSION_FORMAT_VERSION, compression, [...nativePrefix, {}, ptcRow(type)])
     const original = await observe(path)
-    const ctx = await mount(compression)
     await expectCurrentRefusal(ctx, access, path, 'unsupported', type)
     expect(await observe(path)).toEqual(original)
     await expectOnlyGenerations([path])

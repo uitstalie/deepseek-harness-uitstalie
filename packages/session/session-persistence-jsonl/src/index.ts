@@ -36,7 +36,7 @@ import {
 import { JsonlBackendTracker, JsonlSessionHandle, type StorageHandleState } from './storage.ts'
 import { SessionWriteLease } from './lease.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionId, SessionHeader, SessionOrigin, SessionLogOffset as SessionLogOffsetType } from '@deepseek-ai/dsh-session'
 import {
   assertNoRetiredHeaderFields, encodeSegment, eventLines, generationLogFilename, generationLogPath, logPath, logSuffix,
@@ -58,6 +58,11 @@ import {
   type JsonlPhysicalIdentity,
   type PreparedJsonlMigration,
 } from './generation.ts'
+import {
+  migrateStoredVocabulary,
+  type VocabularyLogQuarantine,
+  type VocabularyLogUnreadable,
+} from './vocabulary-migration.ts'
 
 /** Logical JSONL history retained until its destination commits under write ownership. */
 interface LegacySessionSnapshot {
@@ -355,6 +360,17 @@ export class JsonlSessionPersistence extends SessionPersistence {
    */
   private readonly listLimit: LimitFunction
   private rootEncodingCheck: Promise<void> | undefined
+  /**
+   * The startup stored-event-type pass once started. Every read waits for it, so
+   * a root the pass is migrating never reaches a reader half-migrated.
+   */
+  private readiness: Promise<void> | undefined
+  /** Set once the pass finished, so settled reads reach discovery without an extra turn. */
+  private vocabularyReady = false
+  /** Logs the escape hatch classified as unreadable, reused by every later listing. */
+  private unreadable: readonly VocabularyLogUnreadable[] = []
+  /** Artifacts the pass quarantined, reused by every later listing. */
+  private quarantined: readonly VocabularyLogQuarantine[] = []
   private readonly generationFormat: Omit<JsonlGenerationFormatAdapter, 'createRestore'>
   /**
    * Bounded LRU of parsed, validated stored logs keyed by session id and
@@ -417,6 +433,36 @@ export class JsonlSessionPersistence extends SessionPersistence {
    */
   private locate(meta: SessionHeader): SessionLocation {
     return { kind: 'jsonl', path: logPath(this.root, meta.cwd, meta.id, this.compression) }
+  }
+
+  /**
+   * Run the stored event-type check once for this root. The plugin calls it
+   * before it finishes loading; a rejection keeps this backend unloaded, so a
+   * root this build would misread never reaches a reader.
+   * @returns resolution after the pass ran, was skipped by `DSH_SKIP_VOCAB_MIGRATION=1`,
+   *   or already ran for the installed event vocabulary.
+   */
+  checkStoredVocabulary(): Promise<void> {
+    return this.readiness ??= this.runStoredVocabularyCheck().then(() => {
+      this.vocabularyReady = true
+    })
+  }
+
+  /** Reuse the root-encoding traversal for the pass instead of scanning the root twice. */
+  private async runStoredVocabularyCheck(): Promise<void> {
+    const { checked, generations } = this.checkRootEncoding()
+    // Await the derived check first so a refused traversal never surfaces as an
+    // unhandled rejection from the promise the later reads will also await.
+    await checked
+    const outcome = await migrateStoredVocabulary({
+      root: this.root,
+      compression: this.compression,
+      currentGenerations: await generations,
+      knownEventTypes: KNOWN_SESSION_EVENT_TYPES,
+      logger: this.ctx.logger,
+    })
+    this.unreadable = outcome.unreadable
+    this.quarantined = outcome.quarantined
   }
 
   /**
@@ -663,8 +709,92 @@ export class JsonlSessionPersistence extends SessionPersistence {
     for (const [id, entry] of pending) {
       if (!listed.has(id)) snapshots.push({ header: entry.header, revision: entry.revision })
     }
+    const reasons = new Map<SessionId, string>()
+    for (const entry of await this.listUnreadable(signal)) reasons.set(entry.id, entry.reason)
+    for (const entry of await this.listQuarantined(signal)) {
+      reasons.set(entry.header.id, entry.reason)
+      if (listed.has(entry.header.id)) continue
+      listed.add(entry.header.id)
+      snapshots.push({
+        header: entry.header,
+        revision: entry.revision,
+        sizeBytes: entry.sizeBytes,
+        location: { kind: 'jsonl', path: entry.path },
+        unreadable: entry.reason,
+      })
+    }
     signal?.throwIfAborted()
-    return snapshots
+    return snapshots.map((snapshot) => {
+      const reason = reasons.get(snapshot.header.id)
+      return reason === undefined ? snapshot : { ...snapshot, unreadable: reason }
+    })
+  }
+
+  /**
+   * List every Session whose log the escape hatch classified as unreadable, so an
+   * undecodable Session stays visible with its reason instead of disappearing.
+   * The classification is cached from load time, so a listing scans no directory.
+   * @param signal - optional cancellation between artifact reads.
+   * @returns one entry per unreadable log whose header still decodes.
+   */
+  private async listUnreadable(signal?: AbortSignal): Promise<Array<{ id: SessionId; reason: string }>> {
+    const listed: Array<{ id: SessionId; reason: string }> = []
+    for (const entry of this.unreadable) {
+      signal?.throwIfAborted()
+      const metadata = await this.readListedHeader(
+        { sourcePath: entry.path, sourceVersion: SESSION_FORMAT_VERSION },
+        signal,
+      )
+      // A header that does not decode leaves no Session identity to list; the log
+      // and the refused-launch diagnostic still name it.
+      if (metadata === undefined) continue
+      listed.push({ id: metadata.header.id, reason: entry.reason })
+    }
+    return listed
+  }
+
+  /**
+   * List every Session whose log the pass quarantined, reading the moved
+   * artifact's header so the Session keeps its identity in the listing.
+   * @param signal - optional cancellation between artifact reads.
+   * @returns one entry per quarantined artifact whose header still decodes.
+   */
+  private async listQuarantined(signal?: AbortSignal): Promise<Array<{
+    header: SessionHeader
+    revision: PersistenceRevision
+    sizeBytes: number
+    path: string
+    reason: string
+  }>> {
+    const listed: Array<{
+      header: SessionHeader
+      revision: PersistenceRevision
+      sizeBytes: number
+      path: string
+      reason: string
+    }> = []
+    for (const entry of this.quarantined) {
+      signal?.throwIfAborted()
+      const path = entry.quarantinePath
+      const metadata = await this.readListedHeader(
+        // The artifact sits outside the canonical session directory, so the
+        // identity check is skipped; the header still names the Session.
+        { sourcePath: path },
+        signal,
+      )
+      // A header that does not decode leaves no Session identity to list; the
+      // report and the artifact on disk still record it.
+      if (metadata === undefined) continue
+      const identity = await stat(path, { bigint: true })
+      listed.push({
+        header: metadata.header,
+        revision: fileRevision(identity),
+        sizeBytes: Number(identity.size),
+        path,
+        reason: entry.reason,
+      })
+    }
+    return listed
   }
 
   // --- handle-facing storage internals (package-private via the handle class below) ---
@@ -1303,7 +1433,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /** Read one listed generation header; an unsupported or corrupt log is not a listed Session. */
   private async readListedHeader(
-    selected: ResolvedJsonlGeneration,
+    selected: { readonly sourcePath: string; readonly sourceVersion?: number },
     signal?: AbortSignal,
   ): Promise<GenerationHeader | undefined> {
     try {
@@ -1318,7 +1448,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /** Read and translate one selected generation header without inspecting its body. */
   private async readGenerationHeader(
-    selected: ResolvedJsonlGeneration,
+    selected: { readonly sourcePath: string; readonly sourceVersion?: number },
     expectedId?: SessionId,
     signal?: AbortSignal,
   ): Promise<GenerationHeader | undefined> {
@@ -1342,7 +1472,8 @@ export class JsonlSessionPersistence extends SessionPersistence {
     }
     assertNoRetiredHeaderFields(value)
     const result = sessionFormatCatalog.readHeader(value)
-    if ('storedVersion' in result && result.storedVersion !== selected.sourceVersion) {
+    if ('storedVersion' in result && selected.sourceVersion !== undefined
+      && result.storedVersion !== selected.sourceVersion) {
       throw new Error(
         `session generation filename identifies v${selected.sourceVersion}, `
         + `but its header identifies v${result.storedVersion}`,
@@ -1362,13 +1493,15 @@ export class JsonlSessionPersistence extends SessionPersistence {
     }
     if (result.status === 'malformed') return undefined
     const header = this.currentHeader(result.header)
-    await this.assertStoredIdentity(
-      selected.sourcePath,
-      selected.sourceVersion,
-      header,
-      expectedId,
-      signal,
-    )
+    if (selected.sourceVersion !== undefined) {
+      await this.assertStoredIdentity(
+        selected.sourcePath,
+        selected.sourceVersion,
+        header,
+        expectedId,
+        signal,
+      )
+    }
     return {
       header,
       formatStatus: result.status,
@@ -1830,7 +1963,10 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /** Reject a root that already belongs to the other physical encoding. */
   private ensureRootEncoding(): Promise<void> {
-    return this.rootEncodingCheck ?? this.checkRootEncoding().checked
+    if (this.vocabularyReady || this.readiness === undefined) {
+      return this.rootEncodingCheck ?? this.checkRootEncoding().checked
+    }
+    return this.readiness.then(() => this.rootEncodingCheck ?? this.checkRootEncoding().checked)
   }
 
   /**
@@ -1856,6 +1992,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
    * @returns the selected generations in traversal order.
    */
   private async listCheckedGenerations(signal?: AbortSignal): Promise<ResolvedJsonlGeneration[]> {
+    if (!this.vocabularyReady && this.readiness !== undefined) await this.readiness
     if (this.rootEncodingCheck !== undefined) {
       await this.rootEncodingCheck
       signal?.throwIfAborted()
@@ -1979,6 +2116,7 @@ export const Config: z<Config> = z.object({
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   let service!: Fiber
+  let persistence: JsonlSessionPersistence | undefined
   // Keep this generator synchronous so thenable disposers are registered as functions, not awaited.
   ctx.effect(function* () {
     const tracker = new JsonlBackendTracker(name)
@@ -1986,10 +2124,23 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     service = ctx.plugin({
       name: 'session-persistence-jsonl-service',
       apply(serviceCtx: Context) {
-        new JsonlSessionPersistence(serviceCtx, config, tracker)
+        persistence = new JsonlSessionPersistence(serviceCtx, config, tracker)
       },
     })
     yield service.dispose
   }, 'session-persistence-jsonl resources')
   await service.await()
+  /* v8 ignore next 3 -- the inner plugin constructs the backend before its fiber settles. */
+  if (persistence === undefined) {
+    throw new Error('session-persistence-jsonl: the service plugin did not construct the backend')
+  }
+  try {
+    await persistence.checkStoredVocabulary()
+  } catch (error: unknown) {
+    // Record the refusal in the harness log as well as failing the load: the
+    // profile exits instead of serving a root this build would misread, and the
+    // message carries the recovery commands so a restart cannot loop unnoticed.
+    ctx.logger.error(error instanceof Error ? error.message : String(error))
+    throw error
+  }
 }

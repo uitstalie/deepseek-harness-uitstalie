@@ -84,6 +84,26 @@ Historical generation migration applies the same premise: a row a released decod
 
 Unloading the backend waits for the consumer unloads it triggers through `sessionPersistence` injection before removing live-event listeners and draining and closing remaining handles. Consumers must register cleanup in that injecting scope; unrelated scopes and explicit Session or handle closure have their own lifetimes. Programmatic mounting uses the plugin namespace (`import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'`) with `ctx.plugin`; access storage through `ctx.sessionPersistence`.
 
+### Stored event-type check at startup
+
+A build can stop declaring a `SessionEvent` type that an earlier build already stored at the same format version, and the read path refuses such a log because an unmarked unknown type may be a required event. Before the backend serves its first read, it runs one pass over the current-generation logs, reusing the root encoding check's traversal.
+
+The pass fingerprints the installed vocabulary as the format version plus the sorted declared types and records it in `<root>/.vocabulary-migration.json`. A matching fingerprint skips the pass, so it runs once per installed vocabulary instead of once per launch; that dotfile is a root-level artifact, never a session directory.
+
+For each log holding a stored type this build does not declare, the pass writes `<log path>.<UTC stamp>.vocab-backup` with the exact pre-migration bytes, then replaces the log through a synced temporary file, changing only the affected rows to carry the envelope's `ignorable: true`. Every other row keeps its exact bytes. The report records the session id, each affected type with its count and sequence range, and the backup path; earlier runs stay in the report so their backups remain discoverable.
+
+A migration the pass cannot complete — a log it cannot read, a failed backup or rewrite, or an unreadable or unwritable marker — fails the plugin load, so a profile does not come up on a root it would misread. The error names every affected session, type, sequence number, and backup, and how to restore a log from its backup.
+
+A current log that does not decode refuses startup as well: the pass cannot tell whether it holds a retired type, and the refusal names the session, says the file was left byte for byte untouched, and repeats the recovery. Under `DSH_SKIP_VOCAB_MIGRATION=1` the launch proceeds with every byte untouched, and the listing then shows that session with `unreadable` set to the decode failure, so the escape hatch never hides a log. Historical generations are outside the pass because the format catalog rewrites them.
+
+The pass migrates only sealed generations. A log whose session still holds the write lease belongs to a live writer, so the pass defers it, warns, and leaves the marker unset — that is what makes the next start run the check again and migrate the log once the writer has closed it.
+
+Before publishing, the pass re-reads the bytes it is about to write and proves the same session, the same row count, a contiguous `seq` range, the marked rows carrying `ignorable`, and every untouched row byte for byte identical. A rewrite that fails those checks is not published: the log keeps its original bytes and the refusal names the backup. Rollback is a file copy, because the backup holds the exact pre-migration bytes and copying it over the log path restores the log.
+
+`DSH_SKIP_VOCAB_MIGRATION=1` skips the pass for one launch, for example to export sessions or restore a backup after a refusal.
+
+Scope: the pass reads the current-format logs under the `root` its backend is configured for. The SQLite provider imports legacy sessions through this same backend class and runs the pass for that reader at load, so a SQLite deployment migrates the same root. SQLite cold archives are restored through the format catalog and refuse an undeclared type the same way, and the pass does not cover them; that surface stays a recorded gap rather than an assumption.
+
 ### Reading the logs
 
 Materialized `stat` and `list` snapshots include the format catalog's header classification as `formatStatus`, alongside the translated logical `header`. They also include `location: { kind: 'jsonl', path }` for the selected physical generation. A read-only preparation leaves the selected historical version unchanged; the status becomes `current` after publication of the successor. Unmaterialized pending Sessions omit `formatStatus` and `location`.
@@ -123,6 +143,7 @@ The default artifact is a standard concatenation of independent Zstandard frames
 | [`src/format.ts`](src/format.ts) | Log path derivation, header encoding, and current record scanning |
 | [`src/generation.ts`](src/generation.ts) | Single-pass historical restore, bounded stage encoding, source revision check, and exclusive successor publication |
 | [`src/migration-verifier.ts`](src/migration-verifier.ts) | Worker lifecycle for staged and competing-generation verification |
+| [`src/vocabulary-migration.ts`](src/vocabulary-migration.ts) | Startup stored event-type check, per-log backup, ignorable-row rewrite, and the migration report |
 | [`src/zstd.ts`](src/zstd.ts) | Zstandard frame compression, decoding, and frame scanning |
 | [`src/win32.ts`](src/win32.ts) | Windows write-through publish and directory creation |
 
