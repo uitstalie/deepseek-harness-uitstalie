@@ -367,7 +367,7 @@ describe('SQLite session search', () => {
       // agentPreset rides along: the index rebuilds the header a caller reads,
       // and a session listed under the wrong composition is a lie about what it
       // ran. The full-header comparison below is what pins every column.
-      meta: { cwd: '/work', createdAt: 10, isSeeded: true, delegationDepth: 2, agentPreset: 'minimal' }, })
+      meta: { cwd: '/work', createdAt: 10, isSeeded: true, delegationDepth: 2, agentPreset: 'minimal' } })
     session.append(
       'user/message',
       createUserMessage({
@@ -477,7 +477,7 @@ describe('SQLite session search', () => {
   it('searches at the supported FTS5 outer-predicate boundary in both scopes', async () => {
     const ctx = await liveContext()
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('predicate-boundary'), seed: messageEvents('needle'),
-      meta: { cwd: '/work' }, })
+      meta: { cwd: '/work' } })
     const sessionFilters = Array.from(
       { length: 14 },
       () => ({ kind: 'cwd' as const, values: ['/work', null] }),
@@ -560,7 +560,7 @@ describe('SQLite session search', () => {
     const ctx = await liveContext()
     const persistence = await ctx.plugin(TestPersistence)
     await createLiveSession(ctx, { id: brandString<SessionId>('a-live'), seed: messageEvents('needle needle', 10),
-      meta: { createdAt: persisted.createdAt }, })
+      meta: { createdAt: persisted.createdAt } })
 
     const result = await ctx.sessionQuery.searchSessions({
       query: 'needle',
@@ -572,7 +572,7 @@ describe('SQLite session search', () => {
 
   it('positions snippets from FTS5 matches across diacritics and punctuation', async () => {
     const ctx = await liveContext({ path: ':memory:', snippetChars: 14 })
-    const session = await createLiveSession(ctx, { id: brandString<SessionId>('snippet'), seed: messageEvents('long long long—café,\nnext value', 10), })
+    const session = await createLiveSession(ctx, { id: brandString<SessionId>('snippet'), seed: messageEvents('long long long—café,\nnext value', 10) })
 
     const page = await ctx.sessionQuery.searchEvents({ sessionId: session.id, query: 'CAFE' })
     expect(page.items).toHaveLength(1)
@@ -585,10 +585,10 @@ describe('SQLite session search', () => {
   it('binds cursors to requests and only invalidates within-session pages for target changes', async () => {
     const ctx = await liveContext({ path: ':memory:', defaultLimit: 1, maxLimit: 5 })
     const target = await createLiveSession(ctx, { id: brandString<SessionId>('target'), seed: [
-        ...messageEvents('needle one', 10),
-        { ...messageEvents('needle two', 11)[0]!, seq: SessionSeq(1) },
-        { ...messageEvents('needle three', 12)[0]!, seq: SessionSeq(2) },
-      ], })
+      ...messageEvents('needle one', 10),
+      { ...messageEvents('needle two', 11)[0]!, seq: SessionSeq(1) },
+      { ...messageEvents('needle three', 12)[0]!, seq: SessionSeq(2) },
+    ] })
     await createLiveSession(ctx, { id: brandString<SessionId>('other'), seed: messageEvents('needle other', 10) })
 
     const eventPage = await ctx.sessionQuery.searchEvents({ sessionId: target.id, query: 'needle', limit: 1 })
@@ -950,7 +950,7 @@ describe('SQLite reconciliation and source lifecycle', () => {
     TestPersistence.reset([{ meta: shared, events: messageEvents('persisted needle') }])
     const ctx = await liveContext()
     const live = await createPreparedSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-      meta: { createdAt: shared.createdAt }, })
+      meta: { createdAt: shared.createdAt } })
     const detach = ctx.sessions.enter(live)
     ctx.sessions.announce(live)
     const persistence = await ctx.plugin(TestPersistence)
@@ -991,7 +991,7 @@ describe('SQLite reconciliation and source lifecycle', () => {
     await ctx.plugin(TestPersistence)
     TestPersistence.readEffect = async () => {
       await createLiveSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-        meta: { createdAt: shared.createdAt }, })
+        meta: { createdAt: shared.createdAt } })
     }
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'live' }))
@@ -1157,7 +1157,7 @@ describe('SQLite reconciliation and source lifecycle', () => {
     TestPersistence.reset([{ meta: shared, events: messageEvents('persisted needle') }])
     const ctx = await liveContext()
     await createLiveSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-      meta: { createdAt: shared.createdAt }, })
+      meta: { createdAt: shared.createdAt } })
     const persistence = await ctx.plugin(TestPersistence)
     // The owner's log grows with every append this process makes, so its own
     // revision can never hold still during the build.
@@ -1286,7 +1286,7 @@ describe('SQLite reconciliation and source lifecycle', () => {
     const ctx = await liveContext()
     await ctx.plugin(TestPersistence)
     await createLiveSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-      meta: { createdAt: 10, delegationDepth: 2 }, })
+      meta: { createdAt: 10, delegationDepth: 2 } })
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
       .rejects.toThrow(expectCode('SESSION_QUERY_SOURCE_CONFLICT'))
@@ -2190,10 +2190,11 @@ describe('session search index build lifecycle', () => {
     const resumed = await mountEngine({ path, openAt: 'startup', indexAt: 'startup' })
     await ready(resumed)
     expect(TestPersistence.reads.get(firstId)).toBe(1)
-    await expect(resumed.sessionQuery.searchSessions({ query: 'needle' }))
-      .resolves.toMatchObject({ items: expect.any(Array) })
+    const found = await resumed.sessionQuery.searchSessions({ query: 'needle' })
+    expect(found.items.length).toBeGreaterThan(0)
     const completed = new DatabaseSync(path)
-    expect(completed.prepare('SELECT COUNT(*) AS count FROM persisted_sessions').get()).toEqual({ count: 60 })
+    expect(completed.prepare('SELECT COUNT(*) AS count FROM persisted_sessions').get() as { count: number })
+      .toEqual({ count: 60 })
     completed.close()
     await resumed.fiber.dispose()
     TestPersistence.readHook = undefined

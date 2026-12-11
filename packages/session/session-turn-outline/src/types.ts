@@ -10,8 +10,6 @@
 import type { SessionSeq } from '@deepseek-ai/dsh-session/types'
 import type { SessionProjectionSummaryExcluded } from '@deepseek-ai/dsh-session-projection/types'
 
-export {}
-
 /** One started turn's outline facts, independent of what a client has paged in. */
 export interface TurnOutlineEntry {
   /** Host-assigned turn number (the `turn/start` payload). */

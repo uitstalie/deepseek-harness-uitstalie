@@ -164,6 +164,9 @@
         "typescript/unbound-method": "error",
         "typescript/unified-signatures": "error",
         "typescript/use-unknown-in-catch-callback-variable": "error",
+        // Correctness batch 2: the rule is right for ordered data, and every
+        // finding is a key or pair list whose order the fixture already fixes.
+        "typescript/require-array-sort-compare": "off", // 32.
         "no-void": "off" // void foo() marks deliberate fire-and-forget arrow listeners.
       },
       "plugins": [
@@ -374,20 +377,44 @@
         "react/set-state-in-render": "error",
         "react/style-prop-object": "error",
         "react/void-dom-elements-no-children": "error",
-        "react/void-use-memo": "error"
+        "react/void-use-memo": "error",
+        // Correctness batch 2: turning the category on for this plugin also
+        // turns on the React Compiler's own rules, which this branch never
+        // inventoried and the client is not compiled for. They stay off with
+        // their counts until the debt is burned down; the rules named above
+        // are the quality rules upstream chose deliberately.
+        "react/refs": "off", // 202: pinned callback refs the client uses deliberately.
+        "react-hooks/exhaustive-deps": "off", // 134: hook dependency lists that predate the rule.
+        "react/set-state-in-effect": "off", // 74: effects that settle state after a service read.
+        "react/preserve-manual-memoization": "off", // 40: useCallback/useMemo the client relies on.
+        "react/immutability": "off", // 18.
+        "react/purity": "off", // 10.
+        "react/static-components": "off", // 8: component factories declared inside modules.
+        "react/globals": "off", // 7: browser globals read in client and test code.
+        "react/incompatible-library": "off", // 3: libraries the compiler cannot analyze.
+        "react/use-memo": "off", // 2.
+        "react/no-children-prop": "off" // 1: test double that forwards children as a prop.
       },
       "plugins": [
         "react"
       ]
     },
     {
-      // The project-free staged profile re-includes this syntax-coverage fixture.
+      // The project-free staged profile re-includes this syntax-coverage fixture,
+      // whose subject is the syntax these rules forbid: an unused private member,
+      // an empty static block, and an explicit `any` are the declared shapes the
+      // generator must preserve, not defects to clean up.
       "files": [
         "packages/typert/generator/tests/fixtures/type-model/**/*.{ts,tsx}"
       ],
       "rules": {
-        "typescript/no-explicit-any": "off"
-      }
+        "typescript/no-explicit-any": "off",
+        "eslint/no-unused-private-class-members": "off",
+        "eslint/no-empty-static-block": "off"
+      },
+      "plugins": [
+        "typescript"
+      ]
     },
     {
       // TypeGraph coverage must retain source-authored syntax that the normal quote rule forbids.

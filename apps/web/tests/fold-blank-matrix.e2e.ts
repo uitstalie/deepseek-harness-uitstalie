@@ -929,8 +929,6 @@ describe.skipIf(MODE === 'record')('web e2e: blank area after next-message foldi
   }
 })
 
-export {}
-
 describe('web e2e: fold blank measurement', () => {
   it('counts gaps left by the frame writers, including consecutive frames with the same gap', async () => {
     const browser = await chromium.launch()

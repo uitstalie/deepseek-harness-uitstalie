@@ -158,7 +158,7 @@ describe('session.list summary payload', () => {
     if (!empty.ok) throw new Error('unreachable')
     expect(empty.value.items).toEqual([])
 
-    seedSession(ctx)
+    await seedSession(ctx)
     const failure = new Error('projection snapshot failed')
     vi.spyOn(ctx.sessionProjections, 'snapshot').mockImplementation(() => { throw failure })
 

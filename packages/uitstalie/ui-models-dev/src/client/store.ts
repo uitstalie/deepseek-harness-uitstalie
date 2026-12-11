@@ -564,3 +564,23 @@ export class ModelsDevStore {
     await this.loadMyRoutes()
   }
 }
+
+/** The store methods the page and its rows dispatch. */
+export type ModelsDevActions = Pick<ModelsDevStore,
+  | 'load'
+  | 'beginLogin'
+  | 'cancelLogin'
+  | 'answerPrompt'
+  | 'setAnswerDraft'
+  | 'startEditRoute'
+  | 'patchEditDraft'
+  | 'saveEditRoute'
+  | 'cancelEditRoute'
+  | 'deleteRoute'
+  | 'setFilter'
+  | 'toggleProvider'
+  | 'updateDraft'
+  | 'setModelMode'
+  | 'toggleModel'
+  | 'submit'
+>

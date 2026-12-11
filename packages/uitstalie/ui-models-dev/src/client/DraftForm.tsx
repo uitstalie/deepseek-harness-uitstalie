@@ -5,6 +5,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/DraftForm
  */
 
+import { useMemo } from 'react'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
 import type { OAuthFlowId, ProtocolName } from '@deepseek-ai/dsh-llm-plus'
 import type { ProviderDraft } from './draft.ts'
@@ -73,10 +74,21 @@ function ModelPicker(props: DraftFormProps) {
 /** Draft edit form: route id/display name/protocol/endpoint/credential/extraParams/model subset. */
 export function DraftForm(props: DraftFormProps) {
   const { provider, draft, t, onPatch } = props
+  // One stable handler per edited field: the form controls are components, so a
+  // fresh arrow per render would defeat their memoization.
+  const patch = useMemo(() => ({
+    routeId: (routeId: string): void => { onPatch({ routeId }) },
+    displayName: (displayName: string): void => { onPatch({ displayName }) },
+    baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
+    apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
+    apiKey: (apiKey: string): void => { onPatch({ apiKey }) },
+    headersText: (headersText: string): void => { onPatch({ headersText }) },
+    bodyText: (bodyText: string): void => { onPatch({ bodyText }) },
+  }), [onPatch])
   return (
     <div className={styles.draftForm}>
-      <TextField label={t('fieldRouteId')} value={draft.routeId} onChange={(routeId) => { onPatch({ routeId }) }} />
-      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={(displayName) => { onPatch({ displayName }) }} />
+      <TextField label={t('fieldRouteId')} value={draft.routeId} onChange={patch.routeId} />
+      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
       <label className={styles.field}>
         <span className={styles.fieldLabel}>{t('fieldProtocol')}</span>
         <select
@@ -88,11 +100,11 @@ export function DraftForm(props: DraftFormProps) {
           {PROTOCOLS.map(protocol => <option key={protocol} value={protocol}>{protocol}</option>)}
         </select>
       </label>
-      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={(baseURL) => { onPatch({ baseURL }) }} />
+      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
       {provider.api?.includes('${') && (
         <span className={styles.notice}>{fill(t('interpolatedUrl'), {})}</span>
       )}
-      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={(apiKeyRef) => { onPatch({ apiKeyRef }) }} />
+      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={patch.apiKeyRef} />
       <label className={styles.field}>
         <span className={styles.fieldLabel}>{t('fieldOAuth')}</span>
         <select
@@ -109,10 +121,10 @@ export function DraftForm(props: DraftFormProps) {
         type="password"
         value={draft.apiKey}
         placeholder={t('apiKeyPlaceholder')}
-        onChange={(apiKey) => { onPatch({ apiKey }) }}
+        onChange={patch.apiKey}
       />
-      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={(headersText) => { onPatch({ headersText }) }} />
-      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={(bodyText) => { onPatch({ bodyText }) }} />
+      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
+      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
       <ModelPicker {...props} />
     </div>
   )

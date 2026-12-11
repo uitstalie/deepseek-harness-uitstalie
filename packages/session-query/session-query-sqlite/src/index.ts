@@ -729,7 +729,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
       assertNotAborted(signal)
       let live!: Map<SessionId, ObservedSession>
       try {
-        live = await this._observeLive(listed)
+        live = this._observeLive(listed)
       } catch (error: unknown) {
         if (isAbort(error) || signal?.aborted) throw abortError(error)
         if (this._persistenceBinding !== persistenceBinding) continue
@@ -864,9 +864,9 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
    * @param persisted - listed stored sessions for header compatibility checks.
    * @returns one observation per live session.
    */
-  private async _observeLive(
+  private _observeLive(
     persisted: ReadonlyMap<SessionId, ListedPersistenceSession> | undefined,
-  ): Promise<Map<SessionId, ObservedSession>> {
+  ): Map<SessionId, ObservedSession> {
     for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
       const before = new Set(this.ctx.sessions.listSessions().map(session => session.id))
       const live = new Map<SessionId, ObservedSession>()

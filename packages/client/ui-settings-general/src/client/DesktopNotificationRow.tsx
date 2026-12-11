@@ -1,4 +1,5 @@
 /** General Settings switch for one Desktop notification category. */
+import { useCallback } from 'react'
 import { Switch } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -31,13 +32,13 @@ export function DesktopNotificationRow({ useNotifications, field, set, t }:
   PropsRuntime<'settings.general.group.notifications.item'> & PropsLocale<'settings'> & InjectFace<DesktopNotificationRowInjected>) {
   const view = useNotifications(value => value)
   const copy = COPY[field]
+  const change = useCallback((next: boolean): void => { void set(field, next) }, [set, field])
   return <div className={css.row}>
     <div>
       <div className={css.title}>{t(copy.title)}</div>
       <div className={css.description}>{t(copy.description)}</div>
       {view.failed && <div role="alert">{t('notifications.error')}</div>}
     </div>
-    <Switch checked={view.settings?.[field] ?? true} disabled={view.busy} label={t(copy.title)}
-      onChange={(next) => { void set(field, next) }} />
+    <Switch checked={view.settings?.[field] ?? true} disabled={view.busy} label={t(copy.title)} onChange={change} />
   </div>
 }

@@ -10,10 +10,6 @@
 
 import type { SessionProjectionSummaryExcluded } from '@deepseek-ai/dsh-session-projection/types'
 
-// Marks this file a module so the declaration below AUGMENTS the projection
-// table instead of declaring an ambient module.
-export {}
-
 /**
  * Whole-log conversation figures, independent of how much history a client
  * has paged in. Counts and wall times all fold from the complete durable log;

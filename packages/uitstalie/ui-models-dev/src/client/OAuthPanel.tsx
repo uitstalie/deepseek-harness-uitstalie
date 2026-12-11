@@ -6,6 +6,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/OAuthPanel
  */
 
+import { useCallback, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { AttemptPromptView, AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
 import type { ModelsDevKey } from './locales.ts'
@@ -43,6 +44,14 @@ function PromptForm(props: {
   onAnswerDraft: (promptId: string, value: string) => void
 }) {
   const { prompt, t } = props
+  const answer = useCallback((): void => { props.onAnswer(props.routeId, prompt.promptId) },
+    [props.onAnswer, props.routeId, prompt.promptId])
+  // One stable click handler per selectable option: the compiler-memoized child keeps its props identity.
+  const choose = useMemo(() => new Map((prompt.options ?? []).map(option => [option.id, (): void => {
+    // A select answer is the option id directly, not a text draft.
+    props.onAnswerDraft(prompt.promptId, option.id)
+    props.onAnswer(props.routeId, prompt.promptId)
+  }])), [prompt.options, props.onAnswerDraft, props.onAnswer, prompt.promptId, props.routeId])
   return (
     <div className={styles.promptBox}>
       <span className={styles.fieldLabel}>{prompt.message}</span>
@@ -53,11 +62,7 @@ function PromptForm(props: {
               <Button
                 key={option.id}
                 variant="outline"
-                onClick={() => {
-                  // A select answer is the option id directly, not a text draft
-                  props.onAnswerDraft(prompt.promptId, option.id)
-                  props.onAnswer(props.routeId, prompt.promptId)
-                }}
+                onClick={choose.get(option.id)}
               >
                 {option.label}
               </Button>
@@ -73,7 +78,7 @@ function PromptForm(props: {
               {...(prompt.placeholder === undefined ? {} : { placeholder: prompt.placeholder })}
               onChange={(event) => { props.onAnswerDraft(prompt.promptId, event.target.value) }}
             />
-            <Button variant="outline" onClick={() => { props.onAnswer(props.routeId, prompt.promptId) }}>
+            <Button variant="outline" onClick={answer}>
               {t('submitAnswer')}
             </Button>
           </div>
@@ -118,6 +123,26 @@ function AttemptArea(props: {
   )
 }
 
+/** The sign-in or cancel control of one OAuth route, with a callback stable across route re-renders. */
+function RouteAction(props: {
+  route: OAuthRouteInfo
+  running: boolean
+  onBegin: (routeId: string) => void
+  onCancel: (routeId: string) => void
+  t: (key: ModelsDevKey) => string
+}) {
+  const { route, running, onBegin, onCancel, t } = props
+  const begin = useCallback((): void => { onBegin(route.routeId) }, [onBegin, route.routeId])
+  const cancel = useCallback((): void => { onCancel(route.routeId) }, [onCancel, route.routeId])
+  return running
+    ? <Button variant="outline" onClick={cancel}>{t('oauthCancel')}</Button>
+    : (
+      <Button variant="outline" onClick={begin}>
+        {route.configured ? t('oauthSignInAgain') : route.label}
+      </Button>
+    )
+}
+
 /** OAuth sign-in panel (renders nothing when there are no OAuth routes). */
 export function OAuthPanel(props: OAuthPanelProps) {
   const { routes, attempts, t } = props
@@ -138,13 +163,7 @@ export function OAuthPanel(props: OAuthPanelProps) {
               </span>
               {attempt !== undefined && <span className={styles.rowMeta}>{t(statusKey(attempt.status))}</span>}
               <span className={styles.rowAction}>
-                {running
-                  ? <Button variant="outline" onClick={() => { props.onCancel(route.routeId) }}>{t('oauthCancel')}</Button>
-                  : (
-                    <Button variant="outline" onClick={() => { props.onBegin(route.routeId) }}>
-                      {route.configured ? t('oauthSignInAgain') : route.label}
-                    </Button>
-                  )}
+                <RouteAction route={route} running={running} onBegin={props.onBegin} onCancel={props.onCancel} t={t} />
               </span>
             </div>
             {attempt !== undefined && attempt.status !== 'authorized' && (

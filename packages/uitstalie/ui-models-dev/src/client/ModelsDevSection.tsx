@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/ModelsDevSection
  */
 
-import { useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -15,7 +15,8 @@ import { fill, type ModelsDevKey } from './locales.ts'
 import { MyRoutes } from './MyRoutes.tsx'
 import { OAuthPanel } from './OAuthPanel.tsx'
 import { ProviderCard } from './ProviderCard.tsx'
-import type { ModelsDevState, ModelsDevStore, SubmitFailure } from './store.ts'
+import type { RouteDraft } from './route-edit.ts'
+import type { ModelsDevActions, ModelsDevState, SubmitFailure } from './store.ts'
 import styles from './ModelsDevSection.module.css'
 
 /** The dependency face injected into this page via slots inject. */
@@ -31,26 +32,6 @@ export interface ModelsDevSectionInjected {
   /** Copy for this page (the settings.models-dev namespace). */
   t: (key: ModelsDevKey) => string
 }
-
-/** The subset of store methods the page may call. */
-export type ModelsDevActions = Pick<ModelsDevStore,
-  | 'load'
-  | 'beginLogin'
-  | 'cancelLogin'
-  | 'answerPrompt'
-  | 'setAnswerDraft'
-  | 'startEditRoute'
-  | 'patchEditDraft'
-  | 'saveEditRoute'
-  | 'cancelEditRoute'
-  | 'deleteRoute'
-  | 'setFilter'
-  | 'toggleProvider'
-  | 'updateDraft'
-  | 'setModelMode'
-  | 'toggleModel'
-  | 'submit'
->
 
 /** Component props: the inject face flattened (tests may provide only some values). */
 export type ModelsDevSectionProps = Partial<InjectFace<ModelsDevSectionInjected>>
@@ -72,6 +53,24 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
   // All three are guaranteed under the assembly; Partial is the no-magic path for tests that pass props directly
   if (actions === undefined || useSnapshot === undefined || t === undefined) return null
   const state = useSnapshot(snapshot => snapshot)
+  // One stable handler per component prop: the panels are components, so a
+  // fresh arrow per render would defeat their memoization.
+  const retry = useCallback((): void => { void actions.load() }, [actions])
+  const submit = useCallback((): void => { void actions.submit() }, [actions])
+  const changeFilter = useCallback((value: string): void => { actions.setFilter(value) }, [actions])
+  const oauthActions = useMemo(() => ({
+    onBegin: (routeId: string): void => { void actions.beginLogin(routeId) },
+    onCancel: (routeId: string): void => { void actions.cancelLogin(routeId) },
+    onAnswer: (routeId: string, promptId: string): void => { void actions.answerPrompt(routeId, promptId) },
+    onAnswerDraft: (promptId: string, value: string): void => { actions.setAnswerDraft(promptId, value) },
+  }), [actions])
+  const routeActions = useMemo(() => ({
+    onStartEdit: (routeId: string): void => { actions.startEditRoute(routeId) },
+    onPatchDraft: (patch: Partial<RouteDraft>): void => { actions.patchEditDraft(patch) },
+    onSaveEdit: (): void => { void actions.saveEditRoute() },
+    onCancelEdit: (): void => { actions.cancelEditRoute() },
+    onDelete: (routeId: string): void => { void actions.deleteRoute(routeId) },
+  }), [actions])
 
   if (state.status === 'loading' || state.status === 'idle') {
     return <div className={styles.section}><span className={styles.notice}>{t('loading')}</span></div>
@@ -81,7 +80,7 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
       <div className={styles.section}>
         <span className={styles.errorText}>{fill(t('loadFailed'), { message: state.error ?? '' })}</span>
         <div className={styles.submitBar}>
-          <Button variant="outline" onClick={() => void actions.load()}>{t('retry')}</Button>
+          <Button variant="outline" onClick={retry}>{t('retry')}</Button>
         </div>
       </div>
     )
@@ -103,27 +102,20 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
         attempts={state.oauth.attempts}
         answerDrafts={state.oauth.answerDrafts}
         t={t}
-        onBegin={routeId => void actions.beginLogin(routeId)}
-        onCancel={routeId => void actions.cancelLogin(routeId)}
-        onAnswer={(routeId, promptId) => void actions.answerPrompt(routeId, promptId)}
-        onAnswerDraft={(promptId, value) => { actions.setAnswerDraft(promptId, value) }}
+        {...oauthActions}
       />
       <MyRoutes
         routes={state.myRoutes.routes}
         editing={state.myRoutes.editing}
         failure={state.myRoutes.failure}
         t={t}
-        onStartEdit={(routeId) => { actions.startEditRoute(routeId) }}
-        onPatchDraft={(patch) => { actions.patchEditDraft(patch) }}
-        onSaveEdit={() => void actions.saveEditRoute()}
-        onCancelEdit={() => { actions.cancelEditRoute() }}
-        onDelete={routeId => void actions.deleteRoute(routeId)}
+        {...routeActions}
       />
       <input
         className={styles.input}
         value={state.filter}
         placeholder={t('filterPlaceholder')}
-        onChange={(event) => { actions.setFilter(event.target.value) }}
+        onChange={(event) => { changeFilter(event.target.value) }}
       />
       {visible.length === 0 && (
         <span className={styles.notice}>{state.providers.length === 0 ? t('empty') : t('emptyFilter')}</span>
@@ -136,10 +128,7 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
             draft={state.drafts[provider.id]}
             models={state.models[provider.id]}
             t={t}
-            onToggle={(checked) => { actions.toggleProvider(provider, checked) }}
-            onPatch={(patch) => { actions.updateDraft(provider.id, patch) }}
-            onModelMode={(mode) => { actions.setModelMode(provider.id, mode) }}
-            onToggleModel={(modelId, checked) => { actions.toggleModel(provider.id, modelId, checked) }}
+            actions={actions}
           />
         ))}
       </div>
@@ -148,7 +137,7 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
           <Button
             variant="primary"
             disabled={state.submitting}
-            onClick={() => void actions.submit()}
+            onClick={submit}
           >
             {state.submitting ? t('adding') : fill(t('addSelected'), { count: String(selectedCount) })}
           </Button>

@@ -5,7 +5,9 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/ProviderCard
  */
 
+import { useCallback } from 'react'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
+import type { ModelsDevActions } from './store.ts'
 import type { ProviderDraft } from './draft.ts'
 import { OAUTH_BY_CATALOG_ID } from './draft.ts'
 import { fill, type ModelsDevKey } from './locales.ts'
@@ -19,22 +21,27 @@ export interface ProviderCardProps {
   draft: ProviderDraft | undefined
   models: readonly CatalogModelSummary[] | 'loading' | undefined
   t: (key: ModelsDevKey) => string
-  onToggle: (checked: boolean) => void
-  onPatch: (patch: Partial<ProviderDraft>) => void
-  onModelMode: (mode: ProviderDraft['modelMode']) => void
-  onToggleModel: (modelId: string, checked: boolean) => void
+  /** The store actions this row dispatches; it builds its own stable callbacks from the provider identity. */
+  actions: ModelsDevActions
 }
 
 /** The catalog row for one provider. */
 export function ProviderCard(props: ProviderCardProps) {
-  const { provider, draft, t } = props
+  const { provider, draft, t, actions } = props
+  const patch = useCallback((next: Partial<ProviderDraft>): void => { actions.updateDraft(provider.id, next) },
+    [actions, provider.id])
+  const modelMode = useCallback((mode: ProviderDraft['modelMode']): void => { actions.setModelMode(provider.id, mode) },
+    [actions, provider.id])
+  const toggleModel = useCallback((modelId: string, checked: boolean): void => {
+    actions.toggleModel(provider.id, modelId, checked)
+  }, [actions, provider.id])
   return (
     <div className={styles.rowCard}>
       <label className={styles.rowHead}>
         <input
           type="checkbox"
           checked={draft !== undefined}
-          onChange={(event) => { props.onToggle(event.target.checked) }}
+          onChange={(event) => { actions.toggleProvider(provider, event.target.checked) }}
         />
         <span className={styles.rowTitle}>{provider.name ?? provider.id}</span>
         <span className={styles.rowMeta}>{provider.id}</span>
@@ -49,9 +56,9 @@ export function ProviderCard(props: ProviderCardProps) {
           draft={draft}
           models={props.models}
           t={t}
-          onPatch={props.onPatch}
-          onModelMode={props.onModelMode}
-          onToggleModel={props.onToggleModel}
+          onPatch={patch}
+          onModelMode={modelMode}
+          onToggleModel={toggleModel}
         />
       )}
     </div>

@@ -7,6 +7,7 @@
  * @module @deepseek-ai/dsh-client-ui-memory/MemorySection
  */
 
+import { useCallback } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -71,6 +72,8 @@ function MemorySectionBody({ actions, useSnapshot, t }: {
   t: (key: MemoryKey) => string
 }) {
   const state = useSnapshot(snapshot => snapshot)
+  const save = useCallback((): void => { void actions.save() }, [actions])
+  const discard = useCallback((): void => { actions.discard() }, [actions])
 
   if (!state.available) return <p className={styles.notice}>{t('unavailable')}</p>
   return (
@@ -103,7 +106,7 @@ function MemorySectionBody({ actions, useSnapshot, t }: {
           variant="outline"
           size="sm"
           disabled={!state.dirty || state.saving || state.invalid.length > 0 || !state.writable}
-          onClick={() => { void actions.save() }}
+          onClick={save}
         >
           {state.saving ? t('saving') : t('save')}
         </Button>
@@ -111,7 +114,7 @@ function MemorySectionBody({ actions, useSnapshot, t }: {
           variant="ghost"
           size="sm"
           disabled={!state.dirty || state.saving}
-          onClick={() => { actions.discard() }}
+          onClick={discard}
         >
           {t('discard')}
         </Button>

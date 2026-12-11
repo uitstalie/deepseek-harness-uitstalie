@@ -41,7 +41,9 @@ function expectCordisAllocationWithinBudget(mib: number): void {
 
 async function painted(page: Page): Promise<void> {
   // Two rAF callbacks include a rendering opportunity, not a GPU presentation timestamp.
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await page.evaluate(() => new Promise<void>(resolve => {
+    requestAnimationFrame(() => { requestAnimationFrame(() => { resolve() }) })
+  }))
 }
 
 /** Read each served script's source map once. Cordis is bundled in the Web shell, whose scripts have maps; a script without one attributes nothing to Cordis. */

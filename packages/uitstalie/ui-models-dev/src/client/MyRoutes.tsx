@@ -5,6 +5,7 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/MyRoutes
  */
 
+import { useCallback, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
 import { JsonField, TextField } from './fields.tsx'
@@ -38,9 +39,17 @@ function RouteEditForm(props: {
   onPatch: (patch: Partial<RouteDraft>) => void
 }) {
   const { draft, t, onPatch } = props
+  const patch = useMemo(() => ({
+    displayName: (displayName: string): void => { onPatch({ displayName }) },
+    baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
+    apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
+    headersText: (headersText: string): void => { onPatch({ headersText }) },
+    bodyText: (bodyText: string): void => { onPatch({ bodyText }) },
+    defaultMaxTokensText: (defaultMaxTokensText: string): void => { onPatch({ defaultMaxTokensText }) },
+  }), [onPatch])
   return (
     <div className={styles.draftForm}>
-      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={(displayName) => { onPatch({ displayName }) }} />
+      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
       <label className={styles.field}>
         <span className={styles.fieldLabel}>{t('fieldProtocol')}</span>
         <select
@@ -51,8 +60,8 @@ function RouteEditForm(props: {
           {PROTOCOLS.map(protocol => <option key={protocol} value={protocol}>{protocol}</option>)}
         </select>
       </label>
-      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={(baseURL) => { onPatch({ baseURL }) }} />
-      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={(apiKeyRef) => { onPatch({ apiKeyRef }) }} />
+      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
+      <TextField label={t('fieldApiKeyRef')} value={draft.apiKeyRef} onChange={patch.apiKeyRef} />
       <label className={styles.field}>
         <span className={styles.fieldLabel}>{t('fieldOAuth')}</span>
         <select
@@ -64,9 +73,9 @@ function RouteEditForm(props: {
           {OAUTH_FLOW_CHOICES.map(flow => <option key={flow} value={flow}>{flow}</option>)}
         </select>
       </label>
-      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={(headersText) => { onPatch({ headersText }) }} />
-      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={(bodyText) => { onPatch({ bodyText }) }} />
-      <TextField label={t('fieldMaxTokens')} value={draft.defaultMaxTokensText} onChange={(defaultMaxTokensText) => { onPatch({ defaultMaxTokensText }) }} />
+      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
+      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
+      <TextField label={t('fieldMaxTokens')} value={draft.defaultMaxTokensText} onChange={patch.defaultMaxTokensText} />
     </div>
   )
 }
@@ -77,6 +86,36 @@ function failureText(failure: string, t: (key: ModelsDevKey) => string): string 
   if (failure === 'body') return t('routeFailureBody')
   if (failure === 'maxTokens') return t('routeFailureMaxTokens')
   return failure
+}
+
+/** One route's edit/delete or save/cancel control pair, with callbacks stable across list re-renders. */
+function RouteActions(props: {
+  routeId: string
+  editing: boolean
+  t: (key: ModelsDevKey) => string
+  onStartEdit: (routeId: string) => void
+  onSaveEdit: () => void
+  onCancelEdit: () => void
+  onDelete: (routeId: string) => void
+}) {
+  const { routeId, editing, t, onStartEdit, onSaveEdit, onCancelEdit, onDelete } = props
+  const startEdit = useCallback((): void => { onStartEdit(routeId) }, [onStartEdit, routeId])
+  const remove = useCallback((): void => { onDelete(routeId) }, [onDelete, routeId])
+  const save = useCallback((): void => { onSaveEdit() }, [onSaveEdit])
+  const cancel = useCallback((): void => { onCancelEdit() }, [onCancelEdit])
+  return editing
+    ? (
+      <>
+        <Button variant="outline" onClick={save}>{t('routeSave')}</Button>
+        <Button variant="outline" onClick={cancel}>{t('oauthCancel')}</Button>
+      </>
+    )
+    : (
+      <>
+        <Button variant="outline" onClick={startEdit}>{t('routeEdit')}</Button>
+        <Button variant="outline" onClick={remove}>{t('routeDelete')}</Button>
+      </>
+    )
 }
 
 /** "My routes" management area (renders nothing when there are no routes). */
@@ -99,19 +138,15 @@ export function MyRoutes(props: MyRoutesProps) {
               <span className={styles.badge}>{route.protocol}</span>
               {route.oauth !== undefined && <span className={styles.badge}>{route.oauth}</span>}
               <span className={styles.rowAction}>
-                {isEditing
-                  ? (
-                    <>
-                      <Button variant="outline" onClick={() => { props.onSaveEdit() }}>{t('routeSave')}</Button>
-                      <Button variant="outline" onClick={() => { props.onCancelEdit() }}>{t('oauthCancel')}</Button>
-                    </>
-                  )
-                  : (
-                    <>
-                      <Button variant="outline" onClick={() => { props.onStartEdit(routeId) }}>{t('routeEdit')}</Button>
-                      <Button variant="outline" onClick={() => { props.onDelete(routeId) }}>{t('routeDelete')}</Button>
-                    </>
-                  )}
+                <RouteActions
+                  routeId={routeId}
+                  editing={isEditing}
+                  t={t}
+                  onStartEdit={props.onStartEdit}
+                  onSaveEdit={props.onSaveEdit}
+                  onCancelEdit={props.onCancelEdit}
+                  onDelete={props.onDelete}
+                />
               </span>
             </div>
             {isEditing && (

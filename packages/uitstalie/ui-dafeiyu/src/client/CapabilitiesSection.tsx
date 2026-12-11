@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-client-ui-dafeiyu/CapabilitiesSection
  */
 
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { CapabilityStatus } from '@deepseek-ai/dsh-dafeiyu/types'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -56,11 +56,12 @@ function CapabilityRow(props: {
   readonly pending: boolean
   readonly t: (key: CapabilityKey) => string
   readonly openSection: SettingsSectionOwnerProps['openSection']
-  readonly onToggle: (enabled: boolean) => void
+  readonly setEnabled: (id: string, enabled: boolean) => Promise<void>
 }) {
-  const { entry, pending, t, openSection, onToggle } = props
+  const { entry, pending, t, openSection, setEnabled } = props
   const name = entry.label ?? entry.id
   const sectionId = entry.settings?.sectionId
+  const toggle = useCallback((enabled: boolean) => { void setEnabled(entry.id, enabled) }, [setEnabled, entry.id])
   return (
     <li className={styles.item}>
       <div className={styles.head}>
@@ -80,7 +81,7 @@ function CapabilityRow(props: {
           aria-label={fill(t(entry.enabled ? 'turnOff' : 'turnOn'), { name })}
           className={entry.enabled ? `${styles.toggle} ${styles.toggleOn}` : styles.toggle}
           disabled={pending || !entry.present}
-          onClick={() => { onToggle(!entry.enabled) }}
+          onClick={() => { toggle(!entry.enabled) }}
         >
           <span className={styles.track} aria-hidden="true"><span className={styles.knob} /></span>
           <span className={styles.toggleLabel}>{t(entry.enabled ? 'stateActive' : 'stateDisabled')}</span>
@@ -143,7 +144,7 @@ export function CapabilitiesSection(props: CapabilitiesSectionProps) {
             pending={state.pending === entry.id}
             t={t}
             openSection={openSection}
-            onToggle={(enabled) => { void actions.setEnabled(entry.id, enabled) }}
+            setEnabled={actions.setEnabled}
           />
         ))}
       </ul>

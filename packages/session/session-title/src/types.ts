@@ -8,8 +8,6 @@
  * @module @deepseek-ai/dsh-session-title/types
  */
 
-export {}
-
 import type { Branded } from '@deepseek-ai/dsh-brand'
 import type { OptionalSessionSeq, SessionSeq } from '@deepseek-ai/dsh-session/types'
 

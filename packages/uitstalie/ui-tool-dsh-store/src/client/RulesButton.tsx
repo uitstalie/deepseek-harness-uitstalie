@@ -10,7 +10,8 @@
  * @module @deepseek-ai/dsh-client-ui-tool-dsh-store/RulesButton
  */
 
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import {
   Button,
   CodeBlock,
@@ -59,12 +60,13 @@ export function SessionRulesMenuItem({ sessionId, displayTitle, useWorkspaces, u
   const workspace = useWorkspaces(snapshot => snapshot.items.find(item => item.sessionIds.includes(sessionId)))
   if (workspace === undefined) return null
   const [, setMenuOpen] = useMenuOpenState()
+  const dismiss = useCallback((): void => { setMenuOpen(false) }, [setMenuOpen])
   return (
     <WorkspaceRulesMenuItem
       workspaceId={workspace.workspaceId}
       label={workspace.title}
       displayTitle={displayTitle}
-      dismiss={() => { setMenuOpen(false) }}
+      dismiss={dismiss}
       {...injected}
     />
   )
@@ -75,13 +77,24 @@ type MenuModal =
   | { kind: 'list'; title: string; entries: readonly { path: string; size: number }[] }
   | RuleModal
 
+/** One rule entry of the modal list, with a click callback stable across list re-renders. */
+function RuleEntryButton(props: {
+  path: string
+  openRule: (path: string) => Promise<void>
+  children: string
+}) {
+  const { path, openRule } = props
+  const open = useCallback((): void => { void openRule(path) }, [openRule, path])
+  return <Button variant="outline" onClick={open}>{props.children}</Button>
+}
+
 /** Session-menu rules entry: opens a modal list instead of anchoring a row menu. */
 function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, loadRules, loadRule }: RulesButtonProps & {
   readonly displayTitle: string
   readonly dismiss: () => void
 }) {
   const [modal, setModal] = useState<MenuModal | null>(null)
-  const open = async (): Promise<void> => {
+  const open = useCallback(async (): Promise<void> => {
     dismiss()
     const result = await loadRules(workspaceId)
     if (!result.ok) {
@@ -93,14 +106,15 @@ function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, 
       return
     }
     setModal({ kind: 'list', title: t('title', { name: label }), entries: result.value.entries })
-  }
-  const openRule = async (path: string): Promise<void> => {
+  }, [dismiss, loadRules, workspaceId, t, label])
+  const openRule = useCallback(async (path: string): Promise<void> => {
     setModal({ kind: 'notice', title: path, body: t('loading') })
     const result = await loadRule(workspaceId, path)
     setModal(result.ok
       ? { kind: 'rule', title: path, body: result.value.text }
       : { kind: 'alert', title: path, body: t('ruleFailed', { message: result.error.message }) })
-  }
+  }, [loadRule, workspaceId, t])
+  const closeModal = useCallback((): void => { setModal(null) }, [])
   return (
     <>
       <button
@@ -116,16 +130,16 @@ function WorkspaceRulesMenuItem({ workspaceId, label, displayTitle, dismiss, t, 
       {modal !== null && (
         <Modal
           open
-          onClose={() => { setModal(null) }}
+          onClose={closeModal}
           closeLabel={t('close')}
           title={modal.title}
-          footer={<Button variant="outline" onClick={() => { setModal(null) }}>{t('close')}</Button>}
+          footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
         >
           {modal.kind === 'list'
             ? (
               <div className={css.ruleList}>
                 {modal.entries.map(entry => (
-                  <Button key={entry.path} variant="outline" onClick={() => { void openRule(entry.path) }}>{entry.path}</Button>
+                  <RuleEntryButton key={entry.path} path={entry.path} openRule={openRule}>{entry.path}</RuleEntryButton>
                 ))}
               </div>
             )
@@ -172,7 +186,7 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
   const trigger = useRef<HTMLButtonElement>(null)
 
   /** Load the workspace's rules: a menu when there are any, a notice otherwise. */
-  const openMenu = async (): Promise<void> => {
+  const openMenu = useCallback(async (): Promise<void> => {
     const result = await loadRules(workspaceId)
     if (!result.ok) {
       setModal({ title: t('title', { name: label }), body: t('loadFailed', { message: result.error.message }), kind: 'alert' })
@@ -183,17 +197,24 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
       return
     }
     setEntries(result.value.entries)
-  }
+  }, [loadRules, workspaceId, t, label])
 
   /** Read one rule into the dialog; the menu closes first so focus returns to the mark. */
-  const openRule = async (path: string): Promise<void> => {
+  const openRule = useCallback(async (path: string): Promise<void> => {
     setEntries(null)
     setModal({ title: path, body: t('loading'), kind: 'notice' })
     const result = await loadRule(workspaceId, path)
     setModal(result.ok
       ? { title: path, body: result.value.text, kind: 'rule' }
       : { title: path, body: t('ruleFailed', { message: result.error.message }), kind: 'alert' })
-  }
+  }, [loadRule, workspaceId, t])
+  const selectRule = useCallback((id: string): void => { void openRule(id) }, [openRule])
+  const closeMenu = useCallback((): void => { setEntries(null) }, [])
+  const triggerMenu = useCallback((event: MouseEvent<HTMLButtonElement>): void => {
+    event.stopPropagation()
+    void openMenu()
+  }, [openMenu])
+  const closeModal = useCallback((): void => { setModal(null) }, [])
 
   return (
     <>
@@ -203,8 +224,8 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
         align="end"
         side="bottom"
         items={(entries ?? []).map(entry => ({ id: entry.path, label: entry.path }))}
-        onSelect={(id) => { void openRule(id) }}
-        onClose={() => { setEntries(null) }}
+        onSelect={selectRule}
+        onClose={closeMenu}
         anchor={(
           <Tooltip label={t('button')} side="bottom" align="end" delayMs={500}>
             <Button
@@ -213,7 +234,7 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
               className={css.trigger}
               aria-label={t('buttonAria', { name: label })}
               icon={<IconChecklistOutlineRegular size={14} />}
-              onClick={(event) => { event.stopPropagation(); void openMenu() }}
+              onClick={triggerMenu}
             />
           </Tooltip>
         )}
@@ -221,10 +242,10 @@ export function RulesButton({ workspaceId, label, t, loadRules, loadRule }: Rule
       {modal !== null && (
         <Modal
           open
-          onClose={() => { setModal(null) }}
+          onClose={closeModal}
           closeLabel={t('close')}
           title={modal.title}
-          footer={<Button variant="outline" onClick={() => { setModal(null) }}>{t('close')}</Button>}
+          footer={<Button variant="outline" onClick={closeModal}>{t('close')}</Button>}
         >
           {modal.kind === 'rule'
             ? <CodeBlock code={modal.body} copyLabel={t('copy')} copiedLabel={t('copied')} />
