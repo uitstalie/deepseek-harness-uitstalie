@@ -708,7 +708,7 @@ declare class Session implements SessionInterface {
    * union: its two branches return exactly the two overloads' results, which
    * TypeScript cannot distribute over one implementation signature.
    */
-  readonly append: SessionAppendSignatures['append'];
+  append: SessionAppendSignatures['append'];
   /**
      * The {@link EpochHeader} in force after the log's last header event — the
      * header the NEXT request will be compared against — or undefined before

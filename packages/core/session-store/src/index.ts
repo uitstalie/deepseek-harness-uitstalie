@@ -372,7 +372,7 @@ export class Session implements SessionInterface {
    * union: its two branches return exactly the two overloads' results, which
    * TypeScript cannot distribute over one implementation signature.
    */
-  readonly append: SessionAppendSignatures['append'] = (((
+  append: SessionAppendSignatures['append'] = (((
     type: SessionEventType | readonly SessionEventInput[],
     data?: SessionEventMap[SessionEventType],
     opts?: AppendMetadata,
