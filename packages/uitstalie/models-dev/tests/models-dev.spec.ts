@@ -32,7 +32,7 @@ async function mountCatalog(ctx: Context) {
       },
     },
   }))
-  const catalog = ctx[Context.root].modelsDev
+  const catalog = ctx.modelsDev
   await catalog.whenReady()
   return catalog
 }
@@ -114,7 +114,7 @@ test('injects configured body fields into DeepSeek requests via the api-extensio
   await ctx.plugin(DeepSeekLlmApiExtensionRegistry)
   await ctx.plugin(extraParams)
 
-  const prepared = await ctx[Context.root].deepseekLlmApiExtensions.prepare({
+  const prepared = await ctx.deepseekLlmApiExtensions.prepare({
     hostname: 'api.deepseek.com',
     body: { model: 'deepseek-v4-flash', messages: [] },
     signal: new AbortController().signal,
@@ -127,7 +127,7 @@ test('injects configured body fields into DeepSeek requests via the api-extensio
 
   // 未知模型只拿 provider 级字段（provider 级配置对该 provider 所有模型生效），
   // 不含 flash 的 model 级字段
-  const unknown = await ctx[Context.root].deepseekLlmApiExtensions.prepare({
+  const unknown = await ctx.deepseekLlmApiExtensions.prepare({
     hostname: 'api.deepseek.com',
     body: { model: 'good-model', messages: [] },
     signal: new AbortController().signal,
@@ -140,7 +140,7 @@ test('catalog service is removed with its fiber', async () => {
   const fiber = ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: FIXTURE_URL }))
   await fiber
   await fiber.dispose()
-  expect(ctx[Context.root].get('modelsDev', false)).toBeUndefined()
+  expect(ctx.get('modelsDev', false)).toBeUndefined()
 })
 
 test('@Remote catalog queries serve provider and model summaries for the settings page', async () => {
@@ -185,7 +185,7 @@ test('a corrupt cache is reported and replaced by a successful fetch instead of 
 
   const ctx = new Context()
   await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: 'http://test.local/models.json', cachePath }))
-  const catalog = ctx[Context.root].modelsDev
+  const catalog = ctx.modelsDev
   // 坏缓存不能让首次加载失败：ready settle，目录来自重新拉取
   await expect(catalog.whenReady()).resolves.toBeUndefined()
   expect(catalog.source).toBe('network')
@@ -204,7 +204,7 @@ test('a corrupt cache with a failed fetch leaves the catalog empty without rejec
 
   const ctx = new Context()
   await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({ sourceUrl: 'http://test.local/models.json', cachePath }))
-  const catalog = ctx[Context.root].modelsDev
+  const catalog = ctx.modelsDev
   await expect(catalog.whenReady()).resolves.toBeUndefined()
   expect(catalog.source).toBe('none')
   expect(catalog.listProviders()).toEqual([])
