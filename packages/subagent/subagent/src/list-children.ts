@@ -6,7 +6,6 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session'
-import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import type { SubagentListEntry } from './control-types.ts'
 import { SubagentError } from './error.ts'
 import { isAgentName, joinAgentPath } from './names.ts'
@@ -104,12 +103,16 @@ export async function listDescendants(
       children = entry.mode === 'external' ? [] : await readChildren(entry.id)
     } catch (error) {
       if (error instanceof SubagentError) throw error
+      // The query package is optional, so its class cannot be imported at
+      // module scope; the name and the code together still keep a foreign
+      // error that happens to carry a query code out of the corrupt branch.
+      const queryError = error as { name?: unknown; code?: unknown }
       result.push({
         kind: 'diagnostic', id: entry.id, ...at,
         // Only this package's own error type can name a corrupt branch; a foreign
         // error that happens to carry the same string is an unknown failure.
-        reason: error instanceof SessionQueryError
-          && (error.code === 'SESSION_QUERY_CORRUPT_SESSION' || error.code === 'SESSION_QUERY_SOURCE_CONFLICT')
+        reason: queryError.name === 'SessionQueryError'
+          && (queryError.code === 'SESSION_QUERY_CORRUPT_SESSION' || queryError.code === 'SESSION_QUERY_SOURCE_CONFLICT')
           ? 'corrupt' : 'unavailable',
       })
       continue

@@ -131,6 +131,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns card state, user actions and status notices; card kinds register their actions and handlers.',
   },
   {
+    key: 'feature',
+    pkg: 'feature',
+    title: 'Feature switches',
+    mode: 'service',
+    note: 'Resolves each experimental feature flag from validated configuration, falls back to its runtime default, and persists a user override through settings.',
+  },
+  {
     key: 'pluginRecommendations',
     pkg: 'plugin-recommendations',
     title: 'Explicit-need plugin recommendations',

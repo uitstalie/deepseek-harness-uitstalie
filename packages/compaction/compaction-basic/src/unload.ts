@@ -284,6 +284,7 @@ export function unloadTurnPointer(sessionId: string, selection: UnloadTurnSelect
  * @param policy - resolved unloading policy.
  * @param meter - token meter pricing each candidate.
  * @param currentTurn - turn number in progress; results from this turn stay.
+ * @param decisions - per-turn decision records the prune must keep, when the caller tracks them.
  * @returns the batch and the count of candidates deferred by the budget.
  */
 export function selectUnloadBatch(
