@@ -645,12 +645,16 @@ describe('client bundle externals gate', () => {
       Array.isArray(entry) ? pluginNames(entry) : [(entry as { name?: string }).name].filter(name => name !== undefined))
   }
 
-  function externalsFixture(source: string): string {
+  function externalsFixture(source: string, external: readonly string[] = []): string {
     const root = mkdtempSync(join(tmpdir(), 'dsh-client-externals-'))
     onTestFinished(() => { rmSync(root, { recursive: true, force: true }) })
     const entry = join(root, 'lib/types/client/index.js')
     mkdirSync(dirname(entry), { recursive: true })
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: REQUESTING, type: 'module' }))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({
+      name: REQUESTING,
+      type: 'module',
+      ...(external.length === 0 ? {} : { dsh: { client: { platform: 'web', external } } }),
+    }))
     writeFileSync(entry, source)
     return root
   }
@@ -686,7 +690,7 @@ describe('client bundle externals gate', () => {
   })
 
   it('keeps the requesting package\'s own declared module request external', async () => {
-    const root = externalsFixture(`export { value } from ${JSON.stringify(DECLARED)}\n`)
+    const root = externalsFixture(`export { value } from ${JSON.stringify(DECLARED)}\n`, [DECLARED])
 
     await expect(bundleFixture(root)).resolves.toContain(DECLARED)
   })
@@ -699,9 +703,10 @@ describe('client bundle externals gate', () => {
     for (const configPath of configPaths) {
       const loaded = await import(pathToFileURL(resolve(root, configPath)).href) as { default?: unknown }
       if (typeof loaded.default !== 'function') continue
-      const configs = (loaded.default as (input: { env: Record<string, string> }) => UserConfig[])({
+      const produced = (loaded.default as (input: { env: Record<string, string> }) => UserConfig | UserConfig[])({
         env: { DSH_BUILD_FACE: 'client' },
       })
+      const configs = Array.isArray(produced) ? produced : [produced]
       if (isStaticLinkedConfig(configs)) continue
       for (const config of configs.filter(config => config.platform === 'browser')) {
         const names = pluginNames(config.plugins)
