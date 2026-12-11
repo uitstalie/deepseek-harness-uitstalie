@@ -47,6 +47,7 @@
     "@deepseek-ai/dsh-subprocess": "workspace:*"
   },
   "dependencies": {
+    "@deepseek-ai/dsh-shell-result-meta": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "zod": "4.6.6"
   },

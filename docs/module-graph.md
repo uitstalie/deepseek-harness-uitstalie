@@ -8,6 +8,7 @@ Peer dependencies among the `@deepseek-ai/dsh-*` harness packages. A peer means 
 ```mermaid
 flowchart TD
   subgraph group_util["packages/util"]
+    pkg_ask_user_schema["ask-user-schema"]
     pkg_atomic_write["atomic-write"]
     pkg_brand["brand"]
     pkg_chunked_list["chunked-list"]
@@ -23,6 +24,7 @@ flowchart TD
     pkg_package_manifest["package-manifest"]
     pkg_plugin_detail["plugin-detail"]
     pkg_plugin_market_index["plugin-market-index"]
+    pkg_shell_result_meta["shell-result-meta"]
     pkg_timeout["timeout"]
     pkg_util_bwrap["util-bwrap"]
     pkg_util_code_language["util-code-language"]
@@ -1853,6 +1855,7 @@ flowchart TD
 <!-- BEGIN GENERATED module-graph:packages -->
 | `package` | `group` | `peerDependencies` |
 | --- | --- | --- |
+| [`ask-user-schema`](../packages/util/ask-user-schema) | `util` | — |
 | [`brand`](../packages/util/brand) | `util` | — |
 | [`chunked-list`](../packages/util/chunked-list) | `util` | — |
 | [`deque`](../packages/util/deque) | `util` | — |
@@ -1867,6 +1870,7 @@ flowchart TD
 | [`package-manifest`](../packages/util/package-manifest) | `util` | — |
 | [`plugin-detail`](../packages/util/plugin-detail) | `util` | — |
 | [`plugin-market-index`](../packages/util/plugin-market-index) | `util` | — |
+| [`shell-result-meta`](../packages/util/shell-result-meta) | `util` | — |
 | [`timeout`](../packages/util/timeout) | `util` | — |
 | [`util-code-language`](../packages/util/code-language) | `util` | — |
 | [`util-crypto`](../packages/util/crypto) | `util` | — |

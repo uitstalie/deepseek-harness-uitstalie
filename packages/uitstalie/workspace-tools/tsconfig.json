@@ -39,6 +39,9 @@
       "path": "../../util/error"
     },
     {
+      "path": "../../util/ask-user-schema"
+    },
+    {
       "path": "../../util/home-paths"
     },
     {

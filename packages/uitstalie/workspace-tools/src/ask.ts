@@ -13,6 +13,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { askUserQuestionOutputSchema, askUserQuestionParameters } from '@deepseek-ai/dsh-ask-user-schema'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -69,61 +70,11 @@ export function askUserQuestionPlusTool(ctx: Context): ToolDefinition {
       + 'When a non-super turn was started by another agent (a `[workspace_message]` or `[workspace_session]` header), '
       + 'this tool refuses: send the question to that Session with `workspace_message.send` instead, because the super '
       + 'agent is the only party that talks to the person. A super-agent turn always reaches the person.',
-    parameters: {
-      questions: {
-        type: 'array',
-        required: true,
-        description: 'Questions to ask the user before continuing.',
-        items: {
-          type: 'object',
-          additionalProperties: true,
-          properties: {
-            id: { type: 'string', required: true, description: 'Stable id for this question; echoed in the answer.' },
-            question: { type: 'string', required: true, description: 'The specific question to ask the user.' },
-            header: {
-              type: 'string',
-              description: 'Optional short heading for the question, such as "Confirm" or "Choose Mode".',
-            },
-            options: {
-              type: 'array',
-              description: 'Optional choices to show the user. If you recommend one, put it first and append "(Recommended)" to that label.',
-              items: {
-                type: 'object',
-                additionalProperties: true,
-                properties: {
-                  label: { type: 'string', required: true, description: 'Short user-facing option label.' },
-                  description: { type: 'string', description: 'One sentence explaining the tradeoff or impact.' },
-                },
-              },
-            },
-            multi_select: {
-              type: 'boolean',
-              description: 'Whether the user may select more than one option. Defaults to false.',
-            },
-          },
-        },
-      },
-    },
+    parameters: askUserQuestionParameters,
     output: {
       schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          answers: {
-            type: 'array',
-            required: true,
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                id: { type: 'string', required: true },
-                selected: { type: 'array', required: true, items: { type: 'string' } },
-                custom: { type: 'string' },
-              },
-            },
-          },
-          forwardedTo: { type: 'string' },
-        },
+        ...askUserQuestionOutputSchema,
+        properties: { ...askUserQuestionOutputSchema.properties, forwardedTo: { type: 'string' } },
       },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
     },

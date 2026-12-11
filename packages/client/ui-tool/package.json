@@ -88,6 +88,7 @@
     "@deepseek-ai/dsh-client-ui-context-menu": "workspace:*",
     "@deepseek-ai/dsh-api-session-controller": "workspace:*",
     "@deepseek-ai/dsh-session-projection": "workspace:*",
+    "@deepseek-ai/dsh-shell-result-meta": "workspace:*",
     "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*"
   },
   "files": [

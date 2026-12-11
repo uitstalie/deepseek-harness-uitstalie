@@ -8348,6 +8348,9 @@ importers:
       '@deepseek-ai/dsh-session-store':
         specifier: workspace:*
         version: link:../../core/session-store
+      '@deepseek-ai/dsh-shell-result-meta':
+        specifier: workspace:*
+        version: link:../../util/shell-result-meta
       '@deepseek-ai/dsh-spill':
         specifier: workspace:*
         version: link:../../spill/spill
@@ -17658,6 +17661,9 @@ importers:
 
   packages/interaction/tool-ask-user:
     dependencies:
+      '@deepseek-ai/dsh-ask-user-schema':
+        specifier: workspace:*
+        version: link:../../util/ask-user-schema
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -21026,6 +21032,9 @@ importers:
 
   packages/shell/tool-bash:
     dependencies:
+      '@deepseek-ai/dsh-shell-result-meta':
+        specifier: workspace:*
+        version: link:../../util/shell-result-meta
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -24255,6 +24264,9 @@ importers:
       '@deepseek-ai/dsh-agent':
         specifier: workspace:*
         version: link:../../core/agent
+      '@deepseek-ai/dsh-ask-user-schema':
+        specifier: workspace:*
+        version: link:../../util/ask-user-schema
       '@deepseek-ai/dsh-dafeiyu':
         specifier: workspace:*
         version: link:../dafeiyu
@@ -24307,6 +24319,15 @@ importers:
       '@deepseek-ai/dsh-sandbox-policy':
         specifier: workspace:*
         version: link:../../sandbox/sandbox-policy
+
+  packages/util/ask-user-schema:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
 
   packages/util/atomic-write:
     devDependencies:
@@ -24482,6 +24503,12 @@ importers:
       '@deepseek-ai/dsh-subprocess':
         specifier: workspace:*
         version: link:../../subprocess/subprocess
+
+  packages/util/shell-result-meta:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
 
   packages/util/text-search:
     dependencies:

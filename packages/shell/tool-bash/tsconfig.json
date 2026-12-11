@@ -54,6 +54,9 @@
       "path": "../../subprocess/subprocess"
     },
     {
+      "path": "../../util/shell-result-meta"
+    },
+    {
       "path": "../../experimental/environment"
     }
   ]

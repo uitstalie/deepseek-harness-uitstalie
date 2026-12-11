@@ -3,6 +3,7 @@ import type { TerminalBlockLabels, TerminalBlockProps } from '@deepseek-ai/dsh-c
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { isAbsoluteWorkspacePath, resolveWorkspacePath } from '@deepseek-ai/dsh-util-workspace-path'
 import { hasSpillNotice } from '@deepseek-ai/dsh-spill-policy/notice'
+import { shellResultMeta } from '@deepseek-ai/dsh-shell-result-meta'
 import type { ToolCallBlock } from './tool-call-model.ts'
 import { parsedToolCall, singleResultText } from './raw-tool-call.ts'
 import { recordedAbsolutePath } from './recorded-path.ts'
@@ -282,43 +283,6 @@ function terminalSendCall(name: string, args: Record<string, unknown>): Terminal
     sessionId,
     background: background === true,
   }
-}
-
-/**
- * The terminal fields a settled foreground shell result records in its
- * persisted `meta`: the output body the model-facing text also starts with,
- * and one of the two ways the process ended.
- */
-interface ShellResultMeta {
-  /** The marker-free output body the model saw, minus the exit-status marker. */
-  output: string
-  /** The process exit code, `null` when it ended without one; absent for a signal kill. */
-  exitCode?: number | null
-  /** The signal that killed the process; absent for an exit. */
-  signal?: string
-}
-
-/**
- * Read the exit status and output body a settled shell result recorded, instead
- * of re-deriving them from the model-facing text: a command whose own output
- * ends in a marker-like line keeps that line, and a card never invents a status
- * it was not told.
- * @param meta - the settled tool result's persisted presentation metadata.
- * @returns the recorded output and exit status, or `undefined` when the result
- *   carries none (a result recorded before these fields existed, or a malformed
- *   payload), which renders its model-facing text verbatim without an exit pill.
- */
-function shellResultMeta(meta: unknown): ShellResultMeta | undefined {
-  if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return undefined
-  const { output, exitCode, signal } = meta as Record<string, unknown>
-  if (typeof output !== 'string') return undefined
-  // The producer records exactly one of the two: a signal kill has no exit code,
-  // and an exit has no signal.
-  if (typeof signal === 'string') return exitCode === undefined ? { output, signal } : undefined
-  if (signal !== undefined) return undefined
-  if (typeof exitCode === 'number' && Number.isInteger(exitCode)) return { output, exitCode }
-  if (exitCode === null) return { output, exitCode }
-  return undefined
 }
 
 /**

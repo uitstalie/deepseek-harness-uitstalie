@@ -7,6 +7,8 @@
 import type { ShellRunResult, ShellSandboxInfo, CollectedOutput } from '@deepseek-ai/dsh-shell'
 import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { escalationHintMarker, sandboxDenialMarker } from '@deepseek-ai/dsh-sandbox'
+export { shellResultMeta } from '@deepseek-ai/dsh-shell-result-meta'
+export type { ShellResultMeta } from '@deepseek-ai/dsh-shell-result-meta'
 
 /** Append the truncation notice (with the full-output spill path) to a stream's text. */
 function streamText(output: CollectedOutput): string {
@@ -79,41 +81,6 @@ export function renderResult(
 
   if (!body.endsWith('\n')) body += '\n'
   return body + markers.join('\n')
-}
-
-/**
- * The terminal fields one settled foreground run records in its persisted
- * presentation metadata: the marker-free output body and how the process ended.
- */
-export interface ShellResultMeta {
-  /** The output body {@link renderResultBody} produced for this run. */
-  output: string
-  /** The process exit code, `null` when it ended without one; absent for a signal kill. */
-  exitCode?: number | null
-  /** The signal that killed the process; absent for an exit. */
-  signal?: string
-}
-
-/**
- * Narrow a settled result's persisted presentation metadata to its terminal
- * fields. Presentation reads them instead of re-parsing the model-facing text,
- * so a command whose own output ends in a marker-like line keeps that line.
- * @param meta - the tool result's persisted `meta` payload.
- * @returns the recorded output and exit status, or `undefined` for metadata
- *   recorded before these fields existed or with a malformed payload, where
- *   presentation falls back to the model-facing text and no exit pill.
- */
-export function shellResultMeta(meta: unknown): ShellResultMeta | undefined {
-  if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return undefined
-  const { output, exitCode, signal } = meta as Record<string, unknown>
-  if (typeof output !== 'string') return undefined
-  // The projection records exactly one of the two: a signal kill has no exit
-  // code, and an exit has no signal.
-  if (typeof signal === 'string') return exitCode === undefined ? { output, signal } : undefined
-  if (signal !== undefined) return undefined
-  if (typeof exitCode === 'number' && Number.isInteger(exitCode)) return { output, exitCode }
-  if (exitCode === null) return { output, exitCode }
-  return undefined
 }
 
 /**

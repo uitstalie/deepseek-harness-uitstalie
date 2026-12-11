@@ -106,6 +106,8 @@ const PACKAGE_LIBRARIES: Readonly<Record<string, string>> = {
   'packages/util/native-command': 'Host-side subprocess runner utility.',
   'packages/util/output-retention': 'Zero-dependency retention utility.',
   'packages/util/bwrap': 'Bubblewrap argument and diagnostic library consumed by sandbox-local.',
+  'packages/util/shell-result-meta': 'Settled shell-result terminal metadata reader shared by the Host renderer and the Client card.',
+  'packages/util/ask-user-schema': 'Ask-user tool wire schema shared by the tool and its workspace variant.',
   'packages/util/file-operations': 'Shared file-operation rules and FileSystem methods for providers; no plugin entry.',
   'packages/util/package-manifest': 'Shared package manifest declarations with type-only exports.',
   'packages/util/plugin-detail': 'Plugin detail document library.',
