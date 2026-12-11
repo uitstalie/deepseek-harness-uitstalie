@@ -42,9 +42,6 @@
       "path": "../../util/home-paths"
     },
     {
-      "path": "../../interaction/tool-ask-user"
-    },
-    {
       "path": "../../workspace/workspace"
     },
     {

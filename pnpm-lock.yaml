@@ -24285,9 +24285,6 @@ importers:
       '@deepseek-ai/dsh-store-atom':
         specifier: workspace:*
         version: link:../store-atom
-      '@deepseek-ai/dsh-tool-ask-user':
-        specifier: workspace:*
-        version: link:../../interaction/tool-ask-user
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
