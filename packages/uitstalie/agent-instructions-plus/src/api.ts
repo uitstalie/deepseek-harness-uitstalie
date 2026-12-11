@@ -19,6 +19,8 @@
 
 import { createHash } from 'node:crypto'
 import type {} from '@deepseek-ai/dsh-working-directory'
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+import type {} from '@deepseek-ai/dsh-feature'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'

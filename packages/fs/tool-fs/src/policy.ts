@@ -18,6 +18,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-tool-policy'
+// Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
+import type {} from '@deepseek-ai/dsh-feature'
 import type { FileAccessOperation } from '@deepseek-ai/dsh-tool-policy'
 
 /**
