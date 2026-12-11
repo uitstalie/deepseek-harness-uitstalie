@@ -137,6 +137,13 @@ Registry service for the prompt inputs assembled before each model step.
 
 ```ts cordis-catalog
 /**
+ * Escape both system-reminder delimiters in contribution text so a section cannot open or close the frame.
+ * @param text - contribution text that may carry a structural tag.
+ * @returns the text with both delimiters escaped.
+ */
+neutralizeSystemReminder(text: string): string
+
+/**
  * Register a section; the nearest scope wins, then the latest registration
  * within that scope. Disposal reveals the next live definition. Retirement
  * is admitted only after no registration remains in the visible scope chain.

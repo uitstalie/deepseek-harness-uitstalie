@@ -262,7 +262,7 @@ export const PERSONA_PREFIX_SECTION = 'deployment:persona-prefix'
 export const PERSONA_SUFFIX_SECTION = 'deployment:persona-suffix'
 
 /** Section name of the harness-owned safety boundary. */
-export const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
+const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
 
 /**
  * The safety boundary text. It is not configurable: no style, persona, seat, or
@@ -270,7 +270,7 @@ export const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
  * or workspace rule. The label and the rule are separate Markdown paragraphs so
  * a pinned system prompt keeps one line per paragraph under `verify-md-wrap`.
  */
-export const HARD_BOUNDARY_TEXT = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const HARD_BOUNDARY_TEXT = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
 
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/
@@ -400,7 +400,7 @@ export function renderContextSnapshot(assembly: PromptAssembly): string {
  * @param text - contribution text that may carry a structural tag.
  * @returns the text with both reminder delimiters escaped.
  */
-export function neutralizeSystemReminder(text: string): string {
+function neutralizeSystemReminder(text: string): string {
   return text.replace(/<(\/?)(system-reminder)(\s*>)/gi, (_match, slash: string, name: string, tail: string) =>
     `<\\${slash}${name}${tail}`)
 }
@@ -529,6 +529,15 @@ class PromptLayer implements ScopeLayer {
 
 /** Registry service for the prompt inputs assembled before each model step. */
 export class SystemPrompt extends Service {
+  /**
+   * Escape both system-reminder delimiters in contribution text so a section cannot open or close the frame.
+   * @param text - contribution text that may carry a structural tag.
+   * @returns the text with both delimiters escaped.
+   */
+  neutralizeSystemReminder(text: string): string {
+    return neutralizeSystemReminder(text)
+  }
+
   static inject = ['sessionProjections']
   static Config: z<Config> = z.object({
     includeHarnessIdentity: z.boolean().default(true),

@@ -17,14 +17,13 @@ import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import { installTurnArchiveAdmission } from './archive-admission.ts'
 import type { Agent, TurnBoundaryProjection } from './types.ts'
 import type { AgentOptions, AgentRole, SessionStartSource } from './runtime-types.ts'
-import { agentRoleOf } from './role.ts'
+import { agentRoleOf, resolveAgentRole, type AgentLineage } from './role.ts'
 import { turnBoundaryProjectionDefinition } from './projection.ts'
 
 export * from './runtime-types.ts'
 export * from './types.ts'
 
 export { AgentBusyError } from './error.ts'
-export { agentRoleOf, assertAgentRole, resolveAgentRole } from './role.ts'
 export type { AgentLineage } from './role.ts'
 export { AgentModel, modelSelectionProjectionDefinition, installModelSelection } from './model-selection.ts'
 export type { ModelSelectionProjectionState } from './model-selection.ts'
@@ -347,6 +346,17 @@ export class AgentRegistry extends Service {
    * @param session - Session whose committed events are read.
    * @returns the current turn and step positions; do not mutate the returned value.
    */
+  /**
+   * Resolve the role a new Agent receives before its creator constructs it.
+   * @param declared - the creator's explicit `AgentOptions.role`, when supplied.
+   * @param lineage - the Session header fields that name the creator and delegation depth.
+   * @returns the validated declared role, `subagent` for a delegated child, or `agent` for an undeclared root.
+   * @throws when the declared value is not a member of `AgentRole`.
+   */
+  resolveRole(declared: AgentRole | undefined, lineage: AgentLineage): AgentRole {
+    return resolveAgentRole(declared, lineage)
+  }
+
   /**
    * Resolve one live Agent's effective role.
    * @param agent - Agent whose creator resolved the role when it was constructed.

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { SessionId } from '@deepseek-ai/dsh-session'
-import { agentRoleOf, assertAgentRole, resolveAgentRole } from '@deepseek-ai/dsh-agent'
+import { agentRoleOf, assertAgentRole, resolveAgentRole } from '../src/role.ts'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent/types'
 

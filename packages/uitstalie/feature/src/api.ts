@@ -121,18 +121,4 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/**
- * Gate read for code that runs outside the consumer's own apply: the call
- * site resolves the service each time, so a settings replay of the feature
- * entry takes effect without restarting the caller. A missing service means
- * the feature entry is not composed, which reads as disabled.
- *
- * @param ctx - The calling plugin's context.
- * @param name - The feature name.
- * @returns Whether the feature is active.
- */
-export function featureEnabled(ctx: Context, name: FeatureName): boolean {
-  return ctx.get('feature')?.isEnabled(name) ?? false
-}
-
 export default FeatureService

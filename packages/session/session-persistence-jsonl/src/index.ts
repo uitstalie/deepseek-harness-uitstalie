@@ -101,7 +101,7 @@ function assertZstdHeaderFrame(plaintext: Buffer): void {
 }
 
 /** Loader schema for the JSONL artifact's physical encoding. */
-export const JsonlCompressionSchema: z<JsonlCompression> = z.union([
+const JsonlCompressionSchema: z<JsonlCompression> = z.union([
   z.const('zstd'),
   z.const('none'),
 ]).default(DEFAULT_COMPRESSION)

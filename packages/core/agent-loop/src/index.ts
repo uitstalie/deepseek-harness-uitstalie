@@ -56,7 +56,7 @@ interface SeatIdentity {
 }
 
 /** Seat identities by agent-preset id; an unregistered or absent preset uses the default. */
-export const SEAT_IDENTITIES: Readonly<Record<string, SeatIdentity>> = Object.freeze({
+const SEAT_IDENTITIES: Readonly<Record<string, SeatIdentity>> = Object.freeze({
   commander: { seat: 'commander', duties: 'dispatching work, making decisions, and working with the user over a long conversation' },
   cordis: { seat: 'general-purpose', duties: 'open-ended tasks in a long conversation' },
   actor: { seat: 'executor', duties: 'producing the change the task asks for' },
@@ -68,7 +68,7 @@ export const SEAT_IDENTITIES: Readonly<Record<string, SeatIdentity>> = Object.fr
 })
 
 /** Seat identity used when the Session names no registered preset. */
-export const DEFAULT_SEAT_IDENTITY: SeatIdentity = Object.freeze({
+const DEFAULT_SEAT_IDENTITY: SeatIdentity = Object.freeze({
   seat: 'general-purpose',
   duties: 'open-ended tasks in a long conversation',
 })
@@ -78,7 +78,7 @@ export const DEFAULT_SEAT_IDENTITY: SeatIdentity = Object.freeze({
  * @param context - assembly context; diagnostics without a session use the default seat.
  * @returns the registered identity, or the default for an absent or unregistered preset.
  */
-export function seatIdentityOf(context: AssembleContext): SeatIdentity {
+function seatIdentityOf(context: AssembleContext): SeatIdentity {
   const presetId = context.session?.header.agentPreset ?? context.agent?.session.header.agentPreset
   return (presetId === undefined ? undefined : SEAT_IDENTITIES[presetId]) ?? DEFAULT_SEAT_IDENTITY
 }

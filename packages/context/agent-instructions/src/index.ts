@@ -41,7 +41,6 @@ export const inject = ['agents', 'workingDirectory']
 export {
   discoverBaselineInstructionFiles,
   loadBaselineInstructions,
-  loadBaselineInstructionSet,
 } from './files.ts'
 export type {
   InstructionFile,

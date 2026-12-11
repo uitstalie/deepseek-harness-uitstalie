@@ -465,6 +465,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   AgentCancelCause: 'core.md',
   TurnStoppingDecision: 'core.md',
   AgentRole: 'core.md',
+  AgentLineage: 'core.md',
   PresetRole: 'core.md',
   AgentFactory: 'core.md',
   AgentHandle: 'core.md',

@@ -21,9 +21,9 @@ import { auditRows, leakedServices, mountPreset, PresetMountError, serviceForMou
 import { activeCompositionModules, definitionComposition, mountedCompositionRows, type AgentPresetComposition, type AgentPresetInspection } from './composition-inventory.ts'
 
 export { agentPresetProjectionDefinition } from './session.ts'
-export { entryListProblem, PRESET_ROLES, type PresetCopy, type PresetDefinition, type PresetRole } from './definition.ts'
+export { entryListProblem, type PresetCopy, type PresetDefinition, type PresetRole } from './definition.ts'
 export {
-  auditRowDetails, auditRows, leakedServices, PresetMountError, type PresetMount, type PresetRejectionCause,
+  auditRows, leakedServices, PresetMountError, type PresetMount, type PresetRejectionCause,
   type RowAudit, type RowAuditDetails, type RowRejection,
 } from './mount.ts'
 export type { AgentPresetRejection, AgentPresetRejectionCode } from './types.ts'

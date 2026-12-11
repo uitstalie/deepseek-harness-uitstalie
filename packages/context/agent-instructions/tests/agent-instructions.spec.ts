@@ -42,9 +42,9 @@ import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import {
   discoverBaselineInstructionFiles,
   loadBaselineInstructions,
-  loadBaselineInstructionSet,
   renderAgentInstructions,
 } from '@deepseek-ai/dsh-agent-instructions'
+import { loadBaselineInstructionSet } from '../src/files.ts'
 import {
   applyInstructionVersionUpdates,
   baselineInstructionState,
@@ -3803,7 +3803,7 @@ describe('workspace context request injection', () => {
           },
         }
       })
-      const isolated = await import('@deepseek-ai/dsh-agent-instructions')
+      const isolated = await import('../src/files.ts')
 
       pinHarnessHome(home)
       const loaded = await isolated.loadBaselineInstructionSet({ cwd: root, maxBytes: 65536 })

@@ -1,7 +1,7 @@
 /** Profile-patch rewrites must never drop rows the writer did not own. */
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { droppedPatchRows, patchRowIds } from '../src/index.ts'
+import { droppedPatchRows, patchRowIds } from '../src/patch-rows.ts'
 
 const fixture = readFileSync(new URL('./patch-rows.fixture.yml', import.meta.url), 'utf8')
 const USER_ROWS = ['ui-settings-general', 'tool-dsh-store', 'agent-preset-registry', 'llm-plus', 'dafeiyu', 'memory']

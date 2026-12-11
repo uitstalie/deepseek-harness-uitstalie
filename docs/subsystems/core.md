@@ -717,6 +717,15 @@ Initiator methods provide same-process causal attribution only. Ambient presence
 
 ```ts cordis-catalog
 /**
+ * Resolve the role a new Agent receives before its creator constructs it.
+ * @param declared - the creator's explicit `AgentOptions.role`, when supplied.
+ * @param lineage - the Session header fields that name the creator and delegation depth.
+ * @returns the validated declared role, `subagent` for a delegated child, or `agent` for an undeclared root.
+ * @throws when the declared value is not a member of `AgentRole`.
+ */
+resolveRole(declared: AgentRole | undefined, lineage: AgentLineage): AgentRole
+
+/**
  * Resolve one live Agent's effective role.
  * @param agent - Agent whose creator resolved the role when it was constructed.
  * @returns the role sealed at creation; the explicit child, super, or ordinary Agent role.

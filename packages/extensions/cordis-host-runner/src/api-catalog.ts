@@ -330,6 +330,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Agent service (`ctx.agents`): tracks live agents and carries the initiating Agent through one process-local asynchronous driver chain. Agent *creation* is provided by whichever plugin implements the AgentFactory (`@deepseek-ai/dsh-agent-loop`), registered via setFactory.\n\nInitiator methods provide same-process causal attribution only. Ambient presence is neither liveness proof nor authorization; subjects and owners remain explicit, as does identity at worker, process, persistence, and wire boundaries. Returned Promise boundaries drain during teardown, except a nested lineage that starts an owning-fiber unload is excluded from its own drain.',
     methods: [
       {
+        signature: 'resolveRole(declared: AgentRole | undefined, lineage: AgentLineage): AgentRole',
+        description: 'Resolve the role a new Agent receives before its creator constructs it.',
+        parameters: [{ name: 'declared', description: 'the creator\'s explicit `AgentOptions.role`, when supplied.' }, { name: 'lineage', description: 'the Session header fields that name the creator and delegation depth.' }],
+        returns: 'the validated declared role, `subagent` for a delegated child, or `agent` for an undeclared root.',
+        throws: ['when the declared value is not a member of `AgentRole`.'],
+      },
+      {
         signature: 'roleOf(agent: Agent): AgentRole',
         description: 'Resolve one live Agent\'s effective role.',
         parameters: [{ name: 'agent', description: 'Agent whose creator resolved the role when it was constructed.' }],
@@ -5692,6 +5699,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Registry service for the prompt inputs assembled before each model step.',
     methods: [
       {
+        signature: 'neutralizeSystemReminder(text: string): string',
+        description: 'Escape both system-reminder delimiters in contribution text so a section cannot open or close the frame.',
+        parameters: [{ name: 'text', description: 'contribution text that may carry a structural tag.' }],
+        returns: 'the text with both delimiters escaped.',
+      },
+      {
         signature: 'section(section: PromptSection): () => void',
         description: 'Register a section; the nearest scope wins, then the latest registration within that scope. Disposal reveals the next live definition. Retirement is admitted only after no registration remains in the visible scope chain.',
         parameters: [{ name: 'section', description: 'definition, canonical order and optional transition notices.' }],
@@ -7931,6 +7944,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'AgentHandle',
     declaration: 'export interface AgentHandle {\n    agent: Agent;\n    dispose(): Promise<void>;\n}',
+  },
+  {
+    name: 'AgentLineage',
+    declaration: 'export type AgentLineage = Pick<SessionHeader, \'origin\' | \'parentSession\' | \'delegationDepth\'>;',
   },
   {
     name: 'AgentOptions',
@@ -13570,7 +13587,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'SystemPrompt',
-    declaration: 'export class SystemPrompt extends Service {\n    static inject;\n    static Config: z<Config>;\n    constructor(ctx: Context, config: Config);\n    section(section: PromptSection): () => void;\n    getSectionOrder(name: PromptSectionOrderName): number;\n    getContextOrder(name: PromptContextOrderName): number;\n    context(context: PromptContext): () => void;\n    suppressRuntimeContext(): () => void;\n    tools(provider: (context: AssembleContext) => ToolProviderResult): () => void;\n    variable(name: string, provider: (context: AssembleContext) => string | undefined): () => void;\n    refreshContext(assembly: PromptAssembly, context: AssembleContext = {}): PromptAssembly;\n    async assemble(context: AssembleContext = {}): Promise<PromptAssembly>;\n}',
+    declaration: 'export class SystemPrompt extends Service {\n    neutralizeSystemReminder(text: string): string;\n    static inject;\n    static Config: z<Config>;\n    constructor(ctx: Context, config: Config);\n    section(section: PromptSection): () => void;\n    getSectionOrder(name: PromptSectionOrderName): number;\n    getContextOrder(name: PromptContextOrderName): number;\n    context(context: PromptContext): () => void;\n    suppressRuntimeContext(): () => void;\n    tools(provider: (context: AssembleContext) => ToolProviderResult): () => void;\n    variable(name: string, provider: (context: AssembleContext) => string | undefined): () => void;\n    refreshContext(assembly: PromptAssembly, context: AssembleContext = {}): PromptAssembly;\n    async assemble(context: AssembleContext = {}): Promise<PromptAssembly>;\n}',
   },
   {
     name: 'SystemPromptMessageSource',

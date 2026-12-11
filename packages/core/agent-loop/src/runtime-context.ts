@@ -7,7 +7,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed, ContextSnapshotSection } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionEvent, SessionSeq, UserMessage } from '@deepseek-ai/dsh-session'
 import { isReplacementSurfaceEvent } from '@deepseek-ai/dsh-session'
-import { neutralizeSystemReminder } from '@deepseek-ai/dsh-system-prompt'
+import type {} from '@deepseek-ai/dsh-system-prompt'
 import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
 import type { Context } from '@deepseek-ai/cordis'
 declare module '@deepseek-ai/dsh-llm' {
@@ -38,6 +38,8 @@ function eventsNewestFirst(session: Session): readonly SessionEvent[] {
 export class RuntimeContextProjection {
   /** `undefined` means no snapshot ever existed; `null` means none is retained. */
   private retained: { seq: SessionSeq; sections: readonly ContextSnapshotSection[] | undefined } | null | undefined
+  /** Escape contributions through the installed System Prompt service's reminder protocol. */
+  private readonly escape: (text: string) => string
 
   /**
    * Restore projection state once, then follow authoritative session events.
@@ -45,6 +47,7 @@ export class RuntimeContextProjection {
    * @param session - session receiving projected messages.
    */
   constructor(ctx: Context, session: Session) {
+    this.escape = text => ctx.systemPrompt.neutralizeSystemReminder(text)
     const surface = new Set(session.surface.nodes)
     for (const event of eventsNewestFirst(session)) {
       if (event.type !== 'user/message' || !isOwned(event.data)) continue
@@ -78,7 +81,7 @@ export class RuntimeContextProjection {
     const previous = this.retained?.sections
     if (this.retained === undefined && sections.length === 0) return
     // The log stores the same escaped sections the model reads, so a contribution cannot add or close the frame.
-    const escaped = sections.map(section => ({ ...section, text: neutralizeSystemReminder(section.text) }))
+    const escaped = sections.map(section => ({ ...section, text: this.escape(section.text) }))
     if (previous !== undefined && deepEqualJson(previous, escaped)) return
     const intro = this.retained === undefined
       ? 'The following information describes your current session:'

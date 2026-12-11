@@ -4,10 +4,13 @@
  */
 import { afterEach, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import FeatureService, { featureEnabled } from '../src/api.ts'
+import FeatureService from '../src/api.ts'
 import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer } from '../src/feature.ts'
 
 let ctx: Context
+/** The consumer-side read: resolve the service per call; absent means the feature entry is not composed. */
+const featureEnabled = (context: Context, name: 'softToolPolicy' | 'agentInstructions' | 'workspaceSlots'): boolean =>
+  context.get('feature')?.isEnabled(name) ?? false
 
 afterEach(async () => {
   await ctx?.fiber.dispose()

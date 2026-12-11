@@ -1,7 +1,7 @@
 /** SQLite Session persistence and event storage. @module */
 import { Context, type Fiber } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { JsonlCompressionSchema, JsonlSessionPersistence } from '@deepseek-ai/dsh-session-persistence-jsonl'
+import { JsonlSessionPersistence } from '@deepseek-ai/dsh-session-persistence-jsonl'
 import type { Config as JsonlConfigOptions } from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { SqliteSessionPersistence } from './persistence.ts'
 import type { Recovery } from './sqlite.ts'
@@ -17,10 +17,17 @@ export type Config = JsonlConfigOptions & {
   coldAfterDays?: number
 }
 
+// The JSONL backend owns the durable compression values; this mirrors its schema for the same legacy-reader
+// option, because importing that plugin entry here would evaluate it without its Loader row.
+const LegacyJsonlCompressionSchema: z<NonNullable<JsonlConfigOptions['compression']>> = z.union([
+  z.const('zstd'),
+  z.const('none'),
+]).default('zstd')
+
 /** Validate the storage root, legacy JSONL reader settings, and recovery mode. */
 export const Config: z<Config> = z.object({
   root: z.string().required(),
-  compression: JsonlCompressionSchema,
+  compression: LegacyJsonlCompressionSchema,
   listConcurrency: z.natural().min(1).default(3),
   recovery: z.union([z.const('replace'), z.const('report')]).default('replace'),
   coldAfterDays: z.natural().max(36500).default(30),
