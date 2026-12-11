@@ -13,6 +13,7 @@ import Include, { parseEntryYaml, stringifyEntryYaml } from '@deepseek-ai/cordis
 import * as Group from '@deepseek-ai/cordis-plugin-group'
 import * as AgentPlugin from '@deepseek-ai/dsh-agent'
 import * as AgentLoopPlugin from '@deepseek-ai/dsh-agent-loop'
+import * as IntentContractPlugin from '@deepseek-ai/dsh-agent-loop/intent-contract'
 import * as AgentPresetPlugin from '@deepseek-ai/dsh-agent-preset'
 import * as AgentPresetRegistryPlugin from '@deepseek-ai/dsh-agent-preset-registry'
 import * as ToolFacePlugin from '../packages/preset/agent-preset/src/tool-face.ts'
@@ -112,6 +113,7 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-subprocess-local': SubprocessPlugin,
   '@deepseek-ai/dsh-agent': AgentPlugin,
   '@deepseek-ai/dsh-agent-loop': AgentLoopPlugin,
+  '@deepseek-ai/dsh-agent-loop/intent-contract': IntentContractPlugin,
   '@deepseek-ai/dsh-agent-preset': AgentPresetPlugin,
   '@deepseek-ai/dsh-agent-preset-registry': AgentPresetRegistryPlugin,
   '@deepseek-ai/dsh-agent-preset/tool-face': ToolFacePlugin,
