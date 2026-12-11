@@ -8,6 +8,7 @@ Peer dependencies among the `@deepseek-ai/dsh-*` harness packages. A peer means 
 ```mermaid
 flowchart TD
   subgraph group_util["packages/util"]
+    pkg_ask_user_schema["ask-user-schema"]
     pkg_atomic_write["atomic-write"]
     pkg_brand["brand"]
     pkg_chunked_list["chunked-list"]
@@ -1854,6 +1855,7 @@ flowchart TD
 <!-- BEGIN GENERATED module-graph:packages -->
 | `package` | `group` | `peerDependencies` |
 | --- | --- | --- |
+| [`ask-user-schema`](../packages/util/ask-user-schema) | `util` | — |
 | [`brand`](../packages/util/brand) | `util` | — |
 | [`chunked-list`](../packages/util/chunked-list) | `util` | — |
 | [`deque`](../packages/util/deque) | `util` | — |

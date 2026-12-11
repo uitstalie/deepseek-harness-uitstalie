@@ -6,7 +6,7 @@
  * host's user-questions service, so both definitions read the parameters and
  * answer schema from here instead of each carrying a copy. The variant adds
  * `forwardedTo` to the output on its own.
- * @module @deepseek-ai/dsh-user-questions/schema
+ * @module @deepseek-ai/dsh-ask-user-schema
  */
 
 import type { ObjectValueSchemaSpec, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'

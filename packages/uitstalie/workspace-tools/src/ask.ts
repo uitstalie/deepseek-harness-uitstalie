@@ -13,7 +13,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { askUserQuestionOutputSchema, askUserQuestionParameters } from '@deepseek-ai/dsh-user-questions/schema'
+import { askUserQuestionOutputSchema, askUserQuestionParameters } from '@deepseek-ai/dsh-ask-user-schema'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'

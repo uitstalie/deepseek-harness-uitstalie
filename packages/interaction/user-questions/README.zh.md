@@ -24,8 +24,6 @@ kind: "package-reference"
 <a id="service-userquestionservice-ctx-key-userquestions"></a>
 ## 提出问题
 
-两个 ask-user 工具注册的线上 schema 位于 `@deepseek-ai/dsh-user-questions/schema`：`ask_user_question` 从这里读取提问参数与答案 schema，`ask_user_question_plus` 只追加自己的描述与 `forwardedTo` 字段。
-
 当工作无法在没有答案的情况下继续时调用 `ask()`。当 agent 可以在一段前台等待后继续独立工作时调用 `askTimed()`。回答 UI 通过 `attachWait` 接手等待，取得 Host 计算的剩余时长，并用本地时钟倒计时。没有接手方时，包括最后一个 Client 断开之后，服务在原 deadline 放行模型。`userQuestions` projection 从工具调用、其结果和最终回复派生持久问题；Client 接手状态不落盘。
 
 对于单选题，`custom` 会覆盖选中的选项，且 `selected` 为空。对于多选题，`custom` 可以补充 `selected` 中的标签。UI 可以把跳过的条目保留为 `{ id, selected: [] }`，既维持现有回答形态，也保留该批次中的其他回答。`ask_user_question` 工具告诉模型，`selected` 为空且没有 `custom` 的条目表示用户跳过，因此回答方不能用这种形式表示其他回答。
