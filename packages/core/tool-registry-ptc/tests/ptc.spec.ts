@@ -86,6 +86,7 @@ interface SetupOptions {
 
 async function setup(options: SetupOptions = {}) {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt, options.toolOrder ? { toolOrder: options.toolOrder } : {})
@@ -900,6 +901,7 @@ describe('mode-aware wire contribution', () => {
 
   it('removes run_code and the SDK section when the registry fiber disposes (HMR safety)', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     provideWorkingDirectoryFixture(ctx)
     await ctx.plugin(SessionProjections)
     await ctx.plugin(SystemPrompt, {})
@@ -2919,6 +2921,7 @@ describe('the run_code dispatch bridge', () => {
   it('a tool/ptc-dispatch event never derives a model message', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(MemorySessionDataService)
     const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('ptc-derive') })
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' },
@@ -3215,7 +3218,6 @@ describe('host environment reset', () => {
     const result = await setup()
     onTestFinished(async () => { await result.ctx.fiber.dispose() })
     vi.spyOn(result.runtime, 'retainsState', 'get').mockReturnValue(true)
-    await result.ctx.plugin(MemorySessionDataService)
     await result.ctx.plugin(SessionStore)
     const { agent, scope } = await mintAgentScope(result.ctx, 'retained', await createLiveSession(result.ctx, { id: brandString<SessionId>('retained') }))
     const executor = result.executor as PtcToolRegistry
@@ -3420,7 +3422,6 @@ describe('PTC standing file policy and sandbox outcomes', () => {
 describe('per-program execution controls', () => {
   async function controlledSetup(approval = true) {
     const state = await setup()
-    await state.ctx.plugin(MemorySessionDataService)
     await state.ctx.plugin(SessionStore)
     await state.ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: process.cwd() })
     if (approval) await state.ctx.plugin(ApprovalService, { policy: 'ask' })
@@ -3772,6 +3773,7 @@ it.each([
   { owned: true, unload: 'runtime' },
 ] as const)('settles nested calls after the PTC $unload fiber unloads (Agent: $owned)', async ({ owned, unload }) => {
   const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   provideWorkingDirectoryFixture(ctx)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(SystemPrompt)
@@ -3821,7 +3823,6 @@ it('releases retained environments on idle and active workspace root changes bef
   onTestFinished(async () => { await ctx.fiber.dispose() })
   vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(true)
   vi.spyOn(runtime, 'sandboxMode', 'get').mockReturnValue('read-only')
-  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: process.cwd() })
   const { agent } = await mintAgentScope(ctx, 'workspace-release', await createLiveSession(ctx, { id: brandString<SessionId>('workspace-release') }))
@@ -3867,7 +3868,6 @@ it('keeps the latest idle release tracked when a prior workspace-root release fa
   onTestFinished(async () => { await ctx.fiber.dispose() })
   vi.spyOn(runtime, 'retainsState', 'get').mockReturnValue(true)
   vi.spyOn(runtime, 'sandboxMode', 'get').mockReturnValue('read-only')
-  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SandboxPolicy, { mode: 'read-only', workspaceRoot: process.cwd() })
   const { agent } = await mintAgentScope(ctx, 'workspace-release-overlap', await createLiveSession(ctx, { id: brandString<SessionId>('workspace-release-overlap') }))

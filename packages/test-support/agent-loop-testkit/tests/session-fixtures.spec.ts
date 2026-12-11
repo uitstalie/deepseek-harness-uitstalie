@@ -102,10 +102,12 @@ function track(ctx: Context): Context {
 
 beforeEach(async () => {
   memory = track(new Context())
+  await memory.plugin(MemorySessionDataService)
 })
 
 async function storeContext(): Promise<Context> {
   const ctx = track(new Context())
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   return ctx
 }
@@ -334,6 +336,7 @@ describe('createUnpublishedSession', () => {
 
   it('uses the provider of each calling Context and releases no resources the returned logs need', async () => {
     const other = track(new Context())
+    await other.plugin(MemorySessionDataService)
     expect(Object.is(memory.get('sessionData'), other.get('sessionData'))).toBe(false)
     const [first, second] = await Promise.all([
       createUnpublishedSession(memory, { id: id('unpublished-owner-a') }),
@@ -429,6 +432,7 @@ describe('createLiveSession', () => {
 
   it('keeps a Memory provider the test already mounted', async () => {
     const ctx = track(new Context())
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionStore)
     const mountedFibers = ctx.registry.get(MemorySessionDataService)?.fibers.length
     expect(mountedFibers).toBe(1)

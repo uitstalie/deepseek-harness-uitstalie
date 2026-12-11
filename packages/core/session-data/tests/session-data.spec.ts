@@ -270,6 +270,7 @@ describe('Session over SessionData', () => {
   it('creates data from identity and metadata or from a complete header', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(MemorySessionDataService)
     const byMeta = await ctx.sessionData.create(id('created-by-meta'), { cwd: '/work', createdAt: 42 })
     expect(byMeta.header).toEqual(buildSessionHeader(id('created-by-meta'), { cwd: '/work', createdAt: 42 }))
     expect(Object.isFrozen(byMeta.header)).toBe(true)
@@ -336,6 +337,7 @@ describe('Session over SessionData', () => {
   it('reads the same half-open ranges and defaults as snapshotEvents', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(MemorySessionDataService)
     const session = await createUnpublishedSession(ctx, { id: id('read-events-ranges') })
     for (let turn = 1; turn <= 3; turn++) session.append('turn/start', { turn })
     for (const [from, to] of [[undefined, undefined], [1, undefined], [0, 2], [2, 2]] as const) {
@@ -350,6 +352,7 @@ describe('Session over SessionData', () => {
   it('captures the read range when the call starts', async () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(MemorySessionDataService)
     const session = await createUnpublishedSession(ctx, { id: id('read-events-capture') })
     session.append('turn/start', { turn: 1 })
     const pending = session.readEvents()

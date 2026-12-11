@@ -383,6 +383,7 @@ describe('incremental DeepSeek session-log upload', () => {
   it('rejects a missing event below the captured Session length', async () => {
     const fixtureCtx = new Context()
     contexts.push(fixtureCtx)
+    await fixtureCtx.plugin(MemorySessionDataService)
     const session = await createUnpublishedSession(fixtureCtx, { id: brandString<SessionId>('missing-event') })
     session.append('turn/start', { turn: 1 })
     vi.spyOn(session, 'eventAt').mockReturnValue(undefined)
@@ -706,6 +707,7 @@ describe('incremental DeepSeek session-log upload', () => {
     }] as unknown as SessionEvent[]
     const fixtureCtx = new Context()
     contexts.push(fixtureCtx)
+    await fixtureCtx.plugin(MemorySessionDataService)
     const session = await createUnpublishedSession(fixtureCtx, { id: brandString<SessionId>('malformed'), seed: malformed })
     expect(() => SessionLogDeepSeek.acceptedThrough(session)).toThrow(/malformed acceptance watermark/)
   })
