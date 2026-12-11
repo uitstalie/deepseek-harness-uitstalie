@@ -168,7 +168,8 @@ describe('unified mode', () => {
 
     await retitle(domain, 'Alpha revised')
 
-    expect(JSON.parse(await text(join(home, storageUnitLocation('unified').path))) as unknown)
+    const stored: unknown = JSON.parse(await text(join(home, storageUnitLocation('unified').path)))
+    expect(stored)
       .toMatchObject({ unit: { name: 'workspace', version: 2 }, tables: { workspaces: { 'ws-a': { title: 'Alpha revised' } } } })
     expect(await text(join(home, LEGACY_REGISTRY_PATH))).toBe(frozen)
   })
@@ -181,7 +182,8 @@ describe('unified mode', () => {
       path: 'C:/work/new', title: 'New', sessionIds: [], createdAt: AT, updatedAt: AT,
     })
 
-    expect(JSON.parse(await text(join(home, storageUnitLocation('unified').path))) as unknown)
+    const stored: unknown = JSON.parse(await text(join(home, storageUnitLocation('unified').path)))
+    expect(stored)
       .toMatchObject({ tables: { workspaces: { 'ws-new': { title: 'New' } } } })
     await expect(stat(join(home, LEGACY_REGISTRY_PATH))).rejects.toMatchObject({ code: 'ENOENT' })
   })

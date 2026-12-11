@@ -606,9 +606,6 @@
   "packages/client/ui-sidebar-terminal/tests/terminal-theme.client.spec.ts": {
     "1fa946c54b497010d85a36dcb586ae0a99991d8eb4eab8ef709eb34af373fdc5": 1
   },
-  "packages/client/ui-sidebar/src/client/index.ts": {
-    "4c73f40f3ce989f285848573d7154fb295886bba707ad829e2c8c089e326aeea": 1
-  },
   "packages/client/ui-subagent/tests/browser-plugin.client.spec.ts": {
     "810a8e63d34628d25866491b3c6455a51b2d114261b67e62b42728b765370993": 1
   },
@@ -695,9 +692,6 @@
   "packages/compaction/compaction-basic/tests/loader-composition.spec.ts": {
     "59c63f734e8bba862325f776e3fcbebd78a84cfb4161f8df41c216950d9bf351": 1
   },
-  "packages/compaction/compaction-basic/tests/manual-compaction.spec.ts": {
-    "9dae2342b022f2c9c7f61de694191cf5e0be290723a4e1235c603a7a78c6d4ca": 1
-  },
   "packages/compaction/compaction-tool-result-pruner/tests/loader-composition.spec.ts": {
     "cf608c9b27ee8323dcd5ca6261251861abf5243d4f61896effb2e7e765d14759": 1
   },
@@ -719,10 +713,6 @@
   },
   "packages/context/tmux-context/tests/tmux-context.spec.ts": {
     "5e3fc1855973e9e446f90c73a47d0cef895eb497cd26b00f5a5f7dce394a66ac": 1
-  },
-  "packages/core/agent-loop/src/inbox.ts": {
-    "ac3a6c2bec4be0657823b6adf699a6e56e05fbc68a3250d3d98f05df1c81e101": 1,
-    "f7d46b129c95cc2d52a940d4ccab8c913b24394647a8197a7a3cc80075769e19": 1
   },
   "packages/core/agent-loop/tests/agent.spec.ts": {
     "f0f9e71eb2182866cc4cca844d07ecc66244a1643b49e66db197b1528aca0030": 1
@@ -1236,8 +1226,7 @@
     "e87443b2dcbfcd641eba56e2afb1b9daaa697f89df846c40cdea6bfb9b8a7ef3": 1
   },
   "packages/llm/token-meter/tests/turn-usage.spec.ts": {
-    "2312a66ba30733088a1b1be2553279db1d74f2ddc20523b139b4a18097711885": 1,
-    "50055da659db5deda5f3626fdb3c5c26f7fc8c95716603b4509a87e42e7e7365": 1
+    "2312a66ba30733088a1b1be2553279db1d74f2ddc20523b139b4a18097711885": 1
   },
   "packages/lsp/lsp-stdio/src/translate.ts": {
     "487a58a6269113d4cbfd31915a9abdbf016e672be9a2af2c6d5d57b087d0b011": 2

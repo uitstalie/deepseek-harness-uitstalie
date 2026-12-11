@@ -137,7 +137,7 @@ async function writeIndex(home: string, relative: string, value: unknown): Promi
  * @returns the parsed document.
  */
 async function readDocument(home: string, relative: string): Promise<unknown> {
-  return JSON.parse(await text(join(home, relative))) as unknown
+  return JSON.parse(await text(join(home, relative)))
 }
 
 /** Real composition: the storage hub, a JSON backend, and the opened workspace domain. */

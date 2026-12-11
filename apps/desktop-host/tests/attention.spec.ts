@@ -9,7 +9,7 @@ function session(depth = 0): Session {
   return {
     id: brandString<SessionId>('session-attention'),
     header: { delegationDepth: depth },
-  } as unknown as Session
+  } as Partial<Session> as Session
 }
 
 function event(value: unknown): SessionEvent {

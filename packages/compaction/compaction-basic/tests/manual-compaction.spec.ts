@@ -220,7 +220,7 @@ function fakeAgent(
       if (release === undefined) throw new AgentBusyError(session.id)
       return task(maintenanceSignal).finally(release)
     },
-  } as unknown as Agent
+  } as Partial<Agent> as Agent
 }
 
 /** Service over a store-detached session for failure classification. */

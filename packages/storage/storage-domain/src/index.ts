@@ -240,7 +240,10 @@ export class DomainFacility {
     // The single erasure point of a mirror, the counterpart of open()'s:
     // Domain<S> is the spec-typed view the registrar sees, DomainImpl the
     // untyped runtime that invokes it.
-    this.mirrors.set(spec.name, domain => mirror.mirror(domain as unknown as Domain<S>))
+    this.mirrors.set(spec.name, (domain) => {
+      const erased: unknown = domain
+      return mirror.mirror(erased as Domain<S>)
+    })
     return () => { this.mirrors.delete(spec.name) }
   }
   // END uitstalie-deepseek-flash

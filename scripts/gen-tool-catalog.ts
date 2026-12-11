@@ -826,7 +826,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
           session,
           options: {},
           status: 'idle',
-        } as unknown as Agent
+        } as Partial<Agent> as Agent
         Object.assign(agent, { ctx: createScope(inner, agent).ctx })
         await inner.agents.register(agent)
       }, { inject: ['tools', 'systemPrompt', 'agents', 'agentTeams'] }))

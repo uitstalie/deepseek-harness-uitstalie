@@ -57,7 +57,7 @@ async function main(): Promise<void> {
       ...(process.platform === 'linux'
         ? { expectedNode: join(primaryRuntime, 'dependencies', 'node', 'bin', 'node') }
         : {}),
-      loadModule: name => runtimeRequire(name) as unknown,
+      loadModule: (name: string): unknown => runtimeRequire(name),
     }).then((result) => {
       if (result.status === 'degraded') {
         console.warn(`dsh desktop: startup self-check degraded (${result.logPath ?? 'log unavailable'}): `

@@ -92,7 +92,7 @@ function agentOf(sessionId: string, parentSession?: string): Agent {
       id: sessionId,
       header: { cwd: project, ...parentSession === undefined ? {} : { parentSession } },
     },
-  } as unknown as Agent
+  } as Partial<Agent> as Agent
 }
 
 /**
@@ -564,9 +564,12 @@ describe('wait timeout, cancellation, and recovery', () => {
     const refused = await run('write', agentOf('s2'), 'c2')
     expect(refused.isError).toBe(true)
     expect(refused.error?.info?.code).toBe(WORKSPACE_LEASE_QUEUE_TIMEOUT)
-    const info = refused.error?.info as unknown as Record<string, unknown>
-    expect(Number(info.waitMs)).toBeGreaterThanOrEqual(300)
-    expect(info.queuePosition).toBe(1)
+    const info = refused.error?.info
+    if (info === undefined || !('waitMs' in info) || typeof info.waitMs !== 'number') {
+      throw new Error('expected a queue-timeout refusal carrying its waitMs')
+    }
+    expect(info.waitMs).toBeGreaterThanOrEqual(300)
+    expect('queuePosition' in info ? info.queuePosition : undefined).toBe(1)
     const text = refused.content.filter(block => block.type === 'text').map(block => block.text).join('\n')
     expect(text).toContain('WORKSPACE_LEASE_QUEUE_TIMEOUT')
     expect(text).toContain('did not run and left the queue')

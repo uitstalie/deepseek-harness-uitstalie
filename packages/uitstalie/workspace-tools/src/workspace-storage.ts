@@ -150,7 +150,7 @@ export interface LegacyRegistry {
  * @throws when the file is missing or is not JSON.
  */
 export async function readJson(path: string): Promise<unknown> {
-  return JSON.parse(await readFile(path, 'utf8')) as unknown
+  return JSON.parse(await readFile(path, 'utf8'))
 }
 
 /**

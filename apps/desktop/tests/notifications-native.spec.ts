@@ -54,7 +54,7 @@ function service(locale: 'en' | 'zh-CN') {
   // Routing shows and focuses the product window before naming the Session.
   const window = {
     isDestroyed: () => false, isMinimized: () => false, isFocused: () => false, show: () => {}, focus: () => {},
-  } as unknown as BrowserWindow
+  } as Partial<BrowserWindow> as BrowserWindow
   const created = createDesktopNotificationService({
     userData: 'C:/tmp/userData',
     window: () => window,
