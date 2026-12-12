@@ -28,6 +28,7 @@ const root = await mkdtemp(join(tmpdir(), 'present-built-'))
 const ctx = new Context()
 ctx.provide('workingDirectory', { ensure: () => Promise.resolve(root) })
 try {
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)

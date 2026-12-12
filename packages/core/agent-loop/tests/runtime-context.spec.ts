@@ -7,6 +7,8 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import { RuntimeContextProjection } from '../src/runtime-context.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -28,6 +30,8 @@ async function harness() {
   onTestFinished(() => ctx.fiber.dispose())
   await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(SystemPrompt)
   return { ctx, session: await createLiveSession(ctx, { id: brandString<SessionId>('runtime-context-replay') }) }
 }
 

@@ -1,7 +1,8 @@
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { createLiveSession, MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -236,44 +237,30 @@ async function setupSandboxed(withApproval = false, toolConfig: Partial<ToolBash
   return { ctx, bash: ctx.shell as RecordingSandboxExecutor }
 }
 
-/**
- * Fixture surface the bash tool reads from an agent: identity, optional scope,
- * and a session log stand-in.
- */
-interface SandboxAgentFixture {
-  readonly id: SessionId
-  readonly ctx?: Context
-  readonly session: object
-}
+/** Session owner for fake agents, so their Sessions append and fold like live ones. */
+const sessionHost = new Context()
+await sessionHost.plugin(SessionStore)
+await sessionHost.plugin(MemorySessionDataService)
+afterAll(() => sessionHost.fiber.dispose())
+let sandboxSessions = 0
 
-function sandboxAgent(
-  mode?: string,
+async function sandboxAgent(
+  mode?: 'read-only' | 'workspace-write' | 'danger-full-access',
   ctx?: Context,
   onAppend?: (type: string) => void,
-): Agent {
-  const events: Array<{ type: string; data?: Record<string, unknown>; seq: number }> = [{ type: 'turn/start', seq: 0, data: { turn: 1 } }]
-  if (mode !== undefined) events.push({ type: 'sandbox/mode', seq: events.length, data: { mode } })
-  const id = brandString<SessionId>('sandbox-session')
-  const fixture: SandboxAgentFixture = {
+): Promise<Agent> {
+  const id = brandString<SessionId>(`sandbox-session-${++sandboxSessions}`)
+  const session = await createLiveSession(sessionHost, { id })
+  session.append('turn/start', { turn: 1 })
+  if (mode !== undefined) session.append('sandbox/mode', { mode })
+  if (onAppend !== undefined) {
+    sessionHost.on('session/event', (appended, event) => { if (appended === session) onAppend(event.type) })
+  }
+  return {
     id,
     ...ctx === undefined ? {} : { ctx: ctx.plugin(() => {}).ctx },
-    session: {
-      id,
-      header: { version: 0, id, createdAt: 0 },
-      get seq() { return events.length },
-      eventAt: (seq: number) => events[seq],
-      snapshotEvents: () => events,
-      append: (type: string, data: Record<string, unknown>) => {
-        const event = { type, data, seq: events.length }
-        events.push(event)
-        onAppend?.(type)
-        return event
-      },
-    },
-  }
-  // The stand-in log deliberately holds an arbitrary stored mode string, which
-  // SessionEvent cannot express, so the fixture stands in for the Agent surface.
-  return fixture as Agent
+    session,
+  } as Agent
 }
 
 describe('bash tool', () => {
@@ -795,7 +782,7 @@ describe('sandbox escalation through the generic task producer', () => {
       ctx.on('approval/request', () => { prompted(); return Promise.resolve<ApprovalOutcome>('allowed-once') })
       const result = await call(ctx, 'bash', {
         command: 'true', description: 'ordinary', ...justification === undefined ? {} : { justification },
-      }, sandboxAgent('workspace-write'))
+      }, await sandboxAgent('workspace-write'))
       expect(result.isError, text(result)).toBe(false)
       expect(text(result)).toBe('ok')
       expect(bash.modes).toEqual(['workspace-write'])
@@ -810,7 +797,7 @@ describe('sandbox escalation through the generic task producer', () => {
     try {
       const prompted = vi.fn()
       ctx.on('approval/request', () => { prompted(); return Promise.resolve<ApprovalOutcome>('allowed-once') })
-      const result = await call(ctx, 'bash', { ...escalate, justification }, sandboxAgent())
+      const result = await call(ctx, 'bash', { ...escalate, justification }, await sandboxAgent())
       expect(text(result)).toContain('invalid justification: expected a non-empty sentence')
       expect(result.isError).toBe(true)
       expect(bash.modes).toEqual([])
@@ -824,7 +811,7 @@ describe('sandbox escalation through the generic task producer', () => {
     const { ctx, bash } = await setupSandboxed(true, { enableRunInBackground: false })
     const prompted = vi.fn()
     ctx.on('approval/request', () => { prompted(); return Promise.resolve<ApprovalOutcome>('allowed-once') })
-    const result = await call(ctx, 'bash', { ...escalate, run_in_background: true }, sandboxAgent())
+    const result = await call(ctx, 'bash', { ...escalate, run_in_background: true }, await sandboxAgent())
     expect(text(result)).toContain('invalid arguments: run_in_background is disabled for this deployment (enableRunInBackground: false)')
     expect(result).toMatchObject({ error: { info: { name: 'ToolArgsError', code: 'INVALID_ARGS' } } })
     expect(prompted).not.toHaveBeenCalled()
@@ -843,18 +830,18 @@ describe('sandbox escalation through the generic task producer', () => {
     const { ctx, bash } = await setupSandboxed(true)
     const prompted = vi.fn()
     ctx.on('approval/request', () => { prompted(); return Promise.resolve<ApprovalOutcome>('allowed-once') })
-    const result = await call(ctx, 'bash', { ...escalate, sandbox_permissions: 'workspace-write' }, sandboxAgent('danger-full-access'))
+    const result = await call(ctx, 'bash', { ...escalate, sandbox_permissions: 'workspace-write' }, await sandboxAgent('danger-full-access'))
     expect(result.isError, text(result)).toBe(false)
     expect(bash.modes).toEqual(['danger-full-access'])
     expect(prompted).not.toHaveBeenCalled()
 
-    const malformed = sandboxAgent('unknown-mode')
+    const malformed = await sandboxAgent('unknown-mode')
     expect(text(await call(ctx, 'bash', escalate, malformed))).toContain('unsupported sandbox escalation from "unknown-mode" to "workspace-write"')
   })
 
   it.each(['workspace-write', 'danger-full-access'] as const)('runs a repeated %s request without approval', async (mode) => {
     const { ctx, bash } = await setupSandboxed()
-    const result = await call(ctx, 'bash', { ...escalate, sandbox_permissions: mode }, sandboxAgent(mode))
+    const result = await call(ctx, 'bash', { ...escalate, sandbox_permissions: mode }, await sandboxAgent(mode))
     expect(result.isError).toBe(false)
     expect(bash.modes).toEqual([mode])
   })
@@ -868,7 +855,7 @@ describe('sandbox escalation through the generic task producer', () => {
         const result = await call(ctx, 'bash', {
           command: 'true', description: 'repeat current mode', sandbox_permissions: mode,
           ...justification === undefined ? {} : { justification },
-        }, sandboxAgent(mode))
+        }, await sandboxAgent(mode))
         expect(result.isError, text(result)).toBe(false)
       }
       expect(bash.modes).toEqual([mode, mode, mode])
@@ -880,11 +867,11 @@ describe('sandbox escalation through the generic task producer', () => {
 
   it('fails closed when approval cannot be routed', async () => {
     const withoutService = await setupSandboxed()
-    expect(text(await call(withoutService.ctx, 'bash', escalate, sandboxAgent()))).toContain('no approval service')
+    expect(text(await call(withoutService.ctx, 'bash', escalate, await sandboxAgent()))).toContain('no approval service')
 
     const withService = await setupSandboxed(true)
     expect(text(await call(withService.ctx, 'bash', escalate))).toContain('no agent to route')
-    expect(text(await call(withService.ctx, 'bash', escalate, sandboxAgent()))).toContain('no approval channel')
+    expect(text(await call(withService.ctx, 'bash', escalate, await sandboxAgent()))).toContain('no approval channel')
   })
 
   it.each([
@@ -893,7 +880,7 @@ describe('sandbox escalation through the generic task producer', () => {
   ] as const)('maps an approval %s to its distinct failure', async (outcome, message) => {
     const { ctx, bash } = await setupSandboxed(true)
     ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>(outcome))
-    const result = await call(ctx, 'bash', escalate, sandboxAgent())
+    const result = await call(ctx, 'bash', escalate, await sandboxAgent())
     expect(text(result)).toContain(message)
     expect(bash.modes).toEqual([])
   })
@@ -901,7 +888,7 @@ describe('sandbox escalation through the generic task producer', () => {
   it('runs a granted foreground or background call under the approved mode', async () => {
     const { ctx, bash } = await setupSandboxed(true)
     ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('allowed-once'))
-    const agent = sandboxAgent(undefined, ctx)
+    const agent = await sandboxAgent(undefined, ctx)
     await ctx.agents.register(agent)
     const foreground = await executeToolFixture(ctx, {
       callId: brandString<ToolCallId>('sandbox-signal'),
@@ -922,7 +909,7 @@ describe('sandbox escalation through the generic task producer', () => {
   it('does not publish detached work when cancellation follows the escalation grant', async () => {
     const { ctx, bash } = await setupSandboxed(true)
     const controller = new AbortController()
-    const agent = sandboxAgent(undefined, ctx, (type) => {
+    const agent = await sandboxAgent(undefined, ctx, (type) => {
       if (type === 'approval/decided') controller.abort()
     })
     await ctx.agents.register(agent)
@@ -959,22 +946,29 @@ describe('sandbox escalation through the generic task producer', () => {
 
   it('uses the session override for ordinary calls and evaluates widening against it', async () => {
     const { ctx, bash } = await setupSandboxed(true)
-    const agent = sandboxAgent('workspace-write')
+    const agent = await sandboxAgent('workspace-write')
     await call(ctx, 'bash', { command: 'true', description: 'ordinary' }, agent)
     ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('allowed-once'))
     await call(ctx, 'bash', { ...escalate, sandbox_permissions: 'danger-full-access' }, agent)
     expect(bash.modes).toEqual(['workspace-write', 'danger-full-access'])
   })
 
-  it('refuses a home-write escalation with the disabled-mode error', async () => {
-    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback)
+  it('refuses home-write outside the escalation vocabulary before approval', async () => {
+    // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled (Low-integrity whole-tree relabel; no auto-rollback).
+    // `home-write` sits outside ESCALATION_TARGETS, so the parameter schema refuses it before any approval is
+    // asked — the vocabulary-first refusal documented in packages/sandbox/sandbox/tests/escalation.spec.ts:183.
     const { ctx, bash } = await setupSandboxed(true)
-    ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('allowed-once'))
+    const approvals: unknown[] = []
+    ctx.on('approval/request', (request) => {
+      approvals.push(request)
+      return Promise.resolve<ApprovalOutcome>('allowed-once')
+    })
     const result = await call(ctx, 'bash', {
       command: 'true', description: 'write into the user home', sandbox_permissions: 'home-write', justification: 'write into the user home',
-    }, sandboxAgent())
+    }, await sandboxAgent())
     expect(result.isError, text(result)).toBe(true)
-    expect(text(result)).toContain('home-write is disabled')
+    expect(text(result)).toContain('"sandbox_permissions" must be one of ["workspace-write","danger-full-access"]')
+    expect(approvals).toEqual([])
     expect(bash.modes).toEqual([])
   })
 
@@ -1012,7 +1006,7 @@ describe('sandbox escalation through the generic task producer', () => {
   it('keeps the exhaustiveness backstop for a rogue approval implementation', async () => {
     const { ctx } = await setupSandboxed(true)
     ctx.approval.request = () => Promise.resolve('rogue' as ApprovalOutcome)
-    const result = await call(ctx, 'bash', escalate, sandboxAgent())
+    const result = await call(ctx, 'bash', escalate, await sandboxAgent())
     expect(text(result)).toContain('unreachable variant in EscalationOutcome')
   })
 })

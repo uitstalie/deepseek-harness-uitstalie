@@ -76,6 +76,7 @@ describe.skipIf(!requiredArtifacts)('Goal Remote built LIB chain', () => {
       const credentialRecords = new Map()
       const host = new Context()
       const fixtures = new Context()
+      await fixtures.plugin(MemorySessionDataService)
       host.provide('webServer', {
         register(route) {
           routes.push(route)
