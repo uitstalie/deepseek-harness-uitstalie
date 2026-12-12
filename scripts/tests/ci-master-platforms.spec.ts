@@ -62,7 +62,10 @@ describe('master-only platform scheduling', () => {
       expect(condition).toContain('!cancelled()')
       expect(evaluateCondition(condition, false, results)).toBe(true)
       expect(evaluateCondition(condition, true, results)).toBe(false)
-      expect(evaluateCondition(condition, false, results, 'push')).toBe(false)
+      // Each trigger the workflow declares must be able to reach a verdict; an
+      // event it never runs on must not start one.
+      for (const event of Object.keys(workflow(file).on)) expect(evaluateCondition(condition, false, results, event)).toBe(true)
+      expect(evaluateCondition(condition, false, results, 'workflow_dispatch')).toBe(false)
       const failureStep = aggregate.steps!.find(step => step.name === 'Fail if any needed job did not succeed')!
       expect(evaluateCondition(failureStep.if!, false, results)).toBe(result !== 'success')
       expect(failureStep.run).toContain('exit 1')

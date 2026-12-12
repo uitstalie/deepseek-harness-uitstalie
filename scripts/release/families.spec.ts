@@ -126,7 +126,6 @@ describe('release families', () => {
       '@deepseek-ai/dsh-timeline',
       '@deepseek-ai/dsh-tool-environment',
       '@deepseek-ai/dsh-tool-ralph',
-      '@deepseek-ai/dsh-tool-session-query',
       '@deepseek-ai/dsh-experimental-tool-subagent-oar',
       '@deepseek-ai/dsh-tool-terminal',
       '@deepseek-ai/dsh-experimental-tool-worktree',
