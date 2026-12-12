@@ -1015,6 +1015,26 @@ describe('headless stream-json snapshots', () => {
 
       expect(result.stderr).toBe('')
       expect(parseJsonl(result.stdout).at(-1)).toMatchObject({ type: 'result', output: 'DONE' })
+      // The adapter moved from pi-ai to openai-completions: the prompt and the
+      // later guidance now travel as one leading system turn and the dynamic
+      // tool as the request's own array. The text is the same, only its place in
+      // the request changed.
+      const [before, after] = server.requests
+      const promptTurn = (before?.messages as { role: string; content: string }[])[0]
+      const mergedTurn = (after?.messages as { role: string; content: string }[])[0]
+      expect(promptTurn?.role).toBe('system')
+      expect(mergedTurn?.role).toBe('system')
+      expect(mergedTurn?.content).toEqual(
+        `${promptTurn?.content}\n\nDynamic tool guidance: call snapshot_ping once, then reply with the single word DONE.`,
+      )
+      const nameOf = (request: unknown): string[] => ((request as { tools?: { function: { name: string } }[] }).tools ?? [])
+        .map(tool => tool.function.name)
+      // The dynamic tool joins the profile's own tools at the request top level.
+      expect(nameOf(after)).toContain('snapshot_ping')
+      expect(nameOf(after)).toHaveLength(nameOf(before).length + 1)
+      // Encoded by openai-completions: one leading system turn carries the prompt
+      // and the guidance, and the dynamic tool sits in the request's top-level
+      // tools array instead of a system message.
       expect(server.requests.map(piAiTranscript)).toMatchInlineSnapshot(`
         [
           {
@@ -1034,6 +1054,7 @@ describe('headless stream-json snapshots', () => {
           {
             "messages": [
               {
+                "guidance": true,
                 "role": "system",
               },
               {
@@ -1048,22 +1069,15 @@ describe('headless stream-json snapshots', () => {
               {
                 "role": "tool",
               },
-              {
-                "guidance": true,
-                "role": "system",
-              },
-              {
-                "role": "system",
-                "tools": [
-                  "snapshot_ping",
-                ],
-              },
             ],
-            "tools": [],
+            "tools": [
+              "snapshot_ping",
+            ],
           },
           {
             "messages": [
               {
+                "guidance": true,
                 "role": "system",
               },
               {
@@ -1077,10 +1091,6 @@ describe('headless stream-json snapshots', () => {
               },
               {
                 "role": "tool",
-              },
-              {
-                "guidance": true,
-                "role": "system",
               },
               {
                 "role": "assistant",
