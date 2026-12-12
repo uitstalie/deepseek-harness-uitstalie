@@ -69,6 +69,29 @@ export interface VocabularyTypeMigration {
   readonly lastSeq: number
 }
 
+
+/** Stored rows of one type no released generation declared. */
+export interface VocabularyTypeRefusal {
+  /** Stored event type this build cannot attribute to any released generation. */
+  readonly type: string
+  /** Stored rows of this type in the log. */
+  readonly count: number
+  /** Lowest stored sequence number among them. */
+  readonly firstSeq: number
+  /** Highest stored sequence number among them. */
+  readonly lastSeq: number
+}
+
+/** One log this pass left untouched because it stores a type no released generation wrote. */
+export interface VocabularyLogRefusal {
+  /** Absolute path of the log left as found. */
+  readonly path: string
+  /** Session identity taken from the log's header line. */
+  readonly sessionId?: string
+  /** Unknown types found in this log. */
+  readonly types: readonly VocabularyTypeRefusal[]
+}
+
 /** One migrated session log and where its pre-migration bytes were saved. */
 export interface VocabularyLogMigration {
   /** Session identity taken from the log's header line. */
@@ -105,6 +128,8 @@ export interface VocabularyMigrationRun {
   readonly quarantined: readonly VocabularyLogQuarantine[]
   /** Undecodable logs the read-only escape hatch classified without moving them. */
   readonly unreadable: readonly VocabularyLogUnreadable[]
+  /** Logs left untouched because they store types no released generation declared. */
+  readonly refused: readonly VocabularyLogRefusal[]
 }
 
 /**
@@ -170,6 +195,8 @@ export interface VocabularyMigrationOutcome {
   readonly migrated: readonly VocabularyLogMigration[]
   /** Undecodable logs this root carries in quarantine, including earlier runs. */
   readonly quarantined: readonly VocabularyLogQuarantine[]
+  /** Logs left untouched because they store types no released generation declared. */
+  readonly refused: readonly VocabularyLogRefusal[]
   /** Undecodable logs the read-only pass identified, for the listing to show. */
   readonly unreadable: readonly VocabularyLogUnreadable[]
 }
@@ -216,6 +243,8 @@ export interface VocabularyMigrationOptions {
   readonly currentGenerations: readonly VocabularyMigrationGeneration[]
   /** Event vocabulary this build understands. */
   readonly knownEventTypes: ReadonlySet<string>
+  /** Types a released generation declared that this build no longer declares. */
+  readonly retiredEventTypes: ReadonlySet<string>
   /** Diagnostic sink. */
   readonly logger: VocabularyMigrationLogger
   /** Optional cancellation; an abort leaves the root as it was found. */
@@ -266,13 +295,13 @@ export async function migrateStoredVocabulary(
       const classification = await classifyOneLog(generation.sourcePath, options)
       if (classification !== undefined) unreadable.push(classification)
     }
-    return { status: 'skipped', reportPath, migrated: [], quarantined: [], unreadable }
+    return { status: 'skipped', reportPath, migrated: [], quarantined: [], unreadable, refused: [] }
   }
   const fingerprint = vocabularyFingerprint(options.knownEventTypes)
   // An absent root holds no sessions and the backend creates it on first
   // materialization, so there is nothing to check and nowhere to record a run.
   if (!await directoryExists(options.root)) {
-    return { status: 'scanned', reportPath, migrated: [], quarantined: [], unreadable: [] }
+    return { status: 'scanned', reportPath, migrated: [], quarantined: [], unreadable: [], refused: [] }
   }
   const previous = await readReport(reportPath)
   if (previous !== undefined
@@ -284,6 +313,7 @@ export async function migrateStoredVocabulary(
       migrated: [],
       quarantined: previous.runs.at(-1)?.quarantined ?? [],
       unreadable: previous.runs.at(-1)?.unreadable ?? [],
+      refused: [],
     }
   }
 
@@ -291,10 +321,11 @@ export async function migrateStoredVocabulary(
   const migrated: VocabularyLogMigration[] = []
   const deferred: VocabularyLogDeferred[] = []
   const quarantined: VocabularyLogQuarantine[] = []
+  const refused: VocabularyLogRefusal[] = []
   for (const generation of options.currentGenerations) {
     options.signal?.throwIfAborted()
     if (generation.sourceVersion !== SESSION_FORMAT_VERSION) continue
-    const migration = await migrateOneLog(generation.sourcePath, options, failures, deferred, quarantined)
+    const migration = await migrateOneLog(generation.sourcePath, options, failures, deferred, quarantined, refused)
     if (migration !== undefined) migrated.push(migration)
   }
   if (failures.length > 0) throw new SessionVocabularyMigrationError(options.root, failures)
@@ -309,13 +340,13 @@ export async function migrateStoredVocabulary(
   // A pass that deferred a live log is incomplete: leaving the marker unset is
   // what makes the next start retry, so the fingerprint only records a complete
   // classification of every current log.
-  const marker = deferred.length === 0 ? fingerprint : ''
+  const marker = deferred.length === 0 && refused.length === 0 ? fingerprint : ''
   const report: VocabularyMigrationReport = {
     schemaVersion: 1,
     formatVersion: SESSION_FORMAT_VERSION,
     fingerprint: marker,
     completedAt,
-    runs: [...(previous?.runs ?? []), { completedAt, fingerprint, migrated, deferred, quarantined, unreadable: [] }],
+    runs: [...(previous?.runs ?? []), { completedAt, fingerprint, migrated, deferred, quarantined, unreadable: [], refused }],
   }
   try {
     await writeReport(reportPath, report)
@@ -327,6 +358,13 @@ export async function migrateStoredVocabulary(
     })
     throw new SessionVocabularyMigrationError(options.root, failures)
   }
+  if (refused.length > 0) {
+    options.logger.warn(
+      `${NAME}: refused ${refused.reduce((total, entry) => total + entry.types.reduce((sum, type) => sum + type.count, 0), 0)} `
+      + `stored event(s) of types no released format generation declares in ${refused.length} session log(s); `
+      + `the read path refuses those sessions until the writing build is used; report: ${reportPath}`,
+    )
+  }
   if (migrated.length > 0) {
     options.logger.warn(
       `${NAME}: marked ${migrated.reduce((total, entry) => total + entry.types.reduce((sum, type) => sum + type.count, 0), 0)} `
@@ -334,7 +372,7 @@ export async function migrateStoredVocabulary(
       + `backups: ${migrated.map(entry => entry.backupPath).join(', ')}`,
     )
   }
-  return { status: 'scanned', reportPath, migrated, quarantined, unreadable: [] }
+  return { status: 'scanned', reportPath, migrated, quarantined, unreadable: [], refused }
 }
 
 /**
@@ -413,6 +451,7 @@ async function migrateOneLog(
   failures: VocabularyMigrationFailure[],
   deferred: VocabularyLogDeferred[],
   quarantined: VocabularyLogQuarantine[],
+  refused: VocabularyLogRefusal[],
 ): Promise<VocabularyLogMigration | undefined> {
   let bytes: Buffer
   try {
@@ -453,8 +492,21 @@ async function migrateOneLog(
 
   const pending = new Set<number>()
   const byType = new Map<string, { count: number; firstSeq: number; lastSeq: number }>()
+  const unknownByType = new Map<string, { count: number; firstSeq: number; lastSeq: number }>()
   for (const [index, row] of decoded.rows.entries()) {
     if (options.knownEventTypes.has(row.type) || row.ignorable) continue
+    // Only a type an earlier generation actually declared is retired history;
+    // one no generation declared came from a newer build and must stay fatal.
+    if (!options.retiredEventTypes.has(row.type)) {
+      const unknown = unknownByType.get(row.type)
+      if (unknown === undefined) unknownByType.set(row.type, { count: 1, firstSeq: row.seq, lastSeq: row.seq })
+      else {
+        unknown.count += 1
+        unknown.firstSeq = Math.min(unknown.firstSeq, row.seq)
+        unknown.lastSeq = Math.max(unknown.lastSeq, row.seq)
+      }
+      continue
+    }
     pending.add(index)
     const summary = byType.get(row.type)
     if (summary === undefined) byType.set(row.type, { count: 1, firstSeq: row.seq, lastSeq: row.seq })
@@ -463,6 +515,16 @@ async function migrateOneLog(
       summary.firstSeq = Math.min(summary.firstSeq, row.seq)
       summary.lastSeq = Math.max(summary.lastSeq, row.seq)
     }
+  }
+  if (unknownByType.size > 0) {
+    refused.push({
+      path,
+      sessionId: decoded.sessionId,
+      types: [...unknownByType.entries()]
+        .map(([type, summary]) => ({ type, ...summary }))
+        .sort((left, right) => left.type.localeCompare(right.type)),
+    })
+    return undefined
   }
   if (pending.size === 0) return undefined
 
@@ -625,6 +687,43 @@ async function readReport(path: string): Promise<VocabularyMigrationReport | und
   }
 }
 
+/**
+ * Keep the refusals of an earlier pass so an operator can find the sessions a
+ * newer build left behind, and read them as an empty list when they are absent.
+ * @param value - stored `refused` value.
+ * @returns the stored refusals in log order.
+ */
+function readRefusedLogs(value: unknown): readonly VocabularyLogRefusal[] {
+  if (!Array.isArray(value)) return []
+  const refused: VocabularyLogRefusal[] = []
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const record = entry as Record<string, unknown>
+    const path = record['path']
+    if (typeof path !== 'string') continue
+    const sessionId = record['sessionId']
+    const types: VocabularyTypeRefusal[] = []
+    if (Array.isArray(record['types'])) {
+      for (const item of record['types']) {
+        if (typeof item !== 'object' || item === null) continue
+        const summary = item as Record<string, unknown>
+        if (typeof summary['type'] !== 'string'
+          || typeof summary['count'] !== 'number'
+          || typeof summary['firstSeq'] !== 'number'
+          || typeof summary['lastSeq'] !== 'number') continue
+        types.push({
+          type: summary['type'],
+          count: summary['count'],
+          firstSeq: summary['firstSeq'],
+          lastSeq: summary['lastSeq'],
+        })
+      }
+    }
+    refused.push({ path, ...(typeof sessionId === 'string' ? { sessionId } : {}), types })
+  }
+  return refused
+}
+
 /** Keep the earlier passes of a well-formed report so their backup paths survive a later pass. */
 function readRuns(value: unknown): readonly VocabularyMigrationRun[] {
   if (!Array.isArray(value)) return []
@@ -642,6 +741,7 @@ function readRuns(value: unknown): readonly VocabularyMigrationRun[] {
       deferred: readDeferredLogs(record['deferred']),
       quarantined: readQuarantinedLogs(record['quarantined']),
       unreadable: readUnreadableLogs(record['unreadable']),
+      refused: readRefusedLogs(record['refused']),
     })
   }
   return runs

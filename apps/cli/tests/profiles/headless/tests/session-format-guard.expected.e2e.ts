@@ -194,6 +194,7 @@ describe('session format guard through the assembled app', () => {
 
   it('refuses to resume a log with an unknown required event type', async () => {
     let sessionPath = ''
+    let sessionBytes = Buffer.alloc(0)
     const result = await runLoaderSmoke({
       label: 'unknown-event resume refusal',
       tempDirPrefix: 'dsh-format-guard-event-',
@@ -204,15 +205,22 @@ describe('session format guard through the assembled app', () => {
       tsconfigPath,
       env: fixtureEnv,
       expectedExitCode: 1,
+      inspect: async () => {
+        // A type no released generation declared is not retired history, so the
+        // startup pass leaves the log alone and the read path refuses it.
+        expect(await readFile(sessionPath)).toEqual(sessionBytes)
+        expect((await readdir(dirname(sessionPath))).filter(name => name.endsWith('.vocab-backup'))).toEqual([])
+      },
       prepare: async (runCwd) => {
         sessionPath = await seedSession(join(runCwd, '.sessions'), runCwd, SESSION_FORMAT_VERSION, [
           ...closedTurn(),
           { type: 'future/event', seq: SessionSeq(2), time: 3, data: { payload: 1 } } as unknown as SessionEvent,
         ])
+        sessionBytes = await readFile(sessionPath)
       },
     })
     expect(result.stderr).toContain(
-      `session "${sessionId}" contains event type "future/event" (seq 2) unknown to this harness and not marked ignorable; refusing to interpret the log — it was likely written by a newer harness`,
+      `session "${sessionId}" contains event type "future/event" (seq 2) unknown to this harness and not marked ignorable`,
     )
     // macOS reports the temp dir via the /private symlink parent; assert the
     // stable path suffix instead of the realpath-dependent prefix.

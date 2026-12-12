@@ -10,6 +10,7 @@ import { Context, type Fiber } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import {
   createSessionFormatCatalogWithChildren,
+  RETIRED_SESSION_EVENT_TYPES,
   SessionFormatUnsupportedMigrationError,
   sessionFormatCatalog,
 } from '@deepseek-ai/dsh-session-format-catalog'
@@ -459,6 +460,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       compression: this.compression,
       currentGenerations: await generations,
       knownEventTypes: KNOWN_SESSION_EVENT_TYPES,
+      retiredEventTypes: RETIRED_SESSION_EVENT_TYPES,
       logger: this.ctx.logger,
     })
     this.unreadable = outcome.unreadable

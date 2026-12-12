@@ -2,6 +2,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { RETIRED_SESSION_EVENT_TYPES } from '@deepseek-ai/dsh-session-format-catalog'
 import { mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -30,7 +31,7 @@ const id = brandString<SessionId>('vocabulary-target')
 const reportName = '.vocabulary-migration.json'
 const header = { type: 'session', version: SESSION_FORMAT_VERSION, id, createdAt: 1000, isSeeded: false, delegationDepth: 0 }
 const startRow = { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } }
-const retiredRow = { type: 'legacy/retired-event', seq: 1, time: 2, data: { note: 'old' } }
+const retiredRow = { type: 'assistant/chunk', seq: 1, time: 2, data: { note: 'old' } }
 const endRow = { type: 'turn/end', seq: 2, time: 3, data: { turn: 1, reason: { kind: 'completed' } } }
 
 async function plaintext(compression: Compression, bytes: Buffer): Promise<string> {
@@ -115,8 +116,9 @@ describe('stored event-type check at startup', () => {
     currentGenerations: readonly { sourcePath: string; sourceVersion: number }[],
     knownEventTypes: ReadonlySet<string> = KNOWN_SESSION_EVENT_TYPES,
     sink: VocabularyMigrationLogger = logger(),
+    retiredEventTypes: ReadonlySet<string> = RETIRED_SESSION_EVENT_TYPES,
   ) {
-    return { root, compression, currentGenerations, knownEventTypes, logger: sink }
+    return { root, compression, currentGenerations, knownEventTypes, retiredEventTypes, logger: sink }
   }
 
   describe.each(modes)('with %s encoding', (compression) => {
@@ -130,9 +132,9 @@ describe('stored event-type check at startup', () => {
       await handle.close()
 
       expect(read.events.map(event => event.type)).toEqual([
-        'turn/start', 'legacy/retired-event', 'turn/end',
+        'turn/start', 'assistant/chunk', 'turn/end',
       ])
-      expect(read.skipped).toEqual({ count: 1, types: ['legacy/retired-event'] })
+      expect(read.skipped).toEqual({ count: 1, types: ['assistant/chunk'] })
 
       const lines = (await plaintext(compression, await readFile(path))).split('\n')
       expect(lines[0]).toBe(JSON.stringify(header))
@@ -155,8 +157,29 @@ describe('stored event-type check at startup', () => {
         sessionId: id,
         path,
         backupPath,
-        types: [{ type: 'legacy/retired-event', count: 1, firstSeq: 1, lastSeq: 1 }],
+        types: [{ type: 'assistant/chunk', count: 1, firstSeq: 1, lastSeq: 1 }],
         verification: { rows: 3, unchangedRows: 2 },
+      }])
+    })
+
+    it('refuses a type no released generation declared and leaves the log untouched', async () => {
+      const futureRow = { type: 'future/event', seq: 1, time: 2, data: { note: 'newer build' } }
+      const bytes = await encodeLog(compression, [startRow, futureRow, endRow])
+      const path = await store(compression, bytes)
+
+      const ctx = await mount(compression)
+      // The pass leaves the log for the read path, which refuses it: a type no
+      // generation declared may be a required event rather than retired history.
+      expect(await readFile(path)).toEqual(bytes)
+      expect(await backupNames()).toEqual([])
+      await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toThrow('not marked ignorable')
+
+      const report = await readReport()
+      const runs = report['runs'] as Array<{ refused: Array<Record<string, unknown>> }>
+      expect(runs[0]?.refused).toEqual([{
+        sessionId: id,
+        path,
+        types: [{ type: 'future/event', count: 1, firstSeq: 1, lastSeq: 1 }],
       }])
     })
 
@@ -177,10 +200,10 @@ describe('stored event-type check at startup', () => {
 
     it('reports each undeclared type once with its own sequence range', async () => {
       await store(compression, await encodeLog(compression, [
-        { type: 'legacy/b-event', seq: 0, time: 1, data: {} },
+        { type: 'tool/code-dispatch-start', seq: 0, time: 1, data: {} },
         { type: 'turn/start', seq: 1, time: 2, data: { turn: 1 } },
-        { type: 'legacy/a-event', seq: 2, time: 3, data: {} },
-        { type: 'legacy/b-event', seq: 3, time: 4, data: {} },
+        { type: 'tool/code-dispatch', seq: 2, time: 3, data: {} },
+        { type: 'tool/code-dispatch-start', seq: 3, time: 4, data: {} },
       ]))
       const path = generationLogPath(root, undefined, id, SESSION_FORMAT_VERSION, compression)
       const outcome = await migrateStoredVocabulary(
@@ -188,8 +211,8 @@ describe('stored event-type check at startup', () => {
       )
       expect(outcome.migrated).toHaveLength(1)
       expect(outcome.migrated[0]?.types).toEqual([
-        { type: 'legacy/a-event', count: 1, firstSeq: 2, lastSeq: 2 },
-        { type: 'legacy/b-event', count: 2, firstSeq: 0, lastSeq: 3 },
+        { type: 'tool/code-dispatch', count: 1, firstSeq: 2, lastSeq: 2 },
+        { type: 'tool/code-dispatch-start', count: 2, firstSeq: 0, lastSeq: 3 },
       ])
     })
 
@@ -256,7 +279,7 @@ describe('stored event-type check at startup', () => {
       expect(await backupNames()).toHaveLength(1)
       const handle = await second.sessionPersistence.open(id, 'read')
       try {
-        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['legacy/retired-event'] })
+        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['assistant/chunk'] })
       } finally {
         await handle.close()
       }
@@ -292,7 +315,7 @@ describe('stored event-type check at startup', () => {
       expect(snapshots[0]?.location?.path).toBe(path)
       const handle = await ctx.sessionPersistence.open(id, 'read')
       try {
-        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['legacy/retired-event'] })
+        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['assistant/chunk'] })
       } finally {
         await handle.close()
       }
@@ -696,7 +719,7 @@ describe('stored event-type check at startup', () => {
                 sessionId: 'old',
                 path: '/old',
                 backupPath: '/old.bak',
-                types: [null, { type: 't' }, { type: 'legacy/x', count: 1, firstSeq: 0, lastSeq: 0 }],
+                types: [null, { type: 't' }, { type: 'tool/code-dispatch', count: 1, firstSeq: 0, lastSeq: 0 }],
                 verification: { rows: 2, unchangedRows: 2 },
               },
               {
@@ -719,11 +742,12 @@ describe('stored event-type check at startup', () => {
         deferred: [],
         quarantined: [],
         unreadable: [],
+        refused: [],
         migrated: [{
           sessionId: 'old',
           path: '/old',
           backupPath: '/old.bak',
-          types: [{ type: 'legacy/x', count: 1, firstSeq: 0, lastSeq: 0 }],
+          types: [{ type: 'tool/code-dispatch', count: 1, firstSeq: 0, lastSeq: 0 }],
           verification: { rows: 2, unchangedRows: 2 },
         }],
       })
@@ -794,7 +818,7 @@ describe('stored event-type check at startup', () => {
       const ctx = await mount('zstd')
       const handle = await ctx.sessionPersistence.open(id, 'read')
       try {
-        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['legacy/retired-event'] })
+        expect((await handle.read()).skipped).toEqual({ count: 1, types: ['assistant/chunk'] })
       } finally {
         await handle.close()
       }
