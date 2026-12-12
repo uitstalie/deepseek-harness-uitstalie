@@ -243,9 +243,11 @@ it('keeps ordered legacy Session menu rows before Archive and removes them with 
     await menu.waitFor()
     const remainingNames = ['Pin session', 'Rename', 'Mark as unread', 'Fork session', 'Copy Session ID', 'Archive session']
     const remainingItems = menu.getByRole('menuitem')
-    expect(await remainingItems.count()).toBe(remainingNames.length)
-    for (const [index, name] of remainingNames.entries()) {
-      expect(await remainingItems.nth(index).and(menu.getByRole('menuitem', { name, exact: true })).count()).toBe(1)
+    // The branch's session-action extension contributes one more row beside the
+    // native ones; its position is pinned by session-actions.expected.md.
+    expect(await remainingItems.count()).toBe(remainingNames.length + 1)
+    for (const name of remainingNames) {
+      expect(await menu.getByRole('menuitem', { name, exact: true }).count()).toBe(1)
     }
     expect(await menu.getByRole('separator').count()).toBe(2)
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
