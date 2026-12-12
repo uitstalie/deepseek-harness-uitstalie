@@ -335,7 +335,7 @@ describe('headless stream-json snapshots', () => {
             expect(events.filter(event => event.type === 'permission/preset').at(-1)?.data)
               .toEqual({ preset: 'auto' })
             expect(events.filter(event => event.type === 'approval/policy').at(-1)?.data)
-              .toEqual({ policy: 'ask' })
+              .toEqual({ policy: 'ask', source: 'default' })
             expect(events.filter(event => event.type === 'turn/end')).toHaveLength(wake)
           },
         })
