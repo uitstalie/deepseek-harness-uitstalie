@@ -892,13 +892,38 @@ describe('coverage file shards', () => {
     files: readonly string[],
     root: string,
     blobs = [`shard-${index}-partition-1.json`],
+    count = 2,
   ): Promise<void> {
     const directory = join(input, `coverage-blobs-${index}`)
     await mkdir(join(directory, 'blobs'), { recursive: true })
     for (const blob of blobs) await writeFile(join(directory, 'blobs', blob), JSON.stringify([join(root, 'packages', 'a', 'src', 'index.ts')]))
-    await writeFile(join(directory, 'shard.json'), JSON.stringify({ shard: `${index}/2`, root, files, blobs }))
+    await writeFile(join(directory, 'shard.json'), JSON.stringify({ shard: `${index}/${String(count)}`, root, files, blobs }))
     await writeFile(join(directory, 'times.json'), JSON.stringify(files.map(file => ({ file, duration: 7 }))))
   }
+
+  it('merges four shards as one report', async () => {
+    const root = await temporaryRoot()
+    const input = await temporaryRoot()
+    const inventory = ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts']
+    for (const [index, file] of inventory.entries()) await writeShardOutput(input, index + 1, [file], root, undefined, 4)
+    const merged: string[] = []
+
+    await expect(mergeCoverageShards({
+      root,
+      pnpmEntrypoint: '/pnpm.cjs',
+      inputDirectory: input,
+      inventory,
+      runCommand: vi.fn(async () => {
+        for (const index of [1, 2, 3, 4]) {
+          merged.push(...JSON.parse(await readFile(join(root, 'coverage/.merge/blobs', `shard-${String(index)}-partition-1.json`), 'utf8')) as string[])
+        }
+        return passed
+      }),
+    })).resolves.toBe(0)
+
+    expect(merged).toHaveLength(4)
+    expect([...readFileDurations(root).keys()].sort()).toEqual(inventory)
+  })
 
   async function mergeFixture(first: readonly string[], second: readonly string[]) {
     const root = await temporaryRoot()
