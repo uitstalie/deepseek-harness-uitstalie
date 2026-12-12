@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   WEB_SNAPSHOT_SERIAL_FILES,
   WEB_SNAPSHOT_SLICE_COUNTS,
+  missingWebSnapshotSpecs,
   resolveWebSnapshotLane,
   sliceOfTest,
   sliceProjectName,
@@ -66,6 +67,16 @@ describe('web snapshot shards', () => {
     for (let index = 1; index <= 4; index++) {
       expect(resolveWebSnapshotLane(`${String(index)}/4`), String(index)).toMatchObject({ mode: 'pool' })
     }
+  })
+
+  it('names the specs a lane collected but never ran', () => {
+    expect(missingWebSnapshotSpecs([], [])).toEqual([])
+    expect(missingWebSnapshotSpecs(['a.e2e.ts', 'b.e2e.ts'], ['a.e2e.ts', 'b.e2e.ts'])).toEqual([])
+    // A sliced file collected twice and executed once leaves one missing slice.
+    expect(missingWebSnapshotSpecs(['a.e2e.ts', 'a.e2e.ts'], ['a.e2e.ts'])).toEqual(['a.e2e.ts'])
+    // Executions the lane never collected are not a shortfall of its own specs.
+    expect(missingWebSnapshotSpecs(['a.e2e.ts'], ['a.e2e.ts', 'b.e2e.ts'])).toEqual([])
+    expect(missingWebSnapshotSpecs(['a.e2e.ts', 'b.e2e.ts'], [])).toEqual(['a.e2e.ts', 'b.e2e.ts'])
   })
 })
 
