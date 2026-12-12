@@ -2,9 +2,11 @@
  * Restrict a preset's model-visible tools to the face it declares.
  *
  * The preset's `allow` list plus {@link ALWAYS_VISIBLE} is the whole face; every
- * consumer computes it through {@link presetToolFace}. A name owned by an
- * optional bundle the profile did not select fails the preset mount instead of
- * disappearing from the face silently.
+ * consumer computes it through {@link presetToolFace}. `allow` is a filter, not a
+ * dependency: a name owned by an optional bundle the profile did not select keeps
+ * nothing out, so the face omits it and a warning names the bundle a person can
+ * enable. Taking the whole preset away over one absent optional tool would turn a
+ * composition choice into a broken preset.
  * @module
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -100,16 +102,6 @@ export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
  * @param ctx - preset scope, which must be a scoped Agent-preset context.
  * @param config - tool names that stay visible.
  * @throws Error when `allow` is empty; a no-op filter is always a config bug.
- * @throws Error when an allowed name an optional bundle owns resolves to no
- *   tool once the preset's rows settle; the face would otherwise lose it
- *   without a diagnostic. The check is deliberately limited to names
- *   {@link OPTIONAL_TOOL_BUNDLES} attributes to a bundle: a universal presence
- *   check was measured and rejected, because the shipped `actor` face allows
- *   `web_search`/`web_fetch` and a keyless composition registers no provider
- *   for them, so every keyless deployment would refuse to mount `actor`. What
- *   is left to the deployment is a missing web provider or capability tool — a
- *   composition choice. What this check owns is the name a profile switch
- *   removes with no other diagnostic.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   const allow = presetToolFace(config.allow)
@@ -135,13 +127,15 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   })
   await settleSiblingRows(ctx)
   const visible = new Set(ctx.tools.getAll(scope).map(tool => tool.name))
+  // A name an optional bundle owns that no row registered is absent, not fatal:
+  // `allow` filters, so a profile that did not select the bundle simply keeps
+  // nothing under that name. The warning names the entry and the bundle, which
+  // is where an operator fixes the composition.
   const missing = config.allow.filter(name => optionalBundleFor(name) !== undefined && !visible.has(name))
-  if (missing.length === 0) return
-  throw new Error('agent-preset tool-face: `allow` names tool(s) whose optional bundle is not selected: '
-    + missing.map((name) => {
-      const bundle = optionalBundleFor(name)
-      return `${name} (enable ${String(bundle)}, which owns it, or drop it from \`allow\`)`
-    }).join('; '))
+  for (const entry of missing) {
+    ctx.logger.warn('agent-preset tool-face: `allow` names tool(s) whose optional bundle is not selected: '
+      + `${entry} (enable ${String(optionalBundleFor(entry))}, which owns it)`)
+  }
 }
 
 /**

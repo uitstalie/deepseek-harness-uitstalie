@@ -7,7 +7,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as toolFace from '../src/tool-face.ts'
 
 const contexts: Context[] = []
@@ -140,13 +140,18 @@ describe('agent-preset tool-face', () => {
       .rejects.toThrow('agent-preset tool-face: `allow` must name at least one tool')
   })
 
-  it('rejects an allowed name no tool provides and names the bundle that owns it', async () => {
+  it('mounts when an optional bundle that owns an allowed name is not selected, naming it', async () => {
     const ctx = await mount()
     ctx.tools.register(tool('read'))
     const preset = await mintPresetScope(ctx)
-    await expect(preset.scope.ctx.plugin(toolFace, { allow: ['read', 'session_event_read'] }))
-      .rejects.toThrow('`allow` names tool(s) whose optional bundle is not selected: session_event_read '
-        + '(enable @deepseek-ai/dsh-experimental-session-search, which owns it, or drop it from `allow`)')
+    const warning = vi.spyOn(preset.scope.ctx.logger, 'warn').mockImplementation(() => {})
+    await preset.scope.ctx.plugin(toolFace, { allow: ['read', 'session_event_read'] })
+
+    // `allow` filters: the absent optional tool keeps nothing out, so the preset
+    // stays available and the composition gap is reported where it is fixed.
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('session_event_read'))
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('@deepseek-ai/dsh-experimental-session-search'))
+    warning.mockRestore()
   })
 
   it('leaves a missing name no optional bundle owns to the deployment', async () => {
