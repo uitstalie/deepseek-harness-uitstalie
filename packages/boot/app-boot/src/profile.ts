@@ -959,23 +959,28 @@ export function resolveBundleDir(
  * Retired bundles are removed from the stored bundle list first, rewriting the
  * manifest when it listed one. Unsupported Host platforms and bundles whose own
  * dsh requirements the profile does not exempt are skipped without changing the
- * manifest and listed in `skippedBundles`; nothing is printed. Every other
- * failure throws: a listed bundle that cannot be resolved, read, or applied is a
- * broken installation, and skipping it would start an application whose
- * composition silently lacks that bundle's rows.
+ * manifest and listed in `skippedBundles`; nothing is printed.
+ * A boot reads the composition it will mount, so a listed bundle that cannot be
+ * resolved, read, or applied throws: skipping it would start an application whose
+ * composition silently lacks that bundle's rows. A schema or config dump reports
+ * what the composition would contain instead, so it records those failures in
+ * `skippedBundles` and still produces the document.
  * @param binName - the diagnostic prefix on thrown errors.
  * @param dir - absolute profile package directory.
  * @param installAnchor - absolute path of the owning dsh app's package.json.
- * @param options - `userLayer: false` skips reading `cordis.patch.yml`.
+ * @param options - `userLayer: false` skips reading `cordis.patch.yml`;
+ *   `recordBundleFailures` records an unusable bundle in `skippedBundles`
+ *   instead of throwing.
  * @returns the successfully loaded bundle layers and optional user patch layer.
  * @throws when a listed bundle cannot be resolved, read, declares no
- *   `dsh.bundle`, or its patch files cannot be read or parsed.
+ *   `dsh.bundle`, or its patch files cannot be read or parsed, unless
+ *   `recordBundleFailures` is set.
  */
 export function loadProfileDirectory(
   binName: string,
   dir: string,
   installAnchor: string,
-  options: { userLayer?: boolean } = {},
+  options: { userLayer?: boolean; recordBundleFailures?: boolean } = {},
 ): Profile {
   const manifest = dropRetiredBundles(dir, readProfileManifest(binName, dir))
   const bundles = manifest.dsh?.profile?.bundles ?? []
@@ -983,26 +988,31 @@ export function loadProfileDirectory(
   const skippedBundles: SkippedBundle[] = []
   const exemptions = bundles.length === 0 ? {} : readProfileVersionExemptions(dir)
   for (const packageName of bundles) {
-    const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
-    const bundleManifest = readProfileManifest(binName, packageDir)
-    const bundle = bundleManifest.dsh?.bundle
-    if (bundle === undefined) {
-      throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no dsh.bundle in its package.json`)
-    }
-    // Platform support and a bundle's own DSH requirement are admission policy: the
-    // profile keeps its saved selection and a later release may admit the layer.
     try {
-      assertBundlePlatform(bundle.platforms, process.platform)
-      // A bundle is not a plugin row, so row admission never reads its own dsh requirements.
-      const issue = evaluatePluginCompatibility(bundleManifest, exemptions)
-      if (issue !== undefined && !issue.exempted) throw new Error(pluginCompatibilityWarning(issue))
+      const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
+      const bundleManifest = readProfileManifest(binName, packageDir)
+      const bundle = bundleManifest.dsh?.bundle
+      if (bundle === undefined) {
+        throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no dsh.bundle in its package.json`)
+      }
+      // Platform support and a bundle's own DSH requirement are admission policy: the
+      // profile keeps its saved selection and a later release may admit the layer.
+      try {
+        assertBundlePlatform(bundle.platforms, process.platform)
+        // A bundle is not a plugin row, so row admission never reads its own dsh requirements.
+        const issue = evaluatePluginCompatibility(bundleManifest, exemptions)
+        if (issue !== undefined && !issue.exempted) throw new Error(pluginCompatibilityWarning(issue))
+      } catch (error) {
+        skippedBundles.push({ packageName, reason: String(error) })
+        continue
+      }
+      const patchPaths = bundlePatchPaths(packageDir, bundle)
+      const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
+      layers.push({ packageName, packageDir, patchPaths, patches })
     } catch (error) {
+      if (options.recordBundleFailures !== true) throw error
       skippedBundles.push({ packageName, reason: String(error) })
-      continue
     }
-    const patchPaths = bundlePatchPaths(packageDir, bundle)
-    const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
-    layers.push({ packageName, packageDir, patchPaths, patches })
   }
   const patchPath = join(dir, PROFILE_PATCH_FILENAME)
   const patches = options.userLayer !== false && existsSync(patchPath)
@@ -1022,12 +1032,13 @@ export function loadProfileDirectory(
  * @param home - the Harness home; defaults to {@link resolveDshHome}.
  * @param options - `userLayer: false` skips reading `cordis.patch.yml`, so a
  * bundles-only consumer (`--dump-default-config`, a recovery diagnostic)
- * cannot fail on a broken user layer.
+ * cannot fail on a broken user layer; `recordBundleFailures` reports an
+ * unusable bundle instead of throwing so a dump still produces its document.
  * @returns the loaded profile (empty `patches` when the user layer is skipped).
  */
 export function loadProfile(
   binName: string, name: string, installAnchor: string, home: string = resolveDshHome(),
-  options: { userLayer?: boolean } = {},
+  options: { userLayer?: boolean; recordBundleFailures?: boolean } = {},
 ): Profile {
   const dir = resolveProfileDir(name, home)
   if (!existsSync(join(dir, 'package.json'))) {
