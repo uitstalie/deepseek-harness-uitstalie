@@ -28,12 +28,8 @@ export interface RepositoryReference {
   kind: 'commit-hash' | 'organization-url'
 }
 
-// BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-311, uv 锁文件由外部工具生成，不参与提交号扫描
-const excludedFiles = new Set(['python/sdk/uv.lock'])
-// END uitstalie-deepseek-flash
-
 function isMaintained(file: string): boolean {
-  return !excludedFiles.has(file) && !excludedPrefixes.some(prefix => file.startsWith(prefix))
+  return !excludedPrefixes.some(prefix => file.startsWith(prefix))
 }
 
 /**
