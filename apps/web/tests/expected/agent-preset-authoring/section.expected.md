@@ -3,9 +3,12 @@
   - navigation:
     - button "通用设置"
     - button "模型"
+    - button "模型目录"
     - button "插件管理"
     - button "Agent 预设"
     - button "远程连接"
+    - button "能力"
+    - button "Memory"
   - button "打开配置文件"
   - button "关闭"
   - heading "Agent 预设" [level=2]
@@ -44,5 +47,35 @@
       - 'button "模式说明: 创造模式"': 模式说明
       - 'button "如何使用: 创造模式"': 如何使用
       - 'button "查看配置: 创造模式"': 查看配置
+    - listitem:
+      - 'button "设为新任务默认: 审查者"':
+        - text: 审查者 内置
+        - code: reviewer
+        - text: 只读的审查工作方式：会话事件、文件检索与读取、图片读取，不提供编辑和终端命令。
+      - 'button "查看配置: 审查者"': 查看配置
+    - listitem:
+      - 'button "设为新任务默认: 指挥官"':
+        - text: 指挥官 内置
+        - code: commander
+        - text: 负责任务派发与工作区操作的工作方式，只带少量读写工具。
+      - 'button "查看配置: 指挥官"': 查看配置
+    - listitem:
+      - 'button "设为新任务默认: 执行者"':
+        - text: 执行者 内置
+        - code: actor
+        - text: 用文件、终端、技能和后台任务工具执行单个任务。
+      - 'button "查看配置: 执行者"': 查看配置
+    - listitem:
+      - 'button "设为新任务默认: 全能"':
+        - text: 全能 内置
+        - code: allround
+        - text: 包含创造模式的全部能力，另加 Office 工具。
+      - 'button "查看配置: 全能"': 查看配置
+    - listitem:
+      - 'button "设为新任务默认: 精简子代理"':
+        - text: 精简子代理 内置
+        - code: subagent-slim
+        - text: 子代理被派发时使用的工作方式，带文件、终端、技能和任务读取工具。
+      - 'button "查看配置: 精简子代理"': 查看配置
   - heading "自定义" [level=3]
   - button "让 Agent 帮我创建预设模式"
