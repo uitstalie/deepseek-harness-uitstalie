@@ -232,6 +232,11 @@ describe('ModelsSettingsStore', () => {
     // A namespace with no route dict, or none mounted at all, offers nothing.
     expect(customProviderAdapter(namespaces(view('settings-ui', Schema.object({ theme: Schema.string() }))), settingsSchema)).toBeUndefined()
     expect(customProviderAdapter(namespaces(), settingsSchema)).toBeUndefined()
+    // A dict of objects that name an endpoint but neither a protocol nor their
+    // models is not a route table: the endpoint alone would make every map of
+    // per-plugin endpoints look like one.
+    const endpointOnly = view('proxy-config', Schema.object({ upstream: Schema.dict(Schema.object({ baseURL: Schema.string() })) }))
+    expect(customProviderAdapter(namespaces(endpointOnly), settingsSchema)).toBeUndefined()
   })
 
   it('names the pi-ai adapter for a namespace whose whole form is a pi-ai profile, and the namespace itself otherwise', async () => {
