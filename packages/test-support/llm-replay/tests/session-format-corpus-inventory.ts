@@ -53,6 +53,33 @@ export const expectedUnsupported: Readonly<Partial<Record<string, { sourceVersio
     sourceVersion: 2,
     reason: 'session snapshot line 3: format v2 surface before first step cannot acquire a system head without changing chronology',
   },
+  // The fixture plugins attribute their messages directly; the released recordings still
+  // name them through the plugin wrapper, which no frozen producer table maps.
+  'scripts/snapshots/python-sdk-single-exe/advanced/session.1.v3.jsonl': {
+    sourceVersion: 3,
+    reason: 'session snapshot line 5: plugin source at seq 3 names "serial-created-fixture", which has no current producer kind',
+  },
+  'scripts/snapshots/python-sdk-single-exe/advanced/session.2.v3.jsonl': {
+    sourceVersion: 3,
+    reason: 'session snapshot line 5: plugin source at seq 3 names "serial-created-fixture", which has no current producer kind',
+  },
+  'scripts/snapshots/python-sdk-single-exe/advanced/session.v3.jsonl': {
+    sourceVersion: 3,
+    reason: 'session snapshot line 5: plugin source at seq 3 names "serial-created-fixture", which has no current producer kind',
+  },
+  'snapshots/sdk/serial-created/session.v3.jsonl': {
+    sourceVersion: 3,
+    reason: 'session snapshot line 5: plugin source at seq 3 names "serial-created-fixture", which has no current producer kind',
+  },
+  'snapshots/session/deepseek-messages-input-history/session.v3.jsonl': {
+    sourceVersion: 3,
+    reason: 'session snapshot line 12: plugin source at seq 10 names "messages-input-history-snapshot", which has no current producer kind',
+  },
+  // The recording ends on a length stop whose declared tool call has no settled result.
+  'snapshots/sdk/max-tokens-continue/session.v2.jsonl': {
+    sourceVersion: 2,
+    reason: 'session snapshot line 14: format v2 assistant/message at seq 12 cannot repair an unclosed tool call "call-cut" without exactly one settled tool-call content block; found 0',
+  },
 }
 
 /** Headerless snapshot-harness protocol examples, not released Session artifacts. */

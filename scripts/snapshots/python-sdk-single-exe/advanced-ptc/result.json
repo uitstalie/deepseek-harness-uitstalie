@@ -161,7 +161,7 @@
           }
         ],
         "source": {
-          "kind": "plugin:serial-created-fixture"
+          "kind": "serial-created-fixture"
         }
       },
       "surfaceOp": "append"
@@ -1249,7 +1249,7 @@
               }
             ],
             "source": {
-              "kind": "plugin:serial-created-fixture"
+              "kind": "serial-created-fixture"
             }
           },
           "surfaceOp": "append"

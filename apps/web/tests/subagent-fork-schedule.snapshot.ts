@@ -7,7 +7,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import type { SubagentPromptRequestId } from '@deepseek-ai/dsh-subagent'
 import { createUserMessage, type ContentBlock } from '@deepseek-ai/dsh-llm'
 import { parseSessionLog, prepareSessionSnapshotFixtureForComparison } from '@deepseek-ai/dsh-llm-replay'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type { EpochHeader, Session } from '@deepseek-ai/dsh-session'
 import {
   fixtureContext, normalizeSessionSnapshots, normalizedSystemPrompts, normalizedToolSchemas,
   formatSystemPromptSnapshot, parseToolSchemasSnapshot, redactSessionSnapshotIds, refreshFixtureReplacements,
@@ -25,6 +25,37 @@ import { REPO_ROOT } from './support.ts'
 const DIR = fileURLToPath(new URL('../../../snapshots/web/subagent-fork-schedule', import.meta.url))
 const PIN = join(DIR, '../fresh-round-trip')
 const MODE = webSnapshotMode()
+
+/**
+ * Tools whose `minRole` is `'agent'`. A subagent's role ranks below it, so
+ * `roleVisible` (core/tools/src/index.ts:451-456) drops them from the child's
+ * model face through the rank comparison in core/agent/src/role.ts:27; the
+ * forked child keeps the parent's plugin composition, not its authority.
+ */
+const ROLE_GATED_TOOL_NAMES: readonly string[] = [
+  'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager',
+  'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
+  'subagent', 'subagent_fork', 'tool-dsh-store', 'workflow',
+  'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_create',
+  'workspace_message_retry', 'workspace_message_send',
+  'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
+  'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork',
+  'workspace_sessions_prompt', 'workspace_sessions_run', 'workspace_sessions_start',
+  'workspace_sessions_stop', 'workspace_tasks_create', 'workspace_tasks_receipt',
+  'workspace_tasks_update',
+]
+
+/** Tool names a request header offers. */
+function headerToolNames(header: EpochHeader | undefined): string[] {
+  return (header?.tools ?? []).map(tool => tool.name)
+}
+
+/** The `name` of one normalized tool-schema entry, when it has one. */
+function normalizedToolName(entry: unknown): string | undefined {
+  if (typeof entry !== 'object' || entry === null) return undefined
+  const { name } = entry as { name?: unknown }
+  return typeof name === 'string' ? name : undefined
+}
 
 it.skipIf(MODE === 'record')('replays inherited schedule tools and refusals in a seeded Web fork', async () => {
   const paths = await Promise.all(['session.v4.jsonl', 'session.1.v4.jsonl']
@@ -61,12 +92,22 @@ it.skipIf(MODE === 'record')('replays inherited schedule tools and refusals in a
     const child = sessions[1]!
     expect(child.header).toMatchObject({ parentSession: parent.id, isSeeded: true, agentPreset: 'standard' })
     expect(child.inheritedEventCount).toBeGreaterThan(0)
-    expect(child.requestHeader()).toEqual(parent.session.requestHeader())
+    const parentTools = headerToolNames(parent.session.requestHeader())
+    const childTools = headerToolNames(child.requestHeader())
+    expect(ROLE_GATED_TOOL_NAMES.filter(name => !parentTools.includes(name))).toEqual([])
+    expect(childTools.filter(name => ROLE_GATED_TOOL_NAMES.includes(name))).toEqual([])
+    expect(childTools).toEqual(parentTools.filter(name => !ROLE_GATED_TOOL_NAMES.includes(name)))
 
     const results = child.snapshotEvents().slice(child.inheritedEventCount)
       .filter(event => event.type === 'tool/result')
-    expect(results.map(event => event.data.message.content)).toEqual(Array.from({ length: 4 }, () => [
-      { type: 'text', text: '{"code":"subagent_session","message":"A delegated subagent cannot use scheduled tasks."}' },
+    const scheduleCalls = child.snapshotEvents().slice(child.inheritedEventCount)
+      .filter(event => event.type === 'tool/call')
+      .map(event => event.data.name)
+    expect(scheduleCalls).toEqual(['schedule_create', 'schedule_list', 'schedule_edit', 'schedule_edit'])
+    // The child's model face carries no schedule tool, so the recorded calls settle as
+    // unknown tools instead of reaching the schedule service's own subagent refusal.
+    expect(results.map(event => event.data.message.content)).toEqual(scheduleCalls.map(name => [
+      { type: 'text', text: `Error: unknown tool "${name}"` },
     ]))
     expect((await scaffold.ctx.schedule.list({ active: true })).items).toEqual([])
 
@@ -147,10 +188,21 @@ async function assertSubagentSessions(
   const context = { sessionIds: sessions.map(session => String(session.id)), cwd: scaffold.workspaceCwd }
   const schemas = parseToolSchemasSnapshot(await readFile(join(PIN, 'tool-schemas.expected.json'), 'utf8'))
   const promptPin = await readFile(join(PIN, 'system-prompt.expected.md'), 'utf8')
-  for (const log of raw) {
+  for (const [index, log] of raw.entries()) {
+    const isChild = sessions[index]!.header.parentSession !== undefined
+    const visibleSchemas = isChild
+      ? schemas.initial.filter(tool => !ROLE_GATED_TOOL_NAMES.includes(normalizedToolName(tool) ?? ''))
+      : schemas.initial
     const headers = normalizedToolSchemas(log, context)
     expect(headers.length).toBeGreaterThan(0)
-    for (const tools of headers) expect(tools).toEqual(schemas.initial)
+    for (const [headerIndex, tools] of headers.entries()) {
+      // The seeded child inherits the parent's request header and filters its own.
+      if (isChild && headerIndex === 0) {
+        expect(tools).toEqual(schemas.initial)
+        continue
+      }
+      expect(tools).toEqual(visibleSchemas)
+    }
     for (const prompt of normalizedSystemPrompts(log, context)) {
       expect(formatSystemPromptSnapshot(prompt.split(REPO_ROOT).join('{{sourceRoot}}')
         .split(scaffold.baseUrl).join('{{webUrl}}'))).toBe(promptPin)

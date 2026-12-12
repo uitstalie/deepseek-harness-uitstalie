@@ -22,7 +22,7 @@ export function apply(ctx, config = {}) {
     const pending = {
       id: randomUUID(), role: 'user',
       content: [{ type: 'text', text: 'Cancellation checkpoint probe.' }],
-      source: { kind: `plugin:${name}` },
+      source: { kind: name },
     }
     agent.inject(pending)
     const failure = new Error('fixture queue-clear refusal')
@@ -86,7 +86,7 @@ export function apply(ctx, config = {}) {
       id: randomUUID(),
       role: 'user',
       content: [{ type: 'text', text: 'Serial agent creation completed.' + forkSummary }],
-      source: { kind: `plugin:${name}` },
+      source: { kind: name },
     })
     ready.add(agent)
   })

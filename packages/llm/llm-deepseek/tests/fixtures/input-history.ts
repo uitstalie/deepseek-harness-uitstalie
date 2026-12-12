@@ -9,7 +9,7 @@ import { serialize } from '../../src/serialize.ts'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
-    'plugin:messages-input-history-snapshot': { kind: 'plugin:messages-input-history-snapshot' }
+    'messages-input-history-snapshot': { kind: 'messages-input-history-snapshot' }
   }
 }
 
@@ -21,7 +21,7 @@ export function apply(ctx: Context): void {
   ctx.on('agent/pre-step', async (_input, next) => {
     const decision = await next()
     if (decision.kind !== 'enter') return decision
-    const source = { kind: `plugin:${name}` } as const
+    const source = { kind: name } as const
     return { ...decision, messages: [
       ...decision.messages,
       createUserMessage({ source, content: [
