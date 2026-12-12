@@ -39,7 +39,6 @@ Promotion requires a named product role, documented public behavior and limitati
 | [`office-frame-forwarding-bundle`](office-frame-forwarding-bundle/README.md) | Optional Desktop native read-only Office preview | — |
 | [`client-ui-office-frame-forwarding`](client-ui-office-frame-forwarding/README.md) | Authorized native read-only Office viewing | `ctx.officePreview` |
 | [`frame-forwarding`](frame-forwarding/README.md) | Native frame forwarding for Host plugins through Desktop shared textures | `ctx.frameForwarding` |
-| [`tool-session-query`](tool-session-query/README.md) | Workspace-authorized model session search, trace, and event reads | — |
 | [`session-search`](session-search/README.md) | Optional experimental global session search tools | — |
 | [`deepseek-chat-import`](deepseek-chat-import/README.md) | Optional upload of DeepSeek website chat exports as Sessions in a chosen Workspace | `ctx.deepseekChatImport` |
 | [`session-auto-resume`](session-auto-resume/README.md) | Optional resumption of the Sessions a Host restart interrupted, with a Web recovery card | `ctx.sessionAutoResume` |

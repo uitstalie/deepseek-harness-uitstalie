@@ -23,6 +23,9 @@
 /session-durable-session-data-plane/packages/projection:
   en: 60d032a14f9ac2cd
   zh: bff58d8ebd1f4cea
+/session-durable-session-data-plane/packages/model-access:
+  en: 767955aec699b8f2
+  zh: 4ceb672e2f746ec9
 /session-durable-session-data-plane/packages/messaging:
   en: cb6b6823eb43833d
   zh: b6924c81b8935009

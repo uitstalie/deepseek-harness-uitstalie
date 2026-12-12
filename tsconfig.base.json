@@ -797,7 +797,7 @@
       "@deepseek-ai/dsh-tool-schedule": ["./packages/schedule/tool-schedule/src"],
       "@deepseek-ai/dsh-tool-session-control": ["./packages/session/tool-session-control/src"],
       "@deepseek-ai/dsh-tool-session-list": ["./packages/session-query/tool-session-list/src"],
-      "@deepseek-ai/dsh-tool-session-query": ["./packages/experimental/tool-session-query/src"],
+      "@deepseek-ai/dsh-tool-session-query": ["./packages/session/tool-session-query/src"],
       "@deepseek-ai/dsh-tool-skill": ["./packages/skill/tool-skill/src"],
       "@deepseek-ai/dsh-tool-str-replace-editor": ["./packages/fs/tool-str-replace-editor/src"],
       "@deepseek-ai/dsh-tool-subagent": ["./packages/subagent/tool-subagent/src"],

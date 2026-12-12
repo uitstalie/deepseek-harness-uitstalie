@@ -51,6 +51,12 @@ session 组让对话持久保存，恢复已发布的日志格式，并使已提
 | [`session-stats/`](session-stats/README.zh.md) | 通过 `sessionStats` 单元提供全日志会话计数与墙钟时间 | 注册到 `ctx.sessionProjections` |
 | [`session-turn-outline/`](session-turn-outline/README.zh.md) | 通过 `turnOutline` 单元提供全日志轮次大纲（轮次、`turn/start` seq、提示词预览） | 注册到 `ctx.sessionProjections` |
 
+### 模型访问
+
+| 包 | 职责 | ctx key |
+|---|---|---|
+| [`tool-session-query/`](tool-session-query/README.zh.md) | 工作区授权的历史会话搜索、追踪与原始事件回读 | `session_search`、`session_trace`、`session_event_*` |
+
 ### 消息
 
 | 包 | 职责 | ctx key |

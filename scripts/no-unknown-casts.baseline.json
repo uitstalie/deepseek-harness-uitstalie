@@ -990,10 +990,10 @@
     "6fe9024d30e0d4757a348b83d246925b3f5aeaf2e79a0eff4bf12f3c9fb5826b": 1,
     "cec7714d93bd00a87b261199e97562ce99a73ae4b4e2414728d874d24bfed7a4": 1
   },
-  "packages/experimental/tool-session-query/tests/sqlite-integration.spec.ts": {
+  "packages/session/tool-session-query/tests/sqlite-integration.spec.ts": {
     "a66cea6887fa5e33f4d504a7899fcb4b99d79958f6aed01288af1ad6ff557298": 1
   },
-  "packages/experimental/tool-session-query/tests/tool-session-query.spec.ts": {
+  "packages/session/tool-session-query/tests/tool-session-query.spec.ts": {
     "0ec8a91117e78ae941807094fc63035e115a3e02412917e632be4f34dbfddc62": 1,
     "6370792878103b8fe2963dfeb036963572c1da2bb6dd7fcc10681be1c866b490": 1,
     "a66cea6887fa5e33f4d504a7899fcb4b99d79958f6aed01288af1ad6ff557298": 1

@@ -51,6 +51,12 @@ The group covers durable storage (Session data service, persistence seam, backen
 | [`session-stats/`](session-stats/README.md) | Serves whole-log conversation counts and wall times through the `sessionStats` unit | registers on `ctx.sessionProjections` |
 | [`session-turn-outline/`](session-turn-outline/README.md) | Serves the whole-log turn outline (turn, `turn/start` seq, prompt preview) through the `turnOutline` unit | registers on `ctx.sessionProjections` |
 
+### Model access
+
+| Package | Role | ctx key |
+|---|---|---|
+| [`tool-session-query/`](tool-session-query/README.md) | Workspace-authorized search, trace, and raw event reads over prior Sessions | `session_search`, `session_trace`, `session_event_*` |
+
 ### Messaging
 
 | Package | Role | ctx key |

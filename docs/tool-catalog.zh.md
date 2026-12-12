@@ -2317,7 +2317,7 @@ Opt-in access to all Workspace and Session list metadata in the mounted runtime.
 }
 ```
 
-Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/session/tool-session-query/src/index.ts`](../packages/session/tool-session-query/src/index.ts)
 
 ### `session_event_search`
 
@@ -2377,7 +2377,7 @@ Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/ex
 }
 ```
 
-Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/session/tool-session-query/src/index.ts`](../packages/session/tool-session-query/src/index.ts)
 
 ### `session_event_trace`
 
@@ -2402,7 +2402,7 @@ Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/ex
 }
 ```
 
-Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/session/tool-session-query/src/index.ts`](../packages/session/tool-session-query/src/index.ts)
 
 ### `session_search`
 
@@ -2495,7 +2495,7 @@ Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/ex
 }
 ```
 
-Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/session/tool-session-query/src/index.ts`](../packages/session/tool-session-query/src/index.ts)
 
 ### `session_trace`
 
@@ -2513,7 +2513,7 @@ Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/ex
 }
 ```
 
-Source: [`packages/experimental/tool-session-query/src/index.ts`](../packages/experimental/tool-session-query/src/index.ts)
+Source: [`packages/session/tool-session-query/src/index.ts`](../packages/session/tool-session-query/src/index.ts)
 
 The five read-only tools hide provider cursors and authorize every result from the immutable calling agent session. The package is opt-in; compositions that need enforced deadlines or bounded inline output also mount the generic timeout or spill policies.
 

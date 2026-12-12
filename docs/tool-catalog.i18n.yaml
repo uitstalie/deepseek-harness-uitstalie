@@ -288,20 +288,20 @@
   en: eac1dff4b6d9e195
   zh: eac1dff4b6d9e195
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-event-read:
-  en: 285bab0bd6b50949
-  zh: b1b6cb8d9bc67822
+  en: c27860a61930f48c
+  zh: 4c560995cfe3f49e
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-event-search:
-  en: 5cd9f05b83f5797e
-  zh: 310f3b6bf4c2ab80
+  en: 8150b6e8ede4bd75
+  zh: f8ab6567b65ef8fd
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-event-trace:
-  en: de64e837459d7313
-  zh: 439654d545fc6f61
+  en: c09e428eda387e98
+  zh: 18547d1155eee9da
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-search:
-  en: c7bc2ee2892bf0e9
-  zh: b3be0c6c366d6f0a
+  en: 778701a78b65b517
+  zh: 8bc185cf284d7798
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-trace:
-  en: 73d2146c02eaa16a
-  zh: c00ab7942d43558a
+  en: c009210c4e930352
+  zh: ab92c26bafa30143
 /tool-schema-catalog/deepseek-ai-dsh-experimental-tool-subagent-oar:
   en: 8daafae6faf7898e
   zh: 8daafae6faf7898e
