@@ -214,16 +214,72 @@ export function deriveKeyRef(provider: string): string {
  * @param schema - settings schema operations.
  * @returns the protocol identifiers, or an empty list when the schema has none.
  */
+/**
+ * The protocol field of a route profile: the field whose schema enumerates the
+ * protocols the adapter speaks, so the page offers the adapter's list instead of
+ * one of its own. The field is found by shape — a union of string constants —
+ * and only its name preference is fixed, because adapters name it `api` (the
+ * upstream form) or `protocol` (a replacement adapter's).
+ * @param namespace - the namespace view whose schema declares the profile fields.
+ * @param path - path from the namespace's root to the profile.
+ * @param schema - settings schema operations.
+ * @returns the field name and its protocol values, or `undefined` when the
+ *   profile declares no enumerable protocol.
+ */
+export function protocolField(
+  namespace: SettingsNamespaceView,
+  path: readonly string[],
+  schema: SettingsSchemaOperations,
+): { field: string; values: string[] } | undefined {
+  const profile = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
+  const fields = (profile as { dict?: Record<string, { type?: string; list?: readonly { value?: unknown }[] }> } | undefined)?.dict ?? {}
+  const enumerable = Object.entries(fields)
+    .filter(([, node]) => node.type === 'union' && node.list !== undefined)
+    .map(([field, node]) => ({
+      field,
+      values: (node.list ?? []).map(entry => entry.value).filter((value): value is string => typeof value === 'string'),
+    }))
+    .filter(candidate => candidate.values.length > 0)
+  const preferred = enumerable.find(candidate => candidate.field === 'api')
+    ?? enumerable.find(candidate => candidate.field === 'protocol')
+    ?? enumerable[0]
+  return preferred === undefined ? undefined : { field: preferred.field, values: preferred.values }
+}
+
+/**
+ * The protocol values a route profile declares, for the page's protocol picker.
+ * @param namespace - the namespace view whose schema declares the profile fields.
+ * @param path - path from the namespace's root to the profile.
+ * @param schema - settings schema operations.
+ * @returns the protocols in the adapter's own order, or an empty list when the
+ *   profile declares none.
+ */
 export function protocolChoices(
   namespace: SettingsNamespaceView | undefined,
   path: readonly string[],
   schema: SettingsSchemaOperations,
 ): string[] {
   if (namespace === undefined) return []
-  const node = schema.nodeAtPath(schema.rehydrate(namespace.schema), [...path, 'api'])
-  const list = (node as { type?: string; list?: readonly { value?: unknown }[] } | undefined)
-  if (list?.type !== 'union' || list.list === undefined) return []
-  return list.list.map(entry => entry.value).filter((value): value is string => typeof value === 'string')
+  return protocolField(namespace, path, schema)?.values ?? []
+}
+
+/**
+ * The credential field of a route profile: the adapter's own key-reference name,
+ * so a declared route stores its reference where that adapter resolves it.
+ * @param namespace - the namespace view whose schema declares the profile fields.
+ * @param path - path from the namespace's root to the profile.
+ * @param schema - settings schema operations.
+ * @returns the field name, or `undefined` when the profile declares none.
+ */
+export function credentialField(
+  namespace: SettingsNamespaceView,
+  path: readonly string[],
+  schema: SettingsSchemaOperations,
+): string | undefined {
+  const profile = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
+  const fields = (profile as { dict?: Record<string, unknown> } | undefined)?.dict ?? {}
+  for (const name of ['apiKeyEnv', 'apiKeyRef']) if (name in fields) return name
+  return undefined
 }
 
 /**

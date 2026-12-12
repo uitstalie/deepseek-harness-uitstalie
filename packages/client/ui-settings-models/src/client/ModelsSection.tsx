@@ -31,7 +31,7 @@ import type { LlmNativeAuth, SettingsNamespaceView } from '@deepseek-ai/dsh-api-
 // Type-only: pulls this package's SlotMap merge (the two Models child slots).
 import type {} from './slot-contract.ts'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
-import { customProviderAdapter, deriveKeyRef, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
+import { credentialField, customProviderAdapter, deriveKeyRef, protocolChoices, protocolField, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
 import type { ModelsOperations } from './operations.ts'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
@@ -411,6 +411,13 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   // one mounted there is nothing to declare and the mode is not offered.
   const customProvider = customProviderAdapter(state.namespaces, schema)
   const protocols = protocolChoices(customProvider?.namespace, customProvider?.profilePath ?? [], schema)
+  // The adapter's own field names travel with the route: a replacement adapter
+  // names its protocol and key reference differently, and a profile written with
+  // another adapter's field names is one it never reads.
+  const routeFields = customProvider === undefined ? undefined : {
+    protocol: protocolField(customProvider.namespace, customProvider.profilePath, schema)?.field,
+    credential: credentialField(customProvider.namespace, customProvider.profilePath, schema),
+  }
   const reasoningLevels = reasoningLevelChoices(customProvider?.namespace, customProvider?.profilePath ?? [], schema)
   // Each mode is offered while its namespace is mounted and enabled while it
   // has something to offer; the card shows the chosen mode where both are
@@ -731,6 +738,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     <CustomProviderCard
                       settingsNs={customProvider.namespace.ns}
                       profilePath={customProvider.profilePath}
+                      protocolField={routeFields?.protocol}
+                      credentialField={routeFields?.credential}
                       taken={state.rows.map(row => row.entry.provider)}
                       protocols={protocols}
                       reasoningLevels={reasoningLevels}

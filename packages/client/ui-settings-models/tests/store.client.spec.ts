@@ -6,7 +6,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import Schema from '@deepseek-ai/schemastery'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
 import { settingsSchema } from './settings-schema.client.ts'
-import { adapterNsOf, customProviderAdapter, deriveKeyRef, joinProviderDirectory, ModelsSettingsStore, providerUsable } from '../src/client/store.ts'
+import { adapterNsOf, credentialField, customProviderAdapter, deriveKeyRef, joinProviderDirectory, ModelsSettingsStore, protocolChoices, protocolField, providerUsable } from '../src/client/store.ts'
 
 it.each([
   ['anthropic', 'ANTHROPIC_API_KEY'],
@@ -237,6 +237,36 @@ describe('ModelsSettingsStore', () => {
     // per-plugin endpoints look like one.
     const endpointOnly = view('proxy-config', Schema.object({ upstream: Schema.dict(Schema.object({ baseURL: Schema.string() })) }))
     expect(customProviderAdapter(namespaces(endpointOnly), settingsSchema)).toBeUndefined()
+  })
+
+  it('reads the protocol and credential field names out of the adapter schema', () => {
+    const view = (ns: string, schema: Schema): SettingsNamespaceView =>
+      ({ ns, schema: JSON.parse(JSON.stringify(schema.toJSON())) as JsonValue, value: {}, autoGenerate: false, applies: 'live', secrets: [], revision: 0 })
+    // A replacement adapter names the protocol `protocol` and the key reference
+    // `apiKeyRef`; the page must offer the adapter's own values and write into
+    // the fields that adapter resolves, not the upstream adapter's names.
+    const plus = view('llm-plus', Schema.object({
+      routes: Schema.dict(Schema.object({
+        apiKeyRef: Schema.string(),
+        protocol: Schema.union(['openai-completions', 'anthropic-messages']),
+        baseURL: Schema.string(),
+        models: Schema.array(Schema.object({ id: Schema.string() })),
+      })),
+    }))
+    const path = ['routes', '\u0000probe']
+    expect(protocolField(plus, path, settingsSchema)).toEqual({ field: 'protocol', values: ['openai-completions', 'anthropic-messages'] })
+    expect(protocolChoices(plus, path, settingsSchema)).toEqual(['openai-completions', 'anthropic-messages'])
+    expect(credentialField(plus, path, settingsSchema)).toBe('apiKeyRef')
+    // The upstream form keeps its own names through the same resolution.
+    const piAi = view('llm-pi-ai', Schema.object({
+      providers: Schema.dict(Schema.object({
+        apiKeyEnv: Schema.string(),
+        api: Schema.union(['openai-completions']),
+        baseURL: Schema.string(),
+      })),
+    }))
+    expect(protocolField(piAi, ['providers', '\u0000probe'], settingsSchema)).toEqual({ field: 'api', values: ['openai-completions'] })
+    expect(credentialField(piAi, ['providers', '\u0000probe'], settingsSchema)).toBe('apiKeyEnv')
   })
 
   it('names the pi-ai adapter for a namespace whose whole form is a pi-ai profile, and the namespace itself otherwise', async () => {

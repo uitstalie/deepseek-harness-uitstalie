@@ -85,6 +85,10 @@ export interface CustomProviderCardProps {
    * key in its place.
    */
   profilePath: readonly string[]
+  /** The adapter's protocol field, so the created route uses the name it reads. */
+  protocolField: string | undefined
+  /** The adapter's key-reference field; absent when it declares none. */
+  credentialField: string | undefined
   /** Route ids already declared, so the card refuses to shadow one. */
   taken: readonly string[]
   /** Wire protocols the adapter can serve, in the order it reports them. */
@@ -118,7 +122,10 @@ export interface CustomProviderCardProps {
  * @returns the creation card.
  */
 export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
-  const { settingsNs, profilePath, taken, protocols, reasoningLevels, operations, t, onBusyChange, onClose } = props
+  const {
+    settingsNs, profilePath, protocolField, credentialField, taken, protocols, reasoningLevels,
+    operations, t, onBusyChange, onClose,
+  } = props
   const routePath = (route: string): string[] => [...profilePath.slice(0, -1), route]
   // The write is checked against the revision on which this draft was opened.
   const [openedAt] = useState(() => props.revision)
@@ -186,8 +193,8 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         // about to store a key, matching the editor: a route declared with the
         // key left blank keeps its provider-native auth path (a credential
         // chain, ADC) instead of resolving a reference nothing ever sets.
-        ...storesKey ? { apiKeyEnv: keyRef } : {},
-        api: protocol,
+        ...storesKey && credentialField !== undefined ? { [credentialField]: keyRef } : {},
+        ...protocolField === undefined ? {} : { [protocolField]: protocol },
         baseURL: normalizedBaseURL,
         models: models.map(model => ({ ...model })),
       }
@@ -342,7 +349,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         probe={{
           settingsNs,
           baseURL: normalizedBaseURL,
-          api: protocol,
+          ...protocolField === undefined ? {} : { [protocolField]: protocol },
           ...keyValue.length === 0 ? {} : { apiKey: keyValue },
         }}
         probeBlocked={baseUrlInvalid

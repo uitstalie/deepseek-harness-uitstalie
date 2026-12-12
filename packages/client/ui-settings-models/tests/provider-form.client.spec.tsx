@@ -1032,6 +1032,7 @@ describe('endpoint interrogation', () => {
     render(
       <CustomProviderCard
         settingsNs="llm-pi-ai" profilePath={['providers', '\u0000probe']}
+        protocolField="api" credentialField="apiKeyEnv"
         taken={[]} protocols={PROTOCOLS} reasoningLevels={LEVELS} revision={7} operations={operationsWith(scripted.face)}
         t={t} readOnly={false} onClose={vi.fn()}
       />,
@@ -1248,6 +1249,8 @@ describe('hand-declared providers', () => {
       <CustomProviderCard
         settingsNs="llm-pi-ai"
         profilePath={['providers', '\u0000probe']}
+        protocolField="api"
+        credentialField="apiKeyEnv"
         taken={['openai']}
         protocols={PROTOCOLS}
         reasoningLevels={LEVELS}
