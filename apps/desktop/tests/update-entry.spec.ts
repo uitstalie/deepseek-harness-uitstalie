@@ -10,7 +10,8 @@ describe('desktop update entry', () => {
   })
 
   it('detects the packaged feed file', () => {
-    expect(hasPackagedUpdateSource('/missing', path => path.endsWith('/app-update.yml'))).toBe(true)
+    // The feed path is joined for the host, so its separator follows the platform.
+    expect(hasPackagedUpdateSource('/missing', path => /[/\\]app-update\.yml$/u.test(path))).toBe(true)
     expect(hasPackagedUpdateSource('/missing', () => false)).toBe(false)
   })
 
