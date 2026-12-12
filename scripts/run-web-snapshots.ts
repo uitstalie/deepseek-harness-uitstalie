@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
+import { runInherited } from './child-process.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
 import {
   WEB_SNAPSHOT_POOL_PROJECTS,
@@ -92,7 +93,7 @@ function runPool(): Promise<number> {
 async function runReported(selection: readonly string[]): Promise<number> {
   reportCount += 1
   const reportPath = join(reportDirectory, `report-${String(reportCount)}.json`)
-  const status = await run(invocation.command, [...invocation.args, ...selection, '--reporter=default', '--reporter=json', `--outputFile.json=${reportPath}`])
+  const status = await runInherited(invocation.command, [...invocation.args, ...selection, '--reporter=default', '--reporter=json', `--outputFile.json=${reportPath}`], 'web snapshots')
   executed.push(...await readExecuted(reportPath))
   return status
 }
@@ -146,21 +147,6 @@ function capture(command: string, args: string[]): Promise<{ status: number; std
         return
       }
       resolveCapture({ status: exitCode ?? 1, stdout })
-    })
-  })
-}
-
-function run(command: string, args: string[]): Promise<number> {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit' })
-    child.once('error', reject)
-    child.once('exit', (exitCode, signalCode) => {
-      if (signalCode !== null) {
-        console.error(`web snapshots terminated by ${signalCode}`)
-        resolveRun(1)
-        return
-      }
-      resolveRun(exitCode ?? 1)
     })
   })
 }

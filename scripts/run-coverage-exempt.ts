@@ -11,6 +11,7 @@
 import { spawn } from 'node:child_process'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { runInherited } from './child-process.ts'
 import { coverageExemptHeavySuites } from './coverage-exempt.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
 import { missingSpecs } from './spec-shortfall.ts'
@@ -38,7 +39,7 @@ const reportPath = join(outputDirectory, 'report.json')
 const listed = await capture(listInvocation.command, [...listInvocation.args, `--json=${listedPath}`])
 if (listed !== 0) throw new Error(`coverage exempt: collecting the roster's specs failed with ${String(listed)}.`)
 const expected = moduleFiles(await readFile(listedPath, 'utf8'), 'listing')
-const status = await run(runInvocation.command, [...runInvocation.args, `--outputFile.json=${reportPath}`])
+const status = await runInherited(runInvocation.command, [...runInvocation.args, `--outputFile.json=${reportPath}`], 'coverage exempt')
 const executed = await executedModules(reportPath)
 const missing = missingSpecs(expected, executed)
 if (missing.length === 0) {
@@ -129,21 +130,6 @@ function capture(command: string, args: string[]): Promise<number> {
         return
       }
       resolveCapture(code ?? 1)
-    })
-  })
-}
-
-function run(command: string, args: string[]): Promise<number> {
-  return new Promise((resolveRun, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit' })
-    child.once('error', reject)
-    child.once('exit', (code, signal) => {
-      if (signal !== null) {
-        console.error(`coverage exempt terminated by ${signal}`)
-        resolveRun(1)
-        return
-      }
-      resolveRun(code ?? 1)
     })
   })
 }

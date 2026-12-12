@@ -28,6 +28,40 @@ function expectCoverageShardTimingRestore(lanes: Record<string, unknown>[], pref
   return key
 }
 
+
+/**
+ * Assert the report job restores nothing, records the measured durations after it
+ * downloaded the shard blobs, merges after recording, and saves the merged timings
+ * whatever the verdict said.
+ * @param report - the report job's steps.
+ * @param download - index of the step that downloads the shard blobs.
+ * @param merge - index of the shard merge step.
+ * @param runnerTemp - how that job's shell spells the runner temp directory.
+ * @param key - coverage duration history cache key shared with the shards.
+ */
+function expectCoverageReportTimingOrder(
+  report: Record<string, unknown>[],
+  download: number,
+  merge: number,
+  runnerTemp: string,
+  key: string,
+): void {
+  const record = report.findIndex(step => step.name === 'Record measured durations')
+  expect(report[record]).toMatchObject({
+    if: '${{ always() }}',
+    run: `pnpm run test:coverage:collect-times "${runnerTemp}/coverage-shards"`,
+  })
+  expect(record).toBeGreaterThan(download)
+  expect(merge).toBeGreaterThan(record)
+  const save = report.findIndex(step => step.name === 'Save coverage duration history')
+  expect(save).toBeGreaterThan(merge)
+  expect(report[save]).toMatchObject({
+    uses: 'actions/cache/save@v6.1.0',
+    if: '${{ always() }}',
+    with: { path: '.coverage-times.json', key },
+  })
+}
+
 describe('CI workflow', () => {
   it('keeps at most twenty-nine worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
@@ -475,17 +509,7 @@ describe('CI workflow', () => {
       with: { overwrite: true },
     })
     const download = report.findIndex(step => step.uses === 'actions/download-artifact@v8.0.1')
-    const record = report.findIndex(step => step.name === 'Record measured durations')
-    expect(report[record]).toMatchObject({ if: '${{ always() }}', run: 'pnpm run test:coverage:collect-times "$RUNNER_TEMP/coverage-shards"' })
-    expect(record).toBeGreaterThan(download)
-    expect(merge).toBeGreaterThan(record)
-    const save = report.findIndex(step => step.name === 'Save coverage duration history')
-    expect(save).toBeGreaterThan(merge)
-    expect(report[save]).toMatchObject({
-      uses: 'actions/cache/save@v6.1.0',
-      if: '${{ always() }}',
-      with: { path: '.coverage-times.json', key },
-    })
+    expectCoverageReportTimingOrder(report, download, merge, '$RUNNER_TEMP', key)
   })
 
   it('restores Windows coverage timings on the shards and saves the merged timings only from the report job', () => {
@@ -519,17 +543,7 @@ describe('CI workflow', () => {
       shell: 'pwsh',
       env: { NODE_OPTIONS: '--max-old-space-size=4096' },
     })
-    const record = report.findIndex(step => step.name === 'Record measured durations')
-    expect(report[record]).toMatchObject({ if: '${{ always() }}', run: 'pnpm run test:coverage:collect-times "$env:RUNNER_TEMP/coverage-shards"' })
-    expect(record).toBeGreaterThan(download)
-    expect(merge).toBeGreaterThan(record)
-    const save = report.findIndex(step => step.name === 'Save coverage duration history')
-    expect(save).toBeGreaterThan(merge)
-    expect(report[save]).toMatchObject({
-      uses: 'actions/cache/save@v6.1.0',
-      if: '${{ always() }}',
-      with: { path: '.coverage-times.json', key },
-    })
+    expectCoverageReportTimingOrder(report, download, merge, '$env:RUNNER_TEMP', key)
   })
 
   it('isolates every pnpm action setup destination per runner', () => {
