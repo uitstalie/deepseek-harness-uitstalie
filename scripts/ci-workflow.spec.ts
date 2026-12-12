@@ -29,7 +29,7 @@ function expectCoverageShardTimingRestore(lanes: Record<string, unknown>[], pref
 }
 
 describe('CI workflow', () => {
-  it('keeps at most twenty-three worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
+  it('keeps at most twenty-seven worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const ciWindows = loadWorkflow('.github/workflows/ci-windows.yml')
     const ciPython = loadWorkflow('.github/workflows/ci-python.yml')
@@ -60,14 +60,14 @@ describe('CI workflow', () => {
     expect(webSnapshot.strategy).toEqual({ 'fail-fast': false, matrix: { shard: ['serial', '1/4', '2/4', '3/4', '4/4'] } })
     const webSnapshotShards = isRecord(webSnapshot.strategy) && isRecord(webSnapshot.strategy.matrix)
       && Array.isArray(webSnapshot.strategy.matrix.shard) ? webSnapshot.strategy.matrix.shard.length : 0
-    // Coverage runs two instrumented file shards as one matrix; its report job
-    // starts only after both finish.
+    // Coverage runs four instrumented file shards as one matrix; its report job
+    // starts only after every shard finishes.
     const coverage = workflowJob(ci, 'node-24-coverage')
-    expect(coverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
-    expect(coverage.name).toBe('node 24 / coverage ${{ matrix.shard }}/2')
+    expect(coverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
+    expect(coverage.name).toBe('node 24 / coverage ${{ matrix.shard }}/4')
     const coverageLanes = isRecord(coverage.strategy) && isRecord(coverage.strategy.matrix)
       && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
-    expect(coverageLanes).toBe(2)
+    expect(coverageLanes).toBe(4)
     expect(workflowJob(ci, 'node-24-coverage-report').needs).toBe('node-24-coverage')
     // The merge is CPU- and heap-bound; it runs on 8-vCPU pools. This fork has
     // no self-hosted labels, so the failover chain keeps its in-house pool and
@@ -78,11 +78,11 @@ describe('CI workflow', () => {
     expect(reportRunner).toContain("'ubuntu-latest'")
     // Windows coverage has the same two-shard fan-out and merged report.
     const windowsCoverage = workflowJob(ciWindows, 'windows-coverage')
-    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
-    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/2')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/4')
     const windowsCoverageLanes = isRecord(windowsCoverage.strategy) && isRecord(windowsCoverage.strategy.matrix)
       && Array.isArray(windowsCoverage.strategy.matrix.shard) ? windowsCoverage.strategy.matrix.shard.length : 0
-    expect(windowsCoverageLanes).toBe(2)
+    expect(windowsCoverageLanes).toBe(4)
     expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toBe('windows-coverage')
     const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
     expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
@@ -181,8 +181,8 @@ describe('CI workflow', () => {
     const linuxActive = Math.max(whileBuilding, onBuildOutput)
     const beforeSdk = linuxActive + compatibilityLimit + windowsActive + 1
     const afterSdk = linuxActive + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
-    expect(beforeSdk).toBeLessThanOrEqual(23)
-    expect(afterSdk).toBeLessThanOrEqual(23)
+    expect(beforeSdk).toBeLessThanOrEqual(27)
+    expect(afterSdk).toBeLessThanOrEqual(27)
   })
 
   it('keeps required PR verdicts covering runtime and publisher jobs', () => {
@@ -695,10 +695,10 @@ describe('CI workflow', () => {
       expect(install!.run).not.toContain('$cloneFlag')
     }
 
-    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/2')
-    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/4')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
     expect(windowsCoverage.env).toMatchObject({
-      DSH_COVERAGE_SHARD: '${{ matrix.shard }}/2',
+      DSH_COVERAGE_SHARD: '${{ matrix.shard }}/4',
       DSH_COVERAGE_PARTITIONS: "${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}",
     })
     const coverageSteps = windowsCoverage.steps as unknown[]

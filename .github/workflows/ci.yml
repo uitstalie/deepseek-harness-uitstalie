@@ -164,16 +164,16 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    # Two instrumented file shards run on separate runners; the first also
+    # Four instrumented file shards run on separate runners; the first also
     # runs the uninstrumented heavy suites. node-24-coverage-report merges the
     # shard blobs and owns the thresholds and the duration history.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: node 24 / coverage ${{ matrix.shard }}/2
+        shard: [1, 2, 3, 4]
+    name: node 24 / coverage ${{ matrix.shard }}/4
     env:
-      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/2
+      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/4
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -286,8 +286,8 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # Merging blobs and checking thresholds runs after both coverage shards
-  # succeed. The merge converts every shard's V8 coverage to per-file reports
+  # Merging blobs and checking thresholds runs after every coverage shard
+  # succeeds. The merge converts every shard's V8 coverage to per-file reports
   # and needs several GB of heap: a 2-vCPU runner took 154s against ~30s on the
   # former 16-vCPU lane (run 44667701311), so this job uses an 8-vCPU runner.
   # A failed shard skips this job, and the skipped result fails all-checks-passed.

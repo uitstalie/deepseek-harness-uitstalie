@@ -175,17 +175,17 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    # Two instrumented file shards run on separate runners; the first also
+    # Four instrumented file shards run on separate runners; the first also
     # runs the uninstrumented heavy suites. windows-coverage-report merges the
     # shard blobs and owns the thresholds and the duration history.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: windows node 24 / coverage ${{ matrix.shard }}/2
+        shard: [1, 2, 3, 4]
+    name: windows node 24 / coverage ${{ matrix.shard }}/4
     timeout-minutes: 120
     env:
-      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/2
+      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/4
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -256,8 +256,8 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # Merging blobs and checking thresholds runs after both coverage shards
-  # succeed. The merge converts every shard's V8 coverage to per-file reports
+  # Merging blobs and checking thresholds runs after every coverage shard
+  # succeeds. The merge converts every shard's V8 coverage to per-file reports
   # and needs several GB of heap, so it uses an 8-vCPU runner like the Linux
   # report lane. A failed shard skips this job; either result fails
   # `windows checks passed`.
