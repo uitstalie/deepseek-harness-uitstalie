@@ -52,7 +52,7 @@ async function fixture() {
   const compiler = join(root, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe')
   await mkdir(dirname(compiler), { recursive: true })
   await writeFile(compiler, 'inert compiler')
-  const environment = { SystemRoot: root,
+  const environment = { SystemRoot: root, ComSpec: process.env.ComSpec ?? join(root, 'cmd.exe'),
     DSH_DESKTOP_WINDOWS_CER_FILE: join(root, 'public.cer'),
     DSH_DESKTOP_WINDOWS_SIGNTOOL: join(root, 'signtool.exe'),
     DSH_DESKTOP_WINDOWS_KEY_CONTAINER: 'fixture-container', DSH_DESKTOP_WINDOWS_TOKEN_PIN: 'fixture-pin' }

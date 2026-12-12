@@ -42,6 +42,9 @@ export async function preflightWindowsSigning(options: SigningPreflightOptions):
     signTool: environment.DSH_DESKTOP_WINDOWS_SIGNTOOL,
     keyContainer: environment.DSH_DESKTOP_WINDOWS_KEY_CONTAINER,
     tokenPin: environment.DSH_DESKTOP_WINDOWS_TOKEN_PIN,
+    // Every other Windows input arrives in `environment`; the interpreter the
+    // signer runs SignTool through is one of them, not ambient process state.
+    commandInterpreter: environment.ComSpec,
     runDirectory,
     stateDirectory: options.stateDirectory,
   })
