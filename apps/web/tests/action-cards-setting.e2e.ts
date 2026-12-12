@@ -59,6 +59,9 @@ async function openClient(server: MockLlmServer) {
   await writeFile(overlay, JSON.stringify([
     { id: 'llm-deepseek', config: { baseURL: server.baseURL, apiKeyEnv: key } },
     { id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } },
+    // The branch's bundle layer switches the card rows off; this scenario is
+    // about the switch, so it starts from the upstream shipped default.
+    { id: 'action-cards', config: { enabled: true } },
   ]))
   const scaffold = await launchWebScaffold({ deepSeekMissingCredential: true, extraOverlayPath: overlay, actionCards: true })
   onTestFinished(() => scaffold.close())
@@ -98,10 +101,6 @@ it.skipIf(webSnapshotMode() === 'record')('persists the card switch, and later r
     await page.keyboard.press('Escape')
   }
 
-  // The shipped composition on this branch keeps the card rows switched off, so
-  // the switch itself is the first thing this scenario has to exercise: turning
-  // it on is what puts the two card skills into the catalog the request carries.
-  await setCards(true)
   const sessionId = await send('cards-on-marker')
   expect(server.requests).toHaveLength(1)
   expect(catalogCardSkills(server.requests[0]!.body)).toEqual(CARD_SKILLS)

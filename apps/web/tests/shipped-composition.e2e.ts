@@ -598,6 +598,21 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   `)
   // Team tools are registered globally and added for Agents in Team mode; presets supply the remaining registrations.
   expect(ctx.tools.getAll().map(tool => tool.name)).toEqual([
+    // The branch's host plugins register these before the team tools.
+    'writing_lint', 'personality_analyze', 'personality_apply',
+    'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get',
+    'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_append',
+    'workspace_sessions_prompt', 'workspace_sessions_stop', 'workspace_sessions_abort',
+    'workspace_sessions_fork', 'workspace_sessions_archive', 'workspace_sessions_compact',
+    'workspace_sessions_delete', 'workspace_tasks_list', 'workspace_tasks_get',
+    'workspace_tasks_create', 'workspace_tasks_update', 'workspace_tasks_receipt',
+    'workspace_message_send', 'workspace_message_read', 'workspace_message_status',
+    'workspace_message_retry', 'workspace_intents_create', 'workspace_intents_get',
+    'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_history',
+    'workspace_intents_metrics', 'workspace_sessions', 'workspace_tasks', 'workspace_message',
+    'workspace_artifacts', 'workspace_intents', 'ask_user_question_plus', 'workspace_context',
+    'workspace_judgment', 'count_tokens', 'memory_write', 'memory_forget', 'memory_search',
+    'tool-dsh-store',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
   ])
   const handle = await ctx.agents.create({
