@@ -48,7 +48,9 @@ it.each(BRANCH_CAPABILITIES)('resolves %s from the bundle as a plain Node consum
   const resolution = resolveFromBundle(name)
   expect(resolution.stderr).toBe('')
   expect(resolution.status).toBe(0)
-  // The installed link may realpath into the workspace package directory.
+  // A workspace link realpaths into the package directory; an installed copy
+  // stays under the bundle's own node_modules, where only the package name
+  // identifies it.
   const segment = name.replace('@deepseek-ai/dsh-', '')
-  expect(resolution.stdout).toMatch(new RegExp(`/${segment.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/`, 'u'))
+  expect(resolution.stdout).toMatch(new RegExp(`/(?:dsh-)?${segment.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/`, 'u'))
 })
