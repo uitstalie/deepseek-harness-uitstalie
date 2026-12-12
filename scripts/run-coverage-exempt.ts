@@ -91,7 +91,9 @@ function filesOfReport(payload: string, path: string): string[] {
     if (result === null || typeof result !== 'object' || !('name' in result) || typeof result.name !== 'string') {
       throw new Error(`coverage exempt: ${path} has a test result without a file name.`)
     }
-    return relative(runDirectory, result.name)
+    // Vitest reports forward slashes on every host while `relative` keeps the
+    // host's separators; the listing side is normalized the same way.
+    return relative(runDirectory, result.name).split('\\').join('/')
   })
 }
 
