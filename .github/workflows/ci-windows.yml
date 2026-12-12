@@ -246,6 +246,9 @@ jobs:
         shell: pwsh
         run: pnpm run check:ci:coverage-shard
       - name: Upload coverage shard blobs
+        # Upload even when the shard's tests failed: its measured durations are
+        # data for the next run's weights, not a verdict.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.1
         with:
           name: coverage-blobs-${{ matrix.shard }}
@@ -256,14 +259,16 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # Merging blobs and checking thresholds runs after every coverage shard
-  # succeeds. The merge converts every shard's V8 coverage to per-file reports
+  # Merging blobs and checking thresholds runs once the shards settle, whether or
+  # not each one passed, so a red shard's measured durations still reach the
+  # cache. The thresholds still fail this job when the shard set is incomplete,
+  # and windows-checks-passed requires every shard as well. The merge converts every shard's V8 coverage to per-file reports
   # and needs several GB of heap, so it uses an 8-vCPU runner like the Linux
   # report lane. A failed shard skips this job; either result fails
   # `windows checks passed`.
   windows-coverage-report:
     needs: windows-coverage
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-8vcpu-windows-2025'
           || vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted'
@@ -306,15 +311,21 @@ jobs:
         with:
           pattern: coverage-blobs-*
           path: ${{ runner.temp }}/coverage-shards
+      # Recorded before the thresholds so a red shard's timings still reach the
+      # cache; the merge below judges the shards and can fail independently.
+      - name: Record measured durations
+        if: ${{ always() }}
+        shell: pwsh
+        run: pnpm run test:coverage:collect-times "$env:RUNNER_TEMP/coverage-shards"
       - name: Merge coverage shards and check thresholds
         shell: pwsh
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run test:coverage:merge-shards "$env:RUNNER_TEMP/coverage-shards"
       - name: Save coverage duration history
-        # Save the merged timings even when the threshold check fails; the
-        # per-run key keeps every save a fresh immutable cache entry.
-        if: ${{ !cancelled() }}
+        # Save the recorded timings even when a shard failed; the per-run key
+        # keeps every save a fresh immutable cache entry.
+        if: ${{ always() }}
         uses: actions/cache/save@v6.1.0
         with:
           path: .coverage-times.json

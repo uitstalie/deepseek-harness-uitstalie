@@ -22,6 +22,7 @@ import {
   parseCoveragePartitionCount,
   parseCoverageTestTimeout,
   parseFileInventory,
+  parseTestCounts,
   readFileDurations,
   writeFileDurations,
   type CoverageCommand,
@@ -814,6 +815,15 @@ describe('coverage file shards', () => {
   const sizeOf = (file: string): number => sizes.get(file) ?? 0
   const inventory = [...sizes.keys()]
 
+  it('counts collected tests per file for the fallback weights', () => {
+    const counts = parseTestCounts(JSON.stringify([
+      { name: 'one', file: '/repo/a.spec.ts' },
+      { name: 'two', file: '/repo/a.spec.ts' },
+      { name: 'three', file: '/repo/b.spec.ts' },
+    ]), '/repo')
+    expect([...counts]).toEqual([['a.spec.ts', 2], ['b.spec.ts', 1]])
+  })
+
   it('deals files largest first to the lighter shard, independent of input order', () => {
     expect(selectCoverageShardFiles(inventory, { index: 1, count: 2 }, sizeOf)).toEqual(['a.spec.ts', 'd.spec.ts', 'f.spec.ts'])
     expect(selectCoverageShardFiles(inventory, { index: 2, count: 2 }, sizeOf)).toEqual(['b.spec.ts', 'c.spec.ts', 'e.spec.ts'])
@@ -841,15 +851,14 @@ describe('coverage file shards', () => {
 
   async function shardCoordinator(index: number, commands: CoverageCommand[]) {
     const root = await temporaryRoot()
-    // Byte sizes 40, 30, 20, 10 deal a and d to shard 1, b and c to shard 2.
-    for (const [file, size] of [['a.spec.ts', 40], ['b.spec.ts', 30], ['c.spec.ts', 20], ['d.spec.ts', 10]] as const) {
-      await writeFile(join(root, file), 'x'.repeat(size))
-    }
+    // Weights 40, 30, 20, 10 deal a and d to shard 1, b and c to shard 2.
+    const weights = new Map([['a.spec.ts', 40], ['b.spec.ts', 30], ['c.spec.ts', 20], ['d.spec.ts', 10]])
     const coordinator = new CoveragePartitionCoordinator({
       root,
       partitions: 2,
       pnpmEntrypoint: '/pnpm.cjs',
       files: ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts'],
+      weights,
       shard: { index, count: 2 },
       runCommand: successfulCommandRecorder(commands),
     })

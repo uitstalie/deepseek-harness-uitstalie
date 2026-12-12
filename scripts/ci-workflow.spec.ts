@@ -220,13 +220,17 @@ describe('CI workflow', () => {
     const bookkeeping = ['all-checks-passed', 'node-24-bench-report']
     expect(Object.keys(ci.jobs).filter(id => !bookkeeping.includes(id) && !covered.has(id))).toEqual([])
     expect(blocking).not.toContain('node-24-bench-report')
-    expect(blocking).not.toContain('node-24-coverage')
+    // Each coverage shard is required on its own: the report job runs even when
+    // a shard failed so it can record that shard's measured durations, and the
+    // shard's own result must still fail the verdict.
+    expect(blocking).toContain('node-24-coverage')
     // Every blocking lane must contribute to a branch-protection verdict.
     expect(blocking.sort()).toEqual([
       'node-24',
       'node-24-bench',
       'node-24-build',
       'node-24-consumers',
+      'node-24-coverage',
       'node-24-coverage-report',
       'node-24-lint',
       'node-24-typecheck-cross-check',
@@ -440,11 +444,11 @@ describe('CI workflow', () => {
     }
   })
 
-  it('skips coverage-history uploads on cancellation but retains Wine cleanup', () => {
+  it('saves coverage history whatever the verdict said but retains Wine cleanup', () => {
     const coverage = workflowJob(loadWorkflow('.github/workflows/ci-windows.yml'), 'windows-coverage-report')
     const wine = workflowJob(loadWorkflow('.github/workflows/ci-master.yml'), 'windows')
     expect(coverage.steps).toContainEqual(expect.objectContaining({
-      name: 'Save coverage duration history', if: '${{ !cancelled() }}',
+      name: 'Save coverage duration history', if: '${{ always() }}',
     }))
     expect(wine.steps).toContainEqual(expect.objectContaining({ name: 'Shut down wineserver', if: 'always()' }))
   })
@@ -462,13 +466,20 @@ describe('CI workflow', () => {
     const report = stepsOf('node-24-coverage-report')
     const merge = report.findIndex(step => step.run === 'pnpm run test:coverage:merge-shards "$RUNNER_TEMP/coverage-shards"')
     expect(report[merge]).toMatchObject({ env: { NODE_OPTIONS: '--max-old-space-size=4096' } })
-    expect(lanes.find(step => step.name === 'Upload coverage shard blobs')).toMatchObject({ with: { overwrite: true } })
+    expect(lanes.find(step => step.name === 'Upload coverage shard blobs')).toMatchObject({
+      if: '${{ !cancelled() }}',
+      with: { overwrite: true },
+    })
+    const download = report.findIndex(step => step.uses === 'actions/download-artifact@v8.0.1')
+    const record = report.findIndex(step => step.name === 'Record measured durations')
+    expect(report[record]).toMatchObject({ if: '${{ always() }}', run: 'pnpm run test:coverage:collect-times "$RUNNER_TEMP/coverage-shards"' })
+    expect(record).toBeGreaterThan(download)
+    expect(merge).toBeGreaterThan(record)
     const save = report.findIndex(step => step.name === 'Save coverage duration history')
-    expect(merge).toBeGreaterThan(report.findIndex(step => step.uses === 'actions/download-artifact@v8.0.1'))
     expect(save).toBeGreaterThan(merge)
     expect(report[save]).toMatchObject({
       uses: 'actions/cache/save@v6.1.0',
-      if: '${{ !cancelled() }}',
+      if: '${{ always() }}',
       with: { path: '.coverage-times.json', key },
     })
   })
@@ -485,6 +496,7 @@ describe('CI workflow', () => {
     const key = expectCoverageShardTimingRestore(lanes, prefix)
     expect(lanes.find(step => step.name === 'Upload coverage shard blobs')).toMatchObject({
       uses: 'actions/upload-artifact@v7.0.1',
+      if: '${{ !cancelled() }}',
       with: {
         name: 'coverage-blobs-${{ matrix.shard }}',
         path: 'coverage/shard/',
@@ -503,12 +515,15 @@ describe('CI workflow', () => {
       shell: 'pwsh',
       env: { NODE_OPTIONS: '--max-old-space-size=4096' },
     })
-    expect(merge).toBeGreaterThan(download)
+    const record = report.findIndex(step => step.name === 'Record measured durations')
+    expect(report[record]).toMatchObject({ if: '${{ always() }}', run: 'pnpm run test:coverage:collect-times "$env:RUNNER_TEMP/coverage-shards"' })
+    expect(record).toBeGreaterThan(download)
+    expect(merge).toBeGreaterThan(record)
     const save = report.findIndex(step => step.name === 'Save coverage duration history')
     expect(save).toBeGreaterThan(merge)
     expect(report[save]).toMatchObject({
       uses: 'actions/cache/save@v6.1.0',
-      if: '${{ !cancelled() }}',
+      if: '${{ always() }}',
       with: { path: '.coverage-times.json', key },
     })
   })
@@ -655,7 +670,11 @@ describe('CI workflow', () => {
       expect(job['runs-on'], `${jobName} runs-on must fall back to hosted Windows`).toContain(`'${hosted}'`)
       expect(evaluateRunsOn(job['runs-on'], { vars: { DSH_CI_FAILOVER_WINDOWS: 'blacksmith' } }))
         .toBe(`blacksmith-${cores}vcpu-windows-2025`)
-      expect(job.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
+      // Every lane here runs on pull requests and pushes. The report job also
+      // runs when a shard failed, so it can record that shard's durations.
+      expect(job.if).toBe(jobName === 'windows-coverage-report'
+        ? "${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}"
+        : "(github.event_name == 'pull_request' || github.event_name == 'push')")
     }
 
     // windows-build runs the blocking build/site pair.

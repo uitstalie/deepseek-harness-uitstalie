@@ -64,6 +64,7 @@
     "test:coverage": "pnpm run build:native-system && vitest run --coverage",
     "build:native-system": "tsx native/system/scripts/build.ts --host-addon-only",
     "test:coverage:partitioned": "tsx scripts/run-coverage-partitions.ts",
+    "test:coverage:collect-times": "tsx scripts/collect-coverage-times.ts",
     "test:coverage:merge-shards": "tsx scripts/merge-coverage-shards.ts",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:bench": "npm run build:bench && npm run build:web && npm run test:bench:built",

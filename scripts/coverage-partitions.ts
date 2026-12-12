@@ -5,7 +5,7 @@
  * into file shards on separate runners and merges their blobs on one report job.
  */
 import { spawn } from 'node:child_process'
-import { globSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import type { TestUserConfig } from 'vitest/config'
@@ -308,6 +308,48 @@ async function collectInstrumentedFiles(
   const invocation = pnpmInvocation(['exec', 'vitest', 'list', '--filesOnly', `--json=${inventoryPath}`, ...filters], { npm_execpath: pnpmEntrypoint })
   await runListCommand(invocation.command, invocation.args, root)
   return parseFileInventory(await readFile(inventoryPath, 'utf8'), root)
+}
+
+/**
+ * Count the tests each instrumented file collects, for the runs that have no
+ * recorded duration history to weight by: a file with sixty tests costs more
+ * than a file with three, while both sit in one Vitest worker either way.
+ * @param root - Repository root the listing runs in.
+ * @param pnpmEntrypoint - pnpm entrypoint that resolves the workspace Vitest.
+ * @param listingPath - File the JSON listing is written to.
+ * @param filters - Positional Vitest filters narrowing the collected tests.
+ * @returns collected test counts keyed by repository-relative file.
+ */
+async function collectTestCounts(
+  root: string,
+  pnpmEntrypoint: string,
+  listingPath: string,
+  filters: readonly string[] = [],
+): Promise<Map<string, number>> {
+  const invocation = pnpmInvocation(['exec', 'vitest', 'list', `--json=${listingPath}`, ...filters], { npm_execpath: pnpmEntrypoint })
+  await runListCommand(invocation.command, invocation.args, root)
+  return parseTestCounts(await readFile(listingPath, 'utf8'), root)
+}
+
+/**
+ * Count the collected tests each file holds.
+ * @param output - A `vitest list --json` payload: one entry per collected test.
+ * @param root - Repository root the listing ran in.
+ * @returns collected test counts keyed by repository-relative file.
+ */
+export function parseTestCounts(output: string, root: string): Map<string, number> {
+  const entries: unknown = JSON.parse(output)
+  if (!Array.isArray(entries)) throw new Error('coverage inventory must be a JSON array')
+  const counts = new Map<string, number>()
+  for (const value of entries) {
+    const entry: unknown = value
+    if (entry === null || typeof entry !== 'object' || !('file' in entry) || typeof entry.file !== 'string') {
+      throw new Error('coverage inventory requires a file for every collected test')
+    }
+    const file = relative(root, entry.file).split(sep).join('/')
+    counts.set(file, (counts.get(file) ?? 0) + 1)
+  }
+  return counts
 }
 
 /** Wait for `vitest list` to write its JSON file, or throw with exit code and stderr. */
@@ -705,9 +747,18 @@ export class CoveragePartitionCoordinator {
       files = inventory.files
       this.projectOf = inventory.projectOf
       weights = readFileDurations(this.root)
+      if (weights.size > 0) {
+        console.log(`coverage-partitions: weights=history(${String(weights.size)} files)`)
+      } else {
+        // No measured history yet: weight the split by collected tests so the
+        // first run balances shards and partitions by something that tracks
+        // runtime, instead of by an equal share of the file count.
+        weights = await collectTestCounts(this.root, this.pnpmEntrypoint, join(this.temporaryRoot, 'tests.json'), filters)
+        console.log('coverage-partitions: weights=fallback(testCount)')
+      }
     }
     if (this.shard !== undefined) {
-      files = selectCoverageShardFiles(files, this.shard, file => statSync(join(this.root, file)).size)
+      files = selectCoverageShardFiles(files, this.shard, file => weights.get(file) ?? UNKNOWN_FILE_WEIGHT)
     }
     const buckets = assignWeightedPartitions(files, weights, this.partitions)
     buckets.sort((left, right) => partitionWeight(right, weights) - partitionWeight(left, weights))

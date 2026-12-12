@@ -276,6 +276,10 @@ jobs:
         run: pnpm run check:ci:coverage-shard
 
       - name: Upload coverage shard blobs
+        # Upload even when the shard's tests failed: its measured durations are
+        # data for the next run's weights, not a verdict. The thresholds and the
+        # required checks still judge this shard's result.
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.1
         with:
           name: coverage-blobs-${{ matrix.shard }}
@@ -286,14 +290,16 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # Merging blobs and checking thresholds runs after every coverage shard
-  # succeeds. The merge converts every shard's V8 coverage to per-file reports
+  # Merging blobs and checking thresholds runs once the shards settle, whether or
+  # not each one passed: the measured durations are history, and a red shard must
+  # not empty it. The thresholds still fail this job when the shard set is
+  # incomplete, and all-checks-passed requires every shard as well, so collecting
+  # data here never turns a red shard green. The merge converts every shard's V8 coverage to per-file reports
   # and needs several GB of heap: a 2-vCPU runner took 154s against ~30s on the
   # former 16-vCPU lane (run 44667701311), so this job uses an 8-vCPU runner.
-  # A failed shard skips this job, and the skipped result fails all-checks-passed.
   node-24-coverage-report:
     needs: node-24-coverage
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -352,6 +358,12 @@ jobs:
           pattern: coverage-blobs-*
           path: ${{ runner.temp }}/coverage-shards
 
+      # Recorded before the thresholds so a red shard's timings still reach the
+      # cache; the merge below judges the shards and can fail independently.
+      - name: Record measured durations
+        if: ${{ always() }}
+        run: pnpm run test:coverage:collect-times "$RUNNER_TEMP/coverage-shards"
+
       # Node sizes its default heap from host memory; merging the whole
       # inventory exceeded the ~2 GB default of a 2-vCPU runner (run
       # 44664262449), so the merge states its heap instead of inheriting one.
@@ -361,7 +373,7 @@ jobs:
         run: pnpm run test:coverage:merge-shards "$RUNNER_TEMP/coverage-shards"
 
       - name: Save coverage duration history
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/cache/save@v6.1.0
         with:
           path: .coverage-times.json
@@ -1215,7 +1227,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [publisher-isolated, node-24, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
+    needs: [publisher-isolated, node-24, node-24-coverage, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     steps:
       - name: Fail if any needed job did not succeed
