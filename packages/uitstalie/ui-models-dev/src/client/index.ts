@@ -25,7 +25,7 @@ import modelsDevRemote from '@deepseek-ai/dsh-models-dev/remote'
 import llmPlusRemote from '@deepseek-ai/dsh-llm-plus/remote'
 import { ModelsDevSection, type ModelsDevSectionInjected } from './ModelsDevSection.tsx'
 import { ModelsDevStore, type ModelsDevWire } from './store.ts'
-import { en, zh, type ModelsDevKey } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh, type ModelsDevKey } from './locales.ts'
 
 export type { ModelsDevSectionInjected, ModelsDevSectionProps } from './ModelsDevSection.tsx'
 export type { ModelsDevKey } from './locales.ts'
@@ -77,7 +77,7 @@ export async function apply(
   // (`client api: namespace "modelsDev" conflicts with an existing Remote namespace`).
   const disposeModelsDev = ctx.get('remote.modelsDev') === undefined ? await ctx.remote.$mount(modelsDevRemote) : undefined
   const disposeLlmPlus = ctx.get('remote.llmPlusAuth') === undefined ? await ctx.remote.$mount(llmPlusRemote) : undefined
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-models-dev: copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-models-dev: copy dictionaries')
 
   const t = ctx.locale.bind(NS) as ModelsDevSectionInjected['t']
   /** Page controller (created in the inner inject scope; the disposer needs its polling switch). */

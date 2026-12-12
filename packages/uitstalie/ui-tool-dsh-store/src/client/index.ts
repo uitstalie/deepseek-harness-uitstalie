@@ -22,7 +22,7 @@ import type {} from '@deepseek-ai/dsh-tool-dsh-store/types'
 import storeRemote from '@deepseek-ai/dsh-tool-dsh-store/remote'
 import { SessionRulesMenuItem } from './RulesButton.tsx'
 import type { RulesButtonInjected } from './RulesButton.tsx'
-import { en, zh, type RulesKey } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh, type RulesKey } from './locales.ts'
 
 export type { RulesButtonInjected, RulesButtonProps } from './RulesButton.tsx'
 export type { RulesKey } from './locales.ts'
@@ -49,7 +49,7 @@ const SEAT = 'sidebar.workspaces.session.menu.item'
  * @param ctx - browser plugin context carrying slots, locale, and the Remote carrier.
  */
 export async function apply(ctx: Context): Promise<void> {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-tool-dsh-store: copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-tool-dsh-store: copy dictionaries')
   const t = ctx.locale.bind(NS) as RulesButtonInjected['t']
   const mounted = ctx.get('remote.dshStore') === undefined ? await ctx.remote.$mount(storeRemote) : undefined
 

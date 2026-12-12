@@ -17,7 +17,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { MemorySection } from './MemorySection.tsx'
 import type { MemorySectionInjected } from './MemorySection.tsx'
-import { en, zh, type MemoryKey } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh, type MemoryKey } from './locales.ts'
 import { MemorySettingsController, type MemoryRowConfig } from './settings.ts'
 import { MEMORY_SETTINGS_ORDER, MEMORY_SETTINGS_SECTION } from '../section.ts'
 
@@ -46,7 +46,7 @@ const NS = 'settings.memory'
  * @param ctx - browser plugin context carrying slots and locale.
  */
 export function apply(ctx: ClientContext): void {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-memory: copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-memory: copy dictionaries')
   const t = ctx.locale.bind(NS) as MemorySectionInjected['t']
 
   ctx.inject(['slots'], (scoped) => {

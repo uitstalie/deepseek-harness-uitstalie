@@ -13,7 +13,7 @@
  */
 
 import { appendFile, mkdir, readFile } from 'node:fs/promises'
-import { realpathSync, statSync } from 'node:fs'
+import { lstatSync, realpathSync, statSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -79,6 +79,25 @@ const under = (root: string, candidate: string): boolean => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
+/**
+ * Test whether the candidate or one of its ancestors is a symbolic link.
+ *
+ * Comparing `realpathSync` output against `resolve(path)` also reports Windows 8.3 short-name
+ * spellings (`RUNNER~1`) as symlinks, because the canonical form is the long name. Walking
+ * `lstat` distinguishes a real link from an alias without rejecting the alias.
+ * @param candidate - absolute path already validated.
+ * @returns whether any component, including the leaf, is a symbolic link.
+ */
+const hasSymlinkedComponent = (candidate: string): boolean => {
+  let current = resolve(candidate)
+  for (;;) {
+    if (lstatSync(current).isSymbolicLink()) return true
+    const parent = dirname(current)
+    if (parent === current) return false
+    current = parent
+  }
+}
+
 /** Resolve one candidate and enforce the symlink opt-in; return the canonical path. */
 const resolveCandidate = (path: string, allowSymlink: boolean): string => {
   if (path.trim() === '' || !isAbsolute(path) || path.includes('\0')) {
@@ -91,7 +110,7 @@ const resolveCandidate = (path: string, allowSymlink: boolean): string => {
   } catch (error: unknown) {
     throw new Error(`\`path\` ${JSON.stringify(path)} must be an existing directory: ${String(error)}`)
   }
-  if (!allowSymlink && physical !== resolve(path)) {
+  if (!allowSymlink && hasSymlinkedComponent(path)) {
     throw new Error(`\`path\` ${JSON.stringify(path)} is a symlink spelling; use ${JSON.stringify(physical)} or enable homeWriteAllowSymlinkedRoots`)
   }
   return physical

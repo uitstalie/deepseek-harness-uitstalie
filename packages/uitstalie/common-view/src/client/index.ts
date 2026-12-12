@@ -20,7 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { Config as CommonViewConfig } from '../api.ts'
 import { resolveCommonViewConfig } from '../config.ts'
-import { en, zh, type CommonViewKey } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh, type CommonViewKey } from './locales.ts'
 import { ActionRow } from './views/session-row-action/ActionRow.tsx'
 import { TintedArchiveButton } from './views/session-row-action/TintedArchiveButton.tsx'
 import { AppScaffold } from './views/scaffold/AppScaffold.tsx'
@@ -58,7 +58,7 @@ const SHELL_OVERLAY = 'shell.overlay'
  * @param config - the row's raw config; absent for a row that declares none, so it is resolved first.
  */
 export function apply(ctx: Context, config?: Partial<CommonViewConfig>): void {
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'common-view: copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'common-view: copy dictionaries')
   const t = ctx.locale.bind(NS) as (key: CommonViewKey, params?: Record<string, string>) => string
   const resolved = resolveCommonViewConfig(config)
   const accent = resolved.accent

@@ -24,7 +24,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import dafeiyuRemote from '@deepseek-ai/dsh-dafeiyu/remote'
 import { CapabilitiesSection } from './CapabilitiesSection.tsx'
 import type { CapabilitiesSectionInjected } from './CapabilitiesSection.tsx'
-import { en, zh, type CapabilityKey } from './locales.ts'
+import { de, en, es, fr, ja, pt, ru, zh, type CapabilityKey } from './locales.ts'
 import { CapabilityStore } from './store.ts'
 import type { CapabilityGateValue } from './store.ts'
 import { CAPABILITIES_SETTINGS_ORDER, CAPABILITIES_SETTINGS_SECTION } from '../section.ts'
@@ -57,7 +57,7 @@ export async function apply(ctx: ClientContext): Promise<void> {
   // Generated artifacts are mounted by whoever composes the row: the Web shell does not mount
   // them, while a row-based client test runtime already did.
   const mounted = ctx.get('remote.dafeiyu') === undefined ? await ctx.remote.$mount(dafeiyuRemote) : undefined
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-dafeiyu: copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-dafeiyu: copy dictionaries')
   const t = ctx.locale.bind(NS) as CapabilitiesSectionInjected['t']
   // The organizer's own row namespace: its `capabilities` field is the volatile gate the provider
   // reads, so this switch writes the same configuration a profile edit writes.

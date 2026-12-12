@@ -9,7 +9,7 @@ const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { desktop?: {
 
 describe('desktop application identity', () => {
   it('reads the manifest default and keeps it identical to the manifest', () => {
-    expect(manifest.desktop?.appId).toBe('com.deepseek.harness.desktop')
+    expect(manifest.desktop?.appId).toBe('com.deepseek.dsh')
     expect(desktopAppIdFromManifest(manifest)).toBe(manifest.desktop?.appId)
     expect(readDesktopAppIdFile(manifestPath)).toBe(manifest.desktop?.appId)
     expect(resolveDesktopAppId({})).toBe(manifest.desktop?.appId)

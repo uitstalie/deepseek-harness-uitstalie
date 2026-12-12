@@ -69,10 +69,13 @@ describe('CI workflow', () => {
       && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
     expect(coverageLanes).toBe(2)
     expect(workflowJob(ci, 'node-24-coverage-report').needs).toBe('node-24-coverage')
-    // The merge is CPU- and heap-bound; it runs on 8-vCPU pools.
+    // The merge is CPU- and heap-bound; it runs on 8-vCPU pools. This fork has
+    // no self-hosted labels, so the failover chain keeps its in-house pool and
+    // ends on hosted Linux.
     const reportRunner = String(workflowJob(ci, 'node-24-coverage-report')['runs-on'])
     expect(reportRunner).toContain("'blacksmith-8vcpu-ubuntu-2404'")
-    expect(reportRunner).toContain("'dsh-ubuntu-24-04-8core'")
+    expect(reportRunner).toContain('vm-backup')
+    expect(reportRunner).toContain("'ubuntu-latest'")
     // Windows coverage has the same two-shard fan-out and merged report.
     const windowsCoverage = workflowJob(ciWindows, 'windows-coverage')
     expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
@@ -83,7 +86,8 @@ describe('CI workflow', () => {
     expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toBe('windows-coverage')
     const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
     expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
-    expect(windowsReportRunner).toContain("'dsh-windows-2025-8core'")
+    expect(windowsReportRunner).toContain('dsh-win-ci')
+    expect(windowsReportRunner).toContain("'windows-latest'")
     // The two benchmark phases run as one matrix; their report job renders after them.
     const bench = workflowJob(ci, 'node-24-bench')
     expect(bench.strategy).toEqual({
@@ -103,14 +107,12 @@ describe('CI workflow', () => {
     // Publisher smokes, compatibility legs, and the Windows build start
     // independently of one another; the verdicts still require all of them.
     expect(compatibility.needs).toBeUndefined()
-    const publisherStrategy = workflowJob(ci, 'publisher-isolated').strategy
-    if (!isRecord(publisherStrategy) || !isRecord(publisherStrategy.matrix)
-      || !Array.isArray(publisherStrategy.matrix.os) || typeof publisherStrategy['max-parallel'] !== 'number') {
-      throw new TypeError('publisher-isolated must define an os matrix and max-parallel')
-    }
-    const publisherLanes = publisherStrategy.matrix.os.length
-    expect(publisherStrategy['max-parallel']).toBe(publisherLanes)
-    expect(publisherStrategy.matrix.os).toEqual(['linux', 'macos'])
+    // This fork's target platforms are Linux and native Windows: the Linux
+    // publisher smoke is one lane in ci.yml and the Windows one is one lane in
+    // ci-windows.yml, with no os matrix and no macOS lane left anywhere.
+    expect(workflowJob(ci, 'publisher-isolated').strategy).toBeUndefined()
+    expect(workflowJob(ciWindows, 'windows-publisher').strategy).toBeUndefined()
+    const publisherLanes = 1
     expect(workflowJob(ciWindows, 'windows-build').needs).toBeUndefined()
     expect(workflowJob(ciWindows, 'windows-publisher').defaults).toEqual({ run: { shell: 'pwsh' } })
     // Python reports its own required verdict, so neither its jobs nor a
@@ -246,7 +248,9 @@ describe('CI workflow', () => {
     }
     expect(crossCheck.name).toBe('node 24 / typecheck (other TypeScript major)')
     expect(crossCheck.needs).toBe('node-24-build')
-    expect(crossCheck.if).toBe("github.event_name == 'pull_request'")
+    // This fork gates pushes to cli-desktop as well as pull requests, so the
+    // second type check runs on both events.
+    expect(crossCheck.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
     expect(crossCheck['runs-on']).toBe(lint['runs-on'])
     // Serial steps keep the two faces' compilations apart; a required check must not fail intermittently.
     expect(crossCheck.env).toEqual({ DSH_GATE_CONCURRENCY: '1' })
@@ -628,22 +632,24 @@ describe('CI workflow', () => {
       throw new TypeError('CI and CI Windows aggregates must define needs')
     }
     expect(Object.keys(workflow.jobs).filter(name => name.startsWith('windows'))).toEqual([])
-    // The split native jobs all resolve their pool through the Windows switch.
+    // The split native jobs all resolve their pool through the Windows switch:
+    // a Blacksmith tier, the in-house pool, and hosted Windows as the last leg,
+    // because this fork has no dsh-windows-2025-* labels.
     for (const [jobName, job, cores, hosted] of [
-      ['windows-build', windowsBuild, 16, 'dsh-windows-2025-16core'],
-      ['windows-coverage', windowsCoverage, 16, 'dsh-windows-2025-16core'],
-      ['windows-coverage-report', windowsCoverageReport, 8, 'dsh-windows-2025-8core'],
-      ['windows-native-tests', windowsNativeTests, 2, 'dsh-windows-2025-16core'],
+      ['windows-build', windowsBuild, 16, 'windows-latest'],
+      ['windows-coverage', windowsCoverage, 16, 'windows-latest'],
+      ['windows-coverage-report', windowsCoverageReport, 8, 'windows-latest'],
+      ['windows-native-tests', windowsNativeTests, 2, 'windows-latest'],
     ] as const) {
       expect(typeof job['runs-on']).toBe('string')
       expect(job['runs-on'], `${jobName} runs-on must use the Windows failover switch`).toContain('DSH_CI_FAILOVER_WINDOWS')
       expect(job['runs-on'], `${jobName} runs-on must not use the Linux failover switch`).not.toContain('DSH_CI_FAILOVER_LINUX')
       expect(job['runs-on']).toContain('self-hosted')
       expect(job['runs-on']).toContain('dsh-win-ci')
-      expect(job['runs-on']).toContain(hosted)
+      expect(job['runs-on'], `${jobName} runs-on must fall back to hosted Windows`).toContain(`'${hosted}'`)
       expect(evaluateRunsOn(job['runs-on'], { vars: { DSH_CI_FAILOVER_WINDOWS: 'blacksmith' } }))
         .toBe(`blacksmith-${cores}vcpu-windows-2025`)
-      expect(job.if).toBe("github.event_name == 'pull_request'")
+      expect(job.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
     }
 
     // windows-build runs the blocking build/site pair.
@@ -854,10 +860,13 @@ describe('CI workflow', () => {
       })
     }
     for (const [name, selector, variable, pool, hosted] of [
-      ['linux gates', selectors.linux, 'DSH_CI_FAILOVER_LINUX', ['self-hosted', 'linux', 'x64', 'vm-backup'], 'dsh-ubuntu-24-04-16core'],
+      // This fork has no dsh-ubuntu-24-04-* / dsh-windows-2025-* labels, so the
+      // selector's last leg is the hosted image rather than a sized self-hosted
+      // runner; the Blacksmith tier above it still follows `cores`.
+      ['linux gates', selectors.linux, 'DSH_CI_FAILOVER_LINUX', ['self-hosted', 'linux', 'x64', 'vm-backup'], 'ubuntu-latest'],
       ['linux aggregate', selectors.linuxAggregate, 'DSH_CI_FAILOVER_LINUX', ['self-hosted', 'linux', 'x64', 'vm-backup'], 'ubuntu-latest'],
-      ['windows lanes', selectors.windows, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'dsh-windows-2025-16core'],
-      ['windows coverage report', selectors.windowsCoverageReport, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'dsh-windows-2025-8core'],
+      ['windows lanes', selectors.windows, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'windows-latest'],
+      ['windows coverage report', selectors.windowsCoverageReport, 'DSH_CI_FAILOVER_WINDOWS', ['self-hosted', 'dsh-win-ci', 'windows'], 'windows-latest'],
     ] as const) {
       expect(evaluate(selector, { [variable]: 'blacksmith' }), `${name} blacksmith value`).toMatch(/^blacksmith-/)
       expect(evaluate(selector, { [variable]: 'selfhosted' }), `${name} selfhosted value`).toEqual(pool)
@@ -949,7 +958,8 @@ describe('CI workflow', () => {
       expect(evaluateRunsOn(benchmark['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } })).toBe('ubuntu-24.04')
     }
     expect(JSON.stringify(benchmark.steps)).not.toContain('DSH_CI_FAILOVER_LINUX')
-    expect(benchmark.if).toBe("github.event_name == 'pull_request'")
+    // This fork gates pushes to cli-desktop as well as pull requests.
+    expect(benchmark.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
     expect(benchmark.needs).toBe('node-24-build')
     expect(benchmark['continue-on-error']).toBeUndefined()
     expect(aggregate.needs).toContain('node-24-bench')
@@ -961,7 +971,7 @@ describe('CI workflow', () => {
     for (const mode of ['', 'selfhosted', 'unexpected']) {
       expect(evaluateRunsOn(report['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } })).toBe('ubuntu-latest')
     }
-    expect(report.if).toBe("${{ !cancelled() && github.event_name == 'pull_request' }}")
+    expect(report.if).toBe("${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}")
     expect(JSON.stringify(report.steps)).not.toContain('pnpm install')
   })
 
@@ -1128,16 +1138,20 @@ describe('CI workflow', () => {
 
     // The exact event sets are what keep master-only jobs out of the PR check
     // panel: ci-master triggers only on push(master) + workflow_dispatch and
-    // never on pull_request; ci.yml is exactly pull_request-only. Assert the
-    // full sets so losing the wrong event, or gaining an extra one, fails.
+    // never on pull_request. This fork's ci.yml and ci-windows.yml add a push
+    // trigger scoped to cli-desktop, so a pushed commit gates without a pull
+    // request. Assert the full sets and the branch scope, so losing either leg
+    // — or widening the push to another branch — fails here.
     if (!isRecord(workflow.on) || !isRecord(prWorkflow.on)) {
       throw new TypeError('both CI workflows must define on')
     }
     expect(Object.keys(workflow.on).sort()).toEqual(['push', 'workflow_dispatch'])
-    expect(Object.keys(prWorkflow.on)).toEqual(['pull_request'])
+    expect(Object.keys(prWorkflow.on).sort()).toEqual(['pull_request', 'push'])
+    expect(prWorkflow.on.push).toEqual({ branches: ['cli-desktop'] })
     const windowsWorkflow = loadWorkflow('.github/workflows/ci-windows.yml')
     if (!isRecord(windowsWorkflow.on)) throw new TypeError('CI Windows workflow must define on')
-    expect(Object.keys(windowsWorkflow.on)).toEqual(['pull_request'])
+    expect(Object.keys(windowsWorkflow.on).sort()).toEqual(['pull_request', 'push'])
+    expect(windowsWorkflow.on.push).toEqual({ branches: ['cli-desktop'] })
     expect(windowsWorkflow.concurrency).toEqual(workflow.concurrency)
     // Duplicated env must not drift: a Node bump on one lane only would run
     // Linux and Windows against different versions.
@@ -2582,11 +2596,14 @@ describe('Git hooks', () => {
     if (!Array.isArray(steps)) throw new TypeError('node-24 must define steps')
     const names = steps.map((step: unknown) => isRecord(step) ? step.name ?? step.uses : undefined)
     const whitespace = names.indexOf('Check whitespace in the pull request\'s changes')
+    // The pull request range stays the primary one; the fork's cli-desktop push
+    // event has no pull request payload, so base and head fall back to
+    // github.event.before and github.sha there.
     expect(steps[whitespace]).toEqual({
       name: 'Check whitespace in the pull request\'s changes',
       env: {
-        BASE_SHA: '${{ github.event.pull_request.base.sha }}',
-        HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+        BASE_SHA: '${{ (github.event.pull_request.base.sha || github.event.before) }}',
+        HEAD_SHA: '${{ (github.event.pull_request.head.sha || github.sha) }}',
       },
       run: 'git diff --check "$BASE_SHA...$HEAD_SHA"',
     })

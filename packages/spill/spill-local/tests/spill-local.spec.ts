@@ -647,7 +647,8 @@ describe('startup cleanup sweep', () => {
       expect(existsSync(dir)).toBe(false)
       expect(existsSync(prior)).toBe(true)
       expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn.mock.calls[0]?.[0]).toContain(prior)
+      // The sweep reports the canonical root, which differs from a Windows 8.3 short-name spelling.
+      expect(warn.mock.calls[0]?.[0]).toContain(await realpath(prior))
       expect(warn.mock.calls[0]?.[0]).toContain('old-format marker')
     } finally {
       rmSync(prior, { recursive: true, force: true })

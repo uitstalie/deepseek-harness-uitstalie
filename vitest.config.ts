@@ -85,7 +85,12 @@ const nonLinuxWebWorkerTests = process.platform === 'linux'
       'packages/experimental/webworker-runtime/tests/node/sandbox-stack.spec.ts',
     ]
 
-const platformUnsupportedTests = [...windowsUnsupportedTests, ...nonLinuxWebWorkerTests]
+// cua-macos declares `"os": ["darwin"]`; its lifecycle suites drive macOS accessibility APIs.
+const nonDarwinUnsupportedTests = process.platform === 'darwin'
+  ? []
+  : ['packages/experimental/cua-macos/tests/**/*.spec.ts']
+
+const platformUnsupportedTests = [...windowsUnsupportedTests, ...nonLinuxWebWorkerTests, ...nonDarwinUnsupportedTests]
 
 const windowsUnsupportedCoveragePackages = process.platform === 'win32'
   ? [...windowsUnsupportedPackages, 'packages/subprocess/*']

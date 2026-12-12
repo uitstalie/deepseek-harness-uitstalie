@@ -194,6 +194,8 @@ const harness = await vi.hoisted(async () => {
     getPreferredSystemLanguages: () => ['en-US'],
     getVersion: () => '1.0.0',
     getAppPath: (): string => 'desktop-test-app',
+    // Windows notification grouping reads the manifest identity and applies it to the AppUserModelID.
+    setAppUserModelId: (): void => {},
     setAppLogsPath: vi.fn(),
     getPath: vi.fn<(name: string) => string>(),
     setAboutPanelOptions: vi.fn<(options: Electron.AboutPanelOptionsOptions) => void>(),
@@ -369,6 +371,21 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     }
     return encoding === undefined ? original.readFile(path) : original.readFile(path, encoding)
   }) }
+})
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>()
+  // The startup path reads the application manifest synchronously to set the Windows AppUserModelID;
+  // the fixture app path has no package.json on disk, so answer that one read.
+  type SyncPath = Parameters<typeof original.readFileSync>[0]
+  type SyncOptions = Parameters<typeof original.readFileSync>[1]
+  const readFileSync = vi.fn((path: SyncPath, options?: SyncOptions) => {
+    if (path === join('desktop-test-app', 'package.json')) {
+      return JSON.stringify({ dshDesktopAppId: 'com.deepseek.dsh', dshMandatoryUpdatePolicy: harness.embeddedPolicy,
+        dshDesktopUpdateChannel: harness.packageChannel })
+    }
+    return original.readFileSync(path, options as never)
+  })
+  return { ...original, readFileSync }
 })
 vi.mock('../src/login-shell-environment.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/login-shell-environment.ts')>(),

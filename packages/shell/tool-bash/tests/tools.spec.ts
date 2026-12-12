@@ -1111,8 +1111,26 @@ describe('processOutcome', () => {
 
 describe('session-cwd routing (per-session workdir)', () => {
   // An agent whose session header carries a cwd (what session/new records).
-  const agentInCwd = (cwd: string) =>
-    ({ inject: () => undefined, session: { header: { version: 0, id: 'c', createdAt: 0, cwd } } }) as unknown as Agent
+  const agentInCwd = (cwd: string) => {
+    const events: { type: string; seq: number; time: number; data: Record<string, unknown> }[] = []
+    const session = {
+      id: 'c',
+      header: { version: 0, id: 'c', createdAt: 0, cwd, isSeeded: false },
+      inheritedEventCount: 0,
+      firstLiveSeq: 0,
+      get seq() { return events.length },
+      eventAt: (seq: number) => events[seq],
+      snapshotEvents: (fromSeq = 0, toSeqExclusive = events.length) => events.slice(fromSeq, toSeqExclusive),
+      append: (type: string, data: Record<string, unknown>) => {
+        const event = { type, seq: events.length, time: events.length, data }
+        events.push(event)
+        return event
+      },
+      // The projection read keys its cells by the Session's read-only data view; this fixture log is already read-only.
+      readonlyView: () => session,
+    }
+    return { inject: () => undefined, session } as unknown as Agent
+  }
 
   it('defaults bash to the agent\'s session cwd (not the server launch dir)', async () => {
     const ctx = await setup()

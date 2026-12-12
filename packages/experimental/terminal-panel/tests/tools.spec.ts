@@ -149,11 +149,13 @@ describe('plugin', () => {
   it('opens registry sessions through the terminal controller under the Session sandbox policy', async () => {
     const { ctx, controller } = await composed({})
     const open = vi.spyOn(controller, 'openForAgent').mockRejectedValue(new Error('no shell in this test'))
-    const owner = await agentFor(ctx, 'session')
+    // A live Session records its working directory; the sandbox policy uses it as the workspace-write root.
+    const cwd = process.platform === 'win32' ? process.cwd() : '/workspace'
+    const owner = await agentFor(ctx, 'session', { cwd })
     await ctx.agents.register(owner)
     await expect(ctx.terminals.spawn(owner, { type: 'shell', name: 'watch' })).rejects.toThrow('no shell in this test')
     expect(open.mock.calls[0]?.[0]).toBe(owner)
-    expect(open.mock.calls[0]?.[1]).toMatchObject({ title: 'watch', policy: { mode: 'workspace-write', workspaceRoot: '/workspace' } })
+    expect(open.mock.calls[0]?.[1]).toMatchObject({ title: 'watch', policy: { mode: 'workspace-write', workspaceRoot: cwd } })
   })
 
   it('registers the shell backend, guidance and user tools, and removes them on disposal', async () => {

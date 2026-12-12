@@ -266,7 +266,7 @@ describe('SessionTelemetryCoordinator capture', () => {
         isError: false,
       }),
     }, { surfaceOp: 'append' })
-    session.append('telemetry-test/opaque', { payload: { nested: [] } })
+    session.append('telemetry-test/opaque', { payload: { nested: [] } }, { ignorable: true })
     session.append('turn/end', { turn: 1, reason: { kind: 'error', error: { message: 'boom', code: 'UNKNOWN' } } })
     const severities = backend.ledger().map(r => [r.attributes['event.type'], r.severity])
     expect(severities).toEqual([
@@ -281,7 +281,7 @@ describe('SessionTelemetryCoordinator capture', () => {
   it('passes unknown merged event types through unchanged', async () => {
     const { ctx, backend } = await setup()
     const session = await liveSession(ctx)
-    session.append('telemetry-test/opaque', { payload: { nested: ['a', 'b'] } })
+    session.append('telemetry-test/opaque', { payload: { nested: ['a', 'b'] } }, { ignorable: true })
     const record = backend.ledger()[0]!
     expect(record.attributes['event.type']).toBe('telemetry-test/opaque')
     expect(record.severity).toBe('info')

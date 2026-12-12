@@ -87,7 +87,10 @@ describe('Node compatibility self-hosted routing', () => {
   })
 
   it('preserves the supported version jobs and their concurrency', () => {
-    expect(job.if).toBe("github.event_name == 'pull_request'")
+    // This fork gates pushes to cli-desktop as well as pull requests, so the
+    // compatibility floor runs on both events; ci-workflow.spec.ts pins the
+    // push trigger to that branch.
+    expect(job.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
     expect(job.strategy['fail-fast']).toBe(false)
     expect(job.strategy['max-parallel']).toBe(2)
     expect(job.strategy.matrix.include).toEqual([

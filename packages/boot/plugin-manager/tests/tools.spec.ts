@@ -137,7 +137,7 @@ it('checks the calling session on each execution, including after permission is 
   const { call, manager } = await fixture()
   const id = brandString<SessionId>('manager-permissions')
   const session = await createUnpublishedSession(await memoryFixtureContext(), {
-    id, header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false },
+    id, header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false, cwd: process.cwd() },
   })
   const agent = { session } as unknown as Agent
   setSandboxMode(session, 'workspace-write')
@@ -153,7 +153,7 @@ it('checks the calling session on each execution, including after permission is 
 async function activeAgent(): Promise<Agent> {
   const id = brandString<SessionId>('manager-approval')
   const session = await createUnpublishedSession(await memoryFixtureContext(), {
-    id, header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false },
+    id, header: { version: SESSION_FORMAT_VERSION, id, createdAt: 0, isSeeded: false, cwd: process.cwd() },
   })
   session.append('turn/start', { turn: 1 })
   return { session } as unknown as Agent
