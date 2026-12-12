@@ -34,11 +34,13 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 
 const tool = defineTool({
   name: 'ask_user_question',
+  description: 'Ask the user one or more questions before continuing.',
   parameters: askUserQuestionParameters,
   output: {
     schema: askUserQuestionOutputSchema,
     render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
   },
+  lease: 'exempt',
   execute: async () => ({ answers: [] }),
 })
 ```

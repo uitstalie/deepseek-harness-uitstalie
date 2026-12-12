@@ -25,11 +25,11 @@ Mount the service from a bundle layer and gate branch additions on it:
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'
-import { featureEnabled } from '@deepseek-ai/dsh-feature'
+import type {} from '@deepseek-ai/dsh-feature'
 
 declare const ctx: Context
 
-if (featureEnabled(ctx, 'softToolPolicy')) {
+if (ctx.feature.isEnabled('softToolPolicy')) {
   // branch-only work
 }
 ```

@@ -475,7 +475,10 @@ async function main(): Promise<void> {
   // an installed application keeps using it, because that is its normal target.
   if (development || process.env.DSH_DESKTOP_DEV_APP === '1' || process.env.DSH_HOME !== undefined) {
     assertIsolatedHarnessHome(resolveDshHome(), {
-      allowDefaultHarnessHome: process.env.DSH_DESKTOP_DEV_APP !== '1' && app.isPackaged,
+      // An installed application and a development launch both treat the default Harness home as their normal
+      // target (development state migrates an empty local home onto it); the assertion still rejects the profile
+      // root and non-scratch directories inside it.
+      allowDefaultHarnessHome: true,
     })
   }
   const primaryRuntime = development

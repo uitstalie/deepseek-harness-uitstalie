@@ -80,7 +80,9 @@ async function launchElectron(): Promise<void> {
   const hostPort = debugPort('DSH_DESKTOP_HOST_INSPECT_PORT', 9230)
   const { home, userData } = prepareDevelopmentState(APP_ROOT)
   // A developer shell that exports DSH_HOME must not silently point the dev app at the user's own home.
-  assertIsolatedHarnessHome(home)
+  // Development state migrates an empty local home onto the default Harness home, so that default stays allowed;
+  // the profile root and non-scratch directories inside it remain rejected.
+  assertIsolatedHarnessHome(home, { allowDefaultHarnessHome: true })
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     DSH_HOME: home,
