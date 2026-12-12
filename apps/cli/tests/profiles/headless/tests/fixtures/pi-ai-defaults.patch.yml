@@ -12,17 +12,18 @@
 - id: llm-deepseek
   disabled: true
 
-- id: llm-pi-ai
+- id: llm-plus
   config:
-    providers:
+    routes:
       deepseek:
-        apiKeyEnv: DEEPSEEK_API_KEY
+        protocol: openai-completions
         baseURL: !!js process.env.DSH_SNAPSHOT_BASE_URL
-        reasoning: low
-        modelOverrides:
-          deepseek-flash:
+        defaultMaxTokens: 1024
+        models:
+          - id: deepseek-flash
             maxTokens: 1024
-        streamIdleTimeoutMs: 1000
+            reasoningEfforts:
+              - low
 
 - id: agent-loop
   config:
@@ -30,6 +31,7 @@
       - id: main
         provider: deepseek
         model: deepseek-flash
+        reasoningEffort: low
         cwd: !!js process.cwd()
 
 - id: agent-instructions

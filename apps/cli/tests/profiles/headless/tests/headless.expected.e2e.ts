@@ -981,9 +981,10 @@ describe('headless stream-json snapshots', () => {
           "reasoningEffort": "low",
         }
       `)
+      // llm-plus materializes the route's token default; a reasoning effort is
+      // caller-proposed against the model's declared levels, so it stays proposed.
       expect(header?.adapterDefaults).toEqual({
         maxTokens: true,
-        reasoningEffort: true,
       })
     } finally {
       await server.close()

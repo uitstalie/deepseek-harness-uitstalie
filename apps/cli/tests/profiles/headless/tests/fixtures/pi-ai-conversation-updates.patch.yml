@@ -12,13 +12,14 @@
 - id: llm-deepseek
   disabled: true
 
-- id: llm-pi-ai
+- id: llm-plus
   config:
-    providers:
+    routes:
       moonshotai:
-        apiKeyEnv: MOONSHOT_API_KEY
+        protocol: openai-completions
         baseURL: !!js process.env.DSH_SNAPSHOT_BASE_URL
-        streamIdleTimeoutMs: 1000
+        models:
+          - id: kimi-k3
 
 - id: agent-loop
   config:
