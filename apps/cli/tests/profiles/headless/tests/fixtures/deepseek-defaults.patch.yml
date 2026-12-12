@@ -9,12 +9,16 @@
   disabled: true
   required: false
 
+# No `streamIdleTimeoutMs` override: the 150 ms budget this fixture used to set
+# tripped on a hosted runner's event-loop stall, so the agent resent the request
+# and the run made a third provider call the case never asked for. Retry behavior
+# is covered by retry-snapshot.patch.yml, which disables this provider and
+# installs a scripted backend.
 - id: llm-deepseek
   config:
     baseURL: !!js process.env.DSH_SNAPSHOT_BASE_URL
     thinking: enabled
     reasoningEffort: low
-    streamIdleTimeoutMs: 150
 
 - id: agent-loop
   config:
