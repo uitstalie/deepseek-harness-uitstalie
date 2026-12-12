@@ -43,9 +43,6 @@ import type { ModelsOperations } from './operations.ts'
 import type { en, ModelsKey } from './locales.ts'
 import styles from './ModelsSection.module.css'
 
-/** The settings namespace a hand-declared provider is written into. */
-const NS = 'llm-pi-ai'
-
 /**
  * A route id usable as a settings key AND as the stem of a credential name.
  * The leading letter is the second half of that: `deriveKeyRef` uppercases the
@@ -80,6 +77,14 @@ type Requirement = 'route' | 'baseURL' | 'models' | 'key'
 
 /** Props of {@link CustomProviderCard}. */
 export interface CustomProviderCardProps {
+  /** Settings namespace of the adapter that takes the route. */
+  settingsNs: string
+  /**
+   * Path from that namespace's root to one route's profile. The last segment is
+   * the probe the owner resolved the adapter with; this card writes the route
+   * key in its place.
+   */
+  profilePath: readonly string[]
   /** Route ids already declared, so the card refuses to shadow one. */
   taken: readonly string[]
   /** Wire protocols the adapter can serve, in the order it reports them. */
@@ -113,7 +118,8 @@ export interface CustomProviderCardProps {
  * @returns the creation card.
  */
 export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
-  const { taken, protocols, reasoningLevels, operations, t, onBusyChange, onClose } = props
+  const { settingsNs, profilePath, taken, protocols, reasoningLevels, operations, t, onBusyChange, onClose } = props
+  const routePath = (route: string): string[] => [...profilePath.slice(0, -1), route]
   // The write is checked against the revision on which this draft was opened.
   const [openedAt] = useState(() => props.revision)
   const [route, setRoute] = useState('')
@@ -189,8 +195,8 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
       // declared after this card opened; the revision makes that race a
       // `settings-conflict` instead of a write over the other profile.
       const written = await operations.writeSettings(
-        NS,
-        [{ op: 'set', path: ['providers', route], value: profile as JsonValue }],
+        settingsNs,
+        [{ op: 'set', path: routePath(route), value: profile as JsonValue }],
         openedAt,
       )
       if (written.kind !== 'written') {
@@ -334,7 +340,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         reasoningLevels={reasoning.levels}
         reasoningLevelsOnly={reasoning.levelsOnly}
         probe={{
-          settingsNs: NS,
+          settingsNs,
           baseURL: normalizedBaseURL,
           api: protocol,
           ...keyValue.length === 0 ? {} : { apiKey: keyValue },

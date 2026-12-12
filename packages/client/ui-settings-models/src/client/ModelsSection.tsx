@@ -31,7 +31,7 @@ import type { LlmNativeAuth, SettingsNamespaceView } from '@deepseek-ai/dsh-api-
 // Type-only: pulls this package's SlotMap merge (the two Models child slots).
 import type {} from './slot-contract.ts'
 import { CustomProviderCard } from './CustomProviderCard.tsx'
-import { deriveKeyRef, PI_AI_ADAPTER_NS, PI_AI_PROFILE_PATH, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
+import { customProviderAdapter, deriveKeyRef, protocolChoices, providerUsable, reasoningLevelChoices } from './store.ts'
 import type { ModelsSettingsStore, ProviderRow } from './store.ts'
 import type { ModelsOperations } from './operations.ts'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
@@ -406,12 +406,12 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
     const namespace = state.namespaces.get(row.entry.settingsNs)
     return namespace === undefined || row.configured ? [] : [{ row, namespace }]
   })
-  // Hand-declared routes live in the pi-ai namespace, which is also the only
-  // one whose schema names the protocols one may speak; without it mounted
-  // there is nothing to declare and the mode is not offered.
-  const piAi = state.namespaces.get(PI_AI_ADAPTER_NS)
-  const protocols = protocolChoices(piAi, PI_AI_PROFILE_PATH, schema)
-  const reasoningLevels = reasoningLevelChoices(piAi, PI_AI_PROFILE_PATH, schema)
+  // Hand-declared routes live in whichever adapter's schema declares them,
+  // which is also the schema that names the protocols one may speak; without
+  // one mounted there is nothing to declare and the mode is not offered.
+  const customProvider = customProviderAdapter(state.namespaces, schema)
+  const protocols = protocolChoices(customProvider?.namespace, customProvider?.profilePath ?? [], schema)
+  const reasoningLevels = reasoningLevelChoices(customProvider?.namespace, customProvider?.profilePath ?? [], schema)
   // Each mode is offered while its namespace is mounted and enabled while it
   // has something to offer; the card shows the chosen mode where both are
   // offered, else the only one there is. A mode's panel is mounted while it is
@@ -420,7 +420,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   // without a panel.
   const catalogOffered = configurable.length > 0
   const catalogEnabled = addable.length > 0
-  const customOffered = piAi !== undefined
+  const customOffered = customProvider !== undefined
   const customEnabled = protocols.length > 0
   const bothOffered = catalogOffered && customOffered
   const mode: AddMode = bothOffered ? addMode : customOffered ? 'custom' : 'catalog'
@@ -720,7 +720,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     />
                   </div>
                 )}
-              {mounted('custom') && piAi !== undefined
+              {mounted('custom') && customProvider !== undefined
                 && (
                   <div
                     id={`${addId}-custom-panel`}
@@ -729,10 +729,12 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     className={styles['addPanel']}
                   >
                     <CustomProviderCard
+                      settingsNs={customProvider.namespace.ns}
+                      profilePath={customProvider.profilePath}
                       taken={state.rows.map(row => row.entry.provider)}
                       protocols={protocols}
                       reasoningLevels={reasoningLevels}
-                      revision={piAi.revision}
+                      revision={customProvider.namespace.revision}
                       operations={operations}
                       t={t}
                       readOnly={!state.writable}

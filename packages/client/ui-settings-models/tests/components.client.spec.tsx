@@ -775,6 +775,43 @@ describe('ModelsSection', () => {
     expect(screen.getByRole('option', { name: 'plain' })).toBeTruthy()
   })
 
+  it('offers both add modes when a replacement adapter declares the routes schema', async () => {
+    const scripted = scriptedFace()
+    scripted.face.settings.describe.mockResolvedValue(remoteOk({
+      writable: true, hasDocument: false,
+      namespaces: [
+        ...wireNamespaces().filter(view => view.ns !== 'llm-pi-ai'),
+        {
+          // A bundle may replace the pi-ai adapter: this one names its route dict
+          // `routes` and speaks under its own entry id, with no pi-ai mounted.
+          ns: 'llm-plus',
+          schema: JSON.parse(JSON.stringify(Schema.object({
+            routes: Schema.dict(Schema.object({
+              apiKeyEnv: Schema.string(),
+              api: Schema.union(['openai-completions', 'anthropic-messages']),
+              baseURL: Schema.string(),
+              models: Schema.array(Schema.object({ id: Schema.string() })),
+            })),
+          }).toJSON())) as JsonValue,
+          value: {},
+          autoGenerate: false, applies: 'live',
+          secrets: [],
+          revision: 3,
+        },
+      ],
+    }))
+    await mountFace(scripted)
+    const add = screen.getByRole('button', { name: en.add })
+    fireEvent.click(add)
+    // Both modes are offered: the catalog rows already mounted, and the custom
+    // form the replacement adapter's schema makes declarable.
+    const modes = await screen.findByRole('tablist')
+    expect(within(modes).getByRole('tab', { name: en.addCatalog })).toBeTruthy()
+    expect(within(modes).getByRole('tab', { name: en.addCustom })).toBeTruthy()
+    fireEvent.click(within(modes).getByRole('tab', { name: en.addCustom }))
+    expect(screen.getByRole('textbox', { name: en.customRoute })).toBeTruthy()
+  })
+
   it('shows a catalog diagnostic while keeping the provider editable', async () => {
     const scripted = scriptedFace()
     const failure = 'llm-pi-ai: provider "openai" model "111" needs an api'
@@ -2230,8 +2267,15 @@ describe('ModelsSection', () => {
       { provider: 'openai', displayName: 'openai', settingsNs: 'llm-pi-ai', settingsPath: ['providers', 'openai'] },
     ]))
     // A pi-ai schema naming no protocol leaves nothing to declare either.
+    // A route form that declares its endpoint and models but names no protocol
+    // leaves the custom mode without a choice to offer.
     const protocolless = JSON.parse(JSON.stringify(
-      Schema.object({ providers: Schema.dict(Schema.object({})) }).toJSON(),
+      Schema.object({
+        providers: Schema.dict(Schema.object({
+          baseURL: Schema.string(),
+          models: Schema.array(Schema.object({ id: Schema.string() })),
+        })),
+      }).toJSON(),
     )) as JsonValue
     scripted.face.settings.describe.mockResolvedValue(remoteOk({
       writable: true, hasDocument: false,
@@ -2393,8 +2437,15 @@ describe('ModelsSection', () => {
 
   it('explains a mode with no protocol to declare through its hover title', async () => {
     const scripted = scriptedFace()
+    // A route form that declares its endpoint and models but names no protocol
+    // leaves the custom mode without a choice to offer.
     const protocolless = JSON.parse(JSON.stringify(
-      Schema.object({ providers: Schema.dict(Schema.object({})) }).toJSON(),
+      Schema.object({
+        providers: Schema.dict(Schema.object({
+          baseURL: Schema.string(),
+          models: Schema.array(Schema.object({ id: Schema.string() })),
+        })),
+      }).toJSON(),
     )) as JsonValue
     scripted.face.settings.describe.mockResolvedValue(remoteOk({
       writable: true, hasDocument: false,

@@ -16,15 +16,60 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsDescribeFace } from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { SettingsSchemaOperations } from './schema-operations.ts'
 
-/** Row id of the pi-ai adapter, whose `providers` dict holds the pi-ai routes that the page adds and edits. */
+/**
+ * Settings namespace of the pi-ai adapter. The page resolves the adapter that
+ * takes hand-declared routes from its schema (see {@link customProviderAdapter})
+ * and only reads this id to prefer the upstream adapter when several mounted
+ * namespaces could serve the page.
+ */
 export const PI_AI_ADAPTER_NS = 'llm-pi-ai'
 
 /**
- * Path of a route's profile in the pi-ai adapter's own form. Any route key
- * walks a dict schema to the same profile node, so the path names one that
- * cannot collide with a configured route.
+ * A mounted adapter that takes hand-declared provider routes.
  */
-export const PI_AI_PROFILE_PATH: readonly string[] = ['providers', '\u0000probe']
+export interface CustomProviderAdapter {
+  /** The adapter's settings namespace view. */
+  readonly namespace: SettingsNamespaceView
+  /**
+   * Path from the namespace root to one route's profile. The last segment is a
+   * probe: any route key walks the dict to the same profile form, so the path
+   * names one that cannot collide with a configured route.
+   */
+  readonly profilePath: readonly string[]
+}
+
+/**
+ * Resolve the adapter that takes hand-declared provider routes by the shape of
+ * its settings schema: one dict field whose entries declare a wire protocol and
+ * a base URL. Reading the schema instead of a plugin id keeps a replacement
+ * adapter (a bundle may mount a different one, or none) usable on this page
+ * without the page learning its id.
+ * @param namespaces - mounted settings namespaces by id.
+ * @param schema - settings schema operations.
+ * @returns the adapter and its route path, or `undefined` when none is mounted.
+ */
+export function customProviderAdapter(
+  namespaces: ReadonlyMap<string, SettingsNamespaceView>,
+  schema: SettingsSchemaOperations,
+): CustomProviderAdapter | undefined {
+  // The upstream adapter wins when it is mounted, so a composition that runs
+  // both adapters keeps addressing the rows it already addresses.
+  const ordered = [...namespaces.values()].toSorted((left, right) =>
+    (left.ns === PI_AI_ADAPTER_NS ? 0 : 1) - (right.ns === PI_AI_ADAPTER_NS ? 0 : 1) || left.ns.localeCompare(right.ns))
+  for (const namespace of ordered) {
+    const root = schema.rehydrate(namespace.schema)
+    for (const field of Object.keys((root as { dict?: Record<string, unknown> }).dict ?? {})) {
+      const profilePath = [field, '\u0000probe']
+      const profile = schema.nodeAtPath(root, profilePath)
+      const fields = Object.keys((profile as { dict?: Record<string, unknown> } | undefined)?.dict ?? {})
+      // A route names the endpoint it talks to, and either the protocol it
+      // speaks or the models it serves: that pair is what makes the dict a
+      // route table rather than any other map of plugin settings.
+      if (fields.includes('baseURL') && (fields.includes('api') || fields.includes('models'))) return { namespace, profilePath }
+    }
+  }
+  return undefined
+}
 
 /** Field names of an object form node, in a fixed order. */
 function fieldsOf(node: unknown): string {
@@ -35,22 +80,22 @@ function fieldsOf(node: unknown): string {
  * The namespace of the adapter that serves the routes of one settings
  * namespace: it selects the editor layout, keys the provider-card extension
  * seat, and is the namespace model discovery answers under. A namespace whose
- * whole form is the pi-ai adapter's profile form is a pi-ai provider row, a
- * plugin row beside the adapter's; every other route is configured in its
- * adapter's own row.
+ * whole form is the resolving adapter's profile form is a row that adapter
+ * declares, a plugin row beside the adapter's; every other route is configured
+ * in its adapter's own row.
  * @param namespace - the view of the namespace that holds a route's profile.
- * @param piAi - the pi-ai adapter's namespace view, when it is mounted.
+ * @param custom - the adapter that takes hand-declared routes, when one is mounted.
  * @param schema - settings schema operations.
  * @returns the serving adapter's namespace.
  */
 export function adapterNsOf(
   namespace: SettingsNamespaceView,
-  piAi: SettingsNamespaceView | undefined,
+  custom: CustomProviderAdapter | undefined,
   schema: SettingsSchemaOperations,
 ): string {
-  if (piAi === undefined || namespace.ns === piAi.ns) return namespace.ns
-  const profile = fieldsOf(schema.nodeAtPath(schema.rehydrate(piAi.schema), PI_AI_PROFILE_PATH))
-  return profile.length > 0 && fieldsOf(schema.rehydrate(namespace.schema)) === profile ? piAi.ns : namespace.ns
+  if (custom === undefined || namespace.ns === custom.namespace.ns) return namespace.ns
+  const profile = fieldsOf(schema.nodeAtPath(schema.rehydrate(custom.namespace.schema), custom.profilePath))
+  return profile.length > 0 && fieldsOf(schema.rehydrate(namespace.schema)) === profile ? custom.namespace.ns : namespace.ns
 }
 
 /** One provider row after joining the configurable directory with live routes. */
@@ -284,6 +329,7 @@ export class ModelsSettingsStore {
     const writable = mirrored.view.writable
     const views: readonly SettingsNamespaceView[] = mirrored.view.namespaces
     const namespaces = new Map(views.map(view => [view.ns, view]))
+    const customProvider = customProviderAdapter(namespaces, this.schema)
     const rows: ProviderRow[] = providers.map((entry) => {
       const namespace = namespaces.get(entry.settingsNs)
       const configured = namespace !== undefined
@@ -296,7 +342,7 @@ export class ModelsSettingsStore {
         entry,
         configured,
         removable,
-        adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, namespaces.get(PI_AI_ADAPTER_NS), this.schema),
+        adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, customProvider, this.schema),
         apiKeyEnv: entry.provider === 'deepseek-account' ? undefined : apiKeyEnvOf(namespace, entry.settingsPath, this.schema),
         credential: undefined,
       }

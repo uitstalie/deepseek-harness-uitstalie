@@ -6,7 +6,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import Schema from '@deepseek-ai/schemastery'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
 import { settingsSchema } from './settings-schema.client.ts'
-import { adapterNsOf, deriveKeyRef, joinProviderDirectory, ModelsSettingsStore, providerUsable } from '../src/client/store.ts'
+import { adapterNsOf, customProviderAdapter, deriveKeyRef, joinProviderDirectory, ModelsSettingsStore, providerUsable } from '../src/client/store.ts'
 
 it.each([
   ['anthropic', 'ANTHROPIC_API_KEY'],
@@ -211,23 +211,47 @@ describe('ModelsSettingsStore', () => {
     expect(state.namespaces.get('llm-pi-ai')?.ns).toBe('llm-pi-ai')
   })
 
+  it('finds the adapter that takes declared routes by its schema, not by plugin id', () => {
+    const form = (schema: Schema): JsonValue => JSON.parse(JSON.stringify(schema.toJSON())) as JsonValue
+    const profile = { apiKeyEnv: Schema.string(), api: Schema.string(), baseURL: Schema.string(), models: Schema.array(Schema.string()) }
+    const view = (ns: string, schema: Schema): SettingsNamespaceView =>
+      ({ ns, schema: form(schema), value: {}, autoGenerate: false, applies: 'live', secrets: [], revision: 0 })
+    const namespaces = (...views: SettingsNamespaceView[]): ReadonlyMap<string, SettingsNamespaceView> =>
+      new Map(views.map(entry => [entry.ns, entry]))
+    const route = { apiKeyEnv: Schema.string(), api: Schema.string(), baseURL: Schema.string(), models: Schema.array(Schema.string()) }
+    // The replacement adapter names its routes dict `routes` and speaks under its
+    // own entry id; the page finds it because its profiles declare a protocol.
+    const plus = view('llm-plus', Schema.object({ routes: Schema.dict(Schema.object(route)) }))
+    expect(customProviderAdapter(namespaces(plus), settingsSchema)).toMatchObject({ profilePath: ['routes', '\u0000probe'] })
+    expect(customProviderAdapter(namespaces(plus), settingsSchema)?.namespace.ns).toBe('llm-plus')
+    // The upstream adapter holds `providers`; the id only decides between two
+    // mounted adapters, never whether there is one.
+    const piAi = view('llm-pi-ai', Schema.object({ providers: Schema.dict(Schema.object({ ...profile, api: Schema.string() })) }))
+    expect(customProviderAdapter(namespaces(piAi), settingsSchema)?.profilePath).toEqual(['providers', '\u0000probe'])
+    expect(customProviderAdapter(namespaces(plus, piAi), settingsSchema)?.namespace.ns).toBe('llm-pi-ai')
+    // A namespace with no route dict, or none mounted at all, offers nothing.
+    expect(customProviderAdapter(namespaces(view('settings-ui', Schema.object({ theme: Schema.string() }))), settingsSchema)).toBeUndefined()
+    expect(customProviderAdapter(namespaces(), settingsSchema)).toBeUndefined()
+  })
+
   it('names the pi-ai adapter for a namespace whose whole form is a pi-ai profile, and the namespace itself otherwise', async () => {
     const form = (schema: Schema): JsonValue => JSON.parse(JSON.stringify(schema.toJSON())) as JsonValue
-    const profile = { apiKeyEnv: Schema.string(), baseURL: Schema.string(), models: Schema.array(Schema.string()) }
+    const profile = { apiKeyEnv: Schema.string(), api: Schema.string(), baseURL: Schema.string(), models: Schema.array(Schema.string()) }
     const view = (ns: string, schema: Schema, value: JsonValue = {}): SettingsNamespaceView =>
       ({ ns, schema: form(schema), value, autoGenerate: false, applies: 'live', secrets: [], revision: 0 })
     const piAi = view('llm-pi-ai', Schema.object({ providers: Schema.dict(Schema.object(profile)) }))
+    const custom = { namespace: piAi, profilePath: ['providers', '\u0000probe'] }
     // A provider row declares the same fields in any order, at the root of a namespace of its own.
-    const row = view('hub-team', Schema.object({ models: profile.models, baseURL: profile.baseURL, apiKeyEnv: profile.apiKeyEnv }), { apiKeyEnv: 'TEAM_KEY' })
-    expect(adapterNsOf(row, piAi, settingsSchema)).toBe('llm-pi-ai')
-    expect(adapterNsOf(piAi, piAi, settingsSchema)).toBe('llm-pi-ai')
+    const row = view('hub-team', Schema.object({ models: profile.models, baseURL: profile.baseURL, api: profile.api, apiKeyEnv: profile.apiKeyEnv }), { apiKeyEnv: 'TEAM_KEY' })
+    expect(adapterNsOf(row, custom, settingsSchema)).toBe('llm-pi-ai')
+    expect(adapterNsOf(piAi, custom, settingsSchema)).toBe('llm-pi-ai')
     // A form with one field more or less is another plugin's.
-    expect(adapterNsOf(view('wider', Schema.object({ ...profile, extra: Schema.string() })), piAi, settingsSchema)).toBe('wider')
-    expect(adapterNsOf(view('narrower', Schema.object({ apiKeyEnv: profile.apiKeyEnv })), piAi, settingsSchema)).toBe('narrower')
+    expect(adapterNsOf(view('wider', Schema.object({ ...profile, extra: Schema.string() })), custom, settingsSchema)).toBe('wider')
+    expect(adapterNsOf(view('narrower', Schema.object({ apiKeyEnv: profile.apiKeyEnv })), custom, settingsSchema)).toBe('narrower')
     // Without the adapter mounted, or with an adapter form that declares no profile, nothing is a provider row.
     expect(adapterNsOf(row, undefined, settingsSchema)).toBe('hub-team')
     const bare = view('llm-pi-ai', Schema.object({}))
-    expect(adapterNsOf(view('empty', Schema.object({})), bare, settingsSchema)).toBe('empty')
+    expect(adapterNsOf(view('empty', Schema.object({})), { namespace: bare, profilePath: custom.profilePath }, settingsSchema)).toBe('empty')
 
     const { ctx, mirror } = api({
       providers: () => Promise.resolve(ok({ providers: [
