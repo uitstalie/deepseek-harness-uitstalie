@@ -350,15 +350,19 @@ describe.skipIf(!built)('Web process failure matrix', () => {
     } finally { exit(await app.close(), 0) }
   })
 
-  it('ignores absent and explicitly disabled required entries at startup', async () => {
+  it('fails an explicitly disabled required entry at startup', async () => {
     const f = fixture()
     writeFileSync(f.patch, f.render('acp', 'import') + '- id: acp\n  disabled: true\n')
     const app = start(f)
     try {
-      await app.serves()
-      expect(app.stderr()).not.toContain('startup failed:')
-      expect(app.stderr()).not.toContain('failed to import')
-    } finally { exit(await app.close(), 0) }
+      // A required row stays part of the contract when a patch disables it; the
+      // audit reports the disabled row instead of the import it never reached.
+      const result = await app.child
+      exit(result, 1)
+      expect(result.stderr).toContain('startup failed: 1 required plugin did not activate')
+      expect(result.stderr).toContain('its row is disabled in the composition')
+      expect(result.stderr).not.toContain('failed to import')
+    } finally { exit(await app.close(), 1) }
   })
 
   it('detached rejection from a hot-loaded plugin terminates and disposes the app', async () => {
