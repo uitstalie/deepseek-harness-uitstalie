@@ -28,7 +28,11 @@ function endpoint(baseURL: string): string {
  * 把 harness 消息历史序列化为 OpenAI messages 数组（异步：图片要读字节）。
  *
  * 映射规则：
- * - system 提示词走 options.system（单独字段，不混进 messages）；
+ * - system 提示词合成一条前导 system：`options.system` 在前，历史 system 消息
+ *   按出现顺序以空行跟在后面。loop 构造的请求把系统提示放在 messages 首条、
+ *   `options.system` 留 undefined（packages/llm/llm/src/types.ts:580-590），
+ *   丢历史 system 就等于丢整段系统提示；本方言只接受一条前导 system，
+ *   中段回复仍不带 system，DeepSeek 兼容依赖这一点；
  * - user 消息无图时文本拼字符串，有图时用 content 数组形态
  *   （{type:'text'} + {type:'image_url'}，data URL 内联 base64）；
  * - assistant 的 reasoning 块**丢弃**（DeepSeek 等 provider 明确要求多轮
@@ -38,7 +42,13 @@ function endpoint(baseURL: string): string {
  */
 async function serializeMessages(options: GenerateOptions, assets: RequestAssets): Promise<JsonValue[]> {
   const out: JsonValue[] = []
-  if (options.system) out.push({ role: 'system', content: options.system })
+  const systemParts = [
+    ...(options.system === undefined ? [] : [options.system]),
+    ...options.messages
+      .filter(message => message.role === 'system')
+      .map(message => contentToText(message.content)),
+  ].filter(part => part.trim().length > 0)
+  if (systemParts.length > 0) out.push({ role: 'system', content: systemParts.join('\n\n') })
   for (const message of options.messages) {
     if (message.role === 'system') continue
     if (message.role === 'tool') {

@@ -9,7 +9,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import LlmRuntime, { createMessage, createToolResultMessage, createUserMessage, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { createMessage, createSystemMessage, createToolResultMessage, createUserMessage, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import ModelsDevCatalog, { type JsonValue } from '@deepseek-ai/dsh-models-dev'
 import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
 import * as llmPlus from '@deepseek-ai/dsh-llm-plus'
@@ -197,6 +197,25 @@ const OPENAI_OVERSIZED_CACHE_SSE = [
   'data: [DONE]',
   '',
 ].join('\n')
+
+test('openai-completions: hoists in-history system messages into the leading system turn', async () => {
+  // loop 构造的请求把系统提示放在 messages 首条、`system` 留 undefined
+  // （packages/llm/llm/src/types.ts:580-590）；丢弃历史 system 就是丢整段提示词
+  const ctx = await mount({ withCatalog: true })
+  sseByUrl = [['http://test.local/v1/chat/completions', OPENAI_SSE]]
+
+  await collect(ctx, {
+    provider: 'ds-plus',
+    model: 'deepseek-v4-flash',
+    messages: [createSystemMessage('系统提示'), createSystemMessage('补充指引'), userMessage('hi')],
+  })
+
+  const messages = lastFetch!.body.messages as { role: string; content: string }[]
+  expect(messages).toEqual([
+    { role: 'system', content: '系统提示\n\n补充指引' },
+    { role: 'user', content: 'hi' },
+  ])
+})
 
 test('openai-completions: a cached count above the prompt cannot make input tokens negative', async () => {
   const ctx = await mount()
