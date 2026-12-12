@@ -197,10 +197,22 @@ export function recordedSessionFixturePath(path: string, version: number): strin
   return join(dirname(path), sessionFixtureName(fixture.index, version))
 }
 
-/** The shipped composition under test: the dsh-base and dsh-web-app bundle patches over the empty profile root. */
-const BASE_PATCH_PATH = join(REPO_ROOT, 'packages/bundle/base/cordis.patch.yml')
+/**
+ * The shipped composition under test: the bundle patches of the `web` profile
+ * template's three bundles, in template order, over the empty profile root. The
+ * template is the declaration the product and its isolation verifier read, so the
+ * scaffold boots what a default installation mounts — base (including its branch
+ * layer), the browser surface, and the optional session-search bundle the template
+ * ships by default.
+ */
+const BASE_BUNDLE_DIR = join(REPO_ROOT, 'packages/bundle/base')
 const WEB_BUNDLE_DIR = join(REPO_ROOT, 'packages/bundle/web-app')
-const WEB_BUNDLE_PATCH = (JSON.parse(readFileSync(join(WEB_BUNDLE_DIR, 'package.json'), 'utf8')) as { dsh: { bundle: { patch: string[] } } }).dsh.bundle
+const SESSION_SEARCH_BUNDLE_DIR = join(REPO_ROOT, 'packages/experimental/session-search')
+
+/** The patch files one bundle contributes, straight from its manifest declaration. */
+function bundleDeclaredPatches(packageDir: string): string[] {
+  return (JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as { dsh: { bundle: { patch: string[] } } }).dsh.bundle.patch
+}
 /** The installation anchor whose dependency surface the runtime resolution mirrors. */
 const INSTALL_ANCHOR = join(REPO_ROOT, 'apps/cli/package.json')
 
@@ -578,13 +590,17 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   // (bundle patches in dsh.profile.bundles order), applied over the SAME empty root (a
   // patch id that stops matching a row fails the boot sweep loudly instead of
   // drifting).
-  const basePatches = loadOverlayPatches('web e2e scaffold', BASE_PATCH_PATH)
-  const surfacePatches = bundlePatchPaths(WEB_BUNDLE_DIR, WEB_BUNDLE_PATCH).flatMap(file => loadOverlayPatches('web e2e scaffold', file))
+  const basePatches = bundlePatchPaths(BASE_BUNDLE_DIR, { patch: bundleDeclaredPatches(BASE_BUNDLE_DIR) })
+    .flatMap(file => loadOverlayPatches('web e2e scaffold', file))
+  const surfacePatches = bundlePatchPaths(WEB_BUNDLE_DIR, { patch: bundleDeclaredPatches(WEB_BUNDLE_DIR) })
+    .flatMap(file => loadOverlayPatches('web e2e scaffold', file))
+  const sessionSearchPatches = bundlePatchPaths(SESSION_SEARCH_BUNDLE_DIR, { patch: bundleDeclaredPatches(SESSION_SEARCH_BUNDLE_DIR) })
+    .flatMap(file => loadOverlayPatches('web e2e scaffold', file))
   const extraOverlayPatches = options.extraOverlayPath === undefined
     ? []
     : (typeof options.extraOverlayPath === 'string' ? [options.extraOverlayPath] : options.extraOverlayPath)
       .flatMap(path => loadOverlayPatches('web e2e scaffold', path))
-  const composedRows = composeEntries([basePatches, surfacePatches, extraOverlayPatches], vi.fn())
+  const composedRows = composeEntries([basePatches, surfacePatches, sessionSearchPatches, extraOverlayPatches], vi.fn())
   const webRuntimeConfig = composedRows.find(row => row.id === 'web-runtime')?.config as {
     surfaceContext?: boolean
   } | undefined
