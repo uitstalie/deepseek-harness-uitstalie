@@ -315,7 +315,8 @@ jobs:
         uses: actions/upload-artifact@v7.0.1
         with:
           name: coverage-blobs-exempt
-          path: coverage/exempt/
+          # Only the durations: the listing and JSON report stay on the runner.
+          path: coverage/exempt/times.json
           overwrite: true
           if-no-files-found: error
           include-hidden-files: true

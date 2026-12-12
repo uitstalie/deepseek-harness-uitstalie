@@ -9,8 +9,7 @@
  * durations the coverage report merges into its weight history.
  */
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { coverageExemptHeavySuites } from './coverage-exempt.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
@@ -24,15 +23,18 @@ if (!Number.isSafeInteger(workers) || workers < 1 || String(workers) !== workerA
 
 const filters = coverageExemptHeavySuites.map(suite => suite.filter)
 const runDirectory = process.cwd()
-const temporaryDirectory = await mkdtemp(join(tmpdir(), 'dsh-coverage-exempt-'))
+// Reports live beside the durations this lane uploads: a repository-relative
+// path survives every host's temp-directory spelling.
+const outputDirectory = join(runDirectory, 'coverage', 'exempt')
+await mkdir(outputDirectory, { recursive: true })
 const listInvocation = pnpmInvocation(['exec', 'vitest', 'list', '--config', 'vitest.config.ts', ...filters])
 const runInvocation = pnpmInvocation([
   'exec', 'vitest', 'run', '--config', 'vitest.config.ts', ...filters,
   `--maxWorkers=${String(workers)}`, '--reporter=default', '--reporter=json',
 ])
 
-const listedPath = join(temporaryDirectory, 'listed.json')
-const reportPath = join(temporaryDirectory, 'report.json')
+const listedPath = join(outputDirectory, 'listed.json')
+const reportPath = join(outputDirectory, 'report.json')
 const listed = await capture(listInvocation.command, [...listInvocation.args, `--json=${listedPath}`])
 if (listed !== 0) throw new Error(`coverage exempt: collecting the roster's specs failed with ${String(listed)}.`)
 const expected = moduleFiles(await readFile(listedPath, 'utf8'), 'listing')
@@ -46,7 +48,6 @@ if (missing.length === 0) {
   for (const file of missing) console.error(`  ${file}`)
 }
 await writeDurations(executed, reportPath)
-await rm(temporaryDirectory, { recursive: true, force: true })
 process.exitCode = missing.length === 0 ? status : 1
 
 /** One repository-relative file per collected spec, so a file in two projects counts twice. */
@@ -72,7 +73,10 @@ async function executedModules(path: string): Promise<string[]> {
   } catch (error) {
     // A run that died before Vitest wrote its report executed nothing this lane
     // can account for, which the missing report makes visible.
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      console.error(`coverage exempt: ${path} was never written`)
+      return []
+    }
     throw error
   }
 }
