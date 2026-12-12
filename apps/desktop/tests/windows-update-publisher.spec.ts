@@ -33,6 +33,10 @@ const { WindowsSignToolManager } = require('app-builder-lib/out/codeSign/windows
 const builderRequire = createRequire(require.resolve('app-builder-lib/package.json'))
 const { parseDn } = builderRequire('builder-util-runtime') as { parseDn: (value: string) => Map<string, string> }
 
+// electron-builder's signing hook resolves its command interpreter from ComSpec,
+// which only the Windows lane provides.
+const notWindows = process.platform !== 'win32'
+
 async function withCertificate(subject: unknown, action: (file: string, signTool: string) => Promise<void>): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-update-publisher-'))
   try {
@@ -75,7 +79,7 @@ describe('Windows update publisher', () => {
     })
   })
 
-  it.each([true, false])('supplies publisher metadata with explicit Windows target = %s', async (explicitTarget) => {
+  it.skipIf(notWindows).each([true, false])('supplies publisher metadata with explicit Windows target = %s', async (explicitTarget) => {
     const { createElectronBuilderConfig } = await import('../electron-builder.config.mjs')
     await withCertificate({ CN: 'Publisher', O: 'Company', C: 'CN' }, async (file, signTool) => {
       const config = createElectronBuilderConfig({

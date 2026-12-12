@@ -47,6 +47,10 @@ vi.mock('node:crypto', async importOriginal => ({
 const CERTIFICATE_FILE = 'C:\\release\\server.cer'
 const SIGN_SCRIPT = resolve(import.meta.dirname, '../scripts/windows-sign.cmd')
 
+// The signer refuses to resolve without ComSpec, which only the Windows lane
+// provides; the cases that start one belong there.
+const notWindows = process.platform !== 'win32'
+
 /** A minimal PE32 header whose Authenticode data directory names a certificate table. */
 function peWithCertificateTable(certificateOffset: number, certificateSize: number, fileSize = 512): Buffer {
   const executable = Buffer.alloc(fileSize)
@@ -63,7 +67,7 @@ function peWithCertificateTable(certificateOffset: number, certificateSize: numb
 }
 
 describe('Windows token signing', () => {
-  it.each(['invalid-primary', 'timestamp-exhausted', 'timestamp-recovered', 'normalization-corrupt'] as const)(
+  it.skipIf(notWindows).each(['invalid-primary', 'timestamp-exhausted', 'timestamp-recovered', 'normalization-corrupt'] as const)(
     'keeps hardware protection separate from %s', async (mode) => {
       const root = await mkdtemp(join(tmpdir(), 'dsh-sign-completion-'))
       const certificateFile = join(root, 'server.cer')
@@ -141,7 +145,7 @@ describe('Windows token signing', () => {
       }
     }, 15_000,
   )
-  it('preserves verified copies without hardware and rejects the entire queue after preservation failure', async () => {
+  it.skipIf(notWindows)('preserves verified copies without hardware and rejects the entire queue after preservation failure', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-copy-signature-'))
     try {
       const certificateFile = join(directory, 'server.cer')
@@ -164,7 +168,7 @@ describe('Windows token signing', () => {
     }
   })
 
-  it('stops concurrent and subsequent signing tasks after a PIN failure', async () => {
+  it.skipIf(notWindows)('stops concurrent and subsequent signing tasks after a PIN failure', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-pin-failure-'))
     try {
       const certificateFile = join(directory, 'server.cer')
@@ -209,7 +213,7 @@ describe('Windows token signing', () => {
     }
   })
 
-  it('fails packaging before the hardware signer when the executable was truncated', async () => {
+  it.skipIf(notWindows)('fails packaging before the hardware signer when the executable was truncated', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-truncated-'))
     try {
       const certificateFile = join(directory, 'server.cer')
@@ -280,7 +284,7 @@ describe('Windows token signing', () => {
     expect(text).toContain('"%signTool%" sign /v /fd sha256 /f "%certificateFile%" /kc "[{{%tokenPin%}}]=%keyContainer%" /csp "eToken Base Cryptographic Provider" %appendSignature% "%targetFile%"\r\n')
   })
 
-  it('rejects incomplete signing identities and non-SHA-256 signing tasks', async () => {
+  it.skipIf(notWindows)('rejects incomplete signing identities and non-SHA-256 signing tasks', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-windows-sign-tool-'))
     const certificateFile = join(directory, 'server.cer')
     const signTool = join(directory, 'signtool.exe')

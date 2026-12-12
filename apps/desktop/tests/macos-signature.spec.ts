@@ -19,6 +19,10 @@ const { validateConfiguration } = require('app-builder-lib/out/util/config/confi
   validateConfiguration: (config: object, logger: { isEnabled: false }) => Promise<void>
 }
 
+const MANIFEST_APP_ID = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+  desktop: { appId: string }
+}).desktop.appId
+
 const RELEASE_ENVIRONMENT = {
   DSH_DESKTOP_APP_ID: 'com.example.desktop',
   DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN: 'https://policy.example.com',
@@ -232,8 +236,9 @@ describe('desktop macOS release signature', () => {
     }).toThrow(`TeamIdentifier=${expected.teamId}`)
   })
 
-  it('rejects missing and malformed release identifiers', () => {
-    expect(() => resolveDesktopAppId({})).toThrow(/DSH_DESKTOP_APP_ID/u)
+  it('defaults the release identifiers to the manifest and rejects malformed ones', () => {
+    expect(resolveDesktopAppId({})).toBe(MANIFEST_APP_ID)
+    expect(resolveDesktopAppId({ DSH_DESKTOP_APP_ID: 'com.example.override' })).toBe('com.example.override')
     expect(() => resolveDesktopAppId({ DSH_DESKTOP_APP_ID: 'not-a-bundle-id' })).toThrow(/reverse-DNS/u)
     expect(() => resolveMacOSSigningEnvironment({})).toThrow(/DSH_DESKTOP_MACOS_SIGNING_IDENTITY/u)
     expect(() => resolveMacOSSigningEnvironment({
