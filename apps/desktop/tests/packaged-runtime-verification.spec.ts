@@ -5,6 +5,13 @@ const { verifyDesktopRuntime } = vi.hoisted(() => ({
 }))
 // The hook imports the built tree, which a clean checkout has not produced; this is the path it resolves.
 vi.mock('/apps/desktop/lib/types/runtime-tree.js', () => ({ verifyDesktopRuntime }))
+// The fixture writes no Electron binary, and flipping fuses needs a real one; the
+// retry policy has its own spec. This case only has to reach the runtime check.
+vi.mock('../scripts/fuses-retry.mjs', async importOriginal => ({
+  ...await importOriginal<typeof import('../scripts/fuses-retry.mjs')>(),
+  flipFusesWithRetry: async () => 1,
+  verifyHarnessFuses: async () => undefined,
+}))
 vi.mock('../scripts/windows-asar-unpack.mjs', async importOriginal => ({
   ...await importOriginal<typeof import('../scripts/windows-asar-unpack.mjs')>(),
   verifyWindowsAsarUnpack: async () => undefined,
@@ -21,7 +28,10 @@ const ENVIRONMENT = {
   DOWNLOAD_TEST_RELEASE_ID: '0123456789abcdef0123456789abcdef',
 }
 
-const CONTEXT = { appOutDir: 'out', packager: { getResourcesDir: () => 'out/resources' } }
+const CONTEXT = {
+  appOutDir: 'out',
+  packager: { getResourcesDir: () => 'out/resources', appInfo: { productFilename: 'Fixture App' } },
+}
 
 /**
  * Run the packaging hook that verifies the bundled runtime.

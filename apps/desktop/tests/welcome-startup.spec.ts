@@ -3,7 +3,8 @@ vi.mock('../src/web-document.ts', () => ({
 }))
 /** Welcome startup uses the Host before transitioning to the workspace. */
 
-import { afterEach, expect, it, vi } from 'vitest'
+import { fileURLToPath } from 'node:url'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { BrowserWindowConstructorOptions } from 'electron'
 import type { DesktopLocale } from '../src/locale.ts'
 import type { AccountView } from '@deepseek-ai/dsh-deepseek-account/types'
@@ -60,7 +61,10 @@ vi.mock('electron', () => ({
     getLocale: () => 'en',
     getVersion: () => '1.0.0',
     setAboutPanelOptions: vi.fn(),
-    getAppPath: () => '/development-app',
+    // The application reads its own manifest — the Windows identity among other
+    // settings — from the app path, so it points at the real desktop package.
+    getAppPath: () => fileURLToPath(new URL('..', import.meta.url)),
+    setAppUserModelId: vi.fn(),
     getPath: (name: string) => name === 'userData' ? '/desktop-user-data' : `/development-${name}`,
     setAppLogsPath: vi.fn(),
     getPreferredSystemLanguages: () => ['en-US'],
@@ -170,7 +174,13 @@ vi.mock('../src/welcome-window.ts', () => ({
   },
 }))
 
+// Electron exposes the packaged resources root; a plain Node process does not.
+beforeEach(() => {
+  Object.defineProperty(process, 'resourcesPath', { value: '/desktop-resources', configurable: true })
+})
+
 afterEach(() => {
+  Reflect.deleteProperty(process, 'resourcesPath')
   vi.clearAllTimers()
   vi.useRealTimers()
   vi.unstubAllEnvs()

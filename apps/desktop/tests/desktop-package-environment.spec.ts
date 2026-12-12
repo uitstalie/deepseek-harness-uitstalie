@@ -236,9 +236,11 @@ describe('Desktop local packaging configuration', () => {
   })
 
   it('checks application and update configuration before Windows credentials while preserving unsigned and preparation modes', () => {
+    // The application identifier is manifest-owned now, so an absent one is not
+    // the first failure: the update policy is.
     expect(() => {
       validateDesktopPackageEnvironment({}, WINDOWS, { unsigned: true })
-    }).toThrow(/DSH_DESKTOP_APP_ID/u)
+    }).toThrow(/DSH_DESKTOP_MANDATORY_UPDATE_TEST_ORIGIN/u)
     expect(() => {
       validateDesktopPackageEnvironment({ DSH_DESKTOP_APP_ID: 'invalid' }, WINDOWS)
     }).toThrow(/reverse-DNS/u)
