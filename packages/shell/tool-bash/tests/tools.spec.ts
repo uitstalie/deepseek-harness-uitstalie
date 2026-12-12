@@ -23,7 +23,7 @@ import { LocalBashExecutor } from '@deepseek-ai/dsh-bash-local'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
 import { escalationHintMarker, sandboxDenialMarker } from '@deepseek-ai/dsh-sandbox'
-import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
+import type { SandboxExecutionPolicy, SandboxMode } from '@deepseek-ai/dsh-sandbox'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as ToolBash from '@deepseek-ai/dsh-tool-bash'
 import * as BashEnvPlugin from '@deepseek-ai/dsh-shell-env'
@@ -245,14 +245,18 @@ afterAll(() => sessionHost.fiber.dispose())
 let sandboxSessions = 0
 
 async function sandboxAgent(
-  mode?: 'read-only' | 'workspace-write' | 'danger-full-access',
+  // The fixture writes the mode into the log the way a persisted value arrives, so it accepts any
+  // string: the reader under test has to tolerate modes this build does not know.
+  mode?: string,
   ctx?: Context,
   onAppend?: (type: string) => void,
 ): Promise<Agent> {
   const id = brandString<SessionId>(`sandbox-session-${++sandboxSessions}`)
   const session = await createLiveSession(sessionHost, { id })
   session.append('turn/start', { turn: 1 })
-  if (mode !== undefined) session.append('sandbox/mode', { mode })
+  // The event type names the enabled vocabulary; a persisted log can still carry another string, which is
+  // exactly what this fixture replays.
+  if (mode !== undefined) session.append('sandbox/mode', { mode: mode as SandboxMode })
   if (onAppend !== undefined) {
     sessionHost.on('session/event', (appended, event) => { if (appended === session) onAppend(event.type) })
   }
