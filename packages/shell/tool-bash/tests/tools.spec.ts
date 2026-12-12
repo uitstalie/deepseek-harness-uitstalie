@@ -1111,50 +1111,38 @@ describe('processOutcome', () => {
 
 describe('session-cwd routing (per-session workdir)', () => {
   // An agent whose session header carries a cwd (what session/new records).
-  const agentInCwd = (cwd: string) => {
-    const events: { type: string; seq: number; time: number; data: Record<string, unknown> }[] = []
-    const session = {
-      id: 'c',
-      header: { version: 0, id: 'c', createdAt: 0, cwd, isSeeded: false },
-      inheritedEventCount: 0,
-      firstLiveSeq: 0,
-      get seq() { return events.length },
-      eventAt: (seq: number) => events[seq],
-      snapshotEvents: (fromSeq = 0, toSeqExclusive = events.length) => events.slice(fromSeq, toSeqExclusive),
-      append: (type: string, data: Record<string, unknown>) => {
-        const event = { type, seq: events.length, time: events.length, data }
-        events.push(event)
-        return event
-      },
-      // The projection read keys its cells by the Session's read-only data view; this fixture log is already read-only.
-      readonlyView: () => session,
-    }
-    return { inject: () => undefined, session } as unknown as Agent
+  let cwdAgents = 0
+  const agentInCwd = async (ctx: Context, cwd: string): Promise<Agent> => {
+    const agent = await registerFakeAgent(ctx, `cwd-${++cwdAgents}`)
+    Object.assign(agent.session.header, { cwd })
+    // The projection read keys its cells by the Session's read-only data view; this fixture log is already read-only.
+    Object.assign(agent.session, { readonlyView: () => agent.session })
+    return agent
   }
 
   it('defaults bash to the agent\'s session cwd (not the server launch dir)', async () => {
     const ctx = await setup()
-    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, agentInCwd('/tmp'))
+    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, await agentInCwd(ctx, '/tmp'))
     expect(text(result).trim()).toMatch(/\/tmp$/)
   })
 
   it('an explicit absolute workdir overrides the session cwd', async () => {
     const ctx = await setup()
-    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd', workdir: '/tmp' }, agentInCwd('/'))
+    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd', workdir: '/tmp' }, await agentInCwd(ctx, '/'))
     expect(text(result).trim()).toMatch(/\/tmp$/)
   })
 
   it('a relative workdir is resolved against the session cwd', async () => {
     const ctx = await setup()
     // session cwd /usr + relative 'bin' → /usr/bin
-    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd', workdir: 'bin' }, agentInCwd('/usr'))
+    const result = await call(ctx, 'bash', { command: 'pwd', description: 'pwd', workdir: 'bin' }, await agentInCwd(ctx, '/usr'))
     expect(text(result).trim()).toMatch(/\/usr\/bin$/)
   })
 
   it('two sessions with different cwds each run bash in their own dir', async () => {
     const ctx = await setup()
-    const inUsr = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, agentInCwd('/usr'))
-    const inTmp = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, agentInCwd('/tmp'))
+    const inUsr = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, await agentInCwd(ctx, '/usr'))
+    const inTmp = await call(ctx, 'bash', { command: 'pwd', description: 'pwd' }, await agentInCwd(ctx, '/tmp'))
     expect(text(inUsr).trim()).toMatch(/\/usr$/)
     expect(text(inTmp).trim()).toMatch(/\/tmp$/)
   })

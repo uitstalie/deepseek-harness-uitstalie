@@ -391,7 +391,9 @@ function normalizeProjectedHeader(header: Readonly<Record<string, unknown>>): Re
   if (normalized['version'] === 0 && !Object.hasOwn(header, 'delegationDepth')) {
     normalized['delegationDepth'] = 0
   }
-  if (typeof header['cwd'] === 'string' && /^\{\{cwd\}\}(?:\/|$)/.test(header['cwd'])) {
+  // A fixture recorded on Windows tokenizes the separator as `\`; both spellings denote the same snapshot root,
+  // and the replay host must accept its own separator without changing what the token means.
+  if (typeof header['cwd'] === 'string' && /^\{\{cwd\}\}(?:[\\/]|$)/.test(header['cwd'])) {
     normalized['cwd'] = header['cwd'].replace('{{cwd}}', '/dsh-snapshot-cwd')
   }
   return normalized
