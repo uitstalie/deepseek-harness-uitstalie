@@ -2,8 +2,8 @@
  * Run serial browser owners before one bounded snapshot pool of the other projects
  * (scripts/web-snapshot-projects.ts).
  * `DSH_WEB_SNAPSHOT_SHARD=<index>/<count>` runs one weighted shard of the pool
- * (scripts/web-snapshot-sequencer.ts); the serial files, which rewrite the shared
- * build output, run only in the last shard so no other shard needs to wait for them.
+ * (scripts/web-snapshot-sequencer.ts), and `serial` runs the serial files alone, so a
+ * failing serial file cannot keep a pool shard from running its share.
  */
 import { spawn } from 'node:child_process'
 import { pnpmInvocation } from './pnpm-invocation.ts'
@@ -11,8 +11,7 @@ import {
   WEB_SNAPSHOT_POOL_PROJECTS,
   WEB_SNAPSHOT_SERIAL_FILES,
   WEB_SNAPSHOT_SERIAL_PROJECT,
-  ownsWebSnapshotSerialFiles,
-  parseWebSnapshotShard,
+  resolveWebSnapshotLane,
 } from './web-snapshot-projects.ts'
 
 const workerRaw = process.env.DSH_WEB_SNAPSHOT_WORKERS
@@ -20,25 +19,30 @@ const workers = Number.parseInt(workerRaw ?? '', 10)
 if (!Number.isSafeInteger(workers) || workers < 1 || String(workers) !== workerRaw) {
   throw new Error(`DSH_WEB_SNAPSHOT_WORKERS must be a positive integer, got ${JSON.stringify(workerRaw)}.`)
 }
-const shard = parseWebSnapshotShard(process.env.DSH_WEB_SNAPSHOT_SHARD)
-const shardArgs = shard === undefined ? [] : [`--shard=${String(shard.index)}/${String(shard.count)}`]
-const ownsSerialFiles = ownsWebSnapshotSerialFiles(shard)
+const lane = resolveWebSnapshotLane(process.env.DSH_WEB_SNAPSHOT_SHARD)
 const invocation = pnpmInvocation(['exec', 'vitest', 'run', '--config', 'vitest.web.config.ts'])
-let serialStatus = 0
-for (const file of ownsSerialFiles ? WEB_SNAPSHOT_SERIAL_FILES : []) {
-  serialStatus = await run(invocation.command, [...invocation.args, `--project=${WEB_SNAPSHOT_SERIAL_PROJECT}`, file])
-  if (serialStatus !== 0) break
+const shardArgs = lane.mode === 'pool' ? [`--shard=${String(lane.shard.index)}/${String(lane.shard.count)}`] : []
+let status = await runSerialFiles(lane.mode !== 'pool')
+if (status === 0 && lane.mode !== 'serial') status = await runPool()
+process.exitCode = status
+
+async function runSerialFiles(ownsSerialFiles: boolean): Promise<number> {
+  if (!ownsSerialFiles) return 0
+  for (const file of WEB_SNAPSHOT_SERIAL_FILES) {
+    const status = await run(invocation.command, [...invocation.args, `--project=${WEB_SNAPSHOT_SERIAL_PROJECT}`, file])
+    if (status !== 0) return status
+  }
+  return 0
 }
-if (serialStatus === 0) {
-  process.exitCode = await run(invocation.command, [
+
+function runPool(): Promise<number> {
+  return run(invocation.command, [
     ...invocation.args,
     ...WEB_SNAPSHOT_POOL_PROJECTS.map(project => `--project=${project}`),
     '--fileParallelism',
     `--maxWorkers=${String(workers)}`,
     ...shardArgs,
   ])
-} else {
-  process.exitCode = serialStatus
 }
 
 function run(command: string, args: string[]): Promise<number> {

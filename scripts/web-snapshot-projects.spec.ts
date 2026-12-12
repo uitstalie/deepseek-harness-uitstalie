@@ -5,8 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   WEB_SNAPSHOT_SERIAL_FILES,
   WEB_SNAPSHOT_SLICE_COUNTS,
-  ownsWebSnapshotSerialFiles,
-  parseWebSnapshotShard,
+  resolveWebSnapshotLane,
   sliceOfTest,
   sliceProjectName,
   webSnapshotProjects,
@@ -47,25 +46,26 @@ describe('web snapshot test slices', () => {
 
 describe('web snapshot shards', () => {
   it('parses an in-range shard', () => {
-    expect(parseWebSnapshotShard('1/2')).toEqual({ index: 1, count: 2 })
-    expect(parseWebSnapshotShard('2/2')).toEqual({ index: 2, count: 2 })
+    expect(resolveWebSnapshotLane('1/4')).toEqual({ mode: 'pool', shard: { index: 1, count: 4 } })
+    expect(resolveWebSnapshotLane('4/4')).toEqual({ mode: 'pool', shard: { index: 4, count: 4 } })
   })
 
-  it.each(['3/2', '0/2', 'a/b'])('rejects shard %s', (raw) => {
-    expect(() => parseWebSnapshotShard(raw)).toThrow(
-      `DSH_WEB_SNAPSHOT_SHARD must be <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`,
+  it.each(['5/4', '0/2', 'a/b', 'Serial'])('rejects shard %s', (raw) => {
+    expect(() => resolveWebSnapshotLane(raw)).toThrow(
+      `DSH_WEB_SNAPSHOT_SHARD must be serial or <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`,
     )
   })
 
-  it('runs the whole pool and the serial files when unset', () => {
-    expect(parseWebSnapshotShard(undefined)).toBeUndefined()
-    expect(parseWebSnapshotShard('')).toBeUndefined()
-    expect(ownsWebSnapshotSerialFiles(undefined)).toBe(true)
+  it('runs the serial files and the whole pool when unset', () => {
+    expect(resolveWebSnapshotLane(undefined)).toEqual({ mode: 'full' })
+    expect(resolveWebSnapshotLane('')).toEqual({ mode: 'full' })
   })
 
-  it('runs the serial files only in the last shard', () => {
-    expect(ownsWebSnapshotSerialFiles({ index: 1, count: 2 })).toBe(false)
-    expect(ownsWebSnapshotSerialFiles({ index: 2, count: 2 })).toBe(true)
+  it('separates the serial owners from every pool shard', () => {
+    expect(resolveWebSnapshotLane('serial')).toEqual({ mode: 'serial' })
+    for (let index = 1; index <= 4; index++) {
+      expect(resolveWebSnapshotLane(`${String(index)}/4`), String(index)).toMatchObject({ mode: 'pool' })
+    }
   })
 })
 

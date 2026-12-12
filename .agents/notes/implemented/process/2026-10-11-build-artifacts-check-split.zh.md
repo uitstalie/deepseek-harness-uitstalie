@@ -51,7 +51,7 @@ Status: implemented
 | `typecheck:cross-check`，由 CI 的 node 24 / typecheck (other TypeScript major) 在 `node 24 / build` 之后、于干净的检出上运行 | `build.ts --scope typecheck --cross-check`：步骤与 `typecheck` 相同，使用另一个 TypeScript 大版本的官方编译器，即与这台机器上构建所用的编译器不同的那个大版本 | 有 |
 | `dev:web`（[`scripts/dev-web.ts`](../../../../scripts/dev-web.ts)）、`dev:desktop`（`apps/desktop/scripts/dev.ts`） | `build:artifacts` | 启动前无；`dev:web` 启动后的 `tsc -b tsconfig.client.json --watch` 持续检查 Client 聚合根程序 |
 | `lint`、`lint:fix`、`doc-typecheck` 与 CI 的 Typert contracts gate 的前置步骤 | 仅源码 Typert 生成后进行 Host 包编译（`compile-referenced-projects.ts host-contracts`），不含任何 bundle | 无 |
-| CI node 24 / build（`check:ci:build`，`node 24 / snapshots and artifacts`（`check:ci:consumers-prebuilt`）与 `node 24 / web snapshots <shard>/2` 恢复并消费其产物）、windows node 24 / build & observational（`check:ci:windows-blocking`） | `build` | 有，两个必需 lane |
+| CI node 24 / build（`check:ci:build`，`node 24 / snapshots and artifacts`（`check:ci:consumers-prebuilt`）与 `node 24 / web snapshots <lane>` 恢复并消费其产物）、windows node 24 / build & observational（`check:ci:windows-blocking`） | `build` | 有，两个必需 lane |
 | CI node-compat 24.22.3 | `build:artifacts`（经 run-gates） | 无 |
 | CI python runtime | `build-exe-for-python-sdk.ts --build-artifacts` | 无 |
 | `e2e.yml`、`release.yml` 的 PR 演练 | `pnpm run build:artifacts --profile official` | 无 |

@@ -2,9 +2,10 @@
  * Vitest projects of the web snapshot lane (vitest.web.config.ts).
  *
  * Project `web-serial` holds the files that rewrite the shared build output; scripts/run-web-snapshots.ts
- * runs them one at a time before the pool of every other project. Project `web` holds the remaining
- * files except the sliced ones. Vitest applies a CLI `--exclude` to the root configuration only, not to
- * `test.projects`, so the runner selects projects with `--project` instead of excluding files.
+ * runs them one at a time, and CI gives them their own runner so a failing serial file cannot keep a pool
+ * shard from running its share. Project `web` holds the remaining files except the sliced ones. Vitest
+ * applies a CLI `--exclude` to the root configuration only, not to `test.projects`, so the runner selects
+ * projects with `--project` instead of excluding files.
  *
  * A Vitest worker runs one file at about one CPU core, so a long browser file bounds the wall time of
  * its shard. Each file in {@link WEB_SNAPSHOT_SLICE_COUNTS} runs as `count` Vitest projects named
@@ -41,29 +42,30 @@ export interface WebSnapshotShard {
   readonly count: number
 }
 
-/**
- * Parse `DSH_WEB_SNAPSHOT_SHARD`.
- * @param raw - The variable's value; unset or empty selects the whole pool.
- * @returns The shard, or `undefined` for the whole pool.
- * @throws Error when the value is not `<index>/<count>` with 1 <= index <= count.
- */
-export function parseWebSnapshotShard(raw: string | undefined): WebSnapshotShard | undefined {
-  if (raw === undefined || raw === '') return undefined
-  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(raw)
-  if (match === null || Number(match[1]) > Number(match[2])) {
-    throw new Error(`DSH_WEB_SNAPSHOT_SHARD must be <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`)
-  }
-  return { index: Number(match[1]), count: Number(match[2]) }
-}
+/** `DSH_WEB_SNAPSHOT_SHARD` value that runs {@link WEB_SNAPSHOT_SERIAL_FILES} only. */
+export const WEB_SNAPSHOT_SERIAL_LANE = 'serial'
+
+/** What one web snapshot run executes. */
+export type WebSnapshotLane =
+  | { readonly mode: 'full' }
+  | { readonly mode: 'serial' }
+  | { readonly mode: 'pool'; readonly shard: WebSnapshotShard }
 
 /**
- * Whether a run owns {@link WEB_SNAPSHOT_SERIAL_FILES}: an unsharded run, or the last shard only, so no
- * other shard waits for them.
- * @param shard - The parsed shard, or `undefined` for the whole pool.
- * @returns `true` when the run executes the serial files.
+ * Parse `DSH_WEB_SNAPSHOT_SHARD` into the work one run owns.
+ * @param raw - The variable's value: unset or empty for the whole lane, `serial` for the serial
+ *   owners only, or `<index>/<count>` for one shard of the weighted pool.
+ * @returns The lane this run executes.
+ * @throws Error when the value is neither `serial` nor `<index>/<count>` with 1 <= index <= count.
  */
-export function ownsWebSnapshotSerialFiles(shard: WebSnapshotShard | undefined): boolean {
-  return shard === undefined || shard.index === shard.count
+export function resolveWebSnapshotLane(raw: string | undefined): WebSnapshotLane {
+  if (raw === undefined || raw === '') return { mode: 'full' }
+  if (raw === WEB_SNAPSHOT_SERIAL_LANE) return { mode: 'serial' }
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(raw)
+  if (match === null || Number(match[1]) > Number(match[2])) {
+    throw new Error(`DSH_WEB_SNAPSHOT_SHARD must be serial or <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`)
+  }
+  return { mode: 'pool', shard: { index: Number(match[1]), count: Number(match[2]) } }
 }
 
 /** Environment variable that tells a slice project's workers which slice they run, as `<file>#<k>`. */

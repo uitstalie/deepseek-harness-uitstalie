@@ -29,7 +29,7 @@ function expectCoverageShardTimingRestore(lanes: Record<string, unknown>[], pref
 }
 
 describe('CI workflow', () => {
-  it('keeps at most twenty-one worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
+  it('keeps at most twenty-three worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const ciWindows = loadWorkflow('.github/workflows/ci-windows.yml')
     const ciPython = loadWorkflow('.github/workflows/ci-python.yml')
@@ -55,9 +55,9 @@ describe('CI workflow', () => {
       matrix: { include: [{ node: '24.22.3' }, { node: 26 }] },
     })
     expect(workflowJob(ci, 'all-checks-passed').needs).toContain('node-compat')
-    // The web snapshot shards are the only other matrix: one job, one runner per shard.
+    // The web snapshot lanes are the only other matrix: one job, one runner per lane.
     const webSnapshot = workflowJob(ci, 'node-24-web-snapshot')
-    expect(webSnapshot.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } })
+    expect(webSnapshot.strategy).toEqual({ 'fail-fast': false, matrix: { shard: ['serial', '1/4', '2/4', '3/4', '4/4'] } })
     const webSnapshotShards = isRecord(webSnapshot.strategy) && isRecord(webSnapshot.strategy.matrix)
       && Array.isArray(webSnapshot.strategy.matrix.shard) ? webSnapshot.strategy.matrix.shard.length : 0
     // Coverage runs two instrumented file shards as one matrix; its report job
@@ -160,6 +160,10 @@ describe('CI workflow', () => {
     const windowsActive = windowsJobs.length + windowsCoverageLanes + 1
     // The lint lane owns its own runner, so it raises the ceiling by one; the
     // self-hosted failover pool is still admitted only up to its own limit.
+    // The web snapshot lanes take the one slot the pool had left: their pool
+    // shards each run about a quarter of the browser files and the serial
+    // owners run on their own runner, which no longer lets a failing serial
+    // file strand a pool share.
     // The build job and the jobs that need it never run together, so the
     // Linux peak is the larger of two phases: the build beside the jobs that
     // do not need it, or its downstream jobs beside them. Coverage counts its
@@ -177,8 +181,8 @@ describe('CI workflow', () => {
     const linuxActive = Math.max(whileBuilding, onBuildOutput)
     const beforeSdk = linuxActive + compatibilityLimit + windowsActive + 1
     const afterSdk = linuxActive + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
-    expect(beforeSdk).toBeLessThanOrEqual(21)
-    expect(afterSdk).toBeLessThanOrEqual(21)
+    expect(beforeSdk).toBeLessThanOrEqual(23)
+    expect(afterSdk).toBeLessThanOrEqual(23)
   })
 
   it('keeps required PR verdicts covering runtime and publisher jobs', () => {
@@ -325,10 +329,12 @@ describe('CI workflow', () => {
     expect(String(start.run)).toContain('exec playwright install "${deps[@]}" chromium webkit')
   })
 
-  it('writes the web snapshot shard shares once for every shard', () => {
+  it('gives the serial web snapshot files their own runner and splits the pool evenly', () => {
     const job = workflowJob(loadWorkflow('.github/workflows/ci.yml'), 'node-24-web-snapshot')
-    expect(job.name).toBe('node 24 / web snapshots ${{ matrix.shard }}/2')
-    expect(job.env).toMatchObject({ DSH_WEB_SNAPSHOT_SHARD: '${{ matrix.shard }}/2', DSH_WEB_SNAPSHOT_SHARD_SHARES: '0.54,0.46' })
+    expect(job.name).toBe('node 24 / web snapshots ${{ matrix.shard }}')
+    expect(job.env).toMatchObject({ DSH_WEB_SNAPSHOT_SHARD: '${{ matrix.shard }}' })
+    // Equal shares come from leaving the share list unset, so no shard can drift.
+    expect(job.env).not.toHaveProperty('DSH_WEB_SNAPSHOT_SHARD_SHARES')
   })
 
   it('builds the Linux Office runtime beside the consumer gates and fails on its status', () => {

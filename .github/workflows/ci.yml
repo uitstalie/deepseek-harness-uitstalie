@@ -922,16 +922,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
-    name: node 24 / web snapshots ${{ matrix.shard }}/2
+        # `serial` runs the files that rewrite the shared build output, one at a
+        # time on its own runner, so a failing serial file cannot keep a pool
+        # shard from running its share. The pool shards are weighted by file size.
+        shard: ['serial', '1/4', '2/4', '3/4', '4/4']
+    name: node 24 / web snapshots ${{ matrix.shard }}
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '10' || '' }}
       DSH_WEB_SNAPSHOT_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
-      DSH_WEB_SNAPSHOT_SHARD: ${{ matrix.shard }}/2
-      # Every shard reads these shares. Each shard runs alone on its
-      # machine; the last shard also runs the ~40s of serial files first.
-      DSH_WEB_SNAPSHOT_SHARD_SHARES: '0.54,0.46'
+      # Pool shards share the pool equally; the serial runner takes no pool share.
+      DSH_WEB_SNAPSHOT_SHARD: ${{ matrix.shard }}
       # A failing gate aborts its running siblings.
       DSH_GATE_FAIL_FAST: '1'
     steps:
