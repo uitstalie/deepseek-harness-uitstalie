@@ -11,6 +11,43 @@ const primaryRuntime = 'Desktop always ships the primary runtime and selects it 
 const presetRegistry = 'Desktop mounts each Session agent from an agent preset selected through the registry; the SDK composes its agent rows directly, so its base row stays disabled.'
 const sdkTransport = 'The SDK serves JSON-RPC over stdio instead of a Web server; the rows contribute no model context.'
 
+const workspaceSurface = 'Desktop composes the workspace dispatch tools and their directory and routing sections; the SDK protocol has no workspace surface.'
+const memoryPersonality = 'Desktop exposes the deployment memory and personality stores through model tools and prompt sections; an SDK embedder supplies neither.'
+const intentContract = 'Desktop composes the intent contract that turns a stated request into a tracked intent; the SDK has no workspace dispatch.'
+const sessionQueryTools = 'Desktop exposes the session-query tools so an agent can read and trace prior Sessions; the SDK connection carries one Session.'
+
+/** Desktop model tools with no SDK counterpart. */
+function desktopTools(reason: string, names: readonly string[]): ParityException[] {
+  return names.map(key => ({ kind: 'tool', key, side: 'desktop', reason }))
+}
+
+/** Desktop prompt sections with no SDK counterpart. */
+function desktopSections(reason: string, names: readonly string[]): ParityException[] {
+  return names.map(key => ({ kind: 'section', key, side: 'desktop', reason }))
+}
+
+const workspaceTools = [
+  'workspace_artifacts', 'workspace_context', 'workspace_judgment',
+  'workspace_intents', 'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_create',
+  'workspace_intents_get', 'workspace_intents_history', 'workspace_intents_metrics',
+  'workspace_message', 'workspace_message_read', 'workspace_message_retry', 'workspace_message_send', 'workspace_message_status',
+  'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
+  'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork', 'workspace_sessions_get',
+  'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt', 'workspace_sessions_run',
+  'workspace_sessions_start', 'workspace_sessions_stop',
+  'workspace_tasks', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_list',
+  'workspace_tasks_receipt', 'workspace_tasks_update',
+] as const
+
+const personalizationTools = [
+  'memory_forget', 'memory_search', 'memory_write',
+  'personality_analyze', 'personality_apply',
+] as const
+
+const sessionQueryToolNames = [
+  'session_event_read', 'session_event_search', 'session_event_trace', 'session_search', 'session_trace',
+] as const
+
 /** Every accepted difference; an entry that no longer matches an observed difference fails the comparison. */
 export const parityExceptions: readonly ParityException[] = [
   { kind: 'tool', key: 'list_subagent_models', side: 'desktop', reason: modelSelection },
@@ -40,4 +77,32 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'agent-preset-registry:/disabled', reason: presetRegistry },
   { kind: 'config', key: 'agent-preset-registry:/config', reason: presetRegistry },
   { kind: 'config', key: 'connection:/config', reason: 'Desktop passes the trusted hosts of its Web server to the client connection; the SDK has no browser transport.' },
+  { kind: 'config', key: 'action-cards:/config',
+    reason: 'The Desktop 全能档 switches the recommendation cards off (packages/bundle/web-app/cordis.patch.uitstalie.yml); the SDK keeps the upstream defaults.' },
+  { kind: 'skill', key: 'official-plugins', side: 'sdk',
+    reason: 'The Desktop 全能档 disables the recommendation cards, so their skills leave its catalog; the SDK keeps the upstream defaults.' },
+  { kind: 'skill', key: 'personalized-pages', side: 'sdk',
+    reason: 'The Desktop 全能档 disables the recommendation cards, so their skills leave its catalog; the SDK keeps the upstream defaults.' },
+  { kind: 'config', key: 'intent-contract', side: 'desktop',
+    reason: 'The Desktop deployment composes the workspace intent card; the SDK has no workspace dispatch surface.' },
+  { kind: 'section', key: 'deployment:persona-prefix',
+    reason: 'Desktop names its deployment persona; an SDK embedder supplies no persona prefix.' },
+  { kind: 'config', key: 'persona:/config/prefix',
+    reason: 'Desktop names its deployment persona; an SDK embedder supplies no persona prefix.' },
+  ...desktopTools(workspaceSurface, workspaceTools),
+  ...desktopSections(workspaceSurface, ['workspace-directory', 'workspace-routing']),
+  ...desktopTools(memoryPersonality, personalizationTools),
+  ...desktopSections(memoryPersonality, ['memory', 'personality', 'personality:output-style', 'personality:writing-rules']),
+  ...desktopTools(intentContract, ['intent_check', 'intent_heuristic']),
+  { kind: 'section', key: 'harness:intent-contract', side: 'desktop', reason: intentContract },
+  ...desktopTools(sessionQueryTools, sessionQueryToolNames),
+  { kind: 'section', key: 'tool:session-query', side: 'desktop', reason: sessionQueryTools },
+  { kind: 'tool', key: 'count_tokens', side: 'desktop',
+    reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
+  { kind: 'tool', key: 'tool-dsh-store', side: 'desktop',
+    reason: 'Desktop exposes the workspace .dsh store; the SDK has no workspace root to carry it.' },
+  { kind: 'tool', key: 'ask_user_question_plus', side: 'desktop',
+    reason: 'Desktop renders the plus question form in its GUI; the SDK answers through its protocol only.' },
+  { kind: 'section', key: 'harness:working-discipline', side: 'desktop',
+    reason: 'Desktop states the deployment working discipline for its own sessions; an SDK embedder supplies its own instructions.' },
 ]
