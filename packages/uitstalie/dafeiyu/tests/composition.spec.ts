@@ -29,7 +29,9 @@ import * as PersonalityPlugin from '@deepseek-ai/dsh-personality'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import * as SessionPlugin from '@deepseek-ai/dsh-session'
 import * as SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
-import * as SessionQueryPlugin from '@deepseek-ai/dsh-session-query'
+import * as SessionQuerySqlitePlugin from '@deepseek-ai/dsh-session-query-sqlite'
+import * as SessionStorePlugin from '@deepseek-ai/dsh-session-store'
+import * as PersistedSessionDataPlugin from '@deepseek-ai/dsh-session-data-persisted'
 import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 import * as SystemPromptPlugin from '@deepseek-ai/dsh-system-prompt'
 import * as ToolDshStorePlugin from '@deepseek-ai/dsh-tool-dsh-store'
@@ -79,7 +81,12 @@ async function boot(project: string, rows: ReadonlyMap<string, string>, extra: r
     "- name: '@deepseek-ai/dsh-llm'",
     "- name: '@deepseek-ai/dsh-session'",
     "- name: '@deepseek-ai/dsh-session-projection'",
-    "- name: '@deepseek-ai/dsh-session-query'",
+    "- name: '@deepseek-ai/dsh-session-store'",
+    "- name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- name: '@deepseek-ai/dsh-session-query-sqlite'",
+    '  config:',
+    `    path: '${project.replaceAll('\\', '/')}/session-query.sqlite'`,
+    '    openAt: first-search',
     "- name: '@deepseek-ai/dsh-jobs'",
     "- name: '@deepseek-ai/dsh-jobs-local'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
@@ -105,7 +112,9 @@ async function boot(project: string, rows: ReadonlyMap<string, string>, extra: r
     ['@deepseek-ai/dsh-llm', LlmPlugin],
     ['@deepseek-ai/dsh-session', SessionPlugin],
     ['@deepseek-ai/dsh-session-projection', SessionProjectionPlugin],
-    ['@deepseek-ai/dsh-session-query', SessionQueryPlugin],
+    ['@deepseek-ai/dsh-session-store', SessionStorePlugin],
+    ['@deepseek-ai/dsh-session-data-persisted', PersistedSessionDataPlugin],
+    ['@deepseek-ai/dsh-session-query-sqlite', SessionQuerySqlitePlugin],
     ['@deepseek-ai/dsh-jobs', JobsPlugin],
     ['@deepseek-ai/dsh-jobs-local', JobsLocalPlugin],
     ['@deepseek-ai/dsh-system-prompt', SystemPromptPlugin],
