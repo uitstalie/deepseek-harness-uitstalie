@@ -5,7 +5,7 @@
  * into file shards on separate runners and merges their blobs on one report job.
  */
 import { spawn } from 'node:child_process'
-import { globSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import type { TestUserConfig } from 'vitest/config'
@@ -947,7 +947,11 @@ async function copyShardBlob(source: string, target: string, shardRoot: string, 
 
 /** Read and validate every shard directory, requiring shards 1..count exactly once. */
 async function readShardOutputs(inputDirectory: string): Promise<ShardOutput[]> {
-  const entries = (await readdir(inputDirectory, { withFileTypes: true })).filter(entry => entry.isDirectory())
+  // The exempt job uploads its measured durations beside the shard outputs and
+  // has no instrumented manifest to merge; only directories that carry one are
+  // shards. A shard whose artifact never arrived still fails the count check.
+  const entries = (await readdir(inputDirectory, { withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && existsSync(join(inputDirectory, entry.name, SHARD_MANIFEST_NAME)))
   const outputs = await Promise.all(entries.map(async (entry) => {
     const directory = join(inputDirectory, entry.name)
     const manifest: unknown = JSON.parse(await readFile(join(directory, SHARD_MANIFEST_NAME), 'utf8'))

@@ -259,6 +259,68 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
+  # The uninstrumented heavy suites run on their own runner with the whole worker
+  # budget, so every instrumented shard takes four partitions and no timing-
+  # sensitive suite competes with them for cores. It uploads only its measured
+  # durations.
+  windows-coverage-exempt:
+    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    runs-on: >-
+      ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-16vcpu-windows-2025'
+          || vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted'
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+          && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
+          || 'windows-latest' }}
+    name: windows node 24 / coverage exempt
+    timeout-minutes: 120
+    env:
+      # Shared hosts expose host CPUs, not an isolated allocation.
+      DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
+      DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '3' || '' }}
+      DSH_COVERAGE_TEST_TIMEOUT_MS: '90000'
+      DSH_GATE_FAIL_FAST: '1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Enable Developer Mode (symlink support)
+        shell: pwsh
+        run: >-
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
+          /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          version: '12.21.0'
+          dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Install (immutable)
+        shell: pwsh
+        run: >-
+          $drive = (Split-Path -Qualifier $env:GITHUB_WORKSPACE).TrimEnd(':');
+          $fs = (Get-Volume -DriveLetter $drive).FileSystem;
+          if ($fs -eq 'ReFS') {
+            corepack pnpm install --frozen-lockfile --package-import-method=clone
+          } else {
+            pnpm install --frozen-lockfile
+          }
+      - name: Run Windows coverage-exempt suites
+        shell: pwsh
+        run: pnpm run check:ci:coverage-exempt
+      - name: Upload coverage-exempt durations
+        # Upload even when a suite failed: the durations are data for the next
+        # run's weights, not a verdict.
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: coverage-blobs-exempt
+          path: coverage/exempt/
+          overwrite: true
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
   # Merging blobs and checking thresholds runs once the shards settle, whether or
   # not each one passed, so a red shard's measured durations still reach the
   # cache. The thresholds still fail this job when the shard set is incomplete,
@@ -267,7 +329,7 @@ jobs:
   # report lane. A failed shard skips this job; either result fails
   # `windows checks passed`.
   windows-coverage-report:
-    needs: windows-coverage
+    needs: [windows-coverage, windows-coverage-exempt]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-8vcpu-windows-2025'
@@ -410,7 +472,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [windows-publisher, windows-build, windows-coverage, windows-coverage-report, windows-native-tests]
+    needs: [windows-publisher, windows-build, windows-coverage, windows-coverage-exempt, windows-coverage-report, windows-native-tests]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     steps:
       - name: Fail if any needed job did not succeed

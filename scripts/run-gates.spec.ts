@@ -592,9 +592,11 @@ describe('gate graph validation', () => {
     expect(byId.get('coverage-exempt-heavy')?.allowFailure).not.toBe(true)
     expect(byId.get('coverage')?.needs).toContain('build')
     expect(byId.get('coverage-exempt-heavy')?.needs).toContain('build')
-    expect(byId.get('coverage-exempt-heavy')?.args).toContain(
-      'packages/experimental/webworker-packer/tests/image-loadable.spec.ts',
-    )
+    // The roster lives in the guarded runner now, so the lane marks it as one
+    // that built the workspace: a suite it depends on then fails rather than
+    // skips when the artifacts are missing.
+    expect(byId.get('coverage-exempt-heavy')?.args).toEqual(['/private/pnpm.cjs', 'run', 'test:coverage-exempt'])
+    expect(byId.get('coverage-exempt-heavy')?.env).toMatchObject({ DSH_COVERAGE_EXEMPT_REQUIRE_BUILD: '1' })
     expect(observational).not.toHaveLength(0)
     for (const gate of observational) {
       const completeGate = byId.get(gate.id)
@@ -799,17 +801,13 @@ describe('gate graph validation', () => {
     })
   })
 
-  it.each([
-    ['1/2', true],
-    ['2/2', false],
-  ] as const)('runs coverage file shard %s with the exempt heavy suites only on the first shard', (shard, ownsExempt) => {
+  it.each(['1/2', '2/2'] as const)('runs coverage file shard %s without the exempt heavy suites', (shard) => {
     const subject = withPlatform('linux', () => withEnv('DSH_COVERAGE_SHARD', shard, () => withEnv('DSH_COVERAGE_PARTITIONS', '4', () =>
       withPnpmEntrypoint(() => gatesForMode('ci-coverage-shard')))))
 
     expect(subject.map(item => [item.id, item.needs ?? []])).toEqual([
       ['native-system', []],
       ['coverage', ['native-system']],
-      ...ownsExempt ? [['coverage-exempt-heavy', ['native-system']]] : [],
     ])
     expect(subject[1]).toMatchObject({
       args: ['/private/pnpm.cjs', 'run', 'test:coverage:partitioned'],
@@ -817,10 +815,23 @@ describe('gate graph validation', () => {
     })
   })
 
-  it.each([
-    ['1/2', true],
-    ['2/2', false],
-  ] as const)('provisions Electron before the Windows coverage file shard %s', (shard, ownsExempt) => {
+  it('runs the exempt heavy suites on their own runner with the whole worker budget', () => {
+    const subject = withPlatform('linux', () => withEnv('DSH_COVERAGE_MAX_WORKERS', '8', () => withPnpmEntrypoint(() => gatesForMode('ci-coverage-exempt'))))
+
+    expect(subject.map(item => [item.id, item.needs ?? []])).toEqual([
+      ['native-system', []],
+      ['coverage-exempt-heavy', ['native-system']],
+    ])
+    expect(subject[1]).toMatchObject({
+      displayCommand: 'pnpm run test:coverage-exempt',
+      args: ['/private/pnpm.cjs', 'run', 'test:coverage-exempt'],
+      env: { DSH_COVERAGE_MAX_WORKERS: '8' },
+      streamOutput: true,
+    })
+    expect(subject[1]?.env ?? {}).not.toHaveProperty('DSH_COVERAGE_EXEMPT_REQUIRE_BUILD')
+  })
+
+  it.each(['1/2', '2/2'] as const)('provisions Electron before the Windows coverage file shard %s', (shard) => {
     const subject = withPlatform('win32', () => withEnv('DSH_COVERAGE_SHARD', shard, () => withEnv('DSH_COVERAGE_PARTITIONS', '4', () =>
       withPnpmEntrypoint(() => gatesForMode('ci-coverage-shard')))))
 
@@ -828,7 +839,6 @@ describe('gate graph validation', () => {
       ['native-system', []],
       ['electron-install', []],
       ['coverage', ['native-system', 'electron-install']],
-      ...ownsExempt ? [['coverage-exempt-heavy', ['native-system']]] : [],
     ])
     expect(subject.find(item => item.id === 'electron-install')).toMatchObject({
       env: { ELECTRON_GET_USE_PROXY: '1' },
@@ -843,11 +853,15 @@ describe('gate graph validation', () => {
       .toThrow('ci-coverage-shard requires DSH_COVERAGE_SHARD')
   })
 
-  it('leaves the exempt share of the coverage budget only on the first shard', () => {
-    expect(ciWorkerEnvironment('ci-coverage-shard', { DSH_COVERAGE_MAX_WORKERS: '6', DSH_COVERAGE_SHARD: '1/2' }, 16))
+  it('reserves the exempt share only where the exempt suites share the runner', () => {
+    expect(ciWorkerEnvironment('ci-coverage', { DSH_COVERAGE_MAX_WORKERS: '6' }, 16))
       .toHaveProperty('DSH_COVERAGE_PARTITIONS', '4')
-    expect(ciWorkerEnvironment('ci-coverage-shard', { DSH_COVERAGE_MAX_WORKERS: '6', DSH_COVERAGE_SHARD: '2/2' }, 16))
-      .toHaveProperty('DSH_COVERAGE_PARTITIONS', '6')
+    for (const shard of ['1/4', '2/4', '4/4']) {
+      expect(ciWorkerEnvironment('ci-coverage-shard', { DSH_COVERAGE_MAX_WORKERS: '6', DSH_COVERAGE_SHARD: shard }, 16))
+        .toHaveProperty('DSH_COVERAGE_PARTITIONS', '6')
+    }
+    expect(ciWorkerEnvironment('ci-coverage-exempt', { DSH_COVERAGE_MAX_WORKERS: '6' }, 16))
+      .not.toHaveProperty('DSH_COVERAGE_PARTITIONS')
   })
 
   it('rejects an invalid coverage partition count before starting a gate', () => {

@@ -29,7 +29,7 @@ function expectCoverageShardTimingRestore(lanes: Record<string, unknown>[], pref
 }
 
 describe('CI workflow', () => {
-  it('keeps at most twenty-seven worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
+  it('keeps at most twenty-nine worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const ciWindows = loadWorkflow('.github/workflows/ci-windows.yml')
     const ciPython = loadWorkflow('.github/workflows/ci-python.yml')
@@ -83,7 +83,7 @@ describe('CI workflow', () => {
     const windowsCoverageLanes = isRecord(windowsCoverage.strategy) && isRecord(windowsCoverage.strategy.matrix)
       && Array.isArray(windowsCoverage.strategy.matrix.shard) ? windowsCoverage.strategy.matrix.shard.length : 0
     expect(windowsCoverageLanes).toBe(4)
-    expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toBe('windows-coverage')
+    expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toEqual(['windows-coverage', 'windows-coverage-exempt'])
     const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
     expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
     expect(windowsReportRunner).toContain('dsh-win-ci')
@@ -128,7 +128,7 @@ describe('CI workflow', () => {
     expect(runtime.with).toMatchObject({ targets: 'node24-linux-x64,node24-win-x64' })
     expect(runtime.uses).toBe('./.github/workflows/build-exe-for-python-sdk.yml')
     const windowsJobs = Object.entries(ciWindows.jobs)
-      .filter(([name]) => !['windows-checks-passed', 'windows-publisher', 'windows-coverage', 'windows-coverage-report'].includes(name))
+      .filter(([name]) => !['windows-checks-passed', 'windows-publisher', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report'].includes(name))
     for (const [name, job] of windowsJobs) {
       if (!isRecord(job)) throw new TypeError(`${name} must define a job`)
       expect(job).not.toHaveProperty('strategy')
@@ -181,8 +181,8 @@ describe('CI workflow', () => {
     const linuxActive = Math.max(whileBuilding, onBuildOutput)
     const beforeSdk = linuxActive + compatibilityLimit + windowsActive + 1
     const afterSdk = linuxActive + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
-    expect(beforeSdk).toBeLessThanOrEqual(27)
-    expect(afterSdk).toBeLessThanOrEqual(27)
+    expect(beforeSdk).toBeLessThanOrEqual(29)
+    expect(afterSdk).toBeLessThanOrEqual(29)
   })
 
   it('keeps required PR verdicts covering runtime and publisher jobs', () => {
@@ -222,8 +222,10 @@ describe('CI workflow', () => {
     expect(blocking).not.toContain('node-24-bench-report')
     // Each coverage shard is required on its own: the report job runs even when
     // a shard failed so it can record that shard's measured durations, and the
-    // shard's own result must still fail the verdict.
+    // shard's own result must still fail the verdict; the exempt lane is its own
+    // job and required too.
     expect(blocking).toContain('node-24-coverage')
+    expect(blocking).toContain('node-24-coverage-exempt')
     // Every blocking lane must contribute to a branch-protection verdict.
     expect(blocking.sort()).toEqual([
       'node-24',
@@ -231,6 +233,7 @@ describe('CI workflow', () => {
       'node-24-build',
       'node-24-consumers',
       'node-24-coverage',
+      'node-24-coverage-exempt',
       'node-24-coverage-report',
       'node-24-lint',
       'node-24-typecheck-cross-check',
@@ -241,6 +244,7 @@ describe('CI workflow', () => {
       'python-sdk',
       'windows-build',
       'windows-coverage',
+      'windows-coverage-exempt',
       'windows-coverage-report',
       'windows-native-tests',
       'windows-publisher',
@@ -726,7 +730,7 @@ describe('CI workflow', () => {
     ))
     expect(coverageCommands.map(step => step.run)).toContain('pnpm run check:ci:coverage-shard')
     expect(windowsCoverageReport.name).toBe('windows node 24 / coverage report')
-    expect(windowsCoverageReport.needs).toBe('windows-coverage')
+    expect(windowsCoverageReport.needs).toEqual(['windows-coverage', 'windows-coverage-exempt'])
     expect(windowsCoverageReport['timeout-minutes']).toBe(30)
     const coverageReportSteps = windowsCoverageReport.steps as unknown[]
     const coverageReportCommands = coverageReportSteps.filter((step): step is Record<string, unknown> & { run: string } => (
@@ -823,7 +827,7 @@ describe('CI workflow', () => {
     expect(serialGate!.env).toMatchObject({ DSH_COVERAGE_TEST_TIMEOUT_MS: '90000' })
 
     expect(aggregate.needs).not.toContain('windows')
-    expect(windowsAggregate.needs).toEqual(['windows-publisher', 'windows-build', 'windows-coverage', 'windows-coverage-report', 'windows-native-tests'])
+    expect(windowsAggregate.needs).toEqual(['windows-publisher', 'windows-build', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report', 'windows-native-tests'])
     expect(windowsAggregate.name).toBe('windows checks passed')
     expect(windowsAggregate['runs-on']).toBe(aggregate['runs-on'])
     expect(windowsAggregate.if).toBe(aggregate.if)

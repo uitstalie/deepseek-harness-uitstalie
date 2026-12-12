@@ -21,6 +21,7 @@
  * or path.
  */
 import { basename } from 'node:path'
+import { missingSpecs } from './spec-shortfall.ts'
 
 /** Files that rewrite the shared build output, in the order the CI runner runs them alone. */
 export const WEB_SNAPSHOT_SERIAL_FILES: readonly string[] = [
@@ -68,22 +69,8 @@ export function resolveWebSnapshotLane(raw: string | undefined): WebSnapshotLane
   return { mode: 'pool', shard: { index: Number(match[1]), count: Number(match[2]) } }
 }
 
-/**
- * Specs a lane collected but never executed, counting each module separately so a
- * sliced file missing one slice leaves one entry.
- * @param collected - one repository-relative file per module the lane selected.
- * @param executed - one repository-relative file per module that actually ran.
- * @returns the collected files with no matching execution, in collection order.
- */
-export function missingWebSnapshotSpecs(collected: readonly string[], executed: readonly string[]): string[] {
-  const remaining = new Map<string, number>()
-  for (const file of collected) remaining.set(file, (remaining.get(file) ?? 0) + 1)
-  for (const file of executed) {
-    const count = remaining.get(file)
-    if (count !== undefined && count > 0) remaining.set(file, count - 1)
-  }
-  return [...remaining].flatMap(([file, count]) => Array.from({ length: Math.max(0, count) }, () => file))
-}
+/** Specs this lane collected but never executed; see {@link missingSpecs}. */
+export const missingWebSnapshotSpecs = missingSpecs
 
 /** Environment variable that tells a slice project's workers which slice they run, as `<file>#<k>`. */
 export const WEB_SNAPSHOT_SLICE_ENV = 'DSH_WEB_SNAPSHOT_SLICE'

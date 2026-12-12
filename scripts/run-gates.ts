@@ -11,12 +11,7 @@ import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { parseBenchPhase } from './bench-phase.ts'
 import { CLIENT_BUILD_PROFILE_SELECTOR } from './client-build-environment.ts'
-import {
-  COVERAGE_EXEMPT_ENV,
-  COVERAGE_EXEMPT_REQUIRE_BUILD_ENV,
-  buildlessCoverageExemptSuites,
-  coverageExemptHeavySuites,
-} from './coverage-exempt.ts'
+import { COVERAGE_EXEMPT_ENV, COVERAGE_EXEMPT_REQUIRE_BUILD_ENV } from './coverage-exempt.ts'
 import { COVERAGE_PARTITIONS_ENV, COVERAGE_SHARD_ENV, parseCoveragePartitionCount, parseCoverageShard } from './coverage-partitions.ts'
 import { LOCAL_TEST_PARALLELISM_CAP, defaultParallelism, describeDefaultParallelism } from './parallelism.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
@@ -29,6 +24,7 @@ export type Mode =
   | 'ci-lint-contracts-ready'
   | 'ci-coverage'
   | 'ci-coverage-shard'
+  | 'ci-coverage-exempt'
   | 'ci-unit'
   | 'ci-bench'
   | 'ci-bench-prebuilt'
@@ -177,6 +173,7 @@ function parseMode(raw: string | undefined): Mode {
     case 'ci-lint-contracts-ready':
     case 'ci-coverage':
     case 'ci-coverage-shard':
+    case 'ci-coverage-exempt':
     case 'ci-unit':
     case 'ci-bench':
     case 'ci-bench-prebuilt':
@@ -198,7 +195,7 @@ function parseMode(raw: string | undefined): Mode {
       return raw
     default:
       throw new Error(
-        `run-gates: expected mode ci-primary | ci-linux-primary | ci-static | ci-lint-contracts-ready | ci-coverage | ci-coverage-shard | ci-unit | ci-bench | ci-bench-prebuilt | ci-snapshot | ci-artifacts | ci-consumers | ci-build | ci-consumers-prebuilt | ci-web-snapshot-prebuilt | ci-windows-blocking | ci-windows-complete | ci-windows-observational-ready | node-compat | check-all | hygiene | doc-sync | doc-quick | i18n, got ${JSON.stringify(raw)}.`,
+        `run-gates: expected mode ci-primary | ci-linux-primary | ci-static | ci-lint-contracts-ready | ci-coverage | ci-coverage-shard | ci-coverage-exempt | ci-unit | ci-bench | ci-bench-prebuilt | ci-snapshot | ci-artifacts | ci-consumers | ci-build | ci-consumers-prebuilt | ci-web-snapshot-prebuilt | ci-windows-blocking | ci-windows-complete | ci-windows-observational-ready | node-compat | check-all | hygiene | doc-sync | doc-quick | i18n, got ${JSON.stringify(raw)}.`,
       )
   }
 }
@@ -269,11 +266,13 @@ export function ciWorkerEnvironment(
   if (!Number.isSafeInteger(total) || total < 1) {
     throw new Error(`run-gates: DSH_COVERAGE_MAX_WORKERS must be a positive integer, got ${JSON.stringify(coverageBudget)}.`)
   }
-  // Only the first coverage shard runs the exempt sibling; the others give
-  // their partitions the whole budget.
-  const ownsExempt = mode !== 'ci-coverage-shard' || parseCoverageShard(env[COVERAGE_SHARD_ENV])?.index === 1
+  // Only the whole-inventory coverage lane runs the exempt suites beside the
+  // instrumented partitions, so only it reserves workers for them: the shards
+  // and the dedicated exempt job each own their runner and take the full budget.
+  const ownsExempt = mode === 'ci-coverage'
+  const runsInstrumented = mode === 'ci-coverage' || mode === 'ci-coverage-shard'
   const instrumented = ownsExempt ? Math.max(1, total - Math.max(1, Math.floor(total / 3))) : total
-  if (instrumented > 1) setDefault(COVERAGE_PARTITIONS_ENV, instrumented)
+  if (runsInstrumented && instrumented > 1) setDefault(COVERAGE_PARTITIONS_ENV, instrumented)
   return additions
 }
 
@@ -348,6 +347,8 @@ export function gatesForMode(selected: Mode): Gate[] {
       return coverageGates()
     case 'ci-coverage-shard':
       return coverageShardGates()
+    case 'ci-coverage-exempt':
+      return coverageExemptGates()
     case 'ci-unit':
       return ciUnitGates()
     case 'ci-bench':
@@ -836,15 +837,15 @@ function lintGate(options: { needs?: string[] } = {}): Gate {
 // which keeps the gates from overlapping at all.
 // DSH_COVERAGE_TEST_TIMEOUT_MS is not a gate argument: vitest.config.ts reads
 // it from the environment every gate inherits (coverageTestTimeoutOptions).
-function coverageWorkerArgs(): { instrumented: string[]; exempt: string[] } {
+function coverageWorkerArgs(): { instrumented: string[]; exempt: number } {
   const [flag] = positiveIntArg('DSH_COVERAGE_MAX_WORKERS', '--maxWorkers')
-  if (flag === undefined) return { instrumented: [], exempt: [] }
+  if (flag === undefined) return { instrumented: [], exempt: 1 }
   const total = Number.parseInt(flag.split('=')[1] ?? '', 10)
   const exempt = Math.max(1, Math.floor(total / 3))
   const instrumented = Math.max(1, total - exempt)
   return {
     instrumented: [`--maxWorkers=${String(instrumented)}`],
-    exempt: [`--maxWorkers=${String(exempt)}`],
+    exempt,
   }
 }
 
@@ -894,17 +895,15 @@ function partitionedCoverageGate(partitions: number): Gate {
  *   built-artifact suites execute and a missing build must fail.
  * @returns The gate.
  */
-function coverageExemptHeavyGate(workerArgs: readonly string[], builtArtifacts: boolean): Gate {
-  const suites = builtArtifacts ? coverageExemptHeavySuites : buildlessCoverageExemptSuites()
-  return pnpmExec('coverage-exempt-heavy', [
-    'vitest',
-    'run',
-    ...suites.map(suite => suite.filter),
-    ...workerArgs,
-  ], {
+function coverageExemptHeavyGate(workers: number, builtArtifacts: boolean): Gate {
+  return pnpmScript('coverage-exempt-heavy', 'test:coverage-exempt', {
     label: 'test:coverage-exempt-heavy',
     needs: builtArtifacts ? ['native-system', 'build'] : ['native-system'],
-    ...builtArtifacts ? { env: { [COVERAGE_EXEMPT_REQUIRE_BUILD_ENV]: '1' } } : {},
+    env: {
+      DSH_COVERAGE_MAX_WORKERS: String(workers),
+      ...builtArtifacts ? { [COVERAGE_EXEMPT_REQUIRE_BUILD_ENV]: '1' } : {},
+    },
+    streamOutput: true,
   })
 }
 
@@ -932,7 +931,18 @@ function coverageShardGates(): Gate[] {
       ...partitionedCoverageGate(partitions),
       needs: ['native-system', ...electron.map(gate => gate.id)],
     },
-    ...shard.index === 1 ? [coverageExemptHeavyGate(coverageWorkerArgs().exempt, false)] : [],
+  ]
+}
+
+// The uninstrumented heavy suites on their own runner. Splitting them out gives
+// the instrumented partitions of every shard the whole worker budget instead of
+// one shard running them beside three partitions and the others four, and the
+// suites stop competing for cores with timing-sensitive instrumented tests.
+function coverageExemptGates(): Gate[] {
+  const budget = parseCoveragePartitionCount(process.env.DSH_COVERAGE_MAX_WORKERS) ?? 1
+  return [
+    pnpmScript('native-system', 'build:native-system'),
+    coverageExemptHeavyGate(budget, false),
   ]
 }
 
