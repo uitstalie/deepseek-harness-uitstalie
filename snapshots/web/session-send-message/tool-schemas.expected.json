@@ -92,6 +92,69 @@
       }
     },
     {
+      "name": "ask_user_question_plus",
+      "description": "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. When a non-super turn was started by another agent (a `[workspace_message]` or `[workspace_session]` header), this tool refuses: send the question to that Session with `workspace_message.send` instead, because the super agent is the only party that talks to the person. A super-agent turn always reaches the person.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "description": "Questions to ask the user before continuing.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Stable id for this question; echoed in the answer."
+                },
+                "question": {
+                  "type": "string",
+                  "description": "The specific question to ask the user."
+                },
+                "header": {
+                  "type": "string",
+                  "description": "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
+                },
+                "options": {
+                  "type": "array",
+                  "description": "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Short user-facing option label."
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "One sentence explaining the tradeoff or impact."
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ]
+                  }
+                },
+                "multi_select": {
+                  "type": "boolean",
+                  "description": "Whether the user may select more than one option. Defaults to false."
+                }
+              },
+              "required": [
+                "id",
+                "question"
+              ]
+            }
+          }
+        },
+        "required": [
+          "questions"
+        ]
+      }
+    },
+    {
       "name": "bash",
       "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
       "parameters": {
@@ -173,6 +236,26 @@
             ]
           }
         }
+      }
+    },
+    {
+      "name": "count_tokens",
+      "description": "Count DeepSeek V4 tokens in one text with the bundled tokenizer, before spending them. Use it when a prompt, system instruction, memory block, or generated document must fit a token budget; texts above 256 KiB are refused. The count excludes chat-template framing unless `addSpecialTokens` is true, which adds the BOS token.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The exact text to measure; whitespace and markup count."
+          },
+          "addSpecialTokens": {
+            "type": "boolean",
+            "description": "Prepend the DeepSeek BOS token to the count; default false."
+          }
+        },
+        "required": [
+          "text"
+        ]
       }
     },
     {
@@ -290,6 +373,96 @@
       }
     },
     {
+      "name": "intent_check",
+      "description": "Classify one user message as answer, clarify, or act before deciding whether to ask a question. Enabled learned heuristics are matched newest first and supply the verdict; otherwise greetings answer, a message naming a concrete object acts, a message of at most 24 characters with no object asks for a clarification, and anything longer acts. Read-only: it writes no Session event, changes no other tool, and never modifies the stored heuristics. 判断一条用户消息该直接回答（answer）、先反问（clarify），还是直接执行（act）；只读，不写会话，不改其他工具，也不修改已存储的启发式。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "User message text to classify. Omit to read the newest user message of this session. 省略时读取本会话最近一条用户消息。"
+          }
+        }
+      }
+    },
+    {
+      "name": "intent_heuristic",
+      "description": "Add, list, disable, or enable a learned questioning heuristic. An entry records how to recognize a recurring situation, the verdict to use, the work to finish before asking, the question to ask, what not to ask, and the observation behind it. Entries persist at the user level and apply across processes, Sessions, and workspaces. Use it when the user skips a question or corrects you after answering, to record what you should have asked. 追加、列出、停用或启用一条可学习的提问启发式；条目记录识别方式、判定、提问前必做动作、该问什么、不该问什么，以及观察到的实例；按用户级持久化，跨进程、跨会话、跨工作区生效。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "list reads the entries; add inserts one; disable and enable toggle matching and need id.",
+            "enum": [
+              "add",
+              "list",
+              "disable",
+              "enable"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Required for disable and enable; optional for add (generated from the match when absent)."
+          },
+          "match": {
+            "type": "string",
+            "description": "Required for add: the literal substring or regular-expression source that recognizes the situation."
+          },
+          "matchKind": {
+            "type": "string",
+            "description": "For add: contains (default) or regex.",
+            "enum": [
+              "contains",
+              "regex"
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "description": "For add: the verdict this situation receives; omit to leave the generic fallback in charge.",
+            "enum": [
+              "answer",
+              "clarify",
+              "act"
+            ]
+          },
+          "before": {
+            "type": "array",
+            "description": "Work to finish before asking: read the workspace, the Session history, or a named document.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ask": {
+            "type": "string",
+            "description": "Required for add: the question this situation calls for."
+          },
+          "avoid": {
+            "type": "string",
+            "description": "What not to ask in this situation."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Required for add: why the entry exists, naming the observed instance."
+          },
+          "examples": {
+            "type": "array",
+            "description": "Example messages that belong to the situation.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "type": "string",
+            "description": "Where the entry came from; defaults to agent."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
       "name": "job_kill",
       "description": "Request cancellation of a running background job.",
       "parameters": {
@@ -364,6 +537,254 @@
             "description": "Exact model id; requires provider."
           }
         }
+      }
+    },
+    {
+      "name": "memory_forget",
+      "description": "Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. There are no session, turn, kind, tag, or TTL filters: global memory is a small cross-workspace store, and an entry is identified by its topic or its id. Use it to free space or to retire a superseded convention.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Archive the active entry with this topic.",
+            "enum": [
+              "global-model",
+              "global-server",
+              "global-convention",
+              "global-account",
+              "global-tooling"
+            ]
+          },
+          "entryId": {
+            "type": "string",
+            "description": "Remove the entry with this id from the active file or the archive."
+          }
+        }
+      }
+    },
+    {
+      "name": "memory_search",
+      "description": "Search the global memory store (cross-workspace facts and conventions) and, when `includeArchived` is set, its archive. Returns exact-topic or substring matches with their topic, text, and source session. Session history is not searched here: use `session_search` for an older session and `session_event_read` for one turn; use `workspace_sessions` for what a session is doing.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Text to look for; matched literally against topic and text, case-insensitively."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of results, from 1 to 10; defaults to 10."
+          },
+          "includeArchived": {
+            "type": "boolean",
+            "description": "Include entries that were superseded or forgotten; archived entries are never injected."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "memory_write",
+      "description": "Record one cross-workspace fact or convention in the global memory store (`$DSH_HOME/memory/GLOBAL.md`) so every workspace session can recover it. A newer entry with the same topic archives the older one. Use this only for a fact that applies everywhere: a shared server, the harness default model, a shared account or tooling fact, or a shared convention. Business facts, dispatch or session state, and persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks`, `workspace_intents`, `workspace_sessions`, `workspace_message`, `workspace_artifacts`, `session_search`, `session_event_read`, `read`, or `personality_apply`. Do not edit `.dsh/memory` with file tools.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "One of the closed global topics: global-model, global-server, global-convention, global-account, global-tooling. A business fact, dispatch state, or persona/style note is refused; it belongs to the workspace toolset or the personality capability.",
+            "enum": [
+              "global-model",
+              "global-server",
+              "global-convention",
+              "global-account",
+              "global-tooling"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "One line stating the fact or convention, at most 8 KiB; a business fact, dispatch state, or persona/style note is refused."
+          }
+        },
+        "required": [
+          "topic",
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "personality_analyze",
+      "description": "Read session records and return evidence-backed personality candidates. Read-only: it never writes a file or changes the prompt. Use only when the user asks to analyze their recent expressions or preferences. Every candidate carries a session id, event seq, and exact excerpt.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "current reads the caller session; session reads sessionId; recent scans the caller workspace up to limit sessions.",
+                "enum": [
+                  "current",
+                  "session",
+                  "recent"
+                ]
+              },
+              "sessionId": {
+                "type": "string",
+                "description": "Required when scope.kind is session; ignored otherwise."
+              },
+              "limit": {
+                "type": "integer",
+                "description": "For scope.kind recent: maximum sessions to scan, 1-20; defaults to 20."
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "kinds": {
+            "type": "array",
+            "description": "Candidate kinds to collect; defaults to understanding, preference, and style. identity is manual-only and not accepted.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "understanding",
+                "preference",
+                "style",
+                "character",
+                "value",
+                "opinion"
+              ]
+            }
+          },
+          "maxCandidates": {
+            "type": "integer",
+            "description": "Maximum candidates to return, 1-20; defaults to 10."
+          }
+        },
+        "required": [
+          "scope"
+        ]
+      }
+    },
+    {
+      "name": "personality_apply",
+      "description": "Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after the user explicitly asks to apply the change and pass confirm: true. This tool never learns automatically and is available only to a root agent.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "description": "Confirmed candidates to write, 1-20; each needs exact evidence and is rejected individually on failure. Pass this or writingRules, not both.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "understanding",
+                    "preference",
+                    "style",
+                    "character",
+                    "value",
+                    "opinion"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "array",
+                  "description": "At least one exact session excerpt supporting the candidate.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "sessionId": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "integer"
+                      },
+                      "quote": {
+                        "type": "string"
+                      },
+                      "turn": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "seq",
+                      "quote"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "kind",
+                "name",
+                "text",
+                "evidence"
+              ]
+            }
+          },
+          "writingRules": {
+            "type": "object",
+            "description": "One WRITING_RULES.yaml action. The change affects every agent; pass this or candidates, not both.",
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string",
+                "description": "list/preview need no other field; add needs text; update needs id and accepts text/order/enabled; remove and enable/disable need id.",
+                "enum": [
+                  "list",
+                  "add",
+                  "update",
+                  "remove",
+                  "enable",
+                  "disable",
+                  "preview"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "description": "Required for update/remove/enable/disable; optional for add (generated when absent)."
+              },
+              "text": {
+                "type": "string",
+                "description": "Required for add; optional for update. Trimmed and whitespace-collapsed."
+              },
+              "order": {
+                "type": "integer",
+                "description": "Optional safe-integer order; add appends, update preserves unless supplied."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Optional enabled state; add defaults true, update preserves unless supplied."
+              }
+            },
+            "required": [
+              "action"
+            ]
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true; false rejects the whole call without writing."
+          }
+        },
+        "required": [
+          "confirm"
+        ]
       }
     },
     {
@@ -787,6 +1208,48 @@
       }
     },
     {
+      "name": "tool-dsh-store",
+      "description": "Create, inspect, and delete files and folders under this workspace's `.dsh` directory, which carries editor rules (`.dsh/rules`), project skills, and runtime snapshots; `.dsh/memory` is managed by the memory capability and read-only for this tool. Give a path relative to that directory. Use this tool instead of the generic write, edit, or shell tools for `.dsh` content, because it validates the path, refuses a rule that repeats an existing rule or a skill document missing the frontmatter a skill needs, and reports what it deleted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "create writes, query lists or reads, delete removes.",
+            "enum": [
+              "create",
+              "query",
+              "delete"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
+          },
+          "target": {
+            "type": "string",
+            "description": "What to create; required for create and ignored otherwise.",
+            "enum": [
+              "file",
+              "folder"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "Complete file text; required when creating a file."
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "Delete a folder together with its contents; a populated folder is refused without it."
+          }
+        },
+        "required": [
+          "action",
+          "path"
+        ]
+      }
+    },
+    {
       "name": "update_goal",
       "description": "Update the current goal.",
       "parameters": {
@@ -958,6 +1421,2259 @@
       }
     },
     {
+      "name": "workspace_artifacts",
+      "description": "Publish, reference, request, grant, and read artifact references in a workspace. `publish` registers one file inside the workspace root and returns an immutable reference (path, version, sha256, size); it never copies the file. `reference` attaches an existing reference to a message or task without copying it. `request` asks for one recorded version: in the caller's own workspace it resolves immediately; across workspaces it stays `pending` until the holder runs `grant` (a version-scoped decision with an expiry), and `denied` or `expired` never reveal a decision the holder did not make. `requests` lists the pending cross-workspace requests this workspace holds, so the holder can see who asked before deciding. `grant` records that decision; it is open to an agent in the artifact's workspace and to the super agent. `list` returns the latest reference per artifact, filtered by session, task, kind, or path prefix; `resolve` reports whether one recorded version still matches the file as `ok`, `changed`, `missing`, or `denied`, without returning content. Use `read` for the content. The caller's workspace is the default scope.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`publish` registers a file; `reference` cites it on a message or task; `request` asks for a version; `requests` lists pending cross-workspace requests; `grant` records the holder's decision; `list` and `resolve` read.",
+            "enum": [
+              "publish",
+              "reference",
+              "request",
+              "requests",
+              "grant",
+              "list",
+              "resolve"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace."
+          },
+          "path": {
+            "type": "string",
+            "description": "Workspace-relative path for `publish`; must resolve inside the workspace root."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Artifact kind for `publish`; for `list`, filters references of this kind."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Optional one-line summary recorded on a published reference."
+          },
+          "artifactId": {
+            "type": "string",
+            "description": "Artifact to `reference`, `request`, `grant`, or `resolve`."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version to `reference`, `request`, `grant`, or `resolve`; defaults to the latest published version."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message `reference` attaches the citation to."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task `reference` attaches the citation to; for `list`, filters references recorded for a task."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Only list references published by this session."
+          },
+          "pathPrefix": {
+            "type": "string",
+            "description": "Only list references whose path starts with this prefix."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key for `publish` and `reference`; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+          },
+          "decision": {
+            "type": "string",
+            "description": "`grant`: the holder's decision for the requested version. Required there.",
+            "enum": [
+              "granted",
+              "denied"
+            ]
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "description": "`grant`: how long a granted decision stays valid; defaults to 86400 (24 hours), minimum 60."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_context",
+      "description": "Read or write the state card of one dispatch task. `read` returns the card and its version; `write` records a milestone — settled conclusions, open questions, failed paths, key files, next step — and mints the next version. The card is a workspace file, so a milestone survives an interrupted session; a done receipt must cite the version it worked from. Omit `taskId` for this session's task. Write at milestones.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`read` the card; `write` a milestone.",
+            "enum": [
+              "read",
+              "write"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Workspace id; defaults to the caller's."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task; defaults to this session's task."
+          },
+          "request": {
+            "type": "string",
+            "description": "`write`: the current task in one line; defaults to the goal."
+          },
+          "judgment": {
+            "type": "string",
+            "description": "`write`: settled conclusion and reason; keeps the current value."
+          },
+          "open": {
+            "type": "array",
+            "description": "`write`: open questions (max 8); replaces the list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "description": "`write`: tried and rejected paths (max 8); replaces the list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "`write`: key files (max 8); replaces the list.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "`write`: the one-line next step."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_intents",
+      "description": "Deprecated alias; use `<name>_<action>` instead. Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Action to run.",
+            "enum": [
+              "create",
+              "get",
+              "confirm",
+              "correct",
+              "history",
+              "metrics"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+          },
+          "rawUserText": {
+            "type": "string",
+            "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
+          },
+          "items": {
+            "type": "object",
+            "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
+            "additionalProperties": false,
+            "properties": {
+              "goal": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "description": "Item text; verbatim for `user-verbatim`."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "Workspace-relative document path."
+                        },
+                        "heading": {
+                          "type": "string",
+                          "description": "Heading inside that document."
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why an `inference` item was inferred."
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "acceptance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "boundaries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "outputForm": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              }
+            }
+          },
+          "sourceSessionId": {
+            "type": "string",
+            "description": "Session where the user stated the request; defaults to the calling session."
+          },
+          "sourceTurn": {
+            "type": "integer",
+            "description": "Turn where the user stated the request; defaults to the calling session's current turn."
+          },
+          "decision": {
+            "type": "string",
+            "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
+            "enum": [
+              "confirm",
+              "reject"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note recorded with a confirmation or rejection."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the correction was made; required by `correct`."
+          },
+          "correctionText": {
+            "type": "string",
+            "description": "The user's correcting words, verbatim, when the correction came from the user."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task the correction is attributed to; its task type feeds the metrics."
+          },
+          "taskType": {
+            "type": "string",
+            "description": "Six-category task type to attribute the correction to, when no task is named.",
+            "enum": [
+              "analysis-diagnosis",
+              "fix",
+              "test-verification",
+              "migration-deployment",
+              "design-document",
+              "other"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_intents_confirm",
+      "description": "Confirm or reject the proposed parts of an intent card.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+          },
+          "decision": {
+            "type": "string",
+            "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
+            "enum": [
+              "confirm",
+              "reject"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional note recorded with a confirmation or rejection."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_intents_correct",
+      "description": "Append a corrected intent card version.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+          },
+          "correctionText": {
+            "type": "string",
+            "description": "The user's correcting words, verbatim, when the correction came from the user."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the correction was made; required by `correct`."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task the correction is attributed to; its task type feeds the metrics."
+          },
+          "taskType": {
+            "type": "string",
+            "description": "Six-category task type to attribute the correction to, when no task is named.",
+            "enum": [
+              "analysis-diagnosis",
+              "fix",
+              "test-verification",
+              "migration-deployment",
+              "design-document",
+              "other"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_intents_create",
+      "description": "Record what the user asked for as an intent card.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "rawUserText": {
+            "type": "string",
+            "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
+          },
+          "items": {
+            "type": "object",
+            "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
+            "additionalProperties": false,
+            "properties": {
+              "goal": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "description": "Item text; verbatim for `user-verbatim`."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "description": "Workspace-relative document path."
+                        },
+                        "heading": {
+                          "type": "string",
+                          "description": "Heading inside that document."
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why an `inference` item was inferred."
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "acceptance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "boundaries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              },
+              "outputForm": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "user-verbatim",
+                        "user-anchor",
+                        "inference"
+                      ]
+                    },
+                    "anchor": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "heading": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "source"
+                  ]
+                }
+              }
+            }
+          },
+          "sourceSessionId": {
+            "type": "string",
+            "description": "Session where the user stated the request; defaults to the calling session."
+          },
+          "sourceTurn": {
+            "type": "integer",
+            "description": "Turn where the user stated the request; defaults to the calling session's current turn."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_intents_get",
+      "description": "Read one intent card version.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+          },
+          "version": {
+            "type": "integer",
+            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_intents_history",
+      "description": "List the recorded intent card versions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_intents_metrics",
+      "description": "Summarize dispatch alignment against intent cards.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_judgment",
+      "description": "Record a judgment you made without dispatching: you started on your own without delegating, or you decided not to dispatch. Write one only for a decision that would change what a later reader understands — the ledger is not a transcript, and a row per passing thought buries the ones that mattered. Give the question you were answering, what you settled, and why. The row is found again by workspace, Session, and turn through `workspace_tasks` with `action: \"decisions\"`; a refused write fails loudly, never silently.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Workspace id; defaults to the caller's."
+          },
+          "question": {
+            "type": "string",
+            "description": "What you were deciding, in one line (up to 200 characters kept)."
+          },
+          "conclusion": {
+            "type": "string",
+            "description": "What you settled on, in one line (up to 200 characters kept)."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why that is the right call: the evidence or constraint that decided it."
+          }
+        },
+        "required": [
+          "question",
+          "conclusion",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "workspace_message",
+      "description": "Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+            "enum": [
+              "send",
+              "read",
+              "status",
+              "retry"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`message` (default) or `followup` for a later check on the same work.",
+            "enum": [
+              "message",
+              "followup"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+            "enum": [
+              "normal",
+              "urgent"
+            ]
+          },
+          "urgentReason": {
+            "type": "string",
+            "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+            "enum": [
+              "wrong-conclusion",
+              "stop-order",
+              "instruction-change"
+            ]
+          },
+          "replyTo": {
+            "type": "string",
+            "description": "Message this one answers."
+          },
+          "references": {
+            "type": "array",
+            "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId"
+              ]
+            }
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task this message reports on or follows up."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_message_read",
+      "description": "Read one message or a page of a session inbox.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_message_retry",
+      "description": "Re-deliver one failed message under its original identity.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_message_send",
+      "description": "Send one message to a session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`message` (default) or `followup` for a later check on the same work.",
+            "enum": [
+              "message",
+              "followup"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+            "enum": [
+              "normal",
+              "urgent"
+            ]
+          },
+          "urgentReason": {
+            "type": "string",
+            "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+            "enum": [
+              "wrong-conclusion",
+              "stop-order",
+              "instruction-change"
+            ]
+          },
+          "replyTo": {
+            "type": "string",
+            "description": "Message this one answers."
+          },
+          "references": {
+            "type": "array",
+            "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId"
+              ]
+            }
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task this message reports on or follows up."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_message_status",
+      "description": "Read one message delivery status and receipts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions",
+      "description": "Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and the work its Session owns (subagents, background jobs), admitting nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the super agent.",
+            "enum": [
+              "list",
+              "list_workspaces",
+              "get",
+              "run",
+              "start",
+              "append",
+              "prompt",
+              "stop",
+              "abort",
+              "fork",
+              "archive",
+              "compact",
+              "delete"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "task": {
+            "type": "string",
+            "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+          },
+          "title": {
+            "type": "string",
+            "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+          },
+          "text": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+          },
+          "delivery": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+            "enum": [
+              "queue",
+              "interrupt"
+            ]
+          },
+          "atSeq": {
+            "type": "integer",
+            "description": "`fork`: branch from this exact event seq; defaults to the latest completed turn."
+          },
+          "confirm": {
+            "type": "string",
+            "description": "`delete`: required; repeat the target Session id exactly. Deletion is irreversible."
+          },
+          "new_session": {
+            "type": "boolean",
+            "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
+          },
+          "agentPreset": {
+            "type": "string",
+            "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+          },
+          "provider": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+          },
+          "model": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list sessions in this status.",
+            "enum": [
+              "running",
+              "idle",
+              "blocked",
+              "done"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_sessions_abort",
+      "description": "Stop the running turn of a session, then deliver text.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "text": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_append",
+      "description": "Continue an existing session with new text.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "text": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+          },
+          "delivery": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+            "enum": [
+              "queue",
+              "interrupt"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+          },
+          "model": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_archive",
+      "description": "Archive a stored session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_compact",
+      "description": "Compact a session history.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_delete",
+      "description": "Delete a stored session when the host exposes deletion.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "confirm": {
+            "type": "string",
+            "description": "`delete`: required; repeat the target Session id exactly. Deletion is irreversible."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_fork",
+      "description": "Fork a session at a recorded event sequence.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "atSeq": {
+            "type": "integer",
+            "description": "`fork`: branch from this exact event seq; defaults to the latest completed turn."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_get",
+      "description": "Read one workspace session: status, composition, and recent progress.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_list",
+      "description": "List the sessions of a workspace with status, activity, and recent progress.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list sessions in this status.",
+            "enum": [
+              "running",
+              "idle",
+              "blocked",
+              "done"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_list_workspaces",
+      "description": "List the registered workspaces with id, title, role, and session count.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_prompt",
+      "description": "Send text to an explicit session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "text": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+          },
+          "delivery": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+            "enum": [
+              "queue",
+              "interrupt"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+          },
+          "model": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_run",
+      "description": "Start a new session by default, or reuse the session named by sessionId.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "task": {
+            "type": "string",
+            "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+          },
+          "title": {
+            "type": "string",
+            "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+          },
+          "text": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: the instruction to deliver. `abort`: the instruction to run after the running turn is cancelled."
+          },
+          "delivery": {
+            "type": "string",
+            "description": "`run`/`append`/`prompt`: queue (default) admits at the target's next turn boundary; interrupt steers the target's running step and queues instead when the Session is idle.",
+            "enum": [
+              "queue",
+              "interrupt"
+            ]
+          },
+          "new_session": {
+            "type": "boolean",
+            "description": "`run`: true starts a new Session, which `run` already does when `sessionId` is omitted; omit `sessionId` with it. It states the new-Session default explicitly."
+          },
+          "agentPreset": {
+            "type": "string",
+            "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+          },
+          "provider": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+          },
+          "model": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_start",
+      "description": "Start a new session in a workspace with a first task.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "task": {
+            "type": "string",
+            "description": "`start`/`run`: the self-contained first task for a new Session; `run` uses `text` when omitted."
+          },
+          "title": {
+            "type": "string",
+            "description": "`start`/`run`: the new Session's durable purpose title; optional, derived from the task when omitted."
+          },
+          "agentPreset": {
+            "type": "string",
+            "description": "`run`/`start`: the preset the new Session runs (for example `reviewer`, `actor`, or `subagent-slim`); omit for the deployment default. A reused Session keeps its recorded preset, so this is accepted only when the dispatch starts a new Session."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+          },
+          "provider": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional LLM provider id; requires `model`."
+          },
+          "model": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional model id; requires `provider`."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_stop",
+      "description": "Stop the running turn of a session without admitting new input.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_tasks",
+      "description": "Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's alignment against the referenced card version, when the task has one, and is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. A task carries a dispatch budget — `maxRounds`, `maxTokens`, and `maxWallClockMs`, defaulting to 3 dispatches, 200000 context tokens, and 7200000 ms — overridable on `create`; `run` / `start` refuse a dispatch that would exceed it (`WORKSPACE_BUDGET_EXCEEDED`) and deliver nothing. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list` returns summaries; `get` returns one task; `decisions` reads the workspace ledger; `create`, `update`, and `receipt` mutate.",
+            "enum": [
+              "list",
+              "get",
+              "create",
+              "update",
+              "receipt",
+              "decisions"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "waiting_review",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+          },
+          "query": {
+            "type": "string",
+            "description": "`decisions` only: a decision id or a term; omit to read the resident set."
+          },
+          "dispatcherSessionId": {
+            "type": "string",
+            "description": "`decisions` only: keep the rows that Session decided. Combine with `turn` to read one turn of it, or omit both to read every row it decided."
+          },
+          "turn": {
+            "type": "integer",
+            "description": "`decisions` only: keep the rows belonging to this turn of `dispatcherSessionId`."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`decisions` only: keep the dispatch rows or the judgment rows.",
+            "enum": [
+              "dispatch",
+              "judgment"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Short task title; defaults to the goal's first line."
+          },
+          "goal": {
+            "type": "string",
+            "description": "What the task must achieve; required by `create`."
+          },
+          "acceptance": {
+            "type": "array",
+            "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "boundaries": {
+            "type": "array",
+            "description": "Boundaries the executor must respect; optional, defaults to none.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outputForm": {
+            "type": "array",
+            "description": "Expected deliverable items the card's output form requires.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
+          },
+          "intentVersion": {
+            "type": "integer",
+            "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
+          },
+          "coverage": {
+            "type": "array",
+            "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "point": {
+                  "type": "string",
+                  "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
+                },
+                "brief": {
+                  "type": "string",
+                  "description": "Exact text of the task-brief item that covers the point."
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "point",
+                "brief"
+              ]
+            }
+          },
+          "nonCoverage": {
+            "type": "array",
+            "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "point": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "point",
+                "reason"
+              ]
+            }
+          },
+          "alignment": {
+            "type": "object",
+            "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
+            "additionalProperties": false,
+            "properties": {
+              "intentId": {
+                "type": "string",
+                "description": "Card the checklist checks; defaults to the task's card and must match it."
+              },
+              "intentVersion": {
+                "type": "integer",
+                "description": "Card version the checklist checks; defaults to the task's version and must match it."
+              },
+              "acceptance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "satisfied",
+                        "not_satisfied",
+                        "out_of_scope"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              },
+              "boundaries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "respected",
+                        "violated"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              },
+              "outputForm": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "matched",
+                        "not_matched"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              }
+            }
+          },
+          "taskType": {
+            "type": "string",
+            "description": "Six-category task type; optional, defaults to `other`.",
+            "enum": [
+              "analysis-diagnosis",
+              "fix",
+              "test-verification",
+              "migration-deployment",
+              "design-document",
+              "other"
+            ]
+          },
+          "budget": {
+            "type": "object",
+            "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+            "additionalProperties": false,
+            "properties": {
+              "maxRounds": {
+                "type": "integer",
+                "description": "Dispatches the task may record."
+              },
+              "maxTokens": {
+                "type": "integer",
+                "description": "Context tokens a dispatch target may occupy."
+              },
+              "maxWallClockMs": {
+                "type": "integer",
+                "description": "Wall-clock milliseconds from the task's start."
+              }
+            }
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Session expected to execute the task; optional on `create`."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional one-line note."
+          },
+          "stateVersion": {
+            "type": "object",
+            "description": "`receipt`: the state-card version the executor worked from. The receipt records it and marks itself `stale` when the card has moved on; the marker never blocks the receipt.",
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer"
+              },
+              "hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "version",
+              "hash"
+            ]
+          },
+          "taskUpdatedAt": {
+            "type": "string",
+            "description": "`receipt`: a cardless task's `task.updatedAt`; required on `done`."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "workspace_tasks_create",
+      "description": "Create a dispatch task, optionally against an active intent card.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "waiting_review",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short task title; defaults to the goal's first line."
+          },
+          "goal": {
+            "type": "string",
+            "description": "What the task must achieve; required by `create`."
+          },
+          "acceptance": {
+            "type": "array",
+            "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "boundaries": {
+            "type": "array",
+            "description": "Boundaries the executor must respect; optional, defaults to none.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outputForm": {
+            "type": "array",
+            "description": "Expected deliverable items the card's output form requires.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "intentId": {
+            "type": "string",
+            "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
+          },
+          "intentVersion": {
+            "type": "integer",
+            "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
+          },
+          "coverage": {
+            "type": "array",
+            "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "point": {
+                  "type": "string",
+                  "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
+                },
+                "brief": {
+                  "type": "string",
+                  "description": "Exact text of the task-brief item that covers the point."
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "point",
+                "brief"
+              ]
+            }
+          },
+          "nonCoverage": {
+            "type": "array",
+            "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "point": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "point",
+                "reason"
+              ]
+            }
+          },
+          "taskType": {
+            "type": "string",
+            "description": "Six-category task type; optional, defaults to `other`.",
+            "enum": [
+              "analysis-diagnosis",
+              "fix",
+              "test-verification",
+              "migration-deployment",
+              "design-document",
+              "other"
+            ]
+          },
+          "budget": {
+            "type": "object",
+            "description": "`create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task.",
+            "additionalProperties": false,
+            "properties": {
+              "maxRounds": {
+                "type": "integer",
+                "description": "Dispatches the task may record."
+              },
+              "maxTokens": {
+                "type": "integer",
+                "description": "Context tokens a dispatch target may occupy."
+              },
+              "maxWallClockMs": {
+                "type": "integer",
+                "description": "Wall-clock milliseconds from the task's start."
+              }
+            }
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Session expected to execute the task; optional on `create`."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional one-line note."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_tasks_get",
+      "description": "Read one dispatch task with its receipts.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_tasks_list",
+      "description": "List the dispatch tasks of a workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "waiting_review",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20. `decisions` uses it as the archive match limit."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_tasks_receipt",
+      "description": "Append the executor receipt that checks a task against its intent card.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "waiting_review",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "alignment": {
+            "type": "object",
+            "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
+            "additionalProperties": false,
+            "properties": {
+              "intentId": {
+                "type": "string",
+                "description": "Card the checklist checks; defaults to the task's card and must match it."
+              },
+              "intentVersion": {
+                "type": "integer",
+                "description": "Card version the checklist checks; defaults to the task's version and must match it."
+              },
+              "acceptance": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "satisfied",
+                        "not_satisfied",
+                        "out_of_scope"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              },
+              "boundaries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "respected",
+                        "violated"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              },
+              "outputForm": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "point": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "matched",
+                        "not_matched"
+                      ]
+                    },
+                    "evidence": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "point",
+                    "status",
+                    "evidence"
+                  ]
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional one-line note."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_tasks_update",
+      "description": "Move a dispatch task to another state or assignee.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id. `create` requires it; reads default to the caller's workspace."
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task to read or mutate; required by `get`, `update`, and `receipt`."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only list tasks in this state, or the state `update`/`receipt` moves the task to.",
+            "enum": [
+              "pending",
+              "in_progress",
+              "waiting_review",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "Only list tasks assigned to this identity, or the assignee `update` records."
+          },
+          "note": {
+            "type": "string",
+            "description": "Optional one-line note."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
       "name": "write",
       "description": "Create or fully replace a UTF-8 text file.",
       "parameters": {
@@ -987,6 +3703,33 @@
         "required": [
           "file_path",
           "content"
+        ]
+      }
+    },
+    {
+      "name": "writing_lint",
+      "description": "Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Files to check, as paths the process can read.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "string",
+            "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+          },
+          "noInfo": {
+            "type": "boolean",
+            "description": "Drop info-severity hits from the report; default false."
+          }
+        },
+        "required": [
+          "files"
         ]
       }
     }

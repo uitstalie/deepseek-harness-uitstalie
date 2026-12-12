@@ -5,6 +5,7 @@
   - menuitem "Fork session"
   - separator
   - menuitem "Copy Session ID"
+  - menuitem "Show the workspace rules of Session action extension": Rules
   - separator
   - menuitem "Export session"
   - menuitem "Copy session ID"

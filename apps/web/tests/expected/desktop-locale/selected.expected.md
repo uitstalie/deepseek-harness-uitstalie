@@ -3,8 +3,11 @@
   - navigation:
     - button "General"
     - button "Models"
+    - button "Models.dev"
     - button "Plugins"
     - button "Agent presets"
+    - button "Capabilities"
+    - button "Memory"
   - button "Open configuration file"
   - button "Close"
   - heading "General" [level=2]

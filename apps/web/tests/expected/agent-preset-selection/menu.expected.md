@@ -3,3 +3,5 @@
   - menuitem "PTC mode Includes all Standard mode capabilities. Better suited to tasks that call tools in batches and then filter, organize, deduplicate, count, or summarize the results."
   - menuitem "Minimal mode The agent uses a terminal and image reading, with context compaction. Useful for testing and comparing its basic performance."
   - menuitem "Creator mode Customize DSH through conversation. Let the agent write plugins that add features or UI, or combine tools and prompts to create your own mode."
+  - menuitem "Allround Creator mode plus the Office tools."
+  - menuitem "Subagent slim The mode a spawned worker runs, with file, shell, skill, and job reads."

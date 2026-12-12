@@ -3,9 +3,12 @@
   - navigation:
     - button "通用设置"
     - button "模型"
+    - button "模型目录"
     - button "插件管理"
     - button "Agent 预设"
     - button "远程连接"
+    - button "能力"
+    - button "Memory"
   - button "打开配置文件"
   - button "关闭"
   - heading "通用设置" [level=2]
