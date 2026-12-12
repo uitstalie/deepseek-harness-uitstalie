@@ -2,13 +2,13 @@
  * Conflict-escalation tests: the similarity measure, the fixed text, and the
  * runtime-context snapshot the loop commits after a repeated correction.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import LlmRuntime, { createUserMessage } from '@deepseek-ai/dsh-llm'
+import LlmRuntime, { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
-import { type SessionId } from '@deepseek-ai/dsh-session'
+import { type Session, type SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -16,7 +16,8 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import { jaccard, escalationText } from '../src/conflict-context.ts'
+import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { ConflictEscalation, jaccard, escalationText } from '../src/conflict-context.ts'
 import { MockAdapter, textResponse } from './mock-adapter.ts'
 
 /** One agent-loop context with a scripted adapter and optional conflict switch. */
@@ -167,5 +168,110 @@ describe('conflict escalation in the loop', () => {
     await waitForIdle(ctx, agent)
     expect(snapshotTexts(agent).join('\n')).not.toContain('Repeated correction')
     await ctx.fiber.dispose()
+  })
+})
+
+/** One committed turn: the user request, the assistant reply, and the turn boundary. */
+function appendTurn(session: Session, turn: number, request: string, reply: string): void {
+  session.append('turn/start', { turn })
+  session.append('user/message', createUserMessage({
+    content: [{ type: 'text', text: request }],
+    source: { kind: 'user' },
+  }), { surfaceOp: 'append' })
+  session.append('assistant/message', {
+    turn,
+    step: 1,
+    message: createAssistantMessage({
+      content: [{ type: 'text', text: reply }],
+      source: { provider: 'mock', model: 'mock' },
+    }),
+    stream: [],
+  }, { surfaceOp: 'append' })
+  session.append('turn/end', { turn, reason: { kind: 'completed' } })
+}
+
+describe('ConflictEscalation reads the trailing window of committed events', () => {
+  /** One live Session whose events the detector reads directly. */
+  async function escalationSession(): Promise<Session> {
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionStore)
+    return createLiveSession(ctx, { id: brandString<SessionId>('conflict-window') })
+  }
+
+  it('fires on two corrections after a completion claim', async () => {
+    const session = await escalationSession()
+    appendTurn(session, 1, REQUEST, '已改好')
+    appendTurn(session, 2, CORRECTION, '已改好')
+    appendTurn(session, 3, CORRECTION, '已改好')
+    expect(new ConflictEscalation().section(session.snapshotEvents()))
+      .toContain('rejected the same request 2 times')
+  })
+
+  it('reaches the same verdict with unrelated and runtime-context events in front', async () => {
+    const session = await escalationSession()
+    for (let turn = 1; turn <= 20; turn += 1) {
+      session.append('turn/start', { turn })
+      session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: 'Current runtime context: none.' }],
+        source: { kind: 'runtime-context' },
+      }), { surfaceOp: 'append' })
+      session.append('assistant/message', {
+        turn,
+        step: 1,
+        message: createAssistantMessage({
+          content: [{ type: 'text', text: '已改好' }],
+          source: { provider: 'mock', model: 'mock' },
+        }),
+        stream: [],
+      }, { surfaceOp: 'append' })
+      session.append('turn/end', { turn, reason: { kind: 'completed' } })
+    }
+    appendTurn(session, 21, REQUEST, '已改好')
+    appendTurn(session, 22, CORRECTION, '已改好')
+    appendTurn(session, 23, CORRECTION, '已改好')
+    expect(new ConflictEscalation().section(session.snapshotEvents()))
+      .toContain('rejected the same request 2 times')
+  })
+
+  it('stays silent below the window and without a repeated correction', async () => {
+    const short = await escalationSession()
+    appendTurn(short, 1, REQUEST, '已改好')
+    appendTurn(short, 2, CORRECTION, '已改好')
+    expect(new ConflictEscalation().section(short.snapshotEvents())).toBe('')
+
+    const unrepeated = await escalationSession()
+    appendTurn(unrepeated, 1, REQUEST, '已改好')
+    appendTurn(unrepeated, 2, CORRECTION, '已改好')
+    appendTurn(unrepeated, 3, '把界面主题换成深色，字体也大一点', '已改好')
+    expect(new ConflictEscalation().section(unrepeated.snapshotEvents())).toBe('')
+  })
+
+  it('stays silent when no assistant message claims completion', async () => {
+    const session = await escalationSession()
+    appendTurn(session, 1, REQUEST, '我先查一下')
+    appendTurn(session, 2, CORRECTION, '我继续查')
+    appendTurn(session, 3, CORRECTION, '我还在查')
+    expect(new ConflictEscalation().section(session.snapshotEvents())).toBe('')
+  })
+
+  it('stays silent when a new request follows the corrections', async () => {
+    const session = await escalationSession()
+    appendTurn(session, 1, REQUEST, '已改好')
+    appendTurn(session, 2, CORRECTION, '已改好')
+    appendTurn(session, 3, CORRECTION, '已改好')
+    appendTurn(session, 4, '把界面主题换成深色，字体也大一点', '已改好')
+    expect(new ConflictEscalation().section(session.snapshotEvents())).toBe('')
+  })
+
+  it('counts every correction the full window holds', async () => {
+    const session = await escalationSession()
+    appendTurn(session, 1, REQUEST, '已改好')
+    appendTurn(session, 2, CORRECTION, '已改好')
+    appendTurn(session, 3, CORRECTION, '已改好')
+    appendTurn(session, 4, CORRECTION, '已改好')
+    expect(new ConflictEscalation().section(session.snapshotEvents()))
+      .toContain('rejected the same request 3 times')
   })
 })

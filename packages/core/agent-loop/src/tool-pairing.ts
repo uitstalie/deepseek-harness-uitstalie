@@ -135,24 +135,99 @@ const syntheticResult = (callId: ToolCallId): ToolResultMessage => ({
  * @returns the repaired history, the repairs it made, and the orphan or duplicate results it dropped.
  */
 export const pairToolCalls = (messages: readonly Message[]): ToolPairingResult => {
-  const out: Message[] = []
-  const repairs: ToolPairRepair[] = []
-  const dropped: ToolPairDrop[] = []
-  // Every assistant call in the history, before the walk: a tool result matching none of them is
-  // an orphan (its assistant message was compacted or replaced away) and cannot be sent.
-  const knownCalls = new Set<ToolCallId>()
-  for (const message of messages) {
+  const targets: PairingTargets = {
+    out: [],
+    repairs: [],
+    dropped: [],
+    knownCalls: new Set<ToolCallId>(),
+  }
+  walkPairing(messages, 0, targets, new Set<ToolCallId>(), new Set<number>())
+  return Object.freeze({
+    messages: targets.out,
+    repairs: Object.freeze(targets.repairs),
+    dropped: Object.freeze(targets.dropped),
+  })
+}
+
+/** Mutable arrays one walk fills, and the call ids it has to recognize across walks. */
+interface PairingTargets {
+  readonly out: Message[]
+  readonly repairs: ToolPairRepair[]
+  readonly dropped: ToolPairDrop[]
+  /** Every assistant call id the walk has seen; a result matching none of them is an orphan. */
+  readonly knownCalls: Set<ToolCallId>
+}
+
+/** What one walk decided, including how much of its output a later message can still revise. */
+interface PairingWalk {
+  /** First call group answered with a synthetic result, or undefined when none was. */
+  readonly revisableFrom: number | undefined
+  /** Lengths of the arrays before {@link revisableFrom}: the part no later message can move. */
+  readonly prefixOut: number
+  readonly prefixRepairs: number
+  readonly prefixDropped: number
+  /** Calls answered before {@link revisableFrom} opened. */
+  readonly settledAnswers: readonly ToolCallId[]
+  /** Answer positions the final prefix already moved into a slot, by message index. */
+  readonly settledRelocations: readonly number[]
+}
+
+/** One open call group and how much of the output predates it. */
+interface OpenGroup {
+  readonly start: number
+  readonly out: number
+  readonly repairs: number
+  readonly dropped: number
+  readonly settled: number
+  readonly relocated: number
+}
+
+/**
+ * Fold messages from `start` into the given arrays, answering every open call.
+ *
+ * A walk from index 0 over the whole history is the authoritative pairing. A walk that continues a
+ * previous one starts at the assistant message that opened the first call group it answered with a
+ * synthetic result: every earlier group is final, and that group can still take an answer arriving
+ * later.
+ * @param messages - the derived request history (not mutated).
+ * @param start - first index to fold; everything before it is already in the targets.
+ * @param targets - arrays to append to and the assistant call ids already known.
+ * @param settled - calls answered before `start`.
+ * @param settledRelocations - answer positions before `start` already moved into their slot.
+ * @returns how much of the appended output a later message can still revise, and what settlement
+ * absorbs once the walk has folded everything before that group.
+ */
+function walkPairing(
+  messages: readonly Message[],
+  start: number,
+  targets: PairingTargets,
+  settled: ReadonlySet<ToolCallId>,
+  settledRelocations: ReadonlySet<number>,
+): PairingWalk {
+  const { out, repairs, dropped, knownCalls } = targets
+  for (let index = start; index < messages.length; index += 1) {
+    // The loop bound keeps index inside messages.
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const message = messages[index]!
     if (message.role !== 'assistant') continue
     for (const block of message.content) {
       if (block.type === 'tool-call') knownCalls.add(block.id)
     }
   }
-  // Calls already answered, either by their own result or by a synthetic one.
-  const answered = new Set<ToolCallId>()
-  // Every real answer in the history, by call id, in transcript order. A call closed out of its
-  // window takes the answer from here instead of receiving a second, synthetic one.
+  // Calls this walk answered, layered over the settled ones instead of copying that set.
+  const answeredHere = new Set<ToolCallId>()
+  const answeredOrder: ToolCallId[] = []
+  const answer = (callId: ToolCallId): void => {
+    answeredHere.add(callId)
+    answeredOrder.push(callId)
+  }
+  // Every real answer the walk may still reach, by call id, in transcript order. A call closed out
+  // of its window takes its answer from here instead of receiving a second, synthetic one. Answers
+  // before `start` sit in messages no group can reach, so they are not collected.
   const answers = new Map<ToolCallId, number[]>()
-  for (const [index, message] of messages.entries()) {
+  for (let index = start; index < messages.length; index += 1) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const message = messages[index]!
     if (message.role !== 'tool') continue
     const positions = answers.get(message.toolCallId)
     if (positions === undefined) answers.set(message.toolCallId, [index])
@@ -160,39 +235,61 @@ export const pairToolCalls = (messages: readonly Message[]): ToolPairingResult =
   }
   // Answers already emitted early; their original position is skipped when the walk reaches it.
   const relocated = new Set<number>()
+  const relocatedOrder: number[] = []
   // Calls the most recent assistant message opened, in order, with their names for diagnostics.
   let open: readonly { id: ToolCallId; name: string }[] = []
   let openIndex = -1
+  let group: OpenGroup | undefined
+  // The earliest group the pass answered synthetically, and the output that predates it. A later
+  // message can still answer one of its calls and take that slot, so everything from here on is
+  // provisional; a group whose every call already had its own result cannot change again.
+  let revisable: OpenGroup | undefined
   const realAnswer = (callId: ToolCallId): Message | undefined => {
     const positions = answers.get(callId)
     while (positions !== undefined && positions.length > 0) {
       const index = positions.shift() as number
       // Only an answer after its own assistant message can fill that call's slot, and each real
       // answer serves one slot: the duplicate case this pass exists to prevent.
-      if (index <= openIndex || relocated.has(index)) continue
+      if (index <= openIndex || relocated.has(index) || settledRelocations.has(index)) continue
       relocated.add(index)
+      relocatedOrder.push(index)
       return messages[index]
     }
     return undefined
   }
   const flush = (): void => {
+    let synthesized = false
     for (const call of open) {
-      out.push(realAnswer(call.id) ?? syntheticResult(call.id))
-      answered.add(call.id)
+      const real = realAnswer(call.id)
+      if (real === undefined) synthesized = true
+      out.push(real ?? syntheticResult(call.id))
+      answer(call.id)
       repairs.push({ messageIndex: openIndex, callId: call.id, name: call.name })
     }
+    if (synthesized && revisable === undefined) revisable = group
     open = []
     openIndex = -1
+    group = undefined
   }
-  for (const [index, message] of messages.entries()) {
+  for (let index = start; index < messages.length; index += 1) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const message = messages[index]!
     // An answer this pass already moved into its slot; emitting it here would duplicate it.
-    if (relocated.has(index)) continue
+    if (relocated.has(index) || settledRelocations.has(index)) continue
     if (message.role === 'assistant') {
       // A new assistant message ends the answering window of the previous one: providers reject a
       // second assistant message while a call is still open, so the open calls are answered now.
       flush()
       const calls = message.content.filter(block => block.type === 'tool-call')
       if (calls.length > 0) {
+        group = {
+          start: index,
+          out: out.length,
+          repairs: repairs.length,
+          dropped: dropped.length,
+          settled: answeredOrder.length,
+          relocated: relocatedOrder.length,
+        }
         open = calls.map(block => ({ id: (block as { id: ToolCallId }).id, name: (block as { name: string }).name }))
         openIndex = index
       }
@@ -207,11 +304,14 @@ export const pairToolCalls = (messages: readonly Message[]): ToolPairingResult =
       const position = open.findIndex(call => call.id === message.toolCallId)
       if (position >= 0) {
         open = open.filter((_, at) => at !== position)
-        answered.add(message.toolCallId)
+        answer(message.toolCallId)
         out.push(message)
         continue
       }
-      dropped.push({ callId: message.toolCallId, reason: answered.has(message.toolCallId) ? 'duplicate' : 'orphan' })
+      dropped.push({
+        callId: message.toolCallId,
+        reason: answeredHere.has(message.toolCallId) || settled.has(message.toolCallId) ? 'duplicate' : 'orphan',
+      })
       continue
     }
     // Any other role (user, system, developer) also ends the answering window.
@@ -219,5 +319,91 @@ export const pairToolCalls = (messages: readonly Message[]): ToolPairingResult =
     out.push(message)
   }
   flush()
-  return Object.freeze({ messages: out, repairs: Object.freeze(repairs), dropped: Object.freeze(dropped) })
+  return {
+    revisableFrom: revisable?.start,
+    prefixOut: revisable?.out ?? out.length,
+    prefixRepairs: revisable?.repairs ?? repairs.length,
+    prefixDropped: revisable?.dropped ?? dropped.length,
+    settledAnswers: answeredOrder.slice(0, revisable?.settled ?? answeredOrder.length),
+    settledRelocations: relocatedOrder.slice(0, revisable?.relocated ?? relocatedOrder.length),
+  }
+}
+
+/**
+ * Incremental pairing for the successive requests of one Session.
+ *
+ * The derived history only grows while the surface content generation is unchanged. A call group the
+ * pass answered with its own results is final: a later duplicate is dropped without moving it. A
+ * group that needed a synthetic answer is not: its call was still unanswered when the group closed,
+ * so an answer arriving afterwards is relocated into that slot. Every message before the first such
+ * group is therefore final, and each call re-folds from there and reuses the output before it. A new
+ * content generation can rewrite earlier messages, so it drops the cache.
+ *
+ * {@link pairToolCalls} over the same messages is the authoritative result for that history; this
+ * class must return exactly its messages, repairs, and drops.
+ */
+export class ToolPairing {
+  /** Content generation the cached prefix was folded under. */
+  private generation = -1
+  /** First message index the next walk revisits. */
+  private stableFrom = 0
+  /** Cached output; a caller may freeze it but must not mutate it. */
+  private stableOut: Message[] = []
+  private stableRepairs: ToolPairRepair[] = []
+  private stableDropped: ToolPairDrop[] = []
+  /** Assistant call ids seen by every walk so far; ids only ever join this set. */
+  private readonly knownCalls = new Set<ToolCallId>()
+  /** Calls answered before {@link stableFrom}. */
+  private readonly settledAnswers = new Set<ToolCallId>()
+  /** Answer positions the final prefix already moved into their slot. */
+  private readonly settledRelocations = new Set<number>()
+
+  /**
+   * Answer pending calls for one derived history.
+   * @param messages - the derived request history (not mutated).
+   * @param contentGeneration - the surface content generation `messages` was derived under.
+   * @returns the same result {@link pairToolCalls} produces for these messages.
+   */
+  pair(messages: readonly Message[], contentGeneration: number): ToolPairingResult {
+    if (contentGeneration !== this.generation || messages.length < this.stableFrom) {
+      this.reset(contentGeneration)
+    }
+    const targets: PairingTargets = {
+      out: this.stableOut.slice(),
+      repairs: this.stableRepairs.slice(),
+      dropped: this.stableDropped.slice(),
+      knownCalls: this.knownCalls,
+    }
+    const walk = walkPairing(messages, this.stableFrom, targets, this.settledAnswers, this.settledRelocations)
+    for (const callId of walk.settledAnswers) this.settledAnswers.add(callId)
+    for (const index of walk.settledRelocations) this.settledRelocations.add(index)
+    if (walk.revisableFrom === undefined) {
+      this.stableFrom = messages.length
+      this.stableOut = targets.out
+      this.stableRepairs = targets.repairs
+      this.stableDropped = targets.dropped
+    } else {
+      this.stableFrom = walk.revisableFrom
+      this.stableOut = targets.out.slice(0, walk.prefixOut)
+      this.stableRepairs = targets.repairs.slice(0, walk.prefixRepairs)
+      this.stableDropped = targets.dropped.slice(0, walk.prefixDropped)
+    }
+    return Object.freeze({
+      messages: targets.out,
+      repairs: Object.freeze(targets.repairs),
+      dropped: Object.freeze(targets.dropped),
+    })
+  }
+
+  /** Forget every cached part because earlier messages may have changed. */
+  private reset(contentGeneration: number): void {
+    this.generation = contentGeneration
+    this.stableFrom = 0
+    this.stableOut = []
+    this.stableRepairs = []
+    this.stableDropped = []
+    this.knownCalls.clear()
+    this.settledAnswers.clear()
+    this.settledRelocations.clear()
+  }
 }

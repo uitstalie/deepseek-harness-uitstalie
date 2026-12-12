@@ -56,14 +56,6 @@ interface UserObservation {
   readonly hasImage: boolean
 }
 
-/** One assistant message and its seq. */
-interface AssistantObservation {
-  /** Committed event seq. */
-  readonly seq: SessionSeq
-  /** Concatenated text blocks, lowercased for the claim scan. */
-  readonly text: string
-}
-
 /**
  * Character 2-gram Jaccard similarity of two messages.
  * @param left - first message.
@@ -98,8 +90,7 @@ export class ConflictEscalation {
    * @returns the escalation text, or '' when the reminder does not apply.
    */
   section(events: readonly SessionEvent[]): string {
-    const users = userObservations(events)
-    const window = users.slice(-CONFLICT_WINDOW)
+    const window = trailingUserObservations(events)
     // The window needs the original request plus at least two corrections.
     if (window.length < 3) return ''
     const original = window[0]
@@ -126,10 +117,20 @@ export class ConflictEscalation {
   }
 }
 
-/** Collect the committed user messages the detection window may read. */
-function userObservations(events: readonly SessionEvent[]): UserObservation[] {
+/**
+ * Collect the trailing committed user messages the detection window reads, oldest first.
+ *
+ * A long Session's earlier user messages are outside every window this detector can reach, so the
+ * scan stops once the window is full instead of observing the whole history for one assembly.
+ * @param events - committed Session events, oldest first.
+ * @returns at most {@link CONFLICT_WINDOW} observations, oldest first.
+ */
+function trailingUserObservations(events: readonly SessionEvent[]): UserObservation[] {
   const users: UserObservation[] = []
-  for (const event of events) {
+  for (let index = events.length - 1; index >= 0 && users.length < CONFLICT_WINDOW; index -= 1) {
+    // The loop bound keeps index inside events.
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const event = events[index]!
     if (event.type !== 'user/message' || event.data.source.kind !== 'user') continue
     const blocks = event.data.content
     users.push({
@@ -138,20 +139,7 @@ function userObservations(events: readonly SessionEvent[]): UserObservation[] {
       hasImage: blocks.some(block => block.type === 'image'),
     })
   }
-  return users
-}
-
-/** Collect the committed assistant messages with their seq. */
-function assistantObservations(events: readonly SessionEvent[]): AssistantObservation[] {
-  const assistants: AssistantObservation[] = []
-  for (const event of events) {
-    if (event.type !== 'assistant/message') continue
-    assistants.push({
-      seq: event.seq,
-      text: event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').toLowerCase(),
-    })
-  }
-  return assistants
+  return users.reverse()
 }
 
 /** Whether one candidate restates the earlier request and reads as a correction. */
@@ -162,8 +150,16 @@ function isCorrection(original: string, candidate: string): boolean {
 
 /** Whether an assistant message after the first correction claims completion. */
 function hasCompletionClaim(events: readonly SessionEvent[], since: SessionSeq): boolean {
-  return assistantObservations(events)
-    .some(message => message.seq > since && COMPLETION_WORDS.some(word => message.text.includes(word.toLowerCase())))
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const event = events[index]!
+    if (event.seq <= since) break
+    if (event.type !== 'assistant/message') continue
+    const text = event.data.message.content.flatMap(block => block.type === 'text' ? [block.text] : [])
+      .join('\n').toLowerCase()
+    if (COMPLETION_WORDS.some(word => text.includes(word.toLowerCase()))) return true
+  }
+  return false
 }
 
 /** The turn of the newest `turn/start`, or 0 before the first turn. */

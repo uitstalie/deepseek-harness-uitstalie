@@ -42,7 +42,7 @@ import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
 import { RuntimeContextProjection } from './runtime-context.ts'
 import { AssistantStreamAttempt } from './assistant-stream.ts'
 // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, request-local tool-pair repair before provider calls
-import { pairToolCalls } from './tool-pairing.ts'
+import { ToolPairing } from './tool-pairing.ts'
 // END uitstalie-deepseek-flash
 
 /** Projected facts consumed by this driver; registration stays with the factory. */
@@ -138,6 +138,8 @@ export class ReactLoopAgent implements Agent {
   private assistantAttemptCounter = 0
   /** Identities fully frozen by this loop; weak references do not retain replaced history. */
   private readonly frozenMessages = new WeakSet<Message>()
+  /** Pairing state reused across this loop's requests; only the growing tail is re-folded. */
+  private readonly toolPairing = new ToolPairing()
 
   constructor(
     private loopCtx: Context,
@@ -735,7 +737,7 @@ export class ReactLoopAgent implements Agent {
     // its window, and strict providers reject the whole request with an error the Session cannot
     // BEGIN uitstalie-deepseek-flash, 2026/11/16, DH-311, request-local tool-pair repair before provider calls
     // recover from. The repair is request-local — the log and derived history keep the truth.
-    const paired = pairToolCalls(boundaryMessages)
+    const paired = this.toolPairing.pair(boundaryMessages, surfaceGeneration)
     if (paired.repairs.length > 0) {
       session.append('agent/tool-pair-repair', {
         turn: position.turn,
