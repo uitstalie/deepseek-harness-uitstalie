@@ -6,10 +6,10 @@
 // Zero model calls: the switch is settings/llm-domain traffic only, so there
 // is no fixture and a stray stream would fail loud because the adapter registry is empty. Both
 // routes are declared host-side (not through the UI, which has its own
-// scenario) through the pi-ai adapter the shipped tree already mounts: a
+// scenario) through the llm-plus adapter the shipped tree already mounts: a
 // fixture-less scaffold registers no adapter at all, so the routes the
 // picker offers — and the one the composer must start on — have to come from
-// somewhere, and settings profiles are the product's own way to add them.
+// somewhere, and the adapter's routes section is the product's own way to add them.
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -62,17 +62,17 @@ describe('web e2e: the composer model switch is the default for later sessions',
     // Declared through the settings seam rather than the Models page: this
     // scenario is about the composer, and the declaring flow is covered by
     // models-settings.e2e.
-    await scaffold.ctx.settings.update('llm-pi-ai', {
-      providers: {
+    await scaffold.ctx.settings.update('llm-plus', {
+      routes: {
         [START_ROUTE]: {
+          protocol: 'openai-completions',
           displayName: 'Origin Gateway',
-          api: 'openai-completions',
           baseURL: 'https://gateway.origin.example/v1',
           models: [{ id: START_MODEL, name: 'Origin Large' }],
         },
         [ROUTE]: {
+          protocol: 'openai-completions',
           displayName: 'Acme Gateway',
-          api: 'openai-completions',
           baseURL: 'https://gateway.acme.example/v1',
           models: [{ id: MODEL, name: 'Acme Large' }, { id: 'acme-small', name: 'Acme Small' }],
         },
@@ -356,9 +356,9 @@ describe('web e2e: the composer model switch is the default for later sessions',
   it('hides search only in the button menu when four models remain', async () => {
     const trigger = page.getByRole('button', { name: /^选择模型/ })
     const search = page.getByRole('searchbox', { name: '搜索模型…' })
-    const setModels = (expanded: boolean) => scaffold.ctx.settings.update('llm-pi-ai', {
-      providers: { [ROUTE]: {
-        displayName: 'Acme Gateway', api: 'openai-completions', baseURL: 'https://gateway.acme.example/v1',
+    const setModels = (expanded: boolean) => scaffold.ctx.settings.update('llm-plus', {
+      routes: { [ROUTE]: {
+        protocol: 'openai-completions', displayName: 'Acme Gateway', baseURL: 'https://gateway.acme.example/v1',
         models: expanded ? [{ id: MODEL, name: 'Acme Large' }, { id: 'acme-small', name: 'Acme Small' }]
           : [{ id: MODEL, name: 'Acme Large' }],
       } },
@@ -649,8 +649,8 @@ describe('web e2e: the composer model switch is the default for later sessions',
 
     // Removing the selected provider preserves the other route and the saved
     // selection. A merge update would retain the removed profile.
-    await scaffold.ctx.settings.replace('llm-pi-ai', { providers: {
-      [START_ROUTE]: { displayName: 'Origin Gateway', api: 'openai-completions',
+    await scaffold.ctx.settings.replace('llm-plus', { routes: {
+      [START_ROUTE]: { protocol: 'openai-completions', displayName: 'Origin Gateway',
         baseURL: 'https://gateway.origin.example/v1', models: [{ id: START_MODEL, name: 'Origin Large' }] },
     } })
 

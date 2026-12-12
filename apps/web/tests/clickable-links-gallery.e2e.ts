@@ -169,16 +169,19 @@ const CALLS: GalleryCall[] = [
     name: 'bash',
     args: { command: 'pnpm run lint', description: 'Run the lint gate', workdir: 'site' },
     result: 'style.css: unexpected hex literal\n[exit code: 1]',
+    meta: { output: 'style.css: unexpected hex literal\n', exitCode: 1 },
   },
   {
     name: 'bash',
     args: { command: 'pnpm run lint:styles', description: LONG_COMMAND_DESCRIPTION, workdir: 'site' },
     result: 'theme.css: unexpected hex literal\n[exit code: 1]',
+    meta: { output: 'theme.css: unexpected hex literal\n', exitCode: 1 },
   },
   {
     name: 'bash',
     args: { command: 'pnpm run build', description: 'Build the site', workdir: 'site' },
     result: '(no output)\n[timed out after 100ms]\n[exit code: null]',
+    meta: { output: '(no output)\n[timed out after 100ms]\n', exitCode: null },
   },
   {
     name: 'web_search',

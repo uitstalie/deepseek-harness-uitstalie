@@ -170,7 +170,10 @@ const review = () => ({ pending: null, published: [], replies: {}, resolved: {},
 /** The signed-in reviewer, who did not open the pull requests. */
 const VIEWER = 'lin'
 /** One review comment node by \`login\`, which the viewer may change when it is the viewer's own. */
-const commentNode = (id, body, login, pending) => ({ id, state: pending ? 'PENDING' : 'SUBMITTED', createdAt: '2026-10-09T01:00:00Z',
+// A thread comment is dated relative to the run: its row renders a relative
+// age, and a fixed instant would move the golden into a later bucket as the
+// calendar advances.
+const commentNode = (id, body, login, pending) => ({ id, state: pending ? 'PENDING' : 'SUBMITTED', createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
   url: pending ? null : 'https://github.com/octo/demo/pull/7#discussion_' + id, body,
   viewerCanUpdate: login === VIEWER, viewerCanDelete: login === VIEWER, author: { __typename: 'User', login, avatarUrl: null } })
 if (args[0] === 'api' && args[1] === 'graphql' && args.includes('--input')) {

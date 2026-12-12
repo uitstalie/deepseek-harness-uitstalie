@@ -241,7 +241,8 @@ describe('web e2e: fresh round trip through the real assembly', () => {
     const paragraphs = system.split('\n\n')
     expect(paragraphs.slice(0, 2)).toEqual([
       'You are an AI agent powered by DeepSeek Harness.',
-      'You are a coding agent powered by the deepseek-v4-flash model.',
+      // The branch's persona bundle replaces the upstream coding-agent line.
+      'You are 大肥鱼, running inside DeepSeek Harness on deepseek-v4-flash, serving as the standard.',
     ])
     const cwd = agent.session.header.cwd
     if (cwd === undefined) throw new Error('the Web session has no working directory')

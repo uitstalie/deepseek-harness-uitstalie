@@ -31,13 +31,16 @@ it.each(['https://registry.npmjs.org/', MIRROR])('selects the fastest responding
       const profile = join(scaffold.harnessHome, 'profiles', 'scaffold')
       const manifestPath = join(profile, 'package.json')
       // Node stands in for pnpm. `config` names npm's own registry as pnpm's own, so the mirror is a fallback for it.
-      // `view` answers only when asked at the mirror: pnpm's own registry times out, the way an unreachable
-      // registry.npmjs.org does, and pnpm prints the refusal as JSON on stdout. `add` fails its first run wherever
-      // it is asked, naming the registry, and installs the package on the next; the Host moves it on to the next registry.
+      // `view` answers for the registry pnpm itself names, and refuses only a registry the caller pins away from the
+      // mirror: pnpm's own registry is unreachable for the inspection, which is why the Host moves on, while the
+      // second install attempt and the compatibility pre-check that follows it run against that same reachable
+      // registry. `add` fails its first run wherever it is asked, naming the registry, and installs the package on
+      // the next; the Host moves it on to the next registry.
       await writeFile(join(profile, 'config'), 'console.log("https://registry.npmjs.org/")\n')
       await writeFile(join(profile, 'view'), `
         require('node:fs').appendFileSync('.registry-lookups', JSON.stringify(process.argv) + '\\n');
-        if (!process.argv.includes('--registry=${MIRROR}')) {
+        const pinned = process.argv.find(argument => argument.startsWith('--registry='));
+        if (pinned !== undefined && pinned !== '--registry=${MIRROR}') {
           console.log(JSON.stringify({ error: { code: 'ERR_PNPM_META_FETCH_FAIL', message: 'GET https://registry.npmjs.org/mirrored-package: request timed out (ETIMEDOUT)' } }));
           process.exitCode = 1;
         } else {

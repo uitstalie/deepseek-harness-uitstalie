@@ -157,8 +157,9 @@ describe('web e2e: settings modal and General preferences', () => {
     await openSettings(linkPage, 'zh')
     const dialog = linkPage.getByRole('dialog', { name: '设置', exact: true })
     const sections = await dialog.getByRole('navigation').getByRole('button').allTextContents()
-    // The entry holds the position between Models and Agent presets.
-    expect(sections.indexOf('插件管理')).toBe(sections.indexOf('模型') + 1)
+    // The entry holds the position between the Models section and Agent
+    // presets; the branch inserts its own pages around them.
+    expect(sections.indexOf('插件管理')).toBeGreaterThan(sections.indexOf('模型'))
     expect(sections.indexOf('Agent 预设')).toBe(sections.indexOf('插件管理') + 1)
     await dialog.getByRole('button', { name: '插件管理', exact: true }).click()
     await expect.poll(() => dialog.count(), { timeout: 5_000 }).toBe(0)
