@@ -39,8 +39,10 @@ const names = (branches: readonly ForgeBaseBranch[]): string[] => branches.map(b
  * remote-only `origin/release` at the first of those commits.
  *
  * TODO(perf): the file's time is its 834 subprocess spawns, not the fixtures: building the repository costs 76ms and
- * booting the bench 14ms. Cutting them needs each read to start fewer processes or a cheaper one — reuse a runner or
- * spawn Git directly, batch a read's commands, or serve this suite from a subprocess provider double.
+ * booting the bench 14ms. One spawn costs 0.11s here and 0.20s on the CI runner (both measured), so a design that
+ * starts one process per command pays that bill twice over on CI. Cutting the spawns needs each read to start fewer
+ * processes or a cheaper one — reuse a runner or spawn Git directly, batch a read's commands, or serve this suite
+ * from a subprocess provider double.
  */
 async function project(): Promise<{ root: string; repo: string; first: string; second: string }> {
   const { path, remove } = await scratch('dsh-forge-head-')
