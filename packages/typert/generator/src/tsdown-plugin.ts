@@ -12,27 +12,21 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
-import ts from 'typescript'
 import { writePackageArtifacts, writeWorkspaceArtifacts } from './artifact-files.ts'
 import { findWorkspaceRoot, hasTypertExport, WorkspaceTypertGenerator } from './workspace.ts'
 import type { WorkspaceEmitResult } from './workspace.ts'
 import type { TypertFace } from './model.ts'
 import type { WorkspaceWorkerRequest, WorkspaceWorkerResponse } from './worker.ts'
+import { decoratorPlugin } from './decorator-lowering.ts'
+import type { DecoratorPlugin } from './decorator-lowering.ts'
 
-/** The subset of the rolldown plugin contract used here (structural; avoids a rolldown type dependency). */
-interface TypertPlugin {
-  name: string
+export { decoratorPlugin }
+
+/** The subset of the rolldown plugin contract this module implements (structural; avoids a rolldown type dependency). */
+interface TypertPlugin extends DecoratorPlugin {
   buildStart: (options: { cwd: string }) => void
-  transform: {
-    filter: { id: RegExp }
-    handler: (code: string, id: string) => { code: string; map: string | undefined } | undefined
-  }
   writeBundle: (options: { dir?: string }) => Promise<void>
 }
-
-/** A module id whose path (before any `?query`) names a TypeScript source. */
-const TYPESCRIPT_MODULE = /^[^?]*\.[cm]?tsx?(?:\?|$)/
-const DECORATOR_SYNTAX = /^\s*@[A-Za-z_$][\w$]*/m
 
 // Full builds and typecheck own TypeScript diagnostics. Benchmark-only emission
 // defers them to the required full-build CI jobs; Typert generates reflection
@@ -56,38 +50,6 @@ export class TypertWorkerError extends Error {
 type GenerationOutcome =
   | { readonly ok: true; readonly artifacts: readonly WorkspaceEmitResult[] }
   | { readonly ok: false; readonly error: TypertWorkerError }
-
-/**
- * Lower standard TypeScript decorators without reading or writing metadata.
- * @returns a rolldown-compatible transform without metadata generation or artifact writes.
- */
-export function decoratorPlugin(): Pick<TypertPlugin, 'name' | 'transform'> {
-  return {
-    name: 'dsh-decorators',
-    transform: {
-      // Rolldown evaluates the id filter natively, so non-TypeScript modules
-      // never cross into this JavaScript hook.
-      filter: { id: TYPESCRIPT_MODULE },
-      handler(code, id) {
-        if (!TYPESCRIPT_MODULE.test(id) || !DECORATOR_SYNTAX.test(code)) return
-        const file = id.replace(/\?.*$/su, '')
-        const result = ts.transpileModule(code, {
-          fileName: file,
-          compilerOptions: {
-            target: ts.ScriptTarget.ES2024,
-            module: ts.ModuleKind.ESNext,
-            ...(file.endsWith('x') ? { jsx: ts.JsxEmit.ReactJSX } : {}),
-            sourceMap: true,
-          },
-        })
-        return {
-          code: result.outputText.replace(/\n?\/\/# sourceMappingURL=.*$/u, '\n'),
-          map: result.sourceMapText,
-        }
-      },
-    },
-  }
-}
 
 /**
  * Create the decorator-lowering and Typert-generation plugin for generation during bundling.

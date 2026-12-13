@@ -5,7 +5,7 @@ import { ENVIRONMENT_CAPABILITIES, ENVIRONMENT_PROTOCOL_VERSION } from './src/pr
 // the daemon bundle needs has to be mounted here too: `noExternal` inlines
 // workspace sources, and a raw `@Remote` in the output is a syntax error for
 // Node and for any plain-JS parser that reads the artifact.
-import { decoratorPlugin } from '../../typert/generator/lib/types/tsdown-plugin.js'
+import { decoratorPlugin } from '../../typert/generator/src/decorator-lowering.ts'
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8')) as { version: string }
 const { engines } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { engines: { node: string } }

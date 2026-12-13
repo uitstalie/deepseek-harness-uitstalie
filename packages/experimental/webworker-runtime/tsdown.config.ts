@@ -5,7 +5,7 @@ import { defineConfig } from 'tsdown'
 import { MODULE_PROXIES, MODULE_PROXY_PREFIXES } from './src/module-proxies.ts'
 // Package-local configs do not inherit the root one. This worker bundles the
 // host tree from source, so the same decorator lowering has to be mounted here.
-import { decoratorPlugin } from '../../typert/generator/lib/types/tsdown-plugin.js'
+import { decoratorPlugin } from '../../typert/generator/src/decorator-lowering.ts'
 
 const here = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url))
 

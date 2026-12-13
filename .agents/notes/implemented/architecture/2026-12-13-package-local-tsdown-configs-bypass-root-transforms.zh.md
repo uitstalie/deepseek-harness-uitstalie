@@ -12,6 +12,8 @@ Status: implemented
 
 包内 `tsdown` 配置只要打包源码，就自己挂 `decoratorPlugin()`。规则不是「照抄根配置」，而是：一个替换了根插件列表的配置，要为被内联进来的源码所需的转换负责，而 `noExternal` 正是「源码会被内联」的标志。
 
+降级逻辑放在叶子模块 `packages/typert/generator/src/decorator-lowering.ts` 里，所有配置都从源码引它，绝不引构建产物 `lib/`。配置会被「没有构建产物」的 lane 加载：`verify-client-packages` 在干净检出上就会读包内配置，引 `lib/` 会在那条 lane 直接 `ERR_MODULE_NOT_FOUND`，而构建 lane 的解析门禁跑在构建之后、报不了这个错。叶子模块只依赖 `typescript`，Node 的类型擦除可以直接执行它。
+
 构建 lane 同时增加 `verify-built-lib-parse`：对每个 `lib/**/*.js` 跑 `node --check`，不设包白名单。它挂在 `ci-build`、在所需的构建之后运行，因为 static lane 不构建，只会扫到恰好存在的旧产物。
 
 ## 考虑过的替代方案

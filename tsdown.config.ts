@@ -1,6 +1,6 @@
 import { globSync } from 'node:fs'
 import { defineConfig } from 'tsdown'
-import { decoratorPlugin } from './packages/typert/generator/lib/types/tsdown-plugin.js'
+import { decoratorPlugin } from './packages/typert/generator/src/decorator-lowering.ts'
 import { workspacePackageGlobs } from './scripts/workspace-package-globs.ts'
 
 function isBuildFaceClient(value: unknown): boolean {

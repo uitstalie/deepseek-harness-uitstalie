@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsdown'
 // Package-local configs do not inherit the root one, so the decorator lowering
 // every bundle that inlines workspace sources needs is mounted here too.
-import { decoratorPlugin } from '../../typert/generator/lib/types/tsdown-plugin.js'
+import { decoratorPlugin } from '../../typert/generator/src/decorator-lowering.ts'
 
 /** The Node provider and its private process bootstraps are published bundles. */
 export default defineConfig([
