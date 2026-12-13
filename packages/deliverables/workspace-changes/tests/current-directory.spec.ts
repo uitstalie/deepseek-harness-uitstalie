@@ -59,7 +59,11 @@ it.each(['write', 'edit', 'str_replace_editor'] as const)('captures the resolved
   const events = agent.session.snapshotEvents()
   const result = events.find(event => event.type === 'tool/result')
   expect(result).toMatchObject({ data: { message: { isError: false } } })
-  if (name !== 'str_replace_editor') expect(result).toMatchObject({ data: { meta: { path: join(current, 'witness.txt') } } })
+  // Each mutation records the target it resolved before the directory changed,
+  // per diff; `write` has no separate top-level path beside its diffs.
+  if (name !== 'str_replace_editor') {
+    expect(result).toMatchObject({ data: { meta: { diffs: [{ path: join(current, 'witness.txt') }] } } })
+  }
   const announcement = events.findLast(event => event.type === 'workspace/changes')
   expect(announcement).toBeDefined()
   const summary = ctx.workspaceChanges.summary(agent.id, announcement!.seq)

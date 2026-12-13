@@ -9,6 +9,7 @@ import { type SessionId, type Session } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { MemorySessionDataService, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import * as WorkspaceChanges from '../src/index.ts'
 import { changes, endTurn, git, mutate, scratchDir, settle, startTurn, toolCall } from './support.ts'
@@ -512,7 +513,9 @@ describe('workspace-changes without git', () => {
   it('summarizes file-tool edits only, even inside a repository, and reports the absence once', async () => {
     const cwd = await repository()
     const { ctx } = await boot()
-    vi.spyOn(ctx.subprocess, 'resolveExecutable').mockRejectedValue(new Error('git: not found'))
+    // The capture reads a typed lookup miss as "no git"; a plain failure is a
+    // provider error it must report instead.
+    vi.spyOn(ctx.subprocess, 'resolveExecutable').mockRejectedValue(new SubprocessExecutableNotFoundError('git: not found'))
     const info = vi.spyOn(ctx.logger, 'info').mockImplementation(() => undefined)
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('nogit'), meta: { cwd } })
     for (const turn of [1, 2]) {
@@ -534,8 +537,15 @@ describe('workspace-changes without git', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
     Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
     cleanups.push(async () => { Object.defineProperty(process, 'platform', platform) })
-    const probes: Array<{ done: Promise<{ exitCode: number | null; signal: null }>; available: boolean; executable?: string }> = [
-      { done: Promise.reject(new Error('spawn failed')), available: false },
+    const probes: Array<{
+      done: Promise<{ exitCode: number | null; signal: null }>
+      /** Whether the probe says a developer directory is selected. */
+      available: boolean
+      executable?: string
+      /** A probe that cannot run is a broken lookup, not an absent selection. */
+      broken?: true
+    }> = [
+      { done: Promise.reject(new Error('spawn failed')), available: false, broken: true },
       { done: Promise.resolve({ exitCode: 1, signal: null }), available: false },
       { done: Promise.resolve({ exitCode: 0, signal: null }), available: true },
       { done: Promise.resolve({ exitCode: 1, signal: null }), available: true, executable: '/opt/homebrew/bin/git' },
@@ -554,7 +564,9 @@ describe('workspace-changes without git', () => {
       startTurn(session, 1)
       await settle(ctx, session)
       expect(spawn.mock.calls.some(call => call[0].argv[0] === '/usr/bin/xcode-select')).toBe(probe.executable === undefined)
-      expect(info).toHaveBeenCalledTimes(probe.available ? 0 : 1)
+      // Only a non-zero exit means the stub is not selected; a probe that cannot
+      // run fails the lookup instead of being cached as an absent tool.
+      expect(info).toHaveBeenCalledTimes(probe.available || probe.broken === true ? 0 : 1)
       await ctx.fiber.dispose()
     }
   })

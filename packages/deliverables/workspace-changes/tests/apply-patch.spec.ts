@@ -14,6 +14,7 @@ import { type ToolCallId, createAssistantMessage, createToolResultMessage } from
 import { type SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
+import { SubprocessExecutableNotFoundError } from '@deepseek-ai/dsh-subprocess'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
@@ -46,7 +47,9 @@ async function boot(environment: string) {
   if (environment === 'git-unavailable') {
     const resolve = ctx.subprocess.resolveExecutable.bind(ctx.subprocess)
     vi.spyOn(ctx.subprocess, 'resolveExecutable').mockImplementation((name, ...args) => {
-      if (name === 'git') return Promise.reject(new Error('git unavailable in this fixture'))
+      // Only the typed lookup miss means "no git here": a plain Error would be a
+      // provider failure the capture has to report rather than a missing tool.
+      if (name === 'git') return Promise.reject(new SubprocessExecutableNotFoundError('git unavailable in this fixture'))
       return resolve(name, ...args)
     })
   }
