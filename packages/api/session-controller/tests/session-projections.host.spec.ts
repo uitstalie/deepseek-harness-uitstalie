@@ -163,6 +163,19 @@ function seedMessages(session: Session, count: number): void {
   }
 }
 
+/**
+ * Yield one macrotask so the controller's `onEventChanged` inject child finishes activating
+ * before the test appends events.
+ *
+ * Class 3 fixed wait: the child fiber is private to the controller and Cordis exposes no
+ * awaitable for a child's activation. The one observable — the `ready` frame of a
+ * `control()`/`observeProjections()` stream — exists only after these cases append their
+ * events, so a condition wait would need the controller to expose its subscription state.
+ */
+const awaitProjectionSubscription = async (): Promise<void> => {
+  await new Promise((resolve) => { setTimeout(resolve, 0) })
+}
+
 const remote = async (ctx: Context) => await createSessionTestRemote(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
 
 describe('session.history projections block', () => {
@@ -203,7 +216,7 @@ describe('session.history projections block', () => {
   it('tracks pending and used model selections across repeated request headers', async () => {
     const { ctx, session } = await harness(true)
     await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     const selected = { provider: 'p', model: 'next' }
     session.append('model/selection', selected)
     session.append('model/selection', selected)
@@ -356,24 +369,26 @@ describe('session.history projections block', () => {
       readImage(): Promise<never> { return Promise.reject(new Error('unused')) }
     })
     const gateway = await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     seedMessages(session, 2)
     const snapshot = await opening(gateway, session.id)
     expect(snapshot.projections.values['imageLimits']).toEqual(limits)
     // Constant unit: appending events must never broadcast an imageLimits projection.
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     const abort = new AbortController()
     const iterator = gateway.control(abort.signal)[Symbol.asyncIterator]()
     await iterator.next()
     const next = iterator.next()
     seedMessages(session, 1)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     await expect(next).resolves.toMatchObject({
       done: false,
       value: { type: 'projection', changes: [{ key: 'sessionListMetadata' }] },
     })
     const extra = iterator.next()
     const quiet = Symbol('quiet')
+    // Negative window: the claim is that no frame is pushed for an unchanged session, so the
+    // absence has to outlast a macrotask boundary rather than a named signal.
     expect(await Promise.race([
       extra,
       new Promise<typeof quiet>(resolve => setTimeout(() => { resolve(quiet) }, 0)),
@@ -414,7 +429,7 @@ describe('session.history projections block', () => {
     const { ctx, session } = await harness(true)
     await ctx.sessionProjections.register(internalCountUnit())
     const proxy = await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     const abort = new AbortController()
     const iterator = proxy.control(abort.signal)[Symbol.asyncIterator]()
     const baseline = await iterator.next()
@@ -487,7 +502,7 @@ describe('session.list projections column', () => {
     const { ctx, session } = await harness(true)
     await ctx.sessionProjections.register(lastUserUnit())
     const gateway = await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     session.append('turn/start', { turn: 1 })
     seedMessages(session, 1)
     const response = await gateway.list(request({}))
@@ -509,7 +524,7 @@ describe('session.list projections column', () => {
     })
     await ctx.sessionProjections.register(agentPresetProjectionDefinition)
     const gateway = await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     session.append('agent-preset/selected', { agentPreset: 'minimal' })
 
     const response = await gateway.list(request({}))
@@ -610,7 +625,7 @@ describe('session.list projections column', () => {
       await ctx.sessionProjections.register(privatePromptUnit())
       await ctx.plugin(SessionProjectionCache, { writeEveryEvents: 100, writeIntervalMs: 60_000 })
       const gateway = await remote(ctx)
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await awaitProjectionSubscription()
 
       const id = brandString<SessionId>('session-cold-host-state')
       const secret = 'private prompt text from the cache'
@@ -676,7 +691,7 @@ describe('session.list projections column', () => {
     let promptTime: number | undefined
     try {
       await remote(first)
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await awaitProjectionSubscription()
       let child: Session | undefined
       const owner = await first.plugin(Object.assign(async (sessionCtx: Context) => {
         const parent = await createLiveSession(sessionCtx, {
@@ -716,7 +731,7 @@ describe('session.list projections column', () => {
     const second = await boot()
     try {
       const gateway = await remote(second)
-      await new Promise(resolve => setTimeout(resolve, 0))
+      await awaitProjectionSubscription()
       const load = () => { throw new Error('a cold fork listing must not load the event log') }
       second.provide('sessionPersistence', testSessionPersistence(second, {
         list: async () => [header],
@@ -806,7 +821,7 @@ describe('Session control projection frames', () => {
     const proxy = await remote(ctx)
     // The controller's onEventChanged subscription lives in an inject child whose
     // fiber activates asynchronously; yield until it lands before appending.
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     const abort = new AbortController()
     const stream = proxy.control(abort.signal)
     const collected = collect(stream, 3, abort, ['test/last-user', 'sessionListMetadata'])
@@ -851,7 +866,7 @@ describe('Session control projection frames', () => {
     const { ctx, session } = await harness(true)
     await ctx.sessionProjections.register(lastUserUnit())
     const proxy = await remote(ctx)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await awaitProjectionSubscription()
     const other = await createLiveSession(ctx, { id: brandString<SessionId>('projections-observer-other'), meta: { cwd: '/workspace' } })
     const abort = new AbortController()
     const changes = proxy.observeProjections({ sessionId: session.id }, abort.signal)[Symbol.asyncIterator]()
