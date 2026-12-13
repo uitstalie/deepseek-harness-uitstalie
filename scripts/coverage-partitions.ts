@@ -874,14 +874,18 @@ export class CoveragePartitionCoordinator {
       if (!Array.isArray(parsed)) {
         throw new Error(`coverage partition ${index + 1}: ${this.relativePath(path)} must contain a JSON array of specs`)
       }
-      return parsed.map((entry: unknown) => {
+      // `vitest list` reports one entry per test, not per file, so the roster is
+      // the distinct files those entries came from.
+      const files = new Set<string>()
+      for (const entry of parsed) {
         if (entry === null || typeof entry !== 'object' || !('file' in entry) || typeof entry.file !== 'string') {
           throw new Error(`coverage partition ${index + 1}: ${this.relativePath(path)} has an entry without a file`)
         }
-        // `vitest list` reports absolute module paths; a fixture may hand back the
+        // The listing reports absolute module paths; a fixture may hand back the
         // repository-relative spelling the config carries.
-        return isAbsolute(entry.file) ? this.relativePath(entry.file) : entry.file.split('\\').join('/')
-      })
+        files.add(isAbsolute(entry.file) ? this.relativePath(entry.file) : entry.file.split('\\').join('/'))
+      }
+      return [...files]
     }))
   }
 

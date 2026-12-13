@@ -52,7 +52,10 @@ async function writeBlob(command: CoverageCommand): Promise<void> {
   // command writes its blob and the files it ran.
   const listArgument = command.args.find(argument => argument.startsWith('--json='))
   if (listArgument !== undefined) {
-    await writeFile(join(command.cwd, listArgument.slice('--json='.length)), `${JSON.stringify(files.map(file => ({ file })))}\n`)
+    // `vitest list` emits one entry per test, so a file with several tests appears
+    // several times; the roster the coordinator reads is the distinct files.
+    const entries = files.flatMap(file => [{ file, name: 'first' }, { file, name: 'second' }])
+    await writeFile(join(command.cwd, listArgument.slice('--json='.length)), `${JSON.stringify(entries)}\n`)
     return
   }
   if (command.blobPath === undefined) return
@@ -477,21 +480,40 @@ describe('coverage location canonicalization', () => {
   })
 })
 
+/** The timing report path a partition run was given. */
+function partitionReportPath(root: string, command: CoverageCommand): string {
+  const reportArgument = command.args.find(argument => argument.startsWith('--outputFile.fileTimes='))!
+  return join(root, reportArgument.slice('--outputFile.fileTimes='.length))
+}
+
+/** Rewrite the timing report a partition run left behind, as an incomplete run would. */
+async function rewritePartitionReport(
+  root: string,
+  command: CoverageCommand,
+  edit: (report: Array<{ file: string; duration: number }>) => string,
+): Promise<void> {
+  const reportPath = partitionReportPath(root, command)
+  const report = JSON.parse(await readFile(reportPath, 'utf8')) as Array<{ file: string; duration: number }>
+  await writeFile(reportPath, edit(report))
+}
+
 describe('coverage partition coordinator', () => {
   it.each(['omitted', 'unexpected', 'duplicate', 'malformed', 'unnamed', 'missing-report'])('refuses %s test results even when every partition exits successfully', async (failure) => {
     const root = await temporaryRoot()
     const runCommand = vi.fn(async (command: CoverageCommand) => {
       await writeBlob(command)
       if (command.label === 'partition 1/2') {
-        const reportArgument = command.args.find(argument => argument.startsWith('--outputFile.fileTimes='))!
-        const reportPath = join(root, reportArgument.slice('--outputFile.fileTimes='.length))
-        let report = JSON.parse(await readFile(reportPath, 'utf8')) as Array<{ file: string; duration: number }>
-        if (failure === 'omitted') report = []
-        if (failure === 'unexpected') report.push({ file: 'unassigned.spec.ts', duration: 0 })
-        if (failure === 'duplicate') report.push(report[0]!)
-        await writeFile(reportPath, failure === 'malformed' ? '{}' : JSON.stringify(report))
-        if (failure === 'unnamed') await writeFile(reportPath, '[{}]')
-        if (failure === 'missing-report') await rm(reportPath)
+        if (failure === 'missing-report') {
+          await rm(partitionReportPath(root, command))
+        } else {
+          await rewritePartitionReport(root, command, (report) => {
+            if (failure === 'omitted') return '[]'
+            if (failure === 'unexpected') return JSON.stringify([...report, { file: 'unassigned.spec.ts', duration: 0 }])
+            if (failure === 'duplicate') return JSON.stringify([...report, report[0]!])
+            if (failure === 'unnamed') return '[{}]'
+            return failure === 'malformed' ? '{}' : JSON.stringify(report)
+          })
+        }
       }
       return passed
     })
@@ -770,10 +792,7 @@ describe('coverage partition coordinator', () => {
       // The partition stops after its first file: the timing report it leaves
       // behind accounts for one spec while its own config lists two.
       if (command.label === 'partition 1/2') {
-        const reportArgument = command.args.find(argument => argument.startsWith('--outputFile.fileTimes='))!
-        const reportPath = join(root, reportArgument.slice('--outputFile.fileTimes='.length))
-        const report = JSON.parse(await readFile(reportPath, 'utf8')) as Array<{ file: string; duration: number }>
-        await writeFile(reportPath, JSON.stringify(report.slice(0, 1)))
+        await rewritePartitionReport(root, command, report => JSON.stringify(report.slice(0, 1)))
       }
       return passed
     })
