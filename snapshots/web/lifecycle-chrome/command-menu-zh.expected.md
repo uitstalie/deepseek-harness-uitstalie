@@ -9,3 +9,7 @@
   - option "权限 permission 切换权限预设（沙箱模式与审批策略）"
   - option "模型 model 选择本会话使用的模型"
   - option "下载日志 export 将当前会话内容导出为 ZIP"
+  - option "director Show, set, or clear this session's short director note"
+  - option "memory Inspect or forget global memory entries"
+  - option "persona List persona cards, use one for this session, or turn the persona off"
+  - option "tokens Count DeepSeek V4 tokens in the given text with the bundled tokenizer"

@@ -9,3 +9,7 @@
   - option "Permission Switch the permission preset (sandbox mode + approval policy)"
   - option "Model Select the model for this conversation"
   - option "Export Download this Session log as a ZIP archive"
+  - option "director Show, set, or clear this session's short director note"
+  - option "memory Inspect or forget global memory entries"
+  - option "persona List persona cards, use one for this session, or turn the persona off"
+  - option "tokens Count DeepSeek V4 tokens in the given text with the bundled tokenizer"
