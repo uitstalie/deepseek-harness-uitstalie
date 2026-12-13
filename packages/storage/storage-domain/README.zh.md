@@ -78,7 +78,7 @@ domain.table('workspaces').update(id, (r) => ({ ...r, path: newPath }))
 
 每次写入都要等后端确认已持久化后才完成，并按写入顺序各发出一次 `domain/changed` 事件。失败携带稳定的 `DomainError` 代码：`already-open`（名称已打开或仍在关闭）、`mirror-registered`（同一领域注册了第二个镜像）、`facet-unsupported`（已路由后端不提供 `kv` 分面）、`invalid-record`（已存记录或全局不符合其 schema，并指明表与键）、`missing-key`（对不存在的记录执行 `update`）与 `closed`（关闭后的任何使用）。`version-mismatch` 等后端失败会原样透传。
 
-声明可以为可丢弃的派生记录设置 `invalidRecords: 'backup-and-skip'`。此时只有介质以更旧且被接受的版本戳写入的 schema 无效记录才会被移到一边；以当前版本戳写入的记录属于损坏，仍以 `invalid-record` 失败，而不是被当作旧格式数据隐藏。打开成功的结果通过 `Domain.health` 暴露：`{ status: 'healthy', skippedRecords: 0 }`，或有 n 条记录被备份并跳过时的 `{ status: 'degraded', skippedRecords: n }`。
+声明可以为可丢弃的派生记录设置 `invalidRecords: 'backup-and-skip'`。此时只有介质以更旧且被接受的版本戳写入的 schema 无效记录才会被移到一边；以当前版本戳写入的记录属于损坏，仍以 `invalid-record` 失败，而不是被当作旧格式数据隐藏，并且这次 open 不会改动介质——在该记录被修复或删除之前，这个域一直打不开，因此该策略只用于承接前代数据，从不用于修复本版本自己写出的记录。打开成功的结果通过 `Domain.health` 暴露：`{ status: 'healthy', skippedRecords: 0 }`，或有 n 条记录被备份并跳过时的 `{ status: 'degraded', skippedRecords: n }`。
 
 -----
 

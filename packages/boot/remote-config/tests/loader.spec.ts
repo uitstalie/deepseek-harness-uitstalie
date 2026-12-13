@@ -66,7 +66,6 @@ it('loads through YAML, persists to the storage root and restores while offline 
 it.each([
   ['truncated JSON', '{', false],
   ['unsupported version', '{"version":99,"record":{}}', false],
-  ['invalid configuration', '{"version":1,"record":{}}', true],
 ] as const)('replaces %s on refresh and restores the replacement offline', async (_case, damaged, backedUp) => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-remote-config-'))
   roots.push(root)
@@ -84,6 +83,32 @@ it.each([
   vi.stubGlobal('fetch', async () => { throw new Error('offline') })
   const offline = await boot(root)
   await vi.waitFor(() => { expect(offline.remoteConfig.get()).toMatchObject({ source: 'cache', configuration: { revision: 'recovered' } }) })
+})
+
+it('leaves an invalid current-version cache in place instead of replacing it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-remote-config-'))
+  roots.push(root)
+  const directory = join(root, 'storages/remote_config/snapshots')
+  const file = join(directory, 'current.json')
+  await mkdir(directory, { recursive: true })
+  // A record stamped with the current version is corruption, not a predecessor's
+  // data: storage-domain refuses to back it up and skip it, so the open fails and
+  // the medium is left exactly as it was.
+  const damaged = '{"version":1,"record":{}}'
+  await writeFile(file, damaged)
+  vi.stubGlobal('fetch', async () => new Response('schema_version: 1\nrevision: recovered\nfeatures: {}'))
+  const online = await boot(root)
+  await vi.waitFor(() => { expect(online.remoteConfig.get()).toMatchObject({ source: 'remote', configuration: { revision: 'recovered' } }) })
+  expect(await readFile(file, 'utf8')).toBe(damaged)
+  expect((await readdir(directory)).filter(name => name.startsWith('current.json.bak.'))).toEqual([])
+  await online.fiber.dispose()
+
+  // Offline the unusable cache serves nothing, which is the same answer the
+  // server would get, so the defect is reported rather than hidden as legacy data.
+  vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+  const offline = await boot(root)
+  await vi.waitFor(() => { expect(offline.remoteConfig.get()).toMatchObject({ source: 'default' }) })
+  expect(await readFile(file, 'utf8')).toBe(damaged)
 })
 
 it.each([false, true])('delivers home identity at the fixed endpoint with account provider: %s', async (withAccount) => {
