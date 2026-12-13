@@ -65,7 +65,8 @@ const TOPIC = 'refs/heads/topic'
 const whole = (head: string): ForgeLocalScope => ({ kind: 'branch', head, base: null, commits: null })
 
 describe('forgePanel local changes of a branch no worktree has checked out', () => {
-  it('reads the committed content of the branch and leaves the Session\'s working tree out', async () => {
+  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  it('reads the committed content of the branch and leaves the Session\'s working tree out', { timeout: 20_000 }, async () => {
     const { repo, first, second } = await project()
     await writeFile(join(repo, 'notes.md'), 'uncommitted\n')
     const opened = await open(repo)
@@ -231,7 +232,8 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
 })
 
 describe('forgePanel local changes of a branch a worktree has checked out', () => {
-  it('reads every scope in that worktree, with its uncommitted and untracked files', async () => {
+  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  it('reads every scope in that worktree, with its uncommitted and untracked files', { timeout: 20_000 }, async () => {
     const { root, repo, second } = await project()
     const tree = await worktree(root, repo, 'topic')
     const opened = await open(repo)
@@ -305,7 +307,8 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
   })
 
   // A directory's name cannot hold a line break on Windows.
-  it.skipIf(process.platform === 'win32')('reads the branch from its commits unless the listed directory holds a checkout of it', async () => {
+  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  it.skipIf(process.platform === 'win32')('reads the branch from its commits unless the listed directory holds a checkout of it', { timeout: 20_000 }, async () => {
     const { root, repo } = await project()
     // Git's listing ends each of these paths at the line break: at a missing directory, at one outside every
     // checkout, and at one inside the Session's checkout, which holds `main`.
