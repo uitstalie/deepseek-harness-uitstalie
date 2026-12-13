@@ -152,3 +152,5 @@ Chromium headless shell revision 1228 已安装在忽略目录 `.desktop-build/p
 - Windows 原生剪贴板写入通过。已尝试启动默认浏览器，但因自动化工具无法可靠识别当前 URL，目标地址验证停止。macOS 浏览器和剪贴板集成仍未验证。
 - 强更与常规失败使用本地化摘要和折叠诊断；复制失败展示可选择的地址。常规错误悬停提示显示摘要，不展示原始诊断。Windows／macOS 安装包的图标提醒、通知权限与专注模式行为仍未验证。
 - 完整 `doc-sync`（文档同步门禁）在文档站测试中遇到 Windows 文件符号链接 `EPERM`。这不是 updater 失败，也不代表完整文档门禁通过。
+
+PowerShell 夹具一律按 deadline 轮询：循环写明等待条件，到期抛出具名失败。测试流程里的裸 `Start-Sleep` 属固定等待，`verify-no-fixed-waits` 会拒绝新增（基线记录现有轮询步长与夹具程序延时）。

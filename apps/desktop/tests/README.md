@@ -152,3 +152,5 @@ The following items are not passing evidence and must remain visible during revi
 - Native clipboard writing passes on Windows. Default-browser launch is attempted, but destination verification stops because the automation tool cannot reliably identify the current URL. macOS browser and clipboard integration remain unverified.
 - Mandatory and ordinary failures use localized summaries and folded diagnostics; copy failure reveals a selectable address. Ordinary error tooltips show summaries rather than raw diagnostics. Installed Windows/macOS attention, notification permission, and focus-mode behavior remain unverified.
 - Full `doc-sync` encounters Windows file-symlink `EPERM` in the documentation-site test. This is not an updater failure and does not make the full documentation gate green.
+
+PowerShell fixtures wait with a deadline: a polling loop states its condition and throws a named failure on expiry. A bare `Start-Sleep` in test flow is a fixed wait; `verify-no-fixed-waits` rejects a new one (its baseline records the existing polling steps and fixture-program delays).
