@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -108,8 +108,21 @@ describe('local environment through Loader', () => {
     }, { result: z.unknown() })
     const pending = hold(owner.environments.handle('local-test'), { node: process.execPath, file }, { signal: new AbortController().signal })
     const rejected = expect(pending).rejects.toThrow()
+    // An exec that settles before the child writes its pid failed on its own
+    // terms; surface that failure instead of waiting out the pid-file condition.
+    let earlyFailure: unknown
+    void pending.then(() => {}, (error: unknown) => { earlyFailure = error })
+    // The child writes its pid once its SIGTERM handler is installed. Wait for
+    // the file to appear rather than reading it inside the condition: absence is
+    // the normal state until the child runs, so reading it there reports a slow
+    // runner as an ENOENT failure of the fixture.
     let pid = 0
-    await vi.waitFor(async () => { pid = Number(await readFile(file, 'utf8')); expect(pid).toBeGreaterThan(0) })
+    await vi.waitFor(async () => {
+      if (earlyFailure !== undefined) throw earlyFailure
+      await access(file)
+    })
+    pid = Number(await readFile(file, 'utf8'))
+    expect(pid).toBeGreaterThan(0)
     try {
       await owner.fiber.dispose()
       await rejected

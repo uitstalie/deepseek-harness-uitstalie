@@ -478,11 +478,20 @@ describe('math among other Markdown', () => {
     const openers = ['$x ', '$$x$$$ ', '$$$\n', '- $$\n  x\n\n', '> $$\n> x\n\n', 'text\n$$\nx\n\n', '\\(x ', '\\[\nx\n\n']
     openers.push('- a\n$$\nx\n\n', '- a\n\\[\nx\n\\[\n')
     openers.push('$\\frac{$ x ', '$$\\frac{$$ ', '$$\n\\frac{\n$$\n\n', '\\(\\frac{\\) ')
-    for (const opener of openers) {
+    // A fixed wall-clock bound measures the runner, not the parser. What the
+    // parser promises is scaling: doubling the input may not more than triple
+    // the work, so a superlinear blowup fails on any host while a loaded or
+    // coverage-instrumented runner only moves both measurements together.
+    const timeOf = (opener: string, repetitions: number): number => {
       const startedAt = performance.now()
-      expect(formulas(opener.repeat(6_400))).toEqual([])
-      expect(performance.now() - startedAt).toBeLessThan(3_000)
+      expect(formulas(opener.repeat(repetitions))).toEqual([])
+      return performance.now() - startedAt
     }
-    // The bound is per opener; coverage instrumentation takes the whole loop past the default test timeout.
+    for (const opener of openers) {
+      const half = timeOf(opener, 3_200)
+      const full = timeOf(opener, 6_400)
+      // The floor keeps timer resolution, not a wall-clock budget, out of the ratio.
+      expect(full).toBeLessThan(Math.max(half * 3, 50))
+    }
   }, 30_000)
 })
