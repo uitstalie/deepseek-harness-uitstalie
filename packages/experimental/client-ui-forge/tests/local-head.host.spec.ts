@@ -1,6 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { TestContext } from 'vitest'
 import type {
   ForgeBaseBranch, ForgeLens, ForgeLensFrame, ForgeLensId, ForgeLensInput, ForgeLocalDiff, ForgeLocalScope,
 } from '../src/index.ts'
@@ -8,17 +9,23 @@ import { lensVersion } from '../src/lens-version.ts'
 import { bench, git, repository, scratch } from './harness.ts'
 import type { Bench } from './harness.ts'
 
-const cleanups: (() => Promise<void>)[] = []
+/** Registers a fixture the case releases when it ends, whatever its outcome. */
+type OnTestFinished = TestContext['onTestFinished']
 
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
-})
+/**
+ * Budget for one case: the heaviest takes 15s here, and this repository's slower hosts take about 2.5 times as long.
+ * `DSH_COVERAGE_TEST_TIMEOUT_MS` carries the coverage lane's own budget (90s in CI, which replaces Vitest's 5s
+ * default), so the bound follows a lane instead of cutting it below its measured cost, and a local hang still trips.
+ */
+const CASE_TIMEOUT = Math.max(30_000, Number(process.env.DSH_COVERAGE_TEST_TIMEOUT_MS ?? 0))
+
+vi.setConfig({ testTimeout: CASE_TIMEOUT })
 
 const signal = new AbortController().signal
 
-async function open(cwd: string): Promise<Bench> {
+async function open(cwd: string, onTestFinished: OnTestFinished): Promise<Bench> {
   const opened = await bench(cwd)
-  cleanups.push(() => opened.ctx.fiber.dispose())
+  onTestFinished(async () => { await opened.ctx.fiber.dispose() })
   return opened
 }
 
@@ -28,14 +35,12 @@ const names = (branches: readonly ForgeBaseBranch[]): string[] => branches.map(b
 /**
  * A repository on `main` whose `origin/HEAD` names `main`, with a `topic` branch two commits ahead of it and a
  * remote-only `origin/release` at the first of those commits.
- *
- * TODO(perf): every case builds a repository and boots the bench, which is why this file takes 53s for 14 cases.
- * Share the repository and the bench in `beforeAll` (a worktree can still be added per case) and target 20s for the
- * file; that would also let the three per-case timeout overrides below go away.
+ * @param onTestFinished - registers the repository's removal.
+ * @returns the scratch root, the repository, and the two commits of `topic`.
  */
-async function project(): Promise<{ root: string; repo: string; first: string; second: string }> {
+async function project(onTestFinished: OnTestFinished): Promise<{ root: string; repo: string; first: string; second: string }> {
   const { path, remove } = await scratch('dsh-forge-head-')
-  cleanups.push(remove)
+  onTestFinished(remove)
   const repo = await repository(path)
   await git(repo, 'remote', 'add', 'origin', 'https://fake.test/octo/demo.git')
   await git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
@@ -68,14 +73,19 @@ async function worktree(root: string, repo: string, branch: string): Promise<str
 const TOPIC = 'refs/heads/topic'
 const whole = (head: string): ForgeLocalScope => ({ kind: 'branch', head, base: null, commits: null })
 
-describe('forgePanel local changes of a branch no worktree has checked out', () => {
-  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
-  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
-  // the fixture gets fast enough to fit 5s again.
-  it('reads the committed content of the branch and leaves the Session\'s working tree out', { timeout: 20_000 }, async () => {
-    const { repo, first, second } = await project()
+/**
+ * These cases run concurrently. One case reads the panel up to twelve times and every read runs about fourteen Git
+ * commands through the local subprocess provider, which starts a Node runner for each of them (about 0.1s here,
+ * because a source launch loads tsx) and reaches about 70 runners a second on this host. Reading one case at a time
+ * leaves that launch latency idle: the file took 53s serially, and the cases overlapped take 20s, at the cost of the
+ * heaviest case growing from 9s to 14s. More overlap than the default does not shorten it, because the launches, not
+ * the cases, are the limit.
+ */
+describe.concurrent('forgePanel local changes of a branch no worktree has checked out', () => {
+  it('reads the committed content of the branch and leaves the Session\'s working tree out', async ({ onTestFinished }) => {
+    const { repo, first, second } = await project(onTestFinished)
     await writeFile(join(repo, 'notes.md'), 'uncommitted\n')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     // Without a chosen base the branch is compared with the Session's own branch.
@@ -100,9 +110,9 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     expect([paths(remote), remote.worktree]).toEqual([['topic.txt'], undefined])
   })
 
-  it('has the branch scope alone', async () => {
-    const { repo } = await project()
-    const opened = await open(repo)
+  it('has the branch scope alone', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
+    const opened = await open(repo, onTestFinished)
     const refused = { code: 'forgePanel/no-working-tree', message: 'No worktree has the branch checked out, so it has no working tree' }
     for (const kind of ['uncommitted', 'unstaged', 'staged'] as const) {
       await expect(opened.ctx.forgePanel.localDiff(opened.session, { kind, head: TOPIC }, signal), kind).rejects.toMatchObject(refused)
@@ -110,9 +120,9 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     await expect(opened.ctx.forgePanel.localText(opened.session, { kind: 'unstaged', head: TOPIC }, 'topic.txt', signal)).rejects.toMatchObject(refused)
   })
 
-  it('lists the bases of the branch without that branch and without the Session\'s branch, which is the automatic base', async () => {
-    const { repo } = await project()
-    const opened = await open(repo)
+  it('lists the bases of the branch without that branch and without the Session\'s branch, which is the automatic base', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     const local = await forgePanel.diffBases(opened.session, TOPIC, '', signal)
@@ -126,9 +136,9 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
       .toEqual([{ name: 'origin/main', worktree: false }, ['origin/main', 'origin/release'], ['topic']])
   })
 
-  it('compares a branch with the Session\'s own HEAD in a repository without a remote', async () => {
+  it('compares a branch with the Session\'s own HEAD in a repository without a remote', async ({ onTestFinished }) => {
     const { path, remove } = await scratch('dsh-forge-head-')
-    cleanups.push(remove)
+    onTestFinished(remove)
     const repo = await repository(path)
     await git(repo, 'checkout', '--quiet', '-b', 'feature')
     await writeFile(join(repo, 'feature.txt'), 'feature\n')
@@ -140,7 +150,7 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     await git(repo, 'add', 'child.txt')
     await git(repo, 'commit', '--quiet', '-m', 'child')
     await git(repo, 'checkout', '--quiet', 'feature')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
     const child = 'refs/heads/child'
 
@@ -158,11 +168,11 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     expect([chosen.base, paths(chosen)]).toEqual(['main', ['child.txt', 'feature.txt']])
   })
 
-  it('names the automatic base by its commit while the Session\'s HEAD is detached, and has none while its branch has no commit', async () => {
-    const { repo } = await project()
+  it('names the automatic base by its commit while the Session\'s HEAD is detached, and has none while its branch has no commit', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
     await git(repo, 'checkout', '--quiet', '--detach')
     const commit = (await git(repo, 'rev-parse', 'HEAD')).trim()
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     const detached = await forgePanel.localDiff(opened.session, whole(TOPIC), signal)
@@ -177,27 +187,27 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     expect([unborn.base, paths(unborn)]).toEqual(['origin/main', ['more.txt', 'topic.txt']])
   })
 
-  it('has no automatic fork point for a branch that shares no history with the Session\'s HEAD', async () => {
-    const { repo } = await project()
+  it('has no automatic fork point for a branch that shares no history with the Session\'s HEAD', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
     await git(repo, 'checkout', '--quiet', '--orphan', 'apart')
     await git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'apart')
     await git(repo, 'checkout', '--quiet', '--force', 'main')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     await expect(opened.ctx.forgePanel.localDiff(opened.session, whole('refs/heads/apart'), signal))
       .rejects.toMatchObject({ code: 'forgePanel/no-fork-point' })
   })
 
-  it('lists every local branch as a base while the Session\'s HEAD is detached', async () => {
-    const { repo } = await project()
+  it('lists every local branch as a base while the Session\'s HEAD is detached', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
     await git(repo, 'checkout', '--quiet', '--detach')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const own = await opened.ctx.forgePanel.diffBases(opened.session, null, '', signal)
     expect([names(own.remote), names(own.local)]).toEqual([['origin/main', 'origin/release'], ['main', 'topic']])
   })
 
-  it('classifies the branch with a lens, reading both sides from Git', async () => {
-    const { repo } = await project()
-    const opened = await open(repo)
+  it('classifies the branch with a lens, reading both sides from Git', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
+    const opened = await open(repo, onTestFinished)
     const reads: string[] = []
     const lens: ForgeLens = {
       id: 'fixture/reads' as ForgeLensId,
@@ -209,7 +219,7 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
         return { files: {} }
       },
     }
-    cleanups.push(opened.ctx.forgePanel.registerLens(lens))
+    onTestFinished(opened.ctx.forgePanel.registerLens(lens))
     const scope: ForgeLocalScope = { kind: 'branch', head: TOPIC, base: 'refs/remotes/origin/release', commits: null }
     const { files } = await opened.ctx.forgePanel.localDiff(opened.session, scope, signal)
 
@@ -220,9 +230,9 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
     expect(reads).toEqual(['more.txt [null,"two\\n"]'])
   })
 
-  it('refuses a head that is not an existing branch', async () => {
-    const { repo } = await project()
-    const opened = await open(repo)
+  it('refuses a head that is not an existing branch', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
     const gone = 'refs/heads/gone'
     const missing = { code: 'forgePanel/head-missing', message: 'The branch gone does not exist' }
@@ -237,14 +247,12 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
   })
 })
 
-describe('forgePanel local changes of a branch a worktree has checked out', () => {
-  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
-  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
-  // the fixture gets fast enough to fit 5s again.
-  it('reads every scope in that worktree, with its uncommitted and untracked files', { timeout: 20_000 }, async () => {
-    const { root, repo, second } = await project()
+/** {@link describe.concurrent} applies to this suite too; see the note above it. */
+describe.concurrent('forgePanel local changes of a branch a worktree has checked out', () => {
+  it('reads every scope in that worktree, with its uncommitted and untracked files', async ({ onTestFinished }) => {
+    const { root, repo, second } = await project(onTestFinished)
     const tree = await worktree(root, repo, 'topic')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
     const read = async (scope: ForgeLocalScope): Promise<[string[], string | undefined]> => {
       const diff = await forgePanel.localDiff(opened.session, scope, signal)
@@ -273,18 +281,18 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
     expect(own.local).toEqual([{ ref: TOPIC, name: 'topic', worktree: tree.replaceAll('\\', '/') }])
   })
 
-  it('reads the Session\'s own checkout when the head names its checked-out branch', async () => {
-    const { repo } = await project()
+  it('reads the Session\'s own checkout when the head names its checked-out branch', async ({ onTestFinished }) => {
+    const { repo } = await project(onTestFinished)
     await writeFile(join(repo, 'notes.md'), 'uncommitted\n')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const diff = await opened.ctx.forgePanel.localDiff(opened.session, { kind: 'uncommitted', head: 'refs/heads/main' }, signal)
     expect([paths(diff), diff.worktree]).toEqual([['notes.md'], undefined])
   })
 
-  it('falls back to the branch\'s commits once the worktree holds another branch or its directory is gone', async () => {
-    const { root, repo } = await project()
+  it('falls back to the branch\'s commits once the worktree holds another branch or its directory is gone', async ({ onTestFinished }) => {
+    const { root, repo } = await project(onTestFinished)
     const tree = await worktree(root, repo, 'topic')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     // Git still registers a worktree whose directory was deleted, until it is pruned.
@@ -295,15 +303,15 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
     expect((await forgePanel.diffBases(opened.session, null, '', signal)).local).toEqual([{ ref: TOPIC, name: 'topic' }])
   })
 
-  it('reads the branch from its commits when another repository took the place of its worktree', async () => {
-    const { root, repo } = await project()
+  it('reads the branch from its commits when another repository took the place of its worktree', async ({ onTestFinished }) => {
+    const { root, repo } = await project(onTestFinished)
     const tree = await worktree(root, repo, 'topic')
     // Git keeps listing a worktree while its directory holds a `.git`, whichever repository that belongs to.
     await rm(tree, { recursive: true })
     const other = await repository(root, 'tree-topic')
     await git(other, 'checkout', '--quiet', '-b', 'topic')
     await writeFile(join(other, 'elsewhere.txt'), 'elsewhere\n')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     expect((await forgePanel.diffBases(opened.session, null, '', signal)).local)
@@ -315,11 +323,8 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
   })
 
   // A directory's name cannot hold a line break on Windows.
-  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
-  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
-  // the fixture gets fast enough to fit 5s again.
-  it.skipIf(process.platform === 'win32')('reads the branch from its commits unless the listed directory holds a checkout of it', { timeout: 20_000 }, async () => {
-    const { root, repo } = await project()
+  it.skipIf(process.platform === 'win32')('reads the branch from its commits unless the listed directory holds a checkout of it', async ({ onTestFinished }) => {
+    const { root, repo } = await project(onTestFinished)
     // Git's listing ends each of these paths at the line break: at a missing directory, at one outside every
     // checkout, and at one inside the Session's checkout, which holds `main`.
     await git(repo, 'worktree', 'add', '--quiet', '-b', 'missing', join(root, 'missing\nx'))
@@ -332,7 +337,7 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
     const other = await repository(root, 'other')
     await git(other, 'checkout', '--quiet', '-b', 'shared')
     await writeFile(join(other, 'elsewhere.txt'), 'elsewhere\n')
-    const opened = await open(repo)
+    const opened = await open(repo, onTestFinished)
     const { forgePanel } = opened.ctx
 
     for (const branch of ['missing', 'plain', 'inside', 'shared']) {
