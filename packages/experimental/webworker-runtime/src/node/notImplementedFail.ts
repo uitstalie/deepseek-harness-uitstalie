@@ -22,12 +22,13 @@
  * an arrow has no construct behavior to reach.
  * @param module - module specifier being stubbed.
  * @param symbol - exported symbol name.
+ * @param hint - optional sentence naming the composition fault that reached this member.
  * @returns the throwing stand-in, typed as the member it replaces.
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- only the return position carries the Node declaration
-export function notImplementedFail<Face = (...args: never[]) => never>(module: string, symbol: string): Face {
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the return position carries the Node declaration
+export function notImplementedFail<Face = (...args: never[]) => never>(module: string, symbol: string, hint?: string): Face {
   return (function refuse(): never {
-    throw notAvailableError(module, symbol)
+    throw notAvailableError(module, symbol, hint)
   }) as Face
 }
 
@@ -40,10 +41,12 @@ const FEATURE_UNAVAILABLE_ON_PLATFORM = 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM'
  * fakes).
  * @param module - module specifier being stubbed.
  * @param symbol - unavailable member, named as the importer sees it.
+ * @param hint - optional sentence naming the composition fault that reached this member.
  * @returns the error to throw, with `code` set to Node's `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`.
  */
-export function notAvailableError(module: string, symbol: string): Error & { code: string } {
+export function notAvailableError(module: string, symbol: string, hint?: string): Error & { code: string } {
   const message = `web-preview: ${module}.${symbol} is not available in the worker host`
+    + (hint === undefined ? '' : ` — ${hint}`)
   console.error(message)
   return Object.assign(new Error(message), { code: FEATURE_UNAVAILABLE_ON_PLATFORM })
 }

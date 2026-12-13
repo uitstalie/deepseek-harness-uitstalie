@@ -7,8 +7,17 @@ import { notAvailableError, notImplementedFail } from '../../notImplementedFail.
 
 const MODULE = 'node:sqlite'
 
-/** Synchronous database handle (unavailable). */
-export const DatabaseSync: typeof import('node:sqlite').DatabaseSync = notImplementedFail(MODULE, 'DatabaseSync')
+/**
+ * Synchronous database handle (unavailable). The web profile configures the
+ * session-query index with `openAt: "never"`, so a construction here means the
+ * composed row opened the database at startup — the refusal names that fault,
+ * because a caller only sees the throw far from the composition that caused it.
+ */
+export const DatabaseSync: typeof import('node:sqlite').DatabaseSync = notImplementedFail(
+  MODULE,
+  'DatabaseSync',
+  'the composed session-query row opens its index at startup; the web profile configures openAt "never"',
+)
 
 /** Prepared statement handle (unavailable). */
 export const StatementSync: typeof import('node:sqlite').StatementSync = notImplementedFail(MODULE, 'StatementSync')

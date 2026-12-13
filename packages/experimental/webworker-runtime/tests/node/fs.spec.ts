@@ -71,6 +71,11 @@ test('native realpath supports the filesystem provider promise wrapper', async (
   await expect(resolveNative('/dsh/missing-realpath')).rejects.toMatchObject({ code: 'ENOENT' })
 })
 
+test('native realpath answers the synchronous callers too', () => {
+  expect(fs.realpathSync.native).toBe(fs.realpathSync)
+  expect(fs.realpathSync.native('/dsh/config/../config/cordis.yml')).toBe('/dsh/config/cordis.yml')
+})
+
 test('callback realpath settles after the current call returns', async () => {
   let returned = false
   const completion = new Promise<unknown>((resolve) => {

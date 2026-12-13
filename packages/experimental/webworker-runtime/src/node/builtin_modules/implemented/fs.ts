@@ -243,6 +243,7 @@ export function realpath(path: PathArg, callback: (error: NodeJS.ErrnoException 
   })
 }
 realpath.native = realpath
+realpathSync.native = realpathSync
 
 /**
  * List a directory.

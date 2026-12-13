@@ -8,10 +8,12 @@
         - id: optional-session-query-sqlite
           name: '@deepseek-ai/dsh-session-query-sqlite'
           config:
-            # BEGIN uitstalie-deepseek-flash, 2026/12/05, P22, 索引落盘到 DSH home 的 cache 并启动后台建库，避免每个进程首次搜索全量重建；派生索引可重建，不占备份
+            # BEGIN uitstalie-deepseek-flash, 2026/12/05, P22, 索引落盘到 DSH home 的 cache；派生索引可重建，不占备份
+            # openAt/indexAt 保持按需：web profile 把 session-query-sqlite 配成 :memory:/openAt "never"，
+            # 浏览器 worker 宿主也没有 node:sqlite，启动即开库会让这条 entry 在该组合里挂不上。
             path: !!js dshHomePath('cache', 'session-search.sqlite')
-            openAt: startup
-            indexAt: startup
+            openAt: first-search
+            indexAt: first-search
             # END uitstalie-deepseek-flash
         - id: optional-tool-session-query
           name: '@deepseek-ai/dsh-tool-session-query'
