@@ -544,7 +544,7 @@ describe('classifyDenial', () => {
     const spec = bash.resolve({
       command: 'true', workdir: process.cwd(), sandboxPolicy: executionPolicy('read-only'),
       env: { LC_MESSAGES: 'zh_CN.UTF-8', LANG: 'zh_CN.UTF-8' },
-    } as never)
+    })
     // Only messages are pinned: the rest of the caller's locale reaches the
     // command, but a translated denial would defeat every signature the
     // classifier knows.

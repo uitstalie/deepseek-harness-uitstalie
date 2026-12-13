@@ -479,9 +479,13 @@ describe('math among other Markdown', () => {
     openers.push('- a\n$$\nx\n\n', '- a\n\\[\nx\n\\[\n')
     openers.push('$\\frac{$ x ', '$$\\frac{$$ ', '$$\n\\frac{\n$$\n\n', '\\(\\frac{\\) ')
     // A fixed wall-clock bound measures the runner, not the parser. What the
-    // parser promises is scaling: doubling the input may not more than triple
-    // the work, so a superlinear blowup fails on any host while a loaded or
-    // coverage-instrumented runner only moves both measurements together.
+    // parser promises is scaling: doubling the input doubles a linear parse, so
+    // the full run may take at most 2.5× the half run — 25% slack for scheduling
+    // noise, and both measurements move together on a loaded or
+    // coverage-instrumented runner, so a superlinear opener still fails here
+    // while a slow host does not. The 50 ms floor keeps timer resolution out of
+    // the ratio: a half run under 20 ms is mostly clock noise, so its 2.5× is
+    // compared against that floor rather than against a noisy measurement.
     const timeOf = (opener: string, repetitions: number): number => {
       const startedAt = performance.now()
       expect(formulas(opener.repeat(repetitions))).toEqual([])
@@ -490,8 +494,9 @@ describe('math among other Markdown', () => {
     for (const opener of openers) {
       const half = timeOf(opener, 3_200)
       const full = timeOf(opener, 6_400)
-      // The floor keeps timer resolution, not a wall-clock budget, out of the ratio.
-      expect(full).toBeLessThan(Math.max(half * 3, 50))
+      expect(full).toBeLessThan(Math.max(half * 2.5, 50))
     }
-  }, 30_000)
+    // The loop parses both sizes for every opener, twice the corpus the bound
+    // used to time, and coverage instrumentation multiplies that again.
+  }, 120_000)
 })
