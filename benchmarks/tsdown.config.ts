@@ -38,6 +38,17 @@ const shared = {
 }
 
 /**
+ * A worker that bundles the Client markdown grammar reaches
+ * `ui-primitives/src/client/FileTypeIcon.tsx`, whose stylesheet says nothing
+ * about parse cost; stub the stylesheet rather than bundling CSS into Node.
+ */
+const CSS_STUB = {
+  name: 'benchmark-css-stub',
+  resolveId: (id: string): string | null => id.endsWith('.css') ? '\0benchmark-css' : null,
+  load: (id: string): string | null => id === '\0benchmark-css' ? 'export default {}' : null,
+}
+
+/**
  * Compile measured benchmark workers while keeping workspace packages on their built `lib` entries, except the `/client`
  * subpaths of packages that declare `dsh.client`, which are bundled from source.
  */
@@ -106,6 +117,14 @@ export default defineConfig([
     ...shared,
     entry: { 'historical-image.worker': 'historical-image/historical-image.worker.client.ts' },
     outDir: '.dsh-build/historical-image',
+    clean: true,
+    tsconfig: 'tsconfig.client.json',
+  },
+  {
+    ...shared,
+    plugins: [CSS_STUB],
+    entry: { 'math-parse-scaling.worker': 'math-parse-scaling/math-parse-scaling.worker.client.ts' },
+    outDir: '.dsh-build/math-parse-scaling',
     clean: true,
     tsconfig: 'tsconfig.client.json',
   },

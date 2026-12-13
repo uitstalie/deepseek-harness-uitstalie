@@ -478,51 +478,15 @@ describe('math among other Markdown', () => {
     const openers = ['$x ', '$$x$$$ ', '$$$\n', '- $$\n  x\n\n', '> $$\n> x\n\n', 'text\n$$\nx\n\n', '\\(x ', '\\[\nx\n\n']
     openers.push('- a\n$$\nx\n\n', '- a\n\\[\nx\n\\[\n')
     openers.push('$\\frac{$ x ', '$$\\frac{$$ ', '$$\n\\frac{\n$$\n\n', '\\(\\frac{\\) ')
-    // A fixed wall-clock bound measures the runner, not the parser. What the
-    // parser promises is scaling: doubling the input doubles a linear parse, so
-    // the full run may take at most 3× the half run, and both measurements move
-    // together on a loaded or coverage-instrumented runner. A linear parse
-    // bottoms out at 2.0 and can only measure above it; the instrumented lane's
-    // fixed per-parse overhead moves with load, and the 25% slack a 2.5
-    // coefficient allowed did not cover it — a CI runner measured 2.60
-    // (2026-12). The coefficient stops at 3.0 because a quadratic opener reaches
-    // about 4×, so 3.0 still fails one while absorbing that noise; a larger
-    // coefficient would record the current value instead of screening for
-    // superlinear work. The 50 ms floor keeps timer resolution out of the ratio:
-    // a half run under 20 ms is mostly clock noise, so its 3× is compared
-    // against that floor rather than against a noisy measurement.
-    // Each size is timed three times and the fastest run counts. Interference —
-    // a GC pause, a coverage counter flush, a neighbouring worker — only ever
-    // adds time, so the minimum estimates the parser's cost with that removed,
-    // where a mean would carry it and a median of three is still one noisy
-    // sample away. If the fastest of three ever exceeds the bound, the
-    // coefficient is the input to change — raised on a recorded measurement, never
-    // a fourth attempt.
-    // This is a coarse screen: the same host flips it red and green across runs
-    // as instrumentation overhead moves, and a precise scaling measurement
-    // belongs to benchmarks. The failure prints both sizes, their ratio, and the
-    // limit so that flip is one read away from being classified as noise.
-    const timeOf = (opener: string, repetitions: number): number => {
-      let best = Number.POSITIVE_INFINITY
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const startedAt = performance.now()
-        expect(formulas(opener.repeat(repetitions))).toEqual([])
-        best = Math.min(best, performance.now() - startedAt)
-      }
-      return best
-    }
+    // Both sizes must parse to no formula: the corpus that exercises the parser's
+    // backoff on an unclosed opener. The cost of parsing it is a wall-clock ratio,
+    // which this instrumented lane measured rather than the parser — one host
+    // flipped it red, green, and past its budget across runs in 2026-12 — so
+    // benchmarks/math-parse-scaling holds the scaling bound and this case keeps
+    // the functional expectation.
     for (const opener of openers) {
-      const half = timeOf(opener, 3_200)
-      const full = timeOf(opener, 6_400)
-      const limit = Math.max(half * 3, 50)
-      expect(
-        full,
-        `repeated ${opener.replaceAll('\n', '\\n')}: half ${half.toFixed(1)} ms, full ${full.toFixed(1)} ms, ratio ${(full / half).toFixed(2)}, limit ${limit.toFixed(1)} ms`,
-      ).toBeLessThan(limit)
+      expect(formulas(opener.repeat(3_200))).toEqual([])
+      expect(formulas(opener.repeat(6_400))).toEqual([])
     }
-    // The loop parses both sizes for every opener, twice the corpus the bound
-    // used to time, which makes this the slowest case in the file: 12.3 s
-    // uninstrumented on the workstation that last ran it (Linux, 2026-12-13),
-    // hence the 120 s budget.
   }, 120_000)
 })

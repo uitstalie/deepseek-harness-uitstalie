@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-13-client-math-scaling-benchmark.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/testing/2026-12-13-client-math-scaling-benchmark.md
+/agent-note-client-math-parsing-scaling-gate-lives-in-the-benchmark-lane:
+  en: 442d409472414226
+  zh: 219414eb0ee25d73
+/agent-note-client-math-parsing-scaling-gate-lives-in-the-benchmark-lane/problem:
+  en: 19c8e80c18525d50
+  zh: e10de1ab8ec50ce9
+/agent-note-client-math-parsing-scaling-gate-lives-in-the-benchmark-lane/decision:
+  en: 7c47c9f1cfc9141c
+  zh: dfb3f760e32108e8
+/agent-note-client-math-parsing-scaling-gate-lives-in-the-benchmark-lane/alternatives-considered:
+  en: ecdaf5632bab6df0
+  zh: 6e8cfe82456d9324
+/agent-note-client-math-parsing-scaling-gate-lives-in-the-benchmark-lane/consequences:
+  en: 734be21bcad73aae
+  zh: af67c91fffbefbf6
