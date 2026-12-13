@@ -727,13 +727,27 @@ describe('LocalTerminalHandle on Windows', () => {
     const pty = new FakePty()
     const inspector = new FakeInspector()
     const foregroundReads = vi.spyOn(inspector, 'foregroundPgid')
+    const write = vi.spyOn(pty, 'write')
+    const kill = vi.spyOn(process, 'kill')
     const handle = new LocalTerminalHandle(pty.asPty(), inspector, 10, win32)
-    // Windows has no foreground group to resolve, so the shell pid is the
-    // answer, and the console host is the one that turns the byte into a signal.
-    await expect(handle.signalForeground('SIGINT')).resolves.toBe(handle.pid)
-    expect(pty.writes).toEqual(['\x03'])
-    expect(inspector.groups).toEqual([])
-    expect(foregroundReads).not.toHaveBeenCalled()
+    try {
+      // Windows has no foreground group to resolve, so the shell pid is the
+      // answer, and the console host is the one that turns the byte into a signal.
+      await expect(handle.signalForeground('SIGINT')).resolves.toBe(handle.pid)
+      // The Ctrl-C byte goes down the terminal's own pty, where the console host
+      // delivers it to whatever owns the terminal — never to the shell process,
+      // which a target mix-up would signal directly instead of typing at it.
+      expect(write).toHaveBeenCalledExactlyOnceWith('\x03')
+      expect(write.mock.instances[0]).toBe(pty)
+      expect(pty.writes).toEqual(['\x03'])
+      expect(kill).not.toHaveBeenCalled()
+      expect(pty.kills).toEqual([])
+      expect(inspector.groups).toEqual([])
+      expect(inspector.processes).toEqual([])
+      expect(foregroundReads).not.toHaveBeenCalled()
+    } finally {
+      kill.mockRestore()
+    }
   })
 
   it('rejects SIGTSTP and SIGHUP as unavailable on Windows', async () => {
