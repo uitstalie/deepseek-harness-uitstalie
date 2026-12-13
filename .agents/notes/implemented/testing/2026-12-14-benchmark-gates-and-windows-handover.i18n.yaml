@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for 2026-12-14-benchmark-gates-and-windows-handover.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/testing/2026-12-14-benchmark-gates-and-windows-handover.md
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover:
+  en: 5a9f613f74c8918c
+  zh: 98f1177ae7317e6b
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/problem:
+  en: c13f070a0ccdbd59
+  zh: b38102e785f4c7a4
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision:
+  en: 4635edc3b33079a5
+  zh: f3409db5f1890141
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/the-absolute-gate-keeps-its-expectation-and-the-cross-head-gate-carries-strictness:
+  en: 8653322957e5969a
+  zh: bf685e958c9a1365
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/the-quadratic-is-micromark-s-merge-loop-not-the-math-path:
+  en: 4b0ef893a5b8e2e3
+  zh: 4a34a03598d7c3c1
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/there-is-no-per-run-machine-calibration:
+  en: c819231ea597534b
+  zh: 5cd75535ac781fdd
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/what-remains-unverified:
+  en: 0f21f54f3d4b78d5
+  zh: 10ac11f75c2c0708
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/fixed-waits-and-the-local-audits-stay-summarised-here:
+  en: b4362103eb9f1b6d
+  zh: 05d71e8a79041d06
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/the-known-red-set-is-a-baseline-with-reasons:
+  en: 4580ac9f2b36ceb0
+  zh: 0b0ba856bd8133cf
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/decision/the-persistent-runner-was-evaluated-not-built:
+  en: e11c2c68233d6a17
+  zh: 1feb73b386c8e60f
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/alternatives-considered:
+  en: 265b1de696930eb9
+  zh: aea3e00bababf6ef
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/consequences:
+  en: a1623788d246da13
+  zh: f015a4b3dca21d12
+/agent-note-benchmark-gates-the-micromark-quadratic-and-the-windows-handover/consequences/windows-handover-commands:
+  en: 96de153632f2e30d
+  zh: 239b71fa36cd9981
