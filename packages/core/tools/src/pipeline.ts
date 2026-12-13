@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ScopeKey } from '@deepseek-ai/dsh-scope'
 import { scopeTarget } from '@deepseek-ai/dsh-scope'
+import { errorMessage } from '@deepseek-ai/dsh-error'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import type { UserMessage } from '@deepseek-ai/dsh-llm/types'
@@ -459,7 +460,7 @@ export class ToolExecutionPipeline {
     if (state === undefined) throw new Error('tool registry scheduler invariant violated: missing cancellation state')
     if (!isAborted(state.callerSignal) || !isUnclassifiedCancellation(error, state.callerSignal)) return toolErrorResult(error)
     return toolErrorResult(
-      readableCancellationReason(error),
+      readableCancellationReason(error, !state.bodyInvoked),
       { name: 'AbortError', code: state.bodyInvoked ? TOOL_ABORTED : TOOL_ABORTED_BEFORE_DISPATCH },
     )
   }
@@ -783,19 +784,10 @@ function snapshotToolValue(toolName: string, candidate: unknown): JsonValue {
  * @returns a printable failure message, including for hostile thrown values.
  */
 export function toolErrorMessage(error: unknown): string {
-  try {
-    if (error instanceof Error) return error.message
-    if (typeof error === 'object' && error !== null
-      && 'message' in error && typeof error.message === 'string') {
-      return error.message
-    }
-    return String(error)
-  } catch {
-    // A hostile thrown value can trap `instanceof`, property access, or string
-    // coercion. Error normalization is the outermost safety boundary, so its
-    // fallback must itself be total.
-    return '<unprintable thrown value>'
-  }
+  // `dsh-error` owns the one rendering: message-bearing values read as their
+  // message and structured ones as JSON, so an object never degrades to
+  // `[object Object]`. Its own fallback keeps this total for hostile values.
+  return errorMessage(error)
 }
 
 /** Derive one failure message from policy feedback without changing its rendered blocks. */
@@ -837,9 +829,22 @@ function approvalDenial(reason: string, code: ApprovalErrorCode): Extract<PreToo
  * @param error - the value a cancelled body or wrapper threw.
  * @returns the thrown reason, or a readable stand-in.
  */
-function readableCancellationReason(error: unknown): unknown {
-  const message = toolErrorMessage(error).trim()
-  return message === '' || message === '[object Object]' ? new Error('tool call aborted') : error
+function readableCancellationReason(error: unknown, beforeDispatch = false): unknown {
+  const canonical = beforeDispatch ? 'tool call aborted before dispatch' : 'tool call aborted'
+  try {
+    if (error instanceof Error) return error
+    if (typeof error === 'object' && error !== null && 'message' in error
+      && typeof (error as { message?: unknown }).message === 'string') return error
+    // A reason without a message (a bare object, or a primitive) carries nothing
+    // a reader can act on, so it takes the canonical text; the signal keeps the
+    // abort attribution.
+    if (typeof error === 'string' && error.trim() !== '') return error
+    return new Error(canonical)
+  } catch {
+    // A hostile reason traps the property read; naming that beats inventing a
+    // cancellation message.
+    return new Error('<unprintable thrown value>')
+  }
 }
 
 /** Whether a value thrown after cancellation is that cancellation and carries no identity of its own. */
