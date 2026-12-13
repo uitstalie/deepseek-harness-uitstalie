@@ -25,7 +25,8 @@ import {
   SessionPersistence, SessionFormatUnsupportedError,
   SessionPersistenceCorruptionError,
   SessionAlreadyExistsError, SessionPersistenceNotFoundError,
-  assertStoredId, materializeCreateHeader, sessionFormatVersionRefusal, validateStoredEvents,
+  adoptStoredEvents, assertStoredId, assertSupportedStoredEvents, materializeCreateHeader,
+  sessionFormatVersionRefusal, validateStoredEvents,
   type SessionAccess, type SessionHandle,
   type SessionHandleReadResult,
   type SessionLocation, type SessionPersistenceCreateOptions,
@@ -477,6 +478,10 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await this.ensureRootEncoding()
     signal?.throwIfAborted()
     const stored = await this.requireStoredLog(id, signal)
+    // Publishing this history into another backend carries every event, so an
+    // event type this build cannot interpret is refused here rather than
+    // copied into a store whose readers would meet it later.
+    assertSupportedStoredEvents(stored.meta, stored.events, this.locate(stored.meta))
     const snapshot = { header: stored.meta, inheritedEventCount: stored.inheritedEventCount, events: stored.events }
     return { commit: async (publish) => {
       signal?.throwIfAborted()
@@ -591,6 +596,11 @@ export class JsonlSessionPersistence extends SessionPersistence {
       if (resolved === undefined) throw new SessionPersistenceNotFoundError(id)
       lease = await this.acquireLease(id, undefined, dirname(resolved.currentPath))
       const prepared = await this.requireStoredLog(id, options?.signal)
+      // A writer appends after the stored events, so the write open refuses an
+      // event type this build cannot interpret: the log it would extend holds
+      // one, and the next append would place a current event behind it. A read
+      // open leaves that judgement to the read that would deliver the event.
+      assertSupportedStoredEvents(prepared.meta, prepared.events, this.locate(prepared.meta))
       options?.signal?.throwIfAborted()
       let stored: CurrentStoredLog
       if (prepared.status === 'prepared') {
@@ -1033,6 +1043,9 @@ export class JsonlSessionPersistence extends SessionPersistence {
 
   /**
    * Read, parse, and validate one stored log as the current logical prefix.
+   * The events are adopted, not judged: a log whose writer used an event type
+   * this build does not know still reads here, and the handle that serves the
+   * events refuses them through {@link assertReadable}.
    * @param path - the artifact file to read.
    * @param expectedId - the session identity the artifact must carry.
    * @param signal - optional cancellation for the stat/read/decode work.
@@ -1049,6 +1062,17 @@ export class JsonlSessionPersistence extends SessionPersistence {
     }
     const { bytes, identity } = await readStableJsonlFile(path, signal)
     return this.decodeStoredLog(path, expectedId, bytes, fileRevision(identity), signal)
+  }
+
+  /**
+   * Refuse stored events this build cannot interpret, naming the artifact that
+   * holds them.
+   * @param header - the stored header the events belong to.
+   * @param events - the events a caller is about to receive.
+   * @throws {SessionFormatUnsupportedError} for an event this build cannot interpret.
+   */
+  assertReadable(header: SessionHeader, events: readonly SessionEvent[]): void {
+    assertSupportedStoredEvents(header, events, this.locate(header))
   }
 
   /** Decode and memoize one already-stable current physical snapshot. */
@@ -1100,8 +1124,11 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await this.assertStoredIdentity(path, SESSION_FORMAT_VERSION, parsed.meta, expectedId, signal)
     signal?.throwIfAborted()
     assertStoredId(expectedId, parsed.meta)
-    const location = this.locate(parsed.meta)
-    validateStoredEvents(parsed.meta, parsed.events, location)
+    // The events are adopted here and judged where they are served: opening a
+    // log must not refuse event types this build does not know, because the
+    // backend that owns it may be a newer harness and the caller only asked to
+    // open it.
+    adoptStoredEvents(parsed.meta, parsed.events)
     const { events, ...rest } = parsed
     const stored: CurrentStoredLog = {
       status: 'current',

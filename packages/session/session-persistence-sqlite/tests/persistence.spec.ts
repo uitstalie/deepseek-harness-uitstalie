@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import { meta, oneTurnLog, runPersistenceContract } from '../../session-persistence/tests/contract.ts'
 import { persistenceFixture } from './fixtures/persistence.ts'
 import { headSegment, storedEvents } from './fixtures/store.ts'
@@ -17,6 +18,20 @@ runPersistenceContract('sqlite', async () => {
     reopen: async () => {
       const reopened = await fixture.mount('sqlite')
       return { persistence: reopened.persistence, dispose: () => reopened.context.fiber.dispose() }
+    },
+    // The stored header carries the generation; rewrite it to one this build
+    // does not know, leaving the session's events untouched.
+    futureFormat: async (id) => {
+      const db = new DatabaseSync(join(fixture.root, '.segments', 'sessions.sqlite'))
+      try {
+        const row = db.prepare('SELECT header FROM sessions WHERE session_id = ?').get(id)
+        if (row === undefined) throw new Error(`no stored session ${id}`)
+        const header = JSON.parse(String(row.header)) as Record<string, unknown>
+        db.prepare('UPDATE sessions SET header = ? WHERE session_id = ?')
+          .run(JSON.stringify({ ...header, version: SESSION_FORMAT_VERSION + 1 }), id)
+      } finally {
+        db.close()
+      }
     },
   }
 })

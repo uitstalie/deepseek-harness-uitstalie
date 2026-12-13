@@ -363,6 +363,16 @@ runPersistenceContract('jsonl-none', async () => {
     corruptTail: async (id, cwd) => {
       await appendFile(rawLogPath(dir, cwd, id), '{"type":"assistant/chunk","seq":8,"ti')
     },
+    // The header line names the generation; bump it to one this build does not
+    // know, leaving the events below it as they were written.
+    futureFormat: async (id, cwd) => {
+      const path = rawLogPath(dir, cwd, id)
+      const [header, ...rest] = (await readFile(path, 'utf8')).split('\n')
+      await writeFile(path, [JSON.stringify({
+        ...JSON.parse(header ?? '{}') as Record<string, unknown>,
+        version: SESSION_FORMAT_VERSION + 1,
+      }), ...rest].join('\n'))
+    },
   }
 })
 

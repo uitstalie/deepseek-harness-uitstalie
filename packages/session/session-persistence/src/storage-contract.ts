@@ -53,22 +53,22 @@ export function assertVersion(
 }
 
 /**
- * Validate one exclusively owned stored event array in place: adopt each
- * record (validating and freezing it) and refuse every unknown event type
- * unless its writer marked it `ignorable: true`. Unknown ignorable events remain
- * opaque and do not affect state reconstruction; this validator performs no migration.
+ * Refuse the stored events this harness cannot interpret: a retired event
+ * type, an event type this build does not know unless its writer marked it
+ * `ignorable: true`, and the one retired shape hiding under a known type. A
+ * backend that decodes events before serving them calls this on the events a
+ * caller is about to receive, so a log its writer meant for a later harness is
+ * refused where it is read rather than where it is opened.
  * @param meta - the stored header the events belong to.
- * @param events - exclusively owned decoded events; validated in place.
+ * @param events - the events a caller is about to receive.
  * @param location - the backend's artifact location for refusals, when one exists.
- * @returns the same array, validated and frozen.
- * @throws {SessionFormatUnsupportedError} for unknown event types.
- * @throws {SessionPersistenceCorruptionError} for records that fail validation.
+ * @throws {SessionFormatUnsupportedError} for an event this build cannot interpret.
  */
-export function validateStoredEvents(
+export function assertSupportedStoredEvents(
   meta: SessionHeader,
-  events: SessionEvent[],
+  events: readonly SessionEvent[],
   location?: SessionLocation,
-): SessionEvent[] {
+): void {
   for (const event of events) {
     const eventType: string = event.type
     if (eventType === 'request/header-delta') {
@@ -96,8 +96,27 @@ export function validateStoredEvents(
       }
     }
   }
+}
+
+/**
+ * Adopt one exclusively owned stored event array in place: validate and freeze
+ * each record. This performs no vocabulary judgement and no migration, so a
+ * caller that defers type refusal still holds the adopted events.
+ * @param meta - the stored header the events belong to.
+ * @param events - exclusively owned decoded events; adopted in place.
+ * @returns the same array, validated and frozen.
+ * @throws {SessionPersistenceCorruptionError} for records that fail validation.
+ */
+export function adoptStoredEvents(meta: SessionHeader, events: SessionEvent[]): SessionEvent[] {
   try {
-    for (const [index, event] of events.entries()) events[index] = adoptSessionEvent(event)
+    for (const [index, event] of events.entries()) {
+      // An event type this build does not know and its writer did not mark
+      // ignorable cannot be adopted at all; it stays as decoded and is refused
+      // where it would be served, which is what lets a backend adopt the rest
+      // of a log before that refusal happens.
+      if (!KNOWN_SESSION_EVENT_TYPES.has(event.type) && event.ignorable !== true) continue
+      events[index] = adoptSessionEvent(event)
+    }
   } catch (error: unknown) {
     if (error instanceof SessionFormatUnsupportedError) throw error
     throw new SessionPersistenceCorruptionError(
@@ -106,6 +125,26 @@ export function validateStoredEvents(
     )
   }
   return events
+}
+
+/**
+ * Validate one exclusively owned stored event array in place, for a backend
+ * that serves and validates in one step: see {@link assertSupportedStoredEvents}
+ * and {@link adoptStoredEvents}.
+ * @param meta - the stored header the events belong to.
+ * @param events - exclusively owned decoded events; validated in place.
+ * @param location - the backend's artifact location for refusals, when one exists.
+ * @returns the same array, validated and frozen.
+ * @throws {SessionFormatUnsupportedError} for unknown event types.
+ * @throws {SessionPersistenceCorruptionError} for records that fail validation.
+ */
+export function validateStoredEvents(
+  meta: SessionHeader,
+  events: SessionEvent[],
+  location?: SessionLocation,
+): SessionEvent[] {
+  assertSupportedStoredEvents(meta, events, location)
+  return adoptStoredEvents(meta, events)
 }
 
 /**

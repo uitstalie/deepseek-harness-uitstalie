@@ -15,8 +15,10 @@ import {
   SessionPersistenceCorruptionError,
   SessionPersistenceNotFoundError,
   SessionReadOnlyError,
+  adoptStoredEvents,
   assertContiguous,
   assertStoredId,
+  assertSupportedStoredEvents,
   assertVersion,
   materializeAppendBatch,
   sessionFormatVersionRefusal,
@@ -144,6 +146,20 @@ describe('validateStoredEvents', () => {
     ] as unknown as SessionEvent[]
     expect(validateStoredEvents(m, events)).toBe(events)
     expect(events[0]).toMatchObject({ type: 'foreign/telemetry', ignorable: true })
+  })
+
+  it('adopts around an unmarked unknown event so a backend can defer the refusal', () => {
+    // A backend that opens before it reads adopts what it can and refuses the
+    // rest where the events are served; adoption must not decide that question.
+    const m = meta('deferred-unknown')
+    const events = [
+      { type: 'turn/start', seq: 0, time: 1, data: { turn: 1 } },
+      { type: 'mystery/event', seq: 1, time: 2, data: { future: true } },
+    ] as unknown as SessionEvent[]
+    expect(adoptStoredEvents(m, events)).toBe(events)
+    expect(() => assertSupportedStoredEvents(m, events)).toThrow(SessionFormatUnsupportedError)
+    expect(() => assertSupportedStoredEvents(m, events)).toThrow('unknown to this harness and not marked ignorable')
+    expect(events[1]).toEqual({ type: 'mystery/event', seq: 1, time: 2, data: { future: true } })
   })
 
   it('refuses the retired request/header "fallback" reason while accepting current headers', () => {

@@ -172,7 +172,11 @@ describe('stored event-type check at startup', () => {
       // generation declared may be a required event rather than retired history.
       expect(await readFile(path)).toEqual(bytes)
       expect(await backupNames()).toEqual([])
-      await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toThrow('not marked ignorable')
+      // The pass leaves the log for the read path: opening it succeeds, and the
+      // read that would deliver the undeclared event refuses it.
+      const reader = await ctx.sessionPersistence.open(id, 'read')
+      await expect(reader.read()).rejects.toThrow('not marked ignorable')
+      await reader.close()
 
       const report = await readReport()
       const runs = report['runs'] as Array<{ refused: Array<Record<string, unknown>> }>
@@ -192,9 +196,9 @@ describe('stored event-type check at startup', () => {
       const latePath = await store(compression, lateBytes, lateId)
 
       const second = await mount(compression)
-      await expect(second.sessionPersistence.open(lateId, 'read')).rejects.toThrow(
-        'not marked ignorable',
-      )
+      const reader = await second.sessionPersistence.open(lateId, 'read')
+      await expect(reader.read()).rejects.toThrow('not marked ignorable')
+      await reader.close()
       expect(await readFile(latePath)).toEqual(lateBytes)
     })
 

@@ -74,7 +74,11 @@ describe('current event admission at EOF', () => {
     const event = { type: 'future/critical', seq: 0, time: 1, data: {} }
     const bytes = Buffer.from([header, event].map(row => JSON.stringify(row)).join('\n') + '\n')
     const path = await store(bytes)
-    await expect(ctx.sessionPersistence.open(id, 'read')).rejects.toThrow('event type "future/critical"')
+    // The event is one record inside a readable log, so the open succeeds and
+    // the read that would deliver it is the one that refuses it.
+    const reader = await ctx.sessionPersistence.open(id, 'read')
+    await expect(reader.read()).rejects.toThrow('event type "future/critical"')
+    await reader.close()
     expect(await readFile(path)).toEqual(bytes)
   })
 

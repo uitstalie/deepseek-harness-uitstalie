@@ -54,6 +54,8 @@ export interface JsonlHandleStorage {
   resolveCurrentLog(id: SessionId, signal?: AbortSignal): Promise<string | undefined>
   /** Read and validate the stored log at `path`, including its established event aliasing state. */
   readStoredLog(path: string, expectedId: SessionId, signal?: AbortSignal): Promise<SessionHandleReadResult>
+  /** Refuse stored events this build cannot interpret, naming the artifact that holds them. */
+  assertReadable(header: SessionHeader, events: readonly SessionEvent[]): void
   /** Whether the id is still a created-but-unmaterialized session here. */
   hasPendingSession(id: SessionId): boolean
   /** Acquire the session's cross-process write lock in its artifact directory. */
@@ -159,6 +161,11 @@ export class JsonlSessionHandle implements SessionHandle {
         throw new SessionPersistenceNotFoundError(this.id)
       }
     }
+    // Event types are judged where events are served, not where the artifact is
+    // opened: a log this build cannot interpret still opens, and its first read
+    // refuses it. The handle keeps no veto of its own, so a read of a prefix
+    // that holds no such event succeeds and a later read refuses the rest.
+    this.storage.assertReadable(this.header, result.events)
     return result
   }
 

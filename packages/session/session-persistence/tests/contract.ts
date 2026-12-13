@@ -46,6 +46,12 @@ export interface ContractBackend extends ContractBackendInstance {
    * simulating a crash mid-write. Enables the torn-tail tests.
    */
   corruptTail?: (id: SessionId, cwd: string | undefined) => Promise<void>
+  /**
+   * Rewrite one stored session's artifact so it claims a format generation this
+   * build does not know, leaving its events intact. Enables the format-level
+   * refusal test; a backend without it self-skips.
+   */
+  futureFormat?: (id: SessionId, cwd: string | undefined) => Promise<void>
 }
 
 /** Build a minimal {@link SessionHeader} for a session id. */
@@ -517,7 +523,26 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
       }
     })
 
-    it('refuses unmarked unknown stored events and skips ignorable ones', async () => {
+    it('refuses a stored generation this build does not know when it opens the session', async () => {
+      const backend = await make()
+      const { persistence, dispose } = backend
+      try {
+        // A generation is unreadable as a whole, so the refusal belongs to the
+        // open: no event of such an artifact is served, under either access.
+        if (backend.futureFormat === undefined) return
+        const m = meta('future-generation', '/work')
+        const writer = await persistence.create(m)
+        await writer.append(oneTurnLog())
+        await writer.close()
+        await backend.futureFormat(m.id, m.cwd)
+        await expect(persistence.open(m.id, 'read')).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
+        await expect(persistence.open(m.id, 'write')).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
+      } finally {
+        await dispose()
+      }
+    })
+
+    it('opens a log whose event type it does not know and refuses it on the first read', async () => {
       const { persistence, dispose } = await make()
       try {
         const m = meta('foreign-vocabulary')
@@ -527,18 +552,32 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
           { type: 'mystery/event', seq: SessionSeq(6), time: 7, data: { payload: true } },
         ] as unknown as SessionEvent[])
         await handle.close()
+        // An event is one record inside a readable generation: the artifact
+        // opens, and the event is refused where it would be delivered. A read
+        // may already have returned the events before it.
+        const reader = await persistence.open(m.id, 'read')
+        await expect(reader.read()).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
+        await reader.close()
+        // A writer is refused at its open: it would append a current event
+        // behind the one this build cannot interpret.
         await expect(persistence.open(m.id, 'write')).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
-        await expect(persistence.open(m.id, 'read')).rejects.toBeInstanceOf(SessionFormatUnsupportedError)
+      } finally {
+        await dispose()
+      }
+    })
 
+    it('reports an unknown ignorable event as skipped instead of refusing it', async () => {
+      const { persistence, dispose } = await make()
+      try {
         const ignorable = await persistence.create(meta('ignorable-vocabulary'))
         await ignorable.append(oneTurnLog())
         await ignorable.append([
           { type: 'mystery/event', seq: SessionSeq(6), time: 7, data: { payload: true }, ignorable: true },
         ] as unknown as SessionEvent[])
         await ignorable.close()
-        const reader = await persistence.open(ignorable.id, 'read')
-        await expect(reader.read()).resolves.toMatchObject({ skipped: { count: 1, types: ['mystery/event'] } })
-        await reader.close()
+        const skipReader = await persistence.open(ignorable.id, 'read')
+        await expect(skipReader.read()).resolves.toMatchObject({ skipped: { count: 1, types: ['mystery/event'] } })
+        await skipReader.close()
       } finally {
         await dispose()
       }
