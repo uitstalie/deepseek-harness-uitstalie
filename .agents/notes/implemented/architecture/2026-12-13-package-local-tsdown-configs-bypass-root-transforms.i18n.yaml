@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-13-package-local-tsdown-configs-bypass-root-transforms.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-13-package-local-tsdown-configs-bypass-root-transforms.md
+/agent-note-a-package-local-tsdown-config-replaces-the-root-one:
+  en: 6a7fc3610821ef4b
+  zh: 83dd4ef7b78e211f
+/agent-note-a-package-local-tsdown-config-replaces-the-root-one/problem:
+  en: e70b0978db457685
+  zh: dc92b5c06474f875
+/agent-note-a-package-local-tsdown-config-replaces-the-root-one/decision:
+  en: a5bc8b76a4d4474e
+  zh: e9fcec7b9b8a6e1c
+/agent-note-a-package-local-tsdown-config-replaces-the-root-one/alternatives-considered:
+  en: 887e32df46a57a92
+  zh: d40855be359def80
+/agent-note-a-package-local-tsdown-config-replaces-the-root-one/consequences:
+  en: 63429377e8686568
+  zh: 4a7ee79b4c15e91b
