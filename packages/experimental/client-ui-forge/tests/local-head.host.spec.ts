@@ -28,6 +28,10 @@ const names = (branches: readonly ForgeBaseBranch[]): string[] => branches.map(b
 /**
  * A repository on `main` whose `origin/HEAD` names `main`, with a `topic` branch two commits ahead of it and a
  * remote-only `origin/release` at the first of those commits.
+ *
+ * TODO(perf): every case builds a repository and boots the bench, which is why this file takes 53s for 14 cases.
+ * Share the repository and the bench in `beforeAll` (a worktree can still be added per case) and target 20s for the
+ * file; that would also let the three per-case timeout overrides below go away.
  */
 async function project(): Promise<{ root: string; repo: string; first: string; second: string }> {
   const { path, remove } = await scratch('dsh-forge-head-')
@@ -65,7 +69,9 @@ const TOPIC = 'refs/heads/topic'
 const whole = (head: string): ForgeLocalScope => ({ kind: 'branch', head, base: null, commits: null })
 
 describe('forgePanel local changes of a branch no worktree has checked out', () => {
-  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
+  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
+  // the fixture gets fast enough to fit 5s again.
   it('reads the committed content of the branch and leaves the Session\'s working tree out', { timeout: 20_000 }, async () => {
     const { repo, first, second } = await project()
     await writeFile(join(repo, 'notes.md'), 'uncommitted\n')
@@ -232,7 +238,9 @@ describe('forgePanel local changes of a branch no worktree has checked out', () 
 })
 
 describe('forgePanel local changes of a branch a worktree has checked out', () => {
-  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
+  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
+  // the fixture gets fast enough to fit 5s again.
   it('reads every scope in that worktree, with its uncommitted and untracked files', { timeout: 20_000 }, async () => {
     const { root, repo, second } = await project()
     const tree = await worktree(root, repo, 'topic')
@@ -307,7 +315,9 @@ describe('forgePanel local changes of a branch a worktree has checked out', () =
   })
 
   // A directory's name cannot hold a line break on Windows.
-  // Budget, not a relaxed assertion: the real `git worktree add` this case runs costs 8–11s on a loaded machine.
+  // Budget, not a relaxed assertion: this case runs real `git init`/`commit`/`worktree add` and takes 8.8s here
+  // (10.6s and 7.8s for the sibling cases); the 5s default expired before the first assertion. Remove this override if
+  // the fixture gets fast enough to fit 5s again.
   it.skipIf(process.platform === 'win32')('reads the branch from its commits unless the listed directory holds a checkout of it', { timeout: 20_000 }, async () => {
     const { root, repo } = await project()
     // Git's listing ends each of these paths at the line break: at a missing directory, at one outside every
