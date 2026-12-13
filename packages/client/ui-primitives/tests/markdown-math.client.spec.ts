@@ -480,12 +480,17 @@ describe('math among other Markdown', () => {
     openers.push('$\\frac{$ x ', '$$\\frac{$$ ', '$$\n\\frac{\n$$\n\n', '\\(\\frac{\\) ')
     // A fixed wall-clock bound measures the runner, not the parser. What the
     // parser promises is scaling: doubling the input doubles a linear parse, so
-    // the full run may take at most 2.5× the half run — 25% slack for scheduling
-    // noise, and both measurements move together on a loaded or
-    // coverage-instrumented runner, so a superlinear opener still fails here
-    // while a slow host does not. The 50 ms floor keeps timer resolution out of
-    // the ratio: a half run under 20 ms is mostly clock noise, so its 2.5× is
-    // compared against that floor rather than against a noisy measurement.
+    // the full run may take at most 3× the half run, and both measurements move
+    // together on a loaded or coverage-instrumented runner. A linear parse
+    // bottoms out at 2.0 and can only measure above it; the instrumented lane's
+    // fixed per-parse overhead moves with load, and the 25% slack a 2.5
+    // coefficient allowed did not cover it — a CI runner measured 2.60
+    // (2026-12). The coefficient stops at 3.0 because a quadratic opener reaches
+    // about 4×, so 3.0 still fails one while absorbing that noise; a larger
+    // coefficient would record the current value instead of screening for
+    // superlinear work. The 50 ms floor keeps timer resolution out of the ratio:
+    // a half run under 20 ms is mostly clock noise, so its 3× is compared
+    // against that floor rather than against a noisy measurement.
     // Each size is timed three times and the fastest run counts. Interference —
     // a GC pause, a coverage counter flush, a neighbouring worker — only ever
     // adds time, so the minimum estimates the parser's cost with that removed,
@@ -493,6 +498,10 @@ describe('math among other Markdown', () => {
     // sample away. If the fastest of three ever exceeds the bound, the
     // coefficient is the input to change — raised on a recorded measurement, never
     // a fourth attempt.
+    // This is a coarse screen: the same host flips it red and green across runs
+    // as instrumentation overhead moves, and a precise scaling measurement
+    // belongs to benchmarks. The failure prints both sizes, their ratio, and the
+    // limit so that flip is one read away from being classified as noise.
     const timeOf = (opener: string, repetitions: number): number => {
       let best = Number.POSITIVE_INFINITY
       for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -505,12 +514,15 @@ describe('math among other Markdown', () => {
     for (const opener of openers) {
       const half = timeOf(opener, 3_200)
       const full = timeOf(opener, 6_400)
-      expect(full).toBeLessThan(Math.max(half * 2.5, 50))
+      const limit = Math.max(half * 3, 50)
+      expect(
+        full,
+        `repeated ${opener.replaceAll('\n', '\\n')}: half ${half.toFixed(1)} ms, full ${full.toFixed(1)} ms, ratio ${(full / half).toFixed(2)}, limit ${limit.toFixed(1)} ms`,
+      ).toBeLessThan(limit)
     }
     // The loop parses both sizes for every opener, twice the corpus the bound
-    // used to time. Measured locally (Linux, 2026-12): 3.9 s for this case
-    // uninstrumented and 8.3 s under coverage instrumentation (about 2.1×), which
-    // is why the budget is 120 s and the ratio stays at 2.5 rather than tightening
-    // toward the 2.0 a linear parser would reach on a quiet host.
+    // used to time, which makes this the slowest case in the file: 12.3 s
+    // uninstrumented on the workstation that last ran it (Linux, 2026-12-13),
+    // hence the 120 s budget.
   }, 120_000)
 })
