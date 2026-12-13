@@ -7,6 +7,7 @@ import {
   normalizeSessionSnapshots,
   normalizeStdout,
   runScenario,
+  seedEmptyHookConfigs,
   type AgentUnderTest,
   type InputScript,
   type NormalizeContext,
@@ -14,7 +15,6 @@ import {
 import { foldGoal } from '@deepseek-ai/dsh-goal'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { describe, expect, it } from 'vitest'
-import { seedEmptyHooks } from './hooks-workspace.ts'
 
 // This lifecycle proof has goal-specific timestamp normalization and semantic
 // assertions, so it owns a separate snapshot root from the generic suite.
@@ -81,7 +81,7 @@ describe('same-session goal snapshot through the ACP automation driver', () => {
       fixtureFile,
       overrideFile,
       configPath: agent.configPath,
-      prepareWorkspace: seedEmptyHooks,
+      prepareWorkspace: seedEmptyHookConfigs,
     })
 
     expect(result.stderr).toBe('')
@@ -131,7 +131,7 @@ describe('same-session goal snapshot through the ACP automation driver', () => {
       fixtureFile: join(wrapupDir, 'session.jsonl'),
       overrideFile: join(wrapupDir, 'replay.override.json'),
       configPath: agent.configPath,
-      prepareWorkspace: seedEmptyHooks,
+      prepareWorkspace: seedEmptyHookConfigs,
     })
 
     expect(result.stderr).toBe('')

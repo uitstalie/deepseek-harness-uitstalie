@@ -21,6 +21,10 @@ export {
   redactSessionSnapshotIds,
 } from './identity.ts'
 export {
+  HOOK_CONFIG_FILES,
+  seedEmptyHookConfigs,
+} from './hook-configs.ts'
+export {
   REPLAY_CREDENTIAL_ENV,
   runScenario,
   snapshotSpillRoot,

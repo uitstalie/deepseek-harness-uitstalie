@@ -6,9 +6,9 @@ import { basename, dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   runScenario,
+  seedEmptyHookConfigs,
   type InputScript,
 } from '@deepseek-ai/dsh-session-snapshot'
-import { seedEmptyHooks } from './hooks-workspace.ts'
 
 const AGENT = {
   binScript: fileURLToPath(new URL('../../../../src/bin.ts', import.meta.url)),
@@ -113,7 +113,7 @@ it('pins Messages Files offload and inline fallback in assembled requests', asyn
       configPath: IMAGE_OFFLOAD_CONFIG,
       fixtureFile: join(SNAPSHOTS_DIR, 'image-offload-request', 'session.jsonl'),
       workspaceDir: READ_IMAGE_WORKSPACE,
-      prepareWorkspace: seedEmptyHooks,
+      prepareWorkspace: seedEmptyHookConfigs,
       env: {
         DSH_SNAPSHOT_API_KEY: 'snapshot-key',
         DSH_SNAPSHOT_BASE_URL: `http://127.0.0.1:${address.port}`,
@@ -190,7 +190,7 @@ it('pins Messages Files offload and inline fallback in assembled requests', asyn
       configPath: IMAGE_OFFLOAD_CONFIG,
       fixtureFile: join(SNAPSHOTS_DIR, 'image-offload-request', 'session.jsonl'),
       workspaceDir: READ_IMAGE_WORKSPACE,
-      prepareWorkspace: seedEmptyHooks,
+      prepareWorkspace: seedEmptyHookConfigs,
       env: {
         DSH_SNAPSHOT_API_KEY: 'snapshot-fallback-key',
         DSH_SNAPSHOT_BASE_URL: `http://127.0.0.1:${address.port}`,

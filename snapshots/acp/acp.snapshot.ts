@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import {
   defineAcpSnapshotSuite,
   parseSnapshotManifest,
+  seedEmptyHookConfigs,
   type Scenario,
   type SnapshotSuiteOptions,
 } from '@deepseek-ai/dsh-session-snapshot'
@@ -57,6 +58,10 @@ const scenarios: Scenario[] = controllerCases.map((controller) => {
   const toolSchemasSource = localScenarioSource(manifest.header.toolSchemasSource)
   return {
     ...controller,
+    // Every scenario boots the ACP composition, which names a hook config per
+    // bridge; a scenario that does not exercise hooks still needs both files or
+    // the bridges fail their mount and the boot warning breaks the stdout golden.
+    prepareWorkspace: seedEmptyHookConfigs,
     recorded: manifest.recording === 'live',
     ...(manifest.sessionFormat === undefined ? {} : { sessionFormat: manifest.sessionFormat }),
     ...(manifest.replay?.override === true ? { overridden: true } : {}),
