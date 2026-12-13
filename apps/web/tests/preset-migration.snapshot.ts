@@ -126,9 +126,11 @@ describe.skipIf(webSnapshotMode() === 'record')('historical preset restoration t
         } },
         // Agent activation closes its restored prefix with a fresh seed marker.
         { type: 'session/end-seed', seq: rows.length + 2, time: 0, data: {} },
-        { type: 'permission/preset', seq: rows.length + 3, time: 0, data: { preset: 'workspace-write' } },
-        { type: 'sandbox/mode', seq: rows.length + 4, time: 0, data: { mode: 'workspace-write' } },
-        { type: 'approval/policy', seq: rows.length + 5, time: 0, data: { policy: 'ask' } },
+        // A restored prefix that never chose a knob inherits the deployment
+        // default, so the re-seed carries its `source` provenance.
+        { type: 'permission/preset', seq: rows.length + 3, time: 0, data: { preset: 'workspace-write', source: 'default' } },
+        { type: 'sandbox/mode', seq: rows.length + 4, time: 0, data: { mode: 'workspace-write', source: 'default' } },
+        { type: 'approval/policy', seq: rows.length + 5, time: 0, data: { policy: 'ask', source: 'default' } },
       ].map(row => JSON.stringify(row)).join('\n') + '\n'
       const context = { sessionIds: [id], cwd: scaffold.workspaceCwd }
       expect(normalizeSessionSnapshots([published], context)).toEqual(normalizeSessionSnapshots([expected], context))
