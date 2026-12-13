@@ -76,8 +76,10 @@ export function isVolatilePath(schema: z, path: readonly string[]): boolean {
   const [key, ...rest] = path
   // A dict field's keys are data, not declared fields: any key addresses the
   // entry schema its values share, which is what a route table's rows are.
-  const child = key === undefined
-    ? undefined
-    : schema.dict?.[key] ?? (schema.type === 'dict' ? schema.inner : undefined)
+  let child: z | undefined
+  if (key !== undefined) {
+    child = schema.dict?.[key]
+    if (child === undefined && schema.type === 'dict') child = schema.inner
+  }
   return child !== undefined && isVolatilePath(child, rest)
 }

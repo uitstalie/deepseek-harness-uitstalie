@@ -679,7 +679,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                             first choice. The option is named because a screen
                             reader announces it either way, and an empty one is
                             announced as a choice with no identity. */}
-                        {probeApi === undefined ? <option value="">{t('customApiUnset')}</option> : null}
+                        {unsetProtocolOption}
                         {protocols.map(choice => <option key={choice} value={choice}>{protocolLabel(t, choice)}</option>)}
                       </select>
                     </div>
@@ -704,6 +704,10 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       </>
     )
   }
+
+  // A profile naming no protocol selects nothing; the option is only worth
+  // rendering then.
+  const unsetProtocolOption = probeApi === undefined ? <option value="">{t('customApiUnset')}</option> : undefined
 
   return (
     <div ref={card} className={props.credentialOnly === true ? styles['addBlock'] : styles['editor']}>

@@ -497,6 +497,9 @@ describe('math among other Markdown', () => {
       expect(full).toBeLessThan(Math.max(half * 2.5, 50))
     }
     // The loop parses both sizes for every opener, twice the corpus the bound
-    // used to time, and coverage instrumentation multiplies that again.
+    // used to time. Measured locally (Linux, 2026-12): 3.9 s for this case
+    // uninstrumented and 8.3 s under coverage instrumentation (about 2.1×), which
+    // is why the budget is 120 s and the ratio stays at 2.5 rather than tightening
+    // toward the 2.0 a linear parser would reach on a quiet host.
   }, 120_000)
 })

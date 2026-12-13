@@ -61,9 +61,8 @@ it.skipIf(webSnapshotMode() === 'record').each(['deepseek-official', 'google', '
       // names its reference `apiKeyEnv`; a replacement adapter's route names
       // `apiKeyRef` and declares the protocol it speaks.
       const models = [{ id: 'clear-model' }]
-      const route = messages
-        ? { apiKeyEnv: ref, baseURL, models }
-        : { protocol: google ? 'gemini' : 'openai-completions', apiKeyRef: ref, baseURL, models }
+      const protocol = google ? 'gemini' : 'openai-completions'
+      const route = messages ? { apiKeyEnv: ref, baseURL, models } : { protocol, apiKeyRef: ref, baseURL, models }
       await scaffold.ctx.settings.mutate(messages ? 'llm-deepseek' : 'llm-plus', [{
         op: 'set', path: messages ? [] : ['routes', provider], value: route,
       }])

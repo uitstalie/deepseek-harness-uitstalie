@@ -169,6 +169,13 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
   // to store it in: such a route keeps whatever authentication its adapter
   // resolves on its own.
   const keyStorable = credential.field !== undefined
+  // The hint under the key input: how the adapter's schema named the field, or
+  // that it named none this build can read.
+  const credentialHint = ((): string | undefined => {
+    if (credential.state === 'declared') return undefined
+    if (credential.state === 'inferred') return t('customCredentialInferred').replace('{field}', () => credential.field)
+    return t('customCredentialUnresolved')
+  })()
   const keyMissing = keyStorable && protocolNeedsKey(protocol) && keyDraft.trim().length === 0
   const keyFailure = keyMissing ? 'keyRequired' as const : apiKeyFailure(keyDraft)
   // The typed key with paste whitespace removed. A blank field yields an empty
@@ -337,11 +344,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         {/* The adapter's own schema decides where this key would land, so the
             card reports the name it resolved to instead of writing a key
             nothing would read. */}
-        {credential.state === 'inferred'
-          ? <p className={styles['advancedHint']}>{t('customCredentialInferred').replace('{field}', () => credential.field)}</p>
-          : credential.state === 'unresolved'
-            ? <p className={styles['advancedHint']}>{t('customCredentialUnresolved')}</p>
-            : null}
+        {credentialHint === undefined ? null : <p className={styles['advancedHint']}>{credentialHint}</p>}
         {/* A create card has no stored key to keep, so the blank case says
             what a blank field means here instead: this route may authenticate
             through the provider's own ambient discovery or OAuth. A key the
