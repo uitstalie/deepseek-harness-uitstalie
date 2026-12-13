@@ -34,7 +34,20 @@ export const IMAGE_HOME_DIRECTORY = 'home'
  */
 export const PLATFORM_ENTRY_CONFIG: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'session-persistence-jsonl': { compression: 'none' },
+  // The Worker has no `node:sqlite`, so the domain data form routes to the JSON backend the profile already composes
+  // instead of awaiting a SQLite backend that cannot exist here.
+  'storage-domain': { routes: { superagent_dispatch: 'json' } },
 }
+
+/**
+ * Loader rows the Worker deployment does not load, by row id. The packer writes them into the image's home patch as
+ * `disabled: true`: a row whose plugin opens a resource the Worker cannot provide fails at startup, which is further
+ * from the deployment that composed it than the image is.
+ */
+export const PLATFORM_DISABLED_ENTRIES: readonly string[] = [
+  // Opens its database file in `apply`, and the Worker host has no `node:sqlite` to open it with.
+  'storage-sqlite',
+]
 
 /** Working directories the host tree expects to exist, empty. */
 export const IMAGE_EMPTY_DIRECTORIES: readonly string[] = ['home/', 'workspace/', 'tmp/']

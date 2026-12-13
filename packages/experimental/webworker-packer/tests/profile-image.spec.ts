@@ -48,11 +48,23 @@ describe('profile roster', () => {
 })
 
 describe('platform home patch', () => {
-  it('keeps the composed JSONL row config and sets the plaintext compression the Worker requires', () => {
+  it('keeps each composed row config and sets the values the Worker requires', () => {
     expect(platformHomePatch(repoRoot, 'web', profileRoster(repoRoot, 'web').roster)).toEqual([{
       id: 'session-persistence-jsonl',
       config: { root: { __jsExpr: "dshHomePath('sessions')" }, compression: 'none' },
+    }, {
+      id: 'storage-domain',
+      config: { backend: 'json', routes: { superagent_dispatch: 'json' } },
+    }, {
+      // The Worker host has no `node:sqlite`; the backend row opens its file when it loads.
+      id: 'storage-sqlite',
+      disabled: true,
     }])
+  })
+
+  it('refuses to pack a profile that does not compose a row the Worker disables', () => {
+    expect(() => platformHomePatch(repoRoot, 'sdk-minimal', profileRoster(repoRoot, 'sdk-minimal').roster))
+      .toThrow(/disables row 'storage-sqlite', which the profile composition does not contain/)
   })
 })
 

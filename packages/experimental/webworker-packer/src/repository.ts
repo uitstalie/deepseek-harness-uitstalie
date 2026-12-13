@@ -14,7 +14,7 @@ import {
 } from '@deepseek-ai/dsh-app-boot'
 import { OPTIONAL_BUNDLES, PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
-import { PLATFORM_ENTRY_CONFIG } from '@deepseek-ai/dsh-experimental-webworker-runtime'
+import { PLATFORM_DISABLED_ENTRIES, PLATFORM_ENTRY_CONFIG } from '@deepseek-ai/dsh-experimental-webworker-runtime'
 import { collectModuleNames, packVfsImage, type ConfigTree, type ImageInstallation, type ImageTree, type PackResult } from './pack.ts'
 
 export { packPreviewFixture } from './preview.ts'
@@ -136,15 +136,36 @@ export function profileRoster(repoRoot: string, profile: string): ProfileRoster 
 
 /**
  * The home patch one shipped profile's image carries: every row `PLATFORM_ENTRY_CONFIG` names, with the config the
- * template's bundle layers compose for it and the Worker's required fields over that config. A patch replaces a row's
- * whole config, so the composed fields stay; the image carries the same bundle files read here.
+ * template's bundle layers compose for it and the Worker's required fields over that config, then every row
+ * `PLATFORM_DISABLED_ENTRIES` names. A patch replaces a row's whole config, so the composed fields stay; the image
+ * carries the same bundle files read here.
  * @param repoRoot - Absolute repository root.
  * @param profile - Shipped profile template name.
- * @returns Home patch rows; a row the composition lacks contributes none.
- * @throws When the profile has no shipped template, or a bundle does not resolve or declares no patch.
+ * @returns Home patch rows; a configured row the composition lacks contributes none.
+ * @throws When the profile has no shipped template, a bundle does not resolve or declares no patch, or a row the
+ * Worker disables is absent from the composition.
  */
 export function platformHomePatch(repoRoot: string, profile: string, roster: readonly string[]): PatchOptions[] {
-  return sealedPatch(overrideRows(composedRows(repoRoot, profile, roster), PLATFORM_ENTRY_CONFIG), roster)
+  const composed = composedRows(repoRoot, profile, roster)
+  return sealedPatch([...overrideRows(composed, PLATFORM_ENTRY_CONFIG), ...disabledRows(composed)], roster)
+}
+
+/**
+ * Patch rows that switch off each `PLATFORM_DISABLED_ENTRIES` row.
+ *
+ * A disabled row the composition lacks is a pack fault rather than a row to skip: the image would then boot a plugin
+ * this deployment cannot run, and the failure would surface in the browser instead of here.
+ * @param composed - Rows the template's bundle layers compose.
+ * @returns One patch row per disabled entry.
+ * @throws When the composition contains no row with a disabled entry's id.
+ */
+function disabledRows(composed: unknown): PatchOptions[] {
+  return PLATFORM_DISABLED_ENTRIES.map((id) => {
+    if (findRow(composed, id) === undefined) {
+      throw new Error(`vfs image: the Worker disables row '${id}', which the profile composition does not contain`)
+    }
+    return { id, disabled: true }
+  })
 }
 
 /**
