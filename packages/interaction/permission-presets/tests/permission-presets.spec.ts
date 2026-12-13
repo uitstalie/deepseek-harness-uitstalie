@@ -103,8 +103,10 @@ describe('permission preset fold', () => {
     session.append('sandbox/mode', { mode: 'read-only' })
     expect(presetOf()).toMatchObject({ preset: 'workspace-write' })
 
-    const seeded = createDetachedSession(brandString<SessionId>('sess-fold-seeded'), [])
-    expect(ctx.sessionProjections.checkpoint(seeded).permissions?.val).toMatchObject({ seeded: true })
+    // An empty seed without fork lineage is a creation, not a seeded log: it
+    // gets no seed boundary, so the fold reports the session as unseeded.
+    const createdEmpty = createDetachedSession(brandString<SessionId>('sess-fold-empty'), [])
+    expect(ctx.sessionProjections.checkpoint(createdEmpty).permissions?.val).toMatchObject({ seeded: false })
   })
 })
 
@@ -440,15 +442,18 @@ describe('new-session default', () => {
     ])
   })
 
-  it('preserves composition defaults when an empty stored session resumes', async () => {
+  it('pins the configured default when a creation starts from an empty stored log', async () => {
     const ctx = await mountedStore()
     await configurations.get(ctx)!.update({
       defaultPreset: 'danger-full-access',
     })
+    // An empty seed without fork lineage writes no seed boundary, so this is an
+    // ordinary creation: it pins the configured default rather than the
+    // composition defaults a seeded log keeps.
     const resumed = (await ctx.agents.create({ sessionId: brandString<SessionId>('empty-resumed'), seed: [] })).agent.session
-    expect(ctx.permissionPresets.current(resumed)).toBe('workspace-write')
+    expect(ctx.permissionPresets.current(resumed)).toBe('danger-full-access')
     expect(resumed.snapshotEvents().map(event => event.type)).toEqual([
-      'session/end-seed', 'permission/preset', 'sandbox/mode', 'approval/policy',
+      'permission/preset', 'sandbox/mode', 'approval/policy',
     ])
   })
 
