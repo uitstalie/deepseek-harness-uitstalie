@@ -486,10 +486,18 @@ describe('math among other Markdown', () => {
     // while a slow host does not. The 50 ms floor keeps timer resolution out of
     // the ratio: a half run under 20 ms is mostly clock noise, so its 2.5× is
     // compared against that floor rather than against a noisy measurement.
+    // Each size is timed three times and the fastest run counts: a single sample
+    // carries whatever the runner was doing at that instant (GC, a coverage
+    // counter flush, a neighbouring worker), which is how a linear parser can
+    // measure 2.6× on one attempt and 2.0× on the next.
     const timeOf = (opener: string, repetitions: number): number => {
-      const startedAt = performance.now()
-      expect(formulas(opener.repeat(repetitions))).toEqual([])
-      return performance.now() - startedAt
+      let best = Number.POSITIVE_INFINITY
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const startedAt = performance.now()
+        expect(formulas(opener.repeat(repetitions))).toEqual([])
+        best = Math.min(best, performance.now() - startedAt)
+      }
+      return best
     }
     for (const opener of openers) {
       const half = timeOf(opener, 3_200)
