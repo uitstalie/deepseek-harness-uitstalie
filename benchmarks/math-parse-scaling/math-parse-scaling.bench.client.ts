@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
 import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
-import type { MathParseScalingReport, MathParseScalingSample } from './math-parse-scaling.worker.client.ts'
+import type { MathParseGatedPair, MathParseScalingReport, MathParseScalingSample } from './math-parse-scaling.worker.client.ts'
 
 /**
  * The gate watches one doubling: 1,600 → 3,200 repetitions. Measured on a quiet
@@ -26,12 +26,26 @@ const WORKER = join(import.meta.dirname, '..', '.dsh-build', 'math-parse-scaling
 const CASE: BenchmarkCase = {
   id: 'math-parse-scaling/doubling',
   measures: 'Fourteen openers that leave a formula open, each parsed at 800, 1,600, 3,200, 6,400, and 12,800 '
-    + 'repetitions; the budget is the 1,600 → 3,200 doubling ratio of the fastest of five runs.',
+    + 'repetitions; the budget is the 1,600 → 3,200 doubling ratio of the fastest of five runs, which alternate '
+    + 'the two sizes.',
   affects: 'Rendering Markdown with unclosed math delimiters in the Web GUI: the parse stays linear in the document.',
 }
 
 /** `\n` in an opener would break the report's one-line metric name. */
 const metric = (opener: string): string => `repeated ${opener.replaceAll('\n', '\\n')}`
+
+/** Middle run of an odd-sized group, the value a single slow run cannot move. */
+const median = (runs: readonly number[]): number => [...runs].sort((left, right) => left - right)[(runs.length - 1) >> 1] as number
+
+/** Both ends of one gated size's five runs, which the verdict line carries beside the ratio. */
+const spread = (runs: readonly number[]): string => `min ${Math.min(...runs).toFixed(1)} ms, median ${median(runs).toFixed(1)} ms`
+
+/**
+ * The gated step's two distributions, readable in the log when a host is loaded mid-run.
+ * @param pair - Both sizes' runs, alternating.
+ * @returns The base and full spreads for one opener.
+ */
+const pairSpread = (pair: MathParseGatedPair): string => `base ${spread(pair.base)}, full ${spread(pair.full)}`
 
 const at = (sample: MathParseScalingSample, index: number): number => sample.ms[index] as number
 
@@ -55,7 +69,7 @@ describe('math parser scaling on repeated unclosed openers', () => {
       const sizes = report.sizes.map((size, index) => `${String(size)}=${at(sample, index).toFixed(1)}ms`).join(' ')
       const ratios = report.sizes.slice(1)
         .map((_, index) => (at(sample, index + 1) / at(sample, index)).toFixed(2)).join(' ')
-      console.log(`${metric(sample.opener)}: ${sizes} | ratios ${ratios}`)
+      console.log(`${metric(sample.opener)}: ${sizes} | ratios ${ratios} | ${pairSpread(sample.gatedPair)}`)
       const smaller = at(sample, GATED_STEP)
       const larger = at(sample, GATED_STEP + 1)
       expect(larger, describeStep(sample, report)).toBeLessThan(Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS))
@@ -77,5 +91,5 @@ function describeStep(sample: MathParseScalingSample, report: MathParseScalingRe
   const limit = Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS)
   return `${metric(sample.opener)}: ${String(smallerSize)} → ${String(largerSize)} repetitions, `
     + `${smaller.toFixed(1)} ms → ${larger.toFixed(1)} ms, ratio ${(larger / smaller).toFixed(2)}, `
-    + `limit ${limit.toFixed(1)} ms (fastest of ${String(report.attempts)})`
+    + `limit ${limit.toFixed(1)} ms (fastest of ${String(report.attempts)}; ${pairSpread(sample.gatedPair)})`
 }
