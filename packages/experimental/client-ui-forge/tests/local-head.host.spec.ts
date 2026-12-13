@@ -1,6 +1,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { TestContext } from 'vitest'
 import type {
   ForgeBaseBranch, ForgeLens, ForgeLensFrame, ForgeLensId, ForgeLensInput, ForgeLocalDiff, ForgeLocalScope,
@@ -85,6 +85,38 @@ const whole = (head: string): ForgeLocalScope => ({ kind: 'branch', head, base: 
  * instead: reuse one runner or spawn Git directly, batch the reads per branch, or serve this suite from a subprocess
  * provider double.
  */
+// TODO(perf): temporary. Reports what one subprocess costs on the host running the coverage lane, which is the unit
+// this file's own duration is 834 of; remove once the number is recorded and the spawn count drops.
+beforeAll(async () => {
+  const { path, remove } = await scratch('dsh-forge-spawn-')
+  try {
+    const repo = await repository(path)
+    const opened = await bench(repo)
+    try {
+      const executable = await opened.ctx.subprocess.resolveExecutable('git', undefined, signal)
+      const costs: string[] = []
+      for (let run = 0; run < 3; run += 1) {
+        const startedAt = performance.now()
+        const child = opened.ctx.subprocess.spawn({
+          argv: [executable, 'rev-parse', '--show-toplevel'],
+          cwd: repo,
+          graceMs: 1_000,
+          stdio: { stdin: 'ignore', stdout: { maxBytes: 1 << 20 }, stderr: { maxBytes: 1 << 20 } },
+        })
+        await child.done
+        child.terminate()
+        await child.waitForExit()
+        costs.push((performance.now() - startedAt).toFixed(1))
+      }
+      console.log(`subprocess spawn cost: ${costs.join(', ')} ms (cold, then warm)`)
+    } finally {
+      await opened.ctx.fiber.dispose()
+    }
+  } finally {
+    await remove()
+  }
+})
+
 describe.concurrent('forgePanel local changes of a branch no worktree has checked out', () => {
   it('reads the committed content of the branch and leaves the Session\'s working tree out', async ({ onTestFinished }) => {
     const { repo, first, second } = await project(onTestFinished)
