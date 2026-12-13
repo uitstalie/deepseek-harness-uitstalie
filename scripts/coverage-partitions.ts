@@ -877,13 +877,16 @@ export class CoveragePartitionCoordinator {
       // `vitest list` reports one entry per test, not per file, so the roster is
       // the distinct files those entries came from.
       const files = new Set<string>()
-      for (const entry of parsed) {
-        if (entry === null || typeof entry !== 'object' || !('file' in entry) || typeof entry.file !== 'string') {
+      // The listing's entries arrive as parsed JSON, so each file is narrowed here
+      // rather than read off an `any`.
+      for (const entry of parsed as readonly unknown[]) {
+        const file = typeof entry === 'object' && entry !== null ? (entry as { file?: unknown }).file : undefined
+        if (typeof file !== 'string') {
           throw new Error(`coverage partition ${index + 1}: ${this.relativePath(path)} has an entry without a file`)
         }
         // The listing reports absolute module paths; a fixture may hand back the
         // repository-relative spelling the config carries.
-        files.add(isAbsolute(entry.file) ? this.relativePath(entry.file) : entry.file.split('\\').join('/'))
+        files.add(isAbsolute(file) ? this.relativePath(file) : file.split('\\').join('/'))
       }
       return [...files]
     }))
