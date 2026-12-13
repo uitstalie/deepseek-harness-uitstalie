@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-13-gate-failures-hide-the-defect-behind-them.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/testing/2026-12-13-gate-failures-hide-the-defect-behind-them.md
+/agent-note-gate-and-assertion-failures-hide-the-defect-behind-them:
+  en: bc5ce3cee9342c03
+  zh: 42c7cba6638b1879
+/agent-note-gate-and-assertion-failures-hide-the-defect-behind-them/problem:
+  en: a21f6755e25e07c0
+  zh: cb3f64ddc14cb914
+/agent-note-gate-and-assertion-failures-hide-the-defect-behind-them/decision:
+  en: b4505860eabd5c66
+  zh: 02bb263a6f17bf24
+/agent-note-gate-and-assertion-failures-hide-the-defect-behind-them/alternatives-considered:
+  en: 985dbea66afb824c
+  zh: db6385fab23edcc4
+/agent-note-gate-and-assertion-failures-hide-the-defect-behind-them/consequences:
+  en: 2d163cee88b754f4
+  zh: a2fd12964dc8d886
