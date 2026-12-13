@@ -22,9 +22,7 @@ const PROVIDERS = [
 ].map((provider, providerIndex) => ({
   ...provider,
   models: Array.from({ length: 7 }, (_, index) => providerIndex === 0 && index === 0
-    ? { id: 'origin-large', name: 'Origin Large', reasoningEfforts: {
-      off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max',
-    } }
+    ? { id: 'origin-large', name: 'Origin Large', reasoningEfforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] }
     : { id: `${provider.prefix.toLowerCase()}-model-${index + 1}`, name: `${provider.prefix} Model ${index + 1}${index === 6 ? ' with a long name that exceeds the model card width' : ''}` }),
 }))
 const EXPECTED_GROUPS = [
@@ -107,10 +105,10 @@ describe.skipIf(webSnapshotMode() === 'record').each([
   beforeAll(async () => {
     scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY })
     // Catalog-only settings traffic: no prompt, selection, replay fixture, or model request.
-    await scaffold.ctx.settings.update('llm-pi-ai', {
-      providers: Object.fromEntries(PROVIDERS.map(provider => [provider.id, {
+    await scaffold.ctx.settings.update('llm-plus', {
+      routes: Object.fromEntries(PROVIDERS.map(provider => [provider.id, {
         displayName: provider.name,
-        api: 'openai-completions',
+        protocol: 'openai-completions',
         baseURL: `https://${provider.id}.example/v1`,
         models: provider.models,
       }])),

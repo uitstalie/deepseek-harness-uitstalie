@@ -22,7 +22,9 @@ it.skipIf(webSnapshotMode() === 'record').each(['deepseek-official', 'google', '
     const messages = provider === 'deepseek-official'
     const google = provider === 'google'
     const ref = credentialRef(messages ? 'DEEPSEEK_API_KEY' : `${provider.toUpperCase().replaceAll('-', '_')}_API_KEY`)
-    const envRef = google ? 'GEMINI_API_KEY' : ref
+    // The route names its own reference: a replacement adapter has no built-in
+    // per-provider environment variable the way pi-ai's google row had.
+    const envRef = ref
     const calls: { path: string; key: string | undefined }[] = []
     const server = createServer((request, response) => {
       request.on('end', () => {
@@ -55,10 +57,15 @@ it.skipIf(webSnapshotMode() === 'record').each(['deepseek-official', 'google', '
         deepSeekMissingCredential: true,
         openInAppEnvironment: createLaunchEnvironmentSnapshot([{ source: 'process', values: { [envRef]: 'fixture-environment-key' } }]),
       })
-      const profile = { apiKeyEnv: ref, baseURL, models: [{ id: 'clear-model' }],
-        ...messages || google ? {} : { api: 'openai-completions' } }
-      await scaffold.ctx.settings.mutate(messages ? 'llm-deepseek' : 'llm-pi-ai', [{
-        op: 'set', path: messages ? [] : ['providers', provider], value: profile,
+      // The Messages section is the adapter's own whole-section profile, which
+      // names its reference `apiKeyEnv`; a replacement adapter's route names
+      // `apiKeyRef` and declares the protocol it speaks.
+      const models = [{ id: 'clear-model' }]
+      const route = messages
+        ? { apiKeyEnv: ref, baseURL, models }
+        : { protocol: google ? 'gemini' : 'openai-completions', apiKeyRef: ref, baseURL, models }
+      await scaffold.ctx.settings.mutate(messages ? 'llm-deepseek' : 'llm-plus', [{
+        op: 'set', path: messages ? [] : ['routes', provider], value: route,
       }])
       await scaffold.ctx.credentials.set(ref, 'fixture-saved-key')
       const runtime = scaffold.ctx
@@ -134,8 +141,8 @@ it.skipIf(webSnapshotMode() === 'record').each([{ name: 'Chromium', engine: chro
     const ref = credentialRef('ANTHROPIC_API_KEY')
     let browser: Browser | undefined
     try {
-      await scaffold.ctx.settings.mutate('llm-pi-ai', [
-        { op: 'set', path: ['providers', 'anthropic'], value: { apiKeyEnv: ref } },
+      await scaffold.ctx.settings.mutate('llm-plus', [
+        { op: 'set', path: ['routes', 'anthropic'], value: { protocol: 'anthropic-messages', apiKeyRef: ref } },
       ])
       await scaffold.ctx.credentials.set(ref, 'fixture-protected-old-key')
       browser = await engine.launch()
@@ -168,7 +175,9 @@ it.skipIf(webSnapshotMode() === 'record').each([{ name: 'Chromium', engine: chro
       await savedPreview.waitFor()
       expect(await key.count()).toBe(0)
       await clear.click()
-      expect(await key.getAttribute('placeholder')).toBe('留空使用环境认证（ANTHROPIC_AUTH_TOKEN）')
+      // The route names `ANTHROPIC_API_KEY` itself; pi-ai's `ANTHROPIC_AUTH_TOKEN`
+      // was that adapter's own native fallback, not the ref this route stores.
+      expect(await key.getAttribute('placeholder')).toBe('留空使用环境认证（ANTHROPIC_API_KEY）')
       expect(await card.locator('[id$="-credential-hint"]').count()).toBe(0)
       await card.getByRole('button', { name: '取消', exact: true }).click()
       await edit.click()
