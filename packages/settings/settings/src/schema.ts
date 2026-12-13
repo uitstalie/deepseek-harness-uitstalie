@@ -74,6 +74,10 @@ export function projectForm(schema: z, value: unknown): unknown {
 export function isVolatilePath(schema: z, path: readonly string[]): boolean {
   if (schema.meta.volatile) return true
   const [key, ...rest] = path
-  const child = key === undefined ? undefined : schema.dict?.[key]
+  // A dict field's keys are data, not declared fields: any key addresses the
+  // entry schema its values share, which is what a route table's rows are.
+  const child = key === undefined
+    ? undefined
+    : schema.dict?.[key] ?? (schema.type === 'dict' ? schema.inner : undefined)
   return child !== undefined && isVolatilePath(child, rest)
 }

@@ -152,6 +152,21 @@ it('edits and resets nested fields while retaining ordinary siblings', async () 
   expect(ctx.settings.describe().find(row => row.ns === 'first')!.value).toEqual({ nested: { live: 3 }, count: 2 })
 })
 
+it('edits one row of a volatile dict field, whose keys are data', async () => {
+  // A route table is a dict of objects: the field is volatile, and a row's own
+  // keys are not declared fields, so the edit addresses the entry schema.
+  const schema = z.object({
+    routes: z.dict(z.object({ protocol: z.string().default('openai'), retry: z.number().default(1) })).volatile(),
+    ordinary: z.string(),
+  })
+  const { ctx } = await fixture({ schema, hmr: false })
+  await ctx.settings.mutate('first', [{ op: 'set', path: ['routes', 'acme', 'protocol'], value: 'anthropic' }])
+  expect(ctx.settings.describe().find(row => row.ns === 'first')!.value)
+    .toMatchObject({ routes: { acme: { protocol: 'anthropic' } } })
+  await expect(ctx.settings.mutate('first', [{ op: 'set', path: ['ordinary'], value: 'changed' }]))
+    .rejects.toThrow('not volatile')
+})
+
 it('resets a volatile root and rejects editing ordinary-only schemas', async () => {
   const { ctx } = await fixture({ schema: z.object({ ordinary: z.string(), count: z.number().default(2) }).volatile(), hmr: false })
   await ctx.settings.update('first', { count: 9 })
