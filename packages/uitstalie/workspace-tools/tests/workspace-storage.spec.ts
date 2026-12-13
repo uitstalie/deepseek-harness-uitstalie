@@ -177,7 +177,9 @@ describe('workspace storage migration', () => {
     expect(plan.conflicts).toEqual([])
     expect(plan.skipped.map(entry => [entry.path, entry.reason.slice(0, 8)])).toEqual([
       ['stray.txt', 'not insi'],
-      ['ws-a/link.json', 'symbolic'],
+      // The plan reports a relative path in the host's own separator, so the
+      // expectation spells the one segment with `join` rather than assuming `/`.
+      [join('ws-a', 'link.json'), 'symbolic'],
     ])
     expect(plan.estimate.bytesPerSecond).toBeGreaterThan(0)
     expect(plan.targetRoot).toBe(join(home, 'workspace'))

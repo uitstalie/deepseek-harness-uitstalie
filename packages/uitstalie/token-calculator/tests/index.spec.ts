@@ -97,10 +97,14 @@ test('count_tokens measures text and adds BOS only on request', async () => {
   expect(textOf(withBos)).toContain('3 tokens')
 })
 
-test('count_tokens refuses text over the byte cap', async () => {
+test('count_tokens fails oversized text as an invalid-argument refusal', async () => {
   const { ctx, agent } = await mount()
   const result = await callTool(ctx, agent, { text: 'x'.repeat(TokenCalculator.TOKEN_TEXT_MAX_BYTES + 1) })
-  expect(textOf(result)).toContain('refuses')
+  // The cap is the tool's own requirement, so it fails as a refused argument —
+  // the class the model can correct — rather than as an execution fault.
+  expect(result.isError).toBe(true)
+  expect(result.isError ? result.error.info : undefined).toMatchObject({ name: 'ToolArgsError', code: 'INVALID_ARGS' })
+  expect(textOf(result)).toContain(`measure at most ${String(TokenCalculator.TOKEN_TEXT_MAX_BYTES)} bytes at a time`)
 })
 
 test('the capability gate removes the tool but keeps the command', async () => {
