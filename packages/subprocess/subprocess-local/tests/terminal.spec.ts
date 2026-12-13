@@ -726,24 +726,33 @@ describe('LocalTerminalHandle on Windows', () => {
   it('delivers SIGINT as a Ctrl-C input write without inspector signalling', async () => {
     const pty = new FakePty()
     const inspector = new FakeInspector()
+    const foregroundReads = vi.spyOn(inspector, 'foregroundPgid')
     const handle = new LocalTerminalHandle(pty.asPty(), inspector, 10, win32)
-    await expect(handle.signalForeground('SIGINT')).resolves.toBe(456)
+    // Windows has no foreground group to resolve, so the shell pid is the
+    // answer, and the console host is the one that turns the byte into a signal.
+    await expect(handle.signalForeground('SIGINT')).resolves.toBe(handle.pid)
     expect(pty.writes).toEqual(['\x03'])
     expect(inspector.groups).toEqual([])
+    expect(foregroundReads).not.toHaveBeenCalled()
   })
 
   it('rejects SIGTSTP and SIGHUP as unavailable on Windows', async () => {
     const handle = new LocalTerminalHandle(new FakePty().asPty(), new FakeInspector(), 10, win32)
-    await expect(handle.signalForeground('SIGTSTP')).rejects.toThrow('unsupported on Windows')
-    await expect(handle.signalForeground('SIGHUP')).rejects.toThrow('unsupported on Windows')
+    // The refusal names the signal and the reason: a bare rejection would not
+    // tell the caller which of Windows' missing semantics it hit.
+    await expect(handle.signalForeground('SIGTSTP'))
+      .rejects.toThrow('signal SIGTSTP is unsupported on Windows')
+    await expect(handle.signalForeground('SIGHUP'))
+      .rejects.toThrow('signal SIGHUP is unsupported on Windows')
   })
 
   it('routes SIGTERM through the inspector tree with the pseudo foreground group', async () => {
     const pty = new FakePty()
     const inspector = new FakeInspector()
     const handle = new LocalTerminalHandle(pty.asPty(), inspector, 10, win32)
-    await expect(handle.signalForeground('SIGTERM')).resolves.toBe(456)
-    expect(inspector.groups).toEqual([[456, 'SIGTERM']])
+    // The shell pid stands in as the pseudo group Windows can address.
+    await expect(handle.signalForeground('SIGTERM')).resolves.toBe(handle.pid)
+    expect(inspector.groups).toEqual([[handle.pid, 'SIGTERM']])
     expect(pty.writes).toEqual([])
   })
 
@@ -751,8 +760,17 @@ describe('LocalTerminalHandle on Windows', () => {
     const pty = new FakePty()
     const inspector = new FakeInspector()
     const handle = new LocalTerminalHandle(pty.asPty(), inspector, 10, win32)
-    inspector.pgid = handle.pid
-    await expect(handle.signalForeground('SIGKILL')).rejects.toThrow('terminate the terminal session')
+    const kill = vi.spyOn(process, 'kill')
+    try {
+      // The refusal must be a refusal: no byte written, no process signalled,
+      // and the inspector never asked to signal the shell it protects.
+      await expect(handle.signalForeground('SIGKILL')).rejects.toThrow('terminate the terminal session')
+      expect(pty.writes).toEqual([])
+      expect(kill).not.toHaveBeenCalled()
+      expect(inspector.groups).toEqual([])
+    } finally {
+      kill.mockRestore()
+    }
   })
 
   it('escalates the shell through taskkill tiers instead of node-pty signal kills', async () => {

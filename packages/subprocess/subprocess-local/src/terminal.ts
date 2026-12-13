@@ -198,25 +198,33 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
 
   async signalForeground(signal: SubprocessTerminalSignal): Promise<number> {
     this.shellActivity?.invalidate()
+    if (this.platform === 'win32') {
+      // Windows has no process groups: the shell pid is the only target a signal
+      // can approximate, and the console host turns a Ctrl-C input write into a
+      // console-wide event for the processes attached to it. `signalGroup` on
+      // this platform runs taskkill over the shell's tree, so the pseudo group
+      // is the shell itself.
+      if (signal === 'SIGINT') {
+        this.terminal.write('\x03')
+        return this.pid
+      }
+      if (signal === 'SIGTSTP' || signal === 'SIGHUP') {
+        throw new Error(`signal ${signal} is unsupported on Windows; only SIGINT, SIGTERM, and SIGKILL are available`)
+      }
+      // Every Windows signal targets the shell, so a SIGKILL aimed at the
+      // foreground can only end the terminal session itself.
+      if (signal === 'SIGKILL') {
+        throw new Error('refusing to SIGKILL the terminal shell; terminate the terminal session instead')
+      }
+      this.inspector.signalGroup(this.pid, signal)
+      return this.pid
+    }
     const foreground = await this.inspectForeground()
     if (foreground === undefined) {
       throw new Error(`cannot resolve foreground process group for terminal ${this.pid}`)
     }
     if (signal === 'SIGKILL' && foreground.processGroupId === this.pid) {
       throw new Error('refusing to SIGKILL the terminal shell; terminate the terminal session instead')
-    }
-    if (this.platform === 'win32') {
-      if (signal === 'SIGINT') {
-        // Windows has no process-group signalling: a `\x03` input write is the
-        // Ctrl-C delivery path the console host turns into a console-wide
-        // CTRL_C event for attached processes. node-pty's signal kills throw on Windows, so
-        // no signal ever reaches the inspector.
-        this.terminal.write('\x03')
-        return foreground.processGroupId
-      }
-      if (signal === 'SIGTSTP' || signal === 'SIGHUP') {
-        throw new Error(`signal ${signal} is unsupported on Windows; only SIGINT, SIGTERM, and SIGKILL are available`)
-      }
     }
     this.inspector.signalGroup(foreground.processGroupId, signal)
     return foreground.processGroupId

@@ -74,12 +74,12 @@ describe('LocalSubprocessRuntime', () => {
       restorePlatform = () => { platform.mockRestore() }
       vi.stubEnv('SHELL', '/environment/shell')
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({
-        platform: 'posix', defaultShell: '/environment/shell',
+        platform: 'posix', foreground: { available: true }, defaultShell: '/environment/shell',
       })
       expect(userInfo).not.toHaveBeenCalled()
       vi.stubEnv('SHELL', undefined)
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({
-        platform: 'posix', defaultShell: '/account/shell',
+        platform: 'posix', foreground: { available: true }, defaultShell: '/account/shell',
       })
       vi.stubEnv('SHELL', '')
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'posix', foreground: { available: true }, defaultShell: '/account/shell' })
@@ -91,6 +91,7 @@ describe('LocalSubprocessRuntime', () => {
       vi.stubEnv('ComSpec', 'C:\\Windows\\System32\\cmd.exe')
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({
         platform: 'windows', defaultShell: 'C:\\Windows\\System32\\cmd.exe',
+        foreground: { available: false, reason: "Windows ConPTY reports the terminal's shell process, not a foreground group; a nested command cannot be observed" },
       })
       vi.stubEnv('ComSpec', undefined)
       await expect(ctx.subprocess.terminalEnvironment()).resolves.toEqual({ platform: 'windows', foreground: { available: false, reason: "Windows ConPTY reports the terminal's shell process, not a foreground group; a nested command cannot be observed" } })
