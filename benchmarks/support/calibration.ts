@@ -1,4 +1,12 @@
-/** Shared conversion from reference-machine expectations to CI time budgets. */
+/**
+ * Shared conversion from reference-machine expectations to CI time budgets.
+ *
+ * How strictness works here, so the next reader does not add a second mechanism: an absolute budget is the recorded
+ * reference expectation times {@link CI_TIME_SCALE} and {@link PERFORMANCE_BUDGET_HEADROOM}, with no per-run machine
+ * calibration, because no job in this repository runs on the profile the expectations were recorded on. The strictness
+ * that catches a regression comes from the cross-head comparison in `support/regression-baseline.ts`: the same
+ * endpoint against the median of the last five runs on the same machine, failing above 10%.
+ */
 
 /** Variance headroom above the calibrated expectation. */
 export const PERFORMANCE_BUDGET_HEADROOM = 1.25
