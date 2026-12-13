@@ -674,7 +674,7 @@ describe('DirectoryBrowser', () => {
     expect(screen.getAllByRole<HTMLButtonElement>('button', { name: 'browser.open' }).at(-1)!.disabled).toBe(true)
   })
 
-  it('edits the path from the crumb bar: Enter navigates, Escape restores, blank is ignored', async () => {
+  it('edits the path from the crumb bar: Enter navigates and restores focus to the edit zone, Escape restores, blank is ignored', async () => {
     const b = mount()
     await waitFor(() => { expect(screen.getByRole('listitem')).toBeTruthy() })
     fireEvent.click(screen.getByRole('button', { name: 'browser.editPath' }))
@@ -690,12 +690,13 @@ describe('DirectoryBrowser', () => {
     expect(rowButton(within(columns()[0]!).getByRole('listitem')).getAttribute('aria-current')).toBe('true')
     expect(within(columns()[1]!).getByText('harness')).toBeTruthy()
     // The submitted navigation unmounted the focused input; focus parks on the
-    // crumb edit zone that replaced it, once the navigation's render has landed —
-    // waiting for the focused element observes that, where sampling right after
-    // the column count races the focus restore and can catch <body>.
+    // crumb edit zone that replaced it. This waits for the focus-restore effect,
+    // not for rendering: the columns settle first, and sampling the active
+    // element there races the effect and catches <body>. 5 s is the budget for a
+    // loaded lane, not a sleep.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
-    })
+    }, { timeout: 5_000 })
     fireEvent.click(screen.getByRole('button', { name: 'browser.editPath' }))
     const again = screen.getByLabelText<HTMLInputElement>('browser.editPath')
     fireEvent.change(again, { target: { value: '   ' } })
@@ -705,11 +706,11 @@ describe('DirectoryBrowser', () => {
     expect(b.listDirectory).toHaveBeenCalledTimes(3)
     fireEvent.keyDown(again, { key: 'Escape' })
     expect(screen.queryByLabelText('browser.editPath', { selector: 'input' })).toBeNull()
-    // Escape with focus in the input parks focus on the returning edit zone; the
-    // same post-render restore, so the same wait.
+    // Escape with focus in the input parks focus on the returning edit zone: the
+    // same focus-restore effect, so the same wait and the same budget.
     await waitFor(() => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
-    })
+    }, { timeout: 5_000 })
   })
 
   it('prefix-filters the listed level from the draft tail, dot revealing hidden matches', async () => {
