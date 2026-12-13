@@ -16,9 +16,13 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-.trigger.trigger:hover {
-  background: transparent;
-  color: var(--dsw-alias-label-primary);
+/* A hover-capable primary pointer only, as the client hover gate requires: on a
+   touch device the rule would stick until the next tap. */
+@media (hover: hover) {
+  .trigger.trigger:hover {
+    background: transparent;
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
 /* Dialog copy that is not rule text: the empty and pending notices, and the
@@ -47,8 +51,10 @@
   cursor: pointer;
 }
 
-.menuItem:hover {
-  background: var(--dsw-alias-bg-secondary);
+@media (hover: hover) {
+  .menuItem:hover {
+    background: var(--dsw-alias-bg-secondary);
+  }
 }
 
 .ruleList {
