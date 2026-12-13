@@ -12,10 +12,10 @@ import type { ModelsSectionInjected, ModelsSectionProps } from '../src/client/Mo
 import { CustomProviderCard } from '../src/client/CustomProviderCard.tsx'
 import { formatCapacity, parseCapacity } from '../src/client/DeepSeekModelsEditor.tsx'
 import { SettingsDescribeMirror } from '@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts'
-import { ModelsSettingsStore, deriveKeyRef, protocolChoices, reasoningLevelChoices } from '../src/client/store.ts'
+import { ModelsSettingsStore, credentialField, deriveKeyRef, protocolChoices, reasoningLevelChoices } from '../src/client/store.ts'
 import { createModelsOperations } from '../src/client/operations.ts'
 import type { ModelsOperations } from '../src/client/operations.ts'
-import { en } from '../src/client/locales.ts'
+import { en, zh } from '../src/client/locales.ts'
 import { settingsSchema } from './settings-schema.client.ts'
 
 afterEach(cleanup)
@@ -1032,7 +1032,7 @@ describe('endpoint interrogation', () => {
     render(
       <CustomProviderCard
         settingsNs="llm-pi-ai" profilePath={['providers', '\u0000probe']}
-        protocolField="api" credentialField="apiKeyEnv"
+        protocolField="api" credential={{ state: 'declared', field: 'apiKeyEnv' }}
         taken={[]} protocols={PROTOCOLS} reasoningLevels={LEVELS} revision={7} operations={operationsWith(scripted.face)}
         t={t} readOnly={false} onClose={vi.fn()}
       />,
@@ -1250,7 +1250,7 @@ describe('hand-declared providers', () => {
         settingsNs="llm-pi-ai"
         profilePath={['providers', '\u0000probe']}
         protocolField="api"
-        credentialField="apiKeyEnv"
+        credential={{ state: 'declared', field: 'apiKeyEnv' }}
         taken={['openai']}
         protocols={PROTOCOLS}
         reasoningLevels={LEVELS}
@@ -1263,6 +1263,21 @@ describe('hand-declared providers', () => {
       />,
     )
     return { ...scripted, onClose }
+  }
+
+  /**
+   * The credential resolution a route profile of one schema shape yields, so a
+   * card is driven by the same reading the page makes rather than by a
+   * hand-written resolution.
+   */
+  function resolveCredential(profile: Record<string, Schema>): ReturnType<typeof credentialField> {
+    const form = JSON.parse(JSON.stringify(
+      Schema.object({ providers: Schema.dict(Schema.object(profile)) }).toJSON(),
+    )) as JsonValue
+    const view: SettingsNamespaceView = {
+      ns: 'llm-pi-ai', schema: form, value: {}, autoGenerate: false, applies: 'live', secrets: [], revision: 0,
+    }
+    return credentialField(view, ['providers', '\u0000probe'], settingsSchema)
   }
 
   it('creates a custom provider without changing the default model', async () => {
@@ -1312,6 +1327,90 @@ describe('hand-declared providers', () => {
       expectedRevision: 7,
     })
     expect(set).toHaveBeenCalledWith('ACME_GATEWAY_API_KEY', 'gw-key')
+  })
+
+  it('says which credential field it inferred for an adapter that predates the role', async () => {
+    // The upstream pi-ai shape: a schema that names the reference by spelling
+    // alone, which is the row the fallback exists for.
+    const credential = resolveCredential({
+      apiKeyEnv: Schema.string(),
+      api: Schema.union(PROTOCOLS),
+      baseURL: Schema.string(),
+      models: Schema.array(Schema.object({ id: Schema.string() })),
+    })
+    expect(credential.state).toBe('inferred')
+    const { mutate, set, onClose } = mountCard({ credential })
+
+    // The name is reported as inferred, not passed off as the adapter's own
+    // declaration, and the key is still stored where the adapter reads it.
+    expect(screen.getByText(en.customCredentialInferred.replace('{field}', 'apiKeyEnv'))).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>(en.keyInput).disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText(en.customRoute), { target: { value: 'acme-gateway' } })
+    fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://gateway.example/v1' } })
+    fireEvent.change(screen.getByLabelText(en.keyInput), { target: { value: 'gw-key' } })
+    fireEvent.click(screen.getByRole('button', { name: en.addModel }))
+    fireEvent.change(screen.getByLabelText(`${en.modelId} 1`), { target: { value: 'acme-large' } })
+    fireEvent.click(screen.getByText(en.create))
+
+    await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
+    expect(firstMutate(mutate).ops).toEqual([{
+      op: 'set',
+      path: ['providers', 'acme-gateway'],
+      value: {
+        apiKeyEnv: 'ACME_GATEWAY_API_KEY',
+        api: 'openai-completions',
+        baseURL: 'https://gateway.example/v1',
+        models: [{ id: 'acme-large' }],
+      },
+    }])
+    expect(set).toHaveBeenCalledWith('ACME_GATEWAY_API_KEY', 'gw-key')
+  })
+
+  it('refuses to store a key when the adapter names no credential field', async () => {
+    const credential = resolveCredential({
+      api: Schema.union(PROTOCOLS),
+      baseURL: Schema.string(),
+      models: Schema.array(Schema.object({ id: Schema.string() })),
+    })
+    expect(credential.state).toBe('unresolved')
+    const { mutate, set, onClose } = mountCard({ credential })
+
+    // A profile with no field to write a reference into reports that, and its
+    // key input is closed rather than left accepting a key nothing would read.
+    expect(screen.getByText(en.customCredentialUnresolved)).toBeTruthy()
+    expect(screen.queryByText(en.customCredentialInferred.replace('{field}', 'undefined'))).toBeNull()
+    expect(screen.getByLabelText<HTMLInputElement>(en.keyInput).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(en.customRoute), { target: { value: 'acme-gateway' } })
+    fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://gateway.example/v1' } })
+    fireEvent.click(screen.getByRole('button', { name: en.addModel }))
+    fireEvent.change(screen.getByLabelText(`${en.modelId} 1`), { target: { value: 'acme-large' } })
+    // The protocol requires a key; this card has nowhere to put one, so a
+    // missing key is not a requirement it can meet or report.
+    fireEvent.click(screen.getByText(en.create))
+
+    await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
+    expect(firstMutate(mutate).ops).toEqual([{
+      op: 'set',
+      path: ['providers', 'acme-gateway'],
+      value: {
+        api: 'openai-completions',
+        baseURL: 'https://gateway.example/v1',
+        models: [{ id: 'acme-large' }],
+      },
+    }])
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('says both credential states in the page locale', () => {
+    mountCard({ credential: { state: 'inferred', field: 'apiKeyEnv' }, t: key => zh[key] })
+    expect(screen.getByText(zh.customCredentialInferred.replace('{field}', 'apiKeyEnv'))).toBeTruthy()
+    cleanup()
+
+    mountCard({ credential: { state: 'unresolved' }, t: key => zh[key] })
+    expect(screen.getByText(zh.customCredentialUnresolved)).toBeTruthy()
+    // The two states are two sentences: an inferred name is not reported as one
+    // that could not be determined.
+    expect(zh.customCredentialInferred).not.toBe(zh.customCredentialUnresolved)
   })
 
   it('scopes each card to fields a provider can actually own', async () => {

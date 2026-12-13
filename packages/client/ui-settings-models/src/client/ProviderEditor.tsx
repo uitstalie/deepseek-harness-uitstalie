@@ -253,12 +253,13 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     () => protocolField(namespace, settingsPath, schema),
     [namespace, settingsPath, schema],
   )
-  const credential = useMemo(
+  const keyField = useMemo(
     () => credentialField(namespace, settingsPath, schema),
     [namespace, settingsPath, schema],
   )
-  const layout = layoutOf(adapterNs, protocol, credential)
-  const keyRef = refFor(schema, namespace, settingsPath, props.provider, credential)
+  const credentialName = keyField.field
+  const layout = layoutOf(adapterNs, protocol, credentialName)
+  const keyRef = refFor(schema, namespace, settingsPath, props.provider, credentialName)
   // The same schema reads the create card makes, so the choices offered here and
   // there cannot drift apart: both come from the adapter's own `Config`. The
   // field names come from that schema too, so an adapter naming its protocol
@@ -276,7 +277,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     protocolName === undefined ? undefined : stringAt(source, protocolName)
   /** The key reference this profile records, read through the field its schema names. */
   const credentialAt = (source: unknown): string | undefined =>
-    credential === undefined ? undefined : stringAt(source, credential)
+    credentialName === undefined ? undefined : stringAt(source, credentialName)
   const setField = (key: string, next: string | undefined): void => {
     // A value of nothing but whitespace is cleared, not stored: `stringAt`
     // already reports it as absent, so the field would otherwise render empty
@@ -358,14 +359,14 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     const ns = namespace.ns
     // Removing a catalog route's conventional reference restores native auth.
     // Other aliases and custom routes keep their named environment fallback.
-    const profileDraft = clearsDerivedRef && credential !== undefined
-      ? schema.deletePath(draft, [credential])
+    const profileDraft = clearsDerivedRef && credentialName !== undefined
+      ? schema.deletePath(draft, [credentialName])
       : draft
     // A route profile names the conventional reference only when this page is
     // about to store a key. Otherwise the provider keeps its native auth path.
-    const next = layout === 'route' && credential !== undefined && credentialAt(profileDraft) === undefined
+    const next = layout === 'route' && credentialName !== undefined && credentialAt(profileDraft) === undefined
       && credentialAt(schema.getPath(namespace.base, settingsPath)) === undefined && keyValue.length > 0
-      ? schema.setPath(profileDraft, [credential], keyRef)
+      ? schema.setPath(profileDraft, [credentialName], keyRef)
       : profileDraft
     if (props.credentialOnly !== true) {
       // The same checker refuses the save in the submit handler, so a card cannot reach this

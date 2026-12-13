@@ -36,6 +36,7 @@ import { ModelListEditor } from './ModelListEditor.tsx'
 import type { ModelDraft } from './ModelListEditor.tsx'
 import { validateReasoningEfforts } from './ModelReasoningEfforts.tsx'
 import { deriveKeyRef } from './store.ts'
+import type { CredentialField } from './store.ts'
 import { useInvalidFocus } from './useInvalidFocus.ts'
 import { protocolLabel } from './protocol-label.ts'
 import { protocolNeedsKey, protocolReasoningLevels } from './protocol-rules.ts'
@@ -87,8 +88,8 @@ export interface CustomProviderCardProps {
   profilePath: readonly string[]
   /** The adapter's protocol field, so the created route uses the name it reads. */
   protocolField: string | undefined
-  /** The adapter's key-reference field; absent when it declares none. */
-  credentialField: string | undefined
+  /** Where the adapter's route profile keeps its key reference, and how that name was found. */
+  credential: CredentialField
   /** Route ids already declared, so the card refuses to shadow one. */
   taken: readonly string[]
   /** Wire protocols the adapter can serve, in the order it reports them. */
@@ -123,7 +124,7 @@ export interface CustomProviderCardProps {
  */
 export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
   const {
-    settingsNs, profilePath, protocolField, credentialField, taken, protocols, reasoningLevels,
+    settingsNs, profilePath, protocolField, credential, taken, protocols, reasoningLevels,
     operations, t, onBusyChange, onClose,
   } = props
   const routePath = (route: string): string[] => [...profilePath.slice(0, -1), route]
@@ -163,8 +164,12 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
   const reasoning = protocolReasoningLevels(protocol, reasoningLevels)
   const modelFailure = validateDeepSeekModels(models)
     ?? validateReasoningEfforts(models, reasoning.levelsOnly ? reasoning.levels : undefined)
-  // A blank key is a legal choice only where the protocol can authenticate without one.
-  const keyMissing = protocolNeedsKey(protocol) && keyDraft.trim().length === 0
+  // A blank key is a legal choice only where the protocol can authenticate
+  // without one, and no key is asked for at all when the profile names no field
+  // to store it in: such a route keeps whatever authentication its adapter
+  // resolves on its own.
+  const keyStorable = credential.field !== undefined
+  const keyMissing = keyStorable && protocolNeedsKey(protocol) && keyDraft.trim().length === 0
   const keyFailure = keyMissing ? 'keyRequired' as const : apiKeyFailure(keyDraft)
   // The typed key with paste whitespace removed. A blank field yields an empty
   // string, which the create path reads as "no key supplied" — a route may
@@ -193,7 +198,7 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
         // about to store a key, matching the editor: a route declared with the
         // key left blank keeps its provider-native auth path (a credential
         // chain, ADC) instead of resolving a reference nothing ever sets.
-        ...storesKey && credentialField !== undefined ? { [credentialField]: keyRef } : {},
+        ...storesKey && credential.field !== undefined ? { [credential.field]: keyRef } : {},
         ...protocolField === undefined ? {} : { [protocolField]: protocol },
         baseURL: normalizedBaseURL,
         models: models.map(model => ({ ...model })),
@@ -324,11 +329,19 @@ export function CustomProviderCard(props: CustomProviderCardProps): ReactNode {
           value={keyDraft}
           placeholder={t('keyPlaceholder')}
           aria-label={t('keyInput')}
-          invalid={keyFailure !== undefined && (!keyMissing || reported('key'))}
-          required={protocolNeedsKey(protocol)}
-          disabled={disabled}
+          invalid={keyStorable && keyFailure !== undefined && (!keyMissing || reported('key'))}
+          required={keyStorable && protocolNeedsKey(protocol)}
+          disabled={disabled || !keyStorable}
           onChange={onKeyChange}
         />
+        {/* The adapter's own schema decides where this key would land, so the
+            card reports the name it resolved to instead of writing a key
+            nothing would read. */}
+        {credential.state === 'inferred'
+          ? <p className={styles['advancedHint']}>{t('customCredentialInferred').replace('{field}', () => credential.field)}</p>
+          : credential.state === 'unresolved'
+            ? <p className={styles['advancedHint']}>{t('customCredentialUnresolved')}</p>
+            : null}
         {/* A create card has no stored key to keep, so the blank case says
             what a blank field means here instead: this route may authenticate
             through the provider's own ambient discovery or OAuth. A key the

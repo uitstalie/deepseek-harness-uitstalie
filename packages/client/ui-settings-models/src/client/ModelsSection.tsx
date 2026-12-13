@@ -414,10 +414,6 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
   // The adapter's own field names travel with the route: a replacement adapter
   // names its protocol and key reference differently, and a profile written with
   // another adapter's field names is one it never reads.
-  const routeFields = customProvider === undefined ? undefined : {
-    protocol: protocolField(customProvider.namespace, customProvider.profilePath, schema)?.field,
-    credential: credentialField(customProvider.namespace, customProvider.profilePath, schema),
-  }
   const reasoningLevels = reasoningLevelChoices(customProvider?.namespace, customProvider?.profilePath ?? [], schema)
   // Each mode is offered while its namespace is mounted and enabled while it
   // has something to offer; the card shows the chosen mode where both are
@@ -738,8 +734,8 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                     <CustomProviderCard
                       settingsNs={customProvider.namespace.ns}
                       profilePath={customProvider.profilePath}
-                      protocolField={routeFields?.protocol}
-                      credentialField={routeFields?.credential}
+                      protocolField={protocolField(customProvider.namespace, customProvider.profilePath, schema)?.field}
+                      credential={credentialField(customProvider.namespace, customProvider.profilePath, schema)}
                       taken={state.rows.map(row => row.entry.provider)}
                       protocols={protocols}
                       reasoningLevels={reasoningLevels}

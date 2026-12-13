@@ -256,7 +256,9 @@ describe('ModelsSettingsStore', () => {
     const path = ['routes', '\u0000probe']
     expect(protocolField(plus, path, settingsSchema)).toEqual({ field: 'protocol', values: ['openai-completions', 'anthropic-messages'] })
     expect(protocolChoices(plus, path, settingsSchema)).toEqual(['openai-completions', 'anthropic-messages'])
-    expect(credentialField(plus, path, settingsSchema)).toBe('apiKeyRef')
+    // This schema names the reference by spelling alone, which is what the
+    // fallback reports as inferred; only the role makes a name declared.
+    expect(credentialField(plus, path, settingsSchema)).toEqual({ state: 'inferred', field: 'apiKeyRef' })
     // The upstream form keeps its own names through the same resolution.
     const piAi = view('llm-pi-ai', Schema.object({
       providers: Schema.dict(Schema.object({
@@ -266,7 +268,9 @@ describe('ModelsSettingsStore', () => {
       })),
     }))
     expect(protocolField(piAi, ['providers', '\u0000probe'], settingsSchema)).toEqual({ field: 'api', values: ['openai-completions'] })
-    expect(credentialField(piAi, ['providers', '\u0000probe'], settingsSchema)).toBe('apiKeyEnv')
+    // An adapter that predates the role names the field by spelling alone; the
+    // name is reported as inferred rather than as declared by its schema.
+    expect(credentialField(piAi, ['providers', '\u0000probe'], settingsSchema)).toEqual({ state: 'inferred', field: 'apiKeyEnv' })
     // A third adapter spelling needs no change here: the field declares its role,
     // and the two names above are only the fallback for adapters that do not.
     const spelled = view('llm-other', Schema.object({
@@ -276,7 +280,16 @@ describe('ModelsSettingsStore', () => {
         baseURL: Schema.string(),
       })),
     }))
-    expect(credentialField(spelled, ['routes', '\u0000probe'], settingsSchema)).toBe('tokenRef')
+    expect(credentialField(spelled, ['routes', '\u0000probe'], settingsSchema)).toEqual({ state: 'declared', field: 'tokenRef' })
+    // A profile that names no credential field at all resolves to nothing, which
+    // is a third answer rather than an unknown field name.
+    const unnamed = view('llm-bare', Schema.object({
+      routes: Schema.dict(Schema.object({
+        protocol: Schema.union(['openai-completions']),
+        baseURL: Schema.string(),
+      })),
+    }))
+    expect(credentialField(unnamed, ['routes', '\u0000probe'], settingsSchema)).toEqual({ state: 'unresolved' })
   })
 
   it('names the pi-ai adapter for a namespace whose whole form is a pi-ai profile, and the namespace itself otherwise', async () => {

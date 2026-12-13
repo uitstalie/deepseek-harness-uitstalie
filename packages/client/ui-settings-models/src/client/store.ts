@@ -270,29 +270,41 @@ export function protocolChoices(
 }
 
 /**
+ * How a route profile names the field that holds its credential reference.
+ * `declared` is the adapter's own `credential-ref` role, `inferred` one of the
+ * two names adapters used before that role, and `unresolved` neither: such a
+ * profile has no field a card could write a key into.
+ */
+export type CredentialField =
+  | { readonly state: 'declared'; readonly field: string }
+  | { readonly state: 'inferred'; readonly field: string }
+  | { readonly state: 'unresolved'; readonly field?: undefined }
+
+/**
  * The credential field of a route profile: the adapter's own key-reference name,
  * so a declared route stores its reference where that adapter resolves it.
  * @param namespace - the namespace view whose schema declares the profile fields.
  * @param path - path from the namespace's root to the profile.
  * @param schema - settings schema operations.
- * @returns the field name, or `undefined` when the profile declares none.
+ * @returns the field and how its name was found, or `unresolved` when the
+ *   profile declares no credential field at all.
  */
 export function credentialField(
   namespace: SettingsNamespaceView,
   path: readonly string[],
   schema: SettingsSchemaOperations,
-): string | undefined {
+): CredentialField {
   const profile = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
   const fields = (profile as { dict?: Record<string, unknown> } | undefined)?.dict ?? {}
   // An adapter that declares the role names its own field, whatever it calls it,
   // so a third spelling needs no change here. The two known names remain for
-  // adapters that predate the role; a profile naming neither gets no route
-  // layout rather than a guessed field.
+  // adapters that predate the role, reported as inferred so a card can say the
+  // name came from its spelling rather than from the adapter.
   for (const [name, node] of Object.entries(fields)) {
-    if ((node as { meta?: { role?: unknown } }).meta?.role === 'credential-ref') return name
+    if ((node as { meta?: { role?: unknown } }).meta?.role === 'credential-ref') return { state: 'declared', field: name }
   }
-  for (const name of ['apiKeyEnv', 'apiKeyRef']) if (name in fields) return name
-  return undefined
+  for (const name of ['apiKeyEnv', 'apiKeyRef']) if (name in fields) return { state: 'inferred', field: name }
+  return { state: 'unresolved' }
 }
 
 /**
@@ -336,7 +348,7 @@ function credentialRefOf(
   // and the editor cannot disagree about which reference holds the key.
   const field = credentialField(namespace, path, schema)
   // Same two names, still only as the schema's fallback pair.
-  for (const name of field === undefined ? ['apiKeyEnv', 'apiKeyRef'] : [field]) {
+  for (const name of field.field === undefined ? ['apiKeyEnv', 'apiKeyRef'] : [field.field]) {
     const ref = (profile as Record<string, unknown>)[name]
     if (typeof ref === 'string' && ref.length > 0) return ref
   }
