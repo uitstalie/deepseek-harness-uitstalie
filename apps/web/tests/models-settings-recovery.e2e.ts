@@ -1,4 +1,15 @@
-/** Stored catalog drift remains repairable through the assembled Models settings page. */
+/**
+ * Stored catalog drift remains repairable through the assembled Models settings page.
+ *
+ * PARKED (pi-ai-only premise): the drift it repairs is a stored `llm-pi-ai`
+ * provider row whose `api` no longer names an installed catalog protocol, and the
+ * assertion quotes that adapter's own diagnostic text. The shipped profile
+ * disables `llm-pi-ai`; `llm-plus` validates a route's `protocol` against the
+ * closed union its Config declares, so there is no stored-but-unrepairable row to
+ * repair and no equivalent message to assert. Converting it needs a replacement
+ * adapter that keeps a mutable catalog protocol list; until then it stays red by
+ * decision, not by accident.
+ */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

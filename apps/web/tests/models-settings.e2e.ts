@@ -1,3 +1,15 @@
+// PARKED (pi-ai-only premise): this scenario configures a provider the pi-ai
+// adapter holds in its dormant catalog — `llm-pi-ai`'s built-in models.dev
+// directory, its `providers.<x>.{api, apiKeyEnv}` profile, and the per-provider
+// environment variable it resolves when the profile names none. The shipped
+// profile disables `llm-pi-ai` and mounts `llm-plus`, whose routes come from the
+// loaded configuration and carry their own `protocol`/`apiKeyRef`, so the
+// dormant-directory vocabulary this file asserts has no counterpart to convert
+// to. Reviving it needs a replacement adapter that ships a dormant catalog of
+// its own (or a decision that llm-plus should). It stays red on this branch by
+// decision, not by accident: do not delete it, and do not add skips to silence
+// it.
+//
 // Web e2e scenario: the Models settings page end to end through the real
 // wire — the one add card offers the dormant pi-ai catalog on its third-party
 // mode and the create form on its custom-API mode, a blank key saves a
