@@ -173,8 +173,11 @@ function seedMessages(session: Session, count: number): void {
  * subscription is made inside `SessionControlController`'s constructor (`control.ts`) and
  * `createSessionTestRemote` publishes no readiness handle for the controllers it builds.
  * The other observable — the `ready` frame of a `control()`/`observeProjections()` stream —
- * comes only after these cases append their events. Making this a condition wait needs the
- * harness (or the controller) to expose subscription readiness; until then it stays class 3.
+ * comes only after these cases append their events, and reordering them (subscribe first,
+ * then append) would change what is asserted: these cases read `sessionProjections.snapshot()`
+ * after the appends, while the stream would have them assert the frames it pushed. Making
+ * this a condition wait therefore needs the harness (or the controller) to expose
+ * subscription readiness; until then it stays class 3.
  */
 const awaitProjectionSubscription = async (): Promise<void> => {
   await new Promise((resolve) => { setTimeout(resolve, 0) })
