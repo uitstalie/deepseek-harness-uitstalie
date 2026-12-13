@@ -143,8 +143,8 @@ export function profileRoster(repoRoot: string, profile: string): ProfileRoster 
  * @returns Home patch rows; a row the composition lacks contributes none.
  * @throws When the profile has no shipped template, or a bundle does not resolve or declares no patch.
  */
-export function platformHomePatch(repoRoot: string, profile: string): PatchOptions[] {
-  return overrideRows(composedRows(repoRoot, profile), PLATFORM_ENTRY_CONFIG)
+export function platformHomePatch(repoRoot: string, profile: string, roster: readonly string[]): PatchOptions[] {
+  return sealedPatch(overrideRows(composedRows(repoRoot, profile, roster), PLATFORM_ENTRY_CONFIG), roster)
 }
 
 /**
@@ -156,8 +156,36 @@ export function platformHomePatch(repoRoot: string, profile: string): PatchOptio
  * @returns Profile patch rows; a row the composition lacks contributes none.
  * @throws When the profile has no shipped template, or a bundle does not resolve or declares no patch.
  */
-export function previewProfilePatch(repoRoot: string, profile: string): PatchOptions[] {
-  return [{ insert: [PREVIEW_MOCK_ROW] }, ...overrideRows(composedRows(repoRoot, profile), PREVIEW_ENTRY_CONFIG)]
+export function previewProfilePatch(repoRoot: string, profile: string, roster: readonly string[]): PatchOptions[] {
+  return sealedPatch(
+    [{ insert: [PREVIEW_MOCK_ROW] }, ...overrideRows(composedRows(repoRoot, profile, roster), PREVIEW_ENTRY_CONFIG)],
+    roster,
+  )
+}
+
+/**
+ * Refuse a patch row the boot-time composition would not contain.
+ *
+ * The pack composes the same roster the image boots, so a row outside it could only address a target the boot tree
+ * lacks — the app-boot warns about that at startup, which is far from the build that produced it. Failing here moves
+ * the report to the pack.
+ * @param patches - Patch layers the image carries.
+ * @param roster - Package names the image materializes.
+ * @returns The same patches, once every row they address is in the roster.
+ * @throws When a row names a package or id the roster does not contain.
+ */
+function sealedPatch(patches: PatchOptions[], roster: readonly string[]): PatchOptions[] {
+  const names = new Set(roster)
+  for (const layer of patches) {
+    if (!('insert' in layer)) continue
+    for (const row of layer.insert) {
+      const name = (row as { name?: unknown }).name
+      if (typeof name === 'string' && !names.has(name)) {
+        throw new Error(`vfs image: profile patch inserts ${name}, which the browser roster does not materialize`)
+      }
+    }
+  }
+  return patches
 }
 
 /**
@@ -171,10 +199,23 @@ function overrideRows(composed: unknown, fieldsById: Readonly<Record<string, Rea
   })
 }
 
-/** The rows the template's bundle layers compose for one profile. */
-function composedRows(repoRoot: string, profile: string): unknown {
-  return composeEntries([shippedTemplate(profile).bundles.flatMap(bundle => bundlePatches(repoRoot, bundle))],
+/**
+ * The rows the template's bundle layers compose for one profile, kept only where the image boots them.
+ *
+ * The image materializes the browser roster, so a row whose package the roster omits is not in the boot tree; a patch
+ * that still named it would be refused at startup. Filtering here keeps patch generation and boot on one list.
+ */
+function composedRows(repoRoot: string, profile: string, roster: readonly string[]): unknown {
+  const composed = composeEntries([shippedTemplate(profile).bundles.flatMap(bundle => bundlePatches(repoRoot, bundle))],
     (message) => { console.warn(`webworker-packer: ${message}`) })
+  const names = new Set(roster)
+  const keep = (rows: unknown): unknown => {
+    if (!Array.isArray(rows)) return rows
+    return (rows as Array<Record<string, unknown>>)
+      .filter(row => typeof row.name !== 'string' || names.has(row.name))
+      .map(row => (typeof row.config === 'object' ? { ...row, config: keep(row.config) } : row))
+  }
+  return keep(composed)
 }
 
 /** A row's object config, or an empty one. */
@@ -229,16 +270,17 @@ export function installationManifest(repoRoot: string): ImageInstallation {
  * @returns The packed image and its lazy archives.
  */
 export function packRepositoryImage(repoRoot: string, profile: string, root?: string): PackResult {
+  const rosterEntries = profileRoster(repoRoot, profile)
   return packVfsImage({
     profile,
-    roster: profileRoster(repoRoot, profile).roster,
+    roster: rosterEntries.roster,
     installation: installationManifest(repoRoot),
     ...root === undefined ? {} : { root },
     workspaces: indexWorkspacePackages(repoRoot),
     resolveFrom: repoRoot,
     configTrees: configTrees(repoRoot),
-    homePatch: platformHomePatch(repoRoot, profile),
-    profilePatch: previewProfilePatch(repoRoot, profile),
+    homePatch: platformHomePatch(repoRoot, profile, rosterEntries.roster),
+    profilePatch: previewProfilePatch(repoRoot, profile, rosterEntries.roster),
   })
 }
 

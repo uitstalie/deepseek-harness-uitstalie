@@ -49,7 +49,7 @@ describe('profile roster', () => {
 
 describe('platform home patch', () => {
   it('keeps the composed JSONL row config and sets the plaintext compression the Worker requires', () => {
-    expect(platformHomePatch(repoRoot, 'web')).toEqual([{
+    expect(platformHomePatch(repoRoot, 'web', profileRoster(repoRoot, 'web').roster)).toEqual([{
       id: 'session-persistence-jsonl',
       config: { root: { __jsExpr: "dshHomePath('sessions')" }, compression: 'none' },
     }])
@@ -58,14 +58,15 @@ describe('platform home patch', () => {
 
 describe('preview profile patch', () => {
   it('inserts the mock model row, starts new Agents on it, and keeps the credential prompt closed', () => {
-    const [insert, defaultModel, models] = previewProfilePatch(repoRoot, 'web')
+    const [insert, defaultModel, models] = previewProfilePatch(repoRoot, 'web', profileRoster(repoRoot, 'web').roster)
     expect(insert).toEqual({ insert: [expect.objectContaining({ id: 'llm-mock', name: '@deepseek-ai/dsh-llm-mock' })] })
     expect(defaultModel).toEqual({ id: 'agent-default-model', config: { provider: 'mock', model: 'mock' } })
     expect(models).toEqual({ id: 'ui-settings-models', config: { credentialOnboarding: false } })
   })
 
   it('omits the rows a profile does not compose', () => {
-    expect(previewProfilePatch(repoRoot, 'headless').map(row => row.id)).toEqual([undefined, 'agent-default-model'])
+    expect(previewProfilePatch(repoRoot, 'headless', profileRoster(repoRoot, 'headless').roster).map(row => row.id))
+      .toEqual([undefined, 'agent-default-model'])
   })
 })
 
