@@ -16,7 +16,7 @@ const CONNECTORS = [FEISHU, '@deepseek-ai/dsh-wecom', '@deepseek-ai/dsh-dingtalk
 
 /** An installed connector as the plugin manager lists it, switched off unless `fields` say otherwise. */
 function connector(name: string, fields: Partial<BundleInfo> = {}): BundleInfo {
-  return { name, official: false, optional: false, availability: 'profile', enabled: false, installed: true, removable: true,
+  return { name, official: false, optional: false, selectedByDefault: false, availability: 'profile', enabled: false, installed: true, removable: true,
     rows: [], overrides: [], ...fields }
 }
 

@@ -23,7 +23,7 @@ const BUNDLE: BundleInfo = {
   enabled: false,
   installed: true,
   source: 'dsh-better-sidebar@^0.16.0',
-  optional: false,
+  optional: false, selectedByDefault: false,
   removable: true,
   rows: [{ rowId: 'sidebar', moduleName: 'dsh-better-sidebar', entryId: ROW_ENTRY }, { rowId: 'theme', moduleName: 'dsh-better-sidebar/theme' }],
   overrides: [],
@@ -139,7 +139,7 @@ describe('packageView', () => {
     })
     // A row the inventory no longer lists, a protected row, and a bundle the Host cannot read.
     const protectedBundle: BundleInfo = {
-      name: '@deepseek-ai/dsh-base', enabled: true, installed: false, official: false, availability: 'installation', optional: false, removable: false, readOnlyReason: 'management-required',
+      name: '@deepseek-ai/dsh-base', enabled: true, installed: false, official: false, availability: 'installation', optional: false, selectedByDefault: false, removable: false, readOnlyReason: 'management-required',
       error: { code: 'operation-error', diagnostic: 'broken' },
       rows: [{ rowId: 'core', moduleName: '@deepseek-ai/dsh-base', entryId: 'include:core' as PluginEntryId }, { rowId: 'gone', moduleName: 'x', entryId: 'include:gone' as PluginEntryId }],
       overrides: [],
@@ -157,7 +157,7 @@ describe('packageView', () => {
 
 describe('sortPackages', () => {
   it('orders packages by the short name a person reads, not by the Host order or enablement', async () => {
-    const plain = { enabled: true, installed: true, official: false, availability: 'profile' as const, optional: false, removable: true, rows: [], overrides: [] }
+    const plain = { enabled: true, installed: true, official: false, availability: 'profile' as const, optional: false, selectedByDefault: false, removable: true, rows: [], overrides: [] }
     const zeta: BundleInfo = { ...plain, name: 'dsh-zeta' }
     const alpha: BundleInfo = { ...plain, name: '@acme/dsh-alpha', enabled: false }
     const views = [zeta, BUNDLE, alpha].map(bundle => packageView(bundle, PLUGINS))
@@ -698,7 +698,7 @@ describe('PluginManagerController', () => {
   })
 
   it('refuses a spec the list already shows without asking the Host, and words what the Host refused', async () => {
-    const shipped: BundleInfo = { ...BUNDLE, name: '@deepseek-ai/dsh-official', installed: false, official: true, availability: 'installation', optional: true, removable: false }
+    const shipped: BundleInfo = { ...BUNDLE, name: '@deepseek-ai/dsh-official', installed: false, official: true, availability: 'installation', optional: true, selectedByDefault: false, removable: false }
     const { plugins, face, state, controller } = bench({
       listBundles: vi.fn(() => Promise.resolve(ok([BUNDLE, shipped]))),
       inspect: vi.fn()
@@ -735,7 +735,7 @@ describe('PluginManagerController', () => {
   it('offers a default-hidden shipped bundle by name, permits cancellation, and enables without installing', async () => {
     let enabled = false
     const shipped: BundleInfo = { ...BUNDLE, name: '@acme/shipped-exploration', installed: false, official: true,
-      availability: 'installation', optional: true, removable: false, listedByDefault: false }
+      availability: 'installation', optional: true, selectedByDefault: false, removable: false, listedByDefault: false }
     const { plugins, face, state, controller, track } = bench({
       listBundles: vi.fn(() => Promise.resolve(ok([{ ...shipped, enabled }]))),
       setBundleEnabled: vi.fn(() => { enabled = true; return Promise.resolve(ok(APPLIED)) }),
@@ -771,7 +771,7 @@ describe('PluginManagerController', () => {
 
   it('reports a refused bundled activation without downloading a replacement', async () => {
     const shipped: BundleInfo = { ...BUNDLE, name: '@acme/shipped-exploration', installed: false, official: true,
-      availability: 'installation', optional: true, removable: false, listedByDefault: false }
+      availability: 'installation', optional: true, selectedByDefault: false, removable: false, listedByDefault: false }
     const { plugins, face, state, controller } = bench({
       listBundles: vi.fn(() => Promise.resolve(ok([shipped]))),
       setBundleEnabled: vi.fn(() => Promise.resolve(ok(failed({ code: 'operation-error', diagnostic: 'activation refused' })))),
@@ -789,7 +789,7 @@ describe('PluginManagerController', () => {
 
   it('accepts a bundled package without optional version or description and reports a lost activation reply', async () => {
     const shipped: BundleInfo = { name: '@acme/shipped-exploration', installed: false, official: true, enabled: false,
-      availability: 'installation', optional: true, removable: false, listedByDefault: false, rows: [], overrides: [] }
+      availability: 'installation', optional: true, selectedByDefault: false, removable: false, listedByDefault: false, rows: [], overrides: [] }
     const { plugins, face, state, controller } = bench({
       listBundles: vi.fn(() => Promise.resolve(ok([shipped]))),
       setBundleEnabled: vi.fn(() => Promise.resolve(refused('gateway/internal', 'offline'))),
@@ -1999,7 +1999,7 @@ it('reports a successful install with only documented result fields', async () =
 
 
 const CATALOG: BundleInfo = {
-  name: '@deepseek-ai/dsh-subagent-codex', official: true, availability: 'missing', installed: false, optional: false,
+  name: '@deepseek-ai/dsh-subagent-codex', official: true, availability: 'missing', installed: false, optional: false, selectedByDefault: false,
   enabled: false, removable: false, rows: [], overrides: [],
   installTarget: { spec: '@deepseek-ai/dsh-subagent-codex@2.0.0', version: '2.0.0' },
 }

@@ -22,7 +22,7 @@ function bundle(name: string, title?: { en: string; zh?: string }, description?:
     official: false,
     availability: 'profile',
     installed: true,
-    optional: false,
+    optional: false, selectedByDefault: false,
     removable: true,
     enabled: true,
     rows: [],

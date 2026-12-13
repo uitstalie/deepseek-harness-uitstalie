@@ -670,6 +670,7 @@ async function toggleOptionalBundles(page: Page): Promise<void> {
     interface Bundle {
       name: string
       optional: boolean
+      selectedByDefault: boolean
       enabled: boolean
       availability: string
       error?: unknown
@@ -700,25 +701,33 @@ async function toggleOptionalBundles(page: Page): Promise<void> {
     // toggle list skips it too.
     for (const entry of bundles.filter(candidate => candidate.optional
       && candidate.name !== '@deepseek-ai/dsh-experimental-liveshare' && !standalone.includes(candidate.name))) {
-      const enable = await remote<{ application: string; error?: unknown }>('pluginManager/setBundleEnabled', { name: entry.name, enabled: true })
+      // Switch the bundle away from the state the profile shipped and back, so the read in between shows the change and
+      // the read after it is the baseline again. A bundle the profile ships switched on is therefore switched off first.
+      const flip = async (enabled: boolean): Promise<{ application: string; error?: unknown }> =>
+        await remote('pluginManager/setBundleEnabled', { name: entry.name, enabled })
+      const away = await flip(!entry.enabled)
       const plugins = await remote<Plugin[]>('pluginManager/listPlugins', {})
-      const disable = await remote<{ application: string }>('pluginManager/setBundleEnabled', { name: entry.name, enabled: false })
+      const back = await flip(entry.enabled)
       const after = await remote<Plugin[]>('pluginManager/listPlugins', {})
-      const changed = plugins.filter(plugin => before.get(plugin.entryId) !== stateOf(plugin))
+      const [enable, disable] = entry.enabled ? [back, away] : [away, back]
+      const states = new Map(plugins.map(plugin => [plugin.entryId, stateOf(plugin)]))
+      const changedIds = [...new Set([...before.keys(), ...states.keys()])].filter(id => before.get(id) !== states.get(id))
+      const changed = plugins.filter(plugin => changedIds.includes(plugin.entryId))
       toggles.push({
         name: entry.name,
         enable: enable.application,
         disable: disable.application,
         error: enable.error ?? null,
         plugins,
-        changed: changed.length,
+        changed: changedIds.length,
         inactive: changed.filter(plugin => plugin.enabled && plugin.fiberPhase !== 'active').map(stateOf),
         restored: JSON.stringify(rowsOf(after)) === JSON.stringify(rowsOf(baseline)),
       })
     }
     return {
       optional: bundles.filter(entry => entry.optional).map(entry => ({
-        name: entry.name, enabled: entry.enabled, availability: entry.availability, error: entry.error ?? null,
+        name: entry.name, enabled: entry.enabled, availability: entry.availability,
+        selectedByDefault: entry.selectedByDefault, error: entry.error ?? null,
         title: typeof entry.meta?.title, icon: typeof entry.meta?.icon, metaError: entry.meta?.error ?? null,
       })),
       inventoryErrors: inventory.entries.filter(row => row.meta?.error !== undefined)
@@ -729,7 +738,11 @@ async function toggleOptionalBundles(page: Page): Promise<void> {
   expect(result.optional.map(entry => entry.name).sort()).toEqual([...OPTIONAL_BUNDLES].sort())
   // The Host inventory reports the standalone bundle with its metadata, switched off; no toggle targets it.
   expect(result.toggles.map(toggle => toggle.name).filter(name => standalone.includes(name))).toEqual([])
-  expect(result.optional.filter(entry => entry.enabled || entry.availability !== 'installation')).toEqual([])
+  // An optional bundle the profile's template selects by default is the shipped state; any other one that is on means
+  // the profile enabled it behind the person's back. The Host classifies each entry, so this reads no bundle table.
+  expect(result.optional.filter(entry => entry.enabled && !entry.selectedByDefault)).toEqual([])
+  expect(result.optional.some(entry => entry.selectedByDefault && entry.enabled)).toBe(true)
+  expect(result.optional.filter(entry => entry.availability !== 'installation')).toEqual([])
   expect(result.optional.filter(entry => entry.error !== null)).toEqual([
     expect.objectContaining({ name: '@deepseek-ai/dsh-cua-bundle', error: { code: 'unsupported-platform', platforms: ['darwin', 'win32'] } }),
   ])

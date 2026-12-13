@@ -138,6 +138,20 @@ export const DEFAULTED_OPTIONAL_BUNDLES: readonly string[] = [
 ]
 // END uitstalie-deepseek-flash
 
+/**
+ * The optional bundles one shipped profile's template selects by default: the declared defaults that this template
+ * lists. A profile without a shipped template, and one whose template lists no default, select none.
+ * @param profile - Shipped profile template name.
+ * @returns Those bundle names, in declaration order.
+ *
+ * The name avoids `default` so a library entry stays a plain-module re-export (`doc-standard`).
+ */
+export function profileSelectedOptionalBundles(profile: string): readonly string[] {
+  const template: ProfileTemplate | undefined = PROFILE_TEMPLATES[profile]
+  if (template === undefined) return []
+  return DEFAULTED_OPTIONAL_BUNDLES.filter(name => template.bundles.includes(name))
+}
+
 /** Public DSH release members available through the ordinary on-demand bundle installer. */
 export const ON_DEMAND_BUNDLES: readonly string[] = [
   '@deepseek-ai/dsh-subagent-claude-code',

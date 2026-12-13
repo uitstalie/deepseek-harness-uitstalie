@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CONNECTOR_BUNDLES, EXPERIMENTAL_BUNDLES, HIDDEN_BUNDLES, MORE_BUNDLES, OFFICIAL_CONNECTOR_CATALOG,
-  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES,
+  OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES, OPTIONAL_BUNDLES, PROFILE_TEMPLATES, profileSelectedOptionalBundles,
 } from '../src/index.ts'
 
 describe('Official catalogs', () => {
@@ -49,5 +49,22 @@ describe('Shipped profile templates', () => {
       sdk: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'] },
       'sdk-minimal': { bundles: ['@deepseek-ai/dsh-sdk-minimal'] },
     })
+  })
+})
+
+describe('Defaulted optional bundles', () => {
+  it('reports the optional bundles each profile selects by default, and none for one whose template omits it', () => {
+    const sessionSearch = '@deepseek-ai/dsh-experimental-session-search'
+    expect(profileSelectedOptionalBundles('web')).toEqual([sessionSearch])
+    expect(profileSelectedOptionalBundles('acp')).toEqual([sessionSearch])
+    expect(profileSelectedOptionalBundles('sdk')).toEqual([])
+    expect(profileSelectedOptionalBundles('no-such-profile')).toEqual([])
+  })
+
+  it('declares every optional bundle a shipped template selects by default', () => {
+    for (const [profile, template] of Object.entries(PROFILE_TEMPLATES)) {
+      const selectedOptional = template.bundles.filter(name => OPTIONAL_BUNDLES.includes(name))
+      expect(selectedOptional.filter(name => !profileSelectedOptionalBundles(profile).includes(name))).toEqual([])
+    }
   })
 })

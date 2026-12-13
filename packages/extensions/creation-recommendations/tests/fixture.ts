@@ -32,7 +32,7 @@ export function recordCard(session: Agent['session'], { cardId: id, phase, ...da
 }
 
 export function installedBundle(name: string): BundleInfo {
-  return { name, official: false, optional: false, availability: 'profile', installed: true,
+  return { name, official: false, optional: false, selectedByDefault: false, availability: 'profile', installed: true,
     enabled: true, removable: true, update: 'registry', rows: [], overrides: [] }
 }
 

@@ -101,9 +101,15 @@ export interface BundleInfo {
   source?: string
   /**
    * Whether the installation ships the bundle for the person to switch on: named by the launcher's `OPTIONAL_BUNDLES`,
-   * held by the installation's dependencies, selected by no shipped template, and never removable.
+   * held by the installation's dependencies, and never removable. A template leaves it off unless it also reports
+   * `selectedByDefault`; either way the person can switch it off.
    */
   optional: boolean
+  /**
+   * Whether this profile's shipped template selects the bundle by default, so `enabled` is the shipped state rather
+   * than a person's choice: the launcher's `DEFAULTED_OPTIONAL_BUNDLES` names it and the profile's template lists it.
+   */
+  selectedByDefault: boolean
   removable: boolean
   /**
    * How `updateBundle` replaces the bundle, absent when it cannot: `registry` for a third-party profile dependency saved

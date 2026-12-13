@@ -16,7 +16,7 @@ import * as PluginRecommendations from '../src/index.ts'
 export const ACTION = 'enable_official_plugin'
 
 export const bundle: BundleInfo = {
-  name: 'official-search', official: true, optional: true, availability: 'installation',
+  name: 'official-search', official: true, optional: true, selectedByDefault: false, availability: 'installation',
   enabled: false, installed: false, removable: false, rows: [], overrides: [],
   meta: { title: { en: 'Search', zh: '搜索' }, description: 'Search past conversations.' },
 }

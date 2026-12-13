@@ -26,7 +26,7 @@ const URL_B = 'https://other.example/index.json'
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 function bundle(name: string, fields: Partial<BundleInfo>): BundleInfo {
-  return { name, official: false, availability: 'profile', enabled: true, installed: true, optional: false, removable: true, rows: [], overrides: [], ...fields }
+  return { name, official: false, availability: 'profile', enabled: true, installed: true, optional: false, selectedByDefault: false, removable: true, rows: [], overrides: [], ...fields }
 }
 
 function index(plugins: unknown[] = []): unknown {
@@ -219,7 +219,7 @@ it('reads an index with installation status, compatibility, and install argument
   const { market } = await mount({}, {
     bundles: [
       bundle('same', { version: '1.0.0' }), bundle('older', { version: '1.5.0' }), bundle('newer', { version: '3.0.0' }),
-      bundle('unknown', {}), bundle('unparsed', { version: 'local' }), bundle('shipped', { installed: false, optional: true, availability: 'installation', version: '1.0.0' }),
+      bundle('unknown', {}), bundle('unparsed', { version: 'local' }), bundle('shipped', { installed: false, optional: true, selectedByDefault: false, availability: 'installation', version: '1.0.0' }),
       bundle('catalog', { installed: false, official: true, availability: 'missing', installTarget: { spec: 'catalog@1.0.0', version: '1.0.0' } }),
       bundle('incompatible', { version: '0.9.0' }),
     ],
@@ -264,7 +264,7 @@ it('defaults to the highest compatible stable version, or the highest compatible
 
 it('reports a provided bundle without a version', async () => {
   serve(json(index([entry('shipped')])))
-  const { market } = await mount({}, { bundles: [bundle('shipped', { installed: false, optional: true, availability: 'installation' })] })
+  const { market } = await mount({}, { bundles: [bundle('shipped', { installed: false, optional: true, selectedByDefault: false, availability: 'installation' })] })
   expect((await read(market, URL_A)).entries[0]?.installation).toEqual({ status: 'provided' })
 })
 

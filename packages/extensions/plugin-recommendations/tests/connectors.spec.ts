@@ -16,7 +16,7 @@ const version = getDshRuntimeVersion()
 const install = { saveExact: true, expected: { name: FEISHU, version } }
 /** An installed connector as the plugin manager lists it: a profile dependency, neither official nor optional. */
 const feishu: BundleInfo = {
-  name: FEISHU, official: false, optional: false, availability: 'profile', enabled: false, installed: true, removable: true,
+  name: FEISHU, official: false, optional: false, selectedByDefault: false, availability: 'profile', enabled: false, installed: true, removable: true,
   rows: [], overrides: [], meta: { title: { en: 'Feishu', zh: '飞书' }, description: { en: 'Use Feishu documents.', zh: '使用飞书文档。' } },
 }
 /** The shipped optional bundle that adds the Connectors tab, switched off. */

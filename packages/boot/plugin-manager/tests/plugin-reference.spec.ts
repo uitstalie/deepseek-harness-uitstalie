@@ -24,7 +24,7 @@ const profile = { dir: join(root, 'profile'), patchPath: join(root, 'profile', '
 
 function bundle(name: string, fields: Partial<BundleInfo> = {}): BundleInfo {
   return {
-    name, official: false, availability: 'profile', installed: true, optional: false, removable: true,
+    name, official: false, availability: 'profile', installed: true, optional: false, selectedByDefault: false, removable: true,
     enabled: true, rows: [], overrides: [], ...fields,
   }
 }
