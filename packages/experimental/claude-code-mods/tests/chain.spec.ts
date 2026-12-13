@@ -259,6 +259,8 @@ describe('dispatch: failures', () => {
     const report = vi.fn()
     const core = vi.fn(() => ({ result: 'ran' }))
     let lateNext: Promise<unknown> | undefined
+    let lateAssigned!: () => void
+    const lateArrived = new Promise<void>((resolve) => { lateAssigned = resolve })
     const result = await dispatch(request({
       input: {},
       core,
@@ -267,12 +269,13 @@ describe('dispatch: failures', () => {
       hooks: [hook(a, 'tool.call', async (_$, e, next) => {
         await new Promise(resolve => setTimeout(resolve, 60))
         lateNext = next(e)
+        lateAssigned()
         return { deny: 'too late' }
       })],
     }))
     expect(result).toEqual({ result: 'ran' })
     expect(report).toHaveBeenCalledWith('a: tool.call hook skipped: timeout, ran past its 20 ms limit')
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await lateArrived
     await expect(lateNext).resolves.toBeUndefined()
     expect(core).toHaveBeenCalledTimes(1)
   })
@@ -392,15 +395,18 @@ describe('dispatch: .catch handlers', () => {
 
     const slow = hook(a, 'tool.call', () => { throw new Error('boom') })
     let lateNext: Promise<unknown> | undefined
+    let lateAssigned!: () => void
+    const lateArrived = new Promise<void>((resolve) => { lateAssigned = resolve })
     slow.catchHandler = async (_$, e, next) => {
       await new Promise(resolve => setTimeout(resolve, 60))
       lateNext = next(e)
+      lateAssigned()
       return { deny: 'late' }
     }
     const slowCore = vi.fn(() => ({ ok: 4 }))
     expect(await dispatch(request({ input: {}, core: slowCore, hooks: [slow], report, catchBudgetMs: 15 }))).toEqual({ ok: 4 })
     expect(report).toHaveBeenCalledWith('a: tool.call .catch handler skipped: timeout, ran past its 15 ms limit')
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await lateArrived
     await expect(lateNext).resolves.toBeUndefined()
     expect(slowCore).toHaveBeenCalledTimes(1)
   })
