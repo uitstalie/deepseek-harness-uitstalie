@@ -18,7 +18,7 @@ function row(overrides: Partial<ProviderRow> = {}): ProviderRow {
     configured: true,
     removable: false,
     adapterNs: 'llm-deepseek',
-    apiKeyEnv: 'DEEPSEEK_API_KEY',
+    credentialRef: 'DEEPSEEK_API_KEY',
     credential: missingCredential,
     ...overrides,
   }
@@ -37,7 +37,7 @@ function otherRow(overrides: Partial<ProviderRow> = {}): ProviderRow {
     configured: true,
     removable: true,
     adapterNs: 'llm-pi-ai',
-    apiKeyEnv: 'HFAI_API_KEY',
+    credentialRef: 'HFAI_API_KEY',
     credential: { configured: true, source: 'file', writable: true },
     ...overrides,
   }
@@ -64,7 +64,7 @@ describe('providerUsable', () => {
   })
 
   it('treats a reference-free registered route as provider-native authentication', () => {
-    expect(providerUsable(otherRow({ apiKeyEnv: undefined, credential: undefined }))).toBe(true)
+    expect(providerUsable(otherRow({ credentialRef: undefined, credential: undefined }))).toBe(true)
   })
 })
 

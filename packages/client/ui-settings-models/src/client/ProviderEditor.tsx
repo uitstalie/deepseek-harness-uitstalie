@@ -670,7 +670,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                         value={probeApi ?? ''}
                         aria-label={t('customApi')}
                         disabled={disabled}
-                        onChange={(event) => { setField(protocolName ?? 'api', event.target.value) }}
+                        onChange={(event) => { setField(protocolName ?? 'protocol', event.target.value) }}
                       >
                         {/* A profile naming no protocol — hand-written into
                             cordis.patch.yml with no model to need one — selects

@@ -194,18 +194,18 @@ describe('ModelsSettingsStore', () => {
       configured: true,
       removable: false,
       adapterNs: 'llm-deepseek',
-      apiKeyEnv: 'DEEPSEEK_API_KEY',
+      credentialRef: 'DEEPSEEK_API_KEY',
       credential: { configured: false, writable: true },
     })
     expect(byProvider.get('openai')).toMatchObject({
       configured: true,
       removable: true,
       adapterNs: 'llm-pi-ai',
-      apiKeyEnv: 'OPENAI_API_KEY',
+      credentialRef: 'OPENAI_API_KEY',
       credential: { configured: true },
     })
     expect(byProvider.get('anthropic')).toMatchObject({ configured: false, removable: false })
-    expect(byProvider.get('anthropic')?.apiKeyEnv).toBeUndefined()
+    expect(byProvider.get('anthropic')?.credentialRef).toBeUndefined()
     // A route without a mounted namespace keeps its directory address as its adapter.
     expect(byProvider.get('ghost')).toMatchObject({ configured: false, removable: false, adapterNs: '' })
     expect(state.namespaces.get('llm-pi-ai')?.ns).toBe('llm-pi-ai')
@@ -301,7 +301,7 @@ describe('ModelsSettingsStore', () => {
     await store.load()
     const team = store.store.getSnapshot().rows.find(entry => entry.entry.provider === 'team')
     // The row's whole config section is the route's profile, and the row is not the page's to remove.
-    expect(team).toMatchObject({ configured: true, removable: false, adapterNs: 'llm-pi-ai', apiKeyEnv: 'TEAM_KEY' })
+    expect(team).toMatchObject({ configured: true, removable: false, adapterNs: 'llm-pi-ai', credentialRef: 'TEAM_KEY' })
   })
 
   it('degrades the credential badge, not the page, when the credential domain fails', async () => {
@@ -542,7 +542,7 @@ describe('edge joins', () => {
     await store.load()
     const state = store.store.getSnapshot()
     expect(state.rows[0]).toMatchObject({ configured: true, removable: false })
-    expect(state.rows[0]?.apiKeyEnv).toBeUndefined()
+    expect(state.rows[0]?.credentialRef).toBeUndefined()
   })
 
   it('describes the derived reference for a row whose profile names none', async () => {
@@ -587,7 +587,7 @@ describe('edge joins', () => {
     expect(state).toMatchObject({ status: 'ready', error: null, writable: true })
     expect(state.rows.find(row => row.entry.provider === 'openai')).toMatchObject({
       configured: true,
-      apiKeyEnv: 'OPENAI_API_KEY',
+      credentialRef: 'OPENAI_API_KEY',
       credential: { configured: true, writable: true },
     })
   })
@@ -646,7 +646,7 @@ it.each([false, true])('uses account availability without asking for an API key:
   const rows = store.store.getSnapshot().rows
   expect(rows).toHaveLength(accountAvailable ? 1 : 0)
   if (accountAvailable) {
-    expect(rows[0]).toMatchObject({ accountAvailable: true, apiKeyEnv: undefined, credential: undefined })
+    expect(rows[0]).toMatchObject({ accountAvailable: true, credentialRef: undefined, credential: undefined })
     expect(providerUsable(rows[0]!)).toBe(true)
   }
   expect(store.store.getSnapshot().namespaces.get('llm-deepseek-account')?.ns).toBe('llm-deepseek-account')

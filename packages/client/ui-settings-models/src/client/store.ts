@@ -52,8 +52,9 @@ export function customProviderAdapter(
   namespaces: ReadonlyMap<string, SettingsNamespaceView>,
   schema: SettingsSchemaOperations,
 ): CustomProviderAdapter | undefined {
-  // The upstream adapter wins when it is mounted, so a composition that runs
-  // both adapters keeps addressing the rows it already addresses.
+  // The only place this package names an adapter: when both are mounted the
+  // upstream one keeps addressing the rows it already addresses. Row
+  // construction, badges, and probes read the schema instead.
   const ordered = [...namespaces.values()].toSorted((left, right) =>
     (left.ns === PI_AI_ADAPTER_NS ? 0 : 1) - (right.ns === PI_AI_ADAPTER_NS ? 0 : 1) || left.ns.localeCompare(right.ns))
   for (const namespace of ordered) {
@@ -65,7 +66,7 @@ export function customProviderAdapter(
       // A route names the endpoint it talks to, and either the protocol it
       // speaks or the models it serves: that pair is what makes the dict a
       // route table rather than any other map of plugin settings.
-      if (fields.includes('baseURL') && (fields.includes('api') || fields.includes('models'))) return { namespace, profilePath }
+      if (fields.includes('baseURL') && (fields.includes('protocol') || fields.includes('api') || fields.includes('models'))) return { namespace, profilePath }
     }
   }
   return undefined
@@ -164,8 +165,8 @@ export interface ProviderRow {
   /** Namespace of the adapter that serves the route (see {@link adapterNsOf}). */
   adapterNs: string
   /** The credential reference the resolved profile names, when one does. */
-  apiKeyEnv: string | undefined
-  /** Credential state for {@link apiKeyEnv}, once described. */
+  credentialRef: string | undefined
+  /** Credential state for {@link credentialRef}, once described. */
   credential: CredentialInfo | undefined
   /**
    * Credential state for the page's derived `<ROUTE>_API_KEY`, described only
@@ -196,7 +197,8 @@ export interface ModelsSettingsState {
 /**
  * Derive the conventional credential reference for a provider route: the v1
  * page never asks for an environment-variable name, so a typed key stores
- * under this derived reference and the profile records it as `apiKeyEnv`.
+ * under this derived reference; a profile that names one records it in the field
+ * its adapter declares.
  * @param provider - provider route id (e.g. `anthropic`, `minimax-cn`).
  * @returns the derived reference name (e.g. `MINIMAX_CN_API_KEY`).
  */
@@ -240,6 +242,7 @@ export function protocolField(
       values: (node.list ?? []).map(entry => entry.value).filter((value): value is string => typeof value === 'string'),
     }))
     .filter(candidate => candidate.values.length > 0)
+  // `api` is the upstream spelling; the enum field is the fact.
   const preferred = enumerable.find(candidate => candidate.field === 'api')
     ?? enumerable.find(candidate => candidate.field === 'protocol')
     ?? enumerable[0]
@@ -278,6 +281,8 @@ export function credentialField(
 ): string | undefined {
   const profile = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
   const fields = (profile as { dict?: Record<string, unknown> } | undefined)?.dict ?? {}
+  // The two adapter field names this page understands; a profile naming neither
+  // gets no route layout rather than a guessed field.
   for (const name of ['apiKeyEnv', 'apiKeyRef']) if (name in fields) return name
   return undefined
 }
@@ -310,7 +315,7 @@ export function reasoningLevelChoices(
  * own schema declares for it (`apiKeyEnv` upstream, `apiKeyRef` in a replacement
  * adapter), so the badge, the probe, and the editor ask about one reference.
  */
-function apiKeyEnvOf(
+function credentialRefOf(
   namespace: SettingsNamespaceView | undefined,
   path: readonly string[],
   schema: SettingsSchemaOperations,
@@ -322,6 +327,7 @@ function apiKeyEnvOf(
   // two adapter names are read as the pair the editor understands, so the badge
   // and the editor cannot disagree about which reference holds the key.
   const field = credentialField(namespace, path, schema)
+  // Same two names, still only as the schema's fallback pair.
   for (const name of field === undefined ? ['apiKeyEnv', 'apiKeyRef'] : [field]) {
     const ref = (profile as Record<string, unknown>)[name]
     if (typeof ref === 'string' && ref.length > 0) return ref
@@ -410,7 +416,7 @@ export class ModelsSettingsStore {
         configured,
         removable,
         adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, customProvider, this.schema),
-        apiKeyEnv: entry.provider === 'deepseek-account' ? undefined : apiKeyEnvOf(namespace, entry.settingsPath, this.schema),
+        credentialRef: entry.provider === 'deepseek-account' ? undefined : credentialRefOf(namespace, entry.settingsPath, this.schema),
         credential: undefined,
       }
     })
@@ -422,7 +428,7 @@ export class ModelsSettingsStore {
       }
     }
     const refs = [...new Set(rows.filter(row => row.entry.provider !== 'deepseek-account').flatMap(row =>
-      row.apiKeyEnv === undefined ? [deriveKeyRef(row.entry.provider), ...row.entry.nativeAuth?.env ?? []] : [row.apiKeyEnv]))]
+      row.credentialRef === undefined ? [deriveKeyRef(row.entry.provider), ...row.entry.nativeAuth?.env ?? []] : [row.credentialRef]))]
     const credentials: Record<string, CredentialInfo> = {}
     let credentialError: string | null = null
     // credentials.describe accepts at most 64 references per request.
@@ -442,14 +448,14 @@ export class ModelsSettingsStore {
       s.writable = writable
       s.rows = rows.filter(row => row.entry.provider !== 'deepseek-account' || row.accountAvailable === true).map((row) => {
         if (row.entry.provider === 'deepseek-account') return row
-        const named = row.apiKeyEnv === undefined ? undefined : credentials[row.apiKeyEnv]
-        const derived = row.apiKeyEnv !== undefined ? undefined : credentials[deriveKeyRef(row.entry.provider)]
+        const named = row.credentialRef === undefined ? undefined : credentials[row.credentialRef]
+        const derived = row.credentialRef !== undefined ? undefined : credentials[deriveKeyRef(row.entry.provider)]
         return {
           ...row,
           ...named === undefined ? {} : { credential: named },
           ...derived === undefined ? {} : { derivedCredential: derived },
           ...credentialError === null ? { credentialChecks: Object.fromEntries(
-            (row.apiKeyEnv === undefined ? row.entry.nativeAuth?.env ?? [] : [row.apiKeyEnv])
+            (row.credentialRef === undefined ? row.entry.nativeAuth?.env ?? [] : [row.credentialRef])
               .flatMap((ref) => {
                 const info = credentials[ref]
                 return info === undefined ? [] : [[ref, info] as const]
@@ -491,7 +497,7 @@ export class ModelsSettingsStore {
 export function providerUsable(row: ProviderRow): boolean {
   if (!row.entry.active) return false
   if (row.entry.provider === 'deepseek-account') return row.accountAvailable === true
-  if (row.apiKeyEnv === undefined) return true
+  if (row.credentialRef === undefined) return true
   return row.credential?.configured === true
 }
 

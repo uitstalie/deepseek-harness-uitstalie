@@ -233,20 +233,20 @@ export function needsSetup(row: ProviderRow, anyUsable: boolean): boolean {
 
 /**
  * The provider-card seat's credential fact: the reference this page would use
- * for the row — the profile's `apiKeyEnv`, or the page's derived
+ * for the row — the reference the profile names, or the page's derived
  * `<ROUTE>_API_KEY` while the profile names none — confirmed configured. The
  * derived half is what keeps the seat consistent with the editor on the
  * add-provider draft, whose dormant row names no reference yet.
  */
 function keyConfiguredOf(row: ProviderRow): boolean {
-  return row.apiKeyEnv !== undefined
+  return row.credentialRef !== undefined
     ? row.credential?.configured === true
     : row.derivedCredential?.configured === true
 }
 
 function targetOf(row: ProviderRow): EditorTarget {
   const managedRef = deriveKeyRef(row.entry.provider)
-  const credentialRef = row.apiKeyEnv === managedRef
+  const credentialRef = row.credentialRef === managedRef
     && row.credential?.configured === true
     && row.credential.writable
     ? managedRef
@@ -524,7 +524,7 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
           const open = !addOpen && editing?.provider === row.entry.provider
           const credentialConfigured = row.credential?.configured === true
           const credentialMissing = !credentialConfigured
-            && row.apiKeyEnv !== undefined
+            && row.credentialRef !== undefined
             && row.credential?.configured === false
           return (
             <li key={row.entry.provider} className={`${styles['rowCard']} ${open ? styles['rowCardOpen'] : ''}`}>

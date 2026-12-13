@@ -439,7 +439,7 @@ describe('ModelsSection', () => {
   it('lays out a pi-ai provider row as a pi-ai route with the config it runs with, and offers no removal', async () => {
     const { controller, mutate } = await mountFace(await withProviderRows())
     const rows = new Map(controller.store.getSnapshot().rows.map(row => [row.entry.provider, row]))
-    expect(rows.get('team-gateway')).toMatchObject({ configured: true, removable: false, adapterNs: 'llm-pi-ai', apiKeyEnv: 'TEAM_KEY' })
+    expect(rows.get('team-gateway')).toMatchObject({ configured: true, removable: false, adapterNs: 'llm-pi-ai', credentialRef: 'TEAM_KEY' })
     expect(rows.get('bundle-gateway')).toMatchObject({ configured: true, removable: false, adapterNs: 'llm-pi-ai' })
     expect(screen.queryByRole('button', { name: providerCopy(en.removeProvider, TEAM_TARGET) })).toBeNull()
 
@@ -997,7 +997,7 @@ describe('ModelsSection', () => {
       configured: true,
       removable: false,
       adapterNs: 'llm-deepseek',
-      apiKeyEnv: 'X',
+      credentialRef: 'X',
       credential,
     })
     expect(needsSetup(row(undefined), false)).toBe(true)
