@@ -689,9 +689,13 @@ describe('DirectoryBrowser', () => {
     await waitFor(() => { expect(columns()).toHaveLength(2) })
     expect(rowButton(within(columns()[0]!).getByRole('listitem')).getAttribute('aria-current')).toBe('true')
     expect(within(columns()[1]!).getByText('harness')).toBeTruthy()
-    // The submitted navigation unmounted the focused input; focus parks on
-    // the crumb edit zone that replaced it.
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
+    // The submitted navigation unmounted the focused input; focus parks on the
+    // crumb edit zone that replaced it, once the navigation's render has landed —
+    // waiting for the focused element observes that, where sampling right after
+    // the column count races the focus restore and can catch <body>.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
+    })
     fireEvent.click(screen.getByRole('button', { name: 'browser.editPath' }))
     const again = screen.getByLabelText<HTMLInputElement>('browser.editPath')
     fireEvent.change(again, { target: { value: '   ' } })
@@ -701,8 +705,11 @@ describe('DirectoryBrowser', () => {
     expect(b.listDirectory).toHaveBeenCalledTimes(3)
     fireEvent.keyDown(again, { key: 'Escape' })
     expect(screen.queryByLabelText('browser.editPath', { selector: 'input' })).toBeNull()
-    // Escape with focus in the input parks focus on the returning edit zone.
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
+    // Escape with focus in the input parks focus on the returning edit zone; the
+    // same post-render restore, so the same wait.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'browser.editPath' }))
+    })
   })
 
   it('prefix-filters the listed level from the draft tail, dot revealing hidden matches', async () => {

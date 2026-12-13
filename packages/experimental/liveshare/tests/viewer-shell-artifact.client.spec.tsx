@@ -183,5 +183,8 @@ describe('Assembled liveshare viewer page', () => {
     expect(fileLinks.length).toBeGreaterThan(0)
     await act(async () => { fireEvent.click(fileLinks[0] as HTMLButtonElement) })
     expect(reported.mock.calls.filter(([message]) => String(message).startsWith('[session-status]'))).toEqual([])
-  }, 120_000)
+    // A slow runner measured 102 s for this mount, and the coverage lanes competing
+    // for CPU took the 120 s default past its limit; the budget grows and every
+    // assertion stays unchanged.
+  }, 180_000)
 })
