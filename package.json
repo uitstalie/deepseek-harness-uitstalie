@@ -100,6 +100,7 @@
     "check:ci:coverage-exempt": "tsx scripts/run-gates.ts ci-coverage-exempt",
     "check:ci:coverage-shard": "tsx scripts/run-gates.ts ci-coverage-shard",
     "check:ci:unit": "tsx scripts/run-gates.ts ci-unit",
+    "check:bench-regressions": "tsx scripts/verify-bench-regressions.ts",
     "check:ci:bench": "tsx scripts/run-gates.ts ci-bench",
     "check:ci:bench-prebuilt": "tsx scripts/run-gates.ts ci-bench-prebuilt",
     "check:ci:snapshot": "tsx scripts/run-gates.ts ci-snapshot",

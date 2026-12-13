@@ -8,6 +8,7 @@
 import { resolve } from 'node:path'
 import type { BenchPhase, BenchReportPhase } from './bench-phase.ts'
 import { runPnpmCommand } from './compile-referenced-projects.ts'
+import { runBenchRegressionGate } from './verify-bench-regressions.ts'
 
 /**
  * Cases whose wall-clock endpoints cannot absorb a sibling: they drive a
@@ -69,6 +70,12 @@ export function runBenchPhase(root: string, phase: BenchPhase, reportPhase: Benc
   } finally {
     delete process.env.DSH_BENCH_REPORT_PHASE
   }
+  // The last phase holds every endpoint of the run, so it is where the cross-head comparison can be made. `--write`
+  // stays a hand-run command: a failing run must not record itself into the baseline it failed against.
+  if (phase !== 'last') return
+  const outcome = runBenchRegressionGate({ root })
+  for (const line of outcome.lines) console.log(line)
+  if (outcome.failed) throw new Error('benchmark regressions: an endpoint is slower than its machine\'s baseline median')
 }
 
 /**
