@@ -21,6 +21,14 @@ const RETRY_MS = 120_000
 const LIMITS: ScheduleRuntimeLimits = {
   retention: { days: 30, records: 200 }, newSessionIntervalMs: 3_600_000, deliveryRetryMs: RETRY_MS,
 }
+/** The failure a delivery records on its task, with the retry moment it schedules. */
+function deliveryFailure(
+  failedAt = '2026-09-16T00:00:01.000Z',
+  reason = 'schedule: no Session creation provider',
+): NonNullable<ScheduleTask['lastDeliveryFailure']> {
+  return { failedAt, nextAttemptAt: new Date(Date.parse(failedAt) + RETRY_MS).toISOString(), reason }
+}
+
 const active: Awaited<ReturnType<typeof harness>>[] = []
 const runtimes: ScheduleRuntime[] = []
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime('2026-09-16T00:00:00Z') })
@@ -146,14 +154,18 @@ it.each(['new_once', 'new'] as const)('keeps a stored %s task and reports failur
   expect(warn).toHaveBeenCalledExactlyOnceWith('schedule: reminders ["task"] were not acknowledged: Error: schedule: no Session creation provider')
   expect(test.createSession).not.toHaveBeenCalled()
   expect(test.agents.size).toBe(0)
-  expect(tasks[0]).toMatchObject({ record: original.record, target: original.target, status: 'active' })
+  // A failed delivery is recorded with the retry it scheduled, so a restart
+  // does not retry the same occurrence in the same tick.
+  expect(tasks[0]).toMatchObject({
+    record: original.record, target: original.target, status: 'active', lastDeliveryFailure: deliveryFailure(),
+  })
   expect(tasks[0]?.lastDelivery).toBeUndefined()
   if (kind === 'new') {
     expect(tasks[0]?.pendingDelivery?.targetSessionId).toBeDefined()
-    expect(test.commit).toHaveBeenCalledOnce()
+    // The reserved identity, then the failure.
+    expect(test.commit).toHaveBeenCalledTimes(2)
   } else {
-    expect(tasks).toEqual([original])
-    expect(test.commit).not.toHaveBeenCalled()
+    expect(test.commit).toHaveBeenCalledOnce()
   }
 })
 
@@ -405,7 +417,11 @@ it.each(['session', 'new_once', 'new'] as const)('keeps a due %s task while its 
   expect(test.createSession).not.toHaveBeenCalled()
   expect(tasks[0]?.status).toBe('active')
   expect(tasks[0]?.lastDelivery).toBeUndefined()
+  expect(tasks[0]?.lastDeliveryFailure).toEqual(deliveryFailure('2026-09-16T00:00:01.000Z', 'Session target is archived'))
   archived.splice(0)
+  // The failed delivery scheduled its retry, so the unarchived target is served
+  // when that retry is due rather than on the next drive in the same tick.
+  await vi.advanceTimersByTimeAsync(RETRY_MS)
   test.runtime.requestDrive()
   await vi.advanceTimersByTimeAsync(0)
   expect(agent.followup).toHaveBeenCalledOnce()
@@ -466,9 +482,13 @@ it('retries a failed receipt write in the Session that the first attempt created
   test.commit.mockRejectedValueOnce(new Error('task write failed'))
   test.runtime.requestDrive()
   await vi.advanceTimersByTimeAsync(1000)
-  expect(tasks[0]).toMatchObject({ status: 'active', target: { kind: 'new_once', sessionId: reserved } })
-  test.runtime.requestDrive()
-  await vi.advanceTimersByTimeAsync(1000)
+  expect(tasks[0]).toMatchObject({
+    status: 'active',
+    target: { kind: 'new_once', sessionId: reserved },
+    lastDeliveryFailure: deliveryFailure('2026-09-16T00:00:01.000Z', 'task write failed'),
+  })
+  // The failed write scheduled its retry, so the reminder arrives when it is due.
+  await vi.advanceTimersByTimeAsync(RETRY_MS)
   // The reminder that preceded the failed write arrives again in the same Session.
   expect(test.agents.get(reserved)?.followup).toHaveBeenCalledTimes(2)
   expect(test.createSession).toHaveBeenCalledOnce()
@@ -488,8 +508,12 @@ it.each(['Web', 'persistence'] as const)('creates no Session when the reserved i
   test.runtime.requestDrive()
   await vi.advanceTimersByTimeAsync(1000)
   expect(test.createSession).not.toHaveBeenCalled()
-  expect(test.commit).not.toHaveBeenCalled()
-  expect(tasks[0]).toMatchObject({ status: 'active', pendingDelivery: { targetSessionId: reserved } })
+  // The failure is recorded so the retry is scheduled; the reserved identity stays.
+  expect(test.commit).toHaveBeenCalledOnce()
+  expect(tasks[0]).toMatchObject({
+    status: 'active', pendingDelivery: { targetSessionId: reserved },
+    lastDeliveryFailure: deliveryFailure('2026-09-16T00:00:01.000Z', failure.message),
+  })
   expect(warn).toHaveBeenCalledExactlyOnceWith(`schedule: reminders ["task"] were not acknowledged: ${String(failure)}`)
 })
 
@@ -503,8 +527,10 @@ it('retries in the created Session whose Agent did not resolve after creation', 
   await vi.advanceTimersByTimeAsync(1000)
   const reserved = tasks[0]?.pendingDelivery?.targetSessionId
   expect(test.agents.get(reserved!)?.followup).not.toHaveBeenCalled()
+  // The failed delivery scheduled its retry; the reserved Session is reused when due.
+  await vi.advanceTimersByTimeAsync(RETRY_MS)
   test.runtime.requestDrive()
-  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(0)
   expect(test.createSession).toHaveBeenCalledOnce()
   expect(test.agents.get(reserved!)?.followup).toHaveBeenCalledOnce()
   expect(tasks[0]).toMatchObject({ status: 'ended', lastDelivery: { targetSessionId: reserved } })
@@ -520,10 +546,12 @@ it('keeps the timer of a failed member that restoration moved back into the futu
   })
   test.runtime.requestDrive()
   await vi.advanceTimersByTimeAsync(1000)
-  expect(test.commit).not.toHaveBeenCalled()
+  // The failure is recorded with its retry, which is what moves the timer.
+  expect(test.commit).toHaveBeenCalledOnce()
   const agent = await agentFor(test.ctx, target)
   test.agents.set(target, agent)
-  await vi.advanceTimersByTimeAsync(1000)
+  // The recorded failure scheduled its retry, which is due one interval later.
+  await vi.advanceTimersByTimeAsync(RETRY_MS)
   expect(agent.followup).toHaveBeenCalledOnce()
   expect(tasks[0]?.status).toBe('ended')
 })
