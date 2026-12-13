@@ -1,6 +1,6 @@
-import { access, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, watch, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { format } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +28,31 @@ const daemon = fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-environment/s
 /** Run an empty function once in a registered environment. */
 const ping = (ctx: Context, handle: string): Promise<null> =>
   ctx.environments.define(() => null, { result: z.null() })(ctx.environments.handle(handle), null, { signal: new AbortController().signal })
+
+/**
+ * The pid a child writes once it is running. The write, not a poll deadline,
+ * ends the wait: a child that is still starting is the normal state here.
+ * @param file - pid file the child creates in its own directory.
+ * @returns the pid the child wrote.
+ */
+async function writtenPid(file: string): Promise<number> {
+  const read = async (): Promise<number | undefined> => {
+    const text = await readFile(file, 'utf8').catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+      throw error
+    })
+    const written = Number(text)
+    return Number.isInteger(written) && written > 0 ? written : undefined
+  }
+  const present = await read()
+  if (present !== undefined) return present
+  for await (const event of watch(dirname(file), { persistent: false })) {
+    if (event.filename !== basename(file)) continue
+    const written = await read()
+    if (written !== undefined) return written
+  }
+  throw new Error(`no pid was written to ${file}`)
+}
 
 afterEach(async () => {
   ripgrep.failure = undefined
@@ -108,20 +133,17 @@ describe('local environment through Loader', () => {
     }, { result: z.unknown() })
     const pending = hold(owner.environments.handle('local-test'), { node: process.execPath, file }, { signal: new AbortController().signal })
     const rejected = expect(pending).rejects.toThrow()
-    // An exec that settles before the child writes its pid failed on its own
-    // terms; surface that failure instead of waiting out the pid-file condition.
-    let earlyFailure: unknown
-    void pending.then(() => {}, (error: unknown) => { earlyFailure = error })
-    // The child writes its pid once its SIGTERM handler is installed. Wait for
-    // the file to appear rather than reading it inside the condition: absence is
-    // the normal state until the child runs, so reading it there reports a slow
-    // runner as an ENOENT failure of the fixture.
-    let pid = 0
-    await vi.waitFor(async () => {
-      if (earlyFailure !== undefined) throw earlyFailure
-      await access(file)
-    })
-    pid = Number(await readFile(file, 'utf8'))
+    // The child writes its pid once its SIGTERM handler is installed, so wait for
+    // that write or for the exec to settle, whichever comes first. A poll budget
+    // reads a slow spawn as a missing fixture; a poll-free wait reads an exec that
+    // failed on its own terms as one, so both outcomes have to end the wait.
+    const pid = await Promise.race([
+      writtenPid(file),
+      pending.then(
+        () => { throw new Error('the exec settled before the child wrote its pid') },
+        (error: unknown) => { throw error },
+      ),
+    ])
     expect(pid).toBeGreaterThan(0)
     try {
       await owner.fiber.dispose()
