@@ -18,7 +18,12 @@ const MAX_DOUBLING_RATIO = 3
 /** A smaller run under 20 ms is mostly clock noise, so its 3× is compared against this floor. */
 const FLOOR_MS = 50
 /** Index of the gated step: 1,600 repetitions against 3,200. */
-const GATED_STEP = 1
+/**
+ * Doubling steps whose ratio is gated: the reference step (1,600 → 3,200) and the widest (6,400 → 12,800). A
+ * per-paragraph rescan grows with the document and hid in the widest step while the small step still looked linear,
+ * so both are gated.
+ */
+const GATED_STEPS = [1, 3] as const
 /** The worker parses every opener at every size five times; a stuck run is reaped here. */
 const WORKER_TIMEOUT_MS = 240_000
 const WORKER = join(import.meta.dirname, '..', '.dsh-build', 'math-parse-scaling', 'math-parse-scaling.worker.js')
@@ -70,9 +75,11 @@ describe('math parser scaling on repeated unclosed openers', () => {
       const ratios = report.sizes.slice(1)
         .map((_, index) => (at(sample, index + 1) / at(sample, index)).toFixed(2)).join(' ')
       console.log(`${metric(sample.opener)}: ${sizes} | ratios ${ratios} | ${pairSpread(sample.gatedPair)}`)
-      const smaller = at(sample, GATED_STEP)
-      const larger = at(sample, GATED_STEP + 1)
-      expect(larger, describeStep(sample, report)).toBeLessThan(Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS))
+      for (const step of GATED_STEPS) {
+        const smaller = at(sample, step)
+        const larger = at(sample, step + 1)
+        expect(larger, describeStep(sample, report, step)).toBeLessThan(Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS))
+      }
     }
   }, 2 * WORKER_TIMEOUT_MS)
 })
@@ -83,11 +90,11 @@ describe('math parser scaling on repeated unclosed openers', () => {
  * @param report - The worker's fixed sizes and attempt count.
  * @returns The assertion message for that case.
  */
-function describeStep(sample: MathParseScalingSample, report: MathParseScalingReport): string {
-  const smallerSize = report.sizes[GATED_STEP] as number
-  const largerSize = report.sizes[GATED_STEP + 1] as number
-  const smaller = at(sample, GATED_STEP)
-  const larger = at(sample, GATED_STEP + 1)
+function describeStep(sample: MathParseScalingSample, report: MathParseScalingReport, step: number): string {
+  const smallerSize = report.sizes[step] as number
+  const largerSize = report.sizes[step + 1] as number
+  const smaller = at(sample, step)
+  const larger = at(sample, step + 1)
   const limit = Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS)
   return `${metric(sample.opener)}: ${String(smallerSize)} → ${String(largerSize)} repetitions, `
     + `${smaller.toFixed(1)} ms → ${larger.toFixed(1)} ms, ratio ${(larger / smaller).toFixed(2)}, `

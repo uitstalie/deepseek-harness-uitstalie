@@ -1,0 +1,82 @@
+diff --git a/lib/initialize/text.js b/lib/initialize/text.js
+--- a/lib/initialize/text.js
++++ b/lib/initialize/text.js
+@@ -104,28 +104,58 @@
+ 
+   /** @type {Resolver} */
+   function resolveAllText(events, context) {
+-    let index = -1;
+-    /** @type {number | undefined} */
+-    let enter;
+-
+-    // A rather boring computation (to merge adjacent `data` events) which
+-    // improves mm performance by 29%.
+-    while (++index <= events.length) {
+-      if (enter === undefined) {
+-        if (events[index] && events[index][1].type === "data") {
+-          enter = index;
+-          index++;
+-        }
+-      } else if (!events[index] || events[index][1].type !== "data") {
+-        // Don’t do anything if there is one data token.
+-        if (index !== enter + 2) {
+-          events[enter][1].end = events[index - 1][1].end;
+-          events.splice(enter + 2, index - enter - 2);
+-          index = enter + 2;
+-        }
+-        enter = undefined;
++    // Merge adjacent `data` events in one pass. A `data` run is a sequence of enter/exit pairs, so merging keeps the
++    // first pair and stretches its `end`; micromark 4.0.2 spliced out the middle events one run at a time, which moved
++    // every event after each run and made a document that splits one text run into many `data` events quadratic. The
++    // splitter is the GFM literal autolink text constructs, which cut at every atext character: a paragraph of
++    // `\(\frac{\` repeated costs 2.1x per doubling of paragraphs without that extension and 17.6x with it, on the
++    // micromark/gfm path alone (no KaTeX, no math tokenizer, no `\(`-closing validation is involved).
++    //
++    // Two places this is NOT, recorded so the next reader does not repeat the exclusions: the `\(`-closing validation
++    // is linear (its candidate count equals the input size and its serialized bytes are exactly six per repetition),
++    // and the autolink tokenizer bodies never run on this input (instrumented counters: `tokenizeEmailAutolink` starts
++    // 0, `previousUnbalanced` walks 0). The cost is this merge loop, which profiles at 6.2s of a 6.6s parse.
++    //
++    // Upstream 4.0.2, `lib/initialize/text.js`, `resolveAllText` reads: `let index = -1; let enter;` then a
++    // `while (++index <= events.length)` scan that, once it leaves a run of `data` events, does
++    // `events[enter][1].end = events[index - 1][1].end` followed by `events.splice(enter + 2, index - enter - 2)` and
++    // `index = enter + 2`, and finally `return extraResolver ? extraResolver(events, context) : events`. This patch
++    // replaces that scan with the linear pass below and leaves `extraResolver` in place; drop the patch when upstream's
++    // body no longer splices per run.
++    //
++    // TODO(perf): report this to the unified micromark project, with this reproduction: parse
++    //     '\\(\\frac{\\)\n'.repeat(12800)
++    // through mdast-util-from-markdown with micromark-extension-gfm. Against 4.0.2 the parse costs 6,400 paragraphs =
++    // 120.6 ms, 12,800 = 2142.2 ms, 25,600 = 4902.0 ms (17.8x and 2.3x per doubling of paragraphs); with this patch the
++    // same sizes cost 75.2 / 149.7 / 276.9 ms (1.99x and 1.85x), and without the GFM literal autolink extension they
++    // were already 2.1x, so the report needs both the loop and the `data` splitting the autolink constructs cause.
++    // The 4.0.2 curve is not clean quadratic: it is two-stage, near linear below about 12,800 paragraphs and then one
++    // step of 17.8x there, 2.3x after that, so a report has to name the sizes it measured rather than claim one shape.
++    // Drop this patch when a release rewrites `resolveAllText` without a per-run splice: re-measure the three sizes,
++    // keep the patch only if the ratio still exceeds twice per doubling.
++    let index = 0;
++    let write = 0;
++    while (index < events.length) {
++      const enter = events[index];
++      if (enter[1].type !== "data") {
++        events[write] = enter;
++        write++;
++        index++;
++        continue;
++      }
++      const exit = events[index + 1];
++      let cursor = index + 2;
++      while (cursor + 1 < events.length && events[cursor][1].type === "data" && events[cursor + 1][1].type === "exit") {
++        exit[1].end = events[cursor + 1][1].end;
++        cursor += 2;
+       }
++      events[write] = enter;
++      write++;
++      events[write] = exit;
++      write++;
++      index = cursor;
+     }
++    events.length = write;
+     return extraResolver ? extraResolver(events, context) : events;
+   }
+ }
