@@ -13,9 +13,9 @@ import type { Bench } from './harness.ts'
 type OnTestFinished = TestContext['onTestFinished']
 
 /**
- * Budget for one case: the heaviest takes 15s here, and this repository's slower hosts take about 2.5 times as long.
- * `DSH_COVERAGE_TEST_TIMEOUT_MS` carries the coverage lane's own budget (90s in CI, which replaces Vitest's 5s
- * default), so the bound follows a lane instead of cutting it below its measured cost, and a local hang still trips.
+ * Budget for one case: the three heaviest measured 14.2s, 14.9s, and 15.3s here, so 30s leaves about twice the worst
+ * case for a slower developer host. `DSH_COVERAGE_TEST_TIMEOUT_MS` carries the coverage lane's own budget (90s in CI,
+ * which replaces Vitest's 5s default) so a lane is never bounded below its measured cost.
  */
 const CASE_TIMEOUT = Math.max(30_000, Number(process.env.DSH_COVERAGE_TEST_TIMEOUT_MS ?? 0))
 
@@ -74,12 +74,16 @@ const TOPIC = 'refs/heads/topic'
 const whole = (head: string): ForgeLocalScope => ({ kind: 'branch', head, base: null, commits: null })
 
 /**
- * These cases run concurrently. One case reads the panel up to twelve times and every read runs about fourteen Git
+ * These cases run concurrently. One case reads the panel up to twelve times, and every read runs about fourteen Git
  * commands through the local subprocess provider, which starts a Node runner for each of them (about 0.1s here,
- * because a source launch loads tsx) and reaches about 70 runners a second on this host. Reading one case at a time
- * leaves that launch latency idle: the file took 53s serially, and the cases overlapped take 20s, at the cost of the
- * heaviest case growing from 9s to 14s. More overlap than the default does not shorten it, because the launches, not
- * the cases, are the limit.
+ * because a source launch loads tsx): the file issues 834 spawns against a measured ceiling of about 70 a second on
+ * this host. Reading one case at a time leaves that launch latency idle, so the file took 53s serially and takes 19s
+ * with the cases overlapped; the heaviest case grows from 9s to 15s. More overlap than the default does not shorten
+ * it, because the spawns, not the cases, are the limit.
+ *
+ * TODO(perf): the 834 spawns are what a CI budget pays for, and overlapping them has reached its limit. Cut them
+ * instead: reuse one runner or spawn Git directly, batch the reads per branch, or serve this suite from a subprocess
+ * provider double.
  */
 describe.concurrent('forgePanel local changes of a branch no worktree has checked out', () => {
   it('reads the committed content of the branch and leaves the Session\'s working tree out', async ({ onTestFinished }) => {
