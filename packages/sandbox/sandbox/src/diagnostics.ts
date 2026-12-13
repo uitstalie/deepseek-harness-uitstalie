@@ -90,6 +90,14 @@ export function classifyRunnerFailure(
 }
 
 /**
+ * The one exit status that identifies a permission refusal without reading its
+ * message: 13 is EACCES, the status a process conventionally exits with when a
+ * governed operation is refused. 126 and 127 stay ordinary outcomes, because a
+ * successfully launched child may end with either.
+ */
+const DENIAL_EXIT_CODES = new Set([13])
+
+/**
  * Match a non-zero exit against case-insensitive stderr signatures.
  * @param exitCode - process exit code; null means signal termination.
  * @param stderr - collected stderr text.
@@ -237,6 +245,10 @@ export function classifyDenial(
   platform: NodeJS.Platform = process.platform,
 ): boolean {
   if (exitCode === null || exitCode === 0) return false
+  // The status is the primary evidence: EACCES and a refused exec end with these
+  // codes whatever language the message is in, so an unreadable diagnostic must
+  // not turn a refusal into an ordinary failure.
+  if (DENIAL_EXIT_CODES.has(exitCode)) return true
   const lowered = signatures.map(signature => signature.toLowerCase())
   const rules = comparisonRulesFor(platform)
   return stderr.split(/\r?\n/).some((line) => {

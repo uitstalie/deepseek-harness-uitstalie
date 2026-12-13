@@ -168,7 +168,7 @@ Append-only; newly visible content follows the reusable request prefix and does 
 These limits define when this executor is not a general security boundary. They are current package constraints, not a roadmap.
 
 - **Confinement covers file effects only** — network restriction and a uniform process-visibility guarantee are absent, so the modes are not a general-purpose security sandbox.
-- **Denials are inferred from failed-command stderr** — backend signatures make the inference portable, but a matching application error can be classified as a denial and a denial omitted from the retained tail can be missed.
+- **Denials are inferred from the failed command's status and stderr** — the confined run pins `LC_MESSAGES=C`, so a translated shell diagnostic cannot hide a refusal from the signature list, and the EACCES status (13) is read without the message at all; a matching application error can still be classified as a denial, a denial omitted from the retained tail can be missed, and a program printing its own localized failure names no signature, while statuses shared with ordinary outcomes (126, 127, 1) are never treated as evidence on their own.
 - **An asynchronously observed background runner failure has no immediate error channel** — it is recorded on the settled process and surfaces when the caller reads the generic task with `job_output`; a synchronous subprocess throw is contained into the same settled-killed handle, with the runner-attributed failure carried by the `result()` rejection.
 - **`danger-full-access` deliberately bypasses `ctx.sandbox`** — it is an explicit unconfined mode, not a wider sandbox profile.
 

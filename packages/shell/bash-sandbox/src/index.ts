@@ -87,7 +87,17 @@ export class SandboxBashExecutor extends LocalBashExecutor {
    * the deployment policy.
    */
   override resolve(request: ShellExecRequest): ShellExecSpec {
-    return { ...super.resolve(request), sandboxPolicy: request.sandboxPolicy ?? this.ctx.sandboxPolicy.resolve() }
+    const spec = super.resolve(request)
+    // A refusal is classified from the shell's own diagnostic, so the confined
+    // run pins the message language: a translated stderr names no dialect this
+    // build reads, and a denied write would then be reported as an ordinary
+    // failure. Only `LC_MESSAGES` is pinned — time, collation and number
+    // formatting keep the caller's locale for everything the command prints.
+    return {
+      ...spec,
+      env: { ...spec.env, LC_MESSAGES: 'C' },
+      sandboxPolicy: request.sandboxPolicy ?? this.ctx.sandboxPolicy.resolve(),
+    }
   }
 
   override async execute(spec: ShellExecSpec): Promise<ShellExecution> {

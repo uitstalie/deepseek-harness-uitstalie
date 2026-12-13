@@ -526,6 +526,30 @@ describe('classifyDenial', () => {
     const spaced = '/home/dev/my ws'
     expect(classifyDenial(runResult(1, `Access to the path '${spaced}/x' is denied.`), ['access to the path'], [...workspace, spaced])).toBe(false)
   })
+
+  it('classifies a permission exit status without reading the message', () => {
+    // The status is the primary evidence: a translated diagnostic names no
+    // dialect, and a refusal reported through the EACCES status is still a
+    // refusal. The confined shell also pins its message language, so in practice
+    // the dialect below stays readable; this covers the status-only evidence.
+    expect(classifyDenial(runResult(13, 'sh: /x: 权限不够'), UNIX_SIGNATURES, READ_ONLY_ROOTS)).toBe(true)
+    // A status shared with ordinary outcomes is not evidence on its own: 1 is a
+    // generic failure, so an unreadable message stays unclassified rather than
+    // being promoted to a denial.
+    expect(classifyDenial(runResult(1, 'sh: /x: 权限不够'), UNIX_SIGNATURES, READ_ONLY_ROOTS)).toBe(false)
+  })
+
+  it('pins the confined shell message language so its dialect stays readable', async () => {
+    const { bash } = await setup()
+    const spec = bash.resolve({
+      command: 'true', workdir: process.cwd(), sandboxPolicy: executionPolicy('read-only'),
+      env: { LC_MESSAGES: 'zh_CN.UTF-8', LANG: 'zh_CN.UTF-8' },
+    } as never)
+    // Only messages are pinned: the rest of the caller's locale reaches the
+    // command, but a translated denial would defeat every signature the
+    // classifier knows.
+    expect(spec.env).toMatchObject({ LC_MESSAGES: 'C', LANG: 'zh_CN.UTF-8' })
+  })
 })
 // END uitstalie-k3
 
