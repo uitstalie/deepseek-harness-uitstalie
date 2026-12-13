@@ -3,7 +3,7 @@
  * metadata-only listing, Agent-free history reads, subagent ownership
  * isolation, and prompt failure mapping.
  */
-import { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
+import { AgentBusyError, AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 
@@ -44,6 +44,18 @@ function subagentOwnedAgent(ctx: Context, meta: SessionHeader, parentSession: Se
   const header: SessionHeader = { ...meta, parentSession, origin: 'subagent' }
   const session = { id: meta.id, header } as Partial<Session> as Session
   return { id: meta.id, session, status: 'idle', ctx } as Agent
+}
+
+/**
+ * Provide the Workspace role lookup every cold resume reads.
+ *
+ * Resume derives the Agent's role from the durable Workspace record, so a bench
+ * without the workspace package would answer `gateway/internal` before reaching
+ * the path under test. No stored Session here belongs to a Workspace.
+ * @param ctx - the bench context to provide on.
+ */
+function provideWorkspaceDefaults(ctx: Context): void {
+  ctx.provide('workspaceRegistry', { resolveByPath: async () => undefined } as never)
 }
 
 function request<P>(payload: P): P {
@@ -94,6 +106,7 @@ function conversationEvents(): SessionEvent[] {
 describe('sessions.list cold merge', () => {
   it('preserves listed format status and prefers live readiness without extra persistence reads', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     try {
       await ctx.plugin(SessionStore)
       await ctx.plugin(PersistedSessionDataService)
@@ -143,6 +156,7 @@ describe('sessions.list cold merge', () => {
 
   it('uses a predecessor title hint with zero cold stat or body reads', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     const metas = [header('legacy-title', 100), header('uncached', 200)]
     const stat = vi.fn(async (id: SessionId) => statSnapshot(
@@ -193,6 +207,7 @@ describe('sessions.list cold merge', () => {
 
   it('serves cold rows from current cached projections without body access', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     const metas: SessionHeader[] = [
       header('cached-blank', 100),
@@ -262,6 +277,7 @@ describe('sessions.list cold merge', () => {
 describe('attached updatedAt tracks human prompts', () => {
   it('ignores pickup and non-prompt work after the latest human message', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -319,6 +335,7 @@ describe('cold history recovery view', () => {
     // closers durably through its write handle); a cold history read shows the
     // stored prefix exactly as persisted.
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     const sessionId = sid('session-interrupted')
     const meta = header(sessionId, 1000)
@@ -356,6 +373,7 @@ describe('cold history recovery view', () => {
 describe('Remote Agent and Session lookup policy', () => {
   it('resumes a cold session before mutating a restored queue row', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await mountAgentLoopTestDependencies(ctx)
     await mountAgentLoopTestHarness(ctx)
     const sessionId = sid('session-cold-queue-mutation')
@@ -408,8 +426,9 @@ describe('Remote Agent and Session lookup policy', () => {
     await ctx.fiber.dispose()
   })
 
-  it('keeps queue-item-not-found for a cold session when no persistence backend is composed', async () => {
+  it('answers not-found for a cold session when no persistence backend is composed', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -425,12 +444,15 @@ describe('Remote Agent and Session lookup policy', () => {
       action: { kind: 'remove' },
     }))
 
+    // The Session cannot be read at all, so this is not a consumed queue row:
+    // the client must not retire a row for a Session that does not exist.
     expect(response.ok).toBe(false)
-    if (!response.ok) expect(response.error.code).toBe('session/queue-item-not-found')
+    if (!response.ok) expect(response.error.code).toBe('session/not-found')
   })
 
   it('deduplicates a cold resume across Agent and Session parameters', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(TypertRegistry)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
@@ -473,6 +495,7 @@ describe('Remote Agent and Session lookup policy', () => {
 
   it('preserves the subagent ownership fence for cold and live Remote lookups', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(TypertRegistry)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
@@ -519,6 +542,7 @@ describe('Remote Agent and Session lookup policy', () => {
 
   it('reapplies the subagent ownership fence after a successful resume publishes the Agent', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(TypertRegistry)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
@@ -550,6 +574,7 @@ describe('Remote Agent and Session lookup policy', () => {
 describe('subagent ownership fence', () => {
   it('reads a cold child without an Agent and rejects generic resume or adoption', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -627,6 +652,7 @@ describe('subagent ownership fence', () => {
 
   it('no longer treats a descriptor-only cold child without origin as subagent-owned', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -666,6 +692,7 @@ describe('subagent ownership fence', () => {
 
   it('rejects origin-marked and runtime-owned live children from generic controls', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -729,6 +756,7 @@ describe('subagent ownership fence', () => {
 
   it('does not classify an ordinary fork from an inherited ancestor descriptor', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -767,6 +795,7 @@ describe('subagent ownership fence', () => {
 
   it('canonicalizes a supplied browser zone on the exact prompt and rejects invalid names', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -845,6 +874,7 @@ describe('subagent ownership fence', () => {
 describe('degenerate composition (no persistence, no factory)', () => {
   it('lists no cold rows and reports an absent point source as not found', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -868,6 +898,7 @@ describe('degenerate composition (no persistence, no factory)', () => {
 
   it('maps a missing direct persistence read to session-not-found', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -901,6 +932,7 @@ async function modelFor(ctx: Context, session: Session): Promise<AgentModel> {
 describe('sessions.prompt synchronous rejection', () => {
   it('rejects whitespace-only text parts before delivery or Session events', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -1004,8 +1036,9 @@ describe('sessions.prompt synchronous rejection', () => {
     await ctx.fiber.dispose()
   })
 
-  it('maps a synchronous send throw (disposed/invalid input) to agent-busy with the reason attached', async () => {
+  it('maps a synchronous AgentBusyError (disposed/invalid input) to agent-busy with the reason attached', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -1024,8 +1057,8 @@ describe('sessions.prompt synchronous rejection', () => {
       cancel: vi.fn(), whenIdle: () => Promise.resolve(),
       runMaintenance: async () => { throw new Error('unexpected maintenance') },
       send: vi.fn(), inject: vi.fn(),
-      followup: () => { throw new Error('agent "session-throwing" lifecycle disposed') },
-      steer: () => { throw new Error('agent "session-throwing" lifecycle disposed') },
+      followup: () => { throw new AgentBusyError(session.id) },
+      steer: () => { throw new AgentBusyError(session.id) },
     })
     const remote = await createSessionTestRemote(ctx, { defaultModelSelection: () => ({ provider: 'p', model: 'm' }), cwd: '/tmp' })
 
@@ -1036,9 +1069,9 @@ describe('sessions.prompt synchronous rejection', () => {
       expect(response.ok).toBe(false)
       if (!response.ok) {
         expect(response.error.code).toBe('session/agent-busy')
-        expect(response.error.message).toBe('prompt rejected: Error: agent "session-throwing" lifecycle disposed')
+        expect(response.error.message).toBe('prompt rejected: agent "session-throwing" already has active work')
         expect(response.error.details).toEqual({
-          reason: 'Error: agent "session-throwing" lifecycle disposed',
+          reason: 'agent "session-throwing" already has active work',
         })
       }
     }
@@ -1046,6 +1079,7 @@ describe('sessions.prompt synchronous rejection', () => {
 
   it('classifies a raced cold-resume ID collision as agent-busy', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
@@ -1079,6 +1113,7 @@ describe('sessions.prompt synchronous rejection', () => {
 
   it('leaves a child Session the subagent runtime attached before registering its Agent to subagent routing', async () => {
     const ctx = new Context()
+    provideWorkspaceDefaults(ctx)
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
