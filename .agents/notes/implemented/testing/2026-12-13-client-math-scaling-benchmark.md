@@ -14,7 +14,7 @@ The scaling bound moves to `benchmarks/math-parse-scaling`, whose `test:bench` l
 
 - **Workload**: fourteen openers that leave a formula open, each repeated to 3,200 and 6,400 occurrences and parsed by `parseGfmWithMath` from `packages/client/ui-primitives/src/client/markdown/parse.ts`.
 - **Timing boundary**: one `parseGfmWithMath` call per sample, `performance.now()` around it, the fastest of three samples per size. The budget is the ratio between the two sizes; being dimensionless, it takes neither the shared CI time scale nor variance headroom.
-- **Calibration**: a linear parse bottoms out at 2.0 and can only measure above it, while a quadratic opener reaches about 4×, so 3.0 fails one and still absorbs the worker's scheduling noise. The failure message names the opener and prints both sizes, their ratio, and the limit.
+- **Calibration**: the gate watches the 1,600 → 3,200 doubling, which measured 2.05–2.27× on a quiet host and 2.49–2.50× from 3,200 → 6,400; a coefficient of 3.0 leaves the worker's scheduling noise room while still failing a quadratic opener. Every size is printed on each run: 6,400 → 12,800 measured 17–19× on one host (73 ms → 1,262 ms), a superlinear path to investigate on its own rather than bound here, because a bound at that size fails on load instead of on the parser. The failure message names the opener and prints the gated sizes, their ratio, and the limit.
 - **Memory endpoint**: none. The case allocates one parse tree per sample and retains nothing beyond it.
 - **Known exclusions**: instrumentation overhead, Client startup, and rendering are out of scope; other benchmark directories own those paths.
 

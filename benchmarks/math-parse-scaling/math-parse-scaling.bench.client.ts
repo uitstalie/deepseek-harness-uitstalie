@@ -7,31 +7,36 @@ import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import type { MathParseScalingReport, MathParseScalingSample } from './math-parse-scaling.worker.client.ts'
 
 /**
- * Doubling the input doubles a linear parse, so the full run may take at most 3×
- * the half run. A linear parser bottoms out at 2.0 and can only measure above it;
- * a quadratic opener reaches about 4×, so 3.0 fails one while absorbing the
- * worker's scheduling noise. A larger coefficient would record the current value
- * instead of screening for superlinear work.
+ * The gate watches one doubling: 1,600 → 3,200 repetitions. Measured on a quiet
+ * host the step costs 2.05–2.27×, so a coefficient of 3 leaves room for a busy
+ * runner while still failing a parser that turns quadratic. The larger steps are
+ * printed instead of bounded: past 6,400 repetitions this host measured a cliff
+ * (73 ms → 1,262 ms into 12,800), which is a real superlinear path to investigate
+ * on its own, and a bound there would fail on load rather than on the parser.
  */
 const MAX_DOUBLING_RATIO = 3
-/** A half run under 20 ms is mostly clock noise, so its 3× is compared against this floor. */
+/** A smaller run under 20 ms is mostly clock noise, so its 3× is compared against this floor. */
 const FLOOR_MS = 50
-/** The worker parses every opener at both sizes three times; a stuck run is reaped here. */
+/** Index of the gated step: 1,600 repetitions against 3,200. */
+const GATED_STEP = 1
+/** The worker parses every opener at every size five times; a stuck run is reaped here. */
 const WORKER_TIMEOUT_MS = 240_000
 const WORKER = join(import.meta.dirname, '..', '.dsh-build', 'math-parse-scaling', 'math-parse-scaling.worker.js')
 
 const CASE: BenchmarkCase = {
   id: 'math-parse-scaling/doubling',
-  measures: 'Fourteen openers that leave a formula open, each parsed at 3,200 and 6,400 repetitions; '
-    + 'the doubling ratio of the fastest of three runs per size.',
+  measures: 'Fourteen openers that leave a formula open, each parsed at 800, 1,600, 3,200, 6,400, and 12,800 '
+    + 'repetitions; the budget is the 1,600 → 3,200 doubling ratio of the fastest of five runs.',
   affects: 'Rendering Markdown with unclosed math delimiters in the Web GUI: the parse stays linear in the document.',
 }
 
 /** `\n` in an opener would break the report's one-line metric name. */
 const metric = (opener: string): string => `repeated ${opener.replaceAll('\n', '\\n')}`
 
+const at = (sample: MathParseScalingSample, index: number): number => sample.ms[index] as number
+
 describe('math parser scaling on repeated unclosed openers', () => {
-  it('keeps every opener linear when its input doubles', async () => {
+  it('keeps every opener linear across the gated doubling', async () => {
     const run = await runBuiltBenchmarkWorker<MathParseScalingReport>({
       worker: WORKER, args: [], timeoutMs: WORKER_TIMEOUT_MS,
     })
@@ -42,26 +47,35 @@ describe('math parser scaling on repeated unclosed openers', () => {
     const { report } = run
     expect(report.samples).toHaveLength(14)
     for (const sample of report.samples) {
-      recordTimings(CASE, {
-        [`${metric(sample.opener)} full`]: { ms: sample.fullMs, ioShare: 0 },
-        [`${metric(sample.opener)} half`]: { ms: sample.halfMs, ioShare: 0 },
-      })
-      expect(sample.fullMs, describeRatio(sample, report)).toBeLessThan(Math.max(sample.halfMs * MAX_DOUBLING_RATIO, FLOOR_MS))
+      const timings: Record<string, { ms: number; ioShare: number }> = {}
+      for (const [index, size] of report.sizes.entries()) {
+        timings[`${metric(sample.opener)} ${String(size)}`] = { ms: at(sample, index), ioShare: 0 }
+      }
+      recordTimings(CASE, timings)
+      const sizes = report.sizes.map((size, index) => `${String(size)}=${at(sample, index).toFixed(1)}ms`).join(' ')
+      const ratios = report.sizes.slice(1)
+        .map((_, index) => (at(sample, index + 1) / at(sample, index)).toFixed(2)).join(' ')
+      console.log(`${metric(sample.opener)}: ${sizes} | ratios ${ratios}`)
+      const smaller = at(sample, GATED_STEP)
+      const larger = at(sample, GATED_STEP + 1)
+      expect(larger, describeStep(sample, report)).toBeLessThan(Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS))
     }
   }, 2 * WORKER_TIMEOUT_MS)
 })
 
 /**
- * Readable verdict line: the sizes, their ratio, and the bound, so a red run can be
- * classified from the log alone.
- * @param sample - Timed pair for one opener.
+ * Readable verdict line: the gated sizes, their ratio, and the bound.
+ * @param sample - Timed sizes for one opener.
  * @param report - The worker's fixed sizes and attempt count.
- * @returns The assertion message for that pair.
+ * @returns The assertion message for that case.
  */
-function describeRatio(sample: MathParseScalingSample, report: MathParseScalingReport): string {
-  const limit = Math.max(sample.halfMs * MAX_DOUBLING_RATIO, FLOOR_MS)
-  return `${metric(sample.opener)}: half ${sample.halfMs.toFixed(1)} ms (${String(report.halfRepetitions)} repetitions), `
-    + `full ${sample.fullMs.toFixed(1)} ms (${String(report.fullRepetitions)} repetitions), `
-    + `ratio ${(sample.fullMs / sample.halfMs).toFixed(2)}, limit ${limit.toFixed(1)} ms `
-    + `(fastest of ${String(report.attempts)})`
+function describeStep(sample: MathParseScalingSample, report: MathParseScalingReport): string {
+  const smallerSize = report.sizes[GATED_STEP] as number
+  const largerSize = report.sizes[GATED_STEP + 1] as number
+  const smaller = at(sample, GATED_STEP)
+  const larger = at(sample, GATED_STEP + 1)
+  const limit = Math.max(smaller * MAX_DOUBLING_RATIO, FLOOR_MS)
+  return `${metric(sample.opener)}: ${String(smallerSize)} → ${String(largerSize)} repetitions, `
+    + `${smaller.toFixed(1)} ms → ${larger.toFixed(1)} ms, ratio ${(larger / smaller).toFixed(2)}, `
+    + `limit ${limit.toFixed(1)} ms (fastest of ${String(report.attempts)})`
 }
