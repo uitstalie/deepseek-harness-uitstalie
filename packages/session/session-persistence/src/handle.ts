@@ -21,7 +21,7 @@ export interface SessionHandleReadOptions {
 
 /** Unknown ignorable events omitted from Session reconstruction. */
 export interface SessionSkippedEvents {
-  /** Number of skipped events in this read. */
+  /** Number of skipped events among the events this read returned. */
   readonly count: number
   /** Sorted distinct skipped event types. */
   readonly types: readonly string[]
@@ -36,7 +36,7 @@ export interface SessionHandleReadResult {
   readonly eventState: SessionSeedEventState
   /** Event values in a caller-owned outer array. */
   readonly events: readonly SessionEvent[]
-  /** Unknown ignorable events excluded from reconstruction in the complete source log, not only this slice. */
+  /** Unknown ignorable events excluded from reconstruction among the events this read returned. */
   readonly skipped?: SessionSkippedEvents | undefined
 }
 

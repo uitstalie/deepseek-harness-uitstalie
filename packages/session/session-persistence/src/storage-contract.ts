@@ -18,6 +18,7 @@ import {
   sessionFormatVersionRefusal,
   type SessionLocation,
 } from './errors.ts'
+import type { SessionSkippedEvents } from './handle.ts'
 
 /** Build a format refusal that points at the raw artifact when the backend has one. */
 function unsupported(reason: string, location: SessionLocation | undefined): SessionFormatUnsupportedError {
@@ -96,6 +97,24 @@ export function assertSupportedStoredEvents(
       }
     }
   }
+}
+
+/**
+ * Count the events this build does not know, as the read-result summary of one
+ * stored log. Their writer marked them ignorable, so they remain in the log but
+ * do not participate in reconstruction.
+ * @param events - decoded events in log order.
+ * @returns the skipped count and sorted distinct types, or undefined when none.
+ */
+export function skippedUnknownEvents(events: readonly SessionEvent[]): SessionSkippedEvents | undefined {
+  let count = 0
+  const types = new Set<string>()
+  for (const event of events) {
+    if (KNOWN_SESSION_EVENT_TYPES.has(event.type)) continue
+    count += 1
+    types.add(event.type)
+  }
+  return count === 0 ? undefined : { count, types: [...types].sort() }
 }
 
 /**

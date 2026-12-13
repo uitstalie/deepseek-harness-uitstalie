@@ -22,6 +22,7 @@ import {
   SessionPersistenceNotFoundError,
   type SessionPersistenceRevision,
   SessionReadOnlyError,
+  skippedUnknownEvents,
 } from '@deepseek-ai/dsh-session-persistence'
 import type {
   SessionAccess,
@@ -166,7 +167,10 @@ export class JsonlSessionHandle implements SessionHandle {
     // refuses it. The handle keeps no veto of its own, so a read of a prefix
     // that holds no such event succeeds and a later read refuses the rest.
     this.storage.assertReadable(this.header, result.events)
-    return result
+    // The summary covers the events this read returned, so a partial read
+    // answers the same numbers a SQLite read of the same slice answers.
+    const skipped = skippedUnknownEvents(result.events)
+    return { ...result, skipped }
   }
 
   /** Read one slice from the prepared historical prefix retained by this handle. */

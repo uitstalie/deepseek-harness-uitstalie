@@ -44,6 +44,7 @@ export {
   assertVersion,
   materializeAppendBatch,
   materializeCreateHeader,
+  skippedUnknownEvents,
   validateStoredEvents,
 } from './storage-contract.ts'
 

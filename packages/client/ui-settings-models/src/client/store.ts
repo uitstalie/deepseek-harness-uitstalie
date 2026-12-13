@@ -444,9 +444,9 @@ export class ModelsSettingsStore {
         adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, customProvider, this.schema),
         credentialRef: entry.provider === 'deepseek-account' ? undefined : credentialRefOf(namespace, entry.settingsPath, this.schema),
         credential: undefined,
-        credentialField: entry.provider === 'deepseek-account' || namespace === undefined
-          ? undefined
-          : credentialField(namespace, entry.settingsPath, this.schema),
+        ...entry.provider === 'deepseek-account' || namespace === undefined
+          ? {}
+          : { credentialField: credentialField(namespace, entry.settingsPath, this.schema) },
       }
     })
     if (rows.some(row => row.entry.provider === 'deepseek-account')) {

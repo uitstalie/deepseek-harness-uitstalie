@@ -577,6 +577,11 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
         await ignorable.close()
         const skipReader = await persistence.open(ignorable.id, 'read')
         await expect(skipReader.read()).resolves.toMatchObject({ skipped: { count: 1, types: ['mystery/event'] } })
+        // The summary describes the events this read returned, so both backends
+        // answer the same numbers for the same slice: a window without the
+        // skipped event reports none, and one holding it reports it.
+        expect((await skipReader.read(0, 2)).skipped).toBeUndefined()
+        await expect(skipReader.read(6)).resolves.toMatchObject({ skipped: { count: 1, types: ['mystery/event'] } })
         await skipReader.close()
       } finally {
         await dispose()

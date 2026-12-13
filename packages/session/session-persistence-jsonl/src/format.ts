@@ -29,6 +29,7 @@ import { assertV4RowAdmission, assertReleasedV4Relationships } from '@deepseek-a
 import {
   SessionFormatUnsupportedError,
   sessionFormatVersionRefusal,
+  skippedUnknownEvents,
   type SessionSkippedEvents,
   type SessionStorageMetadata,
 } from '@deepseek-ai/dsh-session-persistence'
@@ -332,23 +333,6 @@ interface SessionLogScan {
   events: SessionEvent[]
   committedBytes: number
   skipped?: SessionSkippedEvents
-}
-
-/**
- * Count events this build does not know. Their writer marked them ignorable, so
- * they remain in the stored log but do not participate in reconstruction.
- * @param events - decoded events in log order.
- * @returns the skipped count and sorted distinct types, or undefined when none.
- */
-export function skippedUnknownEvents(events: readonly SessionEvent[]): SessionSkippedEvents | undefined {
-  let count = 0
-  const types = new Set<string>()
-  for (const event of events) {
-    if (KNOWN_SESSION_EVENT_TYPES.has(event.type)) continue
-    count += 1
-    types.add(event.type)
-  }
-  return count === 0 ? undefined : { count, types: [...types].sort() }
 }
 
 /**

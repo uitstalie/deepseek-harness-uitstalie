@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { SESSION_FORMAT_VERSION, KNOWN_SESSION_EVENT_TYPES, SessionLogOffset, SessionId as sessionIdentity } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
-import { assertContiguous, materializeAppendBatch, validateStoredEvents, SessionAlreadyExistsError,
+import { assertContiguous, materializeAppendBatch, skippedUnknownEvents, validateStoredEvents, SessionAlreadyExistsError,
   SessionAlreadyOwnedError, SessionFormatUnsupportedError, SessionHandleClosedError, SessionPersistenceCorruptionError,
   SessionPersistenceNotFoundError, SessionPersistenceRevision, SessionReadOnlyError,
   sessionFormatVersionRefusal } from '@deepseek-ai/dsh-session-persistence'
@@ -1534,7 +1534,11 @@ export class SqliteSessionHandle implements SessionHandle {
       ? await this.store.read(this.header, offset, length, options?.signal) : primed.slice(offset, offset + length)
     // The synchronous SQLite read cannot be interrupted; a cancelled read still returns no events.
     options?.signal?.throwIfAborted()
-    return { eventState: 'detached' as const, events }
+    // Skipped events describe what this read returned, so a partial read reports
+    // the same numbers the JSONL backend reports for the same slice, and a window
+    // never has to decode rows outside it.
+    const skipped = skippedUnknownEvents(events)
+    return { eventState: 'detached' as const, events, ...skipped === undefined ? {} : { skipped } }
   }
 
   /**
