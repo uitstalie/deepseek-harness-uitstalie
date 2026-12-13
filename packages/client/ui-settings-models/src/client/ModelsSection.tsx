@@ -537,6 +537,13 @@ function Loaded({ injected, renderSlot }: { injected: ModelsSectionFace; renderS
                   {row.entry.declared === true
                     ? <span className={styles['rowTag']}>{t('customTag')}</span>
                     : null}
+                  {/* The adapter's schema decides where a key would land, so a
+                      row whose profile names no readable field keeps saying the
+                      field could not be determined — on the row itself, not
+                      only while the create card was open. */}
+                  {row.credentialField?.state === 'unresolved'
+                    ? <span className={styles['rowNote']}>{t('customCredentialUnresolved')}</span>
+                    : null}
                   {/* The store keeps the account row only while the account lists models. */}
                   {row.entry.provider === 'deepseek-account'
                     ? (

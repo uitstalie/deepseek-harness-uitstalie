@@ -851,6 +851,23 @@ describe('ModelsSection', () => {
     expect(within(card).queryByRole('button', { name: deepSeekCopy(en.editProvider) })).toBeNull()
   })
 
+  it('keeps a row saying its credential field could not be determined', async () => {
+    const scripted = scriptedFace()
+    // The plain adapter's profile schema declares only a note, so nothing in a
+    // stored profile names the key; the row keeps the undetermined wording
+    // instead of letting the reader infer a configured key from its other facts.
+    const profile = { note: 'internal endpoint' }
+    const namespaces = wireNamespaces().map(view => view.ns === 'llm-plain'
+      ? { ...view, value: { profiles: { plain: profile } }, user: { profiles: { plain: profile } } }
+      : view)
+    scripted.face.settings.describe.mockResolvedValue(remoteOk({ writable: true, hasDocument: false, namespaces }))
+    await mountFace(scripted)
+    const plain = await screen.findByText('plain')
+    expect(plain.closest('li')?.textContent).toContain(en.customCredentialUnresolved)
+    // A row whose adapter does name the field says nothing extra.
+    expect(screen.getAllByText(en.customCredentialUnresolved)).toHaveLength(1)
+  })
+
   it('dispatches the provider-card seat per rendered row, keyed by the namespace of the adapter that serves it', async () => {
     const { renderSlot } = await mountFace(await withProviderRows())
     const cards = cardSeatCalls(renderSlot)

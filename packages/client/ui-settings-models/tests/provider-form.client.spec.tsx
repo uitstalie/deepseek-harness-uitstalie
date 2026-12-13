@@ -1366,6 +1366,39 @@ describe('hand-declared providers', () => {
     expect(set).toHaveBeenCalledWith('ACME_GATEWAY_API_KEY', 'gw-key')
   })
 
+  it('reports a field name this build does not know as undetermined', async () => {
+    // The schema declares a string field that is neither the role nor one of the
+    // two historical names: it may be the credential field, and this build
+    // cannot tell, so the answer stays undetermined rather than guessing.
+    const credential = resolveCredential({
+      tokenName: Schema.string(),
+      api: Schema.union(PROTOCOLS),
+      baseURL: Schema.string(),
+      models: Schema.array(Schema.object({ id: Schema.string() })),
+    })
+    expect(credential).toEqual({ state: 'unresolved' })
+    const { mutate, set, onClose } = mountCard({ credential })
+    expect(screen.getByText(en.customCredentialUnresolved)).toBeTruthy()
+    expect(screen.getByLabelText<HTMLInputElement>(en.keyInput).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(en.customRoute), { target: { value: 'acme-gateway' } })
+    fireEvent.change(screen.getByLabelText(en.baseUrl), { target: { value: 'https://gateway.example/v1' } })
+    fireEvent.click(screen.getByRole('button', { name: en.addModel }))
+    fireEvent.change(screen.getByLabelText(`${en.modelId} 1`), { target: { value: 'acme-large' } })
+    fireEvent.click(screen.getByText(en.create))
+    await waitFor(() => { expect(onClose).toHaveBeenCalledWith(true) })
+    // The unknown name is not adopted as the key's home either.
+    expect(firstMutate(mutate).ops).toEqual([{
+      op: 'set',
+      path: ['providers', 'acme-gateway'],
+      value: {
+        api: 'openai-completions',
+        baseURL: 'https://gateway.example/v1',
+        models: [{ id: 'acme-large' }],
+      },
+    }])
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('refuses to store a key when the adapter names no credential field', async () => {
     const credential = resolveCredential({
       api: Schema.union(PROTOCOLS),

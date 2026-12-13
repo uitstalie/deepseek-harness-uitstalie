@@ -105,6 +105,15 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+/* A row whose adapter names no readable credential field says so beside its
+   name: the state is a fact about the route, not about the open editor. */
+.rowNote {
+  flex: none;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .credentialDot {
   box-sizing: border-box;
   display: inline-block;

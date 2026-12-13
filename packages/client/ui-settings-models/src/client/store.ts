@@ -169,6 +169,12 @@ export interface ProviderRow {
   /** Credential state for {@link credentialRef}, once described. */
   credential: CredentialInfo | undefined
   /**
+   * How the row's profile names its credential field, so a row whose adapter
+   * names none keeps saying the field could not be determined; absent for the
+   * native account route, whose key is not a profile field.
+   */
+  credentialField?: CredentialField
+  /**
    * Credential state for the page's derived `<ROUTE>_API_KEY`, described only
    * while the profile names no reference — the provider-card seat's
    * `keyConfigured` fact for dormant and keyless rows, matching the editor's
@@ -438,6 +444,9 @@ export class ModelsSettingsStore {
         adapterNs: namespace === undefined ? entry.settingsNs : adapterNsOf(namespace, customProvider, this.schema),
         credentialRef: entry.provider === 'deepseek-account' ? undefined : credentialRefOf(namespace, entry.settingsPath, this.schema),
         credential: undefined,
+        credentialField: entry.provider === 'deepseek-account' || namespace === undefined
+          ? undefined
+          : credentialField(namespace, entry.settingsPath, this.schema),
       }
     })
     if (rows.some(row => row.entry.provider === 'deepseek-account')) {
