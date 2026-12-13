@@ -368,21 +368,35 @@ describe('terminalCardModel', () => {
       retrievalHint: 'Read the saved text.',
     }
     const spillNotice = (omittedBytes: number): string => formatSpillNotice({ kind: 'exact', count: omittedBytes }, spillReference)
-    const inline = { outcome: 'terminal output within the inline budget', text: 'short output\n[exit code: 7]', spilled: false } as const
+    // A settled result carries the exit status it recorded, so the card reads
+    // that rather than the marker the same status left in the model-facing text.
+    const inline = {
+      outcome: 'terminal output within the inline budget',
+      text: 'short output\n[exit code: 7]',
+      spilled: false,
+      meta: { output: 'short output', exitCode: 7 },
+    } as const
     const preview = (tail: string) => ({ spilled: true, text: `HEAD 雪\nHEAD 雪\n\n[...]\n\n${tail}\n\n${spillNotice(4_864)}` }) as const
-    const outcomes = [
+    const outcomes: readonly {
+      outcome: string
+      text: string
+      spilled: boolean
+      meta?: { output: string; exitCode?: number | null; signal?: string }
+    }[] = [
       { outcome: 'a spilled preview ending in an exit marker', ...preview('HEAD 雪\n[exit code: 7]') },
       { outcome: 'a spilled preview ending in a signal marker', ...preview('HEAD 雪\n[killed by signal: SIGTERM]') },
       { outcome: 'a spilled preview without a marker', ...preview('HEAD 雪') },
       { outcome: 'only the formatted spill notice', text: spillNotice(3_072), spilled: true },
       inline,
-    ] as const
+    ]
 
     describe.each([undefined, 'parent'])('parent call: %s', (parentCallId) => {
       const parent = parentCallId === undefined ? {} : { parentCallId }
 
-      it.each(outcomes)('classifies $outcome', ({ text, spilled }) => {
-        const block = settled({ ...parent, call: { name, argsRaw: ARGS }, content: [{ type: 'text', text }] })
+      it.each(outcomes)('classifies $outcome', ({ text, spilled, meta }) => {
+        const block = settled({
+          ...parent, call: { name, argsRaw: ARGS }, content: [{ type: 'text', text }], ...meta === undefined ? {} : { meta },
+        })
         expect(isSpilledShellCall(block)).toBe(spilled)
         if (spilled) {
           expect(terminalCardModel(block)).toBeNull()
