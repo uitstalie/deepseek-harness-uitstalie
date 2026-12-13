@@ -281,8 +281,13 @@ export function credentialField(
 ): string | undefined {
   const profile = schema.nodeAtPath(schema.rehydrate(namespace.schema), path)
   const fields = (profile as { dict?: Record<string, unknown> } | undefined)?.dict ?? {}
-  // The two adapter field names this page understands; a profile naming neither
-  // gets no route layout rather than a guessed field.
+  // An adapter that declares the role names its own field, whatever it calls it,
+  // so a third spelling needs no change here. The two known names remain for
+  // adapters that predate the role; a profile naming neither gets no route
+  // layout rather than a guessed field.
+  for (const [name, node] of Object.entries(fields)) {
+    if ((node as { meta?: { role?: unknown } }).meta?.role === 'credential-ref') return name
+  }
   for (const name of ['apiKeyEnv', 'apiKeyRef']) if (name in fields) return name
   return undefined
 }

@@ -267,6 +267,16 @@ describe('ModelsSettingsStore', () => {
     }))
     expect(protocolField(piAi, ['providers', '\u0000probe'], settingsSchema)).toEqual({ field: 'api', values: ['openai-completions'] })
     expect(credentialField(piAi, ['providers', '\u0000probe'], settingsSchema)).toBe('apiKeyEnv')
+    // A third adapter spelling needs no change here: the field declares its role,
+    // and the two names above are only the fallback for adapters that do not.
+    const spelled = view('llm-other', Schema.object({
+      routes: Schema.dict(Schema.object({
+        tokenRef: Schema.string().role('credential-ref'),
+        protocol: Schema.union(['openai-completions']),
+        baseURL: Schema.string(),
+      })),
+    }))
+    expect(credentialField(spelled, ['routes', '\u0000probe'], settingsSchema)).toBe('tokenRef')
   })
 
   it('names the pi-ai adapter for a namespace whose whole form is a pi-ai profile, and the namespace itself otherwise', async () => {
