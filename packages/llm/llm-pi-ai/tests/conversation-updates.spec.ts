@@ -167,7 +167,7 @@ describe('serialized conversation updates', () => {
     })
   })
 
-  it('anchors Anthropic tool updates with a placeholder when every declaration is deferred', async () => {
+  it('anchors Anthropic tool updates on the first real declaration when every declaration is deferred', async () => {
     const update = addition()
     const { requests } = await send('anthropic', 'claude-opus-4-8', {
       messages: [user('first'), update], tools: [added],
@@ -184,8 +184,10 @@ describe('serialized conversation updates', () => {
       ],
     })
     const tools = (requests[0] as { tools: { name?: string; defer_loading?: boolean }[] }).tools
+    // Every declaration is deferred, so the cache anchor is the first real one:
+    // a synthetic placeholder would name a tool the provider never received.
     expect(tools.map(tool => [tool.name, tool.defer_loading])).toEqual([
-      ['DeferredToolPlaceholder', undefined], ['__pi_deferred_placeholder__', true],
+      ['search', undefined], ['__pi_deferred_placeholder__', true],
     ])
   })
 
