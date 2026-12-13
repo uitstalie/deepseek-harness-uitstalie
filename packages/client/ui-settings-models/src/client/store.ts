@@ -305,7 +305,11 @@ export function reasoningLevelChoices(
   return (keys?.list ?? []).map(entry => entry.value).filter((value): value is string => typeof value === 'string')
 }
 
-/** The credential reference a resolved profile names (its `apiKeyEnv` field). */
+/**
+ * The credential reference a resolved profile names, read through the field its
+ * own schema declares for it (`apiKeyEnv` upstream, `apiKeyRef` in a replacement
+ * adapter), so the badge, the probe, and the editor ask about one reference.
+ */
 function apiKeyEnvOf(
   namespace: SettingsNamespaceView | undefined,
   path: readonly string[],
@@ -314,8 +318,15 @@ function apiKeyEnvOf(
   if (namespace === undefined) return undefined
   const profile = schema.getPath(namespace.value, path)
   if (typeof profile !== 'object' || profile === null) return undefined
-  const ref = (profile as { apiKeyEnv?: unknown }).apiKeyEnv
-  return typeof ref === 'string' && ref.length > 0 ? ref : undefined
+  // A section whose schema does not declare the reference still stores one; the
+  // two adapter names are read as the pair the editor understands, so the badge
+  // and the editor cannot disagree about which reference holds the key.
+  const field = credentialField(namespace, path, schema)
+  for (const name of field === undefined ? ['apiKeyEnv', 'apiKeyRef'] : [field]) {
+    const ref = (profile as Record<string, unknown>)[name]
+    if (typeof ref === 'string' && ref.length > 0) return ref
+  }
+  return undefined
 }
 
 /** The models settings page controller (one per settings surface). */

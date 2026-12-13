@@ -53,14 +53,35 @@ function piAiNamespace(): SettingsNamespaceView {
   const providers = { openai: { apiKeyEnv: 'OPENAI_API_KEY' } }
   return {
     ns: 'llm-pi-ai',
-    schema: json(Schema.object({ providers: Schema.dict(Schema.object({ apiKeyEnv: Schema.string(), retryPolicy: RetryPolicy })) })),
+    // A route profile declares the protocol it speaks and the field its adapter
+    // resolves keys through; the editor's route layout comes from those fields.
+    schema: json(Schema.object({ providers: Schema.dict(Schema.object({
+      api: Schema.union(['openai-completions', 'anthropic-messages']),
+      apiKeyEnv: Schema.string(),
+      retryPolicy: RetryPolicy,
+    })) })),
     value: { providers }, user: { providers },
     autoGenerate: true, applies: 'live', secrets: [], revision: 0,
   }
 }
 
 /** Render the editor as it first appears, with its advanced settings folded. */
-function mount(namespace: SettingsNamespaceView, settingsPath: string[] = []) {
+/** The route table `llm-plus` declares: a protocol union and its own key reference. */
+function llmPlusRoutesNamespace(): SettingsNamespaceView {
+  const routes = { acme: { protocol: 'anthropic-messages', apiKeyRef: 'ACME_API_KEY' } }
+  return {
+    ns: 'llm-plus',
+    schema: json(Schema.object({ routes: Schema.dict(Schema.object({
+      protocol: Schema.union(['openai-completions', 'anthropic-messages']),
+      apiKeyRef: Schema.string(),
+      retryPolicy: RetryPolicy,
+    })) })),
+    value: { routes }, user: { routes },
+    autoGenerate: true, applies: 'live', secrets: [], revision: 0,
+  }
+}
+
+function mount(namespace: SettingsNamespaceView, settingsPath: string[] = [], declared = false) {
   const writeSettings = vi.fn<ModelsOperations['writeSettings']>(() => Promise.resolve({ kind: 'written', view: namespace }))
   const operations: ModelsOperations = {
     storeCredential: vi.fn(() => Promise.resolve(undefined)),
@@ -70,13 +91,14 @@ function mount(namespace: SettingsNamespaceView, settingsPath: string[] = []) {
   }
   const onClose = vi.fn()
   render(<ProviderEditor provider="route" displayName="Route" namespace={namespace} schema={settingsSchema}
-    settingsPath={settingsPath} operations={operations} t={key => en[key]} readOnly={false} onClose={onClose} />)
+    settingsPath={settingsPath} operations={operations} t={key => en[key]} readOnly={false} declared={declared}
+    onClose={onClose} />)
   return { writeSettings, onClose }
 }
 
 /** Render the editor and unfold its advanced settings, where the retry fields live. */
-function setup(namespace: SettingsNamespaceView, settingsPath: string[] = []) {
-  const mounted = mount(namespace, settingsPath)
+function setup(namespace: SettingsNamespaceView, settingsPath: string[] = [], declared = false) {
+  const mounted = mount(namespace, settingsPath, declared)
   fireEvent.click(screen.getByRole('button', { name: en.customized }))
   return mounted
 }
@@ -346,6 +368,20 @@ describe('retry policy fields', () => {
     expect(writeSettings.mock.calls[0]?.[1]).toEqual([
       { op: 'set', path: ['providers', 'openai', 'retryPolicy', 'mode'], value: 'always' },
     ])
+  })
+
+  it('edits a route through the field names its own adapter declares', async () => {
+    // `llm-plus` names its protocol field `protocol` and its reference
+    // `apiKeyRef`; the layout follows those declarations, not a package name.
+    const { writeSettings } = setup(llmPlusRoutesNamespace(), ['routes', 'acme'], true)
+    const protocol = screen.getByRole('combobox', { name: en.customApi }) as HTMLSelectElement
+    expect([...protocol.options].map(option => option.value))
+      .toEqual(['openai-completions', 'anthropic-messages'])
+    fireEvent.change(protocol, { target: { value: 'openai-completions' } })
+    fireEvent.click(apply())
+    await waitFor(() => { expect(writeSettings).toHaveBeenCalled() })
+    expect(writeSettings.mock.calls[0]?.[1])
+      .toEqual([{ op: 'set', path: ['routes', 'acme', 'protocol'], value: 'openai-completions' }])
   })
 
   it('builds modes and fields from the schema the namespace publishes', async () => {

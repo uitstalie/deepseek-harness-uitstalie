@@ -3,13 +3,13 @@
  * field is a single write-only **API key** input (the page never asks for an
  * environment-variable name — a typed key stores through `credentials/set`
  * under the profile's reference, deriving `<ROUTE>_API_KEY` when the profile
- * has none. The pi-ai profile records that derivation as `apiKeyEnv` only when
- * a key is entered; a blank key materializes a reference-free profile for
- * provider-native authentication);
+ * has none. A route profile records that derivation in the field its own schema
+ * names for it, and only when a key is entered; a blank key materializes a
+ * reference-free profile for provider-native authentication);
  * the model catalog follows as its own section, shown unfolded, and the folded
  * Advanced settings section carries the per-family extras (`baseURL` and `retryPolicy`
- * for both families, and the display name and wire protocol of a pi-ai route
- * the adapter does not ship — the two fields the create card asked that route
+ * for both families, and the display name and wire protocol of a route the
+ * adapter does not ship — the two fields the create card asked that route
  * for, editable here for the same reason). The actions stay at the scroll
  * edge of the settings page while the card is taller than the page. Apply
  * checks the card: a refused field is marked where it is, with its fold and
@@ -41,7 +41,7 @@ import { FoldSection } from './FoldSection.tsx'
 import { ModelListEditor } from './ModelListEditor.tsx'
 import { validateReasoningEfforts } from './ModelReasoningEfforts.tsx'
 import type { ReasoningEffortsFailure } from './ModelReasoningEfforts.tsx'
-import { deriveKeyRef, protocolChoices, reasoningLevelChoices } from './store.ts'
+import { credentialField, deriveKeyRef, protocolField, reasoningLevelChoices } from './store.ts'
 import { useInvalidFocus } from './useInvalidFocus.ts'
 import { protocolLabel } from './protocol-label.ts'
 import { protocolNeedsKey, protocolReasoningLevels } from './protocol-rules.ts'
@@ -53,7 +53,7 @@ import { RetryPolicyEditor, retryPolicyDefaults, retryPolicyFailure } from './Re
 import styles from './ModelsSection.module.css'
 
 /** Per-adapter-family curated field sets (unknown namespaces get the hint alone). */
-type EditorLayout = 'deepseek' | 'pi-ai' | 'unknown'
+type EditorLayout = 'deepseek' | 'route' | 'unknown'
 
 
 
@@ -76,8 +76,9 @@ export interface ProviderEditorProps {
   /** The owning namespace view (schema, layers, secrets). */
   namespace: SettingsNamespaceView
   /**
-   * Namespace of the adapter that serves the route, when it is not `namespace`: a pi-ai provider row holds its
-   * profile in a namespace of its own, beside its adapter's.
+   * Namespace of the adapter that serves the route, when it is not `namespace`: a
+   * provider row may hold its profile in a namespace of its own, beside its
+   * adapter's.
    */
   adapterNs?: string
   /** Settings-owned synchronous schema and immutable path operations. */
@@ -170,11 +171,22 @@ export function pathOps(
   return ops
 }
 
-/** The editor layout the serving adapter's namespace selects. */
-function layoutOf(ns: string): EditorLayout {
+/**
+ * The editor layout a profile's own schema selects. A route profile is one that
+ * declares both a wire protocol and the field its adapter resolves keys
+ * through, whatever adapter owns it and whatever the fields are called.
+ * @param ns - the serving adapter's namespace.
+ * @param protocol - the enumerated protocol field, when the profile declares one.
+ * @param credential - the key-reference field, when the profile declares one.
+ * @returns the layout whose fields the card renders.
+ */
+function layoutOf(
+  ns: string,
+  protocol: { readonly field: string; readonly values: readonly string[] } | undefined,
+  credential: string | undefined,
+): EditorLayout {
   if (ns === 'llm-deepseek') return 'deepseek'
-  if (ns === 'llm-pi-ai') return 'pi-ai'
-  return 'unknown'
+  return protocol !== undefined && credential !== undefined ? 'route' : 'unknown'
 }
 
 /** The credential reference this profile resolves keys through. */
@@ -183,10 +195,11 @@ function refFor(
   namespace: SettingsNamespaceView,
   path: readonly string[],
   provider: string,
+  credential: string | undefined,
 ): string {
   const profile = schema.getPath(namespace.value, path)
-  const named = typeof profile === 'object' && profile !== null
-    ? (profile as { apiKeyEnv?: unknown }).apiKeyEnv
+  const named = typeof profile === 'object' && profile !== null && credential !== undefined
+    ? (profile as Record<string, unknown>)[credential]
     : undefined
   return typeof named === 'string' && named.length > 0 ? named : deriveKeyRef(provider)
 }
@@ -236,21 +249,34 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   const fallback = schema.getPath(namespace.value, settingsPath)
   const disabled = props.readOnly || busy
   const adapterNs = props.adapterNs ?? namespace.ns
-  const layout = layoutOf(adapterNs)
-  const keyRef = refFor(schema, namespace, settingsPath, props.provider)
-  // The same schema read the create card makes, so the choices offered here
-  // and there cannot drift apart: both come from the adapter's own `Config`.
-  // Only the pi-ai layout has a per-route protocol for the read to find, and
-  // it rehydrates the whole section schema, so the other layouts skip it.
-  const protocols = useMemo(
-    () => layout === 'pi-ai' ? protocolChoices(namespace, settingsPath, schema) : [],
-    [layout, namespace, settingsPath, schema],
+  const protocol = useMemo(
+    () => protocolField(namespace, settingsPath, schema),
+    [namespace, settingsPath, schema],
   )
+  const credential = useMemo(
+    () => credentialField(namespace, settingsPath, schema),
+    [namespace, settingsPath, schema],
+  )
+  const layout = layoutOf(adapterNs, protocol, credential)
+  const keyRef = refFor(schema, namespace, settingsPath, props.provider, credential)
+  // The same schema reads the create card makes, so the choices offered here and
+  // there cannot drift apart: both come from the adapter's own `Config`. The
+  // field names come from that schema too, so an adapter naming its protocol
+  // `api` and its reference `apiKeyEnv` and one naming them `protocol` and
+  // `apiKeyRef` render through one layout.
+  const protocols = protocol?.values ?? []
+  const protocolName = protocol?.field
 
   const stringAt = (source: unknown, key: string): string | undefined => {
     const value = schema.getPath(source, [key])
     return typeof value === 'string' && value.trim().length > 0 ? value : undefined
   }
+  /** The protocol this profile records, read through the field its schema names. */
+  const protocolAt = (source: unknown): string | undefined =>
+    protocolName === undefined ? undefined : stringAt(source, protocolName)
+  /** The key reference this profile records, read through the field its schema names. */
+  const credentialAt = (source: unknown): string | undefined =>
+    credential === undefined ? undefined : stringAt(source, credential)
   const setField = (key: string, next: string | undefined): void => {
     // A value of nothing but whitespace is cleared, not stored: `stringAt`
     // already reports it as absent, so the field would otherwise render empty
@@ -261,21 +287,21 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       ? schema.deletePath(current, [key])
       : schema.setPath(current, [key], value))
   }
-  const clearsDerivedRef = keyRemoval !== undefined && layout === 'pi-ai'
-    && props.nativeAuth !== undefined && stringAt(draft, 'apiKeyEnv') === deriveKeyRef(props.provider)
+  const clearsDerivedRef = keyRemoval !== undefined && layout === 'route'
+    && props.nativeAuth !== undefined && credentialAt(draft) === deriveKeyRef(props.provider)
 
   // The model list is validated by the same per-row checker for both families,
   // so a bad row is named by its position rather than by a blanket message.
-  // Every pi-ai route's rows edit reasoning levels, catalog and hand-declared
-  // alike: the adapter resolves a row's `reasoningEfforts` the same way on
-  // both, so the levels are read and the declarations checked for both.
+  // Every route's rows edit reasoning levels, catalog and hand-declared alike:
+  // the adapter resolves a row's `reasoningEfforts` the same way on both, so
+  // the levels are read and the declarations checked for both.
   const schemaReasoningLevels = useMemo(
-    () => layout === 'pi-ai' ? reasoningLevelChoices(namespace, settingsPath, schema) : [],
+    () => layout === 'route' ? reasoningLevelChoices(namespace, settingsPath, schema) : [],
     [layout, namespace, settingsPath, schema],
   )
   // What the form currently shows, which is what an interrogation must ask and
   // what decides the protocol's own constraints: an edited-but-unsaved protocol.
-  const probeApi = stringAt(draft, 'api') ?? stringAt(fallback, 'api')
+  const probeApi = protocolAt(draft) ?? protocolAt(fallback)
   const reasoning = protocolReasoningLevels(probeApi, schemaReasoningLevels)
   const editsReasoning = reasoning.levels.length > 0
   const validateModels = (value: unknown): DeepSeekModelsValidationFailure | ReasoningEffortsFailure | undefined =>
@@ -302,8 +328,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // provider already has a stored key is edited without re-entering it.
   const keyValue = keyText.trim()
   // A route whose protocol cannot authenticate without a key needs a key reference or a typed key.
-  const protocolNeedsKeyHere = layout === 'pi-ai' && protocolNeedsKey(probeApi)
-    && stringAt(draft, 'apiKeyEnv') === undefined && stringAt(fallback, 'apiKeyEnv') === undefined
+  const protocolNeedsKeyHere = layout === 'route' && protocolNeedsKey(probeApi)
+    && credentialAt(draft) === undefined && credentialAt(fallback) === undefined
   const protocolKeyMissing = protocolNeedsKeyHere && keyValue.length === 0
   const credentialRequiredFailure = (props.credentialRequired === true
     && keyText.length > 0 && keyValue.length === 0) || protocolKeyMissing
@@ -332,12 +358,14 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
     const ns = namespace.ns
     // Removing a catalog route's conventional reference restores native auth.
     // Other aliases and custom routes keep their named environment fallback.
-    const profileDraft = clearsDerivedRef ? schema.deletePath(draft, ['apiKeyEnv']) : draft
-    // A pi-ai profile names the conventional reference only when this page is
+    const profileDraft = clearsDerivedRef && credential !== undefined
+      ? schema.deletePath(draft, [credential])
+      : draft
+    // A route profile names the conventional reference only when this page is
     // about to store a key. Otherwise the provider keeps its native auth path.
-    const next = layout === 'pi-ai' && stringAt(profileDraft, 'apiKeyEnv') === undefined
-      && stringAt(schema.getPath(namespace.base, settingsPath), 'apiKeyEnv') === undefined && keyValue.length > 0
-      ? schema.setPath(profileDraft, ['apiKeyEnv'], keyRef)
+    const next = layout === 'route' && credential !== undefined && credentialAt(profileDraft) === undefined
+      && credentialAt(schema.getPath(namespace.base, settingsPath)) === undefined && keyValue.length > 0
+      ? schema.setPath(profileDraft, [credential], keyRef)
       : profileDraft
     if (props.credentialOnly !== true) {
       // The same checker refuses the save in the submit handler, so a card cannot reach this
@@ -355,7 +383,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
       const sectionError = schema.validate(node, next)
       if (sectionError !== undefined) return sectionError
     }
-    const materializesNativeProfile = layout === 'pi-ai'
+    const materializesNativeProfile = layout === 'route'
       && fallback === undefined
       && committedOriginal === undefined
       && Object.keys(next).length === 0
@@ -407,8 +435,8 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
   // route. Without one, a catalog route authenticates the way the directory
   // reports, and a declared route sends no key at all.
   const namedRef = clearsDerivedRef
-    ? stringAt(schema.getPath(namespace.base, settingsPath), 'apiKeyEnv')
-    : stringAt(fallback, 'apiKeyEnv')
+    ? credentialAt(schema.getPath(namespace.base, settingsPath))
+    : credentialAt(fallback)
   const nativeAuth = namedRef === undefined ? props.nativeAuth : undefined
   // Display method-neutral references without changing the adapter's lookup.
   const authRefs = namedRef === undefined
@@ -497,11 +525,11 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
    * narrowed so the per-family branches below are total: an unknown namespace
    * renders the hint instead and never reaches this body.
    */
-  const curatedFields = (family: 'deepseek' | 'pi-ai'): ReactNode => {
+  const curatedFields = (family: 'deepseek' | 'route'): ReactNode => {
     // What a hand-declared route names for itself and nothing else can supply.
     // A whole-section `llm-deepseek` profile is a composition fact with no
     // per-route identity for its schema to carry, hence the family test.
-    const ownsIdentity = family === 'pi-ai' && props.declared === true
+    const ownsIdentity = family === 'route' && props.declared === true
     const customModels = schema.getPath(draft, ['models'])
     const modelsOverridden = schema.hasPath(draft, ['models'])
     const models = modelDrafts(modelsOverridden ? customModels : inheritedModels())
@@ -642,7 +670,7 @@ export function ProviderEditor(props: ProviderEditorProps): ReactNode {
                         value={probeApi ?? ''}
                         aria-label={t('customApi')}
                         disabled={disabled}
-                        onChange={(event) => { setField('api', event.target.value) }}
+                        onChange={(event) => { setField(protocolName ?? 'api', event.target.value) }}
                       >
                         {/* A profile naming no protocol — hand-written into
                             cordis.patch.yml with no model to need one — selects
