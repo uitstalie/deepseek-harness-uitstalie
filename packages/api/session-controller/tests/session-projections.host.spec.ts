@@ -164,13 +164,17 @@ function seedMessages(session: Session, count: number): void {
 }
 
 /**
- * Yield one macrotask so the controller's `onEventChanged` inject child finishes activating
- * before the test appends events.
+ * Yield one macrotask so the controller's event subscription is in place before the test
+ * appends events.
  *
- * Class 3 fixed wait: the child fiber is private to the controller and Cordis exposes no
- * awaitable for a child's activation. The one observable — the `ready` frame of a
- * `control()`/`observeProjections()` stream — exists only after these cases append their
- * events, so a condition wait would need the controller to expose its subscription state.
+ * Class 3 fixed wait, with the search recorded: `ctx.inject()` and `ctx.plugin()` return
+ * `Fiber & PromiseLike<Fiber>` and awaiting one settles when loading finishes (Cordis
+ * `registry.ts`), so an awaitable exists in principle. It does not reach these tests: the
+ * subscription is made inside `SessionControlController`'s constructor (`control.ts`) and
+ * `createSessionTestRemote` publishes no readiness handle for the controllers it builds.
+ * The other observable — the `ready` frame of a `control()`/`observeProjections()` stream —
+ * comes only after these cases append their events. Making this a condition wait needs the
+ * harness (or the controller) to expose subscription readiness; until then it stays class 3.
  */
 const awaitProjectionSubscription = async (): Promise<void> => {
   await new Promise((resolve) => { setTimeout(resolve, 0) })
