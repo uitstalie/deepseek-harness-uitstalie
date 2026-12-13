@@ -141,6 +141,7 @@ export function profileRoster(repoRoot: string, profile: string): ProfileRoster 
  * carries the same bundle files read here.
  * @param repoRoot - Absolute repository root.
  * @param profile - Shipped profile template name.
+ * @param roster - Plugin module names the image materializes.
  * @returns Home patch rows; a configured row the composition lacks contributes none.
  * @throws When the profile has no shipped template, a bundle does not resolve or declares no patch, or a row the
  * Worker disables is absent from the composition.
@@ -174,6 +175,7 @@ function disabledRows(composed: unknown): PatchOptions[] {
  * is the layer ConfigEditor writes, so users can still select, save, and configure other models.
  * @param repoRoot - Absolute repository root.
  * @param profile - Shipped profile template name.
+ * @param roster - Plugin module names the image materializes.
  * @returns Profile patch rows; a row the composition lacks contributes none.
  * @throws When the profile has no shipped template, or a bundle does not resolve or declares no patch.
  */
