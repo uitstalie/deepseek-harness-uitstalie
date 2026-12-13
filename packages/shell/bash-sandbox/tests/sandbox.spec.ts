@@ -459,7 +459,9 @@ describe('per-call sandbox policy (the session and escalation carrier)', () => {
     // once — anything keyed off the configured default would misreport the
     // escalated one at its settle stamp.
     const { bash } = await setup()
-    const escalated = (await start(bash, bash.resolve({ command: 'sleep 0.3; echo "x: Permission denied" >&2; exit 1', sandboxPolicy: executionPolicy('workspace-write') })))
+    // A denial under `workspace-write` names a path the granted roots do not
+    // cover: the phrase alone describes another tool's failure, not the sandbox's.
+    const escalated = (await start(bash, bash.resolve({ command: 'sleep 0.3; echo "x: /etc/passwd: Permission denied" >&2; exit 1', sandboxPolicy: executionPolicy('workspace-write') })))
     const plain = (await start(bash, bash.resolve({ command: 'true' })))
     await plain.done
     await escalated.done
@@ -547,7 +549,10 @@ describe('result facts', () => {
       const lockedDir = join(deniedRoot, 'locked')
       mkdirSync(lockedDir)
       chmodSync(lockedDir, 0o555)
-      const result = await run(bash, bash.resolve({ command: `echo x > ${lockedDir}/f` }))
+      // The denial phrase is the shell's own, so the fixture pins the shell's
+      // message language: a translated stderr names no dialect the classifier
+      // reads, and the run under test is about the classification, not the locale.
+      const result = await run(bash, bash.resolve({ command: `LC_ALL=C sh -c 'echo x > ${lockedDir}/f'` }))
       expect(result.exitCode).not.toBe(0)
       expect(result.sandbox).toEqual({ mode: 'read-only', denied: true, enforcement: 'full' })
     } finally {
