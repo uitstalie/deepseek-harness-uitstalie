@@ -37,38 +37,39 @@ function directSpawnFailure(argv: readonly string[]): Promise<SpawnFailure> {
 }
 
 async function waitForPid(path: string): Promise<number> {
-  const deadline = Date.now() + 5_000
-  while (Date.now() < deadline) {
-    let pid = Number.NaN
-    try {
-      pid = Number(readFileSync(path, 'utf8').trim())
-    } catch (_pidFileMissing) {
-      // The target has not written the file yet.
-    }
-    if (Number.isSafeInteger(pid) && pid > 0) return pid
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  throw new Error(`pid file ${path} was not written`)
+  let pid = 0
+  await expect.poll(
+    () => {
+      try {
+        pid = Number(readFileSync(path, 'utf8').trim())
+      } catch (_pidFileMissing) {
+        pid = 0
+      }
+      return pid
+    },
+    { interval: 20, timeout: 5_000, message: `pid file ${path} was not written` },
+  ).toBeGreaterThan(0)
+  return pid
 }
 
 async function waitGone(pid: number): Promise<void> {
-  const deadline = Date.now() + 5_000
-  while (Date.now() < deadline) {
-    try {
-      process.kill(pid, 0)
+  await expect.poll(
+    () => {
       try {
-        const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
-        const state = stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3)
-        if (state === 'Z' || state === 'X') return
+        process.kill(pid, 0)
+        try {
+          const stat = readFileSync(`/proc/${pid}/stat`, 'utf8')
+          const state = stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3)
+          return state === 'Z' || state === 'X' ? 'gone' : 'alive'
+        } catch {
+          return 'gone'
+        }
       } catch {
-        return
+        return 'gone'
       }
-    } catch {
-      return
-    }
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  throw new Error(`pid ${pid} remained alive`)
+    },
+    { interval: 20, timeout: 5_000, message: `pid ${String(pid)} remained alive` },
+  ).toBe('gone')
 }
 
 interface LinuxProcessState {
@@ -99,13 +100,12 @@ function readLinuxProcessState(pid: number): LinuxProcessState {
 }
 
 async function waitReparented(pid: number, originalParentPid: number): Promise<LinuxProcessState> {
-  const deadline = Date.now() + 5_000
-  while (Date.now() < deadline) {
-    const state = readLinuxProcessState(pid)
-    if (state.parentPid !== originalParentPid) return state
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  throw new Error(`pid ${String(pid)} remained parented to ${String(originalParentPid)}`)
+  let state: LinuxProcessState = readLinuxProcessState(pid)
+  await expect.poll(
+    () => { state = readLinuxProcessState(pid); return state.parentPid },
+    { interval: 20, timeout: 5_000, message: `pid ${String(pid)} remained parented to ${String(originalParentPid)}` },
+  ).not.toBe(originalParentPid)
+  return state
 }
 
 function captureTerminalOutput(handle: SubprocessTerminalHandle): {
@@ -117,13 +117,10 @@ function captureTerminalOutput(handle: SubprocessTerminalHandle): {
   return {
     text: () => output,
     waitFor: async (marker) => {
-      const deadline = Date.now() + 5_000
-      while (!output.includes(marker) && Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 20))
-      }
-      if (!output.includes(marker)) {
-        throw new Error(`terminal did not emit ${JSON.stringify(marker)}; output: ${JSON.stringify(output)}`)
-      }
+      await expect.poll(
+        () => output.includes(marker),
+        { interval: 20, timeout: 5_000, message: `terminal did not emit ${JSON.stringify(marker)}; output: ${JSON.stringify(output)}` },
+      ).toBe(true)
       return output
     },
   }
@@ -133,13 +130,12 @@ async function waitForInputReadiness(handle: SubprocessTerminalHandle): Promise<
   processGroupId: number
   inputWaiting: boolean
 }> {
-  const deadline = Date.now() + 5_000
-  while (Date.now() < deadline) {
-    const foreground = await handle.inspectForeground()
-    if (foreground?.inputWaiting === true) return foreground
-    await new Promise(resolve => setTimeout(resolve, 20))
-  }
-  throw new Error(`terminal ${String(handle.pid)} never became input-ready`)
+  let foreground: Awaited<ReturnType<SubprocessTerminalHandle['inspectForeground']>> = undefined
+  await expect.poll(
+    async () => { foreground = await handle.inspectForeground(); return foreground?.inputWaiting === true },
+    { interval: 20, timeout: 5_000, message: `terminal ${String(handle.pid)} never became input-ready` },
+  ).toBe(true)
+  return foreground as { processGroupId: number; inputWaiting: boolean }
 }
 
 const literalArgv = process.platform === 'linux' ? probeLinuxScope() : undefined
@@ -158,11 +154,10 @@ describe.skipIf(literalArgv === undefined)('Linux user-systemd native containmen
       runnerInvocation: [process.execPath, join(import.meta.dirname, 'fixtures/hold-linux-bootstrap.ts')],
     }))
     try {
-      const deadline = Date.now() + 5_000
-      while (!handle.collected.stdout?.readFrom(0).text.includes('BOOTSTRAP_WAITING')) {
-        if (Date.now() >= deadline) throw new Error('bootstrap did not reach its input barrier')
-        await new Promise(resolve => setTimeout(resolve, 20))
-      }
+      await expect.poll(
+        () => handle.collected.stdout?.readFrom(0).text.includes('BOOTSTRAP_WAITING') === true,
+        { interval: 20, timeout: 5_000, message: 'bootstrap did not reach its input barrier' },
+      ).toBe(true)
       controller.abort(new Error('cancel before target execution'))
       await expect(handle.done).resolves.toEqual({ exitCode: null, signal: 'SIGTERM' })
       await expect(handle.waitForExit()).resolves.toBe(true)
