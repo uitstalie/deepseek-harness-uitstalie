@@ -153,8 +153,8 @@ async function attachControllerIn(ctx: Context): Promise<void> {
   })
 }
 
-/** Let the settlement continuation (a `done.then`) run. */
-const tick = () => new Promise<void>(r => setTimeout(r, 0))
+/** Let the settlement continuation (a `done.then`) run: one macrotask boundary, no duration. */
+const tick = () => new Promise<void>((r) => { setImmediate(r) })
 
 /** Inspect the internal resolver registry to pin bounded retention while a job stays live. */
 function waitResolverCount(ctx: Context, id: JobId): number {
@@ -1367,7 +1367,7 @@ describe('LocalJobRegistry output ring', () => {
 
     // A source that stops naming its file (a failed seal) withdraws it on the next drain.
     withdrawn = true
-    await new Promise<void>(resolve => setTimeout(resolve, 20))
+    await expect.poll(() => ctx.jobs.get(id).output.spillPaths, { interval: 1, timeout: 2000 }).toEqual(['/spill/err.log'])
     expect(ctx.jobs.get(id).output.spillPaths).toEqual(['/spill/err.log'])
     p.settle({ status: 'completed' })
     await tick()
@@ -1513,15 +1513,13 @@ describe('LocalJobRegistry pull sources', () => {
     }
     const p = producer({ output: [out, err] })
     const id = ctx.jobs.start(p.spec)
-    await new Promise(resolve => setTimeout(resolve, 10))
-    expect(ctx.jobs.readAt(id, 0).chunks.map(chunk => chunk.text)).toEqual(['a', 'bc'])
+    await expect.poll(() => ctx.jobs.readAt(id, 0).chunks.map(chunk => chunk.text), { interval: 1, timeout: 2000 }).toEqual(['a', 'bc'])
 
     const settled = collect(ctx, { owners: 'all' }, ['settled'])
     finishing = true
     p.settle({ status: 'completed', detail: 'exit code: 0' })
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await expect.poll(() => settled.length, { interval: 1, timeout: 2000 }).toBe(1)
     // The final drain landed before the settlement announced itself.
-    expect(settled).toHaveLength(1)
     expect(ctx.jobs.readAt(id, 0).chunks.map(chunk => chunk.text)).toEqual(['a', 'bc', 'E'])
     expect(ctx.jobs.get(id)).toMatchObject({ status: 'completed', output: { total: 4 } })
   })
@@ -1534,14 +1532,14 @@ describe('LocalJobRegistry pull sources', () => {
     const healthy = scriptedSource([{ text: 'ok' }], 'stderr')
     const p = producer({ output: [broken, healthy] })
     const id = ctx.jobs.start(p.spec)
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await expect.poll(() => warn.mock.calls.length, { interval: 1, timeout: 2000 }).toBe(1)
     expect(ctx.jobs.get(id).status).toBe('running')
     const chunks = ctx.jobs.readAt(id, 0).chunks
     expect(chunks.find(chunk => chunk.text === 'ok')?.channel).toBe('stderr')
     expect(chunks.find(chunk => chunk.text.includes('reader boom'))).toMatchObject({ gapBefore: true, channel: 'stdout' })
     expect(warn.mock.calls.map(call => String(call[0]))).toEqual([expect.stringContaining(`output source for ${id} failed`)])
     p.settle({ status: 'completed', detail: 'exit code: 0' })
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await expect.poll(() => ctx.jobs.get(id)?.status, { interval: 1, timeout: 2000 }).toBe('failed')
     expect(ctx.jobs.get(id)).toMatchObject({ status: 'failed', detail: 'exit code: 0; output source failed: Error: reader boom' })
   })
 
@@ -1550,8 +1548,9 @@ describe('LocalJobRegistry pull sources', () => {
     const warn = vi.fn()
     ctx.logger.warn = warn as never
     const owner = await liveAgent(ctx, 'owner')
+    let reads = 0
     const source: JobOutputSource = {
-      read: fromByte => ({ text: 'x', nextOffset: fromByte + 1, lossy: false }),
+      read: (fromByte) => { reads += 1; return { text: 'x', nextOffset: fromByte + 1, lossy: false } },
     }
     ctx.jobs.start({
       kind: 'bash',
@@ -1560,9 +1559,9 @@ describe('LocalJobRegistry pull sources', () => {
       output: [source],
       run: () => ({ cancel() { throw new Error('cancel boom') }, done: new Promise(() => {}) }),
     })
-    await new Promise(resolve => setTimeout(resolve, 5))
+    await expect.poll(() => reads, { interval: 1, timeout: 2000 }).toBeGreaterThan(0)
     await disposeAgentScope(owner)
-    await new Promise(resolve => setTimeout(resolve, 5))
+    await expect.poll(() => warn.mock.calls.length, { interval: 1, timeout: 2000 }).toBe(1)
     // The forced failure is the only warning: the pump's later drains are silent.
     expect(warn.mock.calls.map(call => String(call[0]))).toEqual([expect.stringContaining('work may be orphaned')])
   })
