@@ -205,6 +205,23 @@ it.each(['network', 'timeout'] as const)('stops a GitHub %s before pnpm and attr
   expect(chunks).toEqual([])
 })
 
+it('reads a bundle that only overrides other layers without reporting its targets missing', async () => {
+  const warnings: string[] = []
+  const { manager } = await fixture('live', false, (ctx) => {
+    vi.spyOn(ctx.logger, 'warn').mockImplementation((message: unknown) => { warnings.push(String(message)) })
+  }, {}, undefined, (dir) => {
+    writeFileSync(join(dir, 'node_modules/extra/cordis.patch.yml'), JSON.stringify([
+      { insert: [{ id: 'managed', name: './plugin.mjs' }] },
+      { id: 'manager', config: { service: 'overridden' } },
+    ]))
+  })
+  // The override names a row the base layer supplies, so the bundle's own rows are its inserts only.
+  expect((await manager.listBundles()).find(row => row.name === 'extra')).toMatchObject({
+    rows: [{ rowId: 'managed' }], overrides: ['manager'],
+  })
+  expect(warnings.filter(message => message.includes('patch: entry'))).toEqual([])
+})
+
 it('leaves non-network GitHub errors to pnpm and forwards profile Git environment and deadline', async () => {
   const env = { GIT_CONFIG_GLOBAL: '/application/git.config' }
   const { ctx, manager, connection } = await fixture('live', false, undefined, { githubConnectionTimeoutMs: 8000 }, { command: 'pnpm', args: [], env })

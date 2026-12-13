@@ -1369,11 +1369,13 @@ export class PluginManager extends TypertRemoteService {
     if (enabled) this.protectsManager(name)
   }
 
+  /** The rows one bundle adds: its inserts. An override names a row a later layer supplies, so a layer of them composes over nothing. */
   private bundleRows(name: string): EntryOptions[] {
     const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
     if (info?.dsh?.bundle === undefined) return []
     const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
-    return flatten(composeEntries([bundlePatchPaths(dir, info.dsh.bundle).flatMap(file => loadOverlayPatches('dsh', file))],
+    const patches: PatchOptions[] = bundlePatchPaths(dir, info.dsh.bundle).flatMap(file => loadOverlayPatches('dsh', file))
+    return flatten(composeEntries([patches.filter(item => item.insert !== undefined)],
       (message) => { this.ctx.logger.warn(message) }))
   }
 
