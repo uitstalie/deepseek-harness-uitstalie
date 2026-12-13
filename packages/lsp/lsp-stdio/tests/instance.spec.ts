@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { mkdtemp, mkdir, readFile, rm, writeFile, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -150,11 +150,12 @@ describe('LspInstance query and abort', () => {
   })
 
   it('cancels an in-flight request on abort and rejects', async () => {
-    const instance = makeInstance({ LSP_FAKE_HANG: '1' })
+    const marker = join(root, 'requests.log')
+    const instance = makeInstance({ LSP_FAKE_HANG: '1', LSP_FAKE_REQUEST_MARKER: marker })
     const controller = new AbortController()
-    // Warm the instance first so the abort lands during the hanging request, not during startup.
+    // Wait for the server to receive the request: the abort must land mid-flight, not during startup.
     const pending = run(instance, 'goToDefinition', controller.signal)
-    await new Promise<void>(resolve => setTimeout(resolve, 300))
+    await waitForRequest(marker, 'textDocument/definition')
     controller.abort(new Error('mid-flight'))
     await expect(pending).rejects.toThrow(/mid-flight/)
   })
@@ -162,10 +163,11 @@ describe('LspInstance query and abort', () => {
   it('terminates the instance when the server ignores $/cancelRequest past the grace', async () => {
     // The hang server never honors cancellation, so after the bounded grace the instance must be torn
     // down (its process closed) rather than left with an active request.
-    const instance = makeInstance({ LSP_FAKE_HANG: '1' }, { killGraceMs: 100 })
+    const marker = join(root, 'requests.log')
+    const instance = makeInstance({ LSP_FAKE_HANG: '1', LSP_FAKE_REQUEST_MARKER: marker }, { killGraceMs: 100 })
     const controller = new AbortController()
     const pending = run(instance, 'goToDefinition', controller.signal)
-    await new Promise<void>(resolve => setTimeout(resolve, 300))
+    await waitForRequest(marker, 'textDocument/definition')
     controller.abort(new Error('mid-flight'))
     await expect(pending).rejects.toThrow(/mid-flight/)
     expect(instance.dead).toBe(true)
@@ -174,11 +176,12 @@ describe('LspInstance query and abort', () => {
   it('resolves the cancel grace when the server honors $/cancelRequest', async () => {
     // A server that answers $/cancelRequest by settling the pending request lets the grace race
     // resolve via the request rather than the timeout, so the instance is NOT force-terminated.
+    const marker = join(root, 'requests.log')
     const script = 'let b=Buffer.alloc(0),reqId=null;'
       + 'const fr=(o)=>{const x=Buffer.from(JSON.stringify({jsonrpc:"2.0",...o}));return Buffer.concat([Buffer.from(`Content-Length: ${x.length}\\r\\n\\r\\n`),x]);};'
       + 'process.stdin.on("data",c=>{b=Buffer.concat([b,c]);for(;;){const s=b.indexOf("\\r\\n\\r\\n");if(s<0)break;const len=Number(/(\\d+)/.exec(b.toString("ascii",0,s))[1]);if(b.length<s+4+len)break;const m=JSON.parse(b.toString("utf8",s+4,s+4+len));b=b.subarray(s+4+len);'
       + 'if(m.method==="initialize")process.stdout.write(fr({id:m.id,result:{capabilities:{positionEncoding:"utf-16",textDocumentSync:1,definitionProvider:true}}}));'
-      + 'else if(m.method==="textDocument/definition")reqId=m.id;'
+      + 'else if(m.method==="textDocument/definition"){reqId=m.id;require("fs").appendFileSync(' + JSON.stringify(marker) + ',"definition\\n");}'
       + 'else if(m.method==="$/cancelRequest"&&reqId!==null)process.stdout.write(fr({id:reqId,error:{code:-32800,message:"request cancelled"}}));'
       + 'else if(m.method==="shutdown")process.stdout.write(fr({id:m.id,result:null}));'
       + 'else if(m.method==="exit")process.exit(0);'
@@ -186,7 +189,7 @@ describe('LspInstance query and abort', () => {
     const instance = scriptInstance(script, { killGraceMs: 2_000 })
     const controller = new AbortController()
     const pending = run(instance, 'goToDefinition', controller.signal)
-    await new Promise<void>(resolve => setTimeout(resolve, 300))
+    await vi.waitFor(async () => { expect(await readFile(marker, 'utf8')).toContain('definition') }, { timeout: 3_000, interval: 5 })
     controller.abort(new Error('mid-flight'))
     await expect(pending).rejects.toThrow(/mid-flight/)
     // The server acknowledged cancellation within grace, so the instance was not force-killed.
@@ -197,10 +200,14 @@ describe('LspInstance query and abort', () => {
   it('observes abort while awaiting a slow initialize handshake', async () => {
     // A server that answers nothing (not even initialize) leaves `ready` pending; an abort must be
     // observed during that wait instead of hanging the tool-timeout signal.
-    const instance = scriptInstance('setInterval(()=>{},1000)', { killGraceMs: 100 })
+    const marker = join(root, 'requests.log')
+    // The server consumes the initialize request and never answers, so `ready` stays pending.
+    const script = 'process.stdin.on("data",()=>{require("fs").appendFileSync(' + JSON.stringify(marker)
+      + ',"initialize\\n");process.stdin.pause()});setInterval(()=>{},1000)'
+    const instance = scriptInstance(script, { killGraceMs: 100 })
     const controller = new AbortController()
     const pending = run(instance, 'goToDefinition', controller.signal)
-    await new Promise<void>(resolve => setTimeout(resolve, 150))
+    await waitForRequest(marker, 'initialize')
     controller.abort(new Error('handshake-abort'))
     await expect(pending).rejects.toThrow(/handshake-abort/)
     await instance.dispose()
@@ -398,10 +405,11 @@ describe('LspInstance disposal', () => {
   })
 
   it('carries a non-Error abort reason as a generic aborted error', async () => {
-    const instance = makeInstance({ LSP_FAKE_HANG: '1' })
+    const marker = join(root, 'requests.log')
+    const instance = makeInstance({ LSP_FAKE_HANG: '1', LSP_FAKE_REQUEST_MARKER: marker })
     const controller = new AbortController()
     const pending = run(instance, 'goToDefinition', controller.signal)
-    await new Promise<void>(resolve => setTimeout(resolve, 200))
+    await waitForRequest(marker, 'textDocument/definition')
     controller.abort('a string reason, not an Error')
     await expect(pending).rejects.toThrow(/aborted/)
   })
@@ -431,7 +439,8 @@ async function waitForProcessExit(pid: number, timeoutMs = 3_000): Promise<void>
   const started = Date.now()
   while (processAlive(pid)) {
     if (Date.now() - started > timeoutMs) throw new Error(`process ${pid} did not exit`)
-    await new Promise<void>(resolve => setTimeout(resolve, 10))
+    // Bounded poll of an OS-owned fact; there is no event to subscribe to for a foreign pid.
+    await new Promise<void>((resolve) => { setTimeout(resolve, 10) })
   }
 }
 
@@ -444,6 +453,13 @@ function failingWriter(method: string, failure = new Error(`fixture ${method} fa
     }
     stdin.write(encodeMessage(message), done)
   }
+}
+
+/** Wait until the fixture has logged one client request with this method. */
+async function waitForRequest(marker: string, method: string): Promise<void> {
+  await vi.waitFor(async () => {
+    expect(await readFile(marker, 'utf8')).toContain(`${method}\n`)
+  }, { timeout: 3_000, interval: 5 })
 }
 
 /** Wait until a fixture marker exists, bounded so a broken handshake cannot hang the test. */

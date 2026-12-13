@@ -14,6 +14,7 @@
  *   simulating a server that dies while idle so the pool holds a dead instance (eviction test).
  * - LSP_FAKE_OPEN_MARKER: appends each didOpen document text as one JSON line to this path.
  * - LSP_FAKE_INITIALIZED_MARKER: records initialized receipt after any requested stdin pause.
+ * - LSP_FAKE_REQUEST_MARKER: appends each client request method as one line to this path.
  * - LSP_FAKE_PAUSE_STDIN_AFTER_INITIALIZED: "1" stops consuming stdin after initialized.
  * - LSP_FAKE_EXIT_DELAY_MS / LSP_FAKE_EXIT_MARKER: delay protocol exit and record exit/termination.
  * - LSP_FAKE_NO_SHUTDOWN: "1" ignores the shutdown request (forces kill escalation).
@@ -35,6 +36,7 @@ const crashOnOpen = process.env.LSP_FAKE_CRASH_ON_OPEN === '1'
 const exitAfterReply = process.env.LSP_FAKE_EXIT_AFTER_REPLY === '1'
 const openMarker = process.env.LSP_FAKE_OPEN_MARKER
 const initializedMarker = process.env.LSP_FAKE_INITIALIZED_MARKER
+const requestMarker = process.env.LSP_FAKE_REQUEST_MARKER
 const pauseStdinAfterInitialized = process.env.LSP_FAKE_PAUSE_STDIN_AFTER_INITIALIZED === '1'
 const exitDelayMs = Number(process.env.LSP_FAKE_EXIT_DELAY_MS ?? 0)
 const exitMarker = process.env.LSP_FAKE_EXIT_MARKER
@@ -92,6 +94,8 @@ process.stdin.on('data', (chunk: Buffer) => {
 
 function handle(message: { id?: number; method?: string; params?: unknown; result?: unknown; error?: unknown }): void {
   const { id, method } = message
+  // Record every client request method so a test can wait for the one it is about to interrupt.
+  if (method !== undefined && requestMarker !== undefined) appendFileSync(requestMarker, `${method}\n`)
   // A frame with an id but no method is the client's REPLY to a server→client request; log it.
   if (method === undefined && id !== undefined && pendingServerRequests.has(id)) {
     const kind = pendingServerRequests.get(id)
