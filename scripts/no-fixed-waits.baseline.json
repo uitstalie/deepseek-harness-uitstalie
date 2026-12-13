@@ -75,6 +75,18 @@
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "apps/desktop/scripts/smoke-installer-directories.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/scripts/windows-runner-network.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/scripts/windows-runner-task.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
   "apps/desktop/tests/fixtures/local-updater.mjs": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
@@ -102,6 +114,42 @@
   "apps/desktop/tests/shared-texture-native.e2e.ts": {
     "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
+  },
+  "apps/desktop/tests/windows-installer-process-test.ps1": {
+    "count": 2,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-installer-smoke.ps1": {
+    "count": 9,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-restart-status.ps1": {
+    "count": 2,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-runner-launcher.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-runner-network-process.ps1": {
+    "count": 6,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-runner-network.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-runner-processes.ps1": {
+    "count": 1,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-runner-task.ps1": {
+    "count": 3,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
+  },
+  "apps/desktop/tests/windows-uninstall-smoke.ps1": {
+    "count": 5,
+    "reason": "PowerShell: polling steps inside loops that already carry a deadline; the remaining ones are delays inside generated fixture programs (fake runner/child processes that must stay alive)"
   },
   "apps/web/tests/agent-team-panel.e2e.ts": {
     "count": 1,
@@ -1248,7 +1296,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/shell/pwsh-local/tests/executor.spec.ts": {
-    "count": 2,
+    "count": 12,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/shell/tool-bash/tests/environment.spec.ts": {
@@ -1272,15 +1320,15 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/shell/tool-pwsh/tests/fixtures/loader/driver.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/shell/tool-pwsh/tests/integration.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/shell/tool-pwsh/tests/tools.spec.ts": {
+  "packages/shell/tool-pwsh/tests/integration.spec.ts": {
     "count": 5,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shell/tool-pwsh/tests/tools.spec.ts": {
+    "count": 17,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/skill/skill-filesystem/tests/skill-filesystem-watcher.spec.ts": {

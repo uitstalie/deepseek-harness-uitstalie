@@ -44,6 +44,8 @@ const WAIT_PATTERNS = [
   // Playwright spells it as a member call, so no lookbehind: `page.waitForTimeout(50)` is the worst kind.
   /\bwaitForTimeout\s*\(/gu,
   /(?<![\w.])setTimeout\s*\(/gu,
+  // PowerShell fixtures keep processes alive and poll inside bounded loops; a bare sleep is the same defect.
+  /\bStart-Sleep\b/gu,
 ]
 
 /**
@@ -52,11 +54,10 @@ const WAIT_PATTERNS = [
  * @returns true for a test directory under apps/ or packages/, excluding vendored code.
  */
 function isTestSource(file: string): boolean {
-  return (file.startsWith('apps/') || file.startsWith('packages/'))
-    && /\/tests?\//u.test(file)
-    && /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(file)
-    && !file.includes('/node_modules/')
-    && !file.includes('/lib/')
+  if (!(file.startsWith('apps/') || file.startsWith('packages/'))) return false
+  if (file.includes('/node_modules/') || file.includes('/lib/')) return false
+  if (/\.ps1$/u.test(file)) return true
+  return /\/tests?\//u.test(file) && /\.(?:[cm]?[jt]s|[jt]sx)$/u.test(file)
 }
 
 /**
