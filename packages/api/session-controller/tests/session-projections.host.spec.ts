@@ -175,9 +175,11 @@ function seedMessages(session: Session, count: number): void {
  * The other observable — the `ready` frame of a `control()`/`observeProjections()` stream —
  * comes only after these cases append their events, and reordering them (subscribe first,
  * then append) would change what is asserted: these cases read `sessionProjections.snapshot()`
- * after the appends, while the stream would have them assert the frames it pushed. Making
- * this a condition wait therefore needs the harness (or the controller) to expose
- * subscription readiness; until then it stays class 3.
+ * after the appends, while the stream would have them assert the frames it pushed.
+ *
+ * The race is real, not assumed: deleting this yield made five of ten consecutive runs fail.
+ * Making it a condition wait needs the controller (or the harness) to publish subscription
+ * readiness; the README records that as deferred work.
  */
 const awaitProjectionSubscription = async (): Promise<void> => {
   await new Promise((resolve) => { setTimeout(resolve, 0) })
