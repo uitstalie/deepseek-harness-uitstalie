@@ -20,7 +20,7 @@ interface SessionHandleReadResult {
   readonly eventState: SessionSeedEventState
   /** Event values in a caller-owned outer array. */
   readonly events: readonly SessionEvent[]
-  /** Unknown ignorable events excluded from reconstruction in the complete source log, not only this slice. */
+  /** Unknown ignorable events excluded from reconstruction among the events this read returned. */
   readonly skipped?: SessionSkippedEvents | undefined
 }
 ```
@@ -391,12 +391,21 @@ abstract create(header: SessionHeader, options?: SessionPersistenceCreateOptions
  * acquire ownership temporarily to import history into the selected backend.
  * `write` atomically claims single-writer ownership;
  * an existing active owner rejects.
+ *
+ * Two refusals belong to different steps. An artifact whose format this build
+ * does not know — its stored generation or header version — is refused here,
+ * before any handle exists. An artifact this build reads but whose events it
+ * cannot interpret opens, and the first `read` that would deliver such an
+ * event refuses it; reads that already returned part of the log may have
+ * happened by then, so a caller that must not see a partial log opens and
+ * reads before using the handle.
  * @param id - the stored session to open.
  * @param access - `read` or `write`.
  * @param options - optional cancellation.
  * @returns the open handle.
  * @throws {SessionPersistenceNotFoundError} when the session does not exist.
  * @throws {SessionAlreadyOwnedError} for `write` when ownership is taken.
+ * @throws {SessionFormatUnsupportedError} when the stored artifact's format is not this build's.
  */
 abstract open(id: SessionId, access: SessionAccess, options?: SessionPersistenceOpenOptions): Promise<SessionHandle>
 
