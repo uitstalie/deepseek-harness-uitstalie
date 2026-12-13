@@ -6,7 +6,7 @@ recording: authored
 header:
   class: image-compaction
   pin: true
-  promptChanges: 1
+  promptChanges: 0
   toolSchemasSource: escalation-approved
 permission: danger-full-access
 input:
