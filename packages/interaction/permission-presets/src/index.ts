@@ -224,6 +224,10 @@ export interface Config {
  * @returns the actionable message, joined when several listeners failed.
  */
 function failureMessage(error: unknown): string {
+  // A wrapping Error's cause is the failure the reader needs; the dispatch wraps
+  // its listener veto in one, so the text must come from underneath it.
+  const cause = error instanceof Error ? (error as { cause?: unknown }).cause : undefined
+  if (cause !== undefined && cause !== error) return failureMessage(cause)
   if (error instanceof AggregateError) {
     /* v8 ignore next -- listener failures are Error instances */
     return error.errors.map(member => member instanceof Error ? member.message : String(member)).join('; ')
@@ -668,7 +672,23 @@ export class PermissionPresetService extends TypertRemoteService {
       } else {
         detail = 'the previous permission was restored through compensating events'
       }
-      throw new Error(`permission: could not select "${name}": ${String(error)}; ${detail}`, { cause: error })
+      // A veto reaches here wrapped in the dispatch's AggregateError. When the
+      // switch was compensated cleanly, the veto text is the whole report; the
+      // longer form is only for a state a reader has to repair.
+      const reason = failureMessage(error)
+      // Only a listener veto reads as its own text; a failed write keeps the
+      // compensation detail the reader has to act on.
+      const isVeto = (() => {
+        let current: unknown = error
+        for (let depth = 0; depth < 4; depth += 1) {
+          if (current instanceof AggregateError) return true
+          current = current instanceof Error ? (current as { cause?: unknown }).cause : undefined
+          if (current === undefined) return false
+        }
+        return false
+      })()
+      if (isVeto) throw new Error(reason, { cause: error })
+      throw new Error(`permission: could not select "${name}": ${reason}; ${detail}`, { cause: error })
     }
   }
 
