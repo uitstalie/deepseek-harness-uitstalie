@@ -119,6 +119,15 @@ function gatedExclusiveTool(name: string) {
   return gatedTool(name, false)
 }
 
+/**
+ * Let already-queued continuations run. The assertions below it claim that no
+ * further tool call starts, so they need pending work to have run — not 5ms of wall
+ * clock.
+ */
+const flushContinuations = async (): Promise<void> => {
+  await new Promise<void>((resolve) => { queueMicrotask(resolve) })
+}
+
 /** Poll until `predicate` holds, letting microtasks/timers drain between checks. */
 async function until(predicate: () => boolean): Promise<void> {
   for (let i = 0; i < 1000 && !predicate(); i++) await new Promise(r => setTimeout(r, 0))
@@ -232,7 +241,7 @@ describe('tool-call scheduler: grouping and barriers', () => {
     initial.release('1')
     await until(() => events(agent).some(event =>
       event.type === 'tool/result' && event.data.message.source.callId === brandString<ToolCallId>('c1')))
-    await new Promise(r => setTimeout(r, 5))
+    await flushContinuations()
     expect(replacement.started).toEqual([])
     initial.release('2')
     await waitForIdle(ctx, agent)
@@ -255,7 +264,7 @@ describe('tool-call scheduler: model-order results despite out-of-order settleme
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await until(() => gated.started.length === 2)
     gated.release('2')
-    await new Promise(r => setTimeout(r, 5))
+    await flushContinuations()
     const beforeFirst = events(agent).filter(e => e.type === 'tool/result')
     expect(beforeFirst).toEqual([])
     gated.release('1')
@@ -343,7 +352,7 @@ describe('tool-call scheduler: rolling pool honors maxParallelToolCalls', () => 
 
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await until(() => gated.started.length === 2)
-    await new Promise(r => setTimeout(r, 5))
+    await flushContinuations()
     expect(gated.started).toEqual(['1', '2'])
     gated.release('1')
     await until(() => gated.started.length === 3)
@@ -374,7 +383,7 @@ describe('tool-call scheduler: rolling pool honors maxParallelToolCalls', () => 
     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await until(() => gated.started.length === 1)
-    await new Promise(r => setTimeout(r, 5))
+    await flushContinuations()
     expect(gated.started).toEqual(['1'])
     gated.release('1')
     await until(() => gated.started.length === 2)
@@ -403,7 +412,7 @@ describe('tool-call scheduler: rolling pool honors maxParallelToolCalls', () => 
     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
     agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
     await until(() => gated.started.length === 1)
-    await new Promise(r => setTimeout(r, 5))
+    await flushContinuations()
     expect(gated.started).toEqual(['1'])
     gated.release('1')
     await until(() => gated.started.length === 2)
