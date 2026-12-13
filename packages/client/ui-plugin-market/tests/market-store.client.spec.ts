@@ -59,6 +59,11 @@ function setup(indexes: MarketIndexSummary[] = [{ url: A }, { url: B }]) {
   return { controller, face, market, probe, state, snapshot: () => controller.store.getSnapshot() }
 }
 
+/** Let continuations that were already queued by a settled promise run; no timer, no duration. */
+const flushContinuations = async (): Promise<void> => {
+  await new Promise<void>((resolve) => { queueMicrotask(resolve) })
+}
+
 describe('DiscoverController', () => {
   it('reads sources on first render, selects the first, and reads its listing', async () => {
     const { face, market, snapshot } = setup()
@@ -498,7 +503,7 @@ describe('detail reads', () => {
     face.retryDetail(BUNDLE, 'en')
     await vi.waitFor(() => { expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]).toEqual({ status: 'ready', detail: FOUND }) })
     first({ ok: true, value: { status: 'none' } })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]).toEqual({ status: 'ready', detail: FOUND })
   })
 
@@ -513,7 +518,7 @@ describe('detail reads', () => {
     controller.detailsReset()
     expect(controller.details.getSnapshot()).toEqual({})
     answer({ ok: true, value: FOUND })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     expect(controller.details.getSnapshot()).toEqual({})
     face.loadDetail(BUNDLE, 'en')
     await vi.waitFor(() => { expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]?.status).toBe('ready') })
@@ -527,7 +532,7 @@ describe('detail reads', () => {
     face.loadDetail(BUNDLE, 'en')
     await vi.waitFor(() => { expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]).toEqual({ status: 'ready', detail: { status: 'none' } }) })
     stale({ ok: true, value: FOUND })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]).toEqual({ status: 'ready', detail: { status: 'none' } })
   })
 
@@ -546,11 +551,11 @@ describe('detail reads', () => {
     face.loadDetail(BUNDLE, 'en')
     controller.detailsReset()
     settle({ ok: true, value: null })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     face.loadDetail(BUNDLE, 'en')
     controller.dispose()
     settle({ ok: true, value: null })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     expect(market.readEntryDetail).not.toHaveBeenCalled()
   })
 
@@ -561,7 +566,7 @@ describe('detail reads', () => {
     face.loadDetail(BUNDLE, 'en')
     controller.dispose()
     answer({ ok: true, value: FOUND })
-    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    await flushContinuations()
     expect(controller.details.getSnapshot()[detailKey(BUNDLE, 'en')]).toEqual({ status: 'loading' })
   })
 
