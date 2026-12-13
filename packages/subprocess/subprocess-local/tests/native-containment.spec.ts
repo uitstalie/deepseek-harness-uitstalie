@@ -130,12 +130,17 @@ async function waitForInputReadiness(handle: SubprocessTerminalHandle): Promise<
   processGroupId: number
   inputWaiting: boolean
 }> {
-  let foreground: Awaited<ReturnType<SubprocessTerminalHandle['inspectForeground']>> = undefined
+  let foreground: { processGroupId: number; inputWaiting: boolean } | undefined
   await expect.poll(
-    async () => { foreground = await handle.inspectForeground(); return foreground?.inputWaiting === true },
+    async () => {
+      const observed = await handle.inspectForeground()
+      foreground = observed !== undefined && observed.inputWaiting ? observed : undefined
+      return foreground !== undefined
+    },
     { interval: 20, timeout: 5_000, message: `terminal ${String(handle.pid)} never became input-ready` },
   ).toBe(true)
-  return foreground as { processGroupId: number; inputWaiting: boolean }
+  if (foreground === undefined) throw new Error(`terminal ${String(handle.pid)} reported no input-ready foreground`)
+  return foreground
 }
 
 const literalArgv = process.platform === 'linux' ? probeLinuxScope() : undefined
