@@ -1,8 +1,11 @@
 import { defineConfig } from 'tsdown'
+// Package-local configs do not inherit the root one, so the decorator lowering
+// every bundle that inlines workspace sources needs is mounted here too.
+import { decoratorPlugin } from '../../typert/generator/lib/types/tsdown-plugin.js'
 
 /** The Node provider and its private process bootstraps are published bundles. */
 export default defineConfig([
   { entry: ['lib/types/index.js', 'lib/types/configuration.js'], outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024', fixedExtension: false, dts: false, clean: false },
-  { entry: { process: 'lib/types/process-entry.js' }, outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024', fixedExtension: false, dts: false, clean: false, noExternal: ['@deepseek-ai/dsh-subprocess/control', 'acorn', 'acorn-walk', 'birpc'] },
-  { entry: { 'persistent-process': 'lib/types/persistent-process-entry.js' }, outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024', fixedExtension: false, dts: false, clean: false, noExternal: ['@deepseek-ai/dsh-subprocess/control', 'acorn', 'acorn-walk', 'birpc'] },
+  { entry: { process: 'lib/types/process-entry.js' }, outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024', fixedExtension: false, dts: false, clean: false, noExternal: ['@deepseek-ai/dsh-subprocess/control', 'acorn', 'acorn-walk', 'birpc'], plugins: [decoratorPlugin()] },
+  { entry: { 'persistent-process': 'lib/types/persistent-process-entry.js' }, outDir: 'lib', format: ['esm'], platform: 'node', target: 'es2024', fixedExtension: false, dts: false, clean: false, noExternal: ['@deepseek-ai/dsh-subprocess/control', 'acorn', 'acorn-walk', 'birpc'], plugins: [decoratorPlugin()] },
 ])

@@ -3,6 +3,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'tsdown'
 import { MODULE_PROXIES, MODULE_PROXY_PREFIXES } from './src/module-proxies.ts'
+// Package-local configs do not inherit the root one. This worker bundles the
+// host tree from source, so the same decorator lowering has to be mounted here.
+import { decoratorPlugin } from '../../typert/generator/lib/types/tsdown-plugin.js'
 
 const here = (relative: string): string => fileURLToPath(new URL(relative, import.meta.url))
 
@@ -94,7 +97,7 @@ export default defineConfig([{
   dts: false,
   clean: false,
   noExternal: [/.*/],
-  plugins: [moduleProxyPlugin, shellParserOnlyPlugin, bufferPackagePlugin],
+  plugins: [decoratorPlugin(), moduleProxyPlugin, shellParserOnlyPlugin, bufferPackagePlugin],
   outputOptions: { inlineDynamicImports: true },
 }, {
   // Page half: an ordinary browser ES module the deployment's page imports. It
