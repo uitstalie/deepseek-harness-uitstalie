@@ -515,13 +515,11 @@ describe('web e2e: workspace management (create / rename / grouping / hover affo
     const ungroupedSection = ungroupedRow.locator('..')
     // Initial-current auto-expansion can race this gesture; converge on
     // expanded rather than assuming which update wins first.
-    await expect.poll(async () => {
-      if (await ungroupedRow.getAttribute('aria-expanded') !== 'true') {
-        await target.getByText('Ungrouped', { exact: true }).click()
-        await target.waitForTimeout(50)
-      }
-      return await ungroupedRow.getAttribute('aria-expanded')
-    }, { timeout: 5_000 }).toBe('true')
+    if (await ungroupedRow.getAttribute('aria-expanded') !== 'true') {
+      await target.getByText('Ungrouped', { exact: true }).click()
+    }
+    // One click, then wait for the attribute it changes; re-clicking inside the poll would toggle it back.
+    await expect.poll(() => ungroupedRow.getAttribute('aria-expanded'), { timeout: 5_000 }).toBe('true')
     // CSS includes the actions button while it is hidden until row hover.
     const rows = ungroupedSection.locator('[role="treeitem"]')
       .filter({ has: target.locator('button[aria-label^="Session actions for "]') })
