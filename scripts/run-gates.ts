@@ -658,6 +658,12 @@ function ciBuildOnceGates(): Gate[] {
       label: 'node-next types',
       needs: ['build'],
     }),
+    // The build is the only lane holding `lib/**/*.js`, so the parse check lives
+    // here rather than with the build-free static gates.
+    pnpmScript('built-lib-parse', 'verify-built-lib-parse', {
+      label: 'built lib parses',
+      needs: ['build'],
+    }),
   ]
 }
 
