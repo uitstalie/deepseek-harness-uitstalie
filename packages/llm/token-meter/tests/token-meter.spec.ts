@@ -336,7 +336,7 @@ describe('replay anchors and surface folds', () => {
     }).toThrow(TypeError)
   })
 
-  it('selects a heuristic anchor when provider usage would undercut its scale', async () => {
+  it('keeps a recorded usage anchor even when it undercuts the heuristic scale', async () => {
     const ctx = meterContext()
     const service = meter()
     const session = await createUnpublishedSession(ctx, { id: brandString<SessionId>('low-usage-anchor') })
@@ -347,7 +347,9 @@ describe('replay anchors and surface folds', () => {
     })
 
     const anchored = service.measure(session)
-    expect(anchored.baseline.kind).toBe('estimated')
+    // Provider usage is the authoritative anchor whenever it was recorded: the
+    // heuristic estimate only fills in for a call that reported none.
+    expect(anchored.baseline).toMatchObject({ kind: 'usage', usage: { inputTokens: 20, outputTokens: 7 } })
     const assistant = anchored.nodes[1]!.seq
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'short' }],
@@ -358,12 +360,12 @@ describe('replay anchors and surface folds', () => {
     })
 
     const shrunken = service.measure(session)
-    expect(27 + shrunken.surfaceDeltaTokens).toBeLessThan(0)
-    expect(shrunken.totalTokens).toBeGreaterThan(0)
-    expect(shrunken.totalTokens).toBe(service.measure(
-      session,
-      header('different-model'),
-    ).totalTokens)
+    // Replacing the reply withdraws more surface than the usage anchor holds, so
+    // the signed total would be negative and the clamp keeps it at zero.
+    expect(shrunken.surfaceDeltaTokens).toBeLessThan(-27)
+    expect(shrunken.totalTokens).toBe(0)
+    // The clamp is the anchor's own arithmetic, not a second measurement.
+    expect(shrunken.totalTokens).toBe(Math.max(0, 27 + shrunken.surfaceDeltaTokens))
   })
 
   it('uses an estimated anchor when provider usage is absent', async () => {
