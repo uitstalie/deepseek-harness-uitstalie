@@ -64,6 +64,15 @@ function waitForIdle(ctx: Context, agent: Agent): Promise<void> {
   })
 }
 
+/**
+ * Resolve once the adapter has received the turn's model request. The driver logs
+ * the user message and starts the request before it awaits a stream, so this is
+ * the first point at which the turn is genuinely running.
+ */
+async function waitForRequest(adapter: MockAdapter): Promise<void> {
+  await expect.poll(() => adapter.requests.length, { interval: 5, timeout: 2000 }).toBe(1)
+}
+
 /** All user-message texts recorded in the log (to assert what actually ran). */
 function userTexts(agent: Agent): string[] {
   return agent.session.snapshotEvents()
@@ -215,7 +224,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('keep-after-abort'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'active')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitForRequest(adapter)
     send(agent, 'preserved')
     agent.cancel({ kind: 'user' }, { keepInbox: true })
     await agent.whenIdle()
@@ -237,7 +246,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('latch-window'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'active')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitForRequest(adapter)
 
     // The abort signal is set but the driver has not converged to idle yet:
     // the waking send must be latched, not parked until another wake.
@@ -262,7 +271,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('latch-cleared'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'active')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' }, { keepInbox: true })
     send(agent, 'B') // latched behind the aborted activity
     agent.cancel({ kind: 'user' }) // drops the inbox and the latch with it
@@ -284,7 +293,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('removed-latched-wake'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'active')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitForRequest(adapter)
 
     agent.cancel({ kind: 'user' }, { keepInbox: true })
     const steer = createUserMessage({ content: [{ type: 'text', text: 'steer me' }], source: { kind: 'user' } })
@@ -311,9 +320,10 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('slow-convergence'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'A')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await waitForRequest(adapter)
 
     agent.cancel({ kind: 'user' }, { keepInbox: true })
+    // 10ms lands after the abort is signalled and before the 50ms teardown notices it: the window is the subject.
     await new Promise(resolve => setTimeout(resolve, 10))
     send(agent, 'B')
 
@@ -386,7 +396,7 @@ describe('Agent.cancel()', () => {
     send(agent, 'drop me second')
     agent.cancel({ kind: 'user' })
 
-    await new Promise(r => setTimeout(r, 30))
+    await agent.whenIdle()
 
     expect(userTexts(agent)).toEqual([])
     expect(agent.session.snapshotEvents().filter(event => event.type === 'turn/start')).toHaveLength(1)
@@ -526,7 +536,7 @@ describe('Agent.cancel()', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     expect(agent.status).toBe('running')
     send(agent, 'queued tail')
     agent.cancel({ kind: 'user' })
@@ -600,7 +610,7 @@ describe('Agent.cancel()', () => {
 
     // First turn hangs; cancel it mid-step.
     send(agent, 'first')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' })
     await waitForIdle(ctx, agent)
 
@@ -621,7 +631,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('partial-finalize'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' })
     await waitForIdle(ctx, agent)
 
@@ -697,7 +707,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('reasoning-finalize'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' })
     await waitForIdle(ctx, agent)
 
@@ -723,7 +733,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('tool-call-drop'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' })
     await waitForIdle(ctx, agent)
 
@@ -831,7 +841,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('nothing-to-finalize'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     agent.cancel({ kind: 'user' })
     await waitForIdle(ctx, agent)
 
@@ -1018,7 +1028,7 @@ describe('Agent.cancel()', () => {
     const agent = await ctx.agentLoop.create(brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await waitForRequest(adapter)
     expect(agent.status).toBe('running')
     // Steer (joins the running turn's steering FIFO), then cancel: the steering
     // must be dropped, NOT re-enqueued as a new queued turn.
@@ -1028,6 +1038,7 @@ describe('Agent.cancel()', () => {
 
     // After the cancelled turn settles, the agent is idle with NO follow-up turn
     // started from the dropped steering.
+    // Nothing to await: the claim is that no follow-up turn starts in this window, so the window is the assertion.
     await new Promise(r => setTimeout(r, 30))
     expect(agent.status).toBe('idle')
     const turnStarts = agent.session.snapshotEvents().filter(e => e.type === 'turn/start')
