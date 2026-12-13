@@ -465,6 +465,7 @@ function sharedHygieneGates(): Gate[] {
     pnpmScript('css-selectors', 'verify-css-selectors', { label: 'bucketed CSS selectors' }),
     pnpmScript('theme-attributes', 'verify-theme-attributes', { label: 'no theme attributes in feature plugins' }),
     pnpmScript('cordis-root', 'verify-cordis-root', { label: 'no new Cordis root reads' }),
+    pnpmScript('no-fixed-waits', 'verify-no-fixed-waits', { label: 'no new fixed waits in tests' }),
     pnpmScript('no-top-level-await', 'verify-no-top-level-await', { label: 'no module-scope await' }),
     pnpmScript('plugin-entry-exports', 'verify-plugin-entry-exports', { label: 'plugin entry exports' }),
     pnpmScript('tsconfig-programs', 'verify-tsconfig-programs', { label: 'TypeScript program coverage' }),

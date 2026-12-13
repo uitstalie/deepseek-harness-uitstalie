@@ -176,6 +176,7 @@
     "verify-typescript-compiler": "tsx scripts/verify-typescript-compiler.ts",
     "verify-compiler-parity": "tsx scripts/verify-compiler-parity.ts",
     "verify-no-top-level-await": "tsx scripts/verify-no-top-level-await.ts",
+    "verify-no-fixed-waits": "tsx scripts/verify-no-fixed-waits.ts",
     "verify-plugin-record-callers": "tsx scripts/verify-plugin-record-callers.ts",
     "verify-plugin-entry-exports": "tsx scripts/verify-plugin-entry-exports.ts",
     "verify-cordis-config": "tsx scripts/verify-cordis-config.ts",

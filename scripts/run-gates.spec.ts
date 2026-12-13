@@ -410,7 +410,7 @@ describe('gate graph validation', () => {
       'rescope-vendor', 'publint', 'constraints', 'default-product-isolation', 'product-use', 'official-bundle-catalog', 'provider-data', 'package-dependencies', 'application-entrypoints',
       'dsh-package-licenses', 'node-next-types', 'client-package-consumer-types',
       'optional-dependency-imports', 'client-packages', 'installer-locales', 'locale-metadata', 'client-ui-i18n', 'client-route-resolution', 'no-bare-dispatcher',
-      'typescript-compiler', 'plugin-record-callers', 'no-unknown-casts', 'no-nested-ternary', 'empty-catch', 'css-selectors', 'theme-attributes', 'cordis-root', 'no-top-level-await', 'plugin-entry-exports', 'tsconfig-programs',
+      'typescript-compiler', 'plugin-record-callers', 'no-unknown-casts', 'no-nested-ternary', 'empty-catch', 'css-selectors', 'theme-attributes', 'cordis-root', 'no-fixed-waits', 'no-top-level-await', 'plugin-entry-exports', 'tsconfig-programs',
       'cordis-config', 'runtime-closure',
     ])
   })
@@ -1012,6 +1012,7 @@ describe('Typert contract preparation', () => {
       ['build', []],
       ['publint', ['build']],
       ['node-next-types', ['build']],
+      ['built-lib-parse', ['build']],
     ])
     expect(subject[0]).toMatchObject({ displayCommand: 'pnpm run build:artifacts', env: { DSH_BUILD_CLIENT_PROFILE: 'official' } })
   })
