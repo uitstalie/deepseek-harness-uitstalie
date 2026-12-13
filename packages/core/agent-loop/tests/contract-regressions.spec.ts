@@ -405,7 +405,7 @@ describe('disposal leaves the two-state status contract balanced', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await expect.poll(() => adapter.requests.length, { interval: 5, timeout: 2000 }).toBe(1)
     send(agent, 'queued tail')
     await fiber.dispose()
     await driverDone(agent)
@@ -435,7 +435,7 @@ describe('disposal leaves the two-state status contract balanced', () => {
     })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await expect.poll(() => adapter.requests.length, { interval: 5, timeout: 2000 }).toBe(1)
     await fiber.dispose()
     await driverDone(agent) // must not hang
 
@@ -1104,7 +1104,7 @@ describe('turn and step boundary recovery', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await expect.poll(() => adapter.requests.length, { interval: 5, timeout: 2000 }).toBe(1)
     await fiber.dispose() // dispose during the hanging step
     await driverDone(agent)
 
@@ -1336,6 +1336,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     const adapter = new MockAdapter(['hang'])
     let releaseAssemble!: () => void
     const blocked = new Promise<void>(r => void (releaseAssemble = r))
+    let entered!: () => void
+    const started = new Promise<void>(r => void (entered = r))
 
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
@@ -1351,6 +1353,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
 
     // Parent-owned listener survives agent-fiber disposal.
     const unlisten = ctx.on('system-prompt/assemble', async function (_assembly, _context, next) {
+      entered()
       await blocked
       return next()
     })
@@ -1364,8 +1367,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    // Give the loop time to reach pre-step assembly.
-    await new Promise(r => setTimeout(r, 50))
+    // The assemble hook has been entered, so the driver is blocked inside pre-step assembly.
+    await started
 
     // Release assembly before awaiting disposal because disposal joins the blocked driver.
     const disposalDone = fiber.dispose()
@@ -1388,6 +1391,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     const adapter = new MockAdapter([textResponse('should not appear')])
     let releaseAssemble!: () => void
     const blocker = new Promise<void>(r => void (releaseAssemble = r))
+    let entered!: () => void
+    const started = new Promise<void>(r => void (entered = r))
 
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
@@ -1402,6 +1407,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.llm.registerAdapter(['mock'], adapter)
 
     const unlisten = ctx.on('system-prompt/assemble', async function (_assembly, _context, next) {
+      entered()
       await blocker
       return next()
     })
@@ -1415,7 +1421,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 50))
+    await started
     agent.cancel({ kind: 'user' })
 
     releaseAssemble()
@@ -1440,6 +1446,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     const adapter = new MockAdapter(['hang'])
     let releasePreStep!: () => void
     const blocker = new Promise<void>(r => void (releasePreStep = r))
+    let entered!: () => void
+    const started = new Promise<void>(r => void (entered = r))
 
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
@@ -1454,6 +1462,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.llm.registerAdapter(['mock'], adapter)
 
     ctx.on('agent/pre-step', async (_payload, next) => {
+      entered()
       await blocker
       return next()
     })
@@ -1467,7 +1476,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 50))
+    await started
 
     const disposalDone = fiber.dispose()
     releasePreStep()
@@ -1488,6 +1497,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     const adapter = new MockAdapter(['hang'])
     let releasePreStep!: () => void
     const blocker = new Promise<void>(r => void (releasePreStep = r))
+    let entered!: () => void
+    const started = new Promise<void>(r => void (entered = r))
 
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
@@ -1502,6 +1513,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.llm.registerAdapter(['mock'], adapter)
 
     ctx.on('agent/pre-step', async (_payload, next) => {
+      entered()
       await blocker
       return next()
     })
@@ -1515,7 +1527,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.on('session/event', (_s, event) => { if (event.type === 'turn/end') reasons.push(event.data.reason) })
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 30))
+    await started
     agent.cancel({ kind: 'user' })
 
     releasePreStep()
@@ -1538,6 +1550,8 @@ describe('disposal and cancellation during pre-step assembly', () => {
     const adapter = new MockAdapter([textResponse('should not appear')])
     let releaseAssemble!: () => void
     const blocker = new Promise<void>(r => void (releaseAssemble = r))
+    let entered!: () => void
+    const started = new Promise<void>(r => void (entered = r))
 
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
@@ -1552,6 +1566,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     ctx.llm.registerAdapter(['mock'], adapter)
 
     ctx.on('system-prompt/assemble', async function (_assembly, _context, next) {
+      entered()
       await blocker
       return next()
     })
@@ -1562,7 +1577,7 @@ describe('disposal and cancellation during pre-step assembly', () => {
     }, { inject: ['agentLoop'] }))
 
     send(agent, 'go')
-    await new Promise(r => setTimeout(r, 50))
+    await started
 
     const disposalDone = fiber.dispose()
     releaseAssemble()
