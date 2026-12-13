@@ -127,10 +127,8 @@ describe('DeepSeekLlmApiExtensionRegistry', () => {
     await expect(prepared.accept()).rejects.toBe(failure)
   })
 
-  it('rejects invalid field names and omits a failing field, warning once', async () => {
+  it('rejects invalid field names and fails the request when a field provider throws', async () => {
     const ctx = await harness()
-    const warnings: unknown[][] = []
-    ctx.logger.exporter({ levels: { default: LoggerLevel.WARN }, export: (message) => { if (message.type === 'warn') warnings.push(message.args) } })
     expect(() => ctx.deepseekLlmApiExtensions.register('' as 'test_alpha', {
       prepare: () => ({ value: { value: 'x' } }),
     })).toThrow(/non-blank trimmed/)
@@ -138,16 +136,10 @@ describe('DeepSeekLlmApiExtensionRegistry', () => {
     const accept = vi.fn()
     ctx.deepseekLlmApiExtensions.register('test_alpha', { prepare: () => { throw failure } })
     ctx.deepseekLlmApiExtensions.register('test_beta', { prepare: () => ({ value: [1], accept }) })
-    for (let request = 0; request < 2; request++) {
-      const prepared = await ctx.deepseekLlmApiExtensions.prepare({ body: {}, ...endpoint })
-      expect(prepared.fields).toEqual({ test_beta: [1] })
-      await prepared.accept()
-    }
-    expect(accept).toHaveBeenCalledTimes(2)
-    expect(warnings).toEqual([[
-      'deepseek-llm-api-extensions: omitting field "test_alpha" from this request because its preparation failed: %o',
-      failure,
-    ]])
+    // A provider that throws fails the whole request: a field silently dropped
+    // would send a body the failing extension believed it had contributed to.
+    await expect(ctx.deepseekLlmApiExtensions.prepare({ body: {}, ...endpoint })).rejects.toBe(failure)
+    expect(accept).not.toHaveBeenCalled()
   })
 
   it('stops waiting for a provider that ignores request cancellation', async () => {
