@@ -229,11 +229,17 @@ async function resolveSessionCwd(cwd: string): Promise<SessionCwd> {
     }
     return { status: 'directory', path }
   } catch (error) {
+    // The errno decides both the label and `missing`: a reader looking at an
+    // EACCES or ELOOP cwd must not read it as an unqualified path.
+    const code = error instanceof Error && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : undefined
     return {
       status: 'invalid',
-      reason: `cwd '${cwd}' does not resolve`,
-      missing: fullyQualifiedWorkspacePath(cwd)
-        && error instanceof Error && 'code' in error && error.code === 'ENOENT',
+      reason: code === undefined
+        ? `cwd '${cwd}' does not resolve`
+        : `cwd '${cwd}' does not resolve (${code})`,
+      missing: fullyQualifiedWorkspacePath(cwd) && code === 'ENOENT',
     }
   }
 }
