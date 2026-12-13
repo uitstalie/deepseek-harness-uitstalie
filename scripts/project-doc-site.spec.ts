@@ -757,12 +757,12 @@ describe('rawMarkdownFiles', () => {
 describe('raw Markdown projection of the published manifest', () => {
   let mirror: string
 
-  // Coverage instrumentation on a loaded CI runner stretches the full-manifest
-  // emission and the 181-file link walk past vitest's 5s default.
+  // 181 pages are emitted and their links checked here: 6.7s on this host, and
+  // past 60s on a CI runner with coverage instrumentation.
   beforeAll(() => {
     mirror = mkdtempSync(join(tmpdir(), 'dsh-doc-mirror-real-'))
     emitRawMarkdownPages(mirror, { pages: docsPages, repoRoot: repositoryRoot, repositoryRef: 'master' })
-  }, 60_000)
+  }, 180_000)
 
   afterAll(() => {
     rmSync(mirror, { recursive: true, force: true })
