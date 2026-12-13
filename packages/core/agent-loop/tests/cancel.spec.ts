@@ -477,6 +477,7 @@ describe('Agent.cancel()', () => {
     await replacementRegistered.promise
     if (replacementObservation === undefined) throw new Error('idle listener did not register replacement work')
 
+    // Watchdog: a stuck replacement observation becomes a named failure instead of a test-timeout.
     await expect(Promise.race([
       replacementObservation,
       new Promise((_resolve, reject) => setTimeout(() => { reject(new Error('whenIdle hung after idle-listener cancel')) }, 1000)),
@@ -1067,6 +1068,7 @@ describe('Agent.cancel()', () => {
     signal.addEventListener('abort', () => { send(agent, 'replacement') }, { once: true })
     const idle = agent.whenIdle()
     agent.cancel({ kind: 'user' })
+    // Watchdog: dumps the agent's state if the replacement never settles, so a hang names its own cause.
     await Promise.race([
       idle,
       new Promise((_resolve, reject) => {
