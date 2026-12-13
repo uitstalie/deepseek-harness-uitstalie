@@ -1,6 +1,6 @@
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { createLiveSession, MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { tmpdir } from 'node:os'
@@ -122,6 +122,7 @@ async function callUntilText(
   while (Date.now() < deadline) {
     last = await call(ctx, name, args)
     if (text(last).includes(expected)) return last
+    // Bounded poll step: the condition is the output, the deadline above is the bound.
     await new Promise(resolve => setTimeout(resolve, 20))
   }
   throw new Error(`${name} output did not include ${JSON.stringify(expected)}; last text was ${JSON.stringify(last !== undefined ? text(last) : '')}`)
@@ -357,13 +358,16 @@ describe('bash tool', () => {
   it('surfaces foreground aborts as the structured TOOL_ABORTED error', async () => {
     const ctx = await setup()
     const controller = new AbortController()
+    const started = join(spillDir, 'abort-started')
     const pending = executeToolFixture(ctx, {
       callId: brandString<ToolCallId>('call-abort'),
       name: 'bash',
-      arguments: { command: 'sleep 60', description: 'test command' },
+      arguments: { command: `touch ${started} && sleep 60`, description: 'test command' },
       signal: controller.signal,
     })
-    setTimeout(() => { controller.abort() }, 50)
+    // Abort only once the command has started, so the abort lands mid-run rather than before it.
+    await vi.waitFor(() => { expect(existsSync(started)).toBe(true) }, { timeout: 5_000, interval: 5 })
+    controller.abort()
     const result = await pending
     expect(result.isError).toBe(true)
     expect(result.error).toMatchObject({
@@ -516,8 +520,7 @@ describe('bash tool', () => {
     expect(ctx.tools.getAll()).toHaveLength(0)
     await ctx.plugin(LocalSubprocessRuntime)
     await ctx.plugin(LocalBashExecutor, {})
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(ctx.tools.getAll()).toHaveLength(1)
+    await vi.waitFor(() => { expect(ctx.tools.getAll()).toHaveLength(1) })
   })
 
   it('applies the built-in background default when apply() receives a bare config', async () => {
@@ -535,7 +538,7 @@ describe('bash tool', () => {
     await ctx.plugin(LocalBashExecutor, {})
     ToolBash.apply(ctx, {})
     // The job-backed variant registers from the registry fork, one turn later.
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await vi.waitFor(() => { expect(ctx.tools.getAll()).toHaveLength(1) })
     const schema = ctx.tools.getAll()[0]!
     expect(Object.keys(schema.parameters.properties as Record<string, unknown>))
       .toContain('run_in_background')
@@ -567,8 +570,7 @@ describe('the background surface follows the job registry', () => {
 
     const registry = await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(ToolJobs)
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(backgroundAdvertised(ctx)).toBe(true)
+    await vi.waitFor(() => { expect(backgroundAdvertised(ctx)).toBe(true) })
     const started = await call(ctx, 'bash', { command: 'echo swapped', description: 'test command', run_in_background: true })
     expect(text(started)).toBe(`started background job ${currentId(ctx)}`)
     await callUntilText(ctx, 'job_output', { job_id: currentId(ctx) }, '[status: completed')
@@ -576,7 +578,7 @@ describe('the background surface follows the job registry', () => {
     // The registry leaves; the foreground-only variant returns in its place,
     // and the tool never disappears in between.
     await registry.dispose()
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await vi.waitFor(() => { expect(backgroundAdvertised(ctx)).toBe(false) })
     expect(ctx.tools.get('bash')).toBeDefined()
     expect(backgroundAdvertised(ctx)).toBe(false)
     const foreground = await call(ctx, 'bash', { command: 'echo plain', description: 'test command' })
@@ -591,8 +593,7 @@ describe('the background surface follows the job registry', () => {
     const fiber = await ctx.plugin(ToolBash)
     expect(backgroundAdvertised(ctx)).toBe(true)
     await fiber.dispose()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(ctx.tools.get('bash')).toBeUndefined()
+    await vi.waitFor(() => { expect(ctx.tools.get('bash')).toBeUndefined() })
     expect(errors).not.toHaveBeenCalled()
   })
 })
