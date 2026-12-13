@@ -242,7 +242,10 @@ export function protocolField(
       values: (node.list ?? []).map(entry => entry.value).filter((value): value is string => typeof value === 'string'),
     }))
     .filter(candidate => candidate.values.length > 0)
-  // `api` is the upstream spelling; the enum field is the fact.
+  // No protocol role exists in the adapter schema contract, so the field is the
+  // one whose values are all enum constants and that sits beside a base URL —
+  // a shape test, not a name. Do not invent a role name for it here: a private
+  // spelling would become the next hardcoded field name.
   const preferred = enumerable.find(candidate => candidate.field === 'api')
     ?? enumerable.find(candidate => candidate.field === 'protocol')
     ?? enumerable[0]
