@@ -1707,7 +1707,8 @@ describe('DirectoryBrowser', () => {
     await waitFor(() => { expect(b.listDirectory).toHaveBeenCalledTimes(3) })
     await waitFor(() => { expect(columns()).toHaveLength(1) })
     resolveSlow(listingFor(DOCS))
-    await new Promise(settle => setTimeout(settle, 0))
+    // Flush the settled listing's continuations: the assertion is that the stale result changes nothing.
+    await act(async () => {})
     // The superseded selection preview did not reopen the second pane.
     expect(columns()).toHaveLength(1)
   })
@@ -1722,7 +1723,8 @@ describe('DirectoryBrowser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'browser.home' }))
     await waitFor(() => { expect(b.listDirectory).toHaveBeenCalledTimes(3) })
     rejectSlow(new Error('too late to matter'))
-    await new Promise(settle => setTimeout(settle, 0))
+    // Flush the settled listing's continuations: the assertion is that the stale result changes nothing.
+    await act(async () => {})
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('listitem').textContent).toBe('Documents')
   })
@@ -1740,7 +1742,8 @@ describe('DirectoryBrowser', () => {
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Documents' }))
     await waitFor(() => { expect(b.listDirectory).toHaveBeenCalledTimes(4) })
     rejectSlow(new Error('late nav failure'))
-    await new Promise(settle => setTimeout(settle, 0))
+    // Flush the settled listing's continuations: the assertion is that the stale result changes nothing.
+    await act(async () => {})
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -1757,7 +1760,8 @@ describe('DirectoryBrowser', () => {
     // The newer jump lands two-pane: Documents selected at home, children right.
     await waitFor(() => { expect(within(columns()[1]!).getByText('harness')).toBeTruthy() })
     resolveSlow(listingFor(undefined))
-    await new Promise(settle => setTimeout(settle, 0))
+    // Flush the settled listing's continuations: the assertion is that the stale result changes nothing.
+    await act(async () => {})
     // The stale home listing did not replace the newer Documents landing.
     expect(columns()).toHaveLength(2)
     expect(within(columns()[1]!).getByText('harness')).toBeTruthy()

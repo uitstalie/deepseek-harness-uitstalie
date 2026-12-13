@@ -472,7 +472,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/client/ui-directory-picker-browse/tests/directory-browser.client.spec.tsx": {
-    "count": 12,
+    "count": 8,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/client/ui-open-in-app/tests/context-menu-actions.client.spec.ts": {
