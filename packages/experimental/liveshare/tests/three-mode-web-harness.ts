@@ -17,6 +17,7 @@ import {
   parseRemoteStreamServerMessage,
   type RemoteStreamServerMessage,
 } from '@deepseek-ai/dsh-api-gateway/src/stream-protocol.ts'
+import { vi } from 'vitest'
 import { execa } from 'execa'
 import { expect, onTestFinished } from 'vitest'
 import { resolveExampleLaunch } from '@deepseek-ai/dsh-loader-smoke'
@@ -686,28 +687,37 @@ export async function bootWebOwner(options: WebOwnerOptions = {}): Promise<WebOw
       }
     },
     async waitFor(label: string, predicate: (records: Wire[]) => boolean): Promise<Wire[]> {
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        for (const candidate of await generations()) {
-          if (predicate(candidate)) return candidate
-        }
-        await new Promise((resolve) => { setTimeout(resolve, 1_000) })
+      let matched: Wire[] | undefined
+      try {
+        await vi.waitFor(async () => {
+          for (const candidate of await generations()) {
+            if (predicate(candidate)) { matched = candidate; return }
+          }
+          throw new Error(`no generation matched ${label}`)
+        }, { timeout: 20_000, interval: 100 })
+      } catch (_timeout) {
+        return await diagnose(label)
       }
-      return await diagnose(label)
+      return matched as Wire[]
     },
     async waitSession(sessionId: string, label: string, predicate: (records: Wire[]) => boolean):
     Promise<Wire[]> {
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        const records = await recordsOf(sessionId)
-        if (predicate(records)) return records
-        await new Promise((resolve) => { setTimeout(resolve, 1_000) })
+      let records: Wire[] | undefined
+      try {
+        await vi.waitFor(async () => {
+          records = await recordsOf(sessionId)
+          if (!predicate(records)) throw new Error(`session ${sessionId} has not reached ${label}`)
+        }, { timeout: 20_000, interval: 100 })
+      } catch (_timeout) {
+        // The row types this Session actually reached are the cheapest evidence of how far it got.
+        const reached = await recordsOf(sessionId).catch(() => [] as Wire[])
+        facts.push(`timeout on ${sessionId}: lastRows=${JSON.stringify(reached.slice(-6).map(
+          (record: Wire) => `${String(record.type)}@${String(record.seq)}`))}`
+          + ` outcomes=${JSON.stringify(reached.filter((record: Wire) => record.type === 'turn/end')
+            .map((record: Wire) => record.data?.reason?.kind))}`)
+        return await diagnose(`${label} on ${sessionId}`)
       }
-      // The row types this Session actually reached are the cheapest evidence of how far it got.
-      const reached = await recordsOf(sessionId).catch(() => [] as Wire[])
-      facts.push(`timeout on ${sessionId}: lastRows=${JSON.stringify(reached.slice(-6).map(
-        (record: Wire) => `${String(record.type)}@${String(record.seq)}`))}`
-        + ` outcomes=${JSON.stringify(reached.filter((record: Wire) => record.type === 'turn/end')
-          .map((record: Wire) => record.data?.reason?.kind))}`)
-      return await diagnose(`${label} on ${sessionId}`)
+      return records as Wire[]
     },
     async fixtureCalls(): Promise<string> {
       return await readFile(join(cwd, 'base-llm.log'), 'utf8').catch(() => '<absent>')
