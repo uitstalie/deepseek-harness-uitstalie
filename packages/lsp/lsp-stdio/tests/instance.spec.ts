@@ -435,10 +435,25 @@ function processAlive(pid: number): boolean {
 }
 
 /** Wait until a process can no longer execute so temporary-workspace cleanup cannot race handle release. */
+/** The strongest statement this suite can make about a foreign pid, for a timeout report. */
+function describeProcess(pid: number): string {
+  try {
+    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
+    const state = stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3)
+    return `alive in state '${state}' (kill 0 succeeded)`
+  } catch {
+    return processAlive(pid) ? 'alive (kill 0 succeeded)' : 'gone (kill 0 failed)'
+  }
+}
+
 async function waitForProcessExit(pid: number, timeoutMs = 3_000): Promise<void> {
   const started = Date.now()
   while (processAlive(pid)) {
-    if (Date.now() - started > timeoutMs) throw new Error(`process ${pid} did not exit`)
+    const elapsed = Date.now() - started
+    if (elapsed > timeoutMs) {
+      throw new Error(`process ${String(pid)} did not exit within ${String(timeoutMs)}ms; `
+        + `last observed state: ${describeProcess(pid)}, elapsed ${String(elapsed)}ms`)
+    }
     // Bounded poll of an OS-owned fact; there is no event to subscribe to for a foreign pid.
     await new Promise<void>((resolve) => { setTimeout(resolve, 10) })
   }
