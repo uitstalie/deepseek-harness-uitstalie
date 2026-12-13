@@ -11,6 +11,7 @@ import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import type { TestUserConfig } from 'vitest/config'
 import { coverageExemptHeavySuites } from './coverage-exempt.ts'
 import { pnpmInvocation } from './pnpm-invocation.ts'
+import { missingSpecs } from './spec-shortfall.ts'
 
 /** Environment variable selecting the number of instrumented coverage processes. */
 export const COVERAGE_PARTITIONS_ENV = 'DSH_COVERAGE_PARTITIONS'
@@ -644,6 +645,10 @@ export class CoveragePartitionCoordinator {
       const assignments = await this.assignFiles()
       this.assertNonEmptyAssignments(assignments)
       const configPaths = await this.writePartitionConfigs(assignments)
+      // Re-derive each partition's roster from its own config: a run that stops
+      // early must leave a named gap, and the coordinator's own file split is not
+      // an independent witness of what the config selected.
+      const rosters = await this.listRosters(configPaths)
       const commands = assignments.map((_, index) => this.partitionCommand(index + 1, configPaths[index] ?? ''))
       const results = await Promise.all(commands.map(async (command) => {
         console.log(`coverage-partitions: start ${command.label}`)
@@ -659,7 +664,7 @@ export class CoveragePartitionCoordinator {
       reportFailedPartitions(commands, results)
       if (this.shard !== undefined) {
         await this.assertCompleteBlobSet(commands)
-        await this.assertCompleteTestFiles(assignments)
+        await this.assertCompleteTestFiles(assignments, rosters)
         await this.writeShardOutput(this.shard, assignments, commands)
         succeeded = !results.some(commandFailed)
         return succeeded ? 0 : 1
@@ -668,7 +673,7 @@ export class CoveragePartitionCoordinator {
       // run, but the completed partitions' timings are still worth keeping.
       this.persistDurations(this.partitions)
       await this.assertCompleteBlobSet(commands)
-      await this.assertCompleteTestFiles(assignments)
+      await this.assertCompleteTestFiles(assignments, rosters)
 
       const mergeCommand = this.mergeCommand()
       console.log(`coverage-partitions: start ${mergeCommand.label}`)
@@ -838,8 +843,57 @@ export class CoveragePartitionCoordinator {
     }
   }
 
-  /** Require each compact timing report to account for every assigned file exactly once. */
-  private async assertCompleteTestFiles(assignments: readonly (readonly string[])[]): Promise<void> {
+  /** List the specs one partition's config selects, so the roster is re-derived rather than assumed. */
+  private listCommand(index: number, configPath: string): CoverageCommand {
+    const listedPath = join(this.temporaryRoot, `partition-${index}.listed.json`)
+    const invocation = pnpmInvocation([
+      'exec',
+      'vitest',
+      'list',
+      `--config=${this.relativePath(configPath)}`,
+      `--json=${this.relativePath(listedPath)}`,
+    ], { npm_execpath: this.pnpmEntrypoint })
+    return {
+      label: `partition ${index}/${this.partitions} roster`,
+      ...invocation,
+      env: { [COVERAGE_PARTITIONS_ENV]: undefined, [COVERAGE_PARTITION_MODE_ENV]: undefined },
+      cwd: this.root,
+    }
+  }
+
+  /** Run every partition's list command and read the roster it selected. */
+  private async listRosters(configPaths: readonly string[]): Promise<string[][]> {
+    return Promise.all(configPaths.map(async (configPath, index) => {
+      const command = this.listCommand(index + 1, configPath)
+      const result = await this.runCommand(command)
+      if (commandFailed(result)) {
+        throw new Error(`coverage partition ${index + 1}: listing its specs failed (${commandFailureReason(result)})`)
+      }
+      const path = join(this.temporaryRoot, `partition-${index + 1}.listed.json`)
+      const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
+      if (!Array.isArray(parsed)) {
+        throw new Error(`coverage partition ${index + 1}: ${this.relativePath(path)} must contain a JSON array of specs`)
+      }
+      return parsed.map((entry: unknown) => {
+        if (entry === null || typeof entry !== 'object' || !('file' in entry) || typeof entry.file !== 'string') {
+          throw new Error(`coverage partition ${index + 1}: ${this.relativePath(path)} has an entry without a file`)
+        }
+        // `vitest list` reports absolute module paths; a fixture may hand back the
+        // repository-relative spelling the config carries.
+        return isAbsolute(entry.file) ? this.relativePath(entry.file) : entry.file.split('\\').join('/')
+      })
+    }))
+  }
+
+  /**
+   * Require each partition to have run every spec its own config lists, and each
+   * compact timing report to account for every assigned file exactly once. A run
+   * that stops early leaves a named gap instead of a smaller green result.
+   */
+  private async assertCompleteTestFiles(
+    assignments: readonly (readonly string[])[],
+    rosters: readonly (readonly string[])[],
+  ): Promise<void> {
     await Promise.all(assignments.map(async (expected, index) => {
       const path = join(this.temporaryRoot, `partition-${index + 1}.times.json`)
       const report: unknown = JSON.parse(await readFile(path, 'utf8'))
@@ -852,6 +906,13 @@ export class CoveragePartitionCoordinator {
         }
         return result.file
       })
+      const roster = rosters[index] ?? []
+      const neverRan = missingSpecs(roster, actual)
+      if (neverRan.length > 0) {
+        console.error(`coverage partition ${index + 1}: ${String(roster.length - neverRan.length)} of ${String(roster.length)} listed specs ran; never executed:`)
+        for (const file of neverRan) console.error(`  ${file}`)
+        throw new Error(`coverage partition ${index + 1}: listed specs never executed (${String(neverRan.length)})`)
+      }
       const observed = new Set(actual)
       const assigned = new Set(expected)
       const missing = expected.filter(file => !observed.has(file))

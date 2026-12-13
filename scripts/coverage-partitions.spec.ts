@@ -44,12 +44,20 @@ afterEach(async () => {
 })
 
 async function writeBlob(command: CoverageCommand): Promise<void> {
+  const configArgument = command.args.find(argument => argument.startsWith('--config='))
+  if (configArgument === undefined) return
+  const source = await readFile(join(command.cwd, configArgument.slice('--config='.length)), 'utf8')
+  const files = [...source.matchAll(/"([^"\n]+\.spec\.tsx?)"/g)].map(match => match[1]!)
+  // A roster command answers with the specs its config selects; a partition
+  // command writes its blob and the files it ran.
+  const listArgument = command.args.find(argument => argument.startsWith('--json='))
+  if (listArgument !== undefined) {
+    await writeFile(join(command.cwd, listArgument.slice('--json='.length)), `${JSON.stringify(files.map(file => ({ file })))}\n`)
+    return
+  }
   if (command.blobPath === undefined) return
   await mkdir(dirname(command.blobPath), { recursive: true })
   await writeFile(command.blobPath, '{}')
-  const configArgument = command.args.find(argument => argument.startsWith('--config='))!
-  const source = await readFile(join(command.cwd, configArgument.slice('--config='.length)), 'utf8')
-  const files = [...source.matchAll(/"([^"\n]+\.spec\.tsx?)"/g)].map(match => match[1]!)
   const reportArgument = command.args.find(argument => argument.startsWith('--outputFile.fileTimes='))!
   await writeFile(join(command.cwd, reportArgument.slice('--outputFile.fileTimes='.length)), JSON.stringify(files.map(file => ({ file, duration: 0 }))))
 }
@@ -75,7 +83,9 @@ async function runCoordinatorReadingConfigs(
   const configContents = new Map<string, string>()
   const runCommand = vi.fn(async (command: CoverageCommand) => {
     const configArgument = command.args.find(argument => argument.startsWith('--config='))
-    if (configArgument !== undefined) {
+    // A roster command carries the same config; the test reads the configs the
+    // partitions actually run with.
+    if (configArgument !== undefined && !command.label.endsWith(' roster')) {
       configContents.set(command.label, await readFile(join(root, configArgument.slice('--config='.length)), 'utf8'))
     }
     await writeBlob(command)
@@ -489,7 +499,7 @@ describe('coverage partition coordinator', () => {
       root, partitions: 2, pnpmEntrypoint: '/pnpm.cjs', files: ['a.spec.ts', 'b.spec.ts'], runCommand,
     })
     await expect(coordinator.run()).rejects.toThrow()
-    expect(runCommand).toHaveBeenCalledTimes(2)
+    expect(runCommand).toHaveBeenCalledTimes(4)
     await expect(access(join(root, 'coverage/.partitioned/vitest-partition-1.config.ts'))).resolves.toBeUndefined()
   })
 
@@ -525,7 +535,9 @@ describe('coverage partition coordinator', () => {
     // before the blob write is Vitest's reporter ordering, not a command the
     // coordinator builds.
     const specDirectory = dirname(fileURLToPath(import.meta.url))
-    for (const command of commands.slice(0, 2)) {
+    // Roster commands only list a partition's specs; the reporters belong to the
+    // run commands that execute them.
+    for (const command of commands.filter(candidate => !candidate.label.endsWith(' roster')).slice(0, 2)) {
       expect(command.args).not.toContain('--reporter=blob')
       for (const [suffix, name] of [
         ['coverage-shard-blob-reporter.ts', 'coverage blob filter'],
@@ -548,7 +560,9 @@ describe('coverage partition coordinator', () => {
     const runCommand = vi.fn(async (command: CoverageCommand) => {
       commands.push(command)
       const configArgument = command.args.find(argument => argument.startsWith('--config='))
-      if (configArgument !== undefined) {
+      // Roster commands carry the same config; this test reads the configs the
+      // partitions actually run with.
+      if (configArgument !== undefined && !command.label.endsWith(' roster')) {
         partitionConfigs.push(await readFile(join(root, configArgument.slice('--config='.length)), 'utf8'))
       }
       await writeBlob(command)
@@ -566,12 +580,15 @@ describe('coverage partition coordinator', () => {
     await expect(coordinator.run()).resolves.toBe(0)
 
     expect(commands.map(command => command.label)).toEqual([
+      'partition 1/3 roster',
+      'partition 2/3 roster',
+      'partition 3/3 roster',
       'partition 1/3',
       'partition 2/3',
       'partition 3/3',
       'merged coverage report',
     ])
-    for (const command of commands.slice(0, 3)) {
+    for (const command of commands.filter(candidate => candidate.label.startsWith('partition ') && !candidate.label.endsWith(' roster'))) {
       expect(command.command).toBe(process.execPath)
       expect(command.args[0]).toBe('/pnpm.cjs')
       expect(command.args).toEqual(expect.arrayContaining([
@@ -605,7 +622,7 @@ describe('coverage partition coordinator', () => {
       expect(source).toContain("from '../../scripts/coverage-fork-diagnostics.ts'")
       expect(source).toContain('pool: coverageForkPool')
     }
-    const mergeCommand = commands[3]
+    const mergeCommand = commands.find(command => command.label === 'merged coverage report')
     if (mergeCommand === undefined) throw new Error('coverage merge command was not observed')
     expect(mergeCommand.args).toContain('--coverage')
     expect(mergeCommand.args.some(argument => argument.startsWith('--merge-reports='))).toBe(true)
@@ -674,7 +691,7 @@ describe('coverage partition coordinator', () => {
     })
 
     await expect(coordinator.run()).resolves.toBe(0)
-    expect(commands).toHaveLength(3)
+    expect(commands).toHaveLength(5)
     for (const command of commands) {
       expect(command.command).toBe('/tools/pnpm')
       expect(command.args[0]).toBe('exec')
@@ -703,7 +720,7 @@ describe('coverage partition coordinator', () => {
     expect(reported).toHaveBeenCalledWith(
       'coverage-partitions: output tail for partition 2/2:\nspecific Vitest failure',
     )
-    expect(runCommand).toHaveBeenCalledTimes(3)
+    expect(runCommand).toHaveBeenCalledTimes(5)
   })
 
   it('rejects a missing partition blob before merge', async () => {
@@ -721,14 +738,14 @@ describe('coverage partition coordinator', () => {
     })
 
     await expect(coordinator.run()).rejects.toThrow('coverage partitions produced')
-    expect(runCommand).toHaveBeenCalledTimes(2)
+    expect(runCommand).toHaveBeenCalledTimes(4)
   })
 
   it('reports signal termination before missing-blob validation', async () => {
     const root = await temporaryRoot()
     const reported = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const runCommand = vi.fn(async (command: CoverageCommand) => {
-      if (command.label === 'partition 1/2') await writeBlob(command)
+      if (command.label === 'partition 1/2' || command.label.endsWith(' roster')) await writeBlob(command)
       return command.label === 'partition 2/2'
         ? { exitCode: null, signalCode: 'SIGTERM' as const }
         : passed
@@ -743,6 +760,33 @@ describe('coverage partition coordinator', () => {
 
     await expect(coordinator.run()).rejects.toThrow('coverage partitions produced')
     expect(reported).toHaveBeenCalledWith('coverage-partitions: FAIL partition 2/2 (signal SIGTERM)')
+  })
+
+  it('names the specs a partition listed but never ran', async () => {
+    const root = await temporaryRoot()
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const runCommand = vi.fn(async (command: CoverageCommand) => {
+      await writeBlob(command)
+      // The partition stops after its first file: the timing report it leaves
+      // behind accounts for one spec while its own config lists two.
+      if (command.label === 'partition 1/2') {
+        const reportArgument = command.args.find(argument => argument.startsWith('--outputFile.fileTimes='))!
+        const reportPath = join(root, reportArgument.slice('--outputFile.fileTimes='.length))
+        const report = JSON.parse(await readFile(reportPath, 'utf8')) as Array<{ file: string; duration: number }>
+        await writeFile(reportPath, JSON.stringify(report.slice(0, 1)))
+      }
+      return passed
+    })
+    const coordinator = new CoveragePartitionCoordinator({
+      root,
+      partitions: 2,
+      pnpmEntrypoint: '/pnpm.cjs',
+      files: ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts'],
+      runCommand,
+    })
+
+    await expect(coordinator.run()).rejects.toThrow('listed specs never executed (1)')
+    expect(reported).toHaveBeenCalledWith('coverage partition 1: 1 of 2 listed specs ran; never executed:')
   })
 
   it('waits for every partition after one spawn failure', async () => {
@@ -768,7 +812,7 @@ describe('coverage partition coordinator', () => {
     await expect(coordinator.run()).resolves.toBe(1)
     expect(reported).toHaveBeenCalledWith('coverage-partitions: FAIL partition 1/2 (spawn unavailable)')
     expect(secondFinished).toBe(true)
-    expect(runCommand).toHaveBeenCalledTimes(3)
+    expect(runCommand).toHaveBeenCalledTimes(5)
   })
 
   it('unlinks a link-shaped coverage path without touching its target', async () => {
@@ -871,8 +915,10 @@ describe('coverage file shards', () => {
 
     await expect(coordinator.run()).resolves.toBe(0)
 
-    expect(commands.map(command => command.label)).toEqual(['partition 1/2', 'partition 2/2'])
-    expect(commands.map(command => command.env[COVERAGE_FULL_MAP_ENV])).toEqual([undefined, undefined])
+    expect(commands.map(command => command.label)).toEqual([
+      'partition 1/2 roster', 'partition 2/2 roster', 'partition 1/2', 'partition 2/2',
+    ])
+    expect(commands.map(command => command.env[COVERAGE_FULL_MAP_ENV])).toEqual([undefined, undefined, undefined, undefined])
     const directory = join(root, COVERAGE_SHARD_DIRECTORY)
     const manifest = JSON.parse(await readFile(join(directory, 'shard.json'), 'utf8')) as { shard: string; files: string[]; blobs: string[] }
     expect(manifest).toEqual({
@@ -891,7 +937,7 @@ describe('coverage file shards', () => {
     const { coordinator } = await shardCoordinator(1, commands)
 
     await expect(coordinator.run()).resolves.toBe(0)
-    expect(commands.map(command => command.env[COVERAGE_FULL_MAP_ENV])).toEqual(['1', undefined])
+    expect(commands.map(command => command.env[COVERAGE_FULL_MAP_ENV])).toEqual([undefined, undefined, '1', undefined])
   })
 
   /** Write one shard output directory as the report job downloads it. */
