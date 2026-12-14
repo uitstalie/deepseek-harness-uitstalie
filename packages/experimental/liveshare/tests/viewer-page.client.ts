@@ -17,7 +17,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { AppWebEntry } from '@deepseek-ai/dsh-client-web'
 import { createClientModuleSystem } from '@deepseek-ai/dsh-client-modules/client'
@@ -67,18 +67,18 @@ async function generateRemoteFaces(): Promise<void> {
   stagingDir = dir
   // The generator is Host-face Node code, so this jsdom module loads it by path rather than by a
   // static import the client program would have to type.
-  const generatorModule = join(testsDir, 'viewer-remote-faces.ts')
+  const generatorModule = pathToFileURL(join(testsDir, 'viewer-remote-faces.ts')).href
   const { generateViewerRemoteFaces } = await import(/* @vite-ignore */ generatorModule) as RemoteFaceGenerator
   const faces = generateViewerRemoteFaces(workspaceRoot, dir)
   const assembly = readFileSync(join(workspaceRoot, 'packages/api/remotes/src/client/index.ts'), 'utf8')
     .replace(/^(import \w+ from )'(@deepseek-ai\/[^']+)\/remote'$/gmu, (_line, head: string, name: string) => {
       const file = faces.get(name)
       if (file === undefined) throw new Error(`viewer page: no generated Remote face for ${name}`)
-      return `${head}${JSON.stringify(file)}`
+      return `${head}${JSON.stringify(pathToFileURL(file).href)}`
     })
   const assemblyFile = join(dir, 'api-remotes-client.ts')
   writeFileSync(assemblyFile, assembly)
-  vi.doMock('@deepseek-ai/dsh-api-remotes/client', () => import(/* @vite-ignore */ assemblyFile))
+  vi.doMock('@deepseek-ai/dsh-api-remotes/client', () => import(/* @vite-ignore */ pathToFileURL(assemblyFile).href))
   const accessFace = faces.get(REMOTE_ACCESS_PACKAGE)
   if (accessFace === undefined) throw new Error(`viewer page: no generated Remote face for ${REMOTE_ACCESS_PACKAGE}`)
   // The plugin's own `/remote` import must name the generated face in its source: module resolution
@@ -91,11 +91,11 @@ async function generateRemoteFaces(): Promise<void> {
     throw new Error(`viewer page: ${REMOTE_ACCESS_PACKAGE}/client no longer imports its Remote face`)
   }
   const accessClient = accessClientSource
-    .replace(accessRemoteImport, `from ${JSON.stringify(accessFace)}`)
-    .replace(/from '(\.\.?\/[^']+)'/gu, (_clause, path: string) => `from ${JSON.stringify(resolve(accessClientDir, path))}`)
+    .replace(accessRemoteImport, `from ${JSON.stringify(pathToFileURL(accessFace).href)}`)
+    .replace(/from '(\.\.?\/[^']+)'/gu, (_clause, path: string) => `from ${JSON.stringify(pathToFileURL(resolve(accessClientDir, path)).href)}`)
   const accessClientFile = join(dir, 'api-remote-access-client.ts')
   writeFileSync(accessClientFile, accessClient)
-  vi.doMock(`${REMOTE_ACCESS_PACKAGE}/client`, () => import(/* @vite-ignore */ accessClientFile))
+  vi.doMock(`${REMOTE_ACCESS_PACKAGE}/client`, () => import(/* @vite-ignore */ pathToFileURL(accessClientFile).href))
 }
 
 /**
