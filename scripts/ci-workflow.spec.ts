@@ -63,7 +63,7 @@ function expectCoverageReportTimingOrder(
 }
 
 describe('CI workflow', () => {
-  it('keeps at most twenty-nine worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
+  it('keeps at most forty worker jobs active across PR workflows while Python runtime targets follow the SDK suite', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const ciWindows = loadWorkflow('.github/workflows/ci-windows.yml')
     const ciPython = loadWorkflow('.github/workflows/ci-python.yml')
@@ -91,17 +91,20 @@ describe('CI workflow', () => {
     expect(workflowJob(ci, 'all-checks-passed').needs).toContain('node-compat')
     // The web snapshot lanes are the only other matrix: one job, one runner per lane.
     const webSnapshot = workflowJob(ci, 'node-24-web-snapshot')
-    expect(webSnapshot.strategy).toEqual({ 'fail-fast': false, matrix: { shard: ['serial', '1/4', '2/4', '3/4', '4/4'] } })
+    expect(webSnapshot.strategy).toEqual({
+      'fail-fast': false,
+      matrix: { shard: ['serial', '1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8'] },
+    })
     const webSnapshotShards = isRecord(webSnapshot.strategy) && isRecord(webSnapshot.strategy.matrix)
       && Array.isArray(webSnapshot.strategy.matrix.shard) ? webSnapshot.strategy.matrix.shard.length : 0
-    // Coverage runs four instrumented file shards as one matrix; its report job
+    // Coverage runs eight instrumented file shards as one matrix; its report job
     // starts only after every shard finishes.
     const coverage = workflowJob(ci, 'node-24-coverage')
-    expect(coverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
-    expect(coverage.name).toBe('node 24 / coverage ${{ matrix.shard }}/4')
+    expect(coverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } })
+    expect(coverage.name).toBe('node 24 / coverage ${{ matrix.shard }}/8')
     const coverageLanes = isRecord(coverage.strategy) && isRecord(coverage.strategy.matrix)
       && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
-    expect(coverageLanes).toBe(4)
+    expect(coverageLanes).toBe(8)
     expect(workflowJob(ci, 'node-24-coverage-report').needs).toEqual(['push-gate', 'node-24-coverage'])
     // The merge is CPU- and heap-bound; it runs on 8-vCPU pools. This fork has
     // no self-hosted labels, so the failover chain keeps its in-house pool and
@@ -110,13 +113,13 @@ describe('CI workflow', () => {
     expect(reportRunner).toContain("'blacksmith-8vcpu-ubuntu-2404'")
     expect(reportRunner).toContain('vm-backup')
     expect(reportRunner).toContain("'ubuntu-latest'")
-    // Windows coverage has the same two-shard fan-out and merged report.
+    // Windows coverage has the same eight-shard fan-out and merged report.
     const windowsCoverage = workflowJob(ciWindows, 'windows-coverage')
-    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
-    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/4')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/8')
     const windowsCoverageLanes = isRecord(windowsCoverage.strategy) && isRecord(windowsCoverage.strategy.matrix)
       && Array.isArray(windowsCoverage.strategy.matrix.shard) ? windowsCoverage.strategy.matrix.shard.length : 0
-    expect(windowsCoverageLanes).toBe(4)
+    expect(windowsCoverageLanes).toBe(8)
     expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toEqual(['push-gate', 'windows-coverage', 'windows-coverage-exempt'])
     const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
     expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
@@ -189,20 +192,20 @@ describe('CI workflow', () => {
 
     // Python's runtime targets start only after the SDK suite; Windows starts
     // immediately. Plan and wheel stages precede the two-target matrix.
-    // Windows coverage counts its two shards, and the publisher smoke now
+    // Windows coverage counts its eight shards, and the publisher smoke now
     // overlaps the build; the report job starts after the shards and is not
     // counted.
     const windowsActive = windowsJobs.length + windowsCoverageLanes + 1
     // The lint lane owns its own runner, so it raises the ceiling by one; the
     // self-hosted failover pool is still admitted only up to its own limit.
     // The web snapshot lanes take the one slot the pool had left: their pool
-    // shards each run about a quarter of the browser files and the serial
+    // shards each run about an eighth of the browser files and the serial
     // owners run on their own runner, which no longer lets a failing serial
     // file strand a pool share.
     // The build job and the jobs that need it never run together, so the
     // Linux peak is the larger of two phases: the build beside the jobs that
     // do not need it, or its downstream jobs beside them. Coverage counts its
-    // two shards and the benchmarks their two phases; the coverage and
+    // eight shards and the benchmarks their two phases; the coverage and
     // benchmark report jobs start after them and are not counted.
     const needsBuild = (job: unknown): boolean => isRecord(job) && [job.needs].flat().includes('node-24-build')
     expect(ordinaryJobs.map(([name]) => name)).toContain('node-24-build')
@@ -216,8 +219,8 @@ describe('CI workflow', () => {
     const linuxActive = Math.max(whileBuilding, onBuildOutput)
     const beforeSdk = linuxActive + compatibilityLimit + windowsActive + 1
     const afterSdk = linuxActive + compatibilityLimit + windowsActive + Math.max(1, targets.split(',').length)
-    expect(beforeSdk).toBeLessThanOrEqual(29)
-    expect(afterSdk).toBeLessThanOrEqual(29)
+    expect(beforeSdk).toBeLessThanOrEqual(40)
+    expect(afterSdk).toBeLessThanOrEqual(40)
   })
 
   it('keeps required PR verdicts covering runtime and publisher jobs', () => {
@@ -780,10 +783,10 @@ describe('CI workflow', () => {
       expect(install!.run).not.toContain('$cloneFlag')
     }
 
-    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/4')
-    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4] } })
+    expect(windowsCoverage.name).toBe('windows node 24 / coverage ${{ matrix.shard }}/8')
+    expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } })
     expect(windowsCoverage.env).toMatchObject({
-      DSH_COVERAGE_SHARD: '${{ matrix.shard }}/4',
+      DSH_COVERAGE_SHARD: '${{ matrix.shard }}/8',
       DSH_COVERAGE_PARTITIONS: "${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}",
     })
     const coverageSteps = windowsCoverage.steps as unknown[]

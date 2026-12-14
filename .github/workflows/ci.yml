@@ -144,9 +144,9 @@ jobs:
 
 
   # Enterprise jobs isolate coverage, static analysis, and the build-backed
-  # tail. Coverage runs two file shards on separate runners and merges them on
+  # tail. Coverage runs eight file shards on separate runners and merges them on
   # one small report runner. The build job
-  # owns the only Linux artifact build; the consumer job and the two web
+  # owns the only Linux artifact build; the consumer job and the eight web
   # snapshot shards restore its output instead of rebuilding.
   #
   # FAILOVER (Linux): each Linux enterprise job resolves its pool through the
@@ -249,16 +249,16 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    # Four instrumented file shards run on separate runners; the first also
+    # Eight instrumented file shards run on separate runners; the first also
     # runs the uninstrumented heavy suites. node-24-coverage-report merges the
     # shard blobs and owns the thresholds and the duration history.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: node 24 / coverage ${{ matrix.shard }}/4
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: node 24 / coverage ${{ matrix.shard }}/8
     env:
-      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/4
+      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/8
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -518,7 +518,7 @@ jobs:
       - name: Download coverage shard blobs
         uses: actions/download-artifact@v8.0.1
         with:
-          # Four instrumented shards plus the exempt job's durations.
+          # Eight instrumented shards plus the exempt job's durations.
           pattern: coverage-blobs-*
           path: ${{ runner.temp }}/coverage-shards
 
@@ -1103,7 +1103,7 @@ jobs:
         # `serial` runs the files that rewrite the shared build output, one at a
         # time on its own runner, so a failing serial file cannot keep a pool
         # shard from running its share. The pool shards are weighted by file size.
-        shard: ['serial', '1/4', '2/4', '3/4', '4/4']
+        shard: ['serial', '1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
     name: node 24 / web snapshots ${{ matrix.shard }}
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
