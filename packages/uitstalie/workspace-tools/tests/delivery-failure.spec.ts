@@ -4,7 +4,12 @@
  * a thrown stack.
  */
 import { expect, test } from 'vitest'
-import { DELIVERY_ERROR_MAX_CHARS, requestDelivery } from '../src/delivery.ts'
+import {
+  DELIVERY_ERROR_MAX_CHARS,
+  messageDeliveryController,
+  requestDelivery,
+  sessionArchiveState,
+} from '../src/delivery.ts'
 import type { MessagePrompt } from '../src/delivery.ts'
 
 const signal = new AbortController().signal
@@ -90,4 +95,25 @@ test('a long refusal is bounded to the recorded length', async () => {
   expect(outcome.accepted).toBe(false)
   expect(outcome.error?.length).toBeLessThanOrEqual(DELIVERY_ERROR_MAX_CHARS)
   expect(outcome.error?.endsWith('…')).toBe(true)
+})
+
+test('a context that cannot be read has no delivery controller', () => {
+  expect(messageDeliveryController({} as never)).toBeUndefined()
+})
+
+test('a controller service without the prompt verb is not a delivery controller', () => {
+  const ctx = { get: (key: string) => (key === 'sessionController' ? { create: async () => ({}) } : undefined) }
+
+  expect(messageDeliveryController(ctx as never)).toBeUndefined()
+})
+
+test('an absent workspace registry leaves the archive state unknown', () => {
+  expect(sessionArchiveState({ get: () => undefined } as never, 'session-target')).toBe('unknown')
+})
+
+test('a registry that archived the Session reports it', () => {
+  const ctx = { get: (key: string) => (key === 'workspaceRegistry' ? { archivedSessionIds: ['session-target'] } : undefined) }
+
+  expect(sessionArchiveState(ctx as never, 'session-target')).toBe('archived')
+  expect(sessionArchiveState(ctx as never, 'another-session')).toBe('active')
 })
