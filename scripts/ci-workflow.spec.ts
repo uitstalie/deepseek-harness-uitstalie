@@ -102,7 +102,7 @@ describe('CI workflow', () => {
     const coverageLanes = isRecord(coverage.strategy) && isRecord(coverage.strategy.matrix)
       && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
     expect(coverageLanes).toBe(4)
-    expect(workflowJob(ci, 'node-24-coverage-report').needs).toBe('node-24-coverage')
+    expect(workflowJob(ci, 'node-24-coverage-report').needs).toEqual(['push-gate', 'node-24-coverage'])
     // The merge is CPU- and heap-bound; it runs on 8-vCPU pools. This fork has
     // no self-hosted labels, so the failover chain keeps its in-house pool and
     // ends on hosted Linux.
@@ -117,7 +117,7 @@ describe('CI workflow', () => {
     const windowsCoverageLanes = isRecord(windowsCoverage.strategy) && isRecord(windowsCoverage.strategy.matrix)
       && Array.isArray(windowsCoverage.strategy.matrix.shard) ? windowsCoverage.strategy.matrix.shard.length : 0
     expect(windowsCoverageLanes).toBe(4)
-    expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toEqual(['windows-coverage', 'windows-coverage-exempt'])
+    expect(workflowJob(ciWindows, 'windows-coverage-report').needs).toEqual(['push-gate', 'windows-coverage', 'windows-coverage-exempt'])
     const windowsReportRunner = String(workflowJob(ciWindows, 'windows-coverage-report')['runs-on'])
     expect(windowsReportRunner).toContain("'blacksmith-8vcpu-windows-2025'")
     expect(windowsReportRunner).toContain('dsh-win-ci')
@@ -130,9 +130,10 @@ describe('CI workflow', () => {
     })
     const benchPhases = isRecord(bench.strategy) && isRecord(bench.strategy.matrix)
       && Array.isArray(bench.strategy.matrix.include) ? bench.strategy.matrix.include.length : 0
-    expect(workflowJob(ci, 'node-24-bench-report').needs).toBe('node-24-bench')
+    expect(workflowJob(ci, 'node-24-bench-report').needs).toEqual(['push-gate', 'node-24-bench'])
+    // The push gate runs alone before any worker, so it is not a worker slot.
     const ordinaryJobs = Object.entries(ci.jobs)
-      .filter(([name]) => !['node-compat', 'all-checks-passed', 'publisher-isolated', 'node-24-web-snapshot', 'node-24-coverage', 'node-24-coverage-report', 'node-24-bench', 'node-24-bench-report'].includes(name))
+      .filter(([name]) => !['push-gate', 'node-compat', 'all-checks-passed', 'publisher-isolated', 'node-24-web-snapshot', 'node-24-coverage', 'node-24-coverage-report', 'node-24-bench', 'node-24-bench-report'].includes(name))
     for (const [name, job] of ordinaryJobs) {
       if (!isRecord(job)) throw new TypeError(`${name} must define a job`)
       expect(job).not.toHaveProperty('strategy')
@@ -140,14 +141,14 @@ describe('CI workflow', () => {
     }
     // Publisher smokes, compatibility legs, and the Windows build start
     // independently of one another; the verdicts still require all of them.
-    expect(compatibility.needs).toBeUndefined()
+    expect(compatibility.needs).toBe('push-gate')
     // This fork's target platforms are Linux and native Windows: the Linux
     // publisher smoke is one lane in ci.yml and the Windows one is one lane in
     // ci-windows.yml, with no os matrix and no macOS lane left anywhere.
     expect(workflowJob(ci, 'publisher-isolated').strategy).toBeUndefined()
     expect(workflowJob(ciWindows, 'windows-publisher').strategy).toBeUndefined()
     const publisherLanes = 1
-    expect(workflowJob(ciWindows, 'windows-build').needs).toBeUndefined()
+    expect(workflowJob(ciWindows, 'windows-build').needs).toBe('push-gate')
     expect(workflowJob(ciWindows, 'windows-publisher').defaults).toEqual({ run: { shell: 'pwsh' } })
     // Python reports its own required verdict, so neither its jobs nor a
     // reusable workflow caller remain in the Linux or Windows workflow.
@@ -162,7 +163,7 @@ describe('CI workflow', () => {
     expect(runtime.with).toMatchObject({ targets: 'node24-linux-x64,node24-win-x64' })
     expect(runtime.uses).toBe('./.github/workflows/build-exe-for-python-sdk.yml')
     const windowsJobs = Object.entries(ciWindows.jobs)
-      .filter(([name]) => !['windows-checks-passed', 'windows-publisher', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report'].includes(name))
+      .filter(([name]) => !['push-gate', 'windows-checks-passed', 'windows-publisher', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report'].includes(name))
     for (const [name, job] of windowsJobs) {
       if (!isRecord(job)) throw new TypeError(`${name} must define a job`)
       expect(job).not.toHaveProperty('strategy')
@@ -260,8 +261,10 @@ describe('CI workflow', () => {
     // job and required too.
     expect(blocking).toContain('node-24-coverage')
     expect(blocking).toContain('node-24-coverage-exempt')
-    // Every blocking lane must contribute to a branch-protection verdict.
-    expect(blocking.sort()).toEqual([
+    // Every blocking lane must contribute to a branch-protection verdict. Both
+    // verdicts require the same push gate, so the inventory is compared as a set
+    // of lanes rather than as one row per verdict listing.
+    expect([...new Set(blocking)].sort()).toEqual([
       'node-24',
       'node-24-bench',
       'node-24-build',
@@ -274,6 +277,7 @@ describe('CI workflow', () => {
       'node-24-web-snapshot',
       'node-compat',
       'publisher-isolated',
+      'push-gate',
       'python-runtime',
       'python-sdk',
       'windows-build',
@@ -285,6 +289,50 @@ describe('CI workflow', () => {
     ])
   })
 
+  it('batches cli-desktop pushes behind one five-commit gate in each workflow', () => {
+    for (const file of ['ci.yml', 'ci-windows.yml']) {
+      const workflow = loadWorkflow('.github/workflows/' + file)
+      if (!isRecord(workflow.jobs)) throw new TypeError(`${file} must define jobs`)
+      const jobs = workflow.jobs
+      const gate = workflowJob(workflow, 'push-gate')
+      expect(gate.name).toBe('push gate')
+      // Batching reads this repository's run list and commit comparison only.
+      expect(gate.permissions).toEqual({ actions: 'read', contents: 'read' })
+      expect(gate.outputs).toEqual({ should_run: '${{ steps.decide.outputs.should_run }}' })
+      expect(gate['timeout-minutes']).toBe(5)
+      expect(gate.needs).toBeUndefined()
+      if (!Array.isArray(gate.steps)) throw new TypeError(`${file} push gate must define steps`)
+      const decide = gate.steps.find((step): step is Record<string, unknown> & { run: string } => (
+        isRecord(step) && step.id === 'decide' && typeof step.run === 'string'
+      ))
+      expect(decide, `${file} push gate must define the deciding step`).toBeDefined()
+      const script = decide!.run
+      // Pull requests, manual dispatches, and re-runs are verdicts and operator
+      // decisions: only a push batches.
+      expect(script).toContain('threshold=5')
+      expect(script).toContain("if [ \"$EVENT_NAME\" != 'push' ] || [ \"$RUN_ATTEMPT\" -gt 1 ]; then")
+      // A batched push leaves a gate-only run behind, so the baseline is the
+      // newest run of this workflow that executed jobs, and the distance between
+      // their heads is what the five-commit policy counts.
+      expect(script).toContain('gh run list')
+      expect(script).toContain('.conclusion != "skipped"')
+      expect(script).toContain('gh api')
+      expect(script).toContain('.ahead_by')
+      // The skip has to be readable from the run: what the gate counted, what it
+      // compared, and that a batch runs at five commits.
+      expect(script).toContain('::warning::Batched:')
+      expect(script).toContain('$GITHUB_STEP_SUMMARY')
+      // Every other job, the verdicts included, holds on the one output: a
+      // batched push runs this gate and nothing else.
+      for (const [name, job] of Object.entries(jobs)) {
+        if (name === 'push-gate') continue
+        if (!isRecord(job)) throw new TypeError(`${file} ${name} must define a job`)
+        expect([job.needs].flat(), `${file} ${name} must need the push gate`).toContain('push-gate')
+        expect(String(job.if), `${file} ${name} must hold on the push gate`).toContain("needs.push-gate.outputs.should_run == 'true'")
+      }
+    }
+  })
+
   it('type-checks pull requests a second time with the other TypeScript major, after the build', () => {
     const ci = loadWorkflow('.github/workflows/ci.yml')
     const crossCheck = workflowJob(ci, 'node-24-typecheck-cross-check')
@@ -293,10 +341,10 @@ describe('CI workflow', () => {
       throw new TypeError('The cross-check and lint jobs must define steps')
     }
     expect(crossCheck.name).toBe('node 24 / typecheck (other TypeScript major)')
-    expect(crossCheck.needs).toBe('node-24-build')
+    expect(crossCheck.needs).toEqual(['push-gate', 'node-24-build'])
     // This fork gates pushes to cli-desktop as well as pull requests, so the
     // second type check runs on both events.
-    expect(crossCheck.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
+    expect(crossCheck.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'")
     expect(crossCheck['runs-on']).toBe(lint['runs-on'])
     // Serial steps keep the two faces' compilations apart; a required check must not fail intermittently.
     expect(crossCheck.env).toEqual({ DSH_GATE_CONCURRENCY: '1' })
@@ -691,8 +739,8 @@ describe('CI workflow', () => {
       // Every lane here runs on pull requests and pushes. The report job also
       // runs when a shard failed, so it can record that shard's durations.
       expect(job.if).toBe(jobName === 'windows-coverage-report'
-        ? "${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}"
-        : "(github.event_name == 'pull_request' || github.event_name == 'push')")
+        ? "${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}"
+        : "(github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'")
     }
 
     // windows-build runs the blocking build/site pair.
@@ -744,7 +792,7 @@ describe('CI workflow', () => {
     ))
     expect(coverageCommands.map(step => step.run)).toContain('pnpm run check:ci:coverage-shard')
     expect(windowsCoverageReport.name).toBe('windows node 24 / coverage report')
-    expect(windowsCoverageReport.needs).toEqual(['windows-coverage', 'windows-coverage-exempt'])
+    expect(windowsCoverageReport.needs).toEqual(['push-gate', 'windows-coverage', 'windows-coverage-exempt'])
     expect(windowsCoverageReport['timeout-minutes']).toBe(30)
     const coverageReportSteps = windowsCoverageReport.steps as unknown[]
     const coverageReportCommands = coverageReportSteps.filter((step): step is Record<string, unknown> & { run: string } => (
@@ -841,7 +889,7 @@ describe('CI workflow', () => {
     expect(serialGate!.env).toMatchObject({ DSH_COVERAGE_TEST_TIMEOUT_MS: '90000' })
 
     expect(aggregate.needs).not.toContain('windows')
-    expect(windowsAggregate.needs).toEqual(['windows-publisher', 'windows-build', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report', 'windows-native-tests'])
+    expect(windowsAggregate.needs).toEqual(['push-gate', 'windows-publisher', 'windows-build', 'windows-coverage', 'windows-coverage-exempt', 'windows-coverage-report', 'windows-native-tests'])
     expect(windowsAggregate.name).toBe('windows checks passed')
     expect(windowsAggregate['runs-on']).toBe(aggregate['runs-on'])
     expect(windowsAggregate.if).toBe(aggregate.if)
@@ -1002,8 +1050,8 @@ describe('CI workflow', () => {
     }
     expect(JSON.stringify(benchmark.steps)).not.toContain('DSH_CI_FAILOVER_LINUX')
     // This fork gates pushes to cli-desktop as well as pull requests.
-    expect(benchmark.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push')")
-    expect(benchmark.needs).toBe('node-24-build')
+    expect(benchmark.if).toBe("(github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'")
+    expect(benchmark.needs).toEqual(['push-gate', 'node-24-build'])
     expect(benchmark['continue-on-error']).toBeUndefined()
     expect(aggregate.needs).toContain('node-24-bench')
 
@@ -1014,7 +1062,7 @@ describe('CI workflow', () => {
     for (const mode of ['', 'selfhosted', 'unexpected']) {
       expect(evaluateRunsOn(report['runs-on'], { vars: { DSH_CI_FAILOVER_LINUX: mode } })).toBe('ubuntu-latest')
     }
-    expect(report.if).toBe("${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}")
+    expect(report.if).toBe("${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}")
     expect(JSON.stringify(report.steps)).not.toContain('pnpm install')
   })
 

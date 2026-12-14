@@ -28,7 +28,90 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every job below starts behind this batching gate. A push whose head is
+  # fewer than FIVE commits from the head of the last run of this workflow that
+  # executed jobs skips the run, so a burst of small pushes spends one run
+  # instead of one per push. The gate writes why, to the job summary and as an
+  # annotation, because a batched run holds no other evidence that it was
+  # deliberate. Pull-request runs, manual dispatches, and re-runs never batch:
+  # they are the merge verdict and the operator's escape hatch.
+  push-gate:
+    name: push gate
+    # Batching reads this repository's run list and commit comparison only.
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_run: ${{ steps.decide.outputs.should_run }}
+    steps:
+      - name: Decide whether this push batch runs
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CURRENT_SHA: ${{ github.sha }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          BRANCH: ${{ github.ref_name }}
+          WORKFLOW_FILE: ci.yml
+        run: |
+          set -euo pipefail
+          threshold=5
+
+          # A pull request, a manual dispatch, or a re-run is a verdict or an
+          # operator decision, never a batch candidate.
+          if [ "$EVENT_NAME" != 'push' ] || [ "$RUN_ATTEMPT" -gt 1 ]; then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "Runs on $EVENT_NAME (attempt $RUN_ATTEMPT): batching applies to the first attempt of a push only." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # A batched push leaves its own gate-only run in the list, so the
+          # baseline is the newest run of this workflow on this branch that
+          # executed jobs.
+          last_head=''
+          while IFS=$'\t' read -r run_id head_sha; do
+            [ -n "$head_sha" ] && [ -n "$run_id" ] || continue
+            executed=$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs \
+              --jq '[.jobs[] | select(.status == "completed" and .conclusion != "skipped")] | length')
+            if [ "$executed" -gt 1 ]; then
+              last_head="$head_sha"
+              break
+            fi
+          done < <(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW_FILE" --branch "$BRANCH" \
+            --limit 20 --json databaseId,headSha \
+            --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID}) | \"\(.databaseId)\t\(.headSha)\"")
+
+          if [ -z "$last_head" ]; then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "Runs: no earlier $WORKFLOW_FILE run on $BRANCH executed jobs." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # ahead_by is the count `git rev-list --count <last>..<head>` reports,
+          # read from the compare endpoint because even a blob-less fetch of
+          # this repository's history costs more than this job.
+          if ! distance=$(gh api "repos/$GITHUB_REPOSITORY/compare/${last_head}...${CURRENT_SHA}" --jq .ahead_by); then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "::notice::Cannot compare ${last_head:0:12} with ${CURRENT_SHA:0:12}; running instead of batching."
+            exit 0
+          fi
+
+          if [ "$distance" -lt "$threshold" ]; then
+            echo 'should_run=false' >> "$GITHUB_OUTPUT"
+            echo "::warning::Batched: $distance commit(s) since the last $WORKFLOW_FILE run (${last_head:0:12}); a batch runs at $threshold."
+            echo "Skipped this push: $distance commit(s) since ${last_head:0:12}, the last run that executed jobs. A batch runs from $threshold commits; re-run this run, dispatch manually, or keep pushing." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          echo 'should_run=true' >> "$GITHUB_OUTPUT"
+          echo "Runs: $distance commit(s) since ${last_head:0:12}." >> "$GITHUB_STEP_SUMMARY"
+
   publisher-isolated:
+    needs: push-gate
+    if: needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-4vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -81,7 +164,8 @@ jobs:
   # serial-linux-selfhosted standby lane in ci-master.yml. Native Windows jobs
   # and their separate DSH_CI_FAILOVER_WINDOWS switch live in ci-windows.yml.
   node-24:
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -157,7 +241,8 @@ jobs:
         run: pnpm run check:ci:static
 
   node-24-coverage:
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -296,7 +381,8 @@ jobs:
   # durations; its suites carry no coverage blobs and the merge ignores outputs
   # without a shard manifest.
   node-24-coverage-exempt:
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -375,8 +461,8 @@ jobs:
   # and needs several GB of heap: a 2-vCPU runner took 154s against ~30s on the
   # former 16-vCPU lane (run 44667701311), so this job uses an 8-vCPU runner.
   node-24-coverage-report:
-    needs: node-24-coverage
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    needs: [push-gate, node-24-coverage]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -462,7 +548,8 @@ jobs:
   # full rerun. The lane compiles package declarations because oxlint's
   # type-aware rules read them.
   node-24-lint:
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -528,8 +615,8 @@ jobs:
   # phase `last` the browser, animation-frame, and fresh-child cases that need
   # an idle runner (SERIAL_BENCH_FILES in scripts/run-bench-suite.ts).
   node-24-bench:
-    needs: node-24-build
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: [push-gate, node-24-build]
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-4vcpu-ubuntu-2404'
           || 'ubuntu-24.04' }}
@@ -648,8 +735,8 @@ jobs:
   # after a failing budget. The benchmark verdict comes from node-24-bench, so
   # this job stays out of all-checks-passed.
   node-24-bench-report:
-    needs: node-24-bench
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    needs: [push-gate, node-24-bench]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-2vcpu-ubuntu-2404'
           || 'ubuntu-latest' }}
@@ -694,7 +781,8 @@ jobs:
   # for the downstream consumer and web snapshot jobs, which restore it
   # instead of rebuilding.
   node-24-build:
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -805,8 +893,8 @@ jobs:
   # compiles a clean checkout: that compiler does not accept the incremental
   # state of the build output.
   node-24-typecheck-cross-check:
-    needs: node-24-build
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: [push-gate, node-24-build]
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -864,8 +952,8 @@ jobs:
         run: pnpm run typecheck:cross-check
 
   node-24-consumers:
-    needs: node-24-build
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: [push-gate, node-24-build]
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -1001,8 +1089,8 @@ jobs:
           fi
 
   node-24-web-snapshot:
-    needs: node-24-build
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    needs: [push-gate, node-24-build]
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
@@ -1167,9 +1255,10 @@ jobs:
         run: pnpm run check:ci:web-snapshot-prebuilt
 
   node-compat:
+    needs: push-gate
     # Both supported versions run together and independently of the publisher
     # smokes; all-checks-passed still requires both jobs.
-    if: (github.event_name == 'pull_request' || github.event_name == 'push')
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
     # Under the selfhosted leg this job admits only repository-owned PR code
     # to the persistent shared VM; the blacksmith branch targets ephemeral
     # runners and carries none of those predicates.
@@ -1305,8 +1394,8 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [publisher-isolated, node-24, node-24-coverage, node-24-coverage-exempt, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    needs: [push-gate, publisher-isolated, node-24, node-24-coverage, node-24-coverage-exempt, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     steps:
       - name: Fail if any needed job did not succeed
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
