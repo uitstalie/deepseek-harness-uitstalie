@@ -326,3 +326,101 @@ test('the decisions action reads the resident set and the archive', async () => 
   const value = valueOf(searched) as { readonly matches?: readonly { readonly id: string }[] }
   expect(value.matches?.map(view => view.id)).toEqual(['decision-live'])
 })
+
+test('a view keeps every optional element the row holds, and a bare row carries no pointer', () => {
+  const full: DecisionRecord = {
+    id: 'decision-full',
+    kind: 'judgment',
+    at: ago(1),
+    request: 'ship it',
+    judgment: 'approved',
+    target: String(workspace.id),
+    result: 'recorded',
+    pointer: { sessionId: 'target-full', seqFrom: 10, seqTo: 12, taskId: 'task-full' },
+    conclusion: 'ship after the fix',
+    reason: 'the regression test is green',
+    dispatcherSessionId: 'session-dispatcher',
+    dispatcherTurn: 4,
+  }
+  const bare: DecisionRecord = {
+    id: 'decision-bare',
+    at: ago(2),
+    request: 'nothing to point at',
+    judgment: 'noted',
+    target: String(workspace.id),
+    result: 'recorded',
+  }
+
+  expect(viewOf(full, { closed: false }, NOW, policyWith(7))).toEqual({
+    id: 'decision-full',
+    kind: 'judgment',
+    at: ago(1),
+    request: 'ship it',
+    judgment: 'approved',
+    target: String(workspace.id),
+    taskId: 'task-full',
+    result: 'recorded',
+    conclusion: 'ship after the fix',
+    reason: 'the regression test is green',
+    dispatcherSessionId: 'session-dispatcher',
+    dispatcherTurn: 4,
+    pointer: { sessionId: 'target-full', seqFrom: 10, seqTo: 12, taskId: 'task-full' },
+  })
+  expect(viewOf(bare, { closed: false }, NOW, policyWith(7))).toEqual({
+    id: 'decision-bare',
+    at: ago(2),
+    request: 'nothing to point at',
+    judgment: 'noted',
+    target: String(workspace.id),
+    result: 'recorded',
+  })
+})
+
+test('a read filters by kind and by the dispatcher turn that recorded it', async () => {
+  await seedLedger([
+    { ...rowOf({ id: 'decision-dispatch-1', at: ago(3) }), dispatcherSessionId: 'session-mine', dispatcherTurn: 1 },
+    { ...rowOf({ id: 'decision-dispatch-2', at: ago(2) }), dispatcherSessionId: 'session-mine', dispatcherTurn: 2 },
+    { ...rowOf({ id: 'decision-other', at: ago(1) }), dispatcherSessionId: 'session-other', dispatcherTurn: 2 },
+    {
+      id: 'decision-judged',
+      kind: 'judgment',
+      at: ago(1),
+      request: 'no dispatch after all',
+      judgment: 'noted',
+      target: String(workspace.id),
+      result: 'recorded',
+      conclusion: 'handled it myself',
+      reason: 'the change was small enough',
+    },
+  ])
+
+  const onlyJudgments = await residentDecisions(mounted.ctx, String(workspace.id), {
+    kind: 'judgment', now: () => NOW,
+  })
+  expect(onlyJudgments.resident.map(view => view.id)).toEqual(['decision-judged'])
+
+  const turnTwo = await residentDecisions(mounted.ctx, String(workspace.id), {
+    kind: 'dispatch', dispatcher: { sessionId: 'session-mine', turn: 2 }, now: () => NOW,
+  })
+  expect(turnTwo.resident.map(view => view.id)).toEqual(['decision-dispatch-2'])
+
+  // Without a turn the same filter keeps every row that Session decided.
+  const wholeSession = await residentDecisions(mounted.ctx, String(workspace.id), {
+    dispatcher: { sessionId: 'session-mine' }, now: () => NOW,
+  })
+  expect(wholeSession.resident.map(view => view.id)).toEqual(['decision-dispatch-1', 'decision-dispatch-2'])
+})
+
+test('the archive read bounds its answer to the requested limit', async () => {
+  // These rows point at a Session but no task, so the archive's closure lookup
+  // reads the empty task id.
+  await seedLedger(Array.from({ length: 3 }, (_, index) => rowOf({
+    id: `decision-${String(index)}`, at: ago(3 - index), request: 'ship the route',
+  })))
+
+  const bounded = await archivedDecisions(mounted.ctx, String(workspace.id), 'route', {
+    policy: policyWith(0), now: () => NOW, limit: 1,
+  })
+
+  expect(bounded.map(view => view.id)).toEqual(['decision-0'])
+})

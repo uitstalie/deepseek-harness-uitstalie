@@ -409,6 +409,38 @@ describe('window maturity', () => {
     })
     expect((await readDualWriteCounters(home))?.lastRollbackDrill?.at).toBeDefined()
   })
+
+  it('keeps the error of a failed rollback rehearsal', async () => {
+    const home = await makeHome()
+    await expect(recordRollbackDrill(home, { ok: false, error: 'archive set differs' }))
+      .resolves.toMatchObject({ lastRollbackDrill: { ok: false, error: 'archive set differs' } })
+  })
+
+  it('names what it lacks when the counters carry no window evidence', () => {
+    const empty = windowMaturity(undefined, NOW)
+    expect(empty.days).toBe(0)
+    expect(empty.ready).toBe(false)
+    // No counter document means no fallback read happened: that condition is the
+    // only one an absent document can satisfy.
+    expect(empty.conditions.map(condition => condition.met)).toEqual([false, false, true, false])
+
+    // A drill that predates the mode start is still a drill; only the window
+    // itself has no evidence.
+    const { modeSince: _since, ...noSince } = counters({
+      lastRollbackDrill: { at: '2026-12-31T00:00:00.000Z', ok: true },
+    })
+    const undated = windowMaturity(noSince, NOW)
+    expect(undated.days).toBe(0)
+    expect(undated.conditions[0]).toMatchObject({ met: false, evidence: expect.stringContaining('never') })
+    expect(undated.conditions[3]?.met).toBe(true)
+
+    const { lastVerify: _verify, ...noVerify } = counters()
+    const unverified = windowMaturity({ ...noVerify, verifyDays: [] }, NOW)
+    expect(unverified.conditions[1]).toMatchObject({
+      met: false, evidence: expect.stringContaining('last verify never ok=false'),
+    })
+    expect(unverified.conditions[1]?.evidence).toContain('verified days none')
+  })
 })
 
 describe('mirror projection', () => {
@@ -590,6 +622,19 @@ describe('read side', () => {
 
     await adoptWorkspaceStorageIndexes(home)
     expect((await readWorkspaceIndexes({ home, mode: 'unified' })).source).toBe('registry')
+  })
+
+  it('names the unified unit as the seed when the index is absent', async () => {
+    // `unified` reads `storages-v3/workspace.json`: a unit there is unmigrated
+    // input, so the refusal must name that file rather than the v2 unit path.
+    const home = await makeHome()
+    await mkdir(join(home, 'storages-v3'), { recursive: true })
+    await writeFile(join(home, 'storages-v3', 'workspace.json'), `${JSON.stringify(LEGACY, undefined, 2)}\n`, 'utf8')
+
+    await expect(readWorkspaceIndexes({ home, mode: 'unified' })).rejects.toMatchObject({
+      code: 'WORKSPACE_STORAGE_INDEX_MISSING',
+      message: expect.stringContaining('storages-v3/workspace.json exists'),
+    })
   })
 
   it('treats a half-present index pair as a defect, not as an absent index', async () => {
