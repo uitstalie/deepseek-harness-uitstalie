@@ -342,7 +342,8 @@ test('reference attaches a citation to a message and a task once and refuses mis
   const message = await mounted.ctx.dshStore.readFile(
     undefined, `workspaces/${String(workspace.id)}/messages/message-1.json`, { scope: 'global' },
   )
-  expect(JSON.parse(message.text ?? '{}').references).toHaveLength(1)
+  const storedMessage = JSON.parse(message.text ?? '{}') as { references?: readonly unknown[] }
+  expect(storedMessage.references).toHaveLength(1)
 
   // A reference with no target reports no attachment.
   const untargeted = await artifacts(caller, {

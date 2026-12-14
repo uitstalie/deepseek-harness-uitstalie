@@ -29,8 +29,8 @@ async function home(): Promise<string> {
 
 test('a v2 backend without a kv facet is refused with the role it played', async () => {
   const backend = new WorkspaceStorageRouteBackend({
-    legacy: () => ({ close: async () => {} }) as never,
-    unified: { close: async () => {} } as never,
+    legacy: () => ({ close: async () => {} }),
+    unified: { close: async () => {} },
     home: await home(),
     env: { [WORKSPACE_STORAGE_MODE_ENV]: 'legacy' },
   })
@@ -44,7 +44,7 @@ test('a v2 backend without a kv facet is refused with the role it played', async
 test('a unified backend without a kv facet is refused after the seed step', async () => {
   const backend = new WorkspaceStorageRouteBackend({
     legacy: () => ({ kv: { open: async () => { throw new Error('the legacy backend must not be opened') } } }) as never,
-    unified: { close: async () => {} } as never,
+    unified: { close: async () => {} },
     home: await home(),
     env: { [WORKSPACE_STORAGE_MODE_ENV]: 'unified' },
   })

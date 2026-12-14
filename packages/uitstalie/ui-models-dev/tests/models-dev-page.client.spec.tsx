@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
+import type { RouteConfig } from '@deepseek-ai/dsh-llm-plus'
 import type { AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
 import { ModelsDevSection, type ModelsDevSectionProps } from '../src/client/ModelsDevSection.tsx'
 import type { ModelsDevActions, ModelsDevState, SubmitFailure } from '../src/client/store.ts'
@@ -33,10 +33,10 @@ function draftOf(base: CatalogProviderSummary, overrides: Partial<ProviderDraft>
 function routeDraft(overrides: Partial<RouteDraft> = {}): RouteDraft {
   return {
     displayName: 'Route B',
-    protocol: 'gemini' as ProtocolName,
+    protocol: 'gemini',
     baseURL: 'https://b.test',
     apiKeyRef: 'B_KEY',
-    oauth: '' as OAuthFlowId | '',
+    oauth: '',
     headersText: '',
     bodyText: '',
     defaultMaxTokensText: '',
@@ -111,7 +111,7 @@ function mount(initial: ModelsDevState, overrides: Partial<ModelsDevSectionProps
   return {
     actions,
     view,
-    set(next: ModelsDevState): void {
+    set: (next: ModelsDevState): void => {
       holder.state = next
       view.rerender(<ModelsDevSection {...props} />)
     },
@@ -182,7 +182,7 @@ describe('ModelsDevSection', () => {
     set(pageState({ providers, filter: '  GAMMA NAME  ' }))
     expect(screen.queryAllByRole('checkbox')).toHaveLength(1)
     expect(screen.getByText('Gamma Name')).toBeTruthy()
-    expect((screen.getByPlaceholderText(en.filterPlaceholder) as HTMLInputElement).value).toBe('  GAMMA NAME  ')
+    expect(screen.getByPlaceholderText<HTMLInputElement>(en.filterPlaceholder).value).toBe('  GAMMA NAME  ')
 
     set(pageState({ providers, filter: 'alpha' }))
     expect(screen.queryAllByRole('checkbox')).toHaveLength(1)
@@ -208,7 +208,7 @@ describe('ModelsDevSection', () => {
     const drafts = { alpha: draftOf(entry) }
     const { actions, set } = mount(pageState({ providers: [entry], drafts }))
 
-    expect((screen.getByLabelText(en.fieldRouteId) as HTMLInputElement).value).toBe('alpha')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldRouteId).value).toBe('alpha')
     const submit = screen.getByRole('button', { name: fill(en.addSelected, { count: '1' }) }) as HTMLButtonElement
     expect(submit.disabled).toBe(false)
     fireEvent.click(submit)

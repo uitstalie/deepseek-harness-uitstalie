@@ -119,7 +119,7 @@ describe('migration refusals', () => {
   it('refuses to migrate a home with neither a unit nor a prior run', async () => {
     await expect(migrateWorkspaceStorage({ home: await makeEmptyHome() })).rejects.toMatchObject({
       code: 'WORKSPACE_STORAGE_INDEX_MISSING',
-      message: expect.stringContaining('there is no workspace registry to migrate'),
+      message: expect.stringContaining('there is no workspace registry to migrate') as string,
     })
   })
 
@@ -133,7 +133,7 @@ describe('migration refusals', () => {
 
     await expect(migrateWorkspaceStorage({ home })).rejects.toMatchObject({
       code: 'WORKSPACE_STORAGE_INDEX_MISSING',
-      message: expect.stringContaining('restore the v2 unit or roll back'),
+      message: expect.stringContaining('restore the v2 unit or roll back') as string,
     })
   })
 

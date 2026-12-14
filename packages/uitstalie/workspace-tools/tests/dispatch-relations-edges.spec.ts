@@ -53,7 +53,7 @@ describe('dispatch relation edges', () => {
       { kind: 'directory', path: `${root}/workspace-1` },
       { kind: 'file', path: `${root}/index.md` },
       { kind: 'directory', path: `${root}/workspace-1/nested` },
-      { kind: 'directory', path: `${root}` },
+      { kind: 'directory', path: root },
     ])
 
     await expect(findDispatchRelation(ctx, 'session-1', 'session-2')).resolves.toBe(false)

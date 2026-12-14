@@ -158,7 +158,7 @@ describe('form fields', () => {
         onApiKey={() => {}}
       />,
     )
-    expect((screen.getByLabelText('Key') as HTMLInputElement).placeholder).toBe('paste once')
+    expect(screen.getByLabelText<HTMLInputElement>('Key').placeholder).toBe('paste once')
   })
 
   it('renders a JSON textarea and reports edits', () => {
@@ -254,13 +254,13 @@ describe('DraftForm', () => {
     )
 
     expect(screen.getByText(en.interpolatedUrl)).toBeTruthy()
-    expect((screen.getByLabelText(en.fieldRouteId) as HTMLInputElement).value).toBe('deepseek')
-    expect((screen.getByLabelText(en.fieldBaseURL) as HTMLInputElement).value).toBe('https://api.deepseek.com/${KEY}')
-    expect((screen.getByLabelText(en.fieldApiKeyRef) as HTMLInputElement).value).toBe('DEEPSEEK_API_KEY')
-    expect((screen.getByLabelText(en.fieldProtocol) as HTMLSelectElement).value).toBe('openai-completions')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldRouteId).value).toBe('deepseek')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldBaseURL).value).toBe('https://api.deepseek.com/${KEY}')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldApiKeyRef).value).toBe('DEEPSEEK_API_KEY')
+    expect(screen.getByLabelText<HTMLSelectElement>(en.fieldProtocol).value).toBe('openai-completions')
     expect(screen.getAllByRole('option').slice(0, PROTOCOLS.length + 1).map(option => option.textContent))
       .toEqual([en.protocolChoose, ...PROTOCOLS])
-    expect((screen.getByLabelText(en.fieldApiKey) as HTMLInputElement).type).toBe('password')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldApiKey).type).toBe('password')
 
     fireEvent.change(screen.getByLabelText(en.fieldRouteId), { target: { value: 'custom' } })
     fireEvent.change(screen.getByLabelText(en.fieldDisplayName), { target: { value: 'Custom' } })
@@ -299,7 +299,7 @@ describe('DraftForm', () => {
       />,
     )
     expect(screen.queryByText(en.interpolatedUrl)).toBeNull()
-    expect((screen.getByLabelText(en.fieldDisplayName) as HTMLInputElement).value).toBe('deepseek')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldDisplayName).value).toBe('deepseek')
   })
 
   it('switches subset modes and lists the catalog models in subset mode', () => {

@@ -231,12 +231,19 @@ test('confirming a proposed version records the inference confirmation in the hi
   expect(confirmedCard).toMatchObject({ status: 'active', latestActiveVersion: 1 })
   expect(confirmedCard.confirmedAt).toBeDefined()
   expect(confirmedCard.items).toMatchObject({
-    goal: [{ point: 'goal[0]', confirmedAt: expect.any(String), confirmedBy: expect.any(String) }],
+    goal: [{
+      point: 'goal[0]',
+      confirmedAt: expect.any(String) as string,
+      confirmedBy: expect.any(String) as string,
+    }],
   })
 
   const history = await intents({ action: 'history', intentId: String(card.intentId) })
   const versions = objectValue<{ versions: { confirmedAt?: string; confirmedBy?: string }[] }>(valueOf(history)).versions
-  expect(versions[0]).toMatchObject({ confirmedAt: expect.any(String), confirmedBy: expect.any(String) })
+  expect(versions[0]).toMatchObject({
+    confirmedAt: expect.any(String) as string,
+    confirmedBy: expect.any(String) as string,
+  })
 })
 
 test('a correction requires a reason and items, is idempotent per requestId, and refuses a stale base', async () => {

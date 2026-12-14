@@ -142,7 +142,7 @@ describe('locales', () => {
 
 describe('host entry', () => {
   it('has no host-side behavior', () => {
-    expect(hostApply()).toBeUndefined()
+    expect(() => { hostApply() }).not.toThrow()
   })
 })
 

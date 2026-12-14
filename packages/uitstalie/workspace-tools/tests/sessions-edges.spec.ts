@@ -248,13 +248,12 @@ async function sessions(agent: Agent, args: Record<string, unknown>) {
  * @param data - event payload.
  */
 function appendEvent(agent: Agent, type: string, data: Record<string, unknown>): void {
-  const append = agent.session.append as (name: string, payload: Record<string, unknown>) => unknown
+  const session = agent.session
   if (type === 'assistant/message') {
-    const withOption = agent.session.append as (name: string, payload: Record<string, unknown>, options: Record<string, unknown>) => unknown
-    withOption.call(agent.session, type, data, { surfaceOp: 'append' })
+    session.append([[type, data, { surfaceOp: 'append' }] as never])
     return
   }
-  append.call(agent.session, type, data)
+  session.append([[type, data] as never])
 }
 
 /**
@@ -812,7 +811,6 @@ test('archive reports a missing archive API and a registry refusal', async () =>
   const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'archive me' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
 
-  const original = mounted.registry.archiveSession
   Reflect.set(mounted.registry, 'archiveSession', async () => {
     throw new Error('archive refused')
   })
@@ -824,8 +822,6 @@ test('archive reports a missing archive API and a registry refusal', async () =>
   const unavailable = await sessions(superAgent, { action: 'archive', workspace: String(workspace.id), sessionId })
   expect(unavailable.isError).toBe(true)
   expect(textOf(unavailable)).toContain('no Session archive API')
-
-  Reflect.set(mounted.registry, 'archiveSession', original)
 })
 
 test('start and run accept a task id and report the recorded decision', async () => {

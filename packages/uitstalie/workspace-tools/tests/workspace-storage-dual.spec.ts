@@ -431,13 +431,13 @@ describe('window maturity', () => {
     })
     const undated = windowMaturity(noSince, NOW)
     expect(undated.days).toBe(0)
-    expect(undated.conditions[0]).toMatchObject({ met: false, evidence: expect.stringContaining('never') })
+    expect(undated.conditions[0]).toMatchObject({ met: false, evidence: expect.stringContaining('never') as string })
     expect(undated.conditions[3]?.met).toBe(true)
 
     const { lastVerify: _verify, ...noVerify } = counters()
     const unverified = windowMaturity({ ...noVerify, verifyDays: [] }, NOW)
     expect(unverified.conditions[1]).toMatchObject({
-      met: false, evidence: expect.stringContaining('last verify never ok=false'),
+      met: false, evidence: expect.stringContaining('last verify never ok=false') as string,
     })
     expect(unverified.conditions[1]?.evidence).toContain('verified days none')
   })
@@ -633,7 +633,7 @@ describe('read side', () => {
 
     await expect(readWorkspaceIndexes({ home, mode: 'unified' })).rejects.toMatchObject({
       code: 'WORKSPACE_STORAGE_INDEX_MISSING',
-      message: expect.stringContaining('storages-v3/workspace.json exists'),
+      message: expect.stringContaining('storages-v3/workspace.json exists') as string,
     })
   })
 

@@ -999,17 +999,21 @@ describe('coverage file shards', () => {
     return { root, coordinator }
   }
 
+  async function readShardManifest(root: string): Promise<{ shard: string; files: string[]; blobs: string[] }> {
+    return JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
+      shard: string
+      files: string[]
+      blobs: string[]
+    }
+  }
+
   it('excludes a standalone file from the pooled shards', async () => {
     const commands: CoverageCommand[] = []
     const { root, coordinator } = await standaloneCoordinator(2, commands)
 
     await expect(coordinator.run()).resolves.toBe(0)
 
-    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
-      shard: string
-      files: string[]
-      blobs: string[]
-    }
+    const manifest = await readShardManifest(root)
     expect(manifest).toEqual({
       shard: '2/3',
       root,
@@ -1024,11 +1028,7 @@ describe('coverage file shards', () => {
 
     await expect(coordinator.run()).resolves.toBe(0)
 
-    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
-      shard: string
-      files: string[]
-      blobs: string[]
-    }
+    const manifest = await readShardManifest(root)
     expect(manifest).toEqual({
       shard: '3/3',
       root,
@@ -1049,9 +1049,7 @@ describe('coverage file shards', () => {
 
     await expect(coordinator.run()).resolves.toBe(0)
 
-    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
-      files: string[]
-    }
+    const manifest = await readShardManifest(root)
     expect(manifest.files).toEqual(['d.spec.ts', 'e.spec.ts'])
     const runs = commands.filter(command => !command.label.endsWith(' roster'))
     expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual([undefined, undefined])

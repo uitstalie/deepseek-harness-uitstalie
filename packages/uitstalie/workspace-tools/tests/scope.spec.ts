@@ -112,7 +112,7 @@ describe('resolving the addressed workspace', () => {
 
   it('propagates a rejection that is not an Error instead of reporting no workspace', async () => {
     const { ctx } = contextOf({ list: () => [home, other] })
-    vi.mocked(realpathNormalize).mockRejectedValueOnce('transport down' as never)
+    vi.mocked(realpathNormalize).mockRejectedValueOnce('transport down')
 
     await expect(resolveWorkspace(ctx, sessionOf('session-9', '/tmp/gone'), 'tasks.list')).rejects.toBe('transport down')
   })

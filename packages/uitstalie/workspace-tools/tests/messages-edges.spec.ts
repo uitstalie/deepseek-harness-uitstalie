@@ -289,7 +289,7 @@ test('citations are resolved against the published versions', async () => {
 })
 
 test('a refused urgent steer falls back to the queue and the message stays urgent', async () => {
-  behaviour = (mode) => mode === 'steer'
+  behaviour = mode => mode === 'steer'
     ? { accepted: false, error: 'the target step already finished' }
     : { accepted: true }
 
@@ -312,7 +312,7 @@ test('a refused urgent steer falls back to the queue and the message stays urgen
   expect(view).toMatchObject({ priority: 'urgent', urgentReason: 'stop-order' })
 
   // A steer declined with no reason still falls back to the queue.
-  behaviour = (mode) => mode === 'steer' ? { accepted: false } : { accepted: true }
+  behaviour = mode => mode === 'steer' ? { accepted: false } : { accepted: true }
   const silent = await callTool(mounted.ctx, sender, 'workspace_message', {
     action: 'send',
     targetSessionId: String(target.session.id),

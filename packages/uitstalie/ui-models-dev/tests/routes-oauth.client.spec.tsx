@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
+import type { RouteConfig } from '@deepseek-ai/dsh-llm-plus'
 import type { AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
 import { MyRoutes } from '../src/client/MyRoutes.tsx'
 import { OAuthPanel } from '../src/client/OAuthPanel.tsx'
@@ -21,10 +21,10 @@ afterEach(cleanup)
 function routeDraft(overrides: Partial<RouteDraft> = {}): RouteDraft {
   return {
     displayName: 'DeepSeek',
-    protocol: 'openai-completions' as ProtocolName,
+    protocol: 'openai-completions',
     baseURL: 'https://api.deepseek.com',
     apiKeyRef: 'DEEPSEEK_API_KEY',
-    oauth: '' as OAuthFlowId | '',
+    oauth: '',
     headersText: '',
     bodyText: '',
     defaultMaxTokensText: '',
@@ -138,14 +138,14 @@ describe('MyRoutes', () => {
       />,
     )
 
-    expect((screen.getByLabelText(en.fieldDisplayName) as HTMLInputElement).value).toBe('DeepSeek')
-    expect((screen.getByLabelText(en.fieldProtocol) as HTMLSelectElement).value).toBe('openai-completions')
-    expect((screen.getByLabelText(en.fieldBaseURL) as HTMLInputElement).value).toBe('https://api.deepseek.com')
-    expect((screen.getByLabelText(en.fieldApiKeyRef) as HTMLInputElement).value).toBe('DEEPSEEK_API_KEY')
-    expect((screen.getByLabelText(en.fieldOAuth) as HTMLSelectElement).value).toBe('')
-    expect((screen.getByLabelText(en.fieldHeaders) as HTMLTextAreaElement).value).toBe('')
-    expect((screen.getByLabelText(en.fieldBody) as HTMLTextAreaElement).value).toBe('')
-    expect((screen.getByLabelText(en.fieldMaxTokens) as HTMLInputElement).value).toBe('')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldDisplayName).value).toBe('DeepSeek')
+    expect(screen.getByLabelText<HTMLSelectElement>(en.fieldProtocol).value).toBe('openai-completions')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldBaseURL).value).toBe('https://api.deepseek.com')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldApiKeyRef).value).toBe('DEEPSEEK_API_KEY')
+    expect(screen.getByLabelText<HTMLSelectElement>(en.fieldOAuth).value).toBe('')
+    expect(screen.getByLabelText<HTMLTextAreaElement>(en.fieldHeaders).value).toBe('')
+    expect(screen.getByLabelText<HTMLTextAreaElement>(en.fieldBody).value).toBe('')
+    expect(screen.getByLabelText<HTMLInputElement>(en.fieldMaxTokens).value).toBe('')
     expect(screen.queryByLabelText(en.fieldApiKey)).toBeNull()
 
     expect(screen.getAllByRole('button').map(button => button.textContent))

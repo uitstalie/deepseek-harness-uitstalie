@@ -289,14 +289,17 @@ describe('OAuth sign-in bridge', () => {
   })
 
   it('stops polling when disposed while an attempt is still running', async () => {
+    vi.useFakeTimers()
     const fake = new FakeWire()
     fake.attemptResults = [ok({ id: 'attempt-1', status: 'running' })]
     const store = new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5, promptPollDelayMs: 50 })
     const pending = store.beginLogin('route-1')
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fake.describedAttempts).toBe(1)
     store.dispose()
     await pending
-    expect(fake.describedAttempts).toBeGreaterThanOrEqual(1)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(fake.describedAttempts).toBe(1)
   })
 
   it('answers a prompt and clears its draft only when accepted', async () => {
