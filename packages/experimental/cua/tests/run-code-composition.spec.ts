@@ -255,7 +255,9 @@ it('runs cua_run_code programs for an Agent in a composition without presets', a
   expect(agent.session.snapshotEvents().some(event => event.type === 'agent-preset/selected')).toBe(false)
 })
 
-it('warns the first model request after a sandbox change clears a standalone CUA environment', async () => {
+// Windows has no sandbox runner chain, so the read-only mode this case sets cannot
+// confine the run; the code run fails before the PTC environment reports its handles.
+it.skipIf(process.platform === 'win32')('warns the first model request after a sandbox change clears a standalone CUA environment', async () => {
   const { agent, model, run } = await setup(['var app = await cua.getApp("test.fixture"); inspect(typeof app)'])
   await run()
   expect(JSON.stringify(model.requests[1]!.messages.at(-1)?.content)).toContain('object')

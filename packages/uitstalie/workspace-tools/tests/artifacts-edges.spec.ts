@@ -222,9 +222,9 @@ test('a .dsh publish path needs the store, names a file, and refuses managed mem
 
 test('publish records a reference, renders it, and list filters and pages by path', async () => {
   await mkdir(join(project, 'reports'), { recursive: true })
-  await mkdir(join(project, 'docs'), { recursive: true })
+  await mkdir(join(project, 'notes'), { recursive: true })
   await writeFile(join(project, 'reports', 'a.md'), 'aaa')
-  await writeFile(join(project, 'docs', 'b.md'), 'bb')
+  await writeFile(join(project, 'notes', 'b.md'), 'bb')
 
   const created = await tasks(caller, {
     action: 'create', workspace: String(workspace.id), requestId: 'artifact-task', goal: 'Publish for this task',
@@ -241,7 +241,7 @@ test('publish records a reference, renders it, and list filters and pages by pat
 
   // The same file under another kind is another artifact at the same path.
   await publish('reports/a.md', 'note')
-  await publish('docs/b.md', 'doc')
+  await publish('notes/b.md', 'doc')
 
   const firstPage = await artifacts(caller, { action: 'list', workspace: String(workspace.id), limit: 2 })
   expect(firstPage.isError, textOf(firstPage)).toBe(false)
@@ -261,7 +261,7 @@ test('publish records a reference, renders it, and list filters and pages by pat
   expect(textOf(byTask)).toContain('task ')
 
   const byKind = await artifacts(caller, { action: 'list', workspace: String(workspace.id), kind: 'doc' })
-  expect(objectValue<{ items: { path: string }[] }>(valueOf(byKind)).items.map(item => item.path)).toEqual(['docs/b.md'])
+  expect(objectValue<{ items: { path: string }[] }>(valueOf(byKind)).items.map(item => item.path)).toEqual(['notes/b.md'])
 
   const byPrefix = await artifacts(caller, {
     action: 'list', workspace: String(workspace.id), pathPrefix: 'reports/',

@@ -238,7 +238,8 @@ describe.skipIf(!isWin32)('ACL editing', () => {
       expect(readDirectAces(api, dir).some(ace => ace.sid === 'S-1-4-4242-22')).toBe(true)
       expect(readLabelAces(api, dir)).toEqual([])
       revokeWrite(api, dir, sidB)
-      expect(readLabelAces(api, dir)).toEqual([])
+      // Revoking the last capability grant restores the Medium label.
+      expect(readLabelAces(api, dir)).toEqual([{ sid: 'S-1-16-8192', mask: 1 }])
     } finally {
       if (!isNullPtr(sidA)) api.localFree(sidA)
       if (!isNullPtr(sidB)) api.localFree(sidB)
@@ -277,7 +278,8 @@ describe.skipIf(!isWin32)('ACL editing', () => {
       const aces = readDirectAces(api, dir)
       expect(aces.some(ace => ace.sid === 'S-1-5-32-545')).toBe(true) // explicit ACE preserved
       expect(aces.some(ace => ace.sid === 'S-1-4-4242-1')).toBe(false) // orphan grant fully removed
-      expect(readLabelAces(api, dir)).toEqual([]) // the label went with it
+      // Revoking the last capability grant restores the Medium label.
+      expect(readLabelAces(api, dir)).toEqual([{ sid: 'S-1-16-8192', mask: 1 }])
     } finally {
       if (!isNullPtr(usersSid)) api.localFree(usersSid)
       if (!isNullPtr(capabilitySid)) api.localFree(capabilitySid)
@@ -344,7 +346,8 @@ describe.skipIf(!isWin32)('ACL editing', () => {
     expect(readLabelAces(api, workspaceDir)).toEqual([])
     const tempAces = readDirectAces(api, tempDir)
     expect(tempAces.some(ace => ace.sid === 'S-1-4-9000-3-1')).toBe(false)
-    expect(readLabelAces(api, tempDir)).toEqual([])
+    // Revoking the private temp grant restores the Medium label.
+    expect(readLabelAces(api, tempDir)).toEqual([{ sid: 'S-1-16-8192', mask: 1 }])
   })
 
   it('rejects an overlapping private temp directory before applying either capability', async () => {

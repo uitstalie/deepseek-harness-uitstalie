@@ -301,6 +301,7 @@ describe('all-messages LLM title provider', () => {
     const tool = await harness(LLM_CONFIG, [
       { type: 'block-start', index: 0, blockType: 'tool-call' },
       { type: 'tool-call-delta', index: 0, id: brandString<ToolCallId>('title-tool'), name: 'unexpected', argumentsDelta: '{}' },
+      { type: 'block-end', index: 0, block: { type: 'tool-call', id: brandString<ToolCallId>('title-tool'), name: 'unexpected', arguments: '{}' } },
       { type: 'finish', reason: { kind: 'stop' } },
     ])
     const toolSession = await createLiveSession(tool.ctx, { id: brandString<SessionId>('all-tool') })

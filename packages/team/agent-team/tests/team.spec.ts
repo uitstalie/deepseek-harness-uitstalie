@@ -324,7 +324,10 @@ describe('Tree-owned task boards', () => {
 
     await namedActivation.dispose()
     await waitNoAgent(ctx, named.id)
-    const task = await ctx.agentTeams.createTask(grandchild, { subject: 'still active', description: 'creator offline' })
+    // Explicit disposal cascades to the subtree the Agent owns, so the still-live
+    // teammate is the one outside the disposed branch.
+    await waitNoAgent(ctx, grandchild.id)
+    const task = await ctx.agentTeams.createTask(unnamed, { subject: 'still active', description: 'another live teammate' })
     expect(ctx.agentTeams.listTasks(lead).map(row => row.id)).toContain(task.id)
 
     const impostor = { ...lead } as Agent

@@ -380,6 +380,15 @@ async function installControllers(
       retirePrompt: () => {},
     } as never)
   }
+  if (ctx.get('workspaceRegistry') === undefined) {
+    ctx.provide('workspaceRegistry', {
+      resolveByPath: async () => undefined,
+      get: () => undefined,
+      list: () => [],
+      archivedSessionIds: [],
+      pinnedSessionIds: [],
+    } as never)
+  }
   await installSessionReadTestServices(ctx)
   if (ctx.get('remoteAccess') === undefined) new RemoteAccessService(ctx)
   const cwd = vi.spyOn(process, 'cwd').mockReturnValue(defaults.cwd)

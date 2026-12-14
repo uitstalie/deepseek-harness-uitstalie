@@ -54,6 +54,11 @@ it('preserves unlisted child status through metadata updates and main view ackno
     asOfSeq: 0,
     values: { subagentCatalog: [{ id: childId, createdAt: 1, mode: 'continuable', label: 'Child' }] },
   }))
+  mock.remote.session.describe.mockResolvedValue(ok({
+    projections: { cache: { available: true } },
+    search: { available: true },
+    attachments: { available: true },
+  }))
   mock.stream('session/follow', (_request, stream) => {
     stream.push({
       type: 'snapshot',

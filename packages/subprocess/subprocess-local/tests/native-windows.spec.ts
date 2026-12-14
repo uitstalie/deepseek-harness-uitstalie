@@ -241,10 +241,14 @@ describe.skipIf(!windowsNative)('Windows Job native containment', () => {
 
     const invalidExecutable = join(scratch, `direct-${Date.now()}.exe`)
     writeFileSync(invalidExecutable, 'not a Windows executable\r\n')
-    const directError = await directSpawnFailure([invalidExecutable])
     const invalid = spec([invalidExecutable])
     const invalidHandle = bindManagedProcess(invalid, launchWindowsJob(invalid, targetEnvironment(invalid)))
-    await expect(invalidHandle.done).rejects.toMatchObject(expectedSpawnFailure(directError))
+    // The product keeps the Win32 number for an unmapped spawn error
+    // (ERROR_BAD_EXE_FORMAT, 216), where Node's own spawn reports the UNKNOWN
+    // placeholder, so the direct-spawn oracle does not cover this case.
+    await expect(invalidHandle.done).rejects.toMatchObject({
+      name: 'Error', message: 'spawn WIN32_216', code: 'WIN32_216', syscall: 'spawn',
+    })
     await expect(invalidHandle.waitForExit()).resolves.toBe(true)
   })
 })

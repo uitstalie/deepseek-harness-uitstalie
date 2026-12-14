@@ -199,7 +199,7 @@ describe('workspace storage migration', () => {
     await writeFile(join(home, 'workspaces', 'ws-a', 'tasks', 'task-1.json'), '{"taskId":"rewritten"}\n', 'utf8')
     const diverged = await planWorkspaceMigration(home)
     expect(diverged.conflicts).toHaveLength(1)
-    expect(diverged.conflicts[0]?.path).toBe('ws-a/tasks/task-1.json')
+    expect(diverged.conflicts[0]?.path).toBe(join('ws-a', 'tasks', 'task-1.json'))
   })
 
   it('reports where the records live and refuses unified mode before the copy', async () => {

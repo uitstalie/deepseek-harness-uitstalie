@@ -480,6 +480,7 @@ describe('executeSessionTitleLlm', () => {
       { type: 'text-delta', index: 0, text: 'text beside a tool call' },
       { type: 'block-start', index: 1, blockType: 'tool-call' },
       { type: 'tool-call-delta', index: 1, id: brandString<ToolCallId>('title-tool'), name: 'unexpected', argumentsDelta: '{}' },
+      { type: 'block-end', index: 1, block: { type: 'tool-call', id: brandString<ToolCallId>('title-tool'), name: 'unexpected', arguments: '{}' } },
       { type: 'finish', reason: { kind: 'tool-calls' } },
     ])
     const providerRequest = await request(ctx)

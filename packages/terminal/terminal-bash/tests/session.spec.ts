@@ -406,7 +406,7 @@ describe('LocalPtySession readiness and output', () => {
     const responseOperation = responseSession.startSend({ text: '', submit: false })
     responseTerminal.emitData('\x1b[6n')
     await expect(responseOperation.done).rejects.toThrow('write failed')
-    expect(responseSession.status()).toEqual({ kind: 'exited', exitCode: null, signal: null })
+    expect(responseSession.status()).toEqual({ kind: 'failed', message: 'write failed' })
 
     const emulatorTerminal = new FakeTerminal()
     const emulatorSession = new LocalPtySession(emulatorTerminal, config())
@@ -417,7 +417,7 @@ describe('LocalPtySession readiness and output', () => {
     emulator.write = () => { throw new Error('emulator failed') }
     emulatorTerminal.emitData('output')
     await expect(emulatorOperation.done).rejects.toThrow('emulator failed')
-    expect(emulatorSession.status()).toEqual({ kind: 'exited', exitCode: null, signal: null })
+    expect(emulatorSession.status()).toEqual({ kind: 'failed', message: 'emulator failed' })
   })
 
   it('ignores terminal-protocol failures after closing starts and drains changing queues', async () => {
@@ -1157,7 +1157,7 @@ describe('LocalPtySession readiness and output', () => {
     writeGate.resolve(undefined)
     await expect(operation.done).rejects.toThrow('interrupt failed')
     expect(signalCalls).toBe(1)
-    expect(session.status()).toEqual({ kind: 'exited', exitCode: null, signal: null })
+    expect(session.status()).toEqual({ kind: 'failed', message: 'interrupt failed' })
     expect(() => session.startSend({ text: '', submit: false })).toThrow('has exited')
   })
 

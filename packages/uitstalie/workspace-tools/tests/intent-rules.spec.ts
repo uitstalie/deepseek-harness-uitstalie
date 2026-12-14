@@ -40,7 +40,7 @@ function inferred(text: string, reason = 'inferred from the request'): IntentIte
   return { text, source: 'inference', reason }
 }
 
-const RAW = 'Do the thing, and check the report at docs/report.md.'
+const RAW = 'Do the thing, and check the report at notes/report.md.'
 
 test('point labels are stable identities inside one part', () => {
   expect(pointLabel('acceptance', 0)).toBe('acceptance[0]')
@@ -140,15 +140,15 @@ test('an anchored item needs a workspace-relative document', () => {
 
   const normalized = normalizeIntentItems(RAW, card({
     goal: [
-      { text: 't', source: 'user-anchor', anchor: { path: 'docs/report.md' } },
-      { text: 'u', source: 'user-anchor', anchor: { path: 'docs/report.md', heading: 'Report' } },
+      { text: 't', source: 'user-anchor', anchor: { path: 'notes/report.md' } },
+      { text: 'u', source: 'user-anchor', anchor: { path: 'notes/report.md', heading: 'Report' } },
     ],
   }))
-  expect(normalized.goal[0]).toEqual({ text: 't', source: 'user-anchor', anchor: { path: 'docs/report.md' } })
+  expect(normalized.goal[0]).toEqual({ text: 't', source: 'user-anchor', anchor: { path: 'notes/report.md' } })
   expect(normalized.goal[1]).toEqual({
     text: 'u',
     source: 'user-anchor',
-    anchor: { path: 'docs/report.md', heading: 'Report' },
+    anchor: { path: 'notes/report.md', heading: 'Report' },
   })
 })
 
@@ -164,7 +164,7 @@ test('an inferred item keeps an explicit reason or states the default one', () =
 })
 
 test('an anchor path stays below the workspace root', () => {
-  expect(isWorkspaceRelative('docs/report.md')).toBe(true)
+  expect(isWorkspaceRelative('notes/report.md')).toBe(true)
   expect(isWorkspaceRelative('docs\\report.md')).toBe(true)
   expect(isWorkspaceRelative('')).toBe(false)
   expect(isWorkspaceRelative('/abs/path')).toBe(false)

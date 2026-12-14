@@ -1,7 +1,7 @@
 /**
  * The approval-gated home-write force-read-only editor: persistence, audit and rollback.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,10 @@ const setup = () => {
   const home = join(root, 'home')
   const protectedDir = join(home, 'protected')
   mkdirSync(protectedDir, { recursive: true })
+  // The policy view holds canonical roots, as production resolves them; the
+  // mkdtemp spelling can be a Windows 8.3 alias of the realpath.
+  const canonicalHome = realpathSync.native(home)
+  const canonicalProtected = realpathSync.native(protectedDir)
   let config: Record<string, unknown> = { mode: 'home-write' }
   const edits: Record<string, unknown>[] = []
   const approvalCalls: { reason: string; displayReason?: { en: string } }[] = []
@@ -39,14 +43,17 @@ const setup = () => {
     },
   }
   const view = {
-    homeWriteRoots: [home],
+    homeWriteRoots: [canonicalHome],
     homeWriteTempRoots: [] as readonly string[],
     excludePaths: [] as readonly string[],
     homeWriteAllowSymlinkedRoots: false,
   }
   const tool = homeWriteTool(ctx as never, view)
   const exec = { agent: { session: { id: 'sess-a' } }, callId: 'call-1', signal: new AbortController().signal } as never
-  return { root, home, protectedDir, editor, approval, approvalCalls, tool, exec, getConfig: () => config, edits }
+  return {
+    root, home: canonicalHome, protectedDir: canonicalProtected,
+    editor, approval, approvalCalls, tool, exec, getConfig: () => config, edits,
+  }
 }
 
 describe('sandbox home-write force-read-only tool', () => {

@@ -42,7 +42,9 @@ describe('SQLite persistence plugin', () => {
     const { persistence } = await fixture.mount('sqlite')
     expect(persistence).toBeDefined()
     expect(await persistence.list()).toEqual([])
-    expect(await readdir(fixture.root)).toEqual([])
+    // The JSONL pre-flight pass over the legacy root records its vocabulary report on
+    // mount; the SQLite database itself appears only on first create.
+    expect(await readdir(fixture.root)).toEqual(['.vocabulary-migration.json'])
     const writer = await persistence.create(meta('first-create'))
     await writer.flush()
     await writer.close()

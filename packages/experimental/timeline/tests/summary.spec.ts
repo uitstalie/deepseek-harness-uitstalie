@@ -246,7 +246,11 @@ describe('independent summary queries', () => {
       [{ type: 'tool-call-delta', index: 0, id: ToolCallId('fixture-tool'), argumentsDelta: '{}' }],
       'cannot call tools',
     ],
-    ['missing finish', chunks.slice(0, 1), 'did not finish normally'],
+    [
+      'missing finish',
+      chunks.slice(0, 1),
+      'Timeline summary failed with STREAM_CLOSED: model stream ended without a finish chunk',
+    ],
     [
       'token limit',
       [...chunks.slice(0, 1), { type: 'finish', reason: { kind: 'max-tokens' } }],
