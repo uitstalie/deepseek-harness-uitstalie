@@ -40,11 +40,15 @@ function commands(job: Job): string[] {
 function evaluateCondition(expression: string, cancelled: boolean, results: string[], event = 'pull_request'): boolean {
   const source = expression.trim().replace(/^[$][{][{]|[}][}]$/g, '')
     .replaceAll('needs.*.result', 'results')
+    .replace(/needs\.([\w-]+)\.outputs/g, "needs['$1'].outputs")
   return runInNewContext(source, {
     cancelled: () => cancelled,
     always: () => true,
     contains: (values: string[], value: string) => values.includes(value),
     results,
+    // Every gated job runs behind the push gate that the workflow already
+    // settled as true before the job was admitted.
+    needs: { 'push-gate': { outputs: { should_run: 'true' } } },
     github: { event_name: event },
   }, { timeout: 1000 }) as boolean
 }

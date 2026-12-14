@@ -394,23 +394,13 @@ describe('hooks-claude-code bridge — load failure', () => {
       .rejects.toThrow(/hooks-claude-code: could not load hook config .*hooks\.json/)
   })
 
-  it('an invalid regex matcher is reported and registers no hooks', async () => {
+  it('fails the mount when a regex matcher is invalid', async () => {
     const dir = writeConfig({
       UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'exit 2' }] }],
       PreToolUse: [{ matcher: '(', hooks: [{ type: 'command', command: 'exit 2' }] }],
     })
-    const adapter = new MockAdapter([textResponse('fine')])
-    const warn = vi.fn()
-    const ctx = await harness(dir, adapter, (ctx) => { ctx.logger.warn = warn as never })
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('invalid-claude-matcher'), { provider: 'mock', model: 'mock' })
-    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
-    await waitForIdle(ctx, agent)
-    expect(adapter.requests).toHaveLength(1)
-    expect(events(agent).some(event => event.type === 'hook/invoked')).toBe(false)
-
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(
-      'invalid claude-code regex matcher "(" on event "PreToolUse"',
-    ))
+    await expect(harness(dir, new MockAdapter([])))
+      .rejects.toThrow(/invalid claude-code regex matcher "\(/)
   })
 
   it('an invalid matcher on an unsupported event does not disable supported hooks', async () => {

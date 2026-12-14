@@ -1208,9 +1208,14 @@ describe('JSONL immutable generation publication', () => {
       const source = compression === 'zstd'
         ? await encodeZstd(0, [event0])
         : Buffer.from(line(header(0)) + line(event0))
-      const expected = compression === 'zstd'
-        ? await encodeZstd(SESSION_FORMAT_VERSION, [event0])
-        : Buffer.from(line(header(SESSION_FORMAT_VERSION)) + line(event0))
+      // Run a real migration for the competing generation: the streamed
+      // writer's frame bytes, not a one-shot compression, are what another
+      // migration publishes, and Node versions differ in frame metadata.
+      const producerRoot = await tempRoot()
+      const producerRequest = options(producerRoot, compression)
+      await writeFile(producerRequest.sourcePath, source)
+      await ensureJsonlGenerationCurrent(producerRequest)
+      const expected = await readFile(producerRequest.currentPath)
       const appended = compression === 'zstd'
         ? await compressZstdFrame(line(event1))
         : Buffer.from(line(event1))

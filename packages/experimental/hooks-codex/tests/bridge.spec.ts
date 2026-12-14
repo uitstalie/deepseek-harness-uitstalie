@@ -204,24 +204,14 @@ describe('hooks-codex bridge', () => {
     await expect(harness(dir, new MockAdapter([]))).rejects.toThrow(/hooks-codex: could not load hook config .*hooks\.json/)
   })
 
-  it('an invalid regex matcher is reported and registers no hooks', async () => {
+  it('fails the mount when a regex matcher is invalid', async () => {
     const dir = configDir()
     writeHooks(dir, {
       UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'exit 2' }] }],
       PreToolUse: [{ matcher: '[', hooks: [{ type: 'command', command: 'exit 2' }] }],
     })
-    const adapter = new MockAdapter([textResponse('ok')])
-    const warn = vi.fn()
-    const ctx = await harness(dir, adapter, (ctx) => { ctx.logger.warn = warn as never })
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('invalid-codex-matcher'), { provider: 'mock', model: 'mock' })
-    agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
-    await waitForIdle(ctx, agent)
-    expect(adapter.requests).toHaveLength(1)
-    expect(events(agent).some(event => event.type === 'hook/invoked')).toBe(false)
-
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(
-      'invalid codex regex matcher "[" on event "PreToolUse"',
-    ))
+    await expect(harness(dir, new MockAdapter([])))
+      .rejects.toThrow(/invalid codex regex matcher "\[/)
   })
 
   it('disposing the bridge fiber removes its listeners (HMR safety)', async () => {
