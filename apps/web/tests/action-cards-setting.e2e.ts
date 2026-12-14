@@ -59,12 +59,13 @@ async function openClient(server: MockLlmServer) {
   await writeFile(overlay, JSON.stringify([
     { id: 'llm-deepseek', config: { baseURL: server.baseURL, apiKeyEnv: key } },
     { id: 'agent-default-model', config: { provider: 'deepseek-official', model: 'deepseek-v4-flash' } },
-    // The branch's bundle layer switches the card rows off; this scenario is
-    // about the switch, so it starts from the upstream shipped default.
-    { id: 'action-cards', config: { enabled: true } },
   ]))
   const scaffold = await launchWebScaffold({ deepSeekMissingCredential: true, extraOverlayPath: overlay, actionCards: true })
   onTestFinished(() => scaffold.close())
+  // The branch's bundle layer switches the card rows off; start from the shipped
+  // default through the user layer so the Settings switch remains writable. An
+  // overlay would be a higher layer and the editor would refuse the user's write.
+  await scaffold.ctx.settings.update('action-cards', { enabled: true })
   await scaffold.ctx.credentials.set(key, 'card-switch-browser-test-key')
   const browser = await chromium.launch()
   onTestFinished(() => browser.close())
@@ -96,7 +97,12 @@ it.skipIf(webSnapshotMode() === 'record')('persists the card switch, and later r
     await expect.poll(() => toggle.getAttribute('aria-checked')).toBe(String(enabled))
     await expect.poll(async () => {
       const patches = yaml.load(await readFile(join(scaffold.harnessHome, 'profiles/scaffold/cordis.patch.yml'), 'utf8')) as { id: string; config?: { enabled?: boolean } }[]
-      return patches.find(patch => patch.id === 'action-cards')?.config?.enabled ?? true
+      const actionCards = patches.find(patch => patch.id === 'action-cards')
+      if (actionCards !== undefined) return actionCards.config?.enabled
+      // An override equal to the composed base is dropped from the user layer; read
+      // the effective base instead of assuming the upstream default.
+      const base = scaffold.ctx.settings.describe().find(row => row.ns === 'action-cards')?.base as { enabled?: boolean } | undefined
+      return base?.enabled
     }).toBe(enabled)
     await page.keyboard.press('Escape')
   }
