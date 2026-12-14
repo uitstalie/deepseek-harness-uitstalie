@@ -9,10 +9,6 @@
   name: '@deepseek-ai/dsh-tool-subagent'
   disabled: true
 
-- id: sdk-jsonrpc-server
-  name: '@deepseek-ai/dsh-sdk-jsonrpc-server'
-  disabled: true
-
 - id: session-persistence-jsonl
   name: '@deepseek-ai/dsh-session-persistence-jsonl'
   config:
@@ -51,13 +47,6 @@
         agentOptions:
           maxTokens: 777
         maxDepth: 'provider-managed'
-
-    - id: sdk-jsonrpc-server-dynamic-live
-      name: '@deepseek-ai/dsh-sdk-jsonrpc-server'
-      inject: [sdkAppStartup, loader]
-      disabled: !!js process.env.DSH_SNAPSHOT !== 'record'
-      config:
-        maxTokensAsSuccess: true
 
 - id: session-log-deepseek
   config:

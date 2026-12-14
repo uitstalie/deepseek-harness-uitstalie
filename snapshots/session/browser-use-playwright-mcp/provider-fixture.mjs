@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 
 export const name = 'browser-provider-fixture'
-export const inject = ['browserUse', 'agents', 'tools']
+export const inject = ['browserUse', 'agents', 'tools', 'systemPrompt', 'workingDirectory']
 
 export async function apply(ctx) {
   let replaced = false

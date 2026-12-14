@@ -58,6 +58,8 @@ import { resolvePwshPath } from '@deepseek-ai/dsh-pwsh-local'
 import { parseSessionLog, prepareSessionSnapshotFixtureForComparison } from '@deepseek-ai/dsh-llm-replay'
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
+const repoRootPrefix = repoRoot.replace(/[\\/]$/u, '')
+const normalizeStderrPaths = (text: string): string => text.replaceAll(repoRootPrefix, '{{repo}}')
 const snapshotsRoot = fileURLToPath(new URL('./', import.meta.url))
 const dshBin = join(repoRoot, 'apps/cli/src/bin.ts')
 const tsconfigPath = join(repoRoot, 'tsconfig.json')
@@ -1708,7 +1710,15 @@ describe('headless recorded-session snapshots', () => {
 
       const stderrLog = mode === 'replay' ? primaryFixture : actualLogs[0]?.content
       if (stderrLog === undefined) throw new Error(`${scenario.name}: stderr projection has no primary session`)
-      const expectedStderr = stderrFromSession(stderrLog)
+      // Startup diagnostics (for example a hook entry that failed to mount) are
+      // not Session events, so a scenario that expects them carries its complete
+      // stderr beside the recording instead of deriving only reasoning output.
+      const stderrSidecar = join(scenario.dir, 'stderr.expected.txt')
+      const hasStderrSidecar = existsSync(stderrSidecar)
+      const expectedStderr = hasStderrSidecar
+        ? normalizeStderrPaths(await readFile(stderrSidecar, 'utf8'))
+        : stderrFromSession(stderrLog)
+      const actualStderr = hasStderrSidecar ? normalizeStderrPaths(result.stderr) : result.stderr
       const actualContext = contextOf(actualLogs.map(log => log.content))
 
       if (writesCurrentSessionFixtures(scenario.manifest, mode)) {
@@ -1724,9 +1734,10 @@ describe('headless recorded-session snapshots', () => {
         ))
       }
       if (mode !== 'replay') await writeHeaderSidecars(scenario, actualLogs, actualContext)
+      if (hasStderrSidecar && mode !== 'replay') await writeFile(stderrSidecar, actualStderr)
 
       expect(result.stdout).toBe(`${finalTextFromSession(fixtures[0] as string)}\n`)
-      expect(result.stderr).toBe(expectedStderr)
+      expect(actualStderr).toBe(expectedStderr)
       expect(actualLogs, `${scenario.name}: persisted session count`).toHaveLength(fixtures.length)
       const writerFiles = (await readdir(scenario.dir)).filter(name => /^writer(?:\.[1-9]\d*)?\.expected\.jsonl$/u.test(name)).sort()
       if (mode === 'replay') {

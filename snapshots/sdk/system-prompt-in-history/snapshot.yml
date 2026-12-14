@@ -6,5 +6,6 @@ recording: authored
 header:
   class: sdk-system-prompt-in-history
   pin: true
+  promptChanges: 1
 replay:
   override: true

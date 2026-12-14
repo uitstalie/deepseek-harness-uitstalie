@@ -597,6 +597,33 @@
           "content"
         ]
       }
+    },
+    {
+      "name": "writing_lint",
+      "description": "Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Files to check, as paths the process can read.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "string",
+            "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+          },
+          "noInfo": {
+            "type": "boolean",
+            "description": "Drop info-severity hits from the report; default false."
+          }
+        },
+        "required": [
+          "files"
+        ]
+      }
     }
   ],
   "changes": []

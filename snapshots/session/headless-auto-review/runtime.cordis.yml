@@ -5,7 +5,7 @@
     task: !!js ctx.headlessStartup.task
     sessionId: !!js ctx.headlessStartup.sessionId
     json: !!js ctx.headlessStartup.json
-    permissionMode: auto
+    policy: auto
     approvalPolicy: never
 
 - insert:
