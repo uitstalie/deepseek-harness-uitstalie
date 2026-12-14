@@ -21,6 +21,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileS
 import { availableParallelism, cpus } from 'node:os'
 import { join } from 'node:path'
 import { MACHINE_PROFILES, matchMachineProfile } from './machine-profiles.ts'
+import { measureHostReference, type HostReferenceReading } from './host-reference.ts'
 
 /** Directory owning `results.jsonl` and `report.html`; ignored by Git. */
 export const REPORT_DIRECTORY = join(import.meta.dirname, '..', '.dsh-report')
@@ -139,11 +140,15 @@ export function teardown(): void {
     revision: process.env['GITHUB_SHA'],
     generatedAt: new Date().toISOString(),
   }))
+  if (environment.hostReference !== undefined) {
+    console.log(`benchmark host reference: ${String(environment.hostReference.bestMs)} ms per `
+      + `${String(environment.hostReference.rounds)} rounds (${String(environment.hostReference.msPerMillionRounds)} ms/Mrounds)`)
+  }
   console.log(`benchmark report: ${REPORT_PATH}`)
 }
 
 /** The machine fields of {@link ReportData}, measured by the process that ran the cases. */
-export type MeasuringEnvironment = Pick<ReportData, 'cpuModel' | 'platform' | 'node' | 'cores' | 'measuredProfile'>
+export type MeasuringEnvironment = Pick<ReportData, 'cpuModel' | 'platform' | 'node' | 'cores' | 'measuredProfile' | 'hostReference'>
 
 function measuringEnvironment(): MeasuringEnvironment {
   const cpuModel = cpus()[0]?.model.trim() ?? 'unknown CPU'
@@ -153,6 +158,7 @@ function measuringEnvironment(): MeasuringEnvironment {
     node: process.version,
     cores: availableParallelism(),
     measuredProfile: matchMachineProfile(cpuModel),
+    hostReference: measureHostReference(),
   }
 }
 
@@ -169,12 +175,30 @@ function readEnvironment(path: string): MeasuringEnvironment {
   const node = field('node')
   const cores = field('cores')
   const measuredProfile = field('measuredProfile')
+  const hostReference = readHostReference(field('hostReference'))
   if (typeof cpuModel !== 'string' || typeof platform !== 'string' || typeof node !== 'string'
     || typeof cores !== 'number' || !Number.isInteger(cores) || cores < 1
     || (measuredProfile !== undefined && typeof measuredProfile !== 'string')) {
     throw new Error(`${path} must record cpuModel, platform, node, a positive integer cores, and an optional measuredProfile.`)
   }
-  return { cpuModel, platform, node, cores, measuredProfile }
+  return { cpuModel, platform, node, cores, measuredProfile, ...hostReference === undefined ? {} : { hostReference } }
+}
+
+function readHostReference(value: unknown): HostReferenceReading | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'object' || value === null) throw new Error('environment.json hostReference must be an object')
+  const field = (name: string): unknown => Reflect.get(value, name)
+  const rounds = field('rounds')
+  const bestMs = field('bestMs')
+  const msPerMillionRounds = field('msPerMillionRounds')
+  const checksum = field('checksum')
+  if (typeof rounds !== 'number' || !Number.isInteger(rounds) || rounds < 1
+    || typeof bestMs !== 'number' || !Number.isFinite(bestMs) || bestMs < 0
+    || typeof msPerMillionRounds !== 'number' || !Number.isFinite(msPerMillionRounds) || msPerMillionRounds < 0
+    || typeof checksum !== 'number' || !Number.isInteger(checksum)) {
+    throw new Error('environment.json hostReference must record rounds, bestMs, msPerMillionRounds, and checksum')
+  }
+  return { rounds, bestMs, msPerMillionRounds, checksum }
 }
 
 /**
@@ -243,6 +267,8 @@ export interface ReportData {
   readonly cores: number
   /** Profile id describing the measuring machine; the reader chooses one when absent. */
   readonly measuredProfile: string | undefined
+  /** Fixed machine-speed reading recorded beside the results; no gate reads it. */
+  readonly hostReference?: HostReferenceReading
 }
 
 /**

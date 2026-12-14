@@ -360,23 +360,30 @@ describe('Session corpus operations', () => {
     const forkCpuMs = (report: ForkReport, rank: number): number => forkEntry(report, rank).forkCpuMs
     const samples = {
       stratumMedianMs: rounded(reports.map(report => median(FORK_STRATA.map(rank => forkMs(report, rank))))),
+      pooledStratumMs: rounded([median(reports.flatMap(report => FORK_STRATA.map(rank => forkMs(report, rank))))]),
       p99Ms: rounded(reports.map(report => forkMs(report, FORK_P99_RANK))),
       longestMs: Math.round(forkMs(longest, FORK_LONGEST_RANK) * 10) / 10,
       perRank: reports.map(report => report.forks.map(({ rank, sourceEvents, forkMs }) => ({ rank, sourceEvents, forkMs: Math.round(forkMs) }))),
       peakRssMb: [...reports, longest].map(report => report.memory.peakRssMb),
     }
+    // Each report's ten strata are independent worker samples. The median of
+    // thirty values uses all of them; a median of three per-report medians
+    // discards two thirds of the measurements and lets one slow worker move the
+    // result. Cold lazy initialization in the first fork stays in its sample.
+    const pooledStratumSamples = reports.flatMap(report => FORK_STRATA.map(rank => forkMs(report, rank)))
+    const pooledStratumCpuSamples = reports.flatMap(report => FORK_STRATA.map(rank => forkCpuMs(report, rank)))
     console.log(JSON.stringify({ benchmark: 'session-corpus/fork', samples, budgets, environment: environment() }))
     recordTimings(CASES.fork, {
       stratumMedianMs: {
-        ms: median(samples.stratumMedianMs),
-        cpuMs: median(reports.map(report => median(FORK_STRATA.map(rank => forkCpuMs(report, rank))))),
+        ms: median(pooledStratumSamples),
+        cpuMs: median(pooledStratumCpuSamples),
       },
       p99Ms: { ms: median(samples.p99Ms), cpuMs: median(reports.map(report => forkCpuMs(report, FORK_P99_RANK))) },
       longestMs: { ms: samples.longestMs, cpuMs: forkCpuMs(longest, FORK_LONGEST_RANK) },
     },
       { stratumMedianMs: budgets.stratumMedianMs, p99Ms: budgets.p99Ms, longestMs: budgets.longestMs })
     recordPeakMemory(CASES.fork, { peakRssMb: Math.max(...samples.peakRssMb) })
-    expectWithinBudget(median(samples.stratumMedianMs), budgets.stratumMedianMs)
+    expectWithinBudget(median(pooledStratumSamples), budgets.stratumMedianMs)
     expectWithinBudget(median(samples.p99Ms), budgets.p99Ms)
     expectWithinBudget(samples.longestMs, budgets.longestMs)
     expectWithinBudget(Math.max(...samples.peakRssMb), budgets.peakRssMb)
