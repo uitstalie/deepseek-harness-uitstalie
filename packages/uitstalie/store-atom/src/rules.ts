@@ -69,7 +69,7 @@ export async function scanWorkspaceRules(fileSystem: FileSystem, options: RulesS
     cwd: options.projectRoot,
     ...options.signal === undefined ? {} : { signal: options.signal },
   })
-  const candidates = await collectRuleFiles(fileSystem, root, options, 0)
+  const candidates = await collectRuleFiles(fileSystem, root, options, 0, root.targetKey)
   const files: LoadedInstructionFile[] = []
   const seenTrimmed = new Set<string>()
   for (const candidate of candidates) {
@@ -106,6 +106,7 @@ async function collectRuleFiles(
   directory: FsTarget,
   options: RulesScanOptions,
   depth: number,
+  rulesRoot: string,
 ): Promise<RuleCandidate[]> {
   if (depth > MAX_RULES_DEPTH) return []
   const info = await fileSystem.stat(directory, options.signal)
@@ -114,13 +115,13 @@ async function collectRuleFiles(
   const files: RuleCandidate[] = []
   for (const entry of [...entries].sort((left, right) => left.name.localeCompare(right.name))) {
     if (entry.type === 'directory') {
-      files.push(...await collectRuleFiles(fileSystem, entry.target, options, depth + 1))
+      files.push(...await collectRuleFiles(fileSystem, entry.target, options, depth + 1, rulesRoot))
       continue
     }
     if (entry.type !== 'file' || !entry.name.endsWith(RULES_EXTENSION)) continue
     files.push({
       absolutePath: entry.target.targetKey,
-      displayPath: displayPath(options.projectRoot, entry.target),
+      displayPath: displayPath(rulesRoot, entry.target),
       target: entry.target,
     })
   }
@@ -147,8 +148,11 @@ async function readRule(
 }
 
 /** Render one rule's model-facing path relative to the project root. */
-function displayPath(projectRoot: string, target: FsTarget): string {
-  return relative(projectRoot, target.targetKey).replaceAll('\\', '/')
+function displayPath(rulesRoot: string, target: FsTarget): string {
+  // Compare canonical targets: the configured project root may carry a Windows 8.3
+  // alias (RUNNER~1) that the realpath-derived target key expands.
+  const below = relative(rulesRoot, target.targetKey).replaceAll('\\', '/')
+  return `${RULES_DIRECTORY}/${below}`
 }
 
 /** Digest the retained set so any add, remove, or edit changes it. */
