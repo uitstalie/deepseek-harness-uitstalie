@@ -4,4 +4,5 @@ profile: sdk
 composition: ptc
 recording: authored
 header:
-  class: ptc-scoped
+  class: sdk-ptc-scoped
+  pin: true

@@ -2,6 +2,10 @@ You are an AI agent powered by DeepSeek Harness.
 
 You are a coding agent powered by the deepseek-v4-flash model.
 
+Hard boundary:
+
+Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
+
 `run_code` is the only tool you can call directly — a tool call naming any other tool fails. Reach every tool the SDK declares below from inside the program.
 
 Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.
@@ -379,6 +383,15 @@ interface ToolArgsMap {
     /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
     justification?: string;
   } & Record<string, JsonValue>;
+  /** Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally. */
+  writing_lint: {
+    /** Files to check, as paths the process can read. */
+    files: string[];
+    /** Optional rules.yaml path; defaults to the rule set bundled with the tool. */
+    rules?: string;
+    /** Drop info-severity hits from the report; default false. */
+    noInfo?: boolean;
+  } & Record<string, JsonValue>;
 }
 
 interface ToolOutputMap {
@@ -590,6 +603,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "rrule";
     rrule: string;
   } | {
@@ -621,6 +639,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "cron";
     expression: string;
@@ -655,6 +678,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "every";
     everySeconds: number;
   } | {
@@ -686,6 +714,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "after";
     afterSeconds: number;
@@ -719,6 +752,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "at";
   } | {
     id: string;
@@ -749,6 +787,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "daily";
     time: string;
@@ -782,6 +825,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "weekly";
     time: string;
@@ -821,6 +869,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "rrule";
     rrule: string;
   } | {
@@ -852,6 +905,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "cron";
     expression: string;
@@ -886,6 +944,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "every";
     everySeconds: number;
   } | {
@@ -917,6 +980,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "after";
     afterSeconds: number;
@@ -950,6 +1018,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "at";
   } | {
     id: string;
@@ -980,6 +1053,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "daily";
     time: string;
@@ -1013,6 +1091,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "weekly";
     time: string;
@@ -1062,6 +1145,11 @@ interface ToolOutputMap {
         deliveredAt: string;
         targetSessionId: string;
       };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
+      };
       kind: "rrule";
       rrule: string;
     } | {
@@ -1093,6 +1181,11 @@ interface ToolOutputMap {
         scheduledAt: string;
         deliveredAt: string;
         targetSessionId: string;
+      };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
       };
       kind: "cron";
       expression: string;
@@ -1127,6 +1220,11 @@ interface ToolOutputMap {
         deliveredAt: string;
         targetSessionId: string;
       };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
+      };
       kind: "every";
       everySeconds: number;
     } | {
@@ -1158,6 +1256,11 @@ interface ToolOutputMap {
         scheduledAt: string;
         deliveredAt: string;
         targetSessionId: string;
+      };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
       };
       kind: "after";
       afterSeconds: number;
@@ -1191,6 +1294,11 @@ interface ToolOutputMap {
         deliveredAt: string;
         targetSessionId: string;
       };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
+      };
       kind: "at";
     } | {
       id: string;
@@ -1221,6 +1329,11 @@ interface ToolOutputMap {
         scheduledAt: string;
         deliveredAt: string;
         targetSessionId: string;
+      };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
       };
       kind: "daily";
       time: string;
@@ -1254,6 +1367,11 @@ interface ToolOutputMap {
         scheduledAt: string;
         deliveredAt: string;
         targetSessionId: string;
+      };
+      lastDeliveryFailure?: {
+        failedAt: string;
+        reason: string;
+        nextAttemptAt: string;
       };
       kind: "weekly";
       time: string;
@@ -1298,6 +1416,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "rrule";
     rrule: string;
   } | {
@@ -1329,6 +1452,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "cron";
     expression: string;
@@ -1363,6 +1491,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "every";
     everySeconds: number;
   } | {
@@ -1394,6 +1527,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "after";
     afterSeconds: number;
@@ -1427,6 +1565,11 @@ interface ToolOutputMap {
       deliveredAt: string;
       targetSessionId: string;
     };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
+    };
     kind: "at";
   } | {
     id: string;
@@ -1457,6 +1600,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "daily";
     time: string;
@@ -1490,6 +1638,11 @@ interface ToolOutputMap {
       scheduledAt: string;
       deliveredAt: string;
       targetSessionId: string;
+    };
+    lastDeliveryFailure?: {
+      failedAt: string;
+      reason: string;
+      nextAttemptAt: string;
     };
     kind: "weekly";
     time: string;
@@ -1561,7 +1714,7 @@ interface ToolOutputMap {
   };
   web_fetch: {
     url: string;
-    statusCode: number;
+    statusCode?: number;
     body: {
       kind: "html";
       content: string;
@@ -1598,6 +1751,24 @@ interface ToolOutputMap {
     operation: "create" | "update";
     before: string | null;
     after: string;
+  };
+  writing_lint: {
+    totalErrors: number;
+    results: {
+      file: string;
+      type: string;
+      counts: {
+        error: number;
+        warn: number;
+        info: number;
+      };
+      hits: {
+        line: number;
+        severity: string;
+        check: string;
+        message: string;
+      }[];
+    }[];
   };
 }
 

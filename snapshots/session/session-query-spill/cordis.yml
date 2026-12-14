@@ -12,12 +12,8 @@
   config:
     maxInlineTokens: !!js process.env.DSH_SNAPSHOT && 200 || 12500
 
-# Explicit session-query tool opt-in for the dedicated spill scenario. The
-# nested filesystem overlay supplies private spill storage and its byte limit.
-- insert:
-    - id: tool-session-query
-      name: '@deepseek-ai/dsh-tool-session-query'
-
+# The headless profile template already selects the session-search bundle,
+# which owns the session-query tools; this scenario adds only spill storage.
 - id: timeout-policy
   name: '@deepseek-ai/dsh-tool-call-timeout-policy'
 

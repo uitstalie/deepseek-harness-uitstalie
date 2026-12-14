@@ -7,3 +7,4 @@ header:
   class: team-targets
   systemPromptSource: team-targets
   toolSchemasSource: team-targets
+  childToolSchemas: [1]

@@ -9,5 +9,6 @@ header:
   systemPromptSource: text-turn
   toolSchemasSource: text-turn
   childSystemPrompts: [1]
+  childToolSchemas: [1]
 workspace:
   final: true

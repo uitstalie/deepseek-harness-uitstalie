@@ -4,6 +4,10 @@ You are a coding assistant powered by the deepseek-v4-flash model. Your bash too
 
 Verify your work by running the code or tests. Keep answers brief and factual.
 
+Hard boundary:
+
+Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
+
 Check the [exit code: N] marker on every bash result; investigate failures before moving on.
 
 Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.
@@ -270,6 +274,15 @@ interface ToolArgsMap {
     /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
     justification?: string;
   } & Record<string, JsonValue>;
+  /** Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally. */
+  writing_lint: {
+    /** Files to check, as paths the process can read. */
+    files: string[];
+    /** Optional rules.yaml path; defaults to the rule set bundled with the tool. */
+    rules?: string;
+    /** Drop info-severity hits from the report; default false. */
+    noInfo?: boolean;
+  } & Record<string, JsonValue>;
 }
 
 interface ToolOutputMap {
@@ -494,7 +507,7 @@ interface ToolOutputMap {
   };
   web_fetch: {
     url: string;
-    statusCode: number;
+    statusCode?: number;
     body: {
       kind: "html";
       content: string;
@@ -531,6 +544,24 @@ interface ToolOutputMap {
     operation: "create" | "update";
     before: string | null;
     after: string;
+  };
+  writing_lint: {
+    totalErrors: number;
+    results: {
+      file: string;
+      type: string;
+      counts: {
+        error: number;
+        warn: number;
+        info: number;
+      };
+      hits: {
+        line: number;
+        severity: string;
+        check: string;
+        message: string;
+      }[];
+    }[];
   };
 }
 

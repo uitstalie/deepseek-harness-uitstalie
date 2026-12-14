@@ -1,0 +1,12 @@
+# Hook scenarios own their bridge rows: the shared headless composition mounts
+# no hook bridge, because a missing hook config now fails the mount.
+- insert:
+    - id: hooks-claude-code
+      name: '@deepseek-ai/dsh-hooks-claude-code'
+      config:
+        configPath: ./hooks.json
+
+    - id: hooks-codex
+      name: '@deepseek-ai/dsh-hooks-codex'
+      config:
+        configPath: ./codex-hooks.json
