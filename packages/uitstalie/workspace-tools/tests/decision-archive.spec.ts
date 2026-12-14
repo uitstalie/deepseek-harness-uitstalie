@@ -25,7 +25,7 @@ import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
 import { rebuildDecisionIndex } from '../src/ledger.ts'
 import { residentDecisions } from '../src/decision-residency.ts'
 import { readDecisionLedger, readDecisionSegmentsIndex, segmentDecisionLedger } from '../src/decision-archive.ts'
-import { decisionLogPath, readDecisionLog } from '../src/store.ts'
+import { decisionLogPath, decisionSegmentPath, readDecisionLog } from '../src/store.ts'
 import type { DecisionRecord, TaskRecord } from '../src/records.ts'
 
 /** Clock far enough ahead that every seeded row is closed and past the TTL. */
@@ -244,5 +244,55 @@ describe('decision segments', () => {
     expect(read.segments).toEqual([])
     await expect(stat(record(`workspaces/${String(workspace.id)}/decisions/index.json`)))
       .rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('runs with the policy and clock the context supplies when none are given', async () => {
+    // Failed rows with no task close on their own instant, so the ordering walks
+    // both sides of "closed at, else the row instant".
+    await seedDecision(rowOf('decision-oct', '2026-10-10T00:00:00.000Z'))
+    await seedDecision(rowOf('decision-sep', '2026-09-10T00:00:00.000Z'))
+    await seedDecision(rowOf('decision-aug', '2026-08-10T00:00:00.000Z'))
+    await seedDecision(rowOf('decision-jul', '2026-07-10T00:00:00.000Z', 'task-jul'), taskOf('task-jul', 'done', '2026-07-12T00:00:00.000Z'))
+
+    const result = await segmentDecisionLedger(mounted.ctx, String(workspace.id))
+    const index = await readDecisionSegmentsIndex(mounted.ctx, String(workspace.id))
+
+    // Every row is either still active or moved; none is lost.
+    expect(result.activeRows + result.moved).toBe(4)
+    expect(index?.segments).toHaveLength(result.segments.length)
+    expect(index?.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  it('does not append a row its month segment already holds', async () => {
+    await seedDecision(rowOf('decision-oct', '2026-10-10T00:00:00.000Z', 'task-oct'), taskOf('task-oct', 'done', '2026-10-12T00:00:00.000Z'))
+    const policy = { residentClosedRows: 0, pointerTtlDays: 7 }
+    await segmentDecisionLedger(mounted.ctx, String(workspace.id), { policy, now: NOW })
+    const segmentText = await readFile(record(`workspaces/${String(workspace.id)}/decisions/2026-10.jsonl`), 'utf8')
+    // An interrupted run left the row in the active ledger as well.
+    await seedDecision(rowOf('decision-oct', '2026-10-10T00:00:00.000Z', 'task-oct'))
+
+    const second = await segmentDecisionLedger(mounted.ctx, String(workspace.id), { policy, now: NOW })
+
+    expect(second.moved).toBe(1)
+    expect(await readFile(record(`workspaces/${String(workspace.id)}/decisions/2026-10.jsonl`), 'utf8'))
+      .toBe(segmentText)
+    expect(second.segments[0]?.rows).toBe(1)
+  })
+
+  it('separates a new row from a segment file that does not end in a newline', async () => {
+    await seedDecision(rowOf('decision-oct', '2026-10-10T00:00:00.000Z', 'task-oct'), taskOf('task-oct', 'done', '2026-10-12T00:00:00.000Z'))
+    const path = record(`workspaces/${String(workspace.id)}/decisions/2026-10.jsonl`)
+    const stranger = JSON.stringify({ ...rowOf('decision-crash', '2026-10-01T00:00:00.000Z'), result: 'failed' })
+    await mounted.ctx.dshStore.writeFile(undefined, decisionSegmentPath(String(workspace.id), '2026-10'), stranger, { scope: 'global' })
+
+    await segmentDecisionLedger(mounted.ctx, String(workspace.id), {
+      policy: { residentClosedRows: 0, pointerTtlDays: 7 },
+      now: NOW,
+    })
+
+    const lines = (await readFile(path, 'utf8')).split('\n').filter(line => line !== '')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toContain('decision-crash')
+    expect(lines[1]).toContain('decision-oct')
   })
 })
