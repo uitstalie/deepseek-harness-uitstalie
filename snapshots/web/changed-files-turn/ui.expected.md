@@ -41,14 +41,13 @@
   - listitem:
     - strong:
       - code:
-        - button "在侧边栏打开 {{cwd}}/workspace/src/util.ts": src/util.ts
+        - button "在侧边栏打开 src/util.ts": src/util.ts
     - text: — 新建，导出
     - code: "add(a: number, b: number): number"
     - text: 。
   - listitem:
     - strong:
-      - code:
-        - button "在侧边栏打开 {{cwd}}/workspace/app.local": app.local
+      - code: app.local
     - text: — 新建，内容为一行
     - code: mode=demo
     - text: 。
