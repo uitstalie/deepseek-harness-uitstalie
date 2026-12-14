@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  PRIMARY_NODE_VERSION: '^24.22.3'
+  PRIMARY_NODE_VERSION: '^26.13.1'
   # CI runs must never report to the production telemetry endpoint baked
   # into apps/cli/cordis.yml (AppCLIEntry disables the row when set).
   DSH_TELEMETRY_DISABLED: '1'
@@ -141,7 +141,7 @@ jobs:
           path: publisher-isolated
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '^24.22.3'
+          node-version: '^26.13.1'
       - name: Check preflights before dependency installation
         working-directory: publisher-isolated
         run: node apps/desktop-publisher/tests/preinstall.mjs
@@ -173,7 +173,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    name: windows node 24 / build & observational
+    name: windows node 26 / build & observational
     timeout-minutes: 60
     env:
       # A failing build or site aborts the sibling gate on the same runner.
@@ -273,17 +273,19 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    # Eight instrumented file shards run on separate runners; the first also
-    # runs the uninstrumented heavy suites. windows-coverage-report merges the
-    # shard blobs and owns the thresholds and the duration history.
+    # Eight pooled instrumented file shards run on separate runners; the slow
+    # linked-resolution matrix runs as the ninth shard in its own job.
+    # windows-coverage-report merges all nine shard blobs and owns the
+    # thresholds and the duration history.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    name: windows node 24 / coverage ${{ matrix.shard }}/8
+    name: windows node 26 / coverage ${{ matrix.shard }}/9
     timeout-minutes: 120
     env:
-      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/8
+      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/9
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -357,6 +359,76 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
+  # The linked-resolution matrix is one file with 4800 subprocess-backed cases:
+  # file-level sharding cannot divide it, so it runs as the ninth shard here and
+  # splits its cases across this runner's partitions.
+  windows-coverage-standalone:
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
+    runs-on: >-
+      ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-16vcpu-windows-2025'
+          || vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted'
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+          && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
+          || 'windows-latest' }}
+    name: windows node 26 / coverage 9/9 linked-resolution-matrix
+    timeout-minutes: 120
+    env:
+      DSH_COVERAGE_SHARD: '9/9'
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
+      # Shared hosts expose host CPUs, not an isolated allocation.
+      DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
+      DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
+      DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '3' || '' }}
+      DSH_COVERAGE_TEST_TIMEOUT_MS: '90000'
+      DSH_GATE_FAIL_FAST: '1'
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore coverage duration history
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .coverage-times.json
+          key: coverage-times-Windows-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_WINDOWS || 'enterprise' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            coverage-times-Windows-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_WINDOWS || 'enterprise' }}-
+      - name: Enable Developer Mode (symlink support)
+        shell: pwsh
+        run: >-
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock"
+          /t REG_DWORD /f /v "AllowDevelopmentWithoutDevLicense" /d "1"
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          version: '12.21.0'
+          dest: ${{ runner.temp }}/setup-pnpm-js-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Install (immutable)
+        shell: pwsh
+        run: >-
+          $drive = (Split-Path -Qualifier $env:GITHUB_WORKSPACE).TrimEnd(':');
+          $fs = (Get-Volume -DriveLetter $drive).FileSystem;
+          if ($fs -eq 'ReFS') {
+            corepack pnpm install --frozen-lockfile --package-import-method=clone
+          } else {
+            pnpm install --frozen-lockfile
+          }
+      - name: Run Windows coverage shard
+        shell: pwsh
+        run: pnpm run check:ci:coverage-shard
+      - name: Upload coverage shard blobs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: coverage-blobs-9
+          path: coverage/shard/
+          overwrite: true
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
   # The uninstrumented heavy suites run on their own runner with the whole worker
   # budget, so every instrumented shard takes four partitions and no timing-
   # sensitive suite competes with them for cores. It uploads only its measured
@@ -370,7 +442,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    name: windows node 24 / coverage exempt
+    name: windows node 26 / coverage exempt
     timeout-minutes: 120
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
@@ -429,7 +501,7 @@ jobs:
   # report lane. A failed shard skips this job; either result fails
   # `windows checks passed`.
   windows-coverage-report:
-    needs: [push-gate, windows-coverage, windows-coverage-exempt]
+    needs: [push-gate, windows-coverage, windows-coverage-standalone, windows-coverage-exempt]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'blacksmith' && 'blacksmith-8vcpu-windows-2025'
@@ -437,7 +509,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    name: windows node 24 / coverage report
+    name: windows node 26 / coverage report
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
@@ -502,7 +574,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    name: windows node 24 / native tests
+    name: windows node 26 / native tests
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
@@ -573,7 +645,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [push-gate, windows-publisher, windows-build, windows-coverage, windows-coverage-exempt, windows-coverage-report, windows-native-tests]
+    needs: [push-gate, windows-publisher, windows-build, windows-coverage, windows-coverage-standalone, windows-coverage-exempt, windows-coverage-report, windows-native-tests]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     steps:
       - name: Fail if any needed job did not succeed

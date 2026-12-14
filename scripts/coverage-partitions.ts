@@ -38,6 +38,20 @@ export const COVERAGE_TEST_TIMEOUT_ENV = 'DSH_COVERAGE_TEST_TIMEOUT_MS'
  */
 export const COVERAGE_SHARD_ENV = 'DSH_COVERAGE_SHARD'
 
+/**
+ * Environment variable listing repository-relative test files (comma-separated)
+ * that leave the pooled shards and run alone in the last shard of a file shard
+ * run. The workflow uses this for suites whose single file dominates a shard.
+ */
+export const COVERAGE_STANDALONE_FILES_ENV = 'DSH_COVERAGE_STANDALONE_FILES'
+
+/**
+ * Per-partition test-case shard (`<index>/<count>`) handed to a standalone
+ * shard that runs one file across several partitions. The test file splits its
+ * own cases when this variable is present.
+ */
+export const COVERAGE_CASE_SHARD_ENV = 'DSH_COVERAGE_CASE_SHARD'
+
 /** Root-relative directory where a shard run writes its manifest, blobs, and durations. */
 export const COVERAGE_SHARD_DIRECTORY = 'coverage/shard'
 
@@ -60,6 +74,29 @@ export function parseCoverageShard(raw: string | undefined): CoverageShard | und
     throw new Error(`${COVERAGE_SHARD_ENV} must be <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`)
   }
   return { index: Number(match[1]), count: Number(match[2]) }
+}
+
+/**
+ * Parse an optional list of standalone files. Paths are repository-relative and
+ * normalized to `/`; duplicates collapse and the result is sorted so every
+ * shard orders the same standalone file list.
+ * @param raw - the `DSH_COVERAGE_STANDALONE_FILES` value.
+ * @returns the normalized repository-relative paths, or an empty list when unset.
+ */
+export function parseCoverageStandaloneFiles(raw: string | undefined): string[] {
+  if (raw === undefined || raw === '') return []
+  const files = raw.split(',')
+    .map(file => file.trim().replaceAll('\\', '/'))
+    .filter(file => file.length > 0)
+  if (files.length === 0) {
+    throw new Error(`${COVERAGE_STANDALONE_FILES_ENV} must list at least one repository-relative test file, got ${JSON.stringify(raw)}.`)
+  }
+  for (const file of files) {
+    if (isAbsolute(file) || file.split('/').includes('..')) {
+      throw new Error(`${COVERAGE_STANDALONE_FILES_ENV} must list repository-relative paths, got ${JSON.stringify(file)}.`)
+    }
+  }
+  return [...new Set(files)].sort()
 }
 
 /**
@@ -167,6 +204,8 @@ export interface CoveragePartitionCoordinatorOptions {
   projectOf?: ReadonlyMap<string, string>
   /** File shard to run; its manifest, blobs, and durations replace the merge and thresholds. */
   shard?: CoverageShard
+  /** Test files excluded from pooled shards and run alone by the last shard. */
+  standaloneFiles?: readonly string[]
 }
 
 /** Parse an optional coverage partition count. */
@@ -604,6 +643,8 @@ export class CoveragePartitionCoordinator {
   private readonly weights: ReadonlyMap<string, number> | undefined
   private projectOf = new Map<string, string>()
   private readonly shard: CoverageShard | undefined
+  private readonly standaloneFiles: readonly string[]
+  private splitStandalone = false
   private readonly temporaryRoot: string
   private readonly blobsRoot: string
   private readonly blobPrefix: string
@@ -622,6 +663,10 @@ export class CoveragePartitionCoordinator {
     this.weights = options.weights
     this.projectOf = new Map(options.projectOf ?? [])
     this.shard = options.shard
+    this.standaloneFiles = [...new Set(options.standaloneFiles ?? [])].sort()
+    if (this.standaloneFiles.length > 0 && (this.shard === undefined || this.shard.count < 2)) {
+      throw new Error('coverage partitions: standalone files require a file shard with at least two shards.')
+    }
     this.temporaryRoot = join(this.root, 'coverage', '.partitioned')
     // Shard blobs carry the shard index so the report job can merge every
     // shard's blobs from one directory.
@@ -721,7 +766,7 @@ export class CoveragePartitionCoordinator {
     const manifest: CoverageShardManifest = {
       shard: `${shard.index}/${shard.count}`,
       root: this.root,
-      files: assignments.flat().sort(),
+      files: [...new Set(assignments.flat())].sort(),
       blobs: commands.map(command => basename(command.blobPath ?? '')).sort(),
     }
     const reportFiles = assignments.map((_, index) => join(this.temporaryRoot, `partition-${index + 1}.times.json`))
@@ -763,9 +808,38 @@ export class CoveragePartitionCoordinator {
       }
     }
     if (this.shard !== undefined) {
-      files = selectCoverageShardFiles(files, this.shard, file => weights.get(file) ?? UNKNOWN_FILE_WEIGHT)
+      if (this.standaloneFiles.length > 0) {
+        const inventory = new Set(files)
+        const missing = this.standaloneFiles.filter(file => !inventory.has(file))
+        if (missing.length > 0) {
+          throw new Error(`coverage partitions: standalone files are not in the instrumented inventory: ${missing.join(', ')}`)
+        }
+        if (this.shard.index === this.shard.count) {
+          files = [...this.standaloneFiles]
+        } else {
+          const standalone = new Set(this.standaloneFiles)
+          files = selectCoverageShardFiles(
+            files.filter(file => !standalone.has(file)),
+            { index: this.shard.index, count: this.shard.count - 1 },
+            file => weights.get(file) ?? UNKNOWN_FILE_WEIGHT,
+          )
+        }
+      } else {
+        files = selectCoverageShardFiles(files, this.shard, file => weights.get(file) ?? UNKNOWN_FILE_WEIGHT)
+      }
     }
-    const buckets = assignWeightedPartitions(files, weights, this.partitions)
+    const standaloneShard = this.shard !== undefined
+      && this.standaloneFiles.length > 0
+      && this.shard.index === this.shard.count
+    let buckets: string[][]
+    if (standaloneShard && files.length === 1 && this.partitions > 1) {
+      // One standalone file cannot fill several file partitions; split its test
+      // cases across partitions instead, passing each partition its case share.
+      this.splitStandalone = true
+      buckets = Array.from({ length: this.partitions }, () => [files[0] as string])
+    } else {
+      buckets = assignWeightedPartitions(files, weights, this.partitions)
+    }
     buckets.sort((left, right) => partitionWeight(right, weights) - partitionWeight(left, weights))
     return buckets
   }
@@ -816,6 +890,7 @@ export class CoveragePartitionCoordinator {
         [COVERAGE_PARTITIONS_ENV]: undefined,
         [COVERAGE_PARTITION_MODE_ENV]: '1',
         [COVERAGE_FULL_MAP_ENV]: preservesFullMap ? '1' : undefined,
+        [COVERAGE_CASE_SHARD_ENV]: this.splitStandalone ? `${String(index)}/${String(this.partitions)}` : undefined,
       },
       cwd: this.root,
       blobPath,
@@ -856,7 +931,7 @@ export class CoveragePartitionCoordinator {
     return {
       label: `partition ${index}/${this.partitions} roster`,
       ...invocation,
-      env: { [COVERAGE_PARTITIONS_ENV]: undefined, [COVERAGE_PARTITION_MODE_ENV]: undefined },
+      env: { [COVERAGE_PARTITIONS_ENV]: undefined, [COVERAGE_PARTITION_MODE_ENV]: undefined, [COVERAGE_CASE_SHARD_ENV]: undefined },
       cwd: this.root,
     }
   }

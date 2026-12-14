@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  PRIMARY_NODE_VERSION: '^24.22.3'
+  PRIMARY_NODE_VERSION: '^26.13.1'
   # CI runs must never report to the production telemetry endpoint baked
   # into apps/cli/cordis.yml (AppCLIEntry disables the row when set).
   DSH_TELEMETRY_DISABLED: '1'
@@ -143,7 +143,7 @@ jobs:
           path: publisher-isolated
       - uses: actions/setup-node@v7.0.0
         with:
-          node-version: '^24.22.3'
+          node-version: '^26.13.1'
       - name: Check preflights before dependency installation
         working-directory: publisher-isolated
         run: node apps/desktop-publisher/tests/preinstall.mjs
@@ -161,9 +161,9 @@ jobs:
 
 
   # Enterprise jobs isolate coverage, static analysis, and the build-backed
-  # tail. Coverage runs eight file shards on separate runners and merges them on
-  # one small report runner. The build job
-  # owns the only Linux artifact build; the consumer job and the eight web
+  # tail. Coverage runs eight pooled file shards plus a standalone shard for the
+  # slow linked-resolution matrix, and merges them on one small report runner.
+  # The build job owns the only Linux artifact build; the consumer job and the eight web
   # snapshot shards restore its output instead of rebuilding.
   #
   # FAILOVER (Linux): each Linux enterprise job resolves its pool through the
@@ -189,7 +189,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / static
+    name: node 26 / static
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '8' || '' }}
@@ -266,16 +266,18 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    # Eight instrumented file shards run on separate runners; the first also
-    # runs the uninstrumented heavy suites. node-24-coverage-report merges the
-    # shard blobs and owns the thresholds and the duration history.
+    # Eight pooled instrumented file shards run on separate runners; the slow
+    # linked-resolution matrix runs as the ninth shard in its own job.
+    # node-24-coverage-report merges all nine shard blobs and owns the
+    # thresholds and the duration history.
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
-    name: node 24 / coverage ${{ matrix.shard }}/8
+    name: node 26 / coverage ${{ matrix.shard }}/9
     env:
-      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/8
+      DSH_COVERAGE_SHARD: ${{ matrix.shard }}/9
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -392,6 +394,103 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
+  # The linked-resolution matrix is one file with 4800 subprocess-backed cases:
+  # file-level sharding cannot divide it, so it runs as the ninth shard here and
+  # splits its cases across this runner's partitions.
+  node-24-coverage-standalone:
+    needs: push-gate
+    if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
+    runs-on: >-
+      ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-16vcpu-ubuntu-2404'
+          || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+          && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
+          || 'ubuntu-latest' }}
+    name: node 26 / coverage 9/9 linked-resolution-matrix
+    env:
+      DSH_COVERAGE_SHARD: '9/9'
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
+      # Shared hosts expose host CPUs, not an isolated allocation.
+      DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
+      DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
+      DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '3' || '' }}
+      DSH_COVERAGE_TEST_TIMEOUT_MS: '90000'
+      DSH_GATE_FAIL_FAST: '1'
+    steps:
+      - name: Use runner-owned temporary storage
+        run: |
+          echo "TMPDIR=${{ runner.temp }}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore coverage duration history
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .coverage-times.json
+          key: coverage-times-Linux-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_LINUX || 'enterprise' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            coverage-times-Linux-${{ runner.environment }}-${{ vars.DSH_CI_FAILOVER_LINUX || 'enterprise' }}-
+      - name: Redirect Node compile cache to runner temp
+        run: echo "NODE_COMPILE_CACHE=${{ runner.temp }}/node-compile-cache" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v5.0.0
+        with:
+          version: '12.21.0'
+          dest: ${{ runner.temp }}/setup-pnpm-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+      - name: Configure pnpm store path
+        id: pnpm-store
+        run: |
+          store_root="$HOME/.local/share/pnpm/store"
+          echo "PNPM_CONFIG_STORE_DIR=$store_root" >> "$GITHUB_ENV"
+          store_path=$(PNPM_CONFIG_STORE_DIR="$store_root" pnpm store path --silent)
+          echo "path=$store_path" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6.1.0
+        if: vars.DSH_CI_FAILOVER_LINUX != 'selfhosted' || github.event.pull_request.user.login == 'dependabot[bot]'
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ runner.os }}-node-${{ env.PRIMARY_NODE_VERSION }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-${{ env.PRIMARY_NODE_VERSION }}-pnpm-
+      - name: Restore verified bubblewrap archive
+        id: bubblewrap-cache
+        if: vars.DSH_CI_FAILOVER_LINUX != 'selfhosted' || github.event.pull_request.user.login == 'dependabot[bot]'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.cache/dsh-ci/bubblewrap
+          key: bubblewrap-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-ci-bubblewrap.sh') }}
+      - name: Install dependencies and prepare bubblewrap
+        run: |
+          pnpm install --frozen-lockfile &
+          install_pid=$!
+          bash scripts/prepare-ci-bubblewrap.sh &
+          sandbox_pid=$!
+          install_status=0
+          wait "$install_pid" || install_status=$?
+          sandbox_status=0
+          wait "$sandbox_pid" || sandbox_status=$?
+          if (( install_status != 0 )); then exit "$install_status"; fi
+          exit "$sandbox_status"
+      - name: Save verified bubblewrap archive
+        if: (vars.DSH_CI_FAILOVER_LINUX != 'selfhosted' || github.event.pull_request.user.login == 'dependabot[bot]') && steps.bubblewrap-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.cache/dsh-ci/bubblewrap
+          key: bubblewrap-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/prepare-ci-bubblewrap.sh') }}
+      - name: Run coverage shard
+        run: pnpm run check:ci:coverage-shard
+      - name: Upload coverage shard blobs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: coverage-blobs-9
+          path: coverage/shard/
+          overwrite: true
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+
   # The uninstrumented heavy suites run on their own runner with the whole worker
   # budget, so the instrumented shards all take four partitions and no timing-
   # sensitive suite competes with them for cores. It uploads only its measured
@@ -406,7 +505,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / coverage exempt
+    name: node 26 / coverage exempt
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
@@ -478,7 +577,7 @@ jobs:
   # and needs several GB of heap: a 2-vCPU runner took 154s against ~30s on the
   # former 16-vCPU lane (run 44667701311), so this job uses an 8-vCPU runner.
   node-24-coverage-report:
-    needs: [push-gate, node-24-coverage]
+    needs: [push-gate, node-24-coverage, node-24-coverage-standalone]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404'
@@ -486,7 +585,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / coverage report
+    name: node 26 / coverage report
     steps:
       # Runner cleanup owns tool caches and fixtures, including cancelled runs.
       - name: Use runner-owned temporary storage
@@ -535,7 +634,7 @@ jobs:
       - name: Download coverage shard blobs
         uses: actions/download-artifact@v8.0.1
         with:
-          # Eight instrumented shards plus the exempt job's durations.
+          # Nine instrumented shards plus the exempt job's durations.
           pattern: coverage-blobs-*
           path: ${{ runner.temp }}/coverage-shards
 
@@ -573,7 +672,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / lint
+    name: node 26 / lint
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '8' || '' }}
@@ -645,7 +744,7 @@ jobs:
             phase: first
           - shard: 2
             phase: last
-    name: node 24 / benchmarks ${{ matrix.shard }}/2
+    name: node 26 / benchmarks ${{ matrix.shard }}/2
     # Wall-clock budgets need an otherwise idle runner, so each phase runs
     # alone on its runner instead of joining a concurrent gate aggregate; the
     # first phase keeps its own two-file parallelism inside that runner. The
@@ -757,7 +856,7 @@ jobs:
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-2vcpu-ubuntu-2404'
           || 'ubuntu-latest' }}
-    name: node 24 / benchmark report
+    name: node 26 / benchmark report
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -806,7 +905,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / build
+    name: node 26 / build
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '10' || '' }}
@@ -918,7 +1017,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / typecheck (other TypeScript major)
+    name: node 26 / typecheck (other TypeScript major)
     env:
       # Serial steps keep the two faces' compilations apart, so a compiler never
       # reads a shared declaration file that the other face is rewriting; a
@@ -977,7 +1076,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    name: node 24 / snapshots and artifacts
+    name: node 26 / snapshots and artifacts
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '10' || '' }}
@@ -1121,7 +1220,7 @@ jobs:
         # time on its own runner, so a failing serial file cannot keep a pool
         # shard from running its share. The pool shards are weighted by file size.
         shard: ['serial', '1/8', '2/8', '3/8', '4/8', '5/8', '6/8', '7/8', '8/8']
-    name: node 24 / web snapshots ${{ matrix.shard }}
+    name: node 26 / web snapshots ${{ matrix.shard }}
     env:
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_GATE_CONCURRENCY: ${{ vars.DSH_CI_FAILOVER_LINUX == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '10' || '' }}
@@ -1300,8 +1399,9 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          # Pin the supported floor. Primary jobs track latest 24, which can be
-          # this same release, so only this leg requests the build-backed gates.
+          # Pin the supported floor. Primary jobs track latest 26, which can be
+          # the same release as the node 26 leg, so only this leg requests the
+          # build-backed gates.
           - node: '24.22.3'
             name: node 24.22.3
             runner: ubuntu-latest
@@ -1411,7 +1511,7 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || 'ubuntu-latest' }}
-    needs: [push-gate, publisher-isolated, node-24, node-24-coverage, node-24-coverage-exempt, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
+    needs: [push-gate, publisher-isolated, node-24, node-24-coverage, node-24-coverage-standalone, node-24-coverage-exempt, node-24-coverage-report, node-24-lint, node-24-bench, node-24-build, node-24-typecheck-cross-check, node-24-consumers, node-24-web-snapshot, node-compat]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true' }}
     steps:
       - name: Fail if any needed job did not succeed

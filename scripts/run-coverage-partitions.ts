@@ -2,11 +2,13 @@
 import { resolve } from 'node:path'
 import {
   COVERAGE_PARTITIONS_ENV,
+  COVERAGE_STANDALONE_FILES_ENV,
   COVERAGE_SHARD_ENV,
   CoveragePartitionCoordinator,
   forwardedCoverageArgs,
   parseCoveragePartitionCount,
   parseCoverageShard,
+  parseCoverageStandaloneFiles,
 } from './coverage-partitions.ts'
 
 const partitions = parseCoveragePartitionCount(process.env[COVERAGE_PARTITIONS_ENV])
@@ -19,11 +21,13 @@ if (pnpmEntrypoint === undefined || pnpmEntrypoint === '') {
 }
 
 const shard = parseCoverageShard(process.env[COVERAGE_SHARD_ENV])
+const standaloneFiles = parseCoverageStandaloneFiles(process.env[COVERAGE_STANDALONE_FILES_ENV])
 const coordinator = new CoveragePartitionCoordinator({
   root: resolve(import.meta.dirname, '..'),
   partitions,
   pnpmEntrypoint,
   vitestArgs: forwardedCoverageArgs(process.argv.slice(2)),
   ...shard === undefined ? {} : { shard },
+  ...standaloneFiles.length === 0 ? {} : { standaloneFiles },
 })
 process.exitCode = await coordinator.run()

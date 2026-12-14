@@ -5,9 +5,11 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  COVERAGE_CASE_SHARD_ENV,
   COVERAGE_FULL_MAP_ENV,
   COVERAGE_PARTITION_MODE_ENV,
   COVERAGE_PARTITIONS_ENV,
+  COVERAGE_STANDALONE_FILES_ENV,
   COVERAGE_TEST_TIMEOUT_ENV,
   CoveragePartitionCoordinator,
   COVERAGE_SHARD_DIRECTORY,
@@ -16,6 +18,7 @@ import {
   FailedTestCollector,
   mergeCoverageShards,
   parseCoverageShard,
+  parseCoverageStandaloneFiles,
   selectCoverageShardFiles,
   coverageTestTimeoutOptions,
   forwardedCoverageArgs,
@@ -874,6 +877,23 @@ describe('coverage file shards', () => {
     expect(() => parseCoverageShard(raw)).toThrow(/DSH_COVERAGE_SHARD must be <index>\/<count>/)
   })
 
+  it.each([
+    [undefined, []],
+    ['', []],
+    ['a.spec.ts', ['a.spec.ts']],
+    [' b.spec.ts , a.spec.ts , a.spec.ts ', ['a.spec.ts', 'b.spec.ts']],
+    ['dir\\a.spec.ts', ['dir/a.spec.ts']],
+  ] as const)('parses standalone files from %j', (raw, expected) => {
+    expect(parseCoverageStandaloneFiles(raw)).toEqual(expected)
+  })
+
+  it.each([',', ' , ', '/abs/a.spec.ts', '../a.spec.ts', 'a/../b.spec.ts'])(
+    'rejects standalone file list %j',
+    (raw) => {
+      expect(() => parseCoverageStandaloneFiles(raw)).toThrow(COVERAGE_STANDALONE_FILES_ENV)
+    },
+  )
+
   const sizes = new Map([['a.spec.ts', 90], ['b.spec.ts', 60], ['c.spec.ts', 50], ['d.spec.ts', 30], ['e.spec.ts', 20], ['f.spec.ts', 20]])
   const sizeOf = (file: string): number => sizes.get(file) ?? 0
   const inventory = [...sizes.keys()]
@@ -957,6 +977,102 @@ describe('coverage file shards', () => {
 
     await expect(coordinator.run()).resolves.toBe(0)
     expect(commands.map(command => command.env[COVERAGE_FULL_MAP_ENV])).toEqual([undefined, undefined, '1', undefined])
+  })
+
+  async function standaloneCoordinator(
+    index: number,
+    commands: CoverageCommand[],
+    options: { partitions?: number; standaloneFiles?: readonly string[]; files?: readonly string[] } = {},
+  ) {
+    const root = await temporaryRoot()
+    const weights = new Map([['a.spec.ts', 40], ['b.spec.ts', 30], ['c.spec.ts', 20], ['d.spec.ts', 10], ['e.spec.ts', 5]])
+    const coordinator = new CoveragePartitionCoordinator({
+      root,
+      partitions: options.partitions ?? 2,
+      pnpmEntrypoint: '/pnpm.cjs',
+      files: options.files ?? ['a.spec.ts', 'b.spec.ts', 'c.spec.ts', 'd.spec.ts', 'e.spec.ts'],
+      weights,
+      shard: { index, count: 3 },
+      standaloneFiles: options.standaloneFiles ?? ['d.spec.ts'],
+      runCommand: successfulCommandRecorder(commands),
+    })
+    return { root, coordinator }
+  }
+
+  it('excludes a standalone file from the pooled shards', async () => {
+    const commands: CoverageCommand[] = []
+    const { root, coordinator } = await standaloneCoordinator(2, commands)
+
+    await expect(coordinator.run()).resolves.toBe(0)
+
+    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
+      shard: string
+      files: string[]
+      blobs: string[]
+    }
+    expect(manifest).toEqual({
+      shard: '2/3',
+      root,
+      files: ['b.spec.ts', 'c.spec.ts'],
+      blobs: ['shard-2-partition-1.json', 'shard-2-partition-2.json'],
+    })
+  })
+
+  it('splits one standalone file across the partitions by case share', async () => {
+    const commands: CoverageCommand[] = []
+    const { root, coordinator } = await standaloneCoordinator(3, commands)
+
+    await expect(coordinator.run()).resolves.toBe(0)
+
+    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
+      shard: string
+      files: string[]
+      blobs: string[]
+    }
+    expect(manifest).toEqual({
+      shard: '3/3',
+      root,
+      files: ['d.spec.ts'],
+      blobs: ['shard-3-partition-1.json', 'shard-3-partition-2.json'],
+    })
+    const rosters = commands.filter(command => command.label.endsWith(' roster'))
+    const runs = commands.filter(command => !command.label.endsWith(' roster'))
+    expect(rosters.every(command => command.env[COVERAGE_CASE_SHARD_ENV] === undefined)).toBe(true)
+    expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual(['1/2', '2/2'])
+  })
+
+  it('leaves several standalone files on separate partitions without a case share', async () => {
+    const commands: CoverageCommand[] = []
+    const { root, coordinator } = await standaloneCoordinator(3, commands, {
+      standaloneFiles: ['d.spec.ts', 'e.spec.ts'],
+    })
+
+    await expect(coordinator.run()).resolves.toBe(0)
+
+    const manifest = JSON.parse(await readFile(join(root, COVERAGE_SHARD_DIRECTORY, 'shard.json'), 'utf8')) as {
+      files: string[]
+    }
+    expect(manifest.files).toEqual(['d.spec.ts', 'e.spec.ts'])
+    const runs = commands.filter(command => !command.label.endsWith(' roster'))
+    expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual([undefined, undefined])
+  })
+
+  it('refuses a standalone file that the instrumented inventory lacks', async () => {
+    const commands: CoverageCommand[] = []
+    const { coordinator } = await standaloneCoordinator(3, commands, { standaloneFiles: ['missing.spec.ts'] })
+
+    await expect(coordinator.run()).rejects.toThrow(/standalone files are not in the instrumented inventory: missing\.spec\.ts/)
+  })
+
+  it('refuses standalone files without a multi-shard run', async () => {
+    const root = await temporaryRoot()
+    expect(() => new CoveragePartitionCoordinator({
+      root,
+      partitions: 2,
+      pnpmEntrypoint: '/pnpm.cjs',
+      files: ['a.spec.ts'],
+      standaloneFiles: ['a.spec.ts'],
+    })).toThrow(/standalone files require a file shard with at least two shards/)
   })
 
   /** Write one shard output directory as the report job downloads it. */

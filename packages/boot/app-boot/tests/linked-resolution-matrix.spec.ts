@@ -282,6 +282,19 @@ function matrixCases(): MatrixCase[] {
   return cases.map((value, index) => ({ ...value, id: value.id || `M${String(index + 1).padStart(4, '0')}` }))
 }
 
+/** Select this coverage partition's test cases when the standalone shard splits one file. */
+function casesForPartition(cases: readonly MatrixCase[]): readonly MatrixCase[] {
+  const raw = process.env.DSH_COVERAGE_CASE_SHARD
+  if (raw === undefined || raw === '') return cases
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(raw)
+  if (match === null || Number(match[1]) > Number(match[2])) {
+    throw new Error(`DSH_COVERAGE_CASE_SHARD must be <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`)
+  }
+  const index = Number(match[1])
+  const count = Number(match[2])
+  return cases.filter((_, position) => position % count === index - 1)
+}
+
 function put(path: string, content: string): void {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, content)
@@ -614,7 +627,7 @@ afterAll(() => {
 
 describe('linked resolution differential matrix', { concurrent: false }, () => {
   // Each case sets up three fixtures and resolves through several subprocesses; this whole suite runs beside other gate workers.
-  it.each(matrixCases())('$id $family $layout $name runtime=$inRuntime declarations=$declarations copies=$copies importer=$importer', { timeout: 30_000 }, async (scenario) => {
+  it.each(casesForPartition(matrixCases()))('$id $family $layout $name runtime=$inRuntime declarations=$declarations copies=$copies importer=$importer', { timeout: 30_000 }, async (scenario) => {
     const fixtures: MatrixFixture[] = []
     try {
       const baseline = new MatrixFixture(scenario)
