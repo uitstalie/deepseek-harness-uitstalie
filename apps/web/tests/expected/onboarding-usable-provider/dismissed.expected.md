@@ -3,9 +3,12 @@
   - navigation:
     - button "通用设置"
     - button "模型"
+    - button "模型目录"
     - button "插件管理"
     - button "Agent 预设"
     - button "远程连接"
+    - button "能力"
+    - button "Memory"
   - button "打开配置文件"
   - button "关闭"
   - heading "模型" [level=2]
@@ -15,65 +18,53 @@
       - text: DeepSeek API 未配置 API 密钥
       - button "编辑 DeepSeek API (deepseek-official)": 编辑
   - tablist "添加方式":
-    - tab "第三方模型提供商" [selected]
-    - tab "自定义模型 API"
-  - paragraph: 从内置目录中选择 OpenAI、Anthropic、Kimi 等提供商，填入其 API 密钥即可使用。
-  - tabpanel "第三方模型提供商":
-    - text: 提供商
-    - combobox "提供商":
-      - option "amazon-bedrock"
-      - option "ant-ling"
-      - option "anthropic"
-      - option "azure"
-      - option "baseten"
-      - option "cerebras"
-      - option "cloudflare-ai-gateway"
-      - option "cloudflare-workers-ai"
-      - option "deepseek"
-      - option "fireworks"
-      - option "github-copilot"
-      - option "google"
-      - option "google-vertex"
-      - option "groq"
-      - option "huggingface"
-      - option "kimi-coding"
-      - option "meta"
-      - option "minimax"
-      - option "minimax-cn" [selected]
-      - option "mistral"
-      - option "moonshotai"
-      - option "moonshotai-cn"
-      - option "nvidia"
-      - option "openai"
-      - option "openai-codex"
-      - option "opencode"
-      - option "opencode-go"
-      - option "openrouter"
-      - option "qwen-token-plan"
-      - option "qwen-token-plan-cn"
-      - option "qwen-token-plan-individual"
-      - option "qwen-token-plan-individual-cn"
-      - option "radius"
-      - option "together"
-      - option "vercel-ai-gateway"
-      - option "xai"
-      - option "xiaomi"
-      - option "xiaomi-token-plan-ams"
-      - option "xiaomi-token-plan-cn"
-      - option "xiaomi-token-plan-sgp"
-      - option "zai"
-      - option "zai-coding-cn"
+    - tab "第三方模型提供商" [disabled]
+    - tab "自定义模型 API" [selected]
+  - paragraph: 连接中转站、自部署服务或其他兼容 OpenAI / Anthropic / Gemini 协议的接口，需填写 API 地址、协议和模型。
+  - tabpanel "自定义模型 API":
+    - text: Provider ID
+    - textbox "Provider ID":
+      - /placeholder: acme-gateway
+      - text: minimax-cn
+    - paragraph: 以小写字母开头的标识，在请求中唯一标识该提供商，并用于派生凭据名。
+    - text: 显示名称
+    - textbox "显示名称":
+      - /placeholder: minimax-cn
+    - text: API 协议
+    - combobox "API 协议":
+      - option "OpenAI Chat Completions" [selected]
+      - option "OpenAI Responses"
+      - option "Anthropic Messages"
+      - option "gemini"
+    - text: API 地址
+    - textbox "API 地址":
+      - /placeholder: https://gateway.example/v1
+      - text: https://api.minimax.chat/v1
     - text: API 密钥
-    - button "认证说明": "?"
     - textbox "API 密钥":
-      - /placeholder: 留空使用环境认证（MINIMAX_CN_API_KEY）
-    - paragraph: 未检测到环境变量。请填写 API 密钥，或设置环境变量 MINIMAX_CN_API_KEY。
+      - /placeholder: 输入 API 密钥
     - region "模型":
-      - button "模型" [expanded]
+      - text: 模型
       - button "获取可用模型"
-      - paragraph: 正在使用内置目录的全部模型；挑选或添加模型后，只提供列表中的模型
+      - textbox "模型 ID 1":
+        - /placeholder: 模型 ID
+        - text: minimax-model
+      - textbox "显示名称 1":
+        - /placeholder: 显示名称
+      - button "模型选项 1" [expanded]
+      - button "删除模型 1"
+      - text: 上下文窗口
+      - textbox "上下文窗口 1":
+        - /placeholder: 1M
+      - text: 最大输出 token 数
+      - textbox "最大输出 token 数 1":
+        - /placeholder: 128K
+      - group "输入类型 1":
+        - text: 输入类型
+        - checkbox "文本" [checked] [disabled]
+        - text: 文本
+        - checkbox "图片"
+        - text: 图片
       - button "添加模型"
-    - region "高级设置":
-      - button "高级设置"
     - button "取消"
-    - button "保存"
+    - button "创建提供商"

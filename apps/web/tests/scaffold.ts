@@ -603,8 +603,13 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   const composedRows = composeEntries([basePatches, surfacePatches, sessionSearchPatches, extraOverlayPatches], vi.fn())
   const webRuntimeConfig = composedRows.find(row => row.id === 'web-runtime')?.config as {
     surfaceContext?: boolean
+    publicUrl?: unknown
   } | undefined
   const surfaceContext = webRuntimeConfig?.surfaceContext !== false
+  const preserveWebRuntimePublicUrl = extraOverlayPatches.some(patch => (
+    patch.id === 'web-runtime' && patch.config !== undefined && patch.config !== null
+    && typeof patch.config === 'object' && 'publicUrl' in patch.config
+  ))
   // The scaffold's own overrides, above every bundle layer like `--patch` overlays.
   const overlayPatches: PatchOptions[] = [
     // Without HMR the profile applies configuration changes at its next start.
@@ -678,7 +683,15 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     // WebApp's event without printing credentials; Playwright owns browser opening.
     // Preserve the composed surface-context choice because a patch replaces
     // the row's complete config.
-    { id: 'web-runtime', config: { surfaceContext, openBrowser: false, printUrl: false } },
+    {
+      id: 'web-runtime',
+      config: {
+        ...preserveWebRuntimePublicUrl && webRuntimeConfig?.publicUrl !== undefined
+          ? { publicUrl: webRuntimeConfig.publicUrl }
+          : {},
+        surfaceContext, openBrowser: false, printUrl: false,
+      },
+    },
     {
       id: 'connection',
       config: {

@@ -528,6 +528,33 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
   await page.getByRole('menuitem', { name: labels[locale][1], exact: true }).click()
 }
 
+/** Fill the Models add card's custom-provider form with a complete route draft. */
+export async function fillCustomProviderDraft(
+  settings: Locator,
+  options: { readonly route: string; readonly baseURL: string; readonly modelIds: readonly string[]; readonly apiKey?: string },
+): Promise<void> {
+  const panel = settings.locator('[id$="-custom-panel"]')
+  await panel.getByLabel('Provider ID', { exact: true }).fill(options.route)
+  await panel.getByLabel('API 地址', { exact: true }).fill(options.baseURL)
+  for (const [index, modelId] of options.modelIds.entries()) {
+    await panel.getByRole('button', { name: '添加模型', exact: true }).click()
+    await panel.getByLabel(`模型 ID ${String(index + 1)}`, { exact: true }).fill(modelId)
+  }
+  if (options.apiKey !== undefined) {
+    await panel.getByRole('textbox', { name: 'API 密钥', exact: true }).fill(options.apiKey)
+  }
+}
+
+/** Create one custom provider through the Models add card and wait for its row to settle. */
+export async function createCustomProvider(
+  settings: Locator,
+  options: { readonly route: string; readonly baseURL: string; readonly modelIds: readonly string[]; readonly apiKey?: string },
+): Promise<void> {
+  await fillCustomProviderDraft(settings, options)
+  await settings.locator('[id$="-custom-panel"]').getByRole('button', { name: '创建提供商', exact: true }).click()
+  await settings.getByRole('button', { name: `编辑 ${options.route}`, exact: true }).waitFor({ timeout: 30_000 })
+}
+
 /** localStorage key of the Session panel's docking preference, which the header toggle flips. */
 export const SESSION_PANEL_DOCKING_KEY = 'dsh.sessionPanel.pinned'
 

@@ -2,7 +2,7 @@
 import { chromium } from 'playwright'
 import { expect, it, onTestFinished } from 'vitest'
 import { launchWebScaffold } from './scaffold.ts'
-import { openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { createCustomProvider, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 it('drops a model directly into the middle of an inactive row gap', async () => {
   const scaffold = await launchWebScaffold()
@@ -15,15 +15,19 @@ it('drops a model directly into the middle of an inactive row gap', async () => 
   const dialog = page.getByRole('dialog', { name: '设置' })
   await dialog.getByRole('button', { name: '模型', exact: true }).click()
   await dialog.getByRole('button', { name: '添加模型提供商' }).click()
-  await dialog.getByLabel('提供商', { exact: true }).selectOption('minimax-cn')
-  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await createCustomProvider(dialog, {
+    route: 'minimax-cn',
+    baseURL: 'https://api.minimax.chat/v1',
+    modelIds: ['gap-model-1'],
+    apiKey: 'model-row-drop-key',
+  })
   await dialog.getByRole('button', { name: '编辑 minimax-cn' }).click()
-  for (let position = 1; position <= 3; position++) {
+  for (let position = 2; position <= 3; position++) {
     await dialog.getByRole('button', { name: '添加模型', exact: true }).click()
     await dialog.getByLabel(`模型 ID ${String(position)}`, { exact: true }).fill(`gap-model-${String(position)}`)
   }
-  // An added row starts unfolded, and only a folded row is dragged.
-  for (let position = 1; position <= 3; position++) {
+  // A named row starts folded, while an added row starts unfolded.
+  for (let position = 2; position <= 3; position++) {
     await dialog.getByRole('button', { name: `模型选项 ${String(position)}`, exact: true }).click()
   }
   const rows = dialog.locator('[data-row-key]')
