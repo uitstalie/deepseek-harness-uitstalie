@@ -1,0 +1,68 @@
+/**
+ * The two system-prompt sections the toolset contributes: the workspace
+ * directory pointer (which depends only on the workspace count) and the static
+ * routing rules.
+ */
+import { expect, test } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { WorkspaceId as brandWorkspaceId } from '@deepseek-ai/dsh-workspace'
+import {
+  WORKSPACE_DIRECTORY_SECTION_NAME,
+  WORKSPACE_DIRECTORY_SECTION_ORDER,
+  WORKSPACE_ROUTING_SECTION_NAME,
+  WORKSPACE_ROUTING_SECTION_ORDER,
+  workspaceDirectoryText,
+  workspaceRoutingText,
+} from '../src/prompt.ts'
+import { WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT } from '../src/sessions.ts'
+import { TestWorkspace, TestWorkspaceRegistry } from './harness.ts'
+
+/** One context carrying the given registry, when the caller mounts one. */
+function contextWith(registry?: TestWorkspaceRegistry): Context {
+  const ctx = new Context()
+  if (registry !== undefined) ctx.provide('workspaceRegistry', registry)
+  return ctx
+}
+
+/** One registered workspace; the pointer reads only its presence. */
+function workspace(id: string, title: string): TestWorkspace {
+  return new TestWorkspace(brandWorkspaceId(id), `/fixtures/${id}`, title, [])
+}
+
+test('the section identities stay in their declared order', () => {
+  expect(WORKSPACE_DIRECTORY_SECTION_NAME).toBe('workspace-directory')
+  expect(WORKSPACE_ROUTING_SECTION_NAME).toBe('workspace-routing')
+  expect(WORKSPACE_DIRECTORY_SECTION_ORDER).toBe(700)
+  expect(WORKSPACE_ROUTING_SECTION_ORDER).toBe(701)
+})
+
+test('no mounted registry renders no pointer', () => {
+  expect(workspaceDirectoryText(contextWith())).toBe('')
+})
+
+test('a registry with no workspace renders no pointer', () => {
+  expect(workspaceDirectoryText(contextWith(new TestWorkspaceRegistry()))).toBe('')
+})
+
+test('the pointer names the workspace count and the action that lists them', () => {
+  const registry = new TestWorkspaceRegistry()
+  registry.add(workspace('ws-a', 'A'))
+  const ctx = contextWith(registry)
+
+  const one = workspaceDirectoryText(ctx)
+  expect(one).toContain('1 registered workspace (')
+  expect(one).toContain('a subdirectory is not a workspace')
+  expect(one).toContain('action: "list_workspaces"')
+
+  registry.add(workspace('ws-b', 'B'))
+  expect(workspaceDirectoryText(ctx)).toContain('2 registered workspaces (')
+})
+
+test('the routing rules state the reply, question, and dispatch rules', () => {
+  const text = workspaceRoutingText()
+
+  expect(text).toContain('[workspace_message]')
+  expect(text).toContain('Reply at most once per request')
+  expect(text).toContain(`\`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}%`)
+  expect(text).toContain('WORKSPACE_SESSION_CONTEXT_GATE')
+})
