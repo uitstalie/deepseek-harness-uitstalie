@@ -485,7 +485,8 @@ export async function resolveNpmPackageLock(
   } finally {
     server.closeAllConnections()
     await close(server)
-    rmSync(consumer, { recursive: true, force: true })
+    // npm's cache files can remain open briefly after Windows process exit.
+    rmSync(consumer, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
 }
 

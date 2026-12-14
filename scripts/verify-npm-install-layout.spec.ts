@@ -10,6 +10,9 @@ import {
   withNewerExternalRelease,
 } from './verify-npm-install-layout.ts'
 
+// Windows process creation and the first npm cache materialization take longer than POSIX.
+const NPM_RESOLUTION_TIMEOUT_MS = process.platform === 'win32' ? 30_000 : 10_000
+
 function validLayout(): NpmPackageLock {
   return {
     lockfileVersion: 3,
@@ -231,7 +234,7 @@ describe('shared external package installation', () => {
     const result = await resolveNpmPackageLock(
       withNewerExternalRelease(sharedZodRegistry(false), 'zod'),
       { '@deepseek-ai/dsh': '1.0.0' },
-      10_000,
+      NPM_RESOLUTION_TIMEOUT_MS,
     )
 
     expect(result.packageLock.packages['node_modules/zod']?.version).toBe('4.7.0')
@@ -244,7 +247,7 @@ describe('shared external package installation', () => {
     const result = await resolveNpmPackageLock(
       withNewerExternalRelease(sharedZodRegistry(true), 'zod'),
       { '@deepseek-ai/dsh': '1.0.0' },
-      10_000,
+      NPM_RESOLUTION_TIMEOUT_MS,
     )
 
     expect(result.packageLock.packages['node_modules/zod']?.version).toBe('4.6.6')
