@@ -122,7 +122,7 @@ test('a body edited without its header keeps the header hash but moves the body 
 })
 
 test('a card file that cannot be parsed reads as no card at all', async () => {
-  await writeStateText(mounted.ctx, caseStatePath(String(workspace.id), 'broken-task'), '<!-- broken -->\n', { signal: undefined })
+  await writeStateText(mounted.ctx, caseStatePath(String(workspace.id), 'broken-task'), '<!-- broken -->\n')
 
   expect(await readCaseCard(mounted.ctx, String(workspace.id), 'broken-task')).toBeUndefined()
   expect(await readCaseVersion(mounted.ctx, String(workspace.id), 'broken-task')).toBeUndefined()
@@ -188,7 +188,7 @@ test('an index with no open card says so instead of listing nothing', async () =
 
 test('a card file that does not parse is left out of the index', async () => {
   await writeCaseState(mounted.ctx, String(workspace.id), card({ taskId: 'good-task' }))
-  await writeStateText(mounted.ctx, caseStatePath(String(workspace.id), 'garbage'), 'not a card\n', { signal: undefined })
+  await writeStateText(mounted.ctx, caseStatePath(String(workspace.id), 'garbage'), 'not a card\n')
 
   await refreshWorkspaceIndex(mounted.ctx, String(workspace.id))
 

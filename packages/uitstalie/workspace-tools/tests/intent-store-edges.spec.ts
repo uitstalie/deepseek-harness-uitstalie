@@ -67,8 +67,8 @@ function contextWithFailingWrites(failures: number, failure: () => unknown): Con
   let failed = 0
   return {
     dshStore: {
-      readFile: async (...args: never[]) => await real.readFile(...args),
-      writeFile: async (...args: never[]) => {
+      readFile: async (...args: Parameters<typeof real.readFile>) => await real.readFile(...args),
+      writeFile: async (...args: Parameters<typeof real.writeFile>) => {
         if (failed < failures) {
           failed += 1
           throw failure()
@@ -191,7 +191,7 @@ function contextWithoutVersions(): Context {
   const real = mounted.ctx.dshStore
   return {
     dshStore: {
-      readFile: async (...args: never[]) => {
+      readFile: async (...args: Parameters<typeof real.readFile>) => {
         const read = await real.readFile(...args)
         return { text: read.text }
       },

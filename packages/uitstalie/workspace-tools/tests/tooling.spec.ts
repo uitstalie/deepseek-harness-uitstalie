@@ -28,7 +28,7 @@ function contextWithLog(events: readonly { type: string; data: { turn: number } 
       }
     },
   }
-  return { sessionQuery } as Partial<Context> as Context
+  return { sessionQuery } as never
 }
 
 describe('the calling session', () => {

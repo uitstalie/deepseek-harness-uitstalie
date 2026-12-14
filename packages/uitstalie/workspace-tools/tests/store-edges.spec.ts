@@ -64,6 +64,16 @@ import type { WorkspaceToolsHarness } from './harness.ts'
 const AT = '2026-12-14T00:00:00.000Z'
 const WORKSPACE = 'ws-store-edges'
 
+/**
+ * Require the version stamp of a guarded write.
+ * @param result - the write result.
+ * @returns the write's version stamp.
+ */
+function versionOf(result: { readonly version?: string }): string {
+  if (result.version === undefined) throw new Error('expected a versioned write')
+  return result.version
+}
+
 let contexts: Context[]
 let mounted: WorkspaceToolsHarness
 let home: string
@@ -281,11 +291,11 @@ test('a state write guards the rewrite with the version it read', async () => {
   const first = await writeStateText(mounted.ctx, path, 'one\n')
   expect(first.version).toBeDefined()
 
-  const second = await writeStateText(mounted.ctx, path, 'two\n', { expected: first.version })
+  const second = await writeStateText(mounted.ctx, path, 'two\n', { expected: versionOf(first) })
   expect(second.version).toBeDefined()
   expect(second.version).not.toBe(first.version)
 
-  await expect(writeStateText(mounted.ctx, path, 'three\n', { expected: first.version })).rejects.toThrow()
+  await expect(writeStateText(mounted.ctx, path, 'three\n', { expected: versionOf(first) })).rejects.toThrow()
   expect(await readStateText(mounted.ctx, path)).toMatchObject({ text: 'two\n' })
 })
 
@@ -356,7 +366,7 @@ test('roster and access-request records round-trip with a version guard', async 
   const wrote = await writeRoster(mounted.ctx, WORKSPACE, entry)
   expect(wrote.version).toBeDefined()
   expect((await readRoster(mounted.ctx, WORKSPACE, entry.sessionId))?.entry).toEqual(entry)
-  const guarded = await writeRoster(mounted.ctx, WORKSPACE, { ...entry, archivedAt: AT }, { expected: wrote.version })
+  const guarded = await writeRoster(mounted.ctx, WORKSPACE, { ...entry, archivedAt: AT }, { expected: versionOf(wrote) })
   expect(guarded.version).not.toBe(wrote.version)
   expect((await listRoster(mounted.ctx, WORKSPACE)).map(row => row.sessionId)).toEqual([entry.sessionId])
 
@@ -374,7 +384,7 @@ test('roster and access-request records round-trip with a version guard', async 
   const wroteRequest = await writeAccessRequest(mounted.ctx, WORKSPACE, request)
   expect((await readAccessRequest(mounted.ctx, WORKSPACE, request.requestId))?.request).toEqual(request)
   const guardedRequest = await writeAccessRequest(
-    mounted.ctx, WORKSPACE, { ...request, status: 'granted' }, { expected: wroteRequest.version },
+    mounted.ctx, WORKSPACE, { ...request, status: 'granted' }, { expected: versionOf(wroteRequest) },
   )
   expect(guardedRequest.version).not.toBe(wroteRequest.version)
   expect((await listAccessRequests(mounted.ctx, WORKSPACE)).map(row => row.requestId)).toEqual([request.requestId])

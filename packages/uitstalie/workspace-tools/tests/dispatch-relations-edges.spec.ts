@@ -29,7 +29,7 @@ function store(entries: readonly { kind: string; path: string }[], kind: 'direct
         return { text: undefined }
       },
     },
-  } as Partial<Context> as Context
+  } as never
   return { ctx, reads, options }
 }
 

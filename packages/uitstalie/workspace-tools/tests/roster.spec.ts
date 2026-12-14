@@ -87,7 +87,7 @@ test('a tool-created entry is left alone', async () => {
   await seed(created)
 
   const entries = await reconcileRoster(
-    mounted.ctx, workspace, new Map([['tool-created', created.createdAt]]), new Set(), undefined,
+    mounted.ctx, workspace, new Map([['tool-created', '2026-12-14T07:00:00.000Z']]), new Set(), undefined,
   )
 
   expect(entries.get('tool-created')).toEqual(created)
@@ -107,7 +107,7 @@ test('an unarchive in the UI clears the stamp and keeps the creation facts', asy
   await seed(archived)
 
   const entries = await reconcileRoster(
-    mounted.ctx, workspace, new Map([['unarchived-in-ui', archived.createdAt]]), new Set(), undefined,
+    mounted.ctx, workspace, new Map([['unarchived-in-ui', '2026-12-14T06:00:00.000Z']]), new Set(), undefined,
   )
 
   const reconciled = entries.get('unarchived-in-ui')

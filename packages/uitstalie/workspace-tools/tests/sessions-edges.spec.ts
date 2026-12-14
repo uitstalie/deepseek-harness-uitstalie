@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import {
@@ -45,7 +46,7 @@ interface RecordedRow {
   readonly parentSessionId?: unknown
   readonly origin?: string
   readonly blank?: boolean
-  readonly updatedAt: number
+  readonly updatedAt?: number
 }
 
 /** A recording stand-in for the host Session controller. */
@@ -154,13 +155,13 @@ class RecordingController {
   }
 
   /** Resolve a workspace id against the mounted registry. */
-  private workspaceOf(workspaceId: string | undefined): TestWorkspace | undefined {
-    return this.registry.list().find(candidate => String(candidate.id) === workspaceId) as TestWorkspace | undefined
+  private workspaceOf(workspaceId: string | undefined): Workspace | undefined {
+    return this.registry.list().find(candidate => String(candidate.id) === workspaceId)
   }
 }
 
 interface TestWorkspaceRegistryLike {
-  list(): TestWorkspace[]
+  list(): Workspace[]
 }
 
 interface ControllerOptions {

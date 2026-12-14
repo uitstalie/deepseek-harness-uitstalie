@@ -5,9 +5,9 @@
  * becoming a workspace by being addressed.
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { Session } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionId, type Session, type SessionHeader } from '@deepseek-ai/dsh-session'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
-import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
+import { WorkspaceId, realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveWorkspace, workspaceDirectory, workspaceOwningSession } from '../src/scope.ts'
 import { WorkspaceScopeError } from '../src/errors.ts'
@@ -18,11 +18,34 @@ vi.mock('@deepseek-ai/dsh-workspace', async (importOriginal) => {
 })
 
 function workspaceOf(id: string, path: string, sessionIds: string[] = []): Workspace {
-  return { id, path, sessionIds } as unknown as Workspace
+  return {
+    id: WorkspaceId(id),
+    path,
+    title: path,
+    role: 'agent',
+    createdAt: '2026-07-24T00:00:00.000Z',
+    updatedAt: '2026-07-24T00:00:00.000Z',
+    sessionIds: sessionIds.map(sessionId => SessionId(sessionId)),
+    getSessionHeaders: () => [],
+    setTitle: async () => {},
+    setRole: async () => {},
+    attachSession: async () => {},
+    insertSessionBefore: async () => {},
+    detachSession: async () => {},
+    status: async () => 'ok',
+  }
 }
 
 function sessionOf(id: string, cwd?: string): Session {
-  return { id, header: cwd === undefined ? {} : { cwd } } as unknown as Session
+  const sessionId = SessionId(id)
+  const header: SessionHeader = {
+    version: SESSION_FORMAT_VERSION,
+    id: sessionId,
+    createdAt: 0,
+    isSeeded: false,
+    ...cwd === undefined ? {} : { cwd },
+  }
+  return { id: sessionId, header } as Session
 }
 
 function contextOf(registry: unknown): { ctx: Context; info: ReturnType<typeof vi.fn> } {
@@ -30,7 +53,7 @@ function contextOf(registry: unknown): { ctx: Context; info: ReturnType<typeof v
   const ctx = {
     get: (name: string) => (name === 'workspaceRegistry' ? registry : undefined),
     logger: { info },
-  } as Partial<Context> as Context
+  } as never
   return { ctx, info }
 }
 

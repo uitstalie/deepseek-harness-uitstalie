@@ -17,20 +17,56 @@ import {
 } from '../src/errors.ts'
 
 const refusals = [
-  { Error: WorkspaceScopeError, code: 'WORKSPACE_NOT_REGISTERED', name: 'WorkspaceScopeError' },
-  { Error: WorkspaceRecordError, code: 'WORKSPACE_RECORD_CORRUPT', name: 'WorkspaceRecordError' },
-  { Error: WorkspaceArtifactError, code: 'ARTIFACT_TOO_LARGE', name: 'WorkspaceArtifactError' },
-  { Error: WorkspaceIntentError, code: 'INTENT_ALIGNMENT_UNSATISFIED', name: 'WorkspaceIntentError' },
-  { Error: WorkspaceMessageError, code: 'WORKSPACE_MESSAGE_FORBIDDEN', name: 'WorkspaceMessageError' },
-  { Error: WorkspaceSessionError, code: 'WORKSPACE_BUDGET_EXCEEDED', name: 'WorkspaceSessionError' },
-  { Error: WorkspaceQuestionError, code: 'WORKSPACE_QUESTION_FORWARDED', name: 'WorkspaceQuestionError' },
-  { Error: WorkspaceTaskError, code: 'WORKSPACE_TASK_TRANSITION', name: 'WorkspaceTaskError' },
-  { Error: WorkspaceStorageError, code: 'WORKSPACE_STORAGE_DIVERGED', name: 'WorkspaceStorageError' },
+  {
+    create: () => new WorkspaceScopeError('actionable explanation', 'WORKSPACE_NOT_REGISTERED'),
+    code: 'WORKSPACE_NOT_REGISTERED',
+    name: 'WorkspaceScopeError',
+  },
+  {
+    create: () => new WorkspaceRecordError('actionable explanation', 'WORKSPACE_RECORD_CORRUPT'),
+    code: 'WORKSPACE_RECORD_CORRUPT',
+    name: 'WorkspaceRecordError',
+  },
+  {
+    create: () => new WorkspaceArtifactError('actionable explanation', 'ARTIFACT_TOO_LARGE'),
+    code: 'ARTIFACT_TOO_LARGE',
+    name: 'WorkspaceArtifactError',
+  },
+  {
+    create: () => new WorkspaceIntentError('actionable explanation', 'INTENT_ALIGNMENT_UNSATISFIED'),
+    code: 'INTENT_ALIGNMENT_UNSATISFIED',
+    name: 'WorkspaceIntentError',
+  },
+  {
+    create: () => new WorkspaceMessageError('actionable explanation', 'WORKSPACE_MESSAGE_FORBIDDEN'),
+    code: 'WORKSPACE_MESSAGE_FORBIDDEN',
+    name: 'WorkspaceMessageError',
+  },
+  {
+    create: () => new WorkspaceSessionError('actionable explanation', 'WORKSPACE_BUDGET_EXCEEDED'),
+    code: 'WORKSPACE_BUDGET_EXCEEDED',
+    name: 'WorkspaceSessionError',
+  },
+  {
+    create: () => new WorkspaceQuestionError('actionable explanation', 'WORKSPACE_QUESTION_FORWARDED'),
+    code: 'WORKSPACE_QUESTION_FORWARDED',
+    name: 'WorkspaceQuestionError',
+  },
+  {
+    create: () => new WorkspaceTaskError('actionable explanation', 'WORKSPACE_TASK_TRANSITION'),
+    code: 'WORKSPACE_TASK_TRANSITION',
+    name: 'WorkspaceTaskError',
+  },
+  {
+    create: () => new WorkspaceStorageError('actionable explanation', 'WORKSPACE_STORAGE_DIVERGED'),
+    code: 'WORKSPACE_STORAGE_DIVERGED',
+    name: 'WorkspaceStorageError',
+  },
 ] as const
 
 test('every refusal keeps its message, code, and class name', () => {
   for (const refusal of refusals) {
-    const created = new refusal.Error('actionable explanation', refusal.code)
+    const created = refusal.create()
 
     expect(created).toBeInstanceOf(HarnessError)
     expect(created).toBeInstanceOf(Error)

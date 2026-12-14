@@ -61,7 +61,7 @@ async function store(record: TaskRecord): Promise<TaskRecord> {
 test('a dispatch for a task that does not exist records nothing', async () => {
   await expect(noteDispatchBudget(mounted.ctx, String(workspace.id), 'missing-task', 1_000, '2026-12-14T00:00:01.000Z'))
     .resolves.toBeUndefined()
-  await expect(requireDispatchBudget(mounted.ctx, String(workspace.id), 'missing-task', 1_000, new Date()))
+  await expect(requireDispatchBudget(mounted.ctx, String(workspace.id), 'missing-task', 1_000, new Date(), undefined))
     .resolves.toBeUndefined()
   expect(await readTask(mounted.ctx, workspace.id, 'missing-task')).toBeUndefined()
 })
@@ -106,7 +106,7 @@ test('an exhausted round budget refuses the next dispatch', async () => {
   }))
 
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:10.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:10.000Z'), undefined,
   )).rejects.toMatchObject({
     code: 'WORKSPACE_BUDGET_EXCEEDED',
     message: expect.stringContaining('rounds 2/2 dispatches') as string,
@@ -120,7 +120,7 @@ test('an exhausted token budget refuses the next dispatch', async () => {
   }))
 
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 150, new Date('2026-12-14T00:00:10.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 150, new Date('2026-12-14T00:00:10.000Z'), undefined,
   )).rejects.toMatchObject({
     code: 'WORKSPACE_BUDGET_EXCEEDED',
     message: expect.stringContaining('tokens 150/100 context tokens') as string,
@@ -134,7 +134,7 @@ test('an exhausted wall clock refuses the next dispatch', async () => {
   }))
 
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:06.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:06.000Z'), undefined,
   )).rejects.toMatchObject({
     code: 'WORKSPACE_BUDGET_EXCEEDED',
     message: expect.stringContaining('wallclock 6000/5000 ms of wall clock') as string,
@@ -148,7 +148,7 @@ test('a budget inside its limits allows the dispatch', async () => {
   }))
 
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 500, new Date('2026-12-14T00:00:10.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 500, new Date('2026-12-14T00:00:10.000Z'), undefined,
   )).resolves.toBeUndefined()
 })
 
@@ -157,7 +157,7 @@ test('a task with no budget overrides uses the harness defaults', async () => {
 
   // Defaults: 3 rounds, 200,000 tokens, and two hours of wall clock.
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 199_999, new Date('2026-12-14T01:00:00.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 199_999, new Date('2026-12-14T01:00:00.000Z'), undefined,
   )).resolves.toBeUndefined()
 })
 
@@ -168,6 +168,6 @@ test('an unreadable wall-clock start cannot exhaust the wall clock', async () =>
   }))
 
   await expect(requireDispatchBudget(
-    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:10.000Z'),
+    mounted.ctx, String(workspace.id), 'task-1', 0, new Date('2026-12-14T00:00:10.000Z'), undefined,
   )).resolves.toBeUndefined()
 })

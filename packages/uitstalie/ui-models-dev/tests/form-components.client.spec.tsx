@@ -21,8 +21,15 @@ const t = (key: ModelsDevKey): string => en[key]
 afterEach(cleanup)
 
 /** A provider summary with only the given fields set. */
-function provider(overrides: Partial<CatalogProviderSummary> = {}): CatalogProviderSummary {
-  return { id: 'deepseek', modelCount: 2, ...overrides }
+function provider(overrides: { [K in keyof CatalogProviderSummary]?: CatalogProviderSummary[K] | undefined } = {}): CatalogProviderSummary {
+  return {
+    id: overrides.id ?? 'deepseek',
+    modelCount: overrides.modelCount ?? 2,
+    ...overrides.name === undefined ? {} : { name: overrides.name },
+    ...overrides.npm === undefined ? {} : { npm: overrides.npm },
+    ...overrides.api === undefined ? {} : { api: overrides.api },
+    ...overrides.env === undefined ? {} : { env: overrides.env },
+  }
 }
 
 /** A draft built from the catalog defaults plus the given overrides. */
