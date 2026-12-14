@@ -33,8 +33,10 @@ jobs:
   # executed jobs skips the run, so a burst of small pushes spends one run
   # instead of one per push. The gate writes why, to the job summary and as an
   # annotation, because a batched run holds no other evidence that it was
-  # deliberate. Pull-request runs, manual dispatches, and re-runs never batch:
-  # they are the merge verdict and the operator's escape hatch.
+  # deliberate. A push that changes `.github/workflows/**` never batches, so a
+  # workflow change is exercised by the very push that introduces it.
+  # Pull-request runs, manual dispatches, and re-runs never batch: they are the
+  # merge verdict and the operator's escape hatch.
   push-gate:
     name: push gate
     # Batching reads this repository's run list and commit comparison only.
@@ -96,6 +98,21 @@ jobs:
           if ! distance=$(gh api "repos/$GITHUB_REPOSITORY/compare/${last_head}...${CURRENT_SHA}" --jq .ahead_by); then
             echo 'should_run=true' >> "$GITHUB_OUTPUT"
             echo "::notice::Cannot compare ${last_head:0:12} with ${CURRENT_SHA:0:12}; running instead of batching."
+            exit 0
+          fi
+
+          # A push that changes the workflow under test must run immediately so
+          # the new gate, matrix, or step is exercised without waiting for the
+          # batch threshold.
+          if ! workflow_changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/${last_head}...${CURRENT_SHA}?per_page=100" \
+            --paginate --jq '.files[]?.filename | select(startswith(".github/workflows/"))'); then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "::notice::Cannot list changed files between ${last_head:0:12} and ${CURRENT_SHA:0:12}; running instead of batching."
+            exit 0
+          fi
+          if [ -n "$workflow_changes" ]; then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "Runs: the push changes .github/workflows/." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 

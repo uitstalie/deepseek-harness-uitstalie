@@ -28,8 +28,10 @@ concurrency:
 
 jobs:
   # Every job below starts behind this batching gate, with the same five-commit
-  # policy as ci.yml's gate: a native Windows run starts only after the Linux
-  # gate lets its push through, and each workflow keeps its own run verdict.
+  # policy as ci.yml's gate, including its rule that a push changing
+  # `.github/workflows/**` always runs: a native Windows run starts only after
+  # the Linux gate lets its push through, and each workflow keeps its own run
+  # verdict.
   push-gate:
     name: push gate
     # Batching reads this repository's run list and commit comparison only.
@@ -91,6 +93,21 @@ jobs:
           if ! distance=$(gh api "repos/$GITHUB_REPOSITORY/compare/${last_head}...${CURRENT_SHA}" --jq .ahead_by); then
             echo 'should_run=true' >> "$GITHUB_OUTPUT"
             echo "::notice::Cannot compare ${last_head:0:12} with ${CURRENT_SHA:0:12}; running instead of batching."
+            exit 0
+          fi
+
+          # A push that changes the workflow under test must run immediately so
+          # the new gate, matrix, or step is exercised without waiting for the
+          # batch threshold.
+          if ! workflow_changes=$(gh api "repos/$GITHUB_REPOSITORY/compare/${last_head}...${CURRENT_SHA}?per_page=100" \
+            --paginate --jq '.files[]?.filename | select(startswith(".github/workflows/"))'); then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "::notice::Cannot list changed files between ${last_head:0:12} and ${CURRENT_SHA:0:12}; running instead of batching."
+            exit 0
+          fi
+          if [ -n "$workflow_changes" ]; then
+            echo 'should_run=true' >> "$GITHUB_OUTPUT"
+            echo "Runs: the push changes .github/workflows/." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 

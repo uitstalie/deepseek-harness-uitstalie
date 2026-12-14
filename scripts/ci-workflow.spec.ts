@@ -321,6 +321,10 @@ describe('CI workflow', () => {
       expect(script).toContain('.conclusion != "skipped"')
       expect(script).toContain('gh api')
       expect(script).toContain('.ahead_by')
+      // A push that changes the workflow under test never batches.
+      expect(script).toContain('startswith(".github/workflows/")')
+      expect(script).toContain('--paginate')
+      expect(script).toContain('Runs: the push changes .github/workflows/.')
       // The skip has to be readable from the run: what the gate counted, what it
       // compared, and that a batch runs at five commits.
       expect(script).toContain('::warning::Batched:')
