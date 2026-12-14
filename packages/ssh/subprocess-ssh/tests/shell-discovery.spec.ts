@@ -8,7 +8,7 @@ import { SshSubprocessRuntime } from '../src/index.ts'
 
 it('validates remote shell facts and distinguishes a lookup miss from transport failure', async () => {
   const ctx = new Context()
-  let facts: unknown = { platform: 'posix', defaultShell: '/remote/bin/zsh' }
+  let facts: { platform: string; defaultShell?: string } = { platform: 'posix', defaultShell: '/remote/bin/zsh' }
   let failure: Error | undefined
   const request = vi.fn(async <T>(method: string, _params: unknown, schema: z.ZodType<T>): Promise<T> => {
     if (failure !== undefined) throw failure
@@ -18,10 +18,12 @@ it('validates remote shell facts and distinguishes a lookup miss from transport 
   const runtime = new SshSubprocessRuntime(ctx)
   const signal = new AbortController().signal
   try {
-    expect(await runtime.terminalEnvironment(signal)).toEqual(facts)
+    expect(await runtime.terminalEnvironment(signal)).toEqual({
+      platform: 'posix', defaultShell: '/remote/bin/zsh', foreground: { available: true },
+    })
     expect(request).toHaveBeenCalledWith('terminal.environment', {}, expect.anything(), signal)
     facts = { platform: 'posix' }
-    expect(await runtime.terminalEnvironment()).toEqual(facts)
+    expect(await runtime.terminalEnvironment()).toEqual({ platform: 'posix', foreground: { available: true } })
     facts = { platform: 'untrusted' }
     await expect(runtime.terminalEnvironment()).rejects.toBeInstanceOf(z.ZodError)
     expect(await runtime.resolveExecutable('bash', undefined, signal)).toBe('/remote/bin/bash')

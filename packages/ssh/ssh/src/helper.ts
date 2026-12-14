@@ -125,7 +125,16 @@ export async function runSshHelper(transport: HelperTransport): Promise<void> {
     if (method === 'process.done') return processes.done(processIdRequest.parse(raw).id)
     if (method === 'process.wait') return processes.wait(processIdRequest.parse(raw).id, signal)
     if (method === 'process.terminate') { await processes.terminate(processIdRequest.parse(raw).id); return null }
-    if (method === 'terminal.environment') { object.parse(raw); return ctx.subprocess.terminalEnvironment(signal) }
+    if (method === 'terminal.environment') {
+      object.parse(raw)
+      const environment = await ctx.subprocess.terminalEnvironment(signal)
+      // The wire carries the platform and shell; the client derives the foreground
+      // capability from the platform, so the helper's own capability object stays local.
+      return {
+        platform: environment.platform,
+        ...(environment.defaultShell === undefined ? {} : { defaultShell: environment.defaultShell }),
+      }
+    }
     if (method === 'terminal.resize') {
       const input = z.object({
         id: processIdSchema, cols: z.number().int().positive(), rows: z.number().int().positive(),
