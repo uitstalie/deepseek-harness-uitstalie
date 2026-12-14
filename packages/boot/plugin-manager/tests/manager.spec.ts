@@ -1560,6 +1560,7 @@ it('removes a selected bundle no dependency holds by deselecting it without pnpm
   expect((await manager.listBundles()).find(row => row.name === 'retired')).toMatchObject({
     enabled: true, installed: false, official: false, availability: 'missing', optional: false, selectedByDefault: false, removable: true, error: { code: 'operation-error' },
   })
+  expect((await manager.listPlugins()).length).toBeGreaterThan(0)
   const pnpm = vi.spyOn(operations, 'runProfilePnpm')
   onTestFinished(() => { pnpm.mockRestore() })
   expect(await manager.removeBundle('retired')).toMatchObject({ changed: true, application: 'applied' })

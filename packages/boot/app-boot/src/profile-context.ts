@@ -77,11 +77,15 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
  * @param initialProfile Already loaded startup profile; omitted reads the current files.
+ * @param options - Tolerated profile loader failures when reading the current files.
  * @returns Detached ordered patches; this function does not update the Loader.
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
-export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
-  return readProfilePatchLayers(binName, context, initialProfile).flatMap(layer => layer.patches)
+export function readProfilePatches(
+  binName: string, context: ProfileContext, initialProfile?: Profile,
+  options: { recordBundleFailures?: boolean } = {},
+): PatchOptions[] {
+  return readProfilePatchLayers(binName, context, initialProfile, options).flatMap(layer => layer.patches)
 }
 
 /**
@@ -93,13 +97,15 @@ export function readProfilePatches(binName: string, context: ProfileContext, ini
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
  * @param initialProfile Already loaded startup profile; omitted reads the current files.
+ * @param options - Tolerated profile loader failures when reading the current files.
  * @returns Detached patch layers in application order; this function does not update the Loader.
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatchLayers(
   binName: string, context: ProfileContext, initialProfile?: Profile,
+  options: { recordBundleFailures?: boolean } = {},
 ): ProfilePatchLayer[] {
-  const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, { userLayer: false })
+  const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, { userLayer: false, ...options })
   const layers: ProfilePatchLayer[] = profile.layers.map(layer => ({ label: layer.packageName, patches: layer.patches }))
   const push = (label: string, patches: PatchOptions[] | undefined): void => {
     if (patches !== undefined && patches.length > 0) layers.push({ label, patches })

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import type { Browser, Locator, Page } from 'playwright'
 import { chromium } from 'playwright'
 import { FiberState } from '@deepseek-ai/cordis'
-import { readProfileManifest } from '@deepseek-ai/dsh-app-boot'
+import { readProfileManifest, writeProfileManifest } from '@deepseek-ai/dsh-app-boot'
 import { HIDDEN_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import { afterAll, beforeAll, describe, expect, it, onTestFailed, onTestFinished, vi } from 'vitest'
 import { join } from 'node:path'
@@ -44,7 +44,7 @@ describe('web e2e: plugin manager', () => {
   beforeAll(async () => {
     scaffold = await launchWebScaffold({
       extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)),
-      profile: { packages: [{ dir: join(FIXTURE_PLUGINS, 'fixture-bundle') }], bundles: ['@fixture/missing-bundle'] },
+      profile: { packages: [{ dir: join(FIXTURE_PLUGINS, 'fixture-bundle') }] },
     })
     browser = await chromium.launch()
     page = await browser.newPage({ viewport: { width: 1680, height: 1000 }, locale: ZH_BROWSER_LOCALE })
@@ -750,27 +750,57 @@ describe('web e2e: plugin manager', () => {
     }
   })
 
-  it('starts with an unavailable selected bundle and lets the user clear its error', async () => {
-    onTestFailed(() => saveFailureShot(page, 'web-e2e-plugin-manager-missing-bundle'))
-    const panel = await openPluginsPanel()
+  it('lets the user clear a selected bundle that cannot resolve', async () => {
+    const missingScaffold = await launchWebScaffold({
+      extraOverlayPath: fileURLToPath(new URL('./pin-browse-picker.overlay.yml', import.meta.url)),
+      profile: { hmr: false, packages: [{ dir: join(FIXTURE_PLUGINS, 'fixture-bundle') }] },
+    })
+    onTestFinished(() => missingScaffold.close())
+    const profileDir = join(missingScaffold.harnessHome, 'profiles', 'scaffold')
+    const manifest = readProfileManifest('dsh', profileDir)
+    writeProfileManifest(profileDir, {
+      ...manifest,
+      dsh: {
+        ...manifest.dsh,
+        profile: {
+          ...manifest.dsh?.profile,
+          bundles: [...manifest.dsh?.profile?.bundles ?? [], '@fixture/missing-bundle'],
+        },
+      },
+    })
+    const missingBrowser = await chromium.launch()
+    onTestFinished(() => missingBrowser.close())
+    const missingPage = await missingBrowser.newPage({ viewport: { width: 1680, height: 1000 }, locale: ZH_BROWSER_LOCALE })
+    const missingConsole = watchConsole(missingPage)
+    onTestFailed(() => saveFailureShot(missingPage, 'web-e2e-plugin-manager-missing-bundle'))
+    await missingPage.goto(missingScaffold.authenticatedUrl, { waitUntil: 'load' })
+    await missingPage.waitForSelector('[class*="frame"]', { timeout: 30_000 })
+    await missingPage.getByRole('navigation', { name: '全局面板' })
+      .getByRole('button', { name: '插件', exact: true }).click()
+    const panel = missingPage.locator('[data-plugin-panel]')
+    await panel.waitFor({ timeout: 10_000 })
+    while (await panel.getByRole('button', { name: /^返回/ }).count() > 0) {
+      await panel.getByRole('button', { name: /^返回/ }).first().click()
+    }
+    await panel.getByRole('heading', { name: '插件', exact: true }).waitFor({ timeout: 10_000 })
     await panel.getByRole('button', { name: '查看 @fixture/missing-bundle', exact: true }).click()
     const toggle = panel.getByRole('switch', { name: '启用 @fixture/missing-bundle', exact: true })
     expect(await toggle.getAttribute('aria-checked')).toBe('true')
     expect(await toggle.isDisabled()).toBe(false)
     await panel.getByText(/cannot resolve profile bundle/).waitFor({ timeout: 10_000 })
-    expect((await scaffold.ctx.pluginManager.listBundles()).find(row => row.name === '@fixture/missing-bundle'))
+    expect((await missingScaffold.ctx.pluginManager.listBundles()).find(row => row.name === '@fixture/missing-bundle'))
       .toMatchObject({ enabled: true, installed: false, removable: true, error: { code: 'operation-error' }, rows: [] })
     await compareOrRefreshGolden(join(SNAPSHOT_DIR, 'missing-bundle.expected.md'),
-      await captureStableAria(page, '[data-plugin-panel]', scaffold.workspaceCwd, {
-        replacements: [[JSON.stringify(join(scaffold.harnessHome, 'profiles', 'scaffold')).slice(1, -1), '{{home}}/profiles/scaffold']],
+      await captureStableAria(missingPage, '[data-plugin-panel]', missingScaffold.workspaceCwd, {
+        replacements: [[JSON.stringify(join(missingScaffold.harnessHome, 'profiles', 'scaffold')).slice(1, -1), '{{home}}/profiles/scaffold']],
       }), MODE)
     await toggle.click()
-    await expect.poll(async () => (JSON.parse(await homeFile('profiles', 'scaffold', 'package.json')) as {
+    await expect.poll(async () => (JSON.parse(await readFile(join(missingScaffold.harnessHome, 'profiles', 'scaffold', 'package.json'), 'utf8')) as {
       dsh: { profile: { bundles: string[] } }
     }).dsh.profile.bundles, { timeout: 10_000 }).toEqual(SCAFFOLD_BUNDLES)
     await expect.poll(() => panel.getByText(/cannot resolve profile bundle/).count(), { timeout: 10_000 }).toBe(0)
-    expect((await scaffold.ctx.pluginManager.listBundles()).some(row => row.name === '@fixture/missing-bundle')).toBe(false)
-    expect(tripwire.pageErrors).toEqual([])
+    expect((await missingScaffold.ctx.pluginManager.listBundles()).some(row => row.name === '@fixture/missing-bundle')).toBe(false)
+    expect(missingConsole.pageErrors).toEqual([])
   }, 60_000)
 
   it('lists the installed bundles with their switches and leaves the installation\'s own to Settings', async () => {

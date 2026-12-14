@@ -495,12 +495,14 @@ export class PluginManager extends TypertRemoteService {
   /** Read current plugins, including why a row cannot be changed through the profile patch.
    * @returns Current runtime entries with persistent patch targets.
    * @throws {PluginManagerError} `PLUGIN_MANAGER_PROFILE_READ_FAILED` to in-process callers when the profile patches
-   *   cannot be read; Remote callers receive `gateway/internal`.
+   *   cannot be read; Remote callers receive `gateway/internal`. A bundle whose package cannot resolve is skipped
+   *   here so the page can still list plugins and repair that selection through the bundle list.
    */
   @Remote
   async listPlugins(): Promise<PluginInfo[]> {
-    const rows = readProfileState(() => flatten(composeEntries([readProfilePatches('dsh', this.profile)],
-      (message) => { this.ctx.logger.warn(message) })))
+    const rows = readProfileState(() => flatten(composeEntries([readProfilePatches('dsh', this.profile, undefined, {
+      recordBundleFailures: true,
+    })], (message) => { this.ctx.logger.warn(message) })))
     const snapshot = await readPluginInventory(this.ctx, (specifier, parentURL) => this.metaOf(specifier, parentURL))
     return snapshot.entries.map((entry) => {
       const actual = [...this.ctx.loader.entries()].find(row => row.id === entry.entryId)
