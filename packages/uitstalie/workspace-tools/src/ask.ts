@@ -139,7 +139,7 @@ async function dispatcherOf(
     projectionMode: 'none',
     signal,
   })
-  const last = observation.events.findLast(event => event.type === 'user/message')
+  const last = (await observation.data.readEvents()).findLast(event => event.type === 'user/message')
   if (last === undefined) return undefined
   const first = last.data.content.find(block => block.type === 'text')
   if (first === undefined) return undefined

@@ -9,8 +9,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path' // uitstalie-deepseek-flash, 2026/12/05, P24, 失败状态断言需要绝对索引路径
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import { SessionLogOffset, SessionSeq, SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import type { SessionEvent, SessionHeader, SessionId as SessionIdType } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent, SessionHeader, SessionId as SessionIdType } from '@deepseek-ai/dsh-session'
 import SessionPersistence, {
   SessionPersistenceNotFoundError,
   type SessionPersistenceRevision,
@@ -37,7 +38,7 @@ import {
   type SessionQueryErrorCode,
   type SessionSearchRequest,
 } from '@deepseek-ai/dsh-session-query'
-import { MemorySessionDataService, createLiveSession, createPreparedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { MemorySessionDataService, createLiveSession, createPreparedSession, prepareStoredSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -77,6 +78,51 @@ function messageEvents(text: string, time = 1): SessionEvent[] {
 
 function expectCode(code: SessionQueryErrorCode): Error {
   return expect.objectContaining({ code }) as Error
+}
+
+/**
+ * Store a Session through the mounted provider and persistence backend without leaving it live: create the
+ * data, prepare the Session so construction appends its `session/end-seed` marker, flush the seed and marker
+ * to the backend, and close the write handle.
+ * @param ctx - test context with `sessions`, `sessionData`, and `sessionPersistence` mounted.
+ * @param header - the stored header.
+ * @param seed - replay events copied into the stored log.
+ */
+async function storeSession(ctx: Context, header: SessionHeader, seed: readonly SessionEvent[]): Promise<void> {
+  const data = await ctx.sessionData.create(header, { seed })
+  try {
+    prepareStoredSession(ctx, data, { mode: 'create' })
+    await data.flush()
+  } finally {
+    await data.close()
+  }
+}
+
+/**
+ * Resume the stored Session `id` through the mounted provider as the agent loop does: open a write handle,
+ * prepare the Session in restore mode, flush the resume marker, then enter and announce it. The live log
+ * continues the stored one, so every later append is newer than the indexed row. The caller detaches
+ * explicitly; the data closes when `ctx` unloads.
+ * @param ctx - test context with `sessions`, `sessionData`, and `sessionPersistence` mounted.
+ * @param id - the stored Session to attach.
+ * @returns the live Session and its detach capability.
+ */
+async function resumeStoredSession(ctx: Context, id: SessionIdType): Promise<{ session: Session; detach: () => void }> {
+  const data = await ctx.sessionData.open(id, { mode: 'write' })
+  let session: Session
+  try {
+    session = prepareStoredSession(ctx, data, { mode: 'restore' })
+    await data.flush()
+  } catch (error: unknown) {
+    await data.close().catch((_closeError: unknown) => {
+      // The preparation or flush failure stays primary when releasing the unreleased data also fails.
+    })
+    throw error
+  }
+  const detach = ctx.sessions.enter(session)
+  ctx.sessions.announce(session)
+  ctx.effect(() => () => data.close(), 'sqlite.spec resumeStoredSession()')
+  return { session, detach }
 }
 
 function replaceCursorOffset(
@@ -217,8 +263,8 @@ class TestPersistence extends SessionPersistence {
 
 async function liveContext(config: ConstructorParameters<typeof SqliteSessionQueryEngine>[1] = { path: ':memory:' }): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SqliteSessionQueryEngine, config)
   return ctx
@@ -915,26 +961,29 @@ describe('SQLite reconciliation and source lifecycle', () => {
   it('mounts persistence dynamically, shadows with TEMP live rows, reveals, and hides on unmount', async () => {
     const shared = header('shared', 10, { cwd: '/work' })
     const durable = header('durable', 5)
-    TestPersistence.reset([
-      { meta: shared, events: messageEvents('persisted needle') },
-      { meta: durable, events: messageEvents('durable needle') },
-    ])
+    TestPersistence.reset([{ meta: durable, events: messageEvents('durable needle') }])
     const ctx = await liveContext()
     await expect(ctx.sessionQuery.searchSessions({ query: 'durable' })).resolves.toEqual({ items: [] })
     const persistenceFiber = await ctx.plugin(TestPersistence)
+    await storeSession(ctx, shared, messageEvents('persisted needle'))
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'durable' }))
       .resolves.toMatchObject({ items: [{ header: durable, live: false, persisted: true }] })
-    const live = await createPreparedSession(ctx, { id: shared.id, meta: { createdAt: 10, cwd: '/work' } })
-    const detach = ctx.sessions.enter(live)
-    ctx.sessions.announce(live)
+    await expect(ctx.sessionQuery.searchSessions({ query: 'persisted' }))
+      .resolves.toMatchObject({ items: [{ header: shared, live: false, persisted: true }] })
+    // The resumed live log continues the indexed row; the append below stays ahead of that row.
+    const { session: live, detach } = await resumeStoredSession(ctx, shared.id)
     live.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'live needle' }], source: { kind: 'user' },
     }), { surfaceOp: 'append' })
 
-    await expect(ctx.sessionQuery.searchSessions({ query: 'persisted' })).resolves.toEqual({ items: [] })
     await expect(ctx.sessionQuery.searchSessions({ query: 'live' }))
       .resolves.toMatchObject({ items: [{ header: shared, live: true, persisted: true }] })
+    // The stored row is shadowed: the shared prefix is reported once, from the live rows, never beside its stored copy.
+    await expect(ctx.sessionQuery.searchSessions({ query: 'persisted' }))
+      .resolves.toMatchObject({ items: [{ header: shared, live: true, persisted: true }] })
+    await expect(ctx.sessionQuery.searchEvents({ sessionId: shared.id, query: 'persisted' }))
+      .resolves.toMatchObject({ items: [{ sessionId: shared.id, seq: 0 }] })
     detach()
     await expect(ctx.sessionQuery.searchSessions({ query: 'persisted' }))
       .resolves.toMatchObject({ items: [{ header: shared, live: false, persisted: true }] })
@@ -985,18 +1034,23 @@ describe('SQLite reconciliation and source lifecycle', () => {
 
   it('prefers a live owner that attaches during a persisted read and never mutates the store', async () => {
     const shared = header('attach-during-read', 10)
-    const persistedEvents = messageEvents('persisted needle')
-    TestPersistence.reset([{ meta: shared, events: persistedEvents }])
+    TestPersistence.reset()
     const ctx = await liveContext()
     await ctx.plugin(TestPersistence)
+    await storeSession(ctx, shared, messageEvents('persisted needle'))
+    const persistedEvents = structuredClone(TestPersistence.entries.get(shared.id)?.events)
+    // The owner attaching mid-read resumes the stored Session; the hook clears itself before the resume's own read.
     TestPersistence.readEffect = async () => {
-      await createLiveSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-        meta: { createdAt: shared.createdAt } })
+      TestPersistence.readEffect = undefined
+      const { session } = await resumeStoredSession(ctx, shared.id)
+      session.append('user/message', createUserMessage({
+        content: [{ type: 'text', text: 'live needle' }], source: { kind: 'user' },
+      }), { surfaceOp: 'append' })
     }
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'live' }))
       .resolves.toMatchObject({ items: [{ header: shared, live: true, persisted: true }] })
-    // The cold read is observation-only: the stored log is unchanged.
+    // The cold read is observation-only: the stored log is unchanged, and the live append was never flushed.
     expect(TestPersistence.entries.get(shared.id)?.events).toEqual(persistedEvents)
   })
 
@@ -1282,11 +1336,16 @@ describe('SQLite reconciliation and source lifecycle', () => {
 
   it('rejects immutable header conflicts between live and persisted sources', async () => {
     const shared = header('conflict', 10, { delegationDepth: 1 })
-    TestPersistence.reset([{ meta: shared, events: messageEvents('persisted needle') }])
+    TestPersistence.reset()
     const ctx = await liveContext()
     await ctx.plugin(TestPersistence)
-    await createLiveSession(ctx, { id: shared.id, seed: messageEvents('live needle'),
-      meta: { createdAt: 10, delegationDepth: 2 } })
+    await createLiveSession(ctx, {
+      id: shared.id,
+      seed: messageEvents('live needle'),
+      meta: { createdAt: 10, delegationDepth: 2 },
+    })
+    // A foreign writer replaces the stored row under the live owner with a header that disagrees on an immutable field.
+    TestPersistence.set({ meta: shared, events: messageEvents('persisted needle') })
 
     await expect(ctx.sessionQuery.searchSessions({ query: 'needle' }))
       .rejects.toThrow(expectCode('SESSION_QUERY_SOURCE_CONFLICT'))
@@ -1354,28 +1413,36 @@ describe('SQLite reconciliation and source lifecycle', () => {
   it('drops connection-local live overlays on reopen and retains persistent bases', async () => {
     const path = await temporaryPath()
     const shared = header('shared', 10)
-    TestPersistence.reset([{ meta: shared, events: messageEvents('persisted needle') }])
+    TestPersistence.reset()
     const first = new Context()
-    await first.plugin(MemorySessionDataService)
     await first.plugin(SessionStore)
+    await first.plugin(PersistedSessionDataService)
     await first.plugin(SessionProjectionRegistry)
     const persistence = await first.plugin(TestPersistence)
-    const live = await createLiveSession(first, { id: shared.id, seed: messageEvents('live needle'), meta: { createdAt: 10 } })
+    await storeSession(first, shared, messageEvents('persisted needle'))
+    // The resumed owner's append lives only in this connection's overlay: the double routes no live events to storage.
+    const { session: live } = await resumeStoredSession(first, shared.id)
+    live.append('user/message', createUserMessage({
+      content: [{ type: 'text', text: 'live needle' }], source: { kind: 'user' },
+    }), { surfaceOp: 'append' })
     const search = await first.plugin(SqliteSessionQueryEngine, { path })
     await expect(first.sessionQuery.searchEvents({ sessionId: live.id, query: 'live' })).resolves.toMatchObject({ items: [{}] })
     await search.dispose()
     await persistence.dispose()
+    // The resume's write handle read the stored log once; no cold read happened while the owner was live.
+    expect(TestPersistence.reads.get(shared.id)).toBe(1)
 
     const second = new Context()
-    await second.plugin(MemorySessionDataService)
     await second.plugin(SessionStore)
+    await second.plugin(PersistedSessionDataService)
     await second.plugin(SessionProjectionRegistry)
     const persistenceAgain = await second.plugin(TestPersistence)
     const searchAgain = await second.plugin(SqliteSessionQueryEngine, { path })
     await expect(second.sessionQuery.searchSessions({ query: 'live' })).resolves.toEqual({ items: [] })
     await expect(second.sessionQuery.searchSessions({ query: 'persisted' }))
       .resolves.toMatchObject({ items: [{ header: shared, live: false, persisted: true }] })
-    expect(TestPersistence.reads.get(shared.id)).toBe(1)
+    // One cold read serves both searches on the reopened index.
+    expect(TestPersistence.reads.get(shared.id)).toBe(2)
     await searchAgain.dispose()
     await persistenceAgain.dispose()
   })

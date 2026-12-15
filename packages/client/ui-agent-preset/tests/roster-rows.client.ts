@@ -10,6 +10,7 @@ import type { AgentPresetOption } from '../src/client/settings-store.ts'
 /** Copy keys each shipped preset declares in `packages/bundle/web-app/presets`. */
 export const SHIPPED_COPY = {
   standard: { name: 'presetStandardName', description: 'presetStandardDescription' },
+  chat: { name: 'presetChatName', description: 'presetChatDescription' },
   ptc: { name: 'presetPtcName', description: 'presetPtcDescription' },
   minimal: { name: 'presetMinimalName', description: 'presetMinimalDescription' },
   cordis: { name: 'presetCordisName', description: 'presetCordisDescription' },
@@ -26,7 +27,7 @@ export type ShippedPresetId = keyof typeof SHIPPED_COPY
 /**
  * Whether an id names a shipped preset.
  * @param id - preset id from a roster fixture.
- * @returns true for the nine shipped ids.
+ * @returns true for the ten shipped ids.
  */
 export function isShippedPreset(id: string): id is ShippedPresetId {
   return id in SHIPPED_COPY

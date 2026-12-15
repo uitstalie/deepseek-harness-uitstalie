@@ -29,6 +29,7 @@ kind: "package-group"
 | [`agent-instructions-plus`](agent-instructions-plus/README.zh.md) | 把注册的常驻上下文来源（首先是 `.dsh/rules`）追加到原生指令基线 | `ctx.agentContextSources` |
 | [`common-view`](common-view/README.zh.md) | overlay 框架：一次接管一个原生 Web 视图，贡献 slot、主题 token 与元素级自定义属性 | 客户端 slot 与主题 token |
 | [`dafeiyu`](dafeiyu/README.zh.md) | 能力组织者：注册表、启用门、按 agent（智能体）接线、轮次分发与失败隔离 | `ctx.dafeiyu` |
+| [`feature`](feature/README.zh.md) | 分支功能开关：单一定义点承载每项新增的构建期层与运行期层 | `ctx.feature` |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
 | [`llm-plus`](llm-plus/README.zh.md) | 自有的多协议 LLM 适配器，带 OAuth 登录流与热更新的路由 | 注册到 `ctx.llm` |
 | [`memory`](memory/README.zh.md) | 只留全局的记忆能力：固定提示词段、`memory_write`/`memory_forget`/`memory_search` 三件工具、`$DSH_HOME/memory/GLOBAL.md` 及其归档，以及旧文件迁移命令 | 注册到 `ctx.dafeiyu` |
@@ -39,6 +40,7 @@ kind: "package-group"
 | [`system-environment`](system-environment/README.zh.md) | 宿主环境原子：平台事实、路径拼写与比较、环境变量查找，以及用户 home 与 Harness home | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器：内置 byte-level BPE 分词器、受能力门控制的 `count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
 | [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的存储工具，以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
+| [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | 能力设置段：列出组织者的 provider、切换其启用门，并链接到每个 provider 的设置页 | 设置页段落 |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 设置段：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | 设置页段落 |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | Web 设置页段落：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | 设置页段落 |

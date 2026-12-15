@@ -60,7 +60,7 @@ const restricted = presets.filter(preset => preset.restricted)
 
 describe('shipped preset tool faces', () => {
   it('every restricted preset declares a non-empty allow list the face accepts', () => {
-    expect(presets).toHaveLength(9)
+    expect(presets).toHaveLength(10)
     expect(restricted.length).toBeGreaterThan(0)
     for (const preset of restricted) {
       expect(preset.allow.length, preset.file).toBeGreaterThan(0)

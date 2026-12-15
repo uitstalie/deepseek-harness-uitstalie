@@ -12,13 +12,17 @@ import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { SESSION_FORMAT_VERSION, Session, type SessionId } from '@deepseek-ai/dsh-session'
 import SandboxPolicyService, { SANDBOX_MODES, setSandboxMode } from '@deepseek-ai/dsh-sandbox-policy'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+import type { ToolExecHostService } from '@deepseek-ai/dsh-tool-exec-host'
+import type { WorkingDirectoryService } from '@deepseek-ai/dsh-working-directory'
 import { brandString } from '@deepseek-ai/dsh-brand'
-import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { checkpointRowsOf, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[]; homeWriteRoot?: string; homeWriteRoots?: string[]; excludePaths?: string[]; nonCriticalRoots?: string[]; homeWriteReadOnlyRoots?: string[]; homeWriteTempRoots?: string[]; homeWriteAllowSymlinkedRoots?: boolean } = {}) {
   const ctx = new Context()
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SandboxPolicyService, config)
   return ctx
@@ -60,6 +64,7 @@ describe('SandboxPolicyService', () => {
   it.each(['relative/workspace', '/invalid\0root'])('rejects an invalid deployment workspace root at load: %j', async (workspaceRoot) => {
     const ctx = new Context()
     try {
+      await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await expect(ctx.plugin(SandboxPolicyService, { workspaceRoot }))
         .rejects.toThrow('sandbox-policy: workspace root must be an absolute execution-world path')
@@ -127,6 +132,7 @@ describe('SandboxPolicyService', () => {
   it('rejects a relative additional writable root at load', async () => {
     const ctx = new Context()
     try {
+      await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await expect(ctx.plugin(SandboxPolicyService, { additionalWritableRoots: ['relative/extra'] }))
         .rejects.toThrow('sandbox-policy: writable directories must be absolute execution-world paths without NUL bytes')
@@ -244,6 +250,7 @@ describe('SandboxPolicyService', () => {
     const ctx = new Context()
     // Config validation runs when the fiber activates, and the policy seam
     // requires the projection registry (mandatory injection) to activate.
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     // schemastery rejects the union violation when the plugin loads.
     await expect(ctx.plugin(SandboxPolicyService, { mode: 'yolo' as never })).rejects.toThrow()
@@ -251,6 +258,7 @@ describe('SandboxPolicyService', () => {
 
   it('disposes the service and context contribution from a child fiber (HMR safety)', async () => {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     const fiber = await ctx.plugin(SandboxPolicyService, {})
@@ -343,6 +351,7 @@ describe('session writable-root registrations', () => {
 describe('sandbox:policy request context', () => {
   async function promptMounted(config: { mode?: 'read-only' | 'workspace-write' | 'home-write' | 'danger-full-access'; workspaceRoot?: string; additionalWritableRoots?: string[]; homeWriteRoots?: string[]; excludePaths?: string[] } = {}): Promise<Context> {
     const ctx = new Context()
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(SandboxPolicyService, config)
@@ -391,6 +400,21 @@ describe('sandbox:policy request context', () => {
     expect(await policyContext(ctx, session('sess-readonly-extra', '/projects/current'))).toBe(
       'Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.',
     )
+  })
+
+  it.each([
+    ['the model cannot switch hosts', false, { id: 'build', cwd: '/srv/app' }, '/srv/app'],
+    ['the model can switch hosts', true, { id: 'build', cwd: '/srv/app' }, '/projects/current'],
+    ['this machine is selected', false, undefined, '/projects/current'],
+    ['no tool-exec-host service reports the mode', undefined, { id: 'build', cwd: '/srv/app' }, '/projects/current'],
+  ] as const)('roots workspace-write at a selected execution host only while it is the only machine (%s)', async (name, allowHostSwitch, selected, root) => {
+    const ctx = await promptMounted({ mode: 'workspace-write', workspaceRoot: '/fallback', additionalWritableRoots: ['/projects/shared'] })
+    ctx.provide('workingDirectory', { get: () => '/projects/current', host: () => selected } satisfies Pick<WorkingDirectoryService, 'get' | 'host'>)
+    if (allowHostSwitch !== undefined) ctx.provide('toolExecHosts', { allowHostSwitch } satisfies Pick<ToolExecHostService, 'allowHostSwitch'>)
+    const text = await policyContext(ctx, session(`sess-host-${name.replaceAll(' ', '-')}`, '/projects/current'))
+    expect(text).toContain(`may modify files under the session workspace: ${JSON.stringify(root)}.`)
+    // Calls on an execution host carry no extra writable directories of this machine.
+    expect(text?.includes('Additional writable directories')).toBe(root !== '/srv/app')
   })
 
   it('keeps the complete rendered prompt byte-stable across TMPDIR changes', async () => {
@@ -454,11 +478,11 @@ describe('the sandbox/mode session kit', () => {
 
   it('the sandboxMode projection folds to the last switch, or null without one', async () => {
     const ctx = await mounted()
-    const session = createDetachedSession(brandString<SessionId>('sess-fold'))
-    expect(ctx.sessionProjections.checkpoint(session).sandboxMode?.val).toBeNull()
+    const session = await createDetachedSession(ctx, { id: brandString<SessionId>('sess-fold') })
+    expect(checkpointRowsOf(ctx, session).sandboxMode?.val).toBeNull()
     setSandboxMode(session, 'workspace-write')
     setSandboxMode(session, 'read-only')
-    expect(ctx.sessionProjections.checkpoint(session).sandboxMode?.val).toBe('read-only')
+    expect(checkpointRowsOf(ctx, session).sandboxMode?.val).toBe('read-only')
   })
 
   it('setSandboxMode appends exactly one sandbox/mode event per switch', () => {

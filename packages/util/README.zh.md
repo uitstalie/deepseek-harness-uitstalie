@@ -27,6 +27,7 @@ kind: "package-group"
 | 包 | 职责 |
 |---|---|
 | [`brand/`](brand/README.zh.md) | 提供名义字符串类型及其无状态构造函数 |
+| [`ask-user-schema/`](ask-user-schema/README.zh.md) | 供 ask-user 工具共用的参数与答案 schema |
 | [`error/`](error/README.zh.md) | 无依赖、带稳定可路由 code 的 `HarnessError` 基类 |
 | [`package-manifest/`](package-manifest/README.zh.md) | 包 manifest（元数据清单）的共享 TypeScript 声明 |
 | [`plugin-detail/`](plugin-detail/README.zh.md) | 选择插件详细介绍文档，并从本地包和 npm 文件 CDN 读取它们 |
@@ -44,6 +45,7 @@ kind: "package-group"
 | [`native-command/`](native-command/README.zh.md) | 直接运行宿主原生命令，绝不拼 shell 字符串 |
 | [`bwrap/`](bwrap/README.zh.md) | 构建 Bubblewrap 参数与诊断，把 Linux 命令的文件写入限制在沙箱策略之内 |
 | [`file-operations/`](file-operations/README.zh.md) | 通过一个作用于某台机器 `node:fs` 的自包含函数，执行 `FileSystem` 的文件规则——版本守卫、暂存发布、换行风格与文本检查 |
+| [`file-drag/`](file-drag/README.zh.md) | Web 与 Desktop 共用的导出文件名辅助函数及原生文件拖放传递请求 |
 | [`ripgrep/`](ripgrep/README.zh.md) | 解析打包的 ripgrep 二进制，通过调用方的子进程服务启动它，并流式读取输出记录 |
 | [`workspace-path/`](workspace-path/README.zh.md) | 提供浏览器安全的 Workspace 路径与显示辅助函数 |
 | [`text-search/`](text-search/README.zh.md) | 过滤内存搜索列表并排序：名称按模糊匹配，较长文本按子串匹配，覆盖值所带的每种语言 |

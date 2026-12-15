@@ -25,8 +25,7 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       const saveChannel = async (channel: DesktopUpdateChannel, unlocked: boolean): Promise<DesktopChannelChangeResult> => {
         try {
           await settings.save(channel, unlocked)
-          const { error: _clearedError, ...rest } = state
-          state = { ...rest, channel, unlocked }
+          state = { channel, unlocked, changing: state.changing }
           return { kind: 'applied', state }
         } catch (_error) { return { kind: 'failed', state, reason: 'format' } }
       }
@@ -36,12 +35,12 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
         const bridge = globalThis as typeof globalThis & {
           readChannel(): Promise<DesktopChannelState>
           openUpdateDetails(): Promise<void>
-          setChannel(channel: DesktopChannelState['channel']): Promise<DesktopChannelChangeResult>
+          setChannel(channel: NonNullable<DesktopChannelState['channel']>): Promise<DesktopChannelChangeResult>
           unlockNightly(): Promise<DesktopChannelChangeResult>
         }
         Object.assign(globalThis, { dshDesktop: { protocolVersion: 1, updates: {
           status: async () => ({ phase: 'idle' }), open: () => bridge.openUpdateDetails(), subscribe: () => () => {},
-          channels: { get: () => bridge.readChannel(), set: (channel: DesktopChannelState['channel']) => bridge.setChannel(channel),
+          channels: { get: () => bridge.readChannel(), set: (channel: NonNullable<DesktopChannelState['channel']>) => bridge.setChannel(channel),
             unlockNightly: () => bridge.unlockNightly(),
             subscribe: () => () => {} },
         } } })
@@ -49,13 +48,16 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
       await openSettings(page, 'en')
       const row = page.getByRole('group', { name: 'Update channel', exact: true })
+      // The row names a selection before the shell answers; its selector is enabled again only after the save returned.
+      const saved = (label: string): Promise<void> =>
+        row.getByRole('button', { name: 'Update channel', exact: true, disabled: false }).filter({ hasText: label }).waitFor()
       const versionRow = page.getByText(/^Current version:/u)
       await versionRow.waitFor()
       await row.getByText('Stable', { exact: true }).waitFor()
       await row.getByRole('button', { name: 'Update channel', exact: true }).click()
       expect(await page.getByRole('menuitem').allTextContents()).toEqual(['Stable', 'Development'])
       await page.getByRole('menuitem', { name: 'Development', exact: true }).click()
-      await row.getByText('Development', { exact: true }).waitFor()
+      await saved('Development')
       expect(JSON.parse(await readFile(settings.path, 'utf8'))).toMatchObject({
         version: '1',
         updates: { channel: 'develop', channelUnlocked: false },
@@ -66,7 +68,7 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       const unlockDialog = page.getByRole('dialog', { name: 'Switch to nightly updates?', exact: true })
       await unlockDialog.waitFor()
       await unlockDialog.getByRole('button', { name: 'Switch to nightly', exact: true }).click()
-      await row.getByText('Nightly', { exact: true }).waitFor()
+      await saved('Nightly')
       expect(JSON.parse(await readFile(settings.path, 'utf8'))).toMatchObject({
         version: '1',
         updates: { channel: 'nightly', channelUnlocked: true },
@@ -74,7 +76,7 @@ it('persists a Desktop channel from Settings and keeps external edits startup-on
       await row.getByRole('button', { name: 'Update channel', exact: true }).click()
       expect(await page.getByRole('menuitem').allTextContents()).toEqual(['Stable', 'Development', 'Nightly'])
       await page.getByRole('menuitem', { name: 'Stable', exact: true }).click()
-      await row.getByText('Stable', { exact: true }).waitFor()
+      await saved('Stable')
       await page.getByText('Update channel changed', { exact: true }).waitFor()
       expect(JSON.parse(await readFile(settings.path, 'utf8'))).toMatchObject({
         version: '1',

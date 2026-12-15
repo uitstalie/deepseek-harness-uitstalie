@@ -17,6 +17,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
+import type { SubagentRun } from '../src/types.ts'
 import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
 import SubagentRuntime from '../src/index.ts'
 import { MockAdapter, textResponse } from '../../../core/agent-loop/tests/mock-adapter.ts'
@@ -111,13 +112,19 @@ describe('explicit cancellation scope', () => {
       name: 'slow',
       inheritsParentContext: false,
       capabilities: { agentOptions: false, agentPreset: false, outputSchema: false, depthLimit: false },
-      prepareContinuable: ({ signal }) => new Promise((resolve, reject) => {
+      start: ({ signal }) => new Promise<SubagentRun>((resolve, reject) => {
         entered.resolve(undefined)
         signal.addEventListener('abort', () => {
           const reason: unknown = signal.reason
           reject(reason instanceof Error ? reason : new Error('start cancelled with its parent'))
         }, { once: true })
-        void release.promise.then(() => { resolve({}) })
+        void release.promise.then(() => {
+          resolve({
+            id: brandString<SessionId>('slow-child'),
+            result: Promise.resolve({ output: [], stopReason: 'aborted' }),
+            dispose: async () => {},
+          })
+        })
       }),
     })
     try {

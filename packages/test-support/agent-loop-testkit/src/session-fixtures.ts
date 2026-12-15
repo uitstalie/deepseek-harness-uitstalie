@@ -21,6 +21,9 @@ import type { SessionData, SessionDataCreateOptions } from '@deepseek-ai/dsh-ses
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { MemorySessionDataService } from './session-data.ts'
 
+/** Service bound by the synchronous detached-session form, which has no caller Context. */
+const detachedSessionData = new MemorySessionDataService(new Context())
+
 /** Inputs for {@link createUnpublishedSession}. */
 export interface UnpublishedSessionOptions {
   /** Session identity; an explicit `header` must carry the same id. */
@@ -127,12 +130,66 @@ export function createDetachedSession(
   header?: SessionHeader,
   inheritedEventCount?: SessionLogOffset,
   projections?: readonly SessionMessageProjection[],
-): Session {
-  const log = checkSessionLog(id, header ?? buildSessionHeader(id), seed, inheritedEventCount, 'snapshot')
-  return Session.fromData(new ArraySessionData(log), {
-    mode: 'create',
-    ...projections === undefined ? {} : { projections },
-  })
+): Session
+/**
+ * Create an unentered Session over data of whichever `sessionData` service the
+ * calling test mounts, as the agent loop creates data. The persisted service
+ * keeps the data in memory when no persistence backend is mounted; with one,
+ * creation stores the header and seed, later appends buffer until `flush`,
+ * and an effect of the calling fiber closes the write handle at unload. The
+ * Session is constructed with `Session.fromData(data, { mode: 'create',
+ * projections })`, never enters a Store, and publishes no `session/*` event.
+ * Use it for fixture logs and replays in a test whose provider is not the
+ * Memory one; {@link createUnpublishedSession} is the Memory-only form.
+ * @param ctx - calling test Context with `ctx.sessionData` mounted; its fiber releases the data.
+ * @param options - identity, storage metadata, seed, inherited cut, and projections.
+ * @returns the unentered Session over the provider's data.
+ * @throws when `ctx.sessionData` is not mounted, an explicit `header` carries another id, or the
+ *   provider, the header, the seed, or surface replay rejects the log.
+ */
+export function createDetachedSession(ctx: Context, options: UnpublishedSessionOptions): Promise<Session>
+/**
+ * Detached-Session fixture: the synchronous in-memory form takes an id and seed, and the
+ * provider form takes the calling Context and its options.
+ * @param subject - Session identity, or the calling Context for the provider form.
+ * @param seedOrOptions - replay seed for the synchronous form, or the fixture options.
+ * @param header - complete storage metadata for the synchronous form.
+ * @param inheritedEventCount - fork-inherited prefix length for the synchronous form.
+ * @param projections - message projection interpreters for the synchronous form.
+ * @returns the detached Session, or the provider form's promise for one.
+ */
+export function createDetachedSession(
+  subject: SessionId | Context,
+  seedOrOptions?: readonly SessionEvent[] | UnpublishedSessionOptions,
+  header?: SessionHeader,
+  inheritedEventCount?: SessionLogOffset,
+  projections?: readonly SessionMessageProjection[],
+): Session | Promise<Session> {
+  if (typeof subject === 'string') {
+    const seed = seedOrOptions as readonly SessionEvent[] | undefined
+    const log = checkSessionLog(subject, header ?? buildSessionHeader(subject), seed, inheritedEventCount, 'snapshot')
+    return Session.fromData(new ArraySessionData(log, detachedSessionData), {
+      mode: 'create',
+      ...projections === undefined ? {} : { projections },
+    })
+  }
+  const ctx = subject
+  const options = seedOrOptions as UnpublishedSessionOptions
+  return (async () => {
+    if (options.header !== undefined && options.header.id !== options.id) {
+      throw new Error(`session header id "${options.header.id}" does not match session id "${options.id}"`)
+    }
+    const provider = ctx.get('sessionData')
+    if (provider === undefined) {
+      throw new Error('createDetachedSession requires ctx.sessionData mounted in the calling test setup')
+    }
+    const data = await provider.create(options.header ?? buildSessionHeader(options.id, options.meta), creationOptions(options))
+    ctx.effect(() => () => data.close(), 'testkit.createDetachedSession()')
+    return Session.fromData(data, {
+      mode: 'create',
+      ...options.projections === undefined ? {} : { projections: options.projections },
+    })
+  })()
 }
 
 /**
@@ -155,7 +212,6 @@ export async function createPreparedSession(ctx: Context, options: LiveSessionOp
   const data = await provider.create(buildSessionHeader(options.id, options.meta), creationOptions(options))
   return ctx.sessions.prepare(data, { mode: 'create' })
 }
-
 /** Inputs for {@link createLiveSession}; each field has the meaning of the like-named `ctx.sessions.create` option. */
 export interface LiveSessionOptions {
   /** Explicit, strongly named Session identity, unique within the target Store; the fixture never generates one. */

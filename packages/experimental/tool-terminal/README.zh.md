@@ -38,7 +38,7 @@ kind: "package-reference"
 | `terminal_read` | 不发送输入，读取一页有界保留输出 | 带行分页元数据的文本 |
 | `terminal_signal` | 向前台进程组投递一个允许的信号 | `delivered` 加目标进程组 id |
 | `terminal_close` | 关闭会话并等待其进程树结束 | 已关闭或正在关闭的结果 |
-| `terminal_list` | 列出调用方的活跃会话 | 限定所有者范围的会话摘要 |
+| `terminal_list` | 列出调用方的活跃会话 | 限定所有者范围的会话摘要；后端报告会话由谁控制时，行尾带 `control=agent` 或 `control=user` |
 
 每个工具还会把 Web 卡片所需的事实持久化为结果元数据（`presentationMeta`），卡片因此无需再读面向模型的文案：`terminal_open` 记录 `{ sessionId, name?, type, output }`，`terminal_read` 记录 `{ sessionId, begin, end, total, output, truncated }`，`terminal_signal` 记录 `{ sessionId, signal, processGroup }`，`terminal_close` 记录 `{ sessionId, state }`（`state` 为 `closed` 或 `closing`），`terminal_list` 记录 `{ terminals: [{ id, name?, type, pid?, state, exitCode?, signal?, message? }] }`，`terminal_send` 记录其前台视口、等待原因、会话状态与截断标志。在此元数据存在之前记录的结果仍从其文本读取。
 
@@ -112,7 +112,6 @@ kind: "package-reference"
 - [terminal 服务](../../terminal/terminal/README.zh.md)——会话操作、所有者限制与清理语义。
 - [terminal-bash 后端](../../terminal/terminal-bash/README.zh.md)——提供会话的随附 shell 后端。
 - [jobs 包映射](../../jobs/README.zh.md)——收集与停止后台发送的后台任务接口面。
-- [持久 PTY Agent Note](../../../.agents/notes/implemented/feature/2026-07-16-persistent-pty-sessions.zh.md)——能力设计与暂缓边界。
 
 -----
 

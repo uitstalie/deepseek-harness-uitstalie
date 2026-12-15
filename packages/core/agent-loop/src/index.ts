@@ -89,13 +89,14 @@ function throwCollectedFailures(failures: readonly unknown[], message: string): 
   if (failures.length > 1) throw new AggregateError(failures, message)
 }
 
-/** Factory-level ownership: live agent teardowns plus config startup work. */
+/** Factory-level ownership: live agent teardowns plus config startup and public create/resume work. */
 class FactoryOwnership {
   private accepting = true
   private readonly teardown = new AbortController()
   private readonly inactive = Promise.withResolvers<void>()
   private readonly liveAgents = new Set<() => Promise<void>>()
   private startupTasks = new Set<Promise<void>>()
+  private pendingWrappers = new Set<Promise<void>>()
 
   constructor(private readonly fiber: Context['fiber']) {}
 
@@ -114,16 +115,19 @@ class FactoryOwnership {
     return () => { this.liveAgents.delete(dispose) }
   }
 
+  /** Join one public create/resume continuation; factory dispose awaits its settlement. */
+  trackWrapper(job: Promise<unknown>): void {
+    const settled = job.then(() => undefined, () => undefined)
+    this.pendingWrappers.add(settled)
+    const forget = () => { this.pendingWrappers.delete(settled) }
+    void settled.then(forget, forget)
+  }
+
   /** Join config startup work that begins before an agent exists. */
   trackStartup(job: Promise<void>): void {
     this.startupTasks.add(job)
     const forget = () => { this.startupTasks.delete(job) }
     void job.then(forget, forget)
-  }
-
-  /** Join one public create/resume continuation; factory dispose awaits its settlement. */
-  trackWrapper(job: Promise<unknown>): void {
-    this.trackStartup(job.then(() => undefined, () => undefined))
   }
 
   /** Resolve `task`, or stop waiting when factory teardown begins. */
@@ -137,6 +141,7 @@ class FactoryOwnership {
     this.inactive.resolve()
     const settlements = await Promise.allSettled([
       ...[...this.liveAgents].map(dispose => dispose()),
+      ...this.pendingWrappers,
       ...this.startupTasks,
     ])
     const failures: unknown[] = []
@@ -327,31 +332,40 @@ function validateConfiguredAgents(agents: Config['agents']): void {
   }
 }
 
-/** Concrete agent factory and driver service. */
-export class AgentLoop extends Service implements AgentFactory {
+/** Runtime schema for the loop configuration and its declarative agents. */
+const profileConfig = z.object({
+  maxParallelToolCalls: z.number().step(1).min(1).default(DEFAULT_MAX_PARALLEL_TOOL_CALLS).volatile(),
+  conflictReminder: z.boolean().default(true),
+  agents: z.array(z.object({
+    id: z.string().required(),
+    sessionId: z.string().min(1),
+    provider: z.string().min(1),
+    model: z.string().min(1),
+    reasoningEffort: z.string().min(1) as z<ReasoningEffortId>,
+    maxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER),
+    cwd: z.string(),
+    resumeSessionId: z.string(),
+  })).default([]),
+}) as z<{ agents?: Config['agents']; maxParallelToolCalls?: number; conflictReminder?: boolean }, Config>
+
+/** Concrete agent driver service that registers its creation factory on `ctx.agents`. */
+export class AgentLoop extends Service {
   static inject = ['agents', 'sessions', 'llm', 'tools', 'systemPrompt', 'sessionProjections', 'sessionData']
 
   /** Runtime schema for declarative agents. */
-  static Config: z<{ agents?: Config['agents']; maxParallelToolCalls?: number; conflictReminder?: boolean }, Config> = z.object({
-    maxParallelToolCalls: z.number().step(1).min(1).default(DEFAULT_MAX_PARALLEL_TOOL_CALLS).volatile(),
-    conflictReminder: z.boolean().default(true),
-    agents: z.array(z.object({
-      id: z.string().required(),
-      sessionId: z.string().min(1),
-      provider: z.string().min(1),
-      model: z.string().min(1),
-      reasoningEffort: z.string().min(1) as z<ReasoningEffortId>,
-      maxTokens: z.number().step(1).min(1).max(Number.MAX_SAFE_INTEGER),
-      cwd: z.string(),
-      resumeSessionId: z.string(),
-    })).default([]),
-  }) as z<{ agents?: Config['agents']; maxParallelToolCalls?: number }, Config>
+  static Config: z<{ agents?: Config['agents']; maxParallelToolCalls?: number; conflictReminder?: boolean }, Config> = profileConfig
 
   /** Validated configuration owned by the agent-loop service. */
   readonly config: Config
   private readonly ownership: FactoryOwnership
   /** Plain holder prevents Cordis from re-tracing the factory's dependency context through a caller shadow. */
   private readonly runtime: { ctx: Context }
+  /** Plain factory registered on `ctx.agents`; delegates to the loop's private creation paths. */
+  private readonly factory: AgentFactory = {
+    createAgent: (ownerCtx, options) => this.createAgent(ownerCtx, options),
+    resume: (ownerCtx, options) => this.resume(ownerCtx, options),
+    createFromData: (ownerCtx, data, options) => this.createFromData(ownerCtx, data, options),
+  }
   private modelProjectionHandle!: ProjectionHandle<ModelSelectionProjectionState>
   private inboxProjectionHandle!: ProjectionHandle<InboxProjectionState>
 
@@ -375,7 +389,7 @@ export class AgentLoop extends Service implements AgentFactory {
     ctx.effect(() => () => ownership.dispose(), 'agentLoop.transactions()')
     this.modelProjectionHandle = await ctx.sessionProjections.register(modelSelectionProjectionDefinition)
     this.inboxProjectionHandle = await ctx.sessionProjections.register(inboxProjectionDefinition)
-    ctx.effect(() => ctx.agents.setFactory(this), 'agentLoop.setFactory()')
+    ctx.effect(() => ctx.agents.setFactory(this.factory), 'agentLoop.setFactory()')
     ctx.systemPrompt.variable('provider', context => context.modelSelection?.provider ?? context.agent?.options.provider)
     ctx.systemPrompt.variable('model', context => context.modelSelection?.model ?? context.agent?.options.model)
     ctx.systemPrompt.variable('seat', context => seatIdentityOf(context).seat)
@@ -729,30 +743,16 @@ export class AgentLoop extends Service implements AgentFactory {
 
   /**
    * Create an agent and session under one caller-supplied identity, owned by
-   * the accessing fiber. Constructor-driven config calls mint a fresh combined
-   * id before entering this boundary. When a persistence backend is mounted,
-   * the session's durable identity and any seed are stored before publication.
+   * the accessing fiber. Delegates to `ctx.agents.create()`. When a persistence
+   * backend is mounted, the session's durable identity and any seed are stored
+   * before publication.
    * @param id - shared agent/session identity.
    * @param options - concrete loop options.
    * @param meta - optional fresh-session workspace metadata.
    * @returns the published running agent.
    */
   async create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd'> = {}): Promise<Agent> {
-    const data = await this.createStoredSession(id, meta)
-    let session: Session
-    try {
-      session = this.runtime.ctx.sessions.prepare(data, { mode: 'create' })
-    } catch (error: unknown) {
-      await data.close().catch(() => {})
-      throw error
-    }
-    using preparation = SessionPreparation.create(session)
-    return (await this.initializeAgent(this.ctx, {
-      session: preparation.session,
-      data,
-      agentOptions: options,
-      source: 'startup',
-    })).agent
+    return (await this.ctx.agents.create({ sessionId: id, agentOptions: options, meta })).agent
   }
 
   /**
@@ -787,7 +787,7 @@ export class AgentLoop extends Service implements AgentFactory {
    * @param options - identities, optional live parent, session seed/metadata, loop options, setup, and cancellation.
    * @returns the published handle.
    */
-  async createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle> {
+  private async createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle> {
     const sessionId = options.sessionId
     const meta = options.meta === undefined ? undefined : { ...options.meta }
     const published = (async () => {
@@ -830,7 +830,7 @@ export class AgentLoop extends Service implements AgentFactory {
    * @param options - mode, loop options, setup, and cancellation.
    * @returns the published handle.
    */
-  async createFromData(ownerCtx: Context, data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle> {
+  private async createFromData(ownerCtx: Context, data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle> {
     const published = (async () => {
       let session: Session
       /* jscpd:ignore-start -- Each creation entry closes the data it acquired and hands it to initializeAgent inline. */
@@ -863,7 +863,7 @@ export class AgentLoop extends Service implements AgentFactory {
    * @param options - persisted identity, optional live parent, loop options, setup, and cancellation.
    * @returns the published handle.
    */
-  async resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle> {
+  private async resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle> {
     const persistence = this.runtime.ctx.get('sessionPersistence')
     if (persistence === undefined) {
       throw new Error('cannot resume: session persistence is not configured (load a dsh-session-persistence backend)')

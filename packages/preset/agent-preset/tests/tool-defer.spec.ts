@@ -9,6 +9,7 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { afterEach, describe, expect, it } from 'vitest'
 import * as toolDefer from '../src/tool-defer.ts'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 
 const contexts: Context[] = []
 
@@ -20,6 +21,7 @@ afterEach(async () => {
 async function mount(): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)

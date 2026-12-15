@@ -35,7 +35,7 @@ export const INTENT_HEURISTIC_TOOL_NAME = 'intent_heuristic'
 export function intentCheckTool(): ToolDefinition {
   return defineTool({
     lease: 'read',
-    environment: 'independent',
+    host: 'independent',
     name: INTENT_CHECK_TOOL_NAME,
     description:
       'Classify one user message as answer, clarify, or act before deciding whether to ask a question. '
@@ -88,7 +88,7 @@ export function intentCheckTool(): ToolDefinition {
 export function intentHeuristicTool(): ToolDefinition {
   return defineTool({
     lease: 'exempt',
-    environment: 'independent',
+    host: 'independent',
     name: INTENT_HEURISTIC_TOOL_NAME,
     description:
       'Add, list, disable, or enable a learned questioning heuristic. An entry records how to recognize a '

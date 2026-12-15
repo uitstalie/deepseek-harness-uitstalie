@@ -24,7 +24,10 @@ import ApprovalService, { setApprovalPolicy, type ApprovalPolicy } from '@deepse
 import type { Session, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
 import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
 import { AgentModel, modelSelectionProjectionDefinition } from '@deepseek-ai/dsh-agent'
-import { MemorySessionDataService, createInboxStub, createLiveSession, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import {
+  MemorySessionDataService, createInboxStub, createLiveSession, provideWorkingDirectoryFixture,
+  registerTestAgent,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import { apply, Config } from '../src/index.ts'
 import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import { internals } from '../src/runner-internals.ts'
@@ -208,7 +211,7 @@ async function bench(script: Script, options: BenchOptions = {}): Promise<{
       },
     }
     await createOptions.setup?.(ownerCtx, agent)
-    await ctx.agents.register(agent)
+    await registerTestAgent(ctx, agent)
     return agent
   }
   await ctx.plugin(MemorySessionDataService)

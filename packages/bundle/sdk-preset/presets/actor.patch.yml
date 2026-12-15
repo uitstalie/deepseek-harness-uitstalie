@@ -1,0 +1,69 @@
+# Generated from packages/bundle/web-app/presets/actor.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
+# Agent preset actor: execute one task, no dispatch.
+#
+# Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops the
+# dispatch, governance, human-interaction, and planning rows, and `add` mounts
+# the tool face that hides every inherited tool outside the allow list. The
+# planning group goes with `plan-mode` so the tool face never varies by mode.
+- insert:
+    - id: preset-actor
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: actor
+        name: Actor
+        description: Execute one task with file, shell, skill, and background-job tools.
+        copy:
+          name: presetActorName
+          description: presetActorDescription
+        role: actor
+        order: 7
+        extends: cordis
+        remove:
+          - time-context
+          - tool-schedule
+          - command-goal
+          - tool-goal
+          - tool-cordis
+          - tool-plugin-manager
+          - tool-plugin-market
+          # Group children precede the group that holds them: removal walks the
+          # declaration order, so a removed parent would hide them.
+          - tool-subagent-control
+          - tool-subagent
+          - tool-subagent-fork
+          - workflow-ptc
+          - tool-workflow
+          - delegation
+          - tool-ask-user
+          - planning
+        # `override` replaces the inherited Creator persona prefix; `remove` plus
+        # `add` cannot restate a row, because removal runs before the append.
+        override:
+          - id: persona
+            config:
+              prefix: |-
+                You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+        add:
+          - id: tool-face
+            name: '@deepseek-ai/dsh-agent-preset/tool-face'
+            config:
+              allow:
+                - session_event_read
+                - workspace_context
+                - workspace_judgment
+                - read
+                - write
+                - edit
+                - glob
+                - grep
+                - bash
+                - pwsh
+                - skill
+                - todo_write
+                - job_list
+                - job_output
+                - job_kill
+                - present
+                - read_image
+                - web_search
+                - web_fetch

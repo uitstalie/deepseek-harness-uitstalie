@@ -160,7 +160,7 @@ export async function analyzePersonality(
     try {
       using observation = await ctx.sessionQuery.observeSession(id, { signal, projectionMode: 'none' })
       sessionsScanned += 1
-      collectCandidates(candidates, observation.events, String(id), kinds)
+      collectCandidates(candidates, await observation.data.readEvents(), String(id), kinds)
     } catch (error: unknown) {
       warnings.push(`session ${String(id)} could not be read: ${String(error)}`)
     }

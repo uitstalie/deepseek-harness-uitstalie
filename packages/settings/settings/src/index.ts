@@ -321,7 +321,9 @@ export class SettingsForms extends Service {
 
   /** Whether the active profile accepts form edits. */
   get writable(): boolean { return true }
-  /** Current profile patch shown by the native configuration editor. */
+  /** Current profile patch shown by the native configuration editor.
+   * The config editor can save form edits to an existing home-patch override instead.
+   */
   get documentPath(): string { return this.ownerContext.configEditor.documentPath }
   /**
    * Whether this provider owns a local document the settings page can open.

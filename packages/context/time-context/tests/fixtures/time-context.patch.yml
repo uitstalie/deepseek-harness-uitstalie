@@ -10,14 +10,6 @@
   disabled: true
   required: false
 
-- id: agent-loop
-  config:
-    agents:
-      - id: main
-        provider: time-context-mock
-        model: time-context-mock
-        cwd: !!js process.cwd()
-
 - id: session-persistence-jsonl
   config:
     root: './.sessions'
@@ -29,6 +21,13 @@
 
     - id: time-context
       name: '@deepseek-ai/dsh-time-context'
+
+    - id: fixture-root-agent
+      name: '../../../../test-support/loader-smoke/tests/fixtures/fixture-root-agent.ts'
+      config:
+        provider: time-context-mock
+        model: time-context-mock
+        cwd: !!js process.cwd()
 
 - id: sandbox-policy
   inject: []

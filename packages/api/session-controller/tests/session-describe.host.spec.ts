@@ -12,6 +12,7 @@ import {
 } from '@deepseek-ai/dsh-session-query'
 import { createSessionTestRemote, type TestSessionRemote } from './test-remote.ts'
 import type { SessionDescribeValue } from '../src/types.ts'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 
 const contexts: Context[] = []
 
@@ -23,6 +24,7 @@ async function baseContext(): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   return ctx

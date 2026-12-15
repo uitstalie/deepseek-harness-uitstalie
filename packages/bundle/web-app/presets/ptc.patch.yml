@@ -13,7 +13,7 @@
         copy:
           name: presetPtcName
           description: presetPtcDescription
-        order: 2
+        order: 3
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

@@ -7,7 +7,7 @@ import { parsePatch } from '@deepseek-ai/dsh-fs-patch'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import { remediateFsError } from '../error.ts'
-import type { CallFiles } from '../environment.ts'
+import type { CallFiles } from '../exec-host.ts'
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 import type { FsSandboxController } from '../sandbox.ts'
 // uitstalie-deepseek-flash, 2026/11/06, DH-904, soft tool policy bridge
@@ -17,7 +17,7 @@ import type { PatchExecutionRequest, PatchFailure, PatchOperationRecord, PatchPl
 /**
  * Resolve every operation without dropping repeated aliases or splitting moves.
  * @param ctx - plugin context that may carry `ctx.toolPolicy`.
- * @param files - the files of the call's environment, with its working directory and signal.
+ * @param files - the files of the call's execution host, with its working directory and signal.
  * @param sandbox - filesystem diagnostic mapper.
  * @param exec - the calling tool execution (its agent selects the soft policy profile).
  * @param request - raw patch and resolved per-call policy.

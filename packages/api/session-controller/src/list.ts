@@ -7,7 +7,6 @@ import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type { ImageAttachmentLimits } from '@deepseek-ai/dsh-attachment'
 import type { Session, SessionHeader, SessionId, SessionOrigin } from '@deepseek-ai/dsh-session'
 import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
-import type {} from '@deepseek-ai/dsh-session-projection-cache'
 import { SessionQueryError, type SessionRecord, type SessionSearchCursor } from '@deepseek-ai/dsh-session-query'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { z } from 'zod'
@@ -218,9 +217,9 @@ export class ApiSessionList {
     try {
       const visible = await provider.listSessions(signal)
       signal.throwIfAborted()
-      // Subagent children and side conversations are not sidebar rows, so they take no result slot.
+      // Subagent children and side conversations are not sidebar rows, so they take no result slot; a rewind child is one.
       const visibleIds = new Set(visible
-        .filter(record => record.header.cwd !== undefined && record.header.origin === undefined)
+        .filter(record => record.header.cwd !== undefined && record.header.origin !== 'subagent' && record.header.origin !== 'side')
         .map(record => record.header.id))
       if (visibleIds.size === 0) return { items: [], hasMore: false }
       const authorized: SessionSearchItem[] = []
@@ -321,20 +320,24 @@ export class ApiSessionList {
     // The registry derives the summary key set from its registrations and
     // hands back one stable set until the key table changes; both faces below
     // serve only those keys, so a list row cannot carry a unit that declares
-    // itself summary-excluded. A projection failure degrades that row instead
-    // of serving columns that silently disagree with the same Session's row on
-    // another read; {@link rowOf} carries the failure on the row.
+    // itself summary-excluded. A projection failure propagates to {@link rowOf}
+    // so the row carries the failure instead of silently losing its columns.
     const keys = this.ctx.sessionProjections.summaryKeys()
     if (session !== undefined) {
       // The live registry computes the block for this Session: its watermark
       // shares the sequence space of the Session's baselines and frames.
-      return hintsOf('sequenced', this.ctx.sessionProjections.snapshot(session, keys))
+      const snapshot = this.ctx.sessionProjections.getProjections(session, keys)
+      // A unit stopped by a failed transition fails the read as its own fold did.
+      if ('error' in snapshot) throw snapshot.error
+      return hintsOf('sequenced', snapshot)
     }
-    // A cold row reads the persisted cache by header alone; the cache serves
+    // A cold row reads the persisted states by header alone; they serve
     // seeded and unseeded lifecycles alike because a listing never seeds a
-    // fold. The watermark is the stored record's own.
-    const cache = this.ctx.get('sessionProjectionCache')
-    return hintsOf('cached', cache?.cachedSnapshot(header, keys) ?? cache?.cachedPredecessorTitle(header))
+    // fold. The watermark is the stored record's own. A record written under
+    // an earlier Session format still lends its title.
+    const projections = this.ctx.sessionProjections
+    return hintsOf('cached', projections.getProjectionsFromCache(header, keys)
+      ?? projections.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true }))
   }
 }
 

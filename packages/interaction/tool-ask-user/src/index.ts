@@ -40,7 +40,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   ctx.tools.register(defineTool({
     lease: 'read',
     name: 'ask_user_question',
-    environment: 'independent',
+    host: 'independent',
     description,
     parameters: askUserQuestionParameters,
     output: {

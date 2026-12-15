@@ -10,14 +10,6 @@
   disabled: true
   required: false
 
-- id: agent-loop
-  config:
-    agents:
-      - id: main
-        provider: mock
-        model: mock-delegate
-        cwd: !!js process.cwd()
-
 - id: session-persistence-jsonl
   config:
     root: './.sessions'
@@ -59,6 +51,13 @@
         env:
           DSH_TELEMETRY_DISABLED: '1'
           DSH_TEST_CHILD_FAILURE: !!js String(process.env.DSH_TEST_CHILD_FAILURE ?? '')
+
+    - id: fixture-root-agent
+      name: '../../../../../test-support/loader-smoke/tests/fixtures/fixture-root-agent.ts'
+      config:
+        provider: mock
+        model: mock-delegate
+        cwd: !!js process.cwd()
 
 - id: sandbox-policy
   inject: []

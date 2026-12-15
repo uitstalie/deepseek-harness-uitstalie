@@ -57,7 +57,7 @@ const presets = shippedPresets()
 
 describe('shipped preset display copy', () => {
   it('every shipped preset declares both copy keys', () => {
-    expect(presets).toHaveLength(9)
+    expect(presets).toHaveLength(10)
     for (const preset of presets) {
       expect(typeof preset.copy?.name, preset.file).toBe('string')
       expect(typeof preset.copy?.description, preset.file).toBe('string')

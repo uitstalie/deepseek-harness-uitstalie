@@ -29,6 +29,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
 | [`common-view`](common-view/README.md) | Overlay framework that adopts one native Web view and contributes slots, theme tokens, and element-local custom properties | client slots and theme tokens |
 | [`dafeiyu`](dafeiyu/README.md) | Capability organizer: registry, enable gate, per-agent wiring, turn dispatch, and failure isolation | `ctx.dafeiyu` |
+| [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
 | [`llm-plus`](llm-plus/README.md) | Self-owned multi-protocol LLM adapter with OAuth flows and live-configured routes | registers on `ctx.llm` |
 | [`memory`](memory/README.md) | Global-only memory capability: fixed prompt section, the `memory_write`/`memory_forget`/`memory_search` tools, `$DSH_HOME/memory/GLOBAL.md` with its archive, and the legacy-file migration command | registers on `ctx.dafeiyu` |
@@ -39,6 +40,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator: bundled byte-level BPE tokenizer, the gated `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
 | [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing store tool and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
+| [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | Capabilities settings section that lists the organizer's providers, switches their gate, and links each provider page | settings section |
 | [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
 | [`ui-models-dev`](ui-models-dev/README.md) | Web settings section that browses the catalog and materializes chosen providers as `llm-plus` routes | settings section |

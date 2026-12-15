@@ -12,7 +12,7 @@
         id: cordis
         # Full super tier: governance, dispatch, and the complete tool face.
         role: super
-        order: 4
+        order: 5
         copy:
           name: presetCordisName
           description: presetCordisDescription

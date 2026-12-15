@@ -30,8 +30,8 @@ describe('web e2e: preset roster guidance', () => {
   it('shows the shipped roster with mode help and a read-only view, and no editing actions', async () => {
     onTestFailed(() => saveFailureShot(page, 'preset-roster-section'))
     // The branch ships the upstream roster plus the deployment's own presets
-    // (reviewer, commander, actor, allround, subagent-slim).
-    await expect.poll(() => page.locator('[data-agent-preset-id]').count()).toBe(9)
+    // (reviewer, commander, actor, allround, subagent-slim, and upstream's chat).
+    await expect.poll(() => page.locator('[data-agent-preset-id]').count()).toBe(10)
     const snapshot = await captureStableAria(page, '[role="dialog"]', scaffold.workspaceCwd)
     await compareOrRefreshGolden(join(EXPECTED, 'section.expected.md'), snapshot, mode)
     expect(snapshot).toContain('让 Agent 帮我创建预设模式')

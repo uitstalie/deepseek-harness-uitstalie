@@ -50,6 +50,8 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 ### Confined execution and enforcement
 
+The provider's `describe()` method reports the selected built-in runner and its enforcement level without wrapping argv or starting a probe. Sole-candidate platform chains are known immediately; multi-rung chains stay undescribed until a confinement request selects a rung. An operator-supplied `runnerCommand` has no built-in runner identity and reports no description.
+
 With the provider mounted, a command runs under the mode resolved per call. Enforcement is reported as `full` or `partial`; older Landlock ABIs are the current partial case. A caller that requires a complete boundary can reject `partial`. A runner failure before command execution is distinct from a policy denial.
 
 
@@ -113,7 +115,6 @@ Start with the subsystem reference for the shared vocabulary, then the seam cont
 - [Bash sandbox executor](../../shell/bash-sandbox/README.md) — the confined bash consumer.
 - [Windows ACL restricted-token rung](../sandbox-windows-acl/README.md) — the win32 backend this provider mounts.
 - [Bubblewrap arguments](../../util/bwrap/README.md) — the bwrap profile and diagnostics of the Linux `bwrap` rung.
-- [The historical subprocess sandbox decision](../../../.agents/notes/archived/feature/2026-07-06-sandbox.md) — capability boundary and runner selection semantics.
 
 -----
 
@@ -143,7 +144,7 @@ No direct invalidation; the named consumers own any request-prefix changes.
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-This Dev Note is working context for maintainers: undecided directions and open questions. It is explicitly non-authoritative — shipped behavior, limits, and accepted rationale live in the sections above, the package code, and the linked Agent Notes.
+This Dev Note is working context for maintainers: undecided directions and open questions. It is explicitly non-authoritative — shipped behavior, limits, and accepted rationale live in the sections above and the package code.
 
 #### Future: environment-coherent groups
 

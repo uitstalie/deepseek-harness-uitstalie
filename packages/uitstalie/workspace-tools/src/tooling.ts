@@ -51,7 +51,7 @@ export async function currentTurnOf(
     ...signal === undefined ? {} : { signal },
   })
   let turn: number | undefined
-  for (const event of observation.events) {
+  for (const event of await observation.data.readEvents()) {
     if (event.type === 'turn/start') turn = event.data.turn
   }
   return turn

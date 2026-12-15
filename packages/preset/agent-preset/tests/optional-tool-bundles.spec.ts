@@ -12,6 +12,7 @@ import { DEFAULT_SCHEMA, Type, load } from 'js-yaml'
 // END uitstalie-deepseek-flash
 import { afterEach, describe, expect, it } from 'vitest'
 import { OPTIONAL_TOOL_BUNDLES } from '../src/tool-face.ts'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 
 /** The optional bundle's patch, located from this package's test directory. */
 const BUNDLE_PATCHES: Readonly<Record<string, URL>> = {
@@ -70,6 +71,7 @@ describe('OPTIONAL_TOOL_BUNDLES', () => {
 
       const ctx = new Context()
       contexts.push(ctx)
+      await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(SystemPrompt, {})
       await ctx.plugin(ToolRuntime)

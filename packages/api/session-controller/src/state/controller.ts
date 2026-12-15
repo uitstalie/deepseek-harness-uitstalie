@@ -144,13 +144,13 @@ export class StateController {
           pendingInput: this.pendingInput(agent.session.id),
         }
       }
-      const state = await this.historyController.usingObservation({ sessionId, projection: false }, signal, (observation) => {
+      const state = await this.historyController.usingObservation({ sessionId, projection: false }, signal, async (observation) => {
         // A live source means the Session attached during this read. A registered Agent,
         // or an open turn that only an Agent can close, is still arriving: retry rather
         // than report a running Session as inactive.
-        if (observation.source === 'live'
-          && (this.ctx.agents.get(sessionId) !== undefined || hasOpenTurn(observation.events))) {
-          return undefined
+        if (observation.source === 'live') {
+          const events = await observation.data.readEvents()
+          if (this.ctx.agents.get(sessionId) !== undefined || hasOpenTurn(events)) return undefined
         }
         if (observation.header.cwd === undefined) rejectNotFound({ kind: 'session', sessionId })
         return {

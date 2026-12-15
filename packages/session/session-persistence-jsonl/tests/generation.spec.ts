@@ -1215,11 +1215,11 @@ describe('JSONL immutable generation publication', () => {
       const producerRequest = options(producerRoot, compression)
       await writeFile(producerRequest.sourcePath, source)
       await ensureJsonlGenerationCurrent(producerRequest)
-      const expected = await readFile(producerRequest.currentPath)
+      const migrated = await readFile(producerRequest.currentPath)
       const appended = compression === 'zstd'
         ? await compressZstdFrame(line(event1))
         : Buffer.from(line(event1))
-      const winner = Buffer.concat([expected, appended])
+      const winner = Buffer.concat([migrated, appended])
       await writeFile(request.sourcePath, source)
       await writeFile(request.currentPath, winner)
 
@@ -1228,6 +1228,8 @@ describe('JSONL immutable generation publication', () => {
       expect(result).toMatchObject({ status: 'migrated', path: request.currentPath })
       expect(result.snapshot.bytes).toEqual(winner)
       expect(await readFile(request.currentPath)).toEqual(winner)
+      expect(compression === 'zstd' ? await decodeZstdJsonl(request.currentPath) : await readFile(request.currentPath, 'utf8'))
+        .toBe(line(header(SESSION_FORMAT_VERSION)) + line(event0) + line(event1))
     },
   )
 

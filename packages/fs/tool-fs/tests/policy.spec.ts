@@ -19,6 +19,7 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
 import { assertFilePolicy } from '../src/policy.ts'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 // uitstalie-deepseek-flash, 2026/11/06, DH-905, imports for the mounted-policy denial case
 
 const target: FsTarget = { targetKey: FsTargetKey('/home/u/.ssh/id_rsa'), displayPath: '/home/u/.ssh/id_rsa' }
@@ -63,6 +64,7 @@ describe('mounted soft policy over the real tool stack', () => {
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
       await ctx.plugin(NativeToolExecutor)
+      await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(ToolPolicyService, {
         defaultProfile: 'custom',
@@ -113,6 +115,7 @@ describe('mounted soft policy over the real tool stack', () => {
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
       await ctx.plugin(NativeToolExecutor)
+      await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(ToolPolicyService, {
         defaultProfile: 'custom',

@@ -14,12 +14,14 @@ import ToolPolicyService, {
 } from '../src/api.ts'
 import { installToolGuard } from '../src/guard.ts'
 import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 
 type PluginConfig = NonNullable<Parameters<typeof ToolPolicyService.Config>[0]>
 
 async function mounted(config: PluginConfig = {}): Promise<Context> {
   const ctx = new Context()
   onTestFinished(() => ctx.fiber.dispose())
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(ToolPolicyService, config)
   return ctx
@@ -75,6 +77,7 @@ describe('legacy DSH_PERMISSION_MODE alias', () => {
     const ctx = new Context()
     onTestFinished(() => ctx.fiber.dispose())
     const warn = vi.spyOn(ctx.logger, 'warn')
+    await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
     await ctx.plugin(ToolPolicyService)
     expect(ctx.toolPolicy.defaultProfile).toBe('unrestricted')

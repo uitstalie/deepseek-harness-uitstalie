@@ -39,7 +39,7 @@
       "path": "../fs-local"
     },
     {
-      "path": "../fs-env"
+      "path": "../fs-exec-host"
     },
     {
       "path": "../fs-observation-policy"
@@ -75,7 +75,7 @@
       "path": "../../interaction/tool-policy"
     },
     {
-      "path": "../../experimental/environment"
+      "path": "../../experimental/exec-host"
     },
     {
       "path": "../../uitstalie/feature"

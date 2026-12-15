@@ -57,7 +57,7 @@
       "path": "../../util/shell-result-meta"
     },
     {
-      "path": "../../experimental/environment"
+      "path": "../../experimental/exec-host"
     }
   ]
 }

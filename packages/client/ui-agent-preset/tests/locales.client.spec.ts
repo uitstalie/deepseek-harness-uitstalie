@@ -6,20 +6,26 @@ import { SHIPPED_COPY, type ShippedPresetId } from './roster-rows.client.ts'
 
 const translate = (bundle: typeof en) => (key: keyof typeof en): string => bundle[key]
 
-const SHIPPED_IDS: ShippedPresetId[] = [
-  'standard', 'ptc', 'minimal', 'cordis', 'reviewer', 'commander', 'actor', 'subagent-slim', 'allround',
+const SHIPPED_IDS: readonly (ShippedPresetId | 'chat')[] = [
+  'standard', 'chat', 'ptc', 'minimal', 'cordis', 'reviewer', 'commander', 'actor', 'subagent-slim', 'allround',
 ]
+
+/** Copy keys of a shipped preset; the fixture table predates upstream's chat preset. */
+const copyOf = (id: ShippedPresetId | 'chat') => id === 'chat'
+  ? { name: 'presetChatName' as const, description: 'presetChatDescription' as const }
+  : SHIPPED_COPY[id]
 
 describe('preset display copy', () => {
   it.each(SHIPPED_IDS)('localizes the shipped %s preset in English, Chinese, and Japanese', (id) => {
-    const preset = { id, copy: SHIPPED_COPY[id] }
+    const copy = copyOf(id)
+    const preset = { id, copy }
 
     expect(presetDisplayText(preset, translate(en)))
-      .toEqual({ name: en[SHIPPED_COPY[id].name], description: en[SHIPPED_COPY[id].description] })
+      .toEqual({ name: en[copy.name], description: en[copy.description] })
     expect(presetDisplayText(preset, translate(zh)))
-      .toEqual({ name: zh[SHIPPED_COPY[id].name], description: zh[SHIPPED_COPY[id].description] })
+      .toEqual({ name: zh[copy.name], description: zh[copy.description] })
     expect(presetDisplayText(preset, translate(ja)))
-      .toEqual({ name: ja[SHIPPED_COPY[id].name], description: ja[SHIPPED_COPY[id].description] })
+      .toEqual({ name: ja[copy.name], description: ja[copy.description] })
   })
 
   it('keeps authored metadata untranslated even when it reuses a shipped id', () => {

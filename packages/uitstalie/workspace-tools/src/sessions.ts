@@ -1572,7 +1572,7 @@ interface DispatchRecord {
 async function lastSeqOf(ctx: Context, sessionId: string): Promise<number | undefined> {
   try {
     using observation = await ctx.sessionQuery.observeSession(SessionId(sessionId), { projectionMode: 'none' })
-    return observation.events.at(-1)?.seq
+    return (await observation.data.readEvents()).at(-1)?.seq
   } catch (error: unknown) {
     ctx.logger.debug(
       'workspace-tools: could not observe %s for the decision pointer: %s',
@@ -2585,9 +2585,10 @@ async function readSessionFacts(
     projectionMode: 'none',
     ...signal === undefined ? {} : { signal },
   })
-  const folded = foldLog(observation.events)
+  const events = await observation.data.readEvents()
+  const folded = foldLog(events)
   const live = ctx.get('agents')?.get(id)
-  const latest = observation.events.at(-1)
+  const latest = events.at(-1)
   return {
     status: archived ? 'done' : statusOf(live?.status, folded.lastEndReason),
     currentTurn: folded.currentTurn,

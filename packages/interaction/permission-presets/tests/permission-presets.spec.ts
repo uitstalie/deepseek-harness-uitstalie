@@ -1,10 +1,14 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { mountAgentLoopTestDependencies, mountAgentLoopTestHarness, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import {
+  checkpointRowsOf, createDetachedSession,
+  mountAgentLoopTestDependencies, mountAgentLoopTestHarness,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import { Context } from '@deepseek-ai/cordis'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import {
   Session,
   SessionId,
+  SessionSeq,
   type SessionEvent,
   type SessionEventInput,
 } from '@deepseek-ai/dsh-session'
@@ -93,8 +97,8 @@ async function mountedStore(options: { approvalDefault?: ApprovalPolicy | undefi
 describe('permission preset fold', () => {
   it('folds the latest preset selection and steps over unrelated events', async () => {
     const ctx = await mounted()
-    const session = freshSession('sess-fold')
-    const presetOf = () => ctx.sessionProjections.checkpoint(session).permissions?.val
+    const session = await createDetachedSession(ctx, { id: brandString<SessionId>('sess-fold') })
+    const presetOf = () => checkpointRowsOf(ctx, session).permissions?.val
     expect(presetOf()).toMatchObject({ preset: null })
     session.append('permission/preset', { preset: 'danger-full-access' })
     session.append('permission/preset', { preset: 'workspace-write' })
@@ -105,8 +109,18 @@ describe('permission preset fold', () => {
 
     // An empty seed without fork lineage is a creation, not a seeded log: it
     // gets no seed boundary, so the fold reports the session as unseeded.
-    const createdEmpty = createDetachedSession(brandString<SessionId>('sess-fold-empty'), [])
-    expect(ctx.sessionProjections.checkpoint(createdEmpty).permissions?.val).toMatchObject({ seeded: false })
+    const createdEmpty = await createDetachedSession(ctx, {
+      id: brandString<SessionId>('sess-fold-empty'),
+      seed: [],
+    })
+    expect(checkpointRowsOf(ctx, createdEmpty).permissions?.val).toMatchObject({ seeded: false })
+
+    // A Session created over a seeded log ends it with `session/end-seed`, which marks the knobs seeded.
+    const seeded = await createDetachedSession(ctx, {
+      id: brandString<SessionId>('sess-fold-seeded'),
+      seed: [{ type: 'turn/start', seq: SessionSeq(0), time: 0, data: { turn: 1 } }],
+    })
+    expect(checkpointRowsOf(ctx, seeded).permissions?.val).toMatchObject({ seeded: true })
   })
 })
 

@@ -77,14 +77,15 @@ export class HistoryController {
       signal.throwIfAborted()
       const live = this.ctx.sessions.get(sessionId)
       if (live !== undefined) {
-        const snapshot = this.ctx.sessionProjections.snapshot(live)
+        const snapshot = this.ctx.sessionProjections.getProjections(live)
+        // A unit stopped by a failed transition fails the read as its own fold did.
+        if ('error' in snapshot) throw snapshot.error
         return { kind: 'sequenced', asOfSeq: snapshot.asOfSeq, values: snapshot.values as SessionProjectionValues }
       } else {
         const stored = await this.ctx.get('sessionPersistence')?.stat(sessionId, { signal })
         signal.throwIfAborted()
         if (stored?.formatStatus === 'migration-required') {
-          const cache = this.ctx.get('sessionProjectionCache')
-          if (cache === undefined) {
+          if (this.ctx.get('sessionProjectionCache') === undefined) {
             // The hints this Session needs come only from that service; an empty
             // block would report "no cached values" for a deployment that cannot
             // provide any.
@@ -97,7 +98,7 @@ export class HistoryController {
           }
           // A mounted cache that holds no row for this Session legitimately
           // yields an empty value block.
-          const cached = cache.cachedSnapshot(stored.header)
+          const cached = this.ctx.sessionProjections.getProjectionsFromCache(stored.header)
           return { kind: 'migration-required', values: { ...cached?.values } as SessionProjectionValues }
         }
         return await this.usingObservation({ sessionId: request.sessionId, projection: true }, signal, observation => ({
@@ -122,7 +123,7 @@ export class HistoryController {
    * Subscribe to projection changes without reading a baseline.
    * @param request - Session identity to subscribe without reading a baseline.
    * @param signal - stream cancellation.
-   * @returns readiness followed by one change frame per committed event, listing every key it changed.
+   * @returns readiness followed by one change frame per driven event, listing every key it published.
    */
   async *observeProjections(request: SessionProjectionsRequest, signal: AbortSignal): AsyncIterable<SessionProjectionFrame> {
     using listener = new ProjectionListener(this.ctx, request.sessionId, signal)
@@ -147,6 +148,7 @@ export class HistoryController {
         throw new RemoteError('gateway/internal', 'Session history no longer covers the wait cursor', {})
       }
       const records: SessionHistoryRecord[] = []
+      // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
       const events = observation.events
       for (let index = throughSeq; index > afterSeq; index--) {
         const event = events[index] as SessionEvent
@@ -233,6 +235,7 @@ export function history(observation: SessionObservation, request: Omit<SessionPa
     throw new RemoteError('gateway/bad-request', `session history cut ${String(cursor)} exceeds ${String(observation.cursor)}`, {})
   }
   const page = paginate(
+    // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
     observation.events,
     request.beforeSeq === undefined ? undefined : SessionLogOffset(request.beforeSeq),
     request.maxMessages,

@@ -9,6 +9,7 @@ import { roleAllows, withMinRole, toolMinRole } from '../src/role.ts'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 
 /** Every model-facing tool in the approved matrix and its declared minimum. */
 const MATRIX: Readonly<Record<string, AgentRole>> = {
@@ -64,6 +65,7 @@ function agent(role: AgentRole) {
 
 test('the registry exposes the approved full matrix for subagent, agent, and super', async () => {
   const ctx = new Context()
+  await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)

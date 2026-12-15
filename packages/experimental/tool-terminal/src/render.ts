@@ -25,6 +25,7 @@ interface RenderedSessionSnapshot {
   type: string
   pid?: number
   status: RenderedSessionStatus
+  control?: 'agent' | 'user'
 }
 
 interface RenderedSpawnResult extends RenderedSessionSnapshot {
@@ -175,7 +176,7 @@ export function renderRead(result: RenderedReadResult, maxBytes: number): string
  * Render owner-visible live sessions.
  * @param sessions - fresh owner-scoped snapshots.
  * @param maxBytes - complete UTF-8 result cap.
- * @returns One line per session or the empty marker.
+ * @returns One line per session or the empty marker; a session whose backend reports it ends with `control=agent` or `control=user`.
  */
 export function renderList(sessions: readonly RenderedSessionSnapshot[], maxBytes: number): string {
   if (sessions.length === 0) return '(no terminal sessions)'
@@ -183,7 +184,8 @@ export function renderList(sessions: readonly RenderedSessionSnapshot[], maxByte
     const name = session.name === undefined ? '' : ` (${session.name})`
     const pid = session.pid === undefined ? '' : ` pid=${session.pid}`
     const status = sessionStatusLabel(session.status)
-    return `${session.sessionId}${name} [${session.type}] ${status}${pid}`
+    const control = session.control === undefined ? '' : ` control=${session.control}`
+    return `${session.sessionId}${name} [${session.type}] ${status}${pid}${control}`
   }).join('\n')
   return boundBodyWithSuffix(text, '', false, maxBytes)
 }

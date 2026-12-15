@@ -87,7 +87,7 @@ export function attachStructuredRuntime(
     // wrapper still serializes it behind writers that do not share the child's
     // ancestor.
     lease: 'write',
-    environment: 'independent',
+    host: 'independent',
     output: {
       schema: {
         type: 'object',

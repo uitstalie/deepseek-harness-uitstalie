@@ -1,0 +1,29 @@
+# Generated from packages/bundle/web-app/presets/allround.patch.yml by `pnpm run gen-sdk-preset-patches`; edit that file.
+# Agent preset allround: Creator mode completed for use as a general base.
+#
+# Derives from cordis and appends the missing row Standard and PTC carry:
+# the Office tools. The skill exclusions stay as the base declares them:
+# `excludedSkills` is an upstream decision (recommendation cards belong to
+# the main conversation, not to a mode whose job is customizing DSH itself).
+#
+# `tool-registry-ptc` is deliberately not appended. It installs a PTC root in
+# the preset scope, which replaces the direct face: `run_code` becomes the
+# only directly callable tool and every other schema moves into the generated
+# SDK (measured 1 tool / 922 tokens). "Allround" is a superset only within
+# the direct-call calling convention; the PTC calling convention is the
+# `ptc` preset's own mode.
+- insert:
+    - id: preset-allround
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: allround
+        name: 全能
+        description: Creator mode plus the Office tools.
+        copy:
+          name: presetAllroundName
+          description: presetAllroundDescription
+        order: 7
+        extends: cordis
+        add:
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
