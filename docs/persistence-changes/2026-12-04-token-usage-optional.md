@@ -48,7 +48,7 @@ Existing records remain valid: a stored number still reads as the provider value
 <a id="verification"></a>
 ## Verification
 
-pnpm exec vitest run packages/llm/token-meter/tests/token-usage-projection.spec.ts packages/uitstalie/llm-plus/tests/llm-plus.spec.ts: 57 tests passed (includes the new partial-usage cases). pnpm run typecheck: 5 gates passed.
+pnpm exec vitest run packages/llm/token-meter/tests/token-usage-projection.spec.ts and the llm-plus package suite: 57 tests passed (includes the new partial-usage cases). pnpm run typecheck: 5 gates passed.
 
 <a id="dev-note"></a>
 ## Dev Note

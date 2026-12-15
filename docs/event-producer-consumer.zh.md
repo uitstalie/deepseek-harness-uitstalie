@@ -72,12 +72,13 @@
 | `im/session/created` | `emit` | [`packages/experimental/im/src/api.ts:277`](../packages/experimental/im/src/api.ts) | [`im`](../packages/experimental/im) (`emit`) | - |
 | `im/session/reset` | `emit` | [`packages/experimental/im/src/api.ts:284`](../packages/experimental/im/src/api.ts) | [`im`](../packages/experimental/im) (`emit`) | - |
 | `im/stored` | `emit` | [`packages/experimental/im/src/api.ts:232`](../packages/experimental/im/src/api.ts) | [`im`](../packages/experimental/im) (`emit`) | - |
-| `llm-pi-ai/request-headers` | `waterfall` | [`packages/llm/llm-pi-ai/src/index.ts:140`](../packages/llm/llm-pi-ai/src/index.ts) | [`llm-pi-ai`](../packages/llm/llm-pi-ai) (`waterfall`) | - |
+| `llm-pi-ai/request-body` | `waterfall` | [`packages/llm/llm-pi-ai/src/index.ts:158`](../packages/llm/llm-pi-ai/src/index.ts) | [`llm-pi-ai`](../packages/llm/llm-pi-ai) (`waterfall`) | - |
+| `llm-pi-ai/request-headers` | `waterfall` | [`packages/llm/llm-pi-ai/src/index.ts:144`](../packages/llm/llm-pi-ai/src/index.ts) | [`llm-pi-ai`](../packages/llm/llm-pi-ai) (`waterfall`) | - |
 | `llm/adapters-updated` | `emit` | [`packages/llm/llm/src/types.ts:24`](../packages/llm/llm/src/types.ts) | [`llm`](../packages/llm/llm) (`events.dispatch`) | [`acp`](../packages/acp/acp), `remotes` |
 | `llm/models-updated` | `emit` | [`packages/llm/llm/src/types.ts:30`](../packages/llm/llm/src/types.ts) | [`llm-deepseek`](../packages/llm/llm-deepseek) (`emit`) | `remotes` |
 | `llm/stream` | `waterfall` | [`packages/llm/llm/src/index.ts:78`](../packages/llm/llm/src/index.ts) | [`llm`](../packages/llm/llm) (`waterfall`) | [`llm-replay`](../packages/test-support/llm-replay), [`session-checkpoint-policy`](../packages/session/session-checkpoint-policy), [`session-title`](../packages/session/session-title), [`timeline`](../packages/experimental/timeline) |
 | `mcp-manager/status` | `parallel` | [`packages/mcp/mcp-manager/src/types.ts:49`](../packages/mcp/mcp-manager/src/types.ts) | [`mcp-manager`](../packages/mcp/mcp-manager) (`parallel`) | [`mcp-account`](../packages/mcp/mcp-account) |
-| `models-dev/updated` | `emit` | [`packages/uitstalie/models-dev/src/api.ts:117`](../packages/uitstalie/models-dev/src/api.ts) | [`models-dev`](../packages/uitstalie/models-dev) (`emit`) | - |
+| `models-dev/updated` | `emit` | [`packages/uitstalie/models-dev/src/api.ts:117`](../packages/uitstalie/models-dev/src/api.ts) | [`models-dev`](../packages/uitstalie/models-dev) (`emit`) | [`llm-plus`](../packages/uitstalie/llm-plus) |
 | `permission-presets/catalog-changed` | `emit` | [`packages/interaction/permission-presets/src/types.ts:77`](../packages/interaction/permission-presets/src/types.ts) | [`permission-presets`](../packages/interaction/permission-presets) (`events.dispatch`) | `remotes` |
 | `plugin-manager/changed` | `emit` | [`packages/boot/plugin-manager/src/types.ts:468`](../packages/boot/plugin-manager/src/types.ts) | [`plugin-manager`](../packages/boot/plugin-manager) (`emit`) | [`client-ui-connectors`](../packages/experimental/client-ui-connectors), [`plugin-recommendations`](../packages/extensions/plugin-recommendations), `remotes` |
 | `plugin-manager/install-log` | `emit` | [`packages/boot/plugin-manager/src/types.ts:474`](../packages/boot/plugin-manager/src/types.ts) | [`plugin-manager`](../packages/boot/plugin-manager) (`emit`) | `remotes` |
@@ -140,13 +141,13 @@
 | `interaction/button` | - | [`im`](../packages/experimental/im) |
 | `interaction/check` | - | [`im`](../packages/experimental/im) |
 | `interaction/select` | - | [`im`](../packages/experimental/im) |
-| `internal/config` | - | [`llm-pi-ai`](../packages/llm/llm-pi-ai), [`llm-plus`](../packages/uitstalie/llm-plus), [`mcp-manager`](../packages/mcp/mcp-manager), `modules` |
+| `internal/config` | - | [`llm-pi-ai`](../packages/llm/llm-pi-ai), [`mcp-manager`](../packages/mcp/mcp-manager), `modules` |
 | `internal/dispatch` | - | [`terminal-bash`](../packages/terminal/terminal-bash) |
 | `internal/plugin` | - | `computer-use-cua-driver-native`, `inspector`, `loader`, [`lsp-stdio`](../packages/lsp/lsp-stdio), [`mcp-client`](../packages/mcp/mcp-client), [`mcp-manager`](../packages/mcp/mcp-manager), `modules` |
 | `internal/service` | - | `client-ui-forge`, `gateway`, [`speech-to-text-deepseek`](../packages/experimental/speech-to-text-deepseek), [`text-to-speech-deepseek`](../packages/experimental/text-to-speech-deepseek) |
 | `internal/status` | - | [`agent`](../packages/core/agent), `claude-code-mods`, `inspector`, `modules`, `server`, `translator`, [`web`](../packages/web/web) |
 | `loader/settled` | - | [`agent-preset-registry`](../packages/preset/agent-preset-registry) |
-| `loader/volatile-update` | - | [`action-cards`](../packages/interaction/action-cards), [`cua`](../packages/experimental/cua), [`dafeiyu`](../packages/uitstalie/dafeiyu), `forge-github`, [`forge-gitlab`](../packages/experimental/forge-gitlab), [`llm-deepseek`](../packages/llm/llm-deepseek), [`llm-deepseek-api-key`](../packages/llm/llm-deepseek-api-key), [`llm-pi-ai`](../packages/llm/llm-pi-ai), [`llm-plus`](../packages/uitstalie/llm-plus), [`mcp-manager`](../packages/mcp/mcp-manager), `modules`, [`plugin-market`](../packages/boot/plugin-market), `product-analytics`, `speech-to-text`, [`text-to-speech`](../packages/experimental/text-to-speech), [`timeline`](../packages/experimental/timeline) |
+| `loader/volatile-update` | - | [`action-cards`](../packages/interaction/action-cards), [`cua`](../packages/experimental/cua), [`dafeiyu`](../packages/uitstalie/dafeiyu), `forge-github`, [`forge-gitlab`](../packages/experimental/forge-gitlab), [`llm-deepseek`](../packages/llm/llm-deepseek), [`llm-deepseek-api-key`](../packages/llm/llm-deepseek-api-key), [`llm-pi-ai`](../packages/llm/llm-pi-ai), [`mcp-manager`](../packages/mcp/mcp-manager), `modules`, [`plugin-market`](../packages/boot/plugin-market), `product-analytics`, `speech-to-text`, [`text-to-speech`](../packages/experimental/text-to-speech), [`timeline`](../packages/experimental/timeline) |
 | `locale/change` | `locale` (`emit`) | `locale` |
 | `login-added` | - | [`im-connector`](../packages/experimental/im-connector) |
 | `login-removed` | - | [`im-connector`](../packages/experimental/im-connector) |

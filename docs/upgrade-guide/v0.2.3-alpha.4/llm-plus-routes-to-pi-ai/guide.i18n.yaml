@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.3-alpha.4/llm-plus-routes-to-pi-ai/guide.md
+/:
+  en: 6ebc16abcd5d9152
+  zh: 5de24c976b679b05
+/llm-plus-routes-move-to-llm-pi-ai-providers:
+  en: 8af3abe780703183
+  zh: 91102fbb4084a935
+/llm-plus-routes-move-to-llm-pi-ai-providers/change:
+  en: 320face99b6eb3c1
+  zh: 31b69d5ae89b0e3a
+/llm-plus-routes-move-to-llm-pi-ai-providers/migration:
+  en: aa99f687580874e3
+  zh: 1b06486cea800d6c

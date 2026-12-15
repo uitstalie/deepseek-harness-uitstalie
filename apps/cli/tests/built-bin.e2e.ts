@@ -828,8 +828,8 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       })
       expect(result.code, result.stderr).toBe(0)
       expect(result.stdout).toMatch(/^dsh web: http:\/\/127\.0\.0\.1:\d+\/\?token=[A-Za-z0-9_-]+$/u)
-      // The fork's base layer disables the upstream pi-ai row and mounts the router instead,
-      // so the optional provider this overlay breaks is llm-plus.
+      // The base layer mounts native llm-pi-ai plus the optional llm-plus catalog
+      // extension, so this overlay breaks the extension while pi-ai keeps serving.
       expect(result.stderr).toContain('llm-plus')
     } finally {
       rmSync(home, { recursive: true, force: true })

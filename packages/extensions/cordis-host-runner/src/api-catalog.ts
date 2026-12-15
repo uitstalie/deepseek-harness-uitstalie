@@ -3757,6 +3757,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'piAiCatalogs',
+    summary: 'Service through which extension plugins contribute external model catalogs to the pi-ai adapter.',
+    description: 'Service through which extension plugins contribute external model catalogs to the pi-ai adapter.',
+    methods: [
+      {
+        signature: 'register(source: PiAiCatalogSource): PiAiCatalogRegistration',
+        description: 'Register one catalog source for the calling plugin; the registration is withdrawn with that plugin.',
+        parameters: [{ name: 'source', description: 'the source, identified by its `id`.' }],
+        returns: 'the registration handle.',
+      },
+      {
+        signature: 'sources(): ReadonlyMap<string, PiAiCatalogSource>',
+        description: 'The currently registered sources, by source id.',
+        parameters: [],
+        returns: 'a snapshot map of the registered sources.',
+      },
+    ],
+  },
+  {
     key: 'piAiProviders',
     summary: 'Service through which provider rows add their routes to the pi-ai adapter.',
     description: 'Service through which provider rows add their routes to the pi-ai adapter.',
@@ -7354,9 +7373,17 @@ export const EVENT_API: readonly EventApiEntry[] = [
     parameters: [{ name: 'message', description: 'the stored record with its per-chat sequence number.' }],
   },
   {
+    name: 'llm-pi-ai/request-body',
+    mode: 'waterfall',
+    signature: '\'llm-pi-ai/request-body\'( request: PiAiRequestContext, body: Record<string, JsonValue>, next: () => Record<string, JsonValue>, ): Record<string, JsonValue>',
+    summary: 'Prepare top-level JSON request-body fields for one pi-ai inference call, excluding model discovery.',
+    description: 'Prepare top-level JSON request-body fields for one pi-ai inference call, excluding model discovery. Listeners run synchronously and must call next(); they may edit only the request-owned body and must not retain it. Throws fail the call with REQUEST_BODY before inference I/O. Non-TypeError messages are user-visible and must exclude secrets. TypeError details and non-Error values are replaced with safe guidance.',
+    parameters: [{ name: 'request', description: 'immutable routing metadata from the exact prepared call.' }, { name: 'body', description: 'fresh profile body fields, shared only within this dispatch.' }, { name: 'next', description: 'continue body preparation through the remaining listeners.' }],
+  },
+  {
     name: 'llm-pi-ai/request-headers',
     mode: 'waterfall',
-    signature: '\'llm-pi-ai/request-headers\'(request: PiAiRequestHeaderContext, headers: Headers, next: () => Headers): Headers',
+    signature: '\'llm-pi-ai/request-headers\'(request: PiAiRequestContext, headers: Headers, next: () => Headers): Headers',
     summary: 'Prepare headers for one pi-ai inference call, excluding model discovery.',
     description: 'Prepare headers for one pi-ai inference call, excluding model discovery. Listeners run synchronously and must call next(); they may edit only the request-owned headers and must not retain them. Throws fail the call with REQUEST_HEADERS before inference I/O. Harness attribution wins afterward. Non-TypeError messages are user-visible and must exclude secrets. TypeError details and non-Error values are replaced with safe guidance.',
     parameters: [{ name: 'request', description: 'immutable routing metadata from the exact prepared call.' }, { name: 'headers', description: 'fresh profile headers, shared only within this dispatch.' }, { name: 'next', description: 'continue header preparation through the remaining listeners.' }],
@@ -11242,6 +11269,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface PermissionSelection {\n    currentValue: string;\n    sandboxMode?: string;\n    approvalPolicy?: string;\n    needsRepair: boolean;\n}',
   },
   {
+    name: 'PiAiCatalogProvider',
+    declaration: 'export interface PiAiCatalogProvider {\n    models: readonly PiAiModelProfile[];\n}',
+  },
+  {
+    name: 'PiAiCatalogRegistration',
+    declaration: 'export interface PiAiCatalogRegistration {\n    (): void;\n    replace(source: PiAiCatalogSource): void;\n}',
+  },
+  {
+    name: 'PiAiCatalogSource',
+    declaration: 'export interface PiAiCatalogSource {\n    readonly id: string;\n    provider(providerId: string): PiAiCatalogProvider | undefined;\n}',
+  },
+  {
     name: 'PiAiChatTemplateKwarg',
     declaration: 'export type PiAiChatTemplateKwarg = string | number | boolean | null | PiAiChatTemplatePlaceholder;',
   },
@@ -11275,7 +11314,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'PiAiProviderProfile',
-    declaration: 'export interface PiAiProviderProfile {\n    apiKeyEnv?: string;\n    displayName?: string;\n    api?: string;\n    baseURL?: string;\n    models?: PiAiModelProfile[];\n    modelOverrides?: Record<string, PiAiModelOverride>;\n    compat?: PiAiCompatProfile;\n    defaultContextWindow?: number;\n    defaultMaxTokens?: number;\n    defaultInput?: PiAiModality[];\n    headers?: Record<string, string>;\n    reasoning?: ModelThinkingLevel;\n    thinkingBudgets?: ThinkingBudgets;\n    cacheRetention?: CacheRetention;\n    transport?: Transport;\n    timeoutMs?: number;\n    websocketConnectTimeoutMs?: number;\n    streamIdleTimeoutMs?: number;\n    maxRequestImageBytes?: number;\n    maxRequestImages?: number;\n    imageOffloadCountQuantum?: number;\n    requestImageBudgetCount?: number;\n    requestImagePixelBudget?: number;\n    requestImageMaxDimension?: number;\n    requestImageMaxBytes?: number;\n    retryPolicy?: RetryPolicyConfig;\n}',
+    declaration: 'export interface PiAiProviderProfile {\n    apiKeyEnv?: string;\n    displayName?: string;\n    api?: string;\n    baseURL?: string;\n    catalog?: string;\n    models?: PiAiModelProfile[];\n    modelOverrides?: Record<string, PiAiModelOverride>;\n    compat?: PiAiCompatProfile;\n    defaultContextWindow?: number;\n    defaultMaxTokens?: number;\n    defaultInput?: PiAiModality[];\n    headers?: Record<string, string>;\n    body?: Record<string, unknown>;\n    reasoning?: ModelThinkingLevel;\n    thinkingBudgets?: ThinkingBudgets;\n    cacheRetention?: CacheRetention;\n    transport?: Transport;\n    timeoutMs?: number;\n    websocketConnectTimeoutMs?: number;\n    streamIdleTimeoutMs?: number;\n    maxRequestImageBytes?: number;\n    maxRequestImages?: number;\n    imageOffloadCountQuantum?: number;\n    requestImageBudgetCount?: number;\n    requestImagePixelBudget?: number;\n    requestImageMaxDimension?: number;\n    requestImageMaxBytes?: number;\n    retryPolicy?: RetryPolicyConfig;\n}',
   },
   {
     name: 'PiAiProviderRegistration',
@@ -11286,8 +11325,8 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type PiAiReasoningEfforts = Partial<Record<ModelThinkingLevel, string | null>>;',
   },
   {
-    name: 'PiAiRequestHeaderContext',
-    declaration: 'export interface PiAiRequestHeaderContext extends Readonly<Pick<GenerateOptions<string>, \'provider\' | \'model\' | \'sessionId\' | \'purpose\'>> {\n    readonly baseURL: string;\n}',
+    name: 'PiAiRequestContext',
+    declaration: 'export interface PiAiRequestContext extends Readonly<Pick<GenerateOptions<string>, \'provider\' | \'model\' | \'sessionId\' | \'purpose\'>> {\n    readonly baseURL: string;\n}',
   },
   {
     name: 'PiAiThinkingFormat',

@@ -2928,7 +2928,7 @@ export interface Config {
 
 - `inject`: `llm`
 - `refs`: `Api` (`@earendil-works/pi-ai`) · `CacheRetention` (`@earendil-works/pi-ai`) · `ChatTemplateKwargValue` (`@earendil-works/pi-ai`) · `Model` (`@earendil-works/pi-ai`) · `ModelThinkingLevel` (`@earendil-works/pi-ai`) · `OpenAICompletionsCompat` (`@earendil-works/pi-ai`) · [`RetryPolicyConfig`](../packages/llm/llm/src/index.ts) · `ThinkingBudgets` (`@earendil-works/pi-ai`) · `Transport` (`@earendil-works/pi-ai`) · `Volatile` (`@deepseek-ai/cordis`)
-- `source`: [`packages/llm/llm-pi-ai/src/config.ts:261`](../packages/llm/llm-pi-ai/src/config.ts)
+- `source`: [`packages/llm/llm-pi-ai/src/config.ts:279`](../packages/llm/llm-pi-ai/src/config.ts)
 
 ```ts config-catalog
 /** Plugin configuration: the provider routes this instance owns. */
@@ -2955,6 +2955,14 @@ export interface PiAiProviderProfile {
   api?: string
   /** Endpoint for this route's models; defaults to the installed catalog's endpoint. */
   baseURL?: string
+  /**
+   * External model catalog reference, `<source id>:<provider id>`, such as
+   * `models-dev:deepseek`. When the referenced source describes the provider,
+   * its model list decides the route's catalog and its entries override the
+   * installed pi-ai catalog's fields; an explicit `models` list still replaces
+   * the served catalog. A reference to an unregistered source is refused.
+   */
+  catalog?: string
   /**
    * This route's model catalog. Omission serves the installed catalog for the
    * route unchanged; an explicit list replaces it, each entry defaulting its
@@ -3003,6 +3011,12 @@ export interface PiAiProviderProfile {
   defaultInput?: PiAiModality[]
   /** Provider request headers, validated against Fetch when the profile resolves; Harness attribution wins reserved names. */
   headers?: Record<string, string>
+  /**
+   * Top-level JSON request-body fields merged over the request body pi-ai
+   * serializes for this route. Route fields win on key collision. The value
+   * must be a JSON object whose members round-trip through JSON.
+   */
+  body?: Record<string, unknown>
   /** Provider-neutral pi-ai reasoning level. */
   reasoning?: ModelThinkingLevel
   /** Token budgets used by reasoning providers that support them. */
@@ -3274,16 +3288,12 @@ export type PiAiChatTemplateVar = Extract<ChatTemplateKwargValue, object>['$var'
 
 ## `@deepseek-ai/dsh-llm-plus`
 
-- `inject`: `llm`
-- `source`: [`packages/uitstalie/llm-plus/src/config.ts:166`](../packages/uitstalie/llm-plus/src/config.ts)
+- `inject`: `piAiCatalogs`
+- `source`: [`packages/uitstalie/llm-plus/src/api.ts:38`](../packages/uitstalie/llm-plus/src/api.ts)
 
 ```ts config-catalog
-/**
- * 插件配置（schema 的输出形态）：`routes` 是 volatile 引用——整张路由表是
- * 一个引用，Loader 提交新快照并 emit `loader/volatile-update`，本实例不被
- * 重挂（见 index.ts 的同步点）。
- */
-export type PlusConfig = ReturnType<typeof Config>
+/** Row configuration: the extension has none; the removed `routes` key is checked at mount. */
+export type Config = Record<string, never>
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-llm-plus -->
 

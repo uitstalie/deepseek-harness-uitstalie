@@ -123,10 +123,10 @@ describe.skipIf(webSnapshotMode() === 'record').each([
   beforeAll(async () => {
     scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY })
     // Catalog-only settings traffic: no prompt, selection, replay fixture, or model request.
-    await scaffold.ctx.settings.update('llm-plus', {
-      routes: Object.fromEntries(PROVIDERS.map(provider => [provider.id, {
+    await scaffold.ctx.settings.update('llm-pi-ai', {
+      providers: Object.fromEntries(PROVIDERS.map(provider => [provider.id, {
         displayName: provider.name,
-        protocol: 'openai-completions',
+        api: 'openai-completions',
         baseURL: `https://${provider.id}.example/v1`,
         models: provider.models,
       }])),

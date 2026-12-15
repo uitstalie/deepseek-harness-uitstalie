@@ -452,6 +452,13 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Each provider row of the package registers one route; the adapter serves those routes beside its own dict, and for each route the declaration that comes last in the composed entry list.',
   },
   {
+    key: 'piAiCatalogs',
+    pkg: 'llm-pi-ai',
+    title: 'Pi-ai external catalog registry',
+    mode: 'core',
+    note: 'Extension plugins register external model catalog sources; the adapter resolves `catalog` references in provider profiles and re-resolves referencing routes when a source snapshot changes.',
+  },
+  {
     key: 'tokenMeter',
     pkg: 'token-meter',
     title: 'Replay token measurement',

@@ -1259,6 +1259,29 @@ Types: [FileAttachmentRef](attachment.md) · [ImageAttachmentRef](attachment.md)
 
 Source: [`packages/llm/llm/src/index.ts`](../../packages/llm/llm/src/index.ts)
 
+<a id="ctxpiaicatalogs--piaicatalogs"></a>
+
+### `ctx.piAiCatalogs` — `PiAiCatalogs`
+
+Service through which extension plugins contribute external model catalogs to the pi-ai adapter.
+
+```ts cordis-catalog
+/**
+ * Register one catalog source for the calling plugin; the registration is withdrawn with that plugin.
+ * @param source - the source, identified by its `id`.
+ * @returns the registration handle.
+ */
+register(source: PiAiCatalogSource): PiAiCatalogRegistration
+
+/**
+ * The currently registered sources, by source id.
+ * @returns a snapshot map of the registered sources.
+ */
+sources(): ReadonlyMap<string, PiAiCatalogSource>
+```
+
+Source: [`packages/llm/llm-pi-ai/src/catalog-source.ts`](../../packages/llm/llm-pi-ai/src/catalog-source.ts)
+
 <a id="ctxpiaiproviders--piaiproviders"></a>
 
 ### `ctx.piAiProviders` — `PiAiProviders`
@@ -1348,6 +1371,31 @@ Source: [`packages/llm/llm/src/index.ts`](../../packages/llm/llm/src/index.ts)
 
 ### `llm-pi-ai/*` events
 
+<a id="llm-pi-airequest-body--waterfall"></a>
+
+#### `llm-pi-ai/request-body` — waterfall
+
+Prepare top-level JSON request-body fields for one pi-ai inference call, excluding model discovery. Listeners run synchronously and must call next(); they may edit only the request-owned body and must not retain it. Throws fail the call with REQUEST_BODY before inference I/O. Non-TypeError messages are user-visible and must exclude secrets. TypeError details and non-Error values are replaced with safe guidance.
+
+```ts cordis-catalog
+/**
+ * Prepare top-level JSON request-body fields for one pi-ai inference call,
+ * excluding model discovery. Listeners run synchronously and must call
+ * next(); they may edit only the request-owned body and must not retain it.
+ * Throws fail the call with REQUEST_BODY before inference I/O. Non-TypeError
+ * messages are user-visible and must exclude secrets. TypeError details and
+ * non-Error values are replaced with safe guidance.
+ * @mode waterfall
+ * @param request - immutable routing metadata from the exact prepared call.
+ * @param body - fresh profile body fields, shared only within this dispatch.
+ * @param next - continue body preparation through the remaining listeners.
+ * @returns top-level fields merged over the request body pi-ai serializes.
+ */
+'llm-pi-ai/request-body'( request: PiAiRequestContext, body: Record<string, JsonValue>, next: () => Record<string, JsonValue>, ): Record<string, JsonValue>
+```
+
+Source: [`packages/llm/llm-pi-ai/src/index.ts`](../../packages/llm/llm-pi-ai/src/index.ts)
+
 <a id="llm-pi-airequest-headers--waterfall"></a>
 
 #### `llm-pi-ai/request-headers` — waterfall
@@ -1368,7 +1416,7 @@ Prepare headers for one pi-ai inference call, excluding model discovery. Listene
  * @param next - continue header preparation through the remaining listeners.
  * @returns headers passed to pi-ai after Harness attribution is applied.
  */
-'llm-pi-ai/request-headers'(request: PiAiRequestHeaderContext, headers: Headers, next: () => Headers): Headers
+'llm-pi-ai/request-headers'(request: PiAiRequestContext, headers: Headers, next: () => Headers): Headers
 ```
 
 Source: [`packages/llm/llm-pi-ai/src/index.ts`](../../packages/llm/llm-pi-ai/src/index.ts)

@@ -601,12 +601,12 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-common-view` | no | Common-view overlay plugin: adopts one native view at a time and contributes its overlay through slots, theme tokens, and component-local custom properties |
 | `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The capability list's browser surface: a settings section that lists every dafeiyu provider with its state, its enable switch, and a link to the provider's own settings page |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's browser settings section: edits the volatile window, budget and summary-model fields of the memory row |
-| `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-plus routes |
+| `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
 | `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | Web sidebar rules button: per-workspace read-only view of the .dsh rules the instruction loader injects |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side capability organizer: registry, enable gate, per-agent wiring, turn-end dispatch, failure isolation, and the read-only capability status list for capability providers |
 | `@deepseek-ai/dsh-feature` | yes | The branch feature switches: feature.ts names each addition with its build-time and runtime layers, and ctx.feature answers isEnabled()/isDisabled() for consumers that gate on it |
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |
-| `@deepseek-ai/dsh-llm-plus` | yes | Self-owned multi-protocol LLM adapter (openai-completions / anthropic-messages / gemini) with models.dev catalog integration and native extra-params injection |
+| `@deepseek-ai/dsh-llm-plus` | yes | models.dev catalog extension for the pi-ai adapter: contributes models.dev provider models through the piAiCatalogs seam |
 | `@deepseek-ai/dsh-memory` | yes | Global memory capability provider: the cross-workspace GLOBAL.md store, the memory_write/memory_forget/memory_search tools, and the one-time migration of legacy per-workspace memory files |
 | `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog service: startup fetch with disk-cache TTL fallback, harness-shaped model defaults, and a user-facing write location for extra request params |
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |

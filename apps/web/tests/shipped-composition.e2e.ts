@@ -611,10 +611,10 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
       "mode": "always",
     }
   `)
-  await ctx.settings.update('llm-plus', {
-    routes: {
-      openai: { protocol: 'openai-completions' },
-      anthropic: { protocol: 'anthropic-messages', retryPolicy: { mode: 'always' } },
+  await ctx.settings.update('llm-pi-ai', {
+    providers: {
+      openai: { api: 'openai-completions' },
+      anthropic: { api: 'anthropic-messages', retryPolicy: { mode: 'always' } },
     },
   })
   expect(ctx.llm.providerRetryPolicy('openai')).toMatchInlineSnapshot(`

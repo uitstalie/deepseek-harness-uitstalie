@@ -1,7 +1,7 @@
-# Invalid optional router override used to prove best-effort startup continues.
-# The fork's base layer disables the upstream pi-ai provider row and mounts the
-# llm-plus router instead, so the optional provider a broken overlay can break is
-# llm-plus.
+# Invalid optional catalog-extension override used to prove best-effort startup
+# continues. The base layer mounts native llm-pi-ai plus the llm-plus catalog
+# extension, so the optional plugin a broken overlay can break is llm-plus;
+# pi-ai keeps serving without its catalog extension.
 
 - id: llm-plus
   config:

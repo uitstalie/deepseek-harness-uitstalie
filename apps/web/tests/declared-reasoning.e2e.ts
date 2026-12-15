@@ -33,14 +33,16 @@ describe.skipIf(MODE === 'record').each([
 
   beforeAll(async () => {
     scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY })
-    // The whole reasoning offer is the profile: each declared level is offered
-    // as both its picker id and its wire spelling. The route sets no deployment
-    // default, so the provider-default entry stays offered beside them.
-    await scaffold.ctx.settings.update('llm-plus', {
-      routes: {
+    // The whole reasoning offer is the profile: key = selectable level, value
+    // = the wire spelling dispatch would send (`max: ultra` renames; the
+    // valueless `off` declares that the model can turn reasoning off). The
+    // route sets no deployment default, so the model starts at Off, which is
+    // the level a request that names no effort runs at.
+    await scaffold.ctx.settings.update('llm-pi-ai', {
+      providers: {
         'acme-gateway': {
-          protocol: 'openai-completions',
           displayName: 'Acme Gateway',
+          api: 'openai-completions',
           baseURL: 'https://gateway.acme.example/v1',
           models: [
             { id: 'acme-think', name: 'Acme Think' },
@@ -48,7 +50,7 @@ describe.skipIf(MODE === 'record').each([
             { id: 'acme-lite', name: 'Acme Lite' },
           ].map(model => ({
             ...model,
-            reasoningEfforts: ['off', 'high', 'max'],
+            reasoningEfforts: { off: null, high: 'high', max: 'ultra' },
           })),
         },
       },
@@ -76,12 +78,12 @@ describe.skipIf(MODE === 'record').each([
     await trigger.click()
     await page.getByRole('menuitem', { name: /推理等级/ }).click()
 
-    // Declared levels, nothing else: Default plus off/high/max — undeclared
-    // levels must not be offered. The route declares no default effort, so the
-    // provider-default entry leads the list.
+    // Declared levels, nothing else: Off/High/Max — minimal, low, medium, and
+    // xhigh were not declared and must not be offered, and a model that
+    // declares Off has no provider-default entry.
     const levels = page.getByRole('menuitemradio')
     await expect.poll(async () => levels.allTextContents(), { timeout: 10_000 })
-      .toEqual(['Default', 'off', 'high', 'max'])
+      .toEqual(['Off', 'High', 'Max'])
     const snapshot = await captureStableAria(page, '[role="menu"]', scaffold.workspaceCwd)
     await compareOrRefreshGolden(UI_EXPECTED, snapshot, MODE)
 
@@ -97,11 +99,6 @@ describe.skipIf(MODE === 'record').each([
       () => levels.nth(1).evaluate(element => element === document.activeElement),
       { timeout: 10_000 },
     ).toBe(true)
-    await page.keyboard.press('ArrowDown')
-    await expect.poll(
-      () => levels.nth(2).evaluate(element => element === document.activeElement),
-      { timeout: 10_000 },
-    ).toBe(true)
 
     // Settling with Tab is the same gesture that saves the default selection, so
     // the effort lands in the Agent default Settings section beside provider/model.
@@ -112,13 +109,13 @@ describe.skipIf(MODE === 'record').each([
       { timeout: 10_000 },
     ).toContain('reasoningEffort: high')
     await expect.poll(() => trigger.getAttribute('aria-label'), { timeout: 10_000 })
-      .toBe('选择模型，当前 Acme Think，推理等级 high')
+      .toBe('选择模型，当前 Acme Think，推理等级 High')
 
     // Reopening the drilled pane parks the keyboard on the level in use, and
     // Shift+Tab walks back out like Escape: to the drilled cell, then closed.
     await trigger.click()
     await page.getByRole('menuitem', { name: /推理等级/ }).click()
-    const high = page.getByRole('menuitemradio', { name: 'high', exact: true })
+    const high = page.getByRole('menuitemradio', { name: 'High' })
     await expect.poll(
       () => high.evaluate(element => element === document.activeElement),
       { timeout: 10_000 },
@@ -209,7 +206,7 @@ describe.skipIf(MODE === 'record').each([
 
     await trigger.click()
     await page.getByRole('menuitem', { name: /推理等级/ }).click()
-    await page.getByRole('menuitemradio', { name: 'max', exact: true }).click()
+    await page.getByRole('menuitemradio', { name: 'Max', exact: true }).click()
     await menu.waitFor({ state: 'detached' })
     expect(selections).toBe(2)
     await expect.poll(() => scaffold.ctx.agentDefaultModel.currentSelection().reasoningEffort, { timeout: 10_000 })

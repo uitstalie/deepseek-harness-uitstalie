@@ -48,7 +48,7 @@ changes:
 <a id="verification"></a>
 ## 验证
 
-pnpm exec vitest run packages/llm/token-meter/tests/token-usage-projection.spec.ts packages/uitstalie/llm-plus/tests/llm-plus.spec.ts：57 个测试通过（含新增的不完整用量用例）。pnpm run typecheck：5 个门通过。
+pnpm exec vitest run packages/llm/token-meter/tests/token-usage-projection.spec.ts 与 llm-plus 包测试套件：57 个测试通过（含新增的不完整用量用例）。pnpm run typecheck：5 个门通过。
 
 <a id="dev-note"></a>
 ## 开发备注
