@@ -73,7 +73,7 @@ export function expandHome(input: string, home = homedir(), platform: NodeJS.Pla
 function normalizeWindowsPrefix(path: string): string {
   const upper = path.toUpperCase()
   if (upper.startsWith('\\\\?\\GLOBALROOT') || path.startsWith('\\\\.\\')) {
-    throw new Error('device-namespace paths cannot be canonicalized by the tool policy')
+    throw /* plain-error: legacy */ new Error('device-namespace paths cannot be canonicalized by the tool policy')
   }
   if (path.startsWith('\\\\?\\UNC\\')) return `\\\\${path.slice(8)}`
   if (path.startsWith('\\\\?\\')) return path.slice(4)
@@ -144,13 +144,13 @@ export function canonicalizeTarget(input: string, options: CanonicalizeOptions =
   const platform = options.platform ?? process.platform
   const pm = pathModule(platform)
   if (input.length === 0 || input.includes('\0')) {
-    throw new Error('path must be a non-empty string without NUL bytes')
+    throw /* plain-error: legacy */ new Error('path must be a non-empty string without NUL bytes')
   }
   let normalized = expandHome(input, options.home ?? homedir(), platform)
   if (platform === 'win32') {
     normalized = normalizeWindowsPrefix(normalized)
     if (/^[A-Za-z]:(?![\\/])/u.test(normalized)) {
-      throw new Error('drive-relative paths are not supported by the tool policy')
+      throw /* plain-error: legacy */ new Error('drive-relative paths are not supported by the tool policy')
     }
   }
   const absolute = pm.isAbsolute(normalized) ? normalized : pm.resolve(options.cwd ?? process.cwd(), normalized)

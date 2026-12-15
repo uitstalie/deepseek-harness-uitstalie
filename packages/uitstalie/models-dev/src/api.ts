@@ -126,13 +126,13 @@ declare module '@deepseek-ai/cordis' {
 function assertExtraParamsShape(extraParams: Record<string, unknown>): void {
   for (const [providerId, entry] of Object.entries(extraParams)) {
     if (entry === null || typeof entry !== 'object') {
-      throw new Error(`models-dev: extraParams.${providerId} must be an object`)
+      throw /* plain-error: legacy */ new Error(`models-dev: extraParams.${providerId} must be an object`)
     }
     // schemastery 只把它声明成 dict(any)，models 同样是运行时数据
     const models = (entry as { models?: Record<string, unknown> }).models ?? {}
     for (const [modelId, modelEntry] of Object.entries(models)) {
       if (modelEntry === null || typeof modelEntry !== 'object') {
-        throw new Error(`models-dev: extraParams.${providerId}.models.${modelId} must be an object`)
+        throw /* plain-error: legacy */ new Error(`models-dev: extraParams.${providerId}.models.${modelId} must be an object`)
       }
     }
   }
@@ -184,7 +184,7 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     // 启动加载不阻塞构造（插件激活不等网络）；依赖方用 whenReady() 对齐
     this.ready = this.load()
     ctx.effect(() => async () => {
-      this.lifetime.abort(new Error('models-dev service disposed'))
+      this.lifetime.abort(/* plain-error: legacy */ new Error('models-dev service disposed'))
       const refreshing = this.refreshing
       await Promise.allSettled(refreshing === undefined ? [this.ready] : [this.ready, refreshing])
     }, 'models-dev.dispose')
@@ -465,11 +465,11 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     ])
     const response = await fetch(this.config.sourceUrl, { signal })
     if (!response.ok) {
-      throw new Error(`models-dev: ${this.config.sourceUrl} responded ${response.status}`)
+      throw /* plain-error: legacy */ new Error(`models-dev: ${this.config.sourceUrl} responded ${response.status}`)
     }
     const text = await response.text()
     if (text.length > MAX_CATALOG_BYTES) {
-      throw new Error(`models-dev: payload exceeds ${MAX_CATALOG_BYTES} bytes`)
+      throw /* plain-error: legacy */ new Error(`models-dev: payload exceeds ${MAX_CATALOG_BYTES} bytes`)
     }
     return text
   }

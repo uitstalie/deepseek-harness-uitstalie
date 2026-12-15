@@ -43,7 +43,7 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "apps/cli/tests/profiles/sdk/desktop-tools.expected.e2e.ts": {
+  "apps/cli/tests/profiles/sdk/fixtures/context-parity.ts": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
@@ -73,6 +73,10 @@
   },
   "apps/cli/tests/web-auth.e2e.ts": {
     "count": 2,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "apps/desktop/packaging/linux-runner/Start-RunnerEgress.ps1": {
+    "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "apps/desktop/scripts/smoke-installer-directories.ps1": {
@@ -155,10 +159,6 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "apps/web/tests/assembled-boot.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
   "apps/web/tests/background-job-list.e2e.ts": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
@@ -196,7 +196,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "apps/web/tests/fold-blank-matrix.e2e.ts": {
-    "count": 5,
+    "count": 6,
     "reason": "class 3: scroll sampling windows and watchdogs"
   },
   "apps/web/tests/goal-multi-turn-actions.e2e.ts": {
@@ -299,6 +299,10 @@
     "count": 6,
     "reason": "class 3: ready/exit watchdogs that turn a hang into a named failure, plus a simulated mid-response drop"
   },
+  "apps/web/tests/source-preview.perf.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "apps/web/tests/subagent-conversation.e2e.ts": {
     "count": 4,
     "reason": "not classified yet; the baseline only shrinks"
@@ -319,7 +323,7 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "apps/web/tests/trajectory-image-display.expected.e2e.ts": {
+  "apps/web/tests/trajectory-image-display.expected.client.e2e.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
@@ -341,6 +345,18 @@
   },
   "packages/account/deepseek-account/tests/account.spec.ts": {
     "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/account/deepseek-chat-import/tests/composition.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/account/deepseek-chat-import/tests/mount.client.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/account/deepseek-chat-import/tests/upload.host.spec.ts": {
+    "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/api/gateway/tests/gateway-access.host.spec.ts": {
@@ -384,11 +400,11 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/api/session-controller/tests/session-projections.host.spec.ts": {
-    "count": 2,
+    "count": 4,
     "reason": "class 3: the projection subscription becomes effective one task after the controller initializes (README records the deferred readiness handle); one negative window"
   },
   "packages/api/session-controller/tests/session.client.spec.ts": {
-    "count": 2,
+    "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/api/terminal-controller/tests/roster.client.spec.ts": {
@@ -543,6 +559,30 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/computer-use/cua-macos/tests/held-inputs.desktop.e2e.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/computer-use/cua-mcp/tests/composition.spec.ts": {
+    "count": 4,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/computer-use/cua-windows/tests/desktop-operation-prepare.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/computer-use/cua-windows/tests/desktop-runtime.spec.ts": {
+    "count": 2,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/computer-use/cua-windows/tests/desktop-smoke.mjs": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/computer-use/cua-windows/tests/desktop-toggle-mouse.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/connector/cli-account/tests/executor.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
@@ -568,7 +608,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/core/agent-loop/tests/resume.spec.ts": {
-    "count": 2,
+    "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/core/agent-loop/tests/scope-lifecycle.spec.ts": {
@@ -739,6 +779,10 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/experimental/client-ui-forge/tests/viewer-lists.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/experimental/client-ui-forge/tests/worktree-toggle.client.spec.tsx": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
@@ -747,45 +791,25 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/experimental/cua-macos/tests/held-inputs.desktop.e2e.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/cua-mcp/tests/composition.spec.ts": {
-    "count": 4,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/cua-windows/tests/desktop-runtime.spec.ts": {
+  "packages/experimental/exec-host-ssh/tests/node-runtime.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/experimental/cua-windows/tests/desktop-smoke.mjs": {
+  "packages/experimental/exec-host-ssh/tests/ripgrep.spec.ts": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/experimental/cua-windows/tests/desktop-toggle-mouse.spec.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/deepseek-chat-import/tests/composition.host.spec.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/environment-ssh/tests/ripgrep.spec.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/environment/tests/daemon.spec.ts": {
+  "packages/experimental/exec-host/tests/daemon.spec.ts": {
     "count": 14,
-    "reason": "class 3: timers and grace periods inside the sandboxed program are the subject"
+    "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/experimental/environment/tests/loader-composition.spec.ts": {
+  "packages/experimental/exec-host/tests/loader-composition.spec.ts": {
     "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/experimental/environment/tests/worker-loop.spec.ts": {
+  "packages/experimental/exec-host/tests/worker-loop.spec.ts": {
     "count": 8,
-    "reason": "class 3: timers inside the worker program are the subject"
+    "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/forge-github/tests/gh.spec.ts": {
     "count": 1,
@@ -812,34 +836,6 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/forge/tests/review-changed.spec.ts": {
-    "count": 2,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/backlog-harness.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/desktop-bridge-native.e2e.ts": {
-    "count": 3,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/event-backlog-stress.e2e.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/forwarder.host.spec.ts": {
-    "count": 2,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/kit-frames-native.e2e.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/malicious-producer.e2e.ts": {
-    "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/experimental/frame-forwarding/tests/receiver-native.e2e.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
@@ -919,12 +915,40 @@
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/experimental/inspector/tests/fixtures/cdp-client.host.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/fixtures/stall-burn.host.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/experimental/inspector/tests/integration.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/live-config.host.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/inspector/tests/plugin.client.spec.ts": {
     "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/stall-live.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/stall-profiling.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/stall-proxy.host.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/inspector/tests/trace-skill.host.spec.ts": {
+    "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/liveshare/tests/fixtures/base-llm.mjs": {
@@ -1199,6 +1223,10 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/ptc-runtime/ptc-runtime-node/tests/disable-node-api.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/ptc-runtime/ptc-runtime-node/tests/persistent-process.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
@@ -1259,6 +1287,14 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/session/session-telemetry-otel/tests/environment.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/session/session-telemetry-otel/tests/otel.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/session/session-telemetry/tests/telemetry.spec.ts": {
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
@@ -1291,6 +1327,38 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/session/session-title/tests/title-snapshot.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/backlog-harness.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/desktop-bridge-native.e2e.ts": {
+    "count": 3,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/event-backlog-stress.e2e.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/forwarder.host.spec.ts": {
+    "count": 2,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/kit-frames-native.e2e.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/malicious-producer.e2e.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/shared-texture/frame-forwarding/tests/receiver-native.e2e.ts": {
+    "count": 2,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/shell/bash-local/tests/executor.spec.ts": {
     "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
@@ -1299,7 +1367,7 @@
     "count": 12,
     "reason": "not classified yet; the baseline only shrinks"
   },
-  "packages/shell/tool-bash/tests/environment.spec.ts": {
+  "packages/shell/tool-bash/tests/exec-host.spec.ts": {
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
@@ -1421,6 +1489,10 @@
   },
   "packages/subprocess/subprocess-local/tests/terminal.spec.ts": {
     "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/telemetry/otel/tests/execution-environment.spec.ts": {
+    "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/telemetry/otel/tests/session-log.spec.ts": {

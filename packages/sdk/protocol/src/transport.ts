@@ -38,7 +38,7 @@ export class JsonRpcResponseError extends Error {
  * of the offending line so the peer's stray output can be diagnosed without
  * dumping unbounded or control-character content into an error report.
  */
-export class JsonRpcProtocolError extends Error {
+export class JsonRpcProtocolError extends /* plain-error: legacy */ Error {
   /**
    * @param detail - what made the line unrecognizable, appended to the message.
    * @param line - the offending line; it is clipped and JSON-escaped.

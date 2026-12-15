@@ -32,7 +32,7 @@ export const SPILL_ROOT_REMOVED = 'SPILL_ROOT_REMOVED'
  * failing write, which is why the error is separate from a transient storage
  * failure.
  */
-export class SpillRootRemovedError extends Error {
+export class SpillRootRemovedError extends /* plain-error: legacy */ Error {
   /** Stable machine-routable failure class; route on this, never on `message`. */
   readonly code = SPILL_ROOT_REMOVED
 

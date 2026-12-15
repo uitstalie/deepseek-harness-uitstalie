@@ -724,9 +724,15 @@ describe('backend description', () => {
     expect(await sandbox.describe()).toBeUndefined()
   })
 
-  it('reports the Windows ACL runner as partial', async () => {
-    const { sandbox } = await setup({}, { platform: 'win32', windowsAclRunnerArgs: ['node', 'runner.js'], windowsAclRunnerEntry: absentRunnerEntry() })
-    expect(await sandbox.describe()).toEqual({ runner: 'windows-acl', enforcement: 'partial' })
+  it('reports an injected Windows ACL runner as partial while the built-in Windows chain is absent', async () => {
+    const injected = await setup({}, {
+      chain: ['windows-acl'],
+      windowsAclRunnerArgs: ['node', 'runner.js'],
+      windowsAclRunnerEntry: absentRunnerEntry(),
+    })
+    expect(await injected.sandbox.describe()).toEqual({ runner: 'windows-acl', enforcement: 'partial' })
+    const builtIn = await setup({}, { platform: 'win32' })
+    expect(await builtIn.sandbox.describe()).toBeUndefined()
   })
 
   it('rejects an aborted description without selecting a runner', async () => {

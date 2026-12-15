@@ -11,6 +11,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import Tools from '@deepseek-ai/dsh-tools'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Dafeiyu from '../src/api.ts'
 import type {
   CapabilityContribution,
@@ -304,6 +305,7 @@ test('unloading the service disposes registered contributions', async () => {
 test('a capability that activates before the tool registry publishes once it mounts', async () => {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjection)
   await ctx.plugin(SystemPrompt)

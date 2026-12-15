@@ -219,7 +219,7 @@ export function parseLegacyRegistry(value: unknown): LegacyRegistry {
     tables?: { workspaces?: Record<string, LegacyRecord> }
   }
   if (document.unit?.name !== LEGACY_UNIT_NAME || document.unit.version !== LEGACY_UNIT_VERSION) {
-    throw new Error(`expected unit ${LEGACY_UNIT_NAME} v${String(LEGACY_UNIT_VERSION)}, got ${JSON.stringify(document.unit)}`)
+    throw /* plain-error: legacy */ new Error(`expected unit ${LEGACY_UNIT_NAME} v${String(LEGACY_UNIT_VERSION)}, got ${JSON.stringify(document.unit)}`)
   }
   const order = Array.isArray(document.global?.workspaceIds) ? document.global.workspaceIds.map(String) : []
   const archived = Array.isArray(document.global?.archivedSessionIds) ? document.global.archivedSessionIds.map(String) : []
@@ -345,11 +345,11 @@ export function buildArchiveIndex(legacy: LegacyRegistry): ArchiveIndex {
 export function parseRegistryIndex(value: unknown): RegistryIndex {
   const unit = (value as { unit?: { name?: unknown; version?: unknown } }).unit
   if (unit === undefined || unit.name !== REGISTRY_UNIT.name || unit.version !== REGISTRY_UNIT.version) {
-    throw new Error(`expected unit ${REGISTRY_UNIT.name} v${String(REGISTRY_UNIT.version)}`)
+    throw /* plain-error: legacy */ new Error(`expected unit ${REGISTRY_UNIT.name} v${String(REGISTRY_UNIT.version)}`)
   }
   const document = value as { workspaces?: unknown; order?: unknown }
   if (!Array.isArray(document.workspaces) || !Array.isArray(document.order)) {
-    throw new Error('registry index is missing its workspaces or order array')
+    throw /* plain-error: legacy */ new Error('registry index is missing its workspaces or order array')
   }
   return value as RegistryIndex
 }
@@ -362,12 +362,12 @@ export function parseRegistryIndex(value: unknown): RegistryIndex {
 export function parseArchiveIndex(value: unknown): ArchiveIndex {
   const unit = (value as { unit?: { name?: unknown; version?: unknown } }).unit
   if (unit === undefined || unit.name !== ARCHIVE_UNIT.name || unit.version !== ARCHIVE_UNIT.version) {
-    throw new Error(`expected unit ${ARCHIVE_UNIT.name} v${String(ARCHIVE_UNIT.version)}`)
+    throw /* plain-error: legacy */ new Error(`expected unit ${ARCHIVE_UNIT.name} v${String(ARCHIVE_UNIT.version)}`)
   }
   const document = value as { archivedSessionIds?: unknown; pinnedSessionIds?: unknown }
-  if (!Array.isArray(document.archivedSessionIds)) throw new Error('archive index is missing its archivedSessionIds array')
+  if (!Array.isArray(document.archivedSessionIds)) throw /* plain-error: legacy */ new Error('archive index is missing its archivedSessionIds array')
   if (document.pinnedSessionIds !== undefined && !Array.isArray(document.pinnedSessionIds)) {
-    throw new Error('archive index has a pinnedSessionIds field that is not an array')
+    throw /* plain-error: legacy */ new Error('archive index has a pinnedSessionIds field that is not an array')
   }
   return {
     ...value as ArchiveIndex,

@@ -277,7 +277,7 @@ export function validateModel(raw: unknown): ModelsDevModel | undefined {
  */
 export function parseCatalog(text: string, onDrop?: (entry: string, reason: string) => void): ModelsDevCatalogData {
   const raw: unknown = JSON.parse(text)
-  if (!isRecord(raw)) throw new SyntaxError('models.dev catalog: top-level payload must be an object of providers')
+  if (!isRecord(raw)) throw /* plain-error: legacy */ new SyntaxError('models.dev catalog: top-level payload must be an object of providers')
   // null-prototype：provider id 来自外部数据，避免 "__proto__" 这类键污染
   const data: ModelsDevCatalogData = Object.create(null) as ModelsDevCatalogData
   for (const [providerId, providerRaw] of Object.entries(raw)) {

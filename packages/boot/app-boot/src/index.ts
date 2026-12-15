@@ -122,7 +122,7 @@ export function resolveConfigPath(
   const dir = dirname(absolute)
   const name = basename(absolute)
   if (name !== 'cordis.yml' && name !== 'cordis.yaml') {
-    throw new Error(`replay mode requires a config named cordis.yml or cordis.yaml; got ${JSON.stringify(name)}`)
+    throw /* plain-error: legacy */ new Error(`replay mode requires a config named cordis.yml or cordis.yaml; got ${JSON.stringify(name)}`)
   }
   return resolve(dir, 'cordis.snapshot.yml')
 }

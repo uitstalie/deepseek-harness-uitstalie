@@ -34,6 +34,6 @@ export const Config: z<Config> = z.object({
  * @throws Error when `defer` is empty; an empty deferral is always a config bug.
  */
 export function apply(ctx: Context, config: Config): void {
-  if (config.defer.length === 0) throw new Error('agent-preset tool-defer: `defer` must name at least one tool')
+  if (config.defer.length === 0) throw /* plain-error: legacy */ new Error('agent-preset tool-defer: `defer` must name at least one tool')
   ctx.effect(() => ctx.tools.defer(config.defer))
 }

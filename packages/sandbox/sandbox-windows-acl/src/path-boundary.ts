@@ -62,6 +62,6 @@ export function assertPrivateTempDisjoint(writableDirs: readonly string[], tempD
  */
 export function assertPrivateTempInsideWritable(writableDirs: readonly string[], tempDir: string): void {
   if (!writableDirs.some(writableDir => containsDirectory(writableDir, tempDir))) {
-    throw new Error(`AclSandbox private temp directory was declared inside a writable directory but is not: writable=${writableDirs.join(', ')}; temp=${tempDir}`)
+    throw /* plain-error: legacy */ new Error(`AclSandbox private temp directory was declared inside a writable directory but is not: writable=${writableDirs.join(', ')}; temp=${tempDir}`)
   }
 }

@@ -543,11 +543,11 @@ function parseCatalogReference(provider: string, reference: string): CatalogRefe
 function resolveBody(provider: string, body: unknown): Record<string, JsonValue> | undefined {
   if (body === undefined) return undefined
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw new Error(`llm-pi-ai: provider "${provider}" body must be a JSON object`)
+    throw /* plain-error: legacy */ new Error(`llm-pi-ai: provider "${provider}" body must be a JSON object`)
   }
   const snapshot = snapshotJsonValue(body)
   if (snapshot === undefined) {
-    throw new Error(`llm-pi-ai: provider "${provider}" body must contain only JSON values`)
+    throw /* plain-error: legacy */ new Error(`llm-pi-ai: provider "${provider}" body must contain only JSON values`)
   }
   return Object.keys(snapshot).length === 0 ? undefined : snapshot as Record<string, JsonValue>
 }

@@ -163,7 +163,7 @@ export function platformHomePatch(repoRoot: string, profile: string, roster: rea
 function disabledRows(composed: unknown): PatchOptions[] {
   return PLATFORM_DISABLED_ENTRIES.map((id) => {
     if (findRow(composed, id) === undefined) {
-      throw new Error(`vfs image: the Worker disables row '${id}', which the profile composition does not contain`)
+      throw /* plain-error: legacy */ new Error(`vfs image: the Worker disables row '${id}', which the profile composition does not contain`)
     }
     return { id, disabled: true }
   })
@@ -204,7 +204,7 @@ function sealedPatch(patches: PatchOptions[], roster: readonly string[]): PatchO
     for (const row of layer.insert) {
       const name = (row as { name?: unknown }).name
       if (typeof name === 'string' && !names.has(name)) {
-        throw new Error(`vfs image: profile patch inserts ${name}, which the browser roster does not materialize`)
+        throw /* plain-error: legacy */ new Error(`vfs image: profile patch inserts ${name}, which the browser roster does not materialize`)
       }
     }
   }

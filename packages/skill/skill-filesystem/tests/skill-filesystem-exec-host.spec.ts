@@ -528,7 +528,8 @@ describe('skill roots in a non-local execution host', () => {
     const warn = vi.spyOn(ctx.logger, 'warn')
     try {
       const snapshot = await ctx.skills.snapshot({ cwd: workspace, host: 'build' })
-      expect(snapshot.complete).toBe(true)
+      // The local discovery contract reports malformed entries as an incomplete observation.
+      expect(snapshot.complete).toBe(false)
       expect(calls()).toBe(1)
       expect(snapshot.skills.map(s => s.name)).toEqual(['agents-skill', 'flat-skill', 'host-skill', 'valid-skill'])
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('missing YAML frontmatter'))

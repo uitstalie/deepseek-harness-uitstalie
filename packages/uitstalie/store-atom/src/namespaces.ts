@@ -67,9 +67,9 @@ export function isMemoryPath(displayPath: string): boolean {
 export function validateNamespaceContent(displayPath: string, content: string): void {
   if (isRulesPath(displayPath)) {
     if (!RULES_NAMESPACE_PATTERN.test(displayPath)) {
-      throw new Error('invalid rule: a rule file is Markdown under `rules/`, for example `rules/api.md`')
+      throw /* plain-error: legacy */ new Error('invalid rule: a rule file is Markdown under `rules/`, for example `rules/api.md`')
     }
-    if (content.trim().length === 0) throw new Error('invalid rule: rule text must not be empty')
+    if (content.trim().length === 0) throw /* plain-error: legacy */ new Error('invalid rule: rule text must not be empty')
     return
   }
   if (isSkillsPath(displayPath)) validateSkillDocument(displayPath, content)
@@ -78,24 +78,24 @@ export function validateNamespaceContent(displayPath: string, content: string): 
 /** Validate one skill document against the fields the skill root requires. */
 function validateSkillDocument(displayPath: string, content: string): void {
   if (!SKILLS_NAMESPACE_PATTERN.test(displayPath)) {
-    throw new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
+    throw /* plain-error: legacy */ new Error('invalid skill: a skill is `skills/<name>.md` or `skills/<name>/SKILL.md`')
   }
   const data = frontmatterData(displayPath, content)
   if (data === undefined) {
-    throw new Error('invalid skill: a skill document starts with a YAML frontmatter block between `---` lines')
+    throw /* plain-error: legacy */ new Error('invalid skill: a skill document starts with a YAML frontmatter block between `---` lines')
   }
   const name = data['name']
-  if (typeof name !== 'string' || name.length === 0) throw new Error('invalid skill: frontmatter requires `name`')
+  if (typeof name !== 'string' || name.length === 0) throw /* plain-error: legacy */ new Error('invalid skill: frontmatter requires `name`')
   if (!isSkillName(name)) {
-    throw new Error(`invalid skill: name ${JSON.stringify(name)} must be lowercase words joined by single hyphens`)
+    throw /* plain-error: legacy */ new Error(`invalid skill: name ${JSON.stringify(name)} must be lowercase words joined by single hyphens`)
   }
   const description = data['description']
   if (typeof description !== 'string' || description.trim().length === 0) {
-    throw new Error('invalid skill: frontmatter requires a non-empty `description`')
+    throw /* plain-error: legacy */ new Error('invalid skill: frontmatter requires a non-empty `description`')
   }
   for (const [legacy, canonical] of LEGACY_SKILL_KEYS) {
     if (Object.hasOwn(data, legacy)) {
-      throw new Error(`invalid skill: frontmatter field ${JSON.stringify(legacy)} is unsupported; use ${JSON.stringify(canonical)}`)
+      throw /* plain-error: legacy */ new Error(`invalid skill: frontmatter field ${JSON.stringify(legacy)} is unsupported; use ${JSON.stringify(canonical)}`)
     }
   }
 }
@@ -120,12 +120,12 @@ function frontmatterData(displayPath: string, content: string): Record<string, u
   try {
     parsed = parseYaml(match[1] ?? '')
   } catch (error: unknown) {
-    throw new Error(
+    throw /* plain-error: legacy */ new Error(
       `invalid skill: ${displayPath} frontmatter is not valid YAML: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`invalid skill: ${displayPath} frontmatter must be a YAML mapping`)
+    throw /* plain-error: legacy */ new Error(`invalid skill: ${displayPath} frontmatter must be a YAML mapping`)
   }
   return parsed as Record<string, unknown>
 }

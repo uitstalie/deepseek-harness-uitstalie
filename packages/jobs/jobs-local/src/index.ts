@@ -594,7 +594,7 @@ export class LocalJobRegistry extends JobRegistry {
           return source.read(fromByte)
         } catch (error: unknown) {
           failed = true
-          job.sourceFailure ??= error instanceof Error ? error : new Error(String(error))
+          job.sourceFailure ??= error instanceof Error ? error : /* plain-error: legacy */ new Error(String(error))
           this.selfCtx.logger.warn(`jobs: output source for ${job.id} failed; its output is incomplete: ${String(error)}`)
           this.appendRing(job.state, job.ring,
             `\n[output source failed: ${String(error)}; the rest of this stream is missing]\n`,

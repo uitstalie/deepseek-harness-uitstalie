@@ -165,7 +165,7 @@ export function createAssembledRemote(options: AssembledRemoteOptions = {}): Ass
         }, ...options.welcomeAcknowledged === true
           ? [{
             ns: WELCOME_NOTICE_SETTINGS_NAMESPACE,
-            schema: { type: 'object', dict: { [WELCOME_NOTICE_ACK_FIELD]: { type: 'string' } } },
+            schema: { type: 'object', meta: {}, dict: { [WELCOME_NOTICE_ACK_FIELD]: { type: 'string', meta: {} } } },
             value: { [WELCOME_NOTICE_ACK_FIELD]: WELCOME_NOTICE_VERSION },
             autoGenerate: false, applies: 'live', secrets: [], revision: 0,
           }]

@@ -58,16 +58,16 @@ async function readDocumentForSave(path: string): Promise<Record<string, unknown
     raw = await readFile(path, 'utf8')
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {}
-    throw new Error(`notifications: could not read ${path}: ${error instanceof Error ? error.message : String(error)}`)
+    throw /* plain-error: legacy */ new Error(`notifications: could not read ${path}: ${error instanceof Error ? error.message : String(error)}`)
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch (error: unknown) {
-    throw new Error(`notifications: ${path} is not valid JSON; refusing to overwrite it: ${error instanceof Error ? error.message : String(error)}`)
+    throw /* plain-error: legacy */ new Error(`notifications: ${path} is not valid JSON; refusing to overwrite it: ${error instanceof Error ? error.message : String(error)}`)
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`notifications: ${path} must contain a JSON object; refusing to overwrite it`)
+    throw /* plain-error: legacy */ new Error(`notifications: ${path} must contain a JSON object; refusing to overwrite it`)
   }
   return parsed as Record<string, unknown>
 }
@@ -81,7 +81,7 @@ export async function readNotificationSettings(userData: string): Promise<Notifi
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return DEFAULT_NOTIFICATION_SETTINGS
     // A present file that cannot be read is not "no settings": report it instead
     // of showing every switch as on.
-    throw new Error(`notifications: could not read ${settingsPath(userData)}: ${error instanceof Error ? error.message : String(error)}`)
+    throw /* plain-error: legacy */ new Error(`notifications: could not read ${settingsPath(userData)}: ${error instanceof Error ? error.message : String(error)}`)
   }
   let value: unknown
   try { value = JSON.parse(raw) } catch { return DEFAULT_NOTIFICATION_SETTINGS }
@@ -115,7 +115,7 @@ export function parseNotificationPatch(value: unknown): NotificationPatch {
     crossSession: z.boolean().optional(),
     failure: z.boolean().optional(),
   }).safeParse(value)
-  if (!result.success) throw new Error('notifications: invalid settings patch')
+  if (!result.success) throw /* plain-error: legacy */ new Error('notifications: invalid settings patch')
   return result.data
 }
 

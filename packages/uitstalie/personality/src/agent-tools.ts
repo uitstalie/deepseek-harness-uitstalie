@@ -228,7 +228,7 @@ export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Pr
     },
     async execute(args, exec) {
       const agent = requireAgent(exec.agent, 'personality_apply')
-      if ((agent.role ?? 'agent') === 'subagent') throw new Error('personality_apply is unavailable to subagents')
+      if ((agent.role ?? 'agent') === 'subagent') throw /* plain-error: legacy */ new Error('personality_apply is unavailable to subagents')
       if (args.candidates !== undefined) {
         if (args.writingRules !== undefined) {
           return refusal('pass exactly one of candidates or writingRules, not both')
@@ -287,6 +287,6 @@ function writingRulesFailure(input: WritingRuleInput, reason: string) {
 /** Require the owning agent session a tool needs. */
 function requireAgent(agent: Agent | undefined, tool: string): Agent {
   /* v8 ignore next -- the tool runtime always passes the owning agent. */
-  if (agent === undefined) throw new Error(`${tool} requires an owning agent`)
+  if (agent === undefined) throw /* plain-error: legacy */ new Error(`${tool} requires an owning agent`)
   return agent
 }

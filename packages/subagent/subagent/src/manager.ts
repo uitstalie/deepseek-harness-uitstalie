@@ -1075,7 +1075,7 @@ export class SubagentManager {
       `cancelling the descendants of agent "${agent.id}" failed at ${failures.length} boundaries: `
       + failures.map(failure => failureMessage(failure.reason)).join('; '),
       'ACTIVATION_TEARDOWN_FAILED',
-      { cause: new AggregateError(failures.map((failure): unknown => failure.reason)) },
+      { cause: /* plain-error: legacy */ new AggregateError(failures.map((failure): unknown => failure.reason)) },
     )
   }
 

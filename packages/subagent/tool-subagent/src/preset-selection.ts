@@ -38,7 +38,7 @@ export class SubagentPresetSelection {
       throw new Error('tool-subagent: allowedAgentPresets contains duplicate preset ids')
     }
     if (agentPreset !== undefined && allowedAgentPresets.length > 0 && !allowedAgentPresets.includes(agentPreset)) {
-      throw new Error('tool-subagent: agentPreset must be included in a non-empty allowedAgentPresets')
+      throw /* plain-error: legacy */ new Error('tool-subagent: agentPreset must be included in a non-empty allowedAgentPresets')
     }
   }
 

@@ -12,7 +12,7 @@ import { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
 import SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '@deepseek-ai/dsh-session'
 import { createDshStore, type DshStore, type StoreWriteResult } from '../src/service.ts'
-import { createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createDetachedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 let project: string
 let ctx: Context
@@ -25,6 +25,7 @@ beforeEach(async () => {
   // discovery resolves to the fixture rather than to the temp directory above it.
   await mkdir(join(project, '.git'), { recursive: true })
   ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(LocalFileSystem, { cwd: project })
   store = createDshStore(ctx, false)
   const id = SessionId('store-service')

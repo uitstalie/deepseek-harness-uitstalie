@@ -101,7 +101,7 @@ export function parseJsonObjectField(text: string): Record<string, JsonValue> | 
   if (trimmed === '') return undefined
   const value: unknown = JSON.parse(trimmed)
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error('not an object')
+    throw /* plain-error: legacy */ new Error('not an object')
   }
   return value as Record<string, JsonValue>
 }

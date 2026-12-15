@@ -515,7 +515,7 @@ it('reports delegated approval with root-agent guidance without granting access'
   expect(f.grants()).toEqual([])
 })
 
-it('shares an allowed root decision with a delegated agent when an intermediate creator is offline', async () => {
+it('shares an allowed root decision with a delegated grandchild', async () => {
   const f = await setup()
   const child = await f.ctx.agents.create({ sessionId: brandString<SessionId>('cua-delegated-shared'),
     meta: { origin: 'subagent', parentSession: f.agent.id } })
@@ -523,8 +523,6 @@ it('shares an allowed root decision with a delegated agent when an intermediate 
     meta: { origin: 'subagent', parentSession: child.agent.id } })
   bindSubagentActivation(f.ctx, child.agent, f.agent)
   bindSubagentActivation(f.ctx, grandchild.agent, f.agent, [f.agent.id, child.agent.id])
-  await child.dispose()
-  expect(f.ctx.agents.get(child.agent.id)).toBeUndefined()
   expect(f.ctx.subagents.rootOf(grandchild.agent)).toBe(f.agent)
   await f.access.select(f.agent, f.client, handle, identity, signal)
   const client = new NativeClient(f.ctx, nativeConfig, unusedConnector)

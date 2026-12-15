@@ -316,17 +316,17 @@ function validateConfiguredAgents(agents: Config['agents']): void {
   const exactIdentities = new Map<SessionId, string>()
   for (const { id, sessionId, resumeSessionId, provider, model } of agents) {
     if ((provider === undefined) !== (model === undefined)) {
-      throw new Error(`agent "${id}": provider and model must be configured together`)
+      throw /* plain-error: legacy */ new Error(`agent "${id}": provider and model must be configured together`)
     }
     const hasResumeId = resumeSessionId !== undefined && resumeSessionId !== ''
     if (sessionId !== undefined && hasResumeId) {
-      throw new Error(`agent "${id}": sessionId and resumeSessionId are mutually exclusive`)
+      throw /* plain-error: legacy */ new Error(`agent "${id}": sessionId and resumeSessionId are mutually exclusive`)
     }
     const exactIdentity = hasResumeId ? resumeSessionId : sessionId
     if (exactIdentity === undefined) continue
     const firstId = exactIdentities.get(exactIdentity)
     if (firstId !== undefined) {
-      throw new Error(`agents "${firstId}" and "${id}" use duplicate exact session identity "${exactIdentity}"`)
+      throw /* plain-error: legacy */ new Error(`agents "${firstId}" and "${id}" use duplicate exact session identity "${exactIdentity}"`)
     }
     exactIdentities.set(exactIdentity, id)
   }

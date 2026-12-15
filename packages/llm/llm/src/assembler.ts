@@ -78,7 +78,7 @@ export class BlockAssembler {
       case 'block-end': {
         const partial = this.ensure(chunk.index, chunk.block.type)
         if (chunk.block.type === 'tool-call' && chunk.block.name.length === 0) {
-          throw new Error(`cannot assemble tool call at index ${chunk.index}: the stream supplied an empty tool name`)
+          throw /* plain-error: legacy */ new Error(`cannot assemble tool call at index ${chunk.index}: the stream supplied an empty tool name`)
         }
         // First close wins; ignoring re-close stragglers keeps streamed output
         // and the final assembled block in agreement.
@@ -117,7 +117,7 @@ export class BlockAssembler {
       case 'tool-call':
         // A tool call without block-end has no authoritative id or name; emitting
         // a synthesized call would reach the tool executor as a different call.
-        throw new Error(`cannot assemble tool call at index ${index}: the stream ended without a block-end`)
+        throw /* plain-error: legacy */ new Error(`cannot assemble tool call at index ${index}: the stream ended without a block-end`)
       default: throw new Error(`cannot assemble incomplete block of type "${partial.blockType}"`)
     }
   }

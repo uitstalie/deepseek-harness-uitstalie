@@ -16,6 +16,7 @@ import * as toolsPlugin from '@deepseek-ai/dsh-tools'
 import * as sessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
 import * as toolPolicyPlugin from '@deepseek-ai/dsh-tool-policy'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 let context: Context | undefined
 let root: string | undefined
@@ -35,6 +36,7 @@ describe('tool-policy real Loader composition', () => {
     await writeFile(configPath, fixture)
     const ctx = context = new Context()
     ctx.baseUrl = pathToFileURL(root).href + '/'
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(Loader)
     ctx.loader.builtins.include = Include
     const modules = new Map<string, unknown>([

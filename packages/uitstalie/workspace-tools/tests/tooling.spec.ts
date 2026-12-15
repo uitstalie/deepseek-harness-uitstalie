@@ -23,7 +23,7 @@ function contextWithLog(events: readonly { type: string; data: { turn: number } 
     observeSession: async (_sessionId: string, options: ObservedCall) => {
       seen.push(options)
       return {
-        events,
+        data: { readEvents: async () => events },
         [Symbol.dispose]: () => {},
       }
     },

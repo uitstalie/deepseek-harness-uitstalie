@@ -52,10 +52,10 @@ export const DIRECTOR_NOTE_MAX_BYTES = 800
  */
 export function normalizeDirectorNote(text: string): string {
   const note = text.trim()
-  if (note === '') throw new Error('a director note needs non-empty text')
+  if (note === '') throw /* plain-error: legacy */ new Error('a director note needs non-empty text')
   const bytes = Buffer.byteLength(note, 'utf8')
   if (bytes > DIRECTOR_NOTE_MAX_BYTES) {
-    throw new Error(`a director note is at most ${String(DIRECTOR_NOTE_MAX_BYTES)} bytes; this one is ${String(bytes)}`)
+    throw /* plain-error: legacy */ new Error(`a director note is at most ${String(DIRECTOR_NOTE_MAX_BYTES)} bytes; this one is ${String(bytes)}`)
   }
   return note
 }

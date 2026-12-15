@@ -36,7 +36,7 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
 /** Resolve a shipped template's bundle list, refusing a name this module does not ship. */
 function templateBundles(name: string): readonly string[] {
   const template = PROFILE_TEMPLATES[name]
-  if (template === undefined) throw new Error(`official-bundles: no profile template named ${name}`)
+  if (template === undefined) throw /* plain-error: legacy */ new Error(`official-bundles: no profile template named ${name}`)
   return template.bundles
 }
 

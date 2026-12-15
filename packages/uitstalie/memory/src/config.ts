@@ -184,7 +184,7 @@ export function resolveConfig(config: MemoryConfigInput): MemorySettings {
     sessions: config.sessions ?? DEFAULT_MEMORY_WINDOW.sessions,
   }
   if (!(window.detail < window.brief && window.brief < window.forget)) {
-    throw new Error(
+    throw /* plain-error: legacy */ new Error(
       'memory: window thresholds must increase (detail < brief < forget); '
       + `got detail=${String(window.detail)}, brief=${String(window.brief)}, forget=${String(window.forget)}`,
     )
@@ -192,21 +192,21 @@ export function resolveConfig(config: MemoryConfigInput): MemorySettings {
   const summarizationProvider = config.summarizationProvider ?? ''
   const summarizationModel = config.summarizationModel ?? ''
   if ((summarizationProvider.length === 0) !== (summarizationModel.length === 0)) {
-    throw new Error(
+    throw /* plain-error: legacy */ new Error(
       'memory: summarizationProvider and summarizationModel must both be set or both be empty (empty follows the routed model)',
     )
   }
   const summarizeEveryTurns = config.summarizeEveryTurns ?? 1
   if (!Number.isSafeInteger(summarizeEveryTurns) || summarizeEveryTurns < 1) {
-    throw new Error('memory: summarizeEveryTurns must be a positive integer')
+    throw /* plain-error: legacy */ new Error('memory: summarizeEveryTurns must be a positive integer')
   }
   const summaryMaxAttempts = config.summaryMaxAttempts ?? MEMORY_SUMMARY_MAX_ATTEMPTS
   if (!Number.isSafeInteger(summaryMaxAttempts) || summaryMaxAttempts < 1) {
-    throw new Error('memory: summaryMaxAttempts must be a positive integer')
+    throw /* plain-error: legacy */ new Error('memory: summaryMaxAttempts must be a positive integer')
   }
   const summaryRetryDelayMs = config.summaryRetryDelayMs ?? MEMORY_SUMMARY_RETRY_DELAY_MS
   if (!Number.isSafeInteger(summaryRetryDelayMs) || summaryRetryDelayMs < 0) {
-    throw new Error('memory: summaryRetryDelayMs must be a non-negative integer')
+    throw /* plain-error: legacy */ new Error('memory: summaryRetryDelayMs must be a non-negative integer')
   }
   return {
     window,

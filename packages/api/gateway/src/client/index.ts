@@ -544,7 +544,7 @@ class ClientRemoteService extends Service implements ClientRemote {
       // reports here instead of sending it as an omitted required argument.
       if (value === undefined) {
         if (parameter.acceptsUndefined !== true) {
-          throw new Error(
+          throw /* plain-error: legacy */ new Error(
             `client api: ${endpoint} argument ${JSON.stringify(parameter.name)} does not accept undefined`,
           )
         }

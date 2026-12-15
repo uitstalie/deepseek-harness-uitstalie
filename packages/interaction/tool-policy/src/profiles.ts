@@ -101,7 +101,7 @@ export interface PreparedProfiles {
 
 function assertKnownOperation(operation: unknown, profile: string, index: number): FileAccessOperation {
   if (operation !== 'read' && operation !== 'write' && operation !== 'list') {
-    throw new Error(`tool-policy: profile "${profile}" path rule ${index} has unknown operation ${JSON.stringify(operation)}`)
+    throw /* plain-error: legacy */ new Error(`tool-policy: profile "${profile}" path rule ${index} has unknown operation ${JSON.stringify(operation)}`)
   }
   return operation
 }
@@ -110,11 +110,11 @@ function preparePathRules(name: string, profile: ProfileConfig, home: string): r
   const rules = profile.paths ?? []
   return rules.map((rule, index) => {
     if (typeof rule.path !== 'string' || rule.path.trim() === '') {
-      throw new Error(`tool-policy: profile "${name}" path rule ${index} needs a non-empty "path"`)
+      throw /* plain-error: legacy */ new Error(`tool-policy: profile "${name}" path rule ${index} needs a non-empty "path"`)
     }
     const expanded = expandHome(rule.path, home)
     if (!isAbsolute(expanded)) {
-      throw new Error(`tool-policy: profile "${name}" path rule ${JSON.stringify(rule.path)} must be absolute or start with "~"`)
+      throw /* plain-error: legacy */ new Error(`tool-policy: profile "${name}" path rule ${JSON.stringify(rule.path)} must be absolute or start with "~"`)
     }
     const canonical = canonicalizeTarget(expanded, { home, resolvePhysical: true })
     const operations = rule.operations === undefined || rule.operations.length === 0
@@ -135,10 +135,10 @@ function prepareToolRules(name: string, profile: ProfileConfig): readonly Prepar
   const seen = new Set<string>()
   return (profile.tools ?? []).map((rule, index) => {
     if (typeof rule.name !== 'string' || rule.name.trim() === '') {
-      throw new Error(`tool-policy: profile "${name}" tool rule ${index} needs a non-empty "name"`)
+      throw /* plain-error: legacy */ new Error(`tool-policy: profile "${name}" tool rule ${index} needs a non-empty "name"`)
     }
     if (seen.has(rule.name)) {
-      throw new Error(`tool-policy: profile "${name}" lists tool ${JSON.stringify(rule.name)} more than once`)
+      throw /* plain-error: legacy */ new Error(`tool-policy: profile "${name}" lists tool ${JSON.stringify(rule.name)} more than once`)
     }
     seen.add(rule.name)
     return { name: rule.name, ...rule.reason === undefined ? {} : { reason: rule.reason } }
@@ -146,7 +146,7 @@ function prepareToolRules(name: string, profile: ProfileConfig): readonly Prepar
 }
 
 function prepareProfile(name: string, profile: ProfileConfig, home: string): PreparedProfile {
-  if (name.trim() === '') throw new Error('tool-policy: profile names must be non-empty')
+  if (name.trim() === '') throw /* plain-error: legacy */ new Error('tool-policy: profile names must be non-empty')
   return {
     name,
     description: profile.description ?? name,
@@ -172,7 +172,7 @@ export function prepareProfiles(config: Config, home: string = homedir()): Prepa
   }
   const defaultProfile = config.defaultProfile ?? DEFAULT_PROFILE
   if (!profiles.has(defaultProfile)) {
-    throw new Error(`tool-policy: defaultProfile ${JSON.stringify(defaultProfile)} is not a defined profile (known: ${[...profiles.keys()].join(', ')})`)
+    throw /* plain-error: legacy */ new Error(`tool-policy: defaultProfile ${JSON.stringify(defaultProfile)} is not a defined profile (known: ${[...profiles.keys()].join(', ')})`)
   }
   return { profiles, defaultProfile }
 }

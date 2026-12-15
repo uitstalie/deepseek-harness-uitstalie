@@ -126,7 +126,7 @@ function catalogSource(catalog: ModelsDevCatalog | undefined): PiAiCatalogSource
  */
 export function apply(ctx: Context, config: Config = {}): void {
   if (Object.hasOwn(config, 'routes')) {
-    throw new Error(
+    throw /* plain-error: legacy */ new Error(
       'llm-plus: the routes setting moved to llm-pi-ai.providers;'
       + ' see docs/upgrade-guide/v0.2.3-alpha.4/llm-plus-routes-to-pi-ai/guide.md',
     )

@@ -53,10 +53,17 @@ describe('Shipped profile templates', () => {
     })
   })
 
-  it('keep every template bundle off the plugin manager page and out of the optional list', () => {
-    for (const name of Object.values(PROFILE_TEMPLATES).flatMap(template => template.bundles)) {
-      expect(HIDDEN_BUNDLES.has(name)).toBe(true)
-      expect(OPTIONAL_BUNDLES).not.toContain(name)
+  it('keep every non-defaulted template bundle off the plugin manager page and out of the optional list', () => {
+    for (const [profile, template] of Object.entries(PROFILE_TEMPLATES)) {
+      for (const name of template.bundles) {
+        if (profileSelectedOptionalBundles(profile).includes(name)) {
+          expect(OPTIONAL_BUNDLES).toContain(name)
+          expect(HIDDEN_BUNDLES.has(name)).toBe(false)
+        } else {
+          expect(HIDDEN_BUNDLES.has(name)).toBe(true)
+          expect(OPTIONAL_BUNDLES).not.toContain(name)
+        }
+      }
     }
   })
 })

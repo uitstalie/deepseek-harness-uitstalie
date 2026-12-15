@@ -239,7 +239,7 @@ function turnRange(section: MemorySection, turns: readonly MemoryTurnRecord[]): 
   const first = turns[0]
   const last = turns.at(-1)
   if (first === undefined || last === undefined) {
-    throw new Error(`memory: section ${String(section.startTurn)}–${String(section.endTurn)} has no turn records`)
+    throw /* plain-error: legacy */ new Error(`memory: section ${String(section.startTurn)}–${String(section.endTurn)} has no turn records`)
   }
   const checkpointSeq = turns.find(turn => turn.checkpointSeq !== undefined)?.checkpointSeq
   return {
@@ -329,7 +329,7 @@ function rangeFromTurns(
   const first = turns.get(startTurn)
   const last = turns.get(endTurn)
   if (first === undefined || last === undefined) {
-    throw new Error(`memory: turns ${String(startTurn)}–${String(endTurn)} have no records`)
+    throw /* plain-error: legacy */ new Error(`memory: turns ${String(startTurn)}–${String(endTurn)} have no records`)
   }
   return {
     startTurn,

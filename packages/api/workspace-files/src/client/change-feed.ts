@@ -24,7 +24,7 @@ function keyOf(path: string): string {
 }
 
 /** The Host closed one target's stream; this ends followers without a failure. */
-class FeedEndedError extends Error {}
+class FeedEndedError extends /* plain-error: legacy */ Error {}
 
 /** Notices of one follower, delivered in order and pulled by its consumer. */
 class Follower implements AsyncIterable<WorkspaceFileNotice> {
@@ -192,7 +192,7 @@ class SessionFeed {
       // A terminal stream failure must reach the resource consumer; ending the
       // iterators quietly would freeze the file preview on stale metadata.
       if (!(error instanceof FeedEndedError)) {
-        const failure = error instanceof Error ? error : new Error(String(error))
+        const failure = error instanceof Error ? error : /* plain-error: legacy */ new Error(String(error))
         for (const follower of this.followers) follower.fail(failure)
       }
     } finally {

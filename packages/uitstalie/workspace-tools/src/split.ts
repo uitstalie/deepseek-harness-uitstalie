@@ -62,7 +62,7 @@ function actionParameters(base: ToolDefinition, fields: readonly string[]): Tool
   const properties: Record<string, unknown> = {}
   for (const field of fields) {
     const property = declared?.[field]
-    if (property === undefined) throw new Error(`workspace tool split: ${base.name} declares no "${field}" parameter`)
+    if (property === undefined) throw /* plain-error: legacy */ new Error(`workspace tool split: ${base.name} declares no "${field}" parameter`)
     properties[field] = property
   }
   return { type: 'object', properties }

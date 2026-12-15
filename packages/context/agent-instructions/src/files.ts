@@ -561,7 +561,12 @@ export async function loadBaselineInstructions(
   options: LoadOptions,
   fileSystem?: InstructionFileSystem,
 ): Promise<RenderedAgentInstructions | undefined> {
-  return (await loadBaselineInstructionSet(options, fileSystem))?.rendered
+  const loaded = await loadBaselineInstructionSet(options, fileSystem)
+  if (loaded === undefined) return undefined
+  if (options.replacePreviousBaseline !== true && loaded.included.length === 0 && loaded.unavailable.length > 0) {
+    return undefined
+  }
+  return loaded.rendered
 }
 
 /**

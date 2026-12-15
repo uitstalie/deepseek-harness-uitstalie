@@ -79,10 +79,10 @@ export function optionalBundleFor(name: string): string | undefined {
  *   name; both mean the preset's declaration disagrees with the face it gets.
  */
 export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
-  if (allow.length === 0) throw new Error('agent-preset tool-face: `allow` must name at least one tool')
+  if (allow.length === 0) throw /* plain-error: legacy */ new Error('agent-preset tool-face: `allow` must name at least one tool')
   const restated = allow.filter(name => ALWAYS_VISIBLE.includes(name))
   if (restated.length > 0) {
-    throw new Error('agent-preset tool-face: `allow` restates always-visible tool(s) '
+    throw /* plain-error: legacy */ new Error('agent-preset tool-face: `allow` restates always-visible tool(s) '
       + `${restated.join(', ')}; the face adds them already`)
   }
   return new Set([...allow, ...ALWAYS_VISIBLE])
@@ -106,7 +106,7 @@ export function presetToolFace(allow: readonly string[]): ReadonlySet<string> {
 export async function apply(ctx: Context, config: Config): Promise<void> {
   const allow = presetToolFace(config.allow)
   const scope = scopeOf(ctx)
-  if (scope === undefined) throw new Error('agent-preset tool-face: mounting requires a preset scope')
+  if (scope === undefined) throw /* plain-error: legacy */ new Error('agent-preset tool-face: mounting requires a preset scope')
   const denied = new Set<string>()
   const disposers: (() => void)[] = []
   const sync = (): void => {

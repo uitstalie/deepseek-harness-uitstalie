@@ -6,5 +6,4 @@ recording: authored
 header:
   class: web-minimal-image
   pin: true
-  systemPromptSource: minimal-preset
   toolSchemasSource: minimal-preset

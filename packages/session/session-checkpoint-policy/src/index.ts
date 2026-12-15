@@ -65,7 +65,7 @@ export function apply(ctx: Context): void {
     if (options.sessionId === undefined) return next()
     const session = ctx.sessions.get(options.sessionId)
     if (session === undefined) {
-      throw new Error(`session-checkpoint-policy: model request names Session "${options.sessionId}" but no live session resolves; refusing to dispatch without a durability checkpoint`)
+      throw /* plain-error: legacy */ new Error(`session-checkpoint-policy: model request names Session "${options.sessionId}" but no live session resolves; refusing to dispatch without a durability checkpoint`)
     }
     return afterCheckpoint(ctx, session, next)
   })

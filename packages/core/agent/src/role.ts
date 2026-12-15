@@ -61,6 +61,6 @@ export function resolveAgentRole(declared: AgentRole | undefined, lineage: Agent
  */
 export function agentRoleOf(agent: Pick<Agent, 'id' | 'role'>): AgentRole {
   const role = agent.role
-  if (role === undefined) throw new Error(`agent ${String(agent.id)}: no role was resolved at creation`)
+  if (role === undefined) throw /* plain-error: legacy */ new Error(`agent ${String(agent.id)}: no role was resolved at creation`)
   return assertAgentRole(role)
 }

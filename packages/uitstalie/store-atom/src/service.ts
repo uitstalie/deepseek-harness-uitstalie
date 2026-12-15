@@ -291,7 +291,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
   ): Promise<string> => {
     if (scope === 'global') return globalStoreRoot()
     if (session === undefined) {
-      throw new Error('the workspace scope requires a session; pass scope: global to address the user store')
+      throw /* plain-error: legacy */ new Error('the workspace scope requires a session; pass scope: global to address the user store')
     }
     const cached = roots.get(session)
     if (cached !== undefined) return cached
@@ -361,7 +361,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     const digest = trimmedInstructionDigest(content)
     const duplicate = scan.files.find(file => trimmedInstructionDigest(file.content) === digest)
     if (duplicate !== undefined) {
-      throw new Error(`duplicate rule: ${duplicate.displayPath} already carries this text; edit that file instead of adding a copy`)
+      throw /* plain-error: legacy */ new Error(`duplicate rule: ${duplicate.displayPath} already carries this text; edit that file instead of adding a copy`)
     }
   }
 
@@ -446,7 +446,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
       const root = await prepare(scope, session, options.signal)
       const normalized = normalizeStorePath(path)
       if (normalized.displayPath.length === 0) {
-        throw new Error(`refusing to write the ${STORE_DIR_NAME} root: a file path is required`)
+        throw /* plain-error: legacy */ new Error(`refusing to write the ${STORE_DIR_NAME} root: a file path is required`)
       }
       const resolveOptions = options.signal === undefined ? {} : { signal: options.signal }
       const target = await ctx.fs.resolve(resolveStoreTarget(root, normalized, under), resolveOptions)
@@ -502,11 +502,11 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
       const scope = scopeOf(options)
       const root = await rootFor(scope, session, options.signal)
       const normalized = normalizeStorePath(path)
-      if (normalized.displayPath.length === 0) throw new Error(`refusing to delete the ${STORE_DIR_NAME} root`)
+      if (normalized.displayPath.length === 0) throw /* plain-error: legacy */ new Error(`refusing to delete the ${STORE_DIR_NAME} root`)
       const target = resolveStoreTarget(root, normalized, under)
       const resolveOptions = options.signal === undefined ? {} : { signal: options.signal }
       const existing = await ctx.fs.stat(await ctx.fs.resolve(target, resolveOptions), options.signal)
-      if (existing === undefined) throw new Error(`not found: ${STORE_DIR_NAME}/${normalized.displayPath}`)
+      if (existing === undefined) throw /* plain-error: legacy */ new Error(`not found: ${STORE_DIR_NAME}/${normalized.displayPath}`)
       return await removeStoreTarget(
         ctx.fs,
         target,

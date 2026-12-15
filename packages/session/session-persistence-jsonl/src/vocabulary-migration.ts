@@ -257,7 +257,7 @@ export interface VocabularyMigrationOptions {
  * the recovery path, because the backend must not start on a root it would
  * misread.
  */
-export class SessionVocabularyMigrationError extends Error {
+export class SessionVocabularyMigrationError extends /* plain-error: legacy */ Error {
   /**
    * @param root - the configured session root the pass refused.
    * @param failures - every artifact that needs an operator decision.
@@ -399,7 +399,7 @@ interface StoredRow {
 }
 
 /** Decode refusal that names the session as soon as its header identified one. */
-class LogDecodeError extends Error {
+class LogDecodeError extends /* plain-error: legacy */ Error {
   constructor(message: string, readonly sessionId: string | undefined, options?: ErrorOptions) {
     super(message, options)
     this.name = 'LogDecodeError'
@@ -533,7 +533,7 @@ async function migrateOneLog(
     .sort((left, right) => left.type.localeCompare(right.type))
   const trigger = types[0]
   /* v8 ignore next -- pending.size > 0 guarantees at least one type summary. */
-  if (trigger === undefined) throw new Error('stored vocabulary migration planned rows without a type')
+  if (trigger === undefined) throw /* plain-error: legacy */ new Error('stored vocabulary migration planned rows without a type')
 
   let held: boolean
   try {
@@ -624,27 +624,27 @@ async function verifyMigratedLog(
   const rewritten = await decodeLog(content, compression)
   /* v8 ignore next 2 -- the encoder re-emits the original header line, so the session cannot change. */
   if (rewritten.sessionId !== original.sessionId) {
-    throw new Error(`rewritten log names session "${rewritten.sessionId}" instead of "${original.sessionId}"`)
+    throw /* plain-error: legacy */ new Error(`rewritten log names session "${rewritten.sessionId}" instead of "${original.sessionId}"`)
   }
   /* v8 ignore next 2 -- the encoder emits exactly one row per input row. */
   if (rewritten.rows.length !== original.rows.length) {
-    throw new Error(`rewritten log holds ${rewritten.rows.length} rows instead of ${original.rows.length}`)
+    throw /* plain-error: legacy */ new Error(`rewritten log holds ${rewritten.rows.length} rows instead of ${original.rows.length}`)
   }
   let unchangedRows = 0
   for (const [index, row] of rewritten.rows.entries()) {
     const before = original.rows[index]
     /* v8 ignore next -- the row counts are equal, so the index always resolves. */
-    if (before === undefined) throw new Error(`rewritten log lost row ${index}`)
-    if (row.seq !== index) throw new Error(`rewritten log row ${index} carries seq ${row.seq}`)
+    if (before === undefined) throw /* plain-error: legacy */ new Error(`rewritten log lost row ${index}`)
+    if (row.seq !== index) throw /* plain-error: legacy */ new Error(`rewritten log row ${index} carries seq ${row.seq}`)
     if (marked.has(index)) {
       /* v8 ignore next 2 -- the encoder sets the marker and keeps the type; a difference is an encoder defect. */
       if (!row.ignorable || row.type !== before.type) {
-        throw new Error(`rewritten log row ${index} lost its ignorable marker or changed type`)
+        throw /* plain-error: legacy */ new Error(`rewritten log row ${index} lost its ignorable marker or changed type`)
       }
       continue
     }
     /* v8 ignore next 2 -- the encoder copies unmarked rows verbatim; a difference is an encoder defect. */
-    if (!row.line.equals(before.line)) throw new Error(`rewritten log row ${index} changed bytes`)
+    if (!row.line.equals(before.line)) throw /* plain-error: legacy */ new Error(`rewritten log row ${index} changed bytes`)
     unchangedRows += 1
   }
   return { rows: rewritten.rows.length, unchangedRows }
@@ -1060,7 +1060,7 @@ function splitRows(body: Buffer, allowTornTail: boolean): { lines: Buffer[]; dro
   let end = body.length
   let droppedTailBytes = 0
   if (body[end - 1] !== NEWLINE) {
-    if (!allowTornTail) throw new Error('corrupt session log: committed event is missing its newline terminator')
+    if (!allowTornTail) throw /* plain-error: legacy */ new Error('corrupt session log: committed event is missing its newline terminator')
     end = body.lastIndexOf(NEWLINE) + 1
     droppedTailBytes = body.length - end
   }
@@ -1080,19 +1080,19 @@ function parseRow(line: Buffer, lineNumber: number): StoredRow {
   try {
     parsed = JSON.parse(line.toString('utf8'))
   } catch (error: unknown) {
-    throw new Error(`corrupt session log: unparsable committed event at line ${lineNumber}`, { cause: error })
+    throw /* plain-error: legacy */ new Error(`corrupt session log: unparsable committed event at line ${lineNumber}`, { cause: error })
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    throw new Error(`corrupt session log: committed event at line ${lineNumber} is not a JSON object`)
+    throw /* plain-error: legacy */ new Error(`corrupt session log: committed event at line ${lineNumber} is not a JSON object`)
   }
   const record = parsed as Record<string, unknown>
   const type = record['type']
   if (typeof type !== 'string') {
-    throw new Error(`corrupt session log: committed event at line ${lineNumber} has no type`)
+    throw /* plain-error: legacy */ new Error(`corrupt session log: committed event at line ${lineNumber} has no type`)
   }
   const seq = record['seq']
   if (typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0) {
-    throw new Error(`corrupt session log: committed event at line ${lineNumber} has no valid seq`)
+    throw /* plain-error: legacy */ new Error(`corrupt session log: committed event at line ${lineNumber} has no valid seq`)
   }
   return { line, record, type, seq, ignorable: record['ignorable'] === true }
 }

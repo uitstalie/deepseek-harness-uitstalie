@@ -103,7 +103,7 @@ export function apply(ctx: Context, config: Config): void {
   } catch (error: unknown) {
     // A broken hooks.json silently disabling every gate is a security failure;
     // the load phase owns the decision and must not mount a hookless bridge.
-    throw new Error(`hooks-codex: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
+    throw /* plain-error: legacy */ new Error(`hooks-codex: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
   }
 
   const model = config.model ?? ''

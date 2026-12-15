@@ -298,7 +298,7 @@ describe('per-record layout', () => {
     await mkdir(join(root, 'recs', 't'), { recursive: true })
     await writeFile(recordPath(root, 'indented'), `${JSON.stringify({ version: 2, record: { nested: { v: [1, 2] } } }, null, 2)}\n`, 'utf8')
     const unit = await backend.kv.open(descriptor)
-    expect(await unit.loadAll()).toEqual({ tables: { t: { indented: { nested: { v: [1, 2] } } } }, global: null })
+    expect(await unit.loadAll()).toEqual(recordSnapshot({ t: { indented: { nested: { v: [1, 2] } } } }, null, 2))
   })
 
   it('overwrites and deletes one document at a time and persists across reopen', async () => {

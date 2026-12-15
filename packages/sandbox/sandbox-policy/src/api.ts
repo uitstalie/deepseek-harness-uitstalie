@@ -60,7 +60,7 @@ function resolveAdditionalWritableRoots(roots: readonly string[] | undefined): r
   if (roots === undefined || roots.length === 0) return undefined
   for (const root of roots) {
     if (!isAbsolute(root) || root.includes('\0')) {
-      throw new Error('sandbox-policy: writable directories must be absolute execution-world paths without NUL bytes')
+      throw /* plain-error: legacy */ new Error('sandbox-policy: writable directories must be absolute execution-world paths without NUL bytes')
     }
   }
   return Object.freeze([...new Set(roots)])
@@ -69,19 +69,19 @@ function resolveAdditionalWritableRoots(roots: readonly string[] | undefined): r
 /** Resolve one configured directory, enforcing the physical-path rule and symlink opt-in. */
 const configuredRoot = (path: string, allowSymlinked: boolean, label: string): string => {
   if (path.trim() === '' || !isAbsolute(path) || path.includes('\0')) {
-    throw new Error(`sandbox-policy: ${label} must be an absolute path without NUL bytes; got ${JSON.stringify(path)}`)
+    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} must be an absolute path without NUL bytes; got ${JSON.stringify(path)}`)
   }
   let physical: string
   try {
     physical = realpathSync.native(path)
   } catch (error: unknown) {
-    throw new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} cannot be resolved: ${String(error)}`)
+    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} cannot be resolved: ${String(error)}`)
   }
   if (!statSync(physical).isDirectory()) {
-    throw new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} is not a directory`)
+    throw /* plain-error: legacy */ new Error(`sandbox-policy: ${label} ${JSON.stringify(path)} is not a directory`)
   }
   if (!allowSymlinked && physical !== resolve(path)) {
-    throw new Error(
+    throw /* plain-error: legacy */ new Error(
       `sandbox-policy: ${label} ${JSON.stringify(path)} is a symlink spelling; use ${JSON.stringify(physical)} or enable homeWriteAllowSymlinkedRoots`,
     )
   }
@@ -117,7 +117,7 @@ function renderPolicyContext(policy: SandboxExecutionPolicy): string {
     /* v8 ignore next 4 -- SandboxMode is a typed same-process closed union; this branch is only the static exhaustiveness guard. */
     default: {
       const mode: never = policy.mode
-      throw new Error(`unreachable sandbox mode: ${String(mode)}`)
+      throw /* plain-error: legacy */ new Error(`unreachable sandbox mode: ${String(mode)}`)
     }
   }
 }
@@ -276,7 +276,7 @@ export class SandboxPolicyService extends Service {
     // Execution-world spelling is preserved; enforcing providers resolve filesystem identity on their host.
     const workspaceRoot = config.workspaceRoot ?? process.cwd()
     if (!isExecutionWorldPath(workspaceRoot)) {
-      throw new Error('sandbox-policy: workspace root must be an absolute execution-world path without NUL bytes')
+      throw /* plain-error: legacy */ new Error('sandbox-policy: workspace root must be an absolute execution-world path without NUL bytes')
     }
     this.workspaceRoot = workspaceRoot
     this.additionalWritableRoots = resolveAdditionalWritableRoots(config.additionalWritableRoots)

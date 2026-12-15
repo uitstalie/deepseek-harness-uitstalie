@@ -84,12 +84,12 @@ interface Settings {
 
 /** Fail loud on a programmatic mount that bypassed schema validation. */
 function positiveInteger(label: string, value: number): void {
-  if (!Number.isInteger(value) || value < 1) throw new Error(`home-backup: ${label} must be a positive integer`)
+  if (!Number.isInteger(value) || value < 1) throw /* plain-error: legacy */ new Error(`home-backup: ${label} must be a positive integer`)
 }
 
 /** Fail loud on a programmatic mount that bypassed schema validation. */
 function nonNegativeInteger(label: string, value: number): void {
-  if (!Number.isInteger(value) || value < 0) throw new Error(`home-backup: ${label} must be a non-negative integer`)
+  if (!Number.isInteger(value) || value < 0) throw /* plain-error: legacy */ new Error(`home-backup: ${label} must be a non-negative integer`)
 }
 
 /** Materialize the defaults a Loader mount would already have applied. */
@@ -101,7 +101,7 @@ function settingsOf(ctx: Context, config: Config): Settings {
   nonNegativeInteger('initialDelayMs', initialDelayMs)
   positiveInteger('retain', retain)
   const paths = config.paths ?? [...DEFAULT_HOME_PATHS]
-  if (paths.length === 0) throw new Error('home-backup: paths must name at least one home entry')
+  if (paths.length === 0) throw /* plain-error: legacy */ new Error('home-backup: paths must name at least one home entry')
   // The environment atom is the source of the home and the default backup destination when the
   // branch layer mounts it; the host-native fallback keeps a bare mount working.
   const environment = ctx.get('systemEnvironment')

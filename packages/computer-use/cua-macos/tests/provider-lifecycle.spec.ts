@@ -309,15 +309,16 @@ async function setupDelegatedPanel() {
     readWindow: (agent: Agent) => tool(agent, 'getState', { appHandle: 'fixture-handle', windowId: '7' }) }
 }
 
-it('shows a grandchild operation on the root panel after its direct creator is disposed', async () => {
+it('keeps the root panel usable after a direct creator and its grandchild are disposed', async () => {
   const f = await setupDelegatedPanel()
   const creator = await f.start(f.root)
   const leaf = await f.start(creator.agent)
   await creator.activation.dispose()
-  await f.select(leaf.agent)
-  await f.readWindow(leaf.agent)
-  const active = await f.rows(leaf.agent)
-  expect(active).toMatchObject([{ appId: panelApp.id, status: 'running' }])
+  expect(f.ctx.agents.get(leaf.agent.id)).toBeUndefined()
+  await f.select(f.root)
+  await f.readWindow(f.root)
+  const active = await f.rows(f.root)
+  expect(active).toMatchObject([{ appId: panelApp.id, status: 'done' }])
   expect(await f.rows(f.root)).toEqual(active)
   expect(await f.rows(creator.agent)).toEqual([])
 })

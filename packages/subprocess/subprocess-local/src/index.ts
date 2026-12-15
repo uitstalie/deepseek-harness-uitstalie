@@ -366,7 +366,7 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
       running: () => {
         // The handle is published synchronously after the owner binds; a query
         // before then has no observed state and must not be guessed.
-        if (handle === undefined) throw new Error('subprocess-local: the terminal owner was queried before its handle was published')
+        if (handle === undefined) throw /* plain-error: legacy */ new Error('subprocess-local: the terminal owner was queried before its handle was published')
         return handle.running
       },
       settled: directSettlement.promise,

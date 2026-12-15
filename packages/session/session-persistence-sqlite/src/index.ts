@@ -57,7 +57,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   await service.await()
   /* v8 ignore next 3 -- the inner plugin constructs the legacy reader before its fiber settles. */
   if (legacy === undefined) {
-    throw new Error('session-persistence-sqlite: the service plugin did not construct the legacy reader')
+    throw /* plain-error: legacy */ new Error('session-persistence-sqlite: the service plugin did not construct the legacy reader')
   }
   // The legacy reader imports v4 logs on first open, so it runs the same stored
   // event-type pass the JSONL provider runs; a refused root must stop boot here

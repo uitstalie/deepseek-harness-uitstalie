@@ -58,7 +58,8 @@ it('mounts the standard preset without a launch patch and detects a one-sided Ho
   const extra = await collect('sdk', [hostTool], { profile: 'sdk-preset' })
   expect(() => { assertParity(runtimeLayers, contextDifferences(extra, desktop), presetParityExceptions.standard) })
     .toThrow('tool parity_probe (sdk only)')
-  // A tool a Host row registers also reaches the Agent of the preset with the smallest tool list.
+  // The local minimal preset narrows its face to the read-only script tools; a Host-row tool outside
+  // that face stays hidden. The standard case above already proves Host-row tools reach preset Agents.
   const minimal = await collect('sdk', [select('minimal'), hostTool], { profile: 'sdk-preset' })
-  expect(names(minimal)).toContain('parity_probe')
+  expect(names(minimal)).not.toContain('parity_probe')
 })

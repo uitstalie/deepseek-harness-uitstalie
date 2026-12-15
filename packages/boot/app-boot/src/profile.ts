@@ -751,7 +751,7 @@ export function readProfileManifest(binName: string, dir: string): ProfileManife
   try {
     parsed = JSON.parse(raw) as ProfileManifest | null
   } catch (error) {
-    throw new Error(`${binName}: failed to parse profile manifest ${path}: ${String(error)}`, { cause: error })
+    throw /* plain-error: legacy */ new Error(`${binName}: failed to parse profile manifest ${path}: ${String(error)}`, { cause: error })
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`${binName}: profile manifest ${path} must hold a JSON object`)
@@ -832,15 +832,15 @@ function readProfileMigrations(dir: string): ProfileMigrations {
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
-    throw new Error(`profile migration record ${path} is not valid JSON: ${String(error)}`, { cause: error })
+    throw /* plain-error: legacy */ new Error(`profile migration record ${path} is not valid JSON: ${String(error)}`, { cause: error })
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`profile migration record ${path} must hold a JSON object`)
+    throw /* plain-error: legacy */ new Error(`profile migration record ${path} must hold a JSON object`)
   }
   const recorded = (parsed as ProfileMigrations).installationOwnedBundles
   if (recorded !== undefined && (!Array.isArray(recorded) || !recorded.every(tuple => Array.isArray(tuple)
     && tuple.every(bundle => typeof bundle === 'string')))) {
-    throw new Error(`profile migration record ${path} must list string arrays under installationOwnedBundles`)
+    throw /* plain-error: legacy */ new Error(`profile migration record ${path} must list string arrays under installationOwnedBundles`)
   }
   return recorded === undefined ? {} : { installationOwnedBundles: recorded }
 }

@@ -198,7 +198,7 @@ async function namedSpecManifest(
     timeout: options.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS,
   })
   if (viewed.exitCode !== 0) {
-    throw new Error(`pnpm view ${spec} exited with code ${String(viewed.exitCode)}${viewed.stderr === '' ? '' : `: ${viewed.stderr.trim()}`}`)
+    throw /* plain-error: legacy */ new Error(`pnpm view ${spec} exited with code ${String(viewed.exitCode)}${viewed.stderr === '' ? '' : `: ${viewed.stderr.trim()}`}`)
   }
   const value: unknown = JSON.parse(viewed.stdout)
   return (Array.isArray(value) ? value.at(-1) : value) as object

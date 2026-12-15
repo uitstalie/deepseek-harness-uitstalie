@@ -101,17 +101,17 @@ const hasSymlinkedComponent = (candidate: string): boolean => {
 /** Resolve one candidate and enforce the symlink opt-in; return the canonical path. */
 const resolveCandidate = (path: string, allowSymlink: boolean): string => {
   if (path.trim() === '' || !isAbsolute(path) || path.includes('\0')) {
-    throw new Error('`path` must be an absolute path without NUL bytes')
+    throw /* plain-error: legacy */ new Error('`path` must be an absolute path without NUL bytes')
   }
   let physical: string
   try {
     physical = realpathSync.native(path)
-    if (!statSync(physical).isDirectory()) throw new Error('not a directory')
+    if (!statSync(physical).isDirectory()) throw /* plain-error: legacy */ new Error('not a directory')
   } catch (error: unknown) {
-    throw new Error(`\`path\` ${JSON.stringify(path)} must be an existing directory: ${String(error)}`)
+    throw /* plain-error: legacy */ new Error(`\`path\` ${JSON.stringify(path)} must be an existing directory: ${String(error)}`)
   }
   if (!allowSymlink && hasSymlinkedComponent(path)) {
-    throw new Error(`\`path\` ${JSON.stringify(path)} is a symlink spelling; use ${JSON.stringify(physical)} or enable homeWriteAllowSymlinkedRoots`)
+    throw /* plain-error: legacy */ new Error(`\`path\` ${JSON.stringify(path)} is a symlink spelling; use ${JSON.stringify(physical)} or enable homeWriteAllowSymlinkedRoots`)
   }
   return physical
 }
@@ -142,7 +142,7 @@ const approve = async (
   path: string | undefined,
   justification: string,
 ): Promise<void> => {
-  if (approval === undefined) throw new Error('home-write read-only changes require an approval service, and this deployment has none')
+  if (approval === undefined) throw /* plain-error: legacy */ new Error('home-write read-only changes require an approval service, and this deployment has none')
   let subject: string
   if (action === 'remove') subject = `Stop excluding ${JSON.stringify(path)}; under home-write that path becomes writable.`
   else if (action === 'add') subject = `Exclude (force read-only) the path ${JSON.stringify(path)}.`
@@ -158,10 +158,10 @@ const approve = async (
   })
   if (outcome === 'allowed-once') return
   if (outcome === 'rejected') {
-    throw new Error(`the user rejected ${action === 'remove' ? 'REMOVING protection' : 'the change'}: ${subject}`)
+    throw /* plain-error: legacy */ new Error(`the user rejected ${action === 'remove' ? 'REMOVING protection' : 'the change'}: ${subject}`)
   }
-  if (outcome === 'cancelled') throw new Error(`the approval for ${action} was cancelled; ${subject}`)
-  throw new Error(`approval for ${action} is unavailable; ${subject}`)
+  if (outcome === 'cancelled') throw /* plain-error: legacy */ new Error(`the approval for ${action} was cancelled; ${subject}`)
+  throw /* plain-error: legacy */ new Error(`approval for ${action} is unavailable; ${subject}`)
 }
 
 /**
@@ -191,14 +191,14 @@ export const homeWriteTool = (ctx: Context, view: HomeWritePolicyView): ToolDefi
     const editor = ctx.get('configEditor') as HomeWriteConfigEditor | undefined
     const approval = ctx.get('approval') as HomeWriteApproval | undefined
     const entry = editor?.entries().find(row => row.options.id === 'sandbox-policy')
-    if (editor === undefined || entry === undefined) throw new Error('persisting the home-write list needs the profile config editor and a sandbox-policy row')
+    if (editor === undefined || entry === undefined) throw /* plain-error: legacy */ new Error('persisting the home-write list needs the profile config editor and a sandbox-policy row')
     const auditFile = join(dirname(editor.documentPath), AUDIT_FILE)
     const list = [...view.excludePaths]
     if (args.action === 'list') {
       return { roots: list, message: `Excluded paths: ${list.length === 0 ? '(none)' : list.join(', ')}. Audit: ${auditFile}` }
     }
     if (args.justification === undefined || args.justification.trim() === '') {
-      throw new Error('`justification` must be a non-empty sentence for an approval-gated change')
+      throw /* plain-error: legacy */ new Error('`justification` must be a non-empty sentence for an approval-gated change')
     }
     let next: string[]
     let action: 'add' | 'remove' | 'rollback' = args.action
@@ -206,7 +206,7 @@ export const homeWriteTool = (ctx: Context, view: HomeWritePolicyView): ToolDefi
     if (args.action === 'rollback') {
       const history = await readAudit(auditFile)
       const last = history.at(-1)
-      if (last === undefined) throw new Error('there is no audited home-write change to roll back')
+      if (last === undefined) throw /* plain-error: legacy */ new Error('there is no audited home-write change to roll back')
       await approve(approval, exec.agent, exec.callId, exec.signal, 'rollback', undefined, args.justification.trim())
       next = [...last.before]
       action = 'rollback'
@@ -215,7 +215,7 @@ export const homeWriteTool = (ctx: Context, view: HomeWritePolicyView): ToolDefi
       path = resolvedPath
       const roots = [...view.homeWriteRoots, ...view.homeWriteTempRoots]
       if (roots.length > 0 && !roots.some(root => under(root, resolvedPath))) {
-        throw new Error(`\`path\` ${JSON.stringify(resolvedPath)} must stay inside a configured home-write root or temp exception`)
+        throw /* plain-error: legacy */ new Error(`\`path\` ${JSON.stringify(resolvedPath)} must stay inside a configured home-write root or temp exception`)
       }
       await approve(approval, exec.agent, exec.callId, exec.signal, args.action, path, args.justification.trim())
       next = args.action === 'add'

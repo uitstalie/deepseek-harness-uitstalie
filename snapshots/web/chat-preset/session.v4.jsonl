@@ -1,7 +1,7 @@
 {"type":"session","version":4,"id":"{{session:1}}","createdAt":1788240634286,"cwd":"{{cwd}}","isSeeded":false,"delegationDepth":0,"agentPreset":"chat"}
-{"type":"permission/preset","data":{"preset":"workspace-write"}}
-{"type":"sandbox/mode","data":{"mode":"workspace-write"}}
-{"type":"approval/policy","data":{"policy":"ask"}}
+{"type":"permission/preset","data":{"preset":"workspace-write","source":"default"}}
+{"type":"sandbox/mode","data":{"mode":"workspace-write","source":"default"}}
+{"type":"approval/policy","data":{"policy":"ask","source":"default"}}
 {"type":"agent/inbox/spliced","data":{"target":"next-turn","start":0,"inserted":[{"content":[{"type":"text","text":"Reply exactly CHAT_PRESET_REQUEST_OK and stop."}],"source":{"kind":"user"},"role":"user","id":"{{message:1}}"}]}}
 {"type":"turn/start","data":{"turn":1}}
 {"type":"agent/inbox/spliced","data":{"target":"next-turn","start":0,"removedCount":1,"inserted":[]}}

@@ -100,7 +100,7 @@ function foldInboxSplice(state: InboxProjectionState, event: SessionEvent<'agent
 function toWireMessage(message: UserMessage): JsonValue {
   if (!isJsonValue(message)) {
     /* v8 ignore next -- Session.append rejects non-JSON splice data, so a folded message is always lossless */
-    throw new Error(`pending inbox message "${message.id}" is not losslessly JSON-serializable`)
+    throw /* plain-error: legacy */ new Error(`pending inbox message "${message.id}" is not losslessly JSON-serializable`)
   }
   return message
 }

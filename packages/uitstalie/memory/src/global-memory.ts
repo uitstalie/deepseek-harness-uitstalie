@@ -605,7 +605,7 @@ export async function appendGlobalArchive(
     }
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
-  throw new Error('memory: global archive stale write retry exhausted')
+  throw /* plain-error: legacy */ new Error('memory: global archive stale write retry exhausted')
 }
 
 /** Build one archive entry from an active entry. */
@@ -707,7 +707,7 @@ export async function writeGlobalEntry(
     }
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
-  throw new Error('memory: global stale write retry exhausted')
+  throw /* plain-error: legacy */ new Error('memory: global stale write retry exhausted')
 }
 
 /**
@@ -869,7 +869,7 @@ async function forgetGlobalTopic(
     }
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
-  throw new Error('memory: global forget stale write retry exhausted')
+  throw /* plain-error: legacy */ new Error('memory: global forget stale write retry exhausted')
 }
 
 /** Delete one active or archived entry by id. */
@@ -916,7 +916,7 @@ async function forgetGlobalEntryId(
     }
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
-  throw new Error('memory: global archive forget retry exhausted')
+  throw /* plain-error: legacy */ new Error('memory: global archive forget retry exhausted')
 }
 
 /** Classification of one candidate entry text. */

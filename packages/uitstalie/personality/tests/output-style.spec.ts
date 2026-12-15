@@ -11,6 +11,7 @@ import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { DEFAULT_OUTPUT_STYLE, DEFAULT_OUTPUT_STYLE_TEXT } from '../src/defaults.ts'
 import {
   OUTPUT_LENGTHS,
@@ -108,6 +109,7 @@ test('omits the non-dispatch qualifier for the super agent and handles no style 
 
 test('pins the central section-order names and values', async () => {
   const prompt = new Context()
+  await prompt.plugin(MemorySessionDataService)
   await prompt.plugin(SessionProjectionRegistry)
   await prompt.plugin(SystemPrompt, {})
   try {

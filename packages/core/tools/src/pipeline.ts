@@ -839,11 +839,11 @@ function readableCancellationReason(error: unknown, beforeDispatch = false): unk
     // a reader can act on, so it takes the canonical text; the signal keeps the
     // abort attribution.
     if (typeof error === 'string' && error.trim() !== '') return error
-    return new Error(canonical)
+    return /* plain-error: legacy */ new Error(canonical)
   } catch {
     // A hostile reason traps the property read; naming that beats inventing a
     // cancellation message.
-    return new Error('<unprintable thrown value>')
+    return /* plain-error: legacy */ new Error('<unprintable thrown value>')
   }
 }
 

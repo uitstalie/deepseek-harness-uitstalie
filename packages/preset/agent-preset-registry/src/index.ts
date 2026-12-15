@@ -362,7 +362,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
       base = record.config
       layers.push(base)
     }
-    if (base.plugins === undefined) throw new Error('the composition must be a top-level list of plugin rows')
+    if (base.plugins === undefined) throw /* plain-error: legacy */ new Error('the composition must be a top-level list of plugin rows')
     let rows: PresetRow[] = [...base.plugins] as PresetRow[]
     for (const layer of [...layers].reverse()) {
       if (layer === base) {
@@ -600,7 +600,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     try {
       plugins = this.resolvedPlugins(record.config)
     } catch (error) {
-      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+      return Promise.reject(error instanceof Error ? error : /* plain-error: legacy */ new Error(String(error)))
     }
     // The Loader's own dialect, so `!!js` conditions read as declared rather than as expression objects.
     const content = stringifyEntryYaml(plugins, { lineWidth: -1 })

@@ -136,10 +136,10 @@ function resolveConfig(config: Config): ResolvedConfig {
   const maxSearchResults = config.maxSearchResults ?? DEFAULT_MAX_SEARCH_RESULTS
   const searchTimeoutMs = config.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS
   if (!Number.isSafeInteger(maxSearchResults) || maxSearchResults < 1) {
-    throw new TypeError('tool-session-query: maxSearchResults must be a positive safe integer')
+    throw /* plain-error: legacy */ new TypeError('tool-session-query: maxSearchResults must be a positive safe integer')
   }
   if (!Number.isInteger(searchTimeoutMs) || searchTimeoutMs < 1 || searchTimeoutMs > MAX_TIMER_DELAY_MS) {
-    throw new TypeError(
+    throw /* plain-error: legacy */ new TypeError(
       `tool-session-query: searchTimeoutMs must be a positive integer no greater than ${MAX_TIMER_DELAY_MS}`,
     )
   }

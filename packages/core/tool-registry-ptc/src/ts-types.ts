@@ -227,12 +227,12 @@ function renderSupportedSchema(schema: JsonSchemaNode, indent: number): TypeDocu
       }
       /* v8 ignore next -- assertSupportedJsonSchema narrowed this closed type union. */
       default:
-        throw new Error('JSON-Schema node type is outside the asserted union')
+        throw /* plain-error: legacy */ new Error('JSON-Schema node type is outside the asserted union')
     }
   }
 
   /* v8 ignore next -- every root frame produces one document. */
-  if (rootDocument === undefined) throw new Error('schema renderer produced no root type document')
+  if (rootDocument === undefined) throw /* plain-error: legacy */ new Error('schema renderer produced no root type document')
   return rootDocument
 }
 
@@ -271,26 +271,26 @@ function isSchemaTypeList(value: unknown): value is string[] {
 }
 
 function renderGeneralJsonSchema(schema: unknown, indent: number): string {
-  if (!isSchemaRecord(schema)) throw new Error('JSON-Schema node must be an object')
+  if (!isSchemaRecord(schema)) throw /* plain-error: legacy */ new Error('JSON-Schema node must be an object')
   let definitions: Record<string, unknown> | undefined
   if (isSchemaRecord(schema.$defs)) definitions = schema.$defs
   else if (isSchemaRecord(schema.definitions)) definitions = schema.definitions
   const render = (node: unknown, level: number, depth: number, references: ReadonlySet<string>): string => {
-    if (!isSchemaRecord(node)) throw new Error('JSON-Schema node must be an object')
-    if (depth > 256) throw new Error('JSON-Schema nesting exceeds the renderer limit')
+    if (!isSchemaRecord(node)) throw /* plain-error: legacy */ new Error('JSON-Schema node must be an object')
+    if (depth > 256) throw /* plain-error: legacy */ new Error('JSON-Schema nesting exceeds the renderer limit')
     if (node.$ref !== undefined) {
-      if (typeof node.$ref !== 'string') throw new Error('JSON-Schema $ref must be a string')
+      if (typeof node.$ref !== 'string') throw /* plain-error: legacy */ new Error('JSON-Schema $ref must be a string')
       const reference = /^#\/(?:\$defs|definitions)\/(.+)$/u.exec(node.$ref)
       const name = reference?.[1] === undefined ? undefined : decodeURIComponent(reference[1])
-      if (name === undefined) throw new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
+      if (name === undefined) throw /* plain-error: legacy */ new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
       const target = definitions?.[name]
-      if (!isSchemaRecord(target)) throw new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
+      if (!isSchemaRecord(target)) throw /* plain-error: legacy */ new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
       if (references.has(name)) return 'JsonValue'
       return render(target, level, depth + 1, new Set([...references, name]))
     }
     const variants = node.oneOf ?? node.anyOf
     if (variants !== undefined) {
-      if (!Array.isArray(variants) || variants.length < 2) throw new Error('JSON-Schema union needs at least two branches')
+      if (!Array.isArray(variants) || variants.length < 2) throw /* plain-error: legacy */ new Error('JSON-Schema union needs at least two branches')
       return variants.map(branch => render(branch, level, depth + 1, references)).join(' | ')
     }
     let declaredTypes: string[] | undefined
@@ -300,32 +300,32 @@ function renderGeneralJsonSchema(schema: unknown, indent: number): string {
       } else if (isSchemaTypeList(node.type)) {
         declaredTypes = node.type
       } else {
-        throw new Error('JSON-Schema type must be a supported type name or a non-empty type list')
+        throw /* plain-error: legacy */ new Error('JSON-Schema type must be a supported type name or a non-empty type list')
       }
     }
     if (node.const !== undefined) {
-      if (!isScalarValue(node.const)) throw new Error('JSON-Schema const must be a JSON scalar')
+      if (!isScalarValue(node.const)) throw /* plain-error: legacy */ new Error('JSON-Schema const must be a JSON scalar')
       if (declaredTypes !== undefined && !declaredTypes.some(type => scalarMatchesType(type, node.const as JsonSchemaScalar))) {
-        throw new Error('JSON-Schema const does not match the declared type')
+        throw /* plain-error: legacy */ new Error('JSON-Schema const does not match the declared type')
       }
       return JSON.stringify(node.const)
     }
     if (node.enum !== undefined) {
       if (!Array.isArray(node.enum) || node.enum.length === 0 || !node.enum.every(isScalarValue)) {
-        throw new Error('JSON-Schema enum must be a non-empty array of JSON scalars')
+        throw /* plain-error: legacy */ new Error('JSON-Schema enum must be a non-empty array of JSON scalars')
       }
       if (declaredTypes !== undefined && !node.enum.every(value =>
         declaredTypes.some(type => scalarMatchesType(type, value)))) {
-        throw new Error('JSON-Schema enum member does not match the declared type')
+        throw /* plain-error: legacy */ new Error('JSON-Schema enum member does not match the declared type')
       }
       return node.enum.map(value => JSON.stringify(value)).join(' | ')
     }
     const hasObjectKeys = 'properties' in node || 'required' in node || 'additionalProperties' in node || 'propertyNames' in node
     if (declaredTypes !== undefined && hasObjectKeys && !declaredTypes.includes('object')) {
-      throw new Error('JSON-Schema object keywords require type "object"')
+      throw /* plain-error: legacy */ new Error('JSON-Schema object keywords require type "object"')
     }
     if ('items' in node && declaredTypes !== undefined && !declaredTypes.includes('array')) {
-      throw new Error('JSON-Schema items requires type "array"')
+      throw /* plain-error: legacy */ new Error('JSON-Schema items requires type "array"')
     }
     if (declaredTypes === undefined) {
       if (hasObjectKeys) return renderObject(node, level, depth, references, render)
@@ -346,7 +346,7 @@ function renderGeneralJsonSchema(schema: unknown, indent: number): string {
           return renderObject(node, level, depth, references, render)
         /* v8 ignore next 2 -- declaredTypes was validated against JSON_SCHEMA_TYPES above. */
         default:
-          throw new Error(`JSON-Schema type ${JSON.stringify(type)} is not renderable`)
+          throw /* plain-error: legacy */ new Error(`JSON-Schema type ${JSON.stringify(type)} is not renderable`)
       }
     }).join(' | ')
   }
@@ -361,7 +361,7 @@ function renderArray(
   render: (node: unknown, level: number, depth: number, references: ReadonlySet<string>) => string,
 ): string {
   if (node.items === undefined) return 'JsonValue[]'
-  if (!isSchemaRecord(node.items)) throw new Error('JSON-Schema items must be a schema object')
+  if (!isSchemaRecord(node.items)) throw /* plain-error: legacy */ new Error('JSON-Schema items must be a schema object')
   const item = render(node.items, level, depth + 1, references)
   return item.includes('|') || item.includes('&') ? `(${item})[]` : `${item}[]`
 }
@@ -374,21 +374,21 @@ function renderObject(
   render: (node: unknown, level: number, depth: number, references: ReadonlySet<string>) => string,
 ): string {
   if (node.properties !== undefined && !isSchemaRecord(node.properties)) {
-    throw new Error('JSON-Schema properties must be an object')
+    throw /* plain-error: legacy */ new Error('JSON-Schema properties must be an object')
   }
   if (node.required !== undefined
     && (!Array.isArray(node.required) || !node.required.every(key => typeof key === 'string'))) {
-    throw new Error('JSON-Schema required must be an array of strings')
+    throw /* plain-error: legacy */ new Error('JSON-Schema required must be an array of strings')
   }
   if (node.propertyNames !== undefined && !isSchemaRecord(node.propertyNames)) {
-    throw new Error('JSON-Schema propertyNames must be a schema object')
+    throw /* plain-error: legacy */ new Error('JSON-Schema propertyNames must be a schema object')
   }
   const additional = node.additionalProperties
   let additionalType: string | undefined
   if (additional === true || additional === undefined) {
     additionalType = 'JsonValue'
   } else if (additional !== false) {
-    if (!isSchemaRecord(additional)) throw new Error('JSON-Schema additionalProperties must be a boolean or schema')
+    if (!isSchemaRecord(additional)) throw /* plain-error: legacy */ new Error('JSON-Schema additionalProperties must be a boolean or schema')
     additionalType = render(additional, level, depth + 1, references)
   }
   const properties = node.properties ?? {}
@@ -398,7 +398,7 @@ function renderObject(
     return additionalType === undefined ? 'Record<string, never>' : `Record<string, ${additionalType}>`
   }
   const lines = entries.map(([key, value]) => {
-    if (!isSchemaRecord(value)) throw new Error('JSON-Schema property must be a schema object')
+    if (!isSchemaRecord(value)) throw /* plain-error: legacy */ new Error('JSON-Schema property must be a schema object')
     const property = render(value, level + 1, depth + 1, references)
     return [
       ...docLines(value.description, level + 1),

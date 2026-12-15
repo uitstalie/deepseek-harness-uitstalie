@@ -132,6 +132,7 @@ describe.skipIf(!hasPwsh)('persistent pwsh through a real cordis.yml Loader comp
       '  config:',
       '    shellDialect: pwsh',
       '    pollIntervalMs: 10',
+      '    exactProbeAfterMs: 20',
       // The silence tier keeps its product default; the case body records each
       // send's wait reason, which pins the controlled-prompt fast path directly
       // instead of relying on how long silence would take to settle.

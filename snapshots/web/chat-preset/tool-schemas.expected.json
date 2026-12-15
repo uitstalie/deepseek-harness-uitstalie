@@ -34,6 +34,138 @@
           "queries"
         ]
       }
+    },
+    {
+      "name": "workspace_message",
+      "description": "Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+            "enum": [
+              "send",
+              "read",
+              "status",
+              "retry"
+            ]
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "targetSessionId": {
+            "type": "string",
+            "description": "Target session for `send`; required there. For `read`, filters the page to one receiver; for `status`, names the newest message addressed to that session when `messageId` is omitted."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`message` (default) or `followup` for a later check on the same work.",
+            "enum": [
+              "message",
+              "followup"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "description": "`normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step.",
+            "enum": [
+              "normal",
+              "urgent"
+            ]
+          },
+          "urgentReason": {
+            "type": "string",
+            "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
+            "enum": [
+              "wrong-conclusion",
+              "stop-order",
+              "instruction-change"
+            ]
+          },
+          "replyTo": {
+            "type": "string",
+            "description": "Message this one answers."
+          },
+          "references": {
+            "type": "array",
+            "description": "Artifact citations to push with the message; each names artifactId, version, and sha256.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "sha256": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "artifactId"
+              ]
+            }
+          },
+          "taskId": {
+            "type": "string",
+            "description": "Task this message reports on or follows up."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key for `send`; optional. Omit to send a new message each call, supply it so a retry returns the first result."
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Cursor a previous page returned; omit for the first page."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Page size, 1 to 100; defaults to 20."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "writing_lint",
+      "description": "Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "description": "Files to check, as paths the process can read.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rules": {
+            "type": "string",
+            "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+          },
+          "noInfo": {
+            "type": "boolean",
+            "description": "Drop info-severity hits from the report; default false."
+          }
+        },
+        "required": [
+          "files"
+        ]
+      }
     }
   ],
   "changes": []

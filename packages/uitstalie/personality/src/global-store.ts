@@ -356,7 +356,7 @@ export async function upsertGlobalPersonalityEntry(
     }
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
-  throw new Error('personality: stale write retry exhausted')
+  throw /* plain-error: legacy */ new Error('personality: stale write retry exhausted')
 }
 
 /**

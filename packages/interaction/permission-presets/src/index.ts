@@ -687,8 +687,8 @@ export class PermissionPresetService extends TypertRemoteService {
         }
         return false
       })()
-      if (isVeto) throw new Error(reason, { cause: error })
-      throw new Error(`permission: could not select "${name}": ${reason}; ${detail}`, { cause: error })
+      if (isVeto) throw /* plain-error: legacy */ new Error(reason, { cause: error })
+      throw /* plain-error: legacy */ new Error(`permission: could not select "${name}": ${reason}; ${detail}`, { cause: error })
     }
   }
 

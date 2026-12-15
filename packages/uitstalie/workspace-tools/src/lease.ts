@@ -391,7 +391,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
           continue
         }
         if (Date.now() > deadline) {
-          throw new Error(`workspace lease: could not take ${target} within ${String(lockWaitMs)}ms`)
+          throw /* plain-error: legacy */ new Error(`workspace lease: could not take ${target} within ${String(lockWaitMs)}ms`)
         }
         await sleep(5 + Math.random() * 15)
       }
@@ -918,7 +918,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
         await leaveQueue(input.key, input.root, input.sessionId, input.operation, 'queue_cancelled')
         throw input.signal?.aborted === true
           ? input.signal.reason
-          : new Error('workspace lease: the waiting Session stopped waiting')
+          : /* plain-error: legacy */ new Error('workspace lease: the waiting Session stopped waiting')
       }
       const waited = now() - startedAt
       const step = await review({ ...input, waited: waited > 0, waitMs: waited })

@@ -114,6 +114,38 @@ const graphicalContext: readonly ParityException[] = [
   { kind: 'section', key: 'runtime-context/harness:source', side: 'desktop', reason: harnessSource },
 ]
 
+const localPresetTools: readonly ParityException[] = [
+  ...desktopTools(workspaceSurface, workspaceTools),
+  ...desktopTools(memoryPersonality, personalizationTools),
+  ...desktopTools(sessionQueryTools, sessionQueryToolNames),
+  { kind: 'tool', key: 'count_tokens', side: 'desktop',
+    reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
+  { kind: 'tool', key: 'tool-dsh-store', side: 'desktop',
+    reason: 'Desktop exposes the workspace .dsh store; the SDK has no workspace root to carry it.' },
+  { kind: 'tool', key: 'ask_user_question_plus', side: 'desktop',
+    reason: 'Desktop renders the plus question form in its GUI; the SDK answers through its protocol only.' },
+]
+
+function presetTools(keys: readonly string[]): ParityException[] {
+  const wanted = new Set(keys)
+  return localPresetTools.filter(exception => wanted.has(exception.key))
+}
+
+const localPresetSections: readonly ParityException[] = [
+  ...desktopSections(workspaceSurface, ['workspace-directory', 'workspace-routing']),
+  ...desktopSections(memoryPersonality, ['memory', 'personality', 'personality:output-style', 'personality:writing-rules']),
+  { kind: 'section', key: 'tool:session-query', side: 'desktop', reason: sessionQueryTools },
+  { kind: 'section', key: 'harness:working-discipline', side: 'desktop',
+    reason: 'Desktop states the deployment working discipline for its own sessions; an SDK embedder supplies its own instructions.' },
+]
+
+const presetSkills: readonly ParityException[] = [
+  { kind: 'skill', key: 'official-plugins', side: 'sdk',
+    reason: 'The Desktop 全能档 disables the recommendation cards, so their skills leave its catalog; the SDK keeps the upstream defaults.' },
+  { kind: 'skill', key: 'personalized-pages', side: 'sdk',
+    reason: 'The Desktop 全能档 disables the recommendation cards, so their skills leave its catalog; the SDK keeps the upstream defaults.' },
+]
+
 /**
  * Every accepted difference between an Agent of the `sdk-preset` profile and the Desktop Agent of the same agent
  * preset, by preset id. Both sides mount the same declaration, so only Host rows of one side can differ. A preset
@@ -121,11 +153,25 @@ const graphicalContext: readonly ParityException[] = [
  * entry here.
  */
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
-  standard: graphicalContext,
-  chat: [],
-  ptc: graphicalContext,
-  minimal: [],
-  cordis: graphicalContext,
+  standard: [...graphicalContext, ...localPresetSections, ...localPresetTools, ...presetSkills],
+  chat: [{ kind: 'tool', key: 'workspace_message', side: 'desktop', reason: workspaceSurface }],
+  ptc: [
+    ...graphicalContext, ...localPresetSections, ...presetSkills,
+    { kind: 'section', key: 'tools:sdk', reason: 'Desktop includes its branch-local Host tools in the programmatic tool catalog; the SDK catalog carries only the upstream composition.' },
+  ],
+  minimal: [
+    ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
+    ...localPresetSections, ...presetTools(['workspace_message']),
+  ],
+  cordis: [...graphicalContext, ...localPresetSections, ...localPresetTools],
+  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message'])],
+  commander: [
+    ...graphicalContext, ...localPresetSections,
+    ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message', 'workspace_sessions', 'workspace_tasks']),
+  ],
+  allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
+  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message'])],
+  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message'])],
 }
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'
@@ -144,6 +190,8 @@ function desktopOnlyRows(reason: string, ids: readonly string[]): ParityExceptio
 export const presetConfigParityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'sdk-app-startup', side: 'sdk', reason: sdkTransport },
   { kind: 'config', key: 'sdk-jsonrpc-server', side: 'sdk', reason: sdkTransport },
+  { kind: 'config', key: 'personality-name', side: 'sdk',
+    reason: 'The SDK preset bundle supplies the {{name}} prompt variable its preset templates use; Desktop gets that variable from the personality capability.' },
   ...desktopOnlyRows(browserTransport, [
     'web-startup', 'webserver', 'authentication-token', 'api-remotes', 'cordis-client-runner', 'client-hmr', 'modules',
     'script-realm', 'script-realm-iframe', 'locale', 'shortcuts', 'resources', 'remote-connection',
@@ -157,6 +205,21 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     reason: 'Device Hub tracks browser logins and presence for the Web client. The SDK has no browser login.' },
   ...desktopOnlyRows(desktopOnly, ['desktop-product-telemetry', 'product-analytics']),
   { kind: 'config', key: 'web-runtime', side: 'desktop', reason: webSurface },
+  { kind: 'config', key: 'action-cards:/config',
+    reason: 'The Desktop 全能档 switches the recommendation cards off (packages/bundle/web-app/cordis.patch.uitstalie.yml); the SDK keeps the upstream defaults.' },
+  { kind: 'config', key: 'agent-instructions:/disabled',
+    reason: 'The SDK disables the native agent-instructions row; Desktop runs it and decorates it with agent-instructions-plus.' },
+  ...desktopOnlyRows(
+    'The Desktop 全能档 composes branch-local Host rows that the SDK preset bundle keeps out of its upstream composition.',
+    [
+      'agent-instructions-plus', 'dafeiyu', 'home-backup', 'store-atom', 'system-environment',
+      'token-calculator', 'ui-common-view', 'persona-card',
+    ],
+  ),
+  ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),
+  ...desktopOnlyRows(workspaceSurface, ['workspace-tools']),
+  ...desktopOnlyRows('Desktop exposes the workspace .dsh store; the SDK has no workspace root to carry it.', ['tool-dsh-store']),
+  ...desktopOnlyRows(sessionQueryTools, ['optional-session-query-sqlite', 'optional-tool-session-query']),
   { kind: 'config', key: 'harness-dev-context', side: 'desktop', reason: harnessSource },
   { kind: 'config', key: 'session-reference', side: 'desktop',
     reason: 'A Session reference enters a prompt through the Web composer; the SDK protocol carries text and image blocks only.' },

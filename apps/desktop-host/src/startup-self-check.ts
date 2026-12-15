@@ -80,7 +80,7 @@ export async function runStartupSelfCheck(options: StartupSelfCheckOptions): Pro
   }
   try {
     const koffi = options.loadModule('koffi') as { load?: unknown }
-    if (typeof koffi.load !== 'function') throw new Error('koffi.load is not callable')
+    if (typeof koffi.load !== 'function') throw /* plain-error: legacy */ new Error('koffi.load is not callable')
     items.push({ name: 'koffi', status: 'ok' })
   } catch (error) {
     items.push({ name: 'koffi', status: 'failed', detail: message(error) })

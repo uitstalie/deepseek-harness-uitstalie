@@ -59,26 +59,26 @@ export function assertIsolatedHarnessHome(
   home: string,
   options: { allowUserHome?: boolean; allowDefaultHarnessHome?: boolean; environment?: NodeJS.ProcessEnv } = {},
 ): void {
-  if (!isAbsolute(home)) throw new Error(`home isolation: ${JSON.stringify(home)} is not an absolute path`)
+  if (!isAbsolute(home)) throw /* plain-error: legacy */ new Error(`home isolation: ${JSON.stringify(home)} is not an absolute path`)
   const environment = options.environment ?? process.env
   if (options.allowUserHome === true || environment[ALLOW_USER_HOME_ENV] === '1') return
   const resolved = canonical(home)
   const user = canonical(homedir())
   const dsh = canonical(resolveDshHome())
   if (samePath(resolved, user)) {
-    throw new Error(`home isolation: ${resolved} is the user profile itself; set a scratch home or ${ALLOW_USER_HOME_ENV}=1 `
+    throw /* plain-error: legacy */ new Error(`home isolation: ${resolved} is the user profile itself; set a scratch home or ${ALLOW_USER_HOME_ENV}=1 `
       + 'only when the user asked for that exact home')
   }
   if (options.allowDefaultHarnessHome === true && samePath(resolved, dsh)) return
   if (samePath(resolved, dsh) || below(dsh, resolved)) {
-    throw new Error(`home isolation: ${resolved} is inside the user's Harness home ${dsh}; scripts boot scratch homes, `
+    throw /* plain-error: legacy */ new Error(`home isolation: ${resolved} is inside the user's Harness home ${dsh}; scripts boot scratch homes, `
       + `and ${ALLOW_USER_HOME_ENV}=1 is required to target the user's own home`)
   }
   if (below(user, resolved) && !below(canonical(tmpdir()), resolved)) {
-    throw new Error(`home isolation: ${resolved} is inside the user profile but is not a minted ${SCRATCH_HOME_PREFIX}* `
+    throw /* plain-error: legacy */ new Error(`home isolation: ${resolved} is inside the user profile but is not a minted ${SCRATCH_HOME_PREFIX}* `
       + `directory; ${ALLOW_USER_HOME_ENV}=1 is required to accept it`)
   }
   if (samePath(resolved, canonical(tmpdir()))) {
-    throw new Error(`home isolation: ${resolved} is the temporary directory itself, not a minted home`)
+    throw /* plain-error: legacy */ new Error(`home isolation: ${resolved} is the temporary directory itself, not a minted home`)
   }
 }

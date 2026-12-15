@@ -162,7 +162,7 @@ export class ToolPolicyService extends Service {
   profile(name: string): PreparedProfile {
     const profile = this.profileMap.get(name)
     if (profile === undefined) {
-      throw new Error(`tool-policy: unknown profile "${name}" (known: ${this.names.join(', ')})`)
+      throw /* plain-error: legacy */ new Error(`tool-policy: unknown profile "${name}" (known: ${this.names.join(', ')})`)
     }
     return profile
   }

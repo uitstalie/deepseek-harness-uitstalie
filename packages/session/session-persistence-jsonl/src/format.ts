@@ -493,7 +493,7 @@ export class SessionLogScanner {
     try {
       decoded = JSON.parse(line.toString('utf8')) as unknown
     } catch (error: unknown) {
-      this.issue ??= new Error(`corrupt session log: unparsable committed event at line ${this.eventLine}`, {
+      this.issue ??= /* plain-error: legacy */ new Error(`corrupt session log: unparsable committed event at line ${this.eventLine}`, {
         cause: error,
       })
       return

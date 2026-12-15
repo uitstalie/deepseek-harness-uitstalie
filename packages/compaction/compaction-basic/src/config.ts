@@ -254,13 +254,13 @@ function resolveUnload(config: UnloadToolResultConfig | undefined): ResolvedUnlo
       wholeTurns: true,
     })
   }
-  if (!isUnknownRecord(config)) throw new Error('BasicCompactionConfig.unload must be an object')
+  if (!isUnknownRecord(config)) throw /* plain-error: legacy */ new Error('BasicCompactionConfig.unload must be an object')
   validateKeys(config, UNLOAD_CONFIG_KEYS, 'BasicCompactionConfig.unload')
   if (config.toolResults !== undefined && typeof config.toolResults !== 'boolean') {
-    throw new Error('BasicCompactionConfig.unload.toolResults must be a boolean')
+    throw /* plain-error: legacy */ new Error('BasicCompactionConfig.unload.toolResults must be a boolean')
   }
   if (config.wholeTurns !== undefined && typeof config.wholeTurns !== 'boolean') {
-    throw new Error('BasicCompactionConfig.unload.wholeTurns must be a boolean')
+    throw /* plain-error: legacy */ new Error('BasicCompactionConfig.unload.wholeTurns must be a boolean')
   }
   const maxBatchTokens = config.maxBatchTokens ?? DEFAULT_UNLOAD_MAX_BATCH_TOKENS
   assertPositiveInteger('BasicCompactionConfig.unload.maxBatchTokens', maxBatchTokens)
@@ -283,7 +283,7 @@ function resolveToolNames(
   fallback: readonly string[],
 ): ReadonlySet<string> {
   if (configured === undefined) return new Set(fallback)
-  if (!Array.isArray(configured)) throw new Error(`${name} must be an array of tool names`)
+  if (!Array.isArray(configured)) throw /* plain-error: legacy */ new Error(`${name} must be an array of tool names`)
   const names = new Set<string>()
   for (const [index, value] of configured.entries()) {
     assertNonEmptyString(`${name}[${index}]`, value)

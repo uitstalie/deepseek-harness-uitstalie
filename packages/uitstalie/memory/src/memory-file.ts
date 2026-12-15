@@ -2039,7 +2039,7 @@ function normalizeBriefEntries(entries: readonly MemoryEntry[]): readonly Memory
     kept.push({ kind: assertMemoryEntryKind(entry.kind), text: bounded })
     characters += bounded.length
   }
-  if (kept.length === 0) throw new Error('memory: brief compression produced no entries')
+  if (kept.length === 0) throw /* plain-error: legacy */ new Error('memory: brief compression produced no entries')
   return kept
 }
 

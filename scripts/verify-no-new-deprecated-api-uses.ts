@@ -38,6 +38,8 @@ const EXCLUDED_SOURCE_GLOBS = [
   'scripts/fixtures/**',
   'packages/experimental/claude-code-mods/examples/**',
   'packages/*/*/benchmarks/**',
+  // The private file-history spike is exploratory source outside the shipped compiler faces.
+  'spike/**',
   '**/.*/**',
 ] as const
 

@@ -31,6 +31,7 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import ToolPolicyService from '@deepseek-ai/dsh-tool-policy'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 const root = resolve(import.meta.dirname, '../../..')
 const overlays = resolve(root, 'apps/cli/config/overlays')
@@ -164,6 +165,7 @@ describe('soft-policy runtime shape', () => {
       for (const [id, plugin] of builtins) host.loader.builtins[id] = plugin
     })
     const ctx = live.current
+    await ctx.plugin(MemorySessionDataService)
     await ctx.loader.await()
 
     expect(ctx.get('sandbox')).toBeUndefined()

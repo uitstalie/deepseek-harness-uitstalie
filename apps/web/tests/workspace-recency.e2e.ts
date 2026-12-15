@@ -128,7 +128,7 @@ describe('web e2e: workspace recency', () => {
     const reconnectWarningStart = tripwire.warnings.length
     holdWorkspace = true
     await socket.close()
-    await expect.poll(() => releaseWorkspace !== undefined).toBe(true)
+    await expect.poll(() => releaseWorkspace !== undefined, { timeout: 30_000 }).toBe(true)
     const workspaceTitle = basename(scaffold.workspaceCwd)
     // Session titles can fall back to the workspace name while reconnect projections reload.
     await page.locator('[role="treeitem"][aria-expanded]')

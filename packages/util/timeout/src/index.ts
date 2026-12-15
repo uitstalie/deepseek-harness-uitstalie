@@ -9,7 +9,7 @@
  * Internal abort reason carrying a capability-owned code and elapsed deadline.
  * Providers translate it through {@link timeoutOf} before returning to callers.
  */
-export class TimeoutReason extends Error {
+export class TimeoutReason extends /* plain-error: legacy */ Error {
   override name = 'TimeoutReason'
 
   /** Capability-owned timeout code (e.g. `BASH_TIMEOUT`). */

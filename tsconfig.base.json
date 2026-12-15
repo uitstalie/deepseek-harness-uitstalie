@@ -561,6 +561,9 @@
       // BEGIN uitstalie-deepseek-flash, 2026/12/09, intent-contract 子路径入口由 cordis/standard preset 引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
       "@deepseek-ai/dsh-agent-loop/intent-contract": ["./packages/core/agent-loop/src/intent-contract-plugin.ts"],
       // END uitstalie-deepseek-flash
+      // BEGIN uitstalie-deepseek-flash, 2026/12/16, sdk-preset 的 personality/name 子路径由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/
+      "@deepseek-ai/dsh-personality/name": ["./packages/uitstalie/personality/src/name.ts"],
+      // END uitstalie-deepseek-flash
       // BEGIN uitstalie-k3, 2026/08/31, task8, client 包命名（dsh-client-ui-*）与 uitstalie 目录前缀不吻合，生成器无法推断，手写根别名
       "@deepseek-ai/dsh-client-ui-models-dev": ["./packages/uitstalie/ui-models-dev/src"],
       "@deepseek-ai/dsh-client-ui-tool-dsh-store": ["./packages/uitstalie/ui-tool-dsh-store/src"],

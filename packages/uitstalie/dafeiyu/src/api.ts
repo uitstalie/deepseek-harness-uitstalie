@@ -166,16 +166,16 @@ export class Dafeiyu extends Service {
    *   list metadata.
    */
   register(provider: CapabilityProvider): () => void {
-    if (this.disposed) throw new Error('dafeiyu: cannot register a capability after the organizer unloaded')
+    if (this.disposed) throw /* plain-error: legacy */ new Error('dafeiyu: cannot register a capability after the organizer unloaded')
     const version: number = provider.contractVersion
     if (!CONTRACT_VERSIONS.includes(version)) {
-      throw new Error(
+      throw /* plain-error: legacy */ new Error(
         `dafeiyu: capability "${provider.id}" declares contractVersion ${version}; expected ${CONTRACT_VERSIONS.join(' or ')}`,
       )
     }
     assertDescriptor(provider)
     if (this.registrations.has(provider.id)) {
-      throw new Error(`dafeiyu: capability "${provider.id}" is already registered`)
+      throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${provider.id}" is already registered`)
     }
     const registration = this.createRegistration(provider)
     this.registrations.set(provider.id, registration)
@@ -876,13 +876,13 @@ function assertDescriptor(provider: CapabilityProvider): void {
   if (provider.contractVersion !== 2) return
   const descriptor = provider
   if (typeof descriptor.label !== 'string' || descriptor.label.trim() === '') {
-    throw new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a label`)
+    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a label`)
   }
   if (typeof descriptor.description !== 'string' || descriptor.description.trim() === '') {
-    throw new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a description`)
+    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a description`)
   }
   if (descriptor.settings !== undefined && (typeof descriptor.settings.sectionId !== 'string' || descriptor.settings.sectionId === '')) {
-    throw new Error(`dafeiyu: capability "${descriptor.id}" declares settings without a sectionId`)
+    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares settings without a sectionId`)
   }
 }
 

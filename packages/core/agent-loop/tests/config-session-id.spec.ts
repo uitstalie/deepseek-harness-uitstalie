@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
-import { type SessionId } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionLogOffset, type SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import type { SessionEvent } from '@deepseek-ai/dsh-session'
@@ -367,7 +367,18 @@ describe('config-driven session id', () => {
       })
       await loop.dispose()
       if (outcome === 'resolve') {
-        opening.resolve({ close: closed } as unknown as SessionHandle)
+        const sessionId = brandString<SessionId>('config-exact-dispose')
+        opening.resolve({
+          id: sessionId,
+          header: { version: SESSION_FORMAT_VERSION, id: sessionId, createdAt: 0, isSeeded: false },
+          inheritedEventCount: SessionLogOffset(0),
+          access: 'write',
+          read: async () => ({ eventState: 'detached', events: [] }),
+          append: async () => {},
+          flush: async () => {},
+          close: closed,
+          [Symbol.asyncDispose]: async () => { await closed() },
+        } satisfies SessionHandle)
       } else {
         opening.reject(new Error('startup cancelled by teardown'))
       }
@@ -547,7 +558,7 @@ describe('config-driven session id', () => {
     await ctx.plugin(NativeToolRegistry)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(AgentLoop, { agents: [{ id: brandString<SessionId>('main'), provider: 'mock', model: 'mock', resumeSessionId: brandString<SessionId>('does-not-exist') }] })
-    const warn = vi.spyOn((ctx.agentLoop as unknown as { ctx: { logger: { warn: (...a: unknown[]) => void } } }).ctx.logger, 'warn')
+    const warn = vi.spyOn(ctx.logger, 'warn')
       .mockImplementation(() => undefined)
     await ctx.plugin(JsonlSessionPersistence, { root })
     ctx.llm.registerAdapter(['mock'], new MockAdapter([textResponse('x')]))

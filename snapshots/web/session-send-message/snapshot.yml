@@ -6,6 +6,5 @@ recording: authored
 header:
   class: web-session-control
   pin: true
-  systemPromptSource: fresh-round-trip
 replay:
   override: true

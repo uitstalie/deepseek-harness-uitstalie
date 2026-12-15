@@ -19,7 +19,6 @@
  */
 
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { join } from 'node:path'
 import {
   drillWorkspaceRollback,
   migrateWorkspaceStorage,

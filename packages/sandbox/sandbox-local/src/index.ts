@@ -549,12 +549,12 @@ export class LocalSandboxProvider extends SandboxProvider {
       try {
         grant.dispose()
       } catch (cleanupError) {
-        throw new AggregateError([error, cleanupError], 'sandbox-local windows-acl home-write grant failed and its cleanup also failed')
+        throw /* plain-error: legacy */ new AggregateError([error, cleanupError], 'sandbox-local windows-acl home-write grant failed and its cleanup also failed')
       }
       if (error instanceof Error && error.name === 'Win32Error'
         && 'api' in error && error.api === 'SetNamedSecurityInfoW'
         && 'win32Code' in error && error.win32Code === 5) {
-        throw new Error(
+        throw /* plain-error: legacy */ new Error(
           `home-write cannot label ${roots.join(', ')}: the signed-in user needs Modify plus Change permissions on each home-write root (the Low mandatory label is a SACL edit). `
           + 'Grant it once per drive, for example `icacls D:\\ /grant <user>:(OI)(CI)F`, or configure sandbox `homeWriteRoots` to directories you control. '
           + `Original failure: ${error.message}`,

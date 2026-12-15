@@ -545,7 +545,7 @@ async function readJournal(path: string): Promise<MigrationJournal> {
   if (text === undefined) return { version: 1, units: {}, runs: [] }
   try {
     const parsed: unknown = JSON.parse(text)
-    if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object')
+    if (typeof parsed !== 'object' || parsed === null) throw /* plain-error: legacy */ new Error('not an object')
     const record = parsed as Record<string, unknown>
     const units = typeof record['units'] === 'object' && record['units'] !== null
       ? record['units'] as Record<string, JournalUnit>

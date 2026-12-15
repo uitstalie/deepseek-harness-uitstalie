@@ -294,7 +294,7 @@ function surfaceOpOf(event: SessionEvent, projectionTypes?: ReadonlySet<string>)
     // validates the complete durable payload, so it needs no `ignorable`.
     if (!KNOWN_SESSION_EVENT_TYPES.has(event.type) && projectionTypes?.has(event.type) !== true) {
       if (event.ignorable !== true) {
-        throw new Error(`unknown session event "${event.type}" must be marked ignorable`)
+        throw /* plain-error: legacy */ new Error(`unknown session event "${event.type}" must be marked ignorable`)
       }
       return
     }

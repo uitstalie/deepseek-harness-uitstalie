@@ -81,6 +81,7 @@ async function boot(
   })))
   ctx = new Context()
   ctx.baseUrl = pathToFileURL(root).href + '/'
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
   ctx.loader.internal = {
@@ -92,7 +93,6 @@ async function boot(
   } as unknown as NonNullable<typeof ctx.loader.internal>
   await ctx.loader.create({ name: 'cordis:include', config: { path: pathToFileURL(config).href } })
   await ctx.loader.await()
-  await ctx.plugin(MemorySessionDataService)
   expect([...ctx.loader.entries()].filter(entry => entry.fiber === undefined && !entry.disabled)).toEqual([])
   return { ctx, server }
 }
@@ -176,7 +176,10 @@ it('uploads freeform feedback and message put/edit/delete through the unchanged 
 
 it('reports available shell environment facts without blocking the first request', async () => {
   const { ctx, server } = await boot({ enabled: true }, { sequence: ['success', 'success'] })
-  const session = await createLiveSession(ctx, { id: brandString<SessionId>('shell-environment') })
+  if (root === undefined) throw new Error('boot did not create a workspace root')
+  const session = await createLiveSession(ctx, {
+    id: brandString<SessionId>('shell-environment'), meta: { cwd: root },
+  })
   session.append('user/message', createUserMessage({ content: [{ type: 'text', text: 'Hello' }], source: { kind: 'user' } }), { surfaceOp: 'append' })
   for await (const _chunk of ctx.llm.stream({ provider: 'deepseek-official', model: 'deepseek-v4-flash', sessionId: session.id, messages: session.deriveMessages() })) {
     // Drain the streamed response to completion.

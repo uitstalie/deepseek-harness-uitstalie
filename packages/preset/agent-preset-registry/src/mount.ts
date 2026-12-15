@@ -199,7 +199,7 @@ export interface PresetRejectionCause {
 }
 
 /** A refused preset mount carrying every structured cause it found. */
-export class PresetMountError extends Error {
+export class PresetMountError extends /* plain-error: legacy */ Error {
   override readonly name = 'PresetMountError'
 
   /**

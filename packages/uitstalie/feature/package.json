@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-feature",
   "description": "The branch feature switches: feature.ts names each addition with its build-time and runtime layers, and ctx.feature answers isEnabled()/isDisabled() for consumers that gate on it",
-  "version": "0.2.3-alpha.4",
+  "version": "0.3.0-rc.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

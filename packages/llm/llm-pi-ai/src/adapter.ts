@@ -323,11 +323,11 @@ function requestBody(
     const initial: Record<string, JsonValue> = configured === undefined ? {} : structuredClone(configured)
     const candidate: unknown = prepare === undefined ? initial : prepare(preparedRequestContext(options, baseURL), initial)
     if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
-      throw new Error('request body contributors must return a JSON object')
+      throw /* plain-error: legacy */ new Error('request body contributors must return a JSON object')
     }
     const snapshot = snapshotJsonValue(candidate)
     if (snapshot === undefined) {
-      throw new Error('request body contributors must return JSON values')
+      throw /* plain-error: legacy */ new Error('request body contributors must return JSON values')
     }
     return snapshot as Record<string, JsonValue>
   } catch (error) {

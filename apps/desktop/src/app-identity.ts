@@ -32,5 +32,5 @@ export function desktopAppIdFromManifest(manifest: DesktopManifestIdentity): str
   for (const value of [manifest.dshDesktopAppId, manifest.desktop?.appId]) {
     if (typeof value === 'string' && REVERSE_DNS.test(value)) return value
   }
-  throw new Error('desktop: package.json declares neither dshDesktopAppId nor desktop.appId')
+  throw /* plain-error: legacy */ new Error('desktop: package.json declares neither dshDesktopAppId nor desktop.appId')
 }

@@ -327,7 +327,7 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
     // profile name and a permission preset name never need to coexist.
     if (toolPolicy !== undefined) toolPolicy.profile(policy)
     else if (permissions !== undefined) permissions.resolve(policy)
-    else throw new Error('headless --policy requires the toolPolicy or permissionPresets service')
+    else throw /* plain-error: legacy */ new Error('headless --policy requires the toolPolicy or permissionPresets service')
   }
   // END uitstalie-deepseek-flash
   if (approvalPolicy !== undefined && approval === undefined) {

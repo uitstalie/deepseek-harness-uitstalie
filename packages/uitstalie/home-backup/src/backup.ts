@@ -267,7 +267,7 @@ export async function readLatestSnapshotInventory(destination: string): Promise<
 
 export async function runBackup(request: BackupRequest): Promise<BackupResult> {
   if (!Number.isInteger(request.retain) || request.retain < 1) {
-    throw new Error(`home-backup: retain must be a positive integer, received ${String(request.retain)}`)
+    throw /* plain-error: legacy */ new Error(`home-backup: retain must be a positive integer, received ${String(request.retain)}`)
   }
   const at = request.now()
   const name = snapshotName(at)
@@ -281,7 +281,7 @@ export async function runBackup(request: BackupRequest): Promise<BackupResult> {
     for (const relative of request.selection.paths) {
       const source = join(request.home, relative)
       if (!await exists(source)) {
-        throw new Error(`home-backup: source ${JSON.stringify(relative)} does not exist under the harness home; fix the paths configuration or create the directory`)
+        throw /* plain-error: legacy */ new Error(`home-backup: source ${JSON.stringify(relative)} does not exist under the harness home; fix the paths configuration or create the directory`)
       }
       await cp(source, join(staging, relative), { recursive: true, force: false, errorOnExist: true, preserveTimestamps: true })
       entries.push({ path: relative, ...await measureTree(join(staging, relative)) })
@@ -302,7 +302,7 @@ export async function runBackup(request: BackupRequest): Promise<BackupResult> {
     // POSIX rename replaces an empty target directory while Windows refuses it; refuse the
     // collision ourselves so a replayed clock cannot silently replace an existing snapshot.
     if (await exists(directory)) {
-      throw new Error(`home-backup: snapshot directory already exists: ${directory}`)
+      throw /* plain-error: legacy */ new Error(`home-backup: snapshot directory already exists: ${directory}`)
     }
     await rename(staging, directory)
     const pruned = await pruneSnapshots(request.destination, request.retain)

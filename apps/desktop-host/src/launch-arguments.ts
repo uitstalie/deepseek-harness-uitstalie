@@ -32,15 +32,15 @@ function describe(error: unknown): string {
 
 /** Require one absolute path whose target satisfies `accept`. */
 function pathArgument(value: string | undefined, name: string, accept: (path: string) => boolean, kind: string): string {
-  if (value === undefined || value === '') throw new Error(`desktop host: ${name} is required`)
-  if (!isAbsolute(value)) throw new Error(`desktop host: ${name} must be an absolute path`)
+  if (value === undefined || value === '') throw /* plain-error: legacy */ new Error(`desktop host: ${name} is required`)
+  if (!isAbsolute(value)) throw /* plain-error: legacy */ new Error(`desktop host: ${name} must be an absolute path`)
   let accepted = false
   try {
     accepted = accept(value)
   } catch (error: unknown) {
-    throw new Error(`desktop host: ${name} does not exist (${value}): ${describe(error)}`)
+    throw /* plain-error: legacy */ new Error(`desktop host: ${name} does not exist (${value}): ${describe(error)}`)
   }
-  if (!accepted) throw new Error(`desktop host: ${name} is not a ${kind}: ${value}`)
+  if (!accepted) throw /* plain-error: legacy */ new Error(`desktop host: ${name} is not a ${kind}: ${value}`)
   return value
 }
 
@@ -59,11 +59,11 @@ export function parseDesktopHostLaunch(argv: readonly string[]): DesktopHostLaun
     options: { 'frame-receiver-path': { type: 'string' } },
   })
   if (positionals.length !== 0 && positionals.length !== 2) {
-    throw new Error('desktop host: pass pnpm and nodeBin together, or neither')
+    throw /* plain-error: legacy */ new Error('desktop host: pass pnpm and nodeBin together, or neither')
   }
   const frameReceiverPath = values['frame-receiver-path']
   if (frameReceiverPath !== undefined && !isAbsolute(frameReceiverPath)) {
-    throw new Error('desktop host: --frame-receiver-path must be an absolute path')
+    throw /* plain-error: legacy */ new Error('desktop host: --frame-receiver-path must be an absolute path')
   }
   const [pnpm, nodeBin] = positionals
   return {

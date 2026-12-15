@@ -44,7 +44,7 @@ import { resolve } from 'node:path'
 import { Win32Error } from '@deepseek-ai/dsh-win32-process'
 
 /** The retired direct backend cannot enforce the requested mode. */
-export class AclSandboxUnavailableError extends Error {
+export class AclSandboxUnavailableError extends /* plain-error: legacy */ Error {
   /** Stable diagnostic code for the disabled backend. */
   readonly code = 'SANDBOX_UNAVAILABLE'
 
@@ -312,7 +312,7 @@ export class AclSandbox {
           }
           for (const path of this.excludedDirs) {
             if (!existsSync(path) || !statSync(path).isDirectory()) {
-              throw new Error(`AclSandbox excluded dir does not exist or is not a directory: ${path}`)
+              throw /* plain-error: legacy */ new Error(`AclSandbox excluded dir does not exist or is not a directory: ${path}`)
             }
             // Record BEFORE denying: a post-apply throw must still revoke.
             this.deniedPaths.push({ path, sidPtr: this.writeSidPtr })

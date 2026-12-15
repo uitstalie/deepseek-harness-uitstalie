@@ -123,7 +123,7 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`hooks-claude-code: skipping unsupported "${s.type}" hook on ${s.event} (only command hooks run)`)
     }
   } catch (error: unknown) {
-    throw new Error(`hooks-claude-code: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
+    throw /* plain-error: legacy */ new Error(`hooks-claude-code: could not load hook config "${config.configPath}": ${String(error)}`, { cause: error })
   }
 
   // Emit-shaped points run detached, so track their chains; disposal aborts

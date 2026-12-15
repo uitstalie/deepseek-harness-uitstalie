@@ -714,7 +714,7 @@ class Hmr extends Service {
         } catch (err) {
           // `reload` below publishes the replacement into the same registries; a previous plugin that could not release
           // them would run twice.
-          throw new Error(`stopping the previous plugin at ${path} failed`, { cause: err })
+          throw /* plain-error: legacy */ new Error(`stopping the previous plugin at ${path} failed`, { cause: err })
         }
 
         try {

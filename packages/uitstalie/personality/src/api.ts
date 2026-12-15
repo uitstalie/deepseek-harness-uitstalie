@@ -48,6 +48,7 @@ import {
 import { OUTPUT_STYLE_ORDER_NAME, OUTPUT_STYLE_SECTION_NAME } from './output-style.ts'
 import { WRITING_RULES_ORDER_NAME, WRITING_RULES_SECTION_NAME } from './writing-rules.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT, seatProfileFor } from './seat.ts'
+import { DEFAULT_AGENT_NAME } from './name-default.ts'
 import {
   WORKING_DISCIPLINE_ORDER_NAME,
   WORKING_DISCIPLINE_SECTION_NAME,
@@ -72,12 +73,7 @@ export const PERSONALITY_CAPABILITY_LABEL = 'Personality'
 /** One-sentence capability-list description. */
 export const PERSONALITY_CAPABILITY_DESCRIPTION = 'User-owned profile, output style, and writing rules with explicit analysis and confirmed apply'
 
-/**
- * Default identity subject the templates interpolate when the configuration
- * names none: the personality plugin's own default name, which a deployment
- * overrides with `name`.
- */
-export const DEFAULT_AGENT_NAME = '大肥鱼'
+export { DEFAULT_AGENT_NAME } from './name-default.ts'
 
 /** Plugin config: the name the identity templates interpolate. */
 export interface Config {

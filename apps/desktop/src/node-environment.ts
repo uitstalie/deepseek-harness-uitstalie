@@ -16,7 +16,7 @@ function inheritedPath(environment: NodeJS.ProcessEnv): string {
   const name = Object.keys(environment).find(candidate => candidate.toUpperCase() === 'PATH')
   const value = name === undefined ? undefined : environment[name]
   if (value === undefined || value === '') {
-    throw new Error('desktop: the inherited environment has no PATH; a package shell launcher cannot resolve pnpm or node without it')
+    throw /* plain-error: legacy */ new Error('desktop: the inherited environment has no PATH; a package shell launcher cannot resolve pnpm or node without it')
   }
   return value
 }

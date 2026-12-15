@@ -30,7 +30,7 @@ interface StoredIndex {
 type UploadIndexFailure = 'corrupt' | 'unsupported-version'
 
 /** A persisted upload index that cannot be used as written. */
-export class UploadIndexError extends Error {
+export class UploadIndexError extends /* plain-error: legacy */ Error {
   override readonly name = 'UploadIndexError'
 
   /**
@@ -57,7 +57,7 @@ export class UploadIndexError extends Error {
 }
 
 /** Internal refusal with the storage-independent coordinates the public error reports. */
-class InvalidUploadIndexError extends Error {
+class InvalidUploadIndexError extends /* plain-error: legacy */ Error {
   constructor(
     message: string,
     readonly offset: number,
@@ -299,7 +299,7 @@ export class DeepSeekUploadIndex {
         }
       })()
       if (failure === undefined) {
-        throw new Error(`llm-deepseek: upload index at "${this.path}" is valid; refusing to rebuild it`)
+        throw /* plain-error: legacy */ new Error(`llm-deepseek: upload index at "${this.path}" is valid; refusing to rebuild it`)
       }
       if (failure.kind === 'unsupported-version') {
         throw new UploadIndexError(this.path, failure.kind, failure.offset, failure.message)

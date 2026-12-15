@@ -49,7 +49,7 @@ export function handleError(ctx: Context, e: unknown): void {
  */
 export function replacementFailure(error: unknown, rollbackErrors: readonly unknown[]): unknown {
   if (rollbackErrors.length === 0) return error
-  return new AggregateError([error, ...rollbackErrors],
+  return /* plain-error: legacy */ new AggregateError([error, ...rollbackErrors],
     'module replacement failed and the previous plugins could not be restored', { cause: error })
 }
 
@@ -59,7 +59,7 @@ export function replacementFailure(error: unknown, rollbackErrors: readonly unkn
  * @returns an aggregate naming the unfinished teardown and keeping every failure.
  */
 export function disposalFailure(failures: readonly unknown[]): AggregateError {
-  return new AggregateError(failures, 'the previous plugins could not be disposed', { cause: failures[0] })
+  return /* plain-error: legacy */ new AggregateError(failures, 'the previous plugins could not be disposed', { cause: failures[0] })
 }
 
 /**

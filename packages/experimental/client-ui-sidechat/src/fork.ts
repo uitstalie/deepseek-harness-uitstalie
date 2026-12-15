@@ -121,7 +121,8 @@ async function sideComposition(
   source: SessionObservation,
   seed: readonly SessionEvent[],
   initialTitle: string,
-): Promise<{ agentPreset?: string; setup: AgentSetup }> {
+  role: 'agent' | 'super',
+): Promise<{ agentPreset?: string; role: 'agent' | 'super'; setup: AgentSetup }> {
   const hasUnfinishedTodo = seed.findLast(event => event.type === 'todo/write')
     ?.data.todos.some(todo => todo.status !== 'completed') === true
   const presets = ctx.get('agentPresets')
@@ -130,6 +131,7 @@ async function sideComposition(
     : (await presets.resolve(source.projections?.values.agentPreset ?? undefined)).id
   return {
     ...(agentPreset === undefined ? {} : { agentPreset }),
+    role,
     setup: async (agentCtx, agent) => {
       prepareChild(agentCtx, agent, initialTitle)
       if (presets !== undefined && agentPreset !== undefined) await presets.mount(agentCtx, agentPreset)
@@ -199,7 +201,9 @@ export async function forkSideConversation(
   const childId = brandString<SessionId>(`session-${randomUUID()}`)
   try {
     const initialTitle = initialSideTitle(ctx, source, titlePrefix)
-    const composition = await sideComposition(ctx, source, seed, initialTitle)
+    // A side conversation is a user-facing fork, not delegated work: it keeps the
+    // source Workspace's role instead of inheriting the child role a parentSession implies.
+    const composition = await sideComposition(ctx, source, seed, initialTitle, workspace?.role ?? 'agent')
     const defaults = ctx.agentDefaultModel
     await ctx.agents.create({
       sessionId: childId,
@@ -214,6 +218,7 @@ export async function forkSideConversation(
         ...(composition.agentPreset === undefined ? {} : { agentPreset: composition.agentPreset }),
       },
       agentOptions: {
+        role: composition.role,
         get provider() { return defaults.currentSelection().provider },
         get model() { return defaults.currentSelection().model },
         get reasoningEffort() { return defaults.currentSelection().reasoningEffort },

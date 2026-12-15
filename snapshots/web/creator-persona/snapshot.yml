@@ -6,4 +6,3 @@ recording: authored
 header:
   class: web-creator
   pin: true
-  toolSchemasSource: fresh-round-trip

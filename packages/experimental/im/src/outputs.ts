@@ -109,7 +109,7 @@ export class ImOutputRegistry implements ImOutputs {
       this.ctx.logger.warn('IM %s was not handled: %s', label, String(error))
       if (onFailure === undefined) return
       try {
-        onFailure(error instanceof Error ? error : new Error(String(error)))
+        onFailure(error instanceof Error ? error : /* plain-error: legacy */ new Error(String(error)))
       } catch (reportError: unknown) {
         this.ctx.logger.warn('IM %s failure could not be reported: %s', label, String(reportError))
       }

@@ -314,17 +314,17 @@ export class ToolsService extends Service implements ToolRegistry {
   defer(names: readonly string[]): () => void {
     const scope = scopeOf(this.ctx)
     if (scope === undefined) {
-      throw new Error('tools.defer() requires a scoped context (agent.ctx): a context-global deferral would apply to every agent — defer the tool for the intended agent instead')
+      throw /* plain-error: legacy */ new Error('tools.defer() requires a scoped context (agent.ctx): a context-global deferral would apply to every agent — defer the tool for the intended agent instead')
     }
     if (names.length === 0) {
-      throw new Error('tools.defer([]) is a no-op: name at least one tool to defer (an empty list is almost always a materialized-empty-config bug)')
+      throw /* plain-error: legacy */ new Error('tools.defer([]) is a no-op: name at least one tool to defer (an empty list is almost always a materialized-empty-config bug)')
     }
     const unique = new Set(names)
     if (unique.size !== names.length) {
-      throw new Error('tools.defer() contains duplicate tool names')
+      throw /* plain-error: legacy */ new Error('tools.defer() contains duplicate tool names')
     }
     if (unique.has(RUN_CODE_NAME)) {
-      throw new Error(`tools.defer() cannot name reserved PTC program entry "${RUN_CODE_NAME}"; defer the tools that programs call instead`)
+      throw /* plain-error: legacy */ new Error(`tools.defer() cannot name reserved PTC program entry "${RUN_CODE_NAME}"; defer the tools that programs call instead`)
     }
     return this.layers.effect(this.ctx, layer => layer.deferrals.append(unique), { label: 'tools.defer()' })
   }

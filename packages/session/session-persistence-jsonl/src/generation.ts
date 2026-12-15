@@ -466,7 +466,7 @@ async function decodeStreamingMigration(
       // left uncommitted would be committed data the migration silently lost.
       /* v8 ignore next -- a successful finish() consumes every newline-terminated record; this guards the byte accounting. */
       if (stream.parser.committedThrough !== bodyEnd - headerEnd) {
-        throw new Error('corrupt session log: migration did not consume every committed record')
+        throw /* plain-error: legacy */ new Error('corrupt session log: migration did not consume every committed record')
       }
       return artifact
     }
@@ -514,7 +514,7 @@ async function decodeStreamingMigration(
     // corruption the parser refused, which finish() has already reported.
     /* v8 ignore next -- a successful finish() consumes every accepted record; this guards the byte accounting. */
     if (stream.parser.committedThrough !== stream.parser.receivedBytes) {
-      throw new Error('corrupt session log: migration did not consume every committed record')
+      throw /* plain-error: legacy */ new Error('corrupt session log: migration did not consume every committed record')
     }
     return artifact
   } finally {

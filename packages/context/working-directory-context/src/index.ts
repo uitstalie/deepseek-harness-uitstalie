@@ -52,7 +52,7 @@ export function apply(ctx: Context): void {
     lifecycle.signal.throwIfAborted()
     const entry = assembly.contexts.find(candidate => candidate.name === CONTEXT)
     if (entry === undefined) {
-      throw new Error('working-directory: system-prompt assembly dropped the required working-directory:current context')
+      throw /* plain-error: legacy */ new Error('working-directory: system-prompt assembly dropped the required working-directory:current context')
     }
     entry.text = text(agent)
     entry.interpolate = false

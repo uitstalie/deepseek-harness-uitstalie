@@ -214,7 +214,7 @@ export class LocalTerminalHandle implements SubprocessTerminalHandle {
       // Every Windows signal targets the shell, so a SIGKILL aimed at the
       // foreground can only end the terminal session itself.
       if (signal === 'SIGKILL') {
-        throw new Error('refusing to SIGKILL the terminal shell; terminate the terminal session instead')
+        throw /* plain-error: legacy */ new Error('refusing to SIGKILL the terminal shell; terminate the terminal session instead')
       }
       this.inspector.signalGroup(this.pid, signal)
       return this.pid

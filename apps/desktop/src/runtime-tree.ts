@@ -337,7 +337,7 @@ export async function verifyDesktopRuntime(
   }
   const peerIssues = dshPeerIssues(root, release.version)
   if (peerIssues.length > 0) {
-    throw new Error(`desktop runtime: DSH peer requirements do not name ${release.version}: `
+    throw /* plain-error: legacy */ new Error(`desktop runtime: DSH peer requirements do not name ${release.version}: `
       + peerIssues.map(issue => `${issue.packageName} -> ${issue.peer}@${issue.range}`).join(', '))
   }
   const actual = await inventoryRuntimeConcurrently(root)

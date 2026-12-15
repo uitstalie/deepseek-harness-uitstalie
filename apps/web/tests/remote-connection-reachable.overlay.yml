@@ -1,5 +1,6 @@
 - id: web-runtime
   disabled: true
+  required: false
 - insert:
     - id: reachable-test-web-runtime
       name: '@deepseek-ai/dsh-web-app'

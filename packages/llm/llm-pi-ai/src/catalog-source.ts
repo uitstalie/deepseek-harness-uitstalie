@@ -93,10 +93,10 @@ export class PiAiCatalogRegistry extends Service implements PiAiCatalogs {
 
   register(source: PiAiCatalogSource): PiAiCatalogRegistration {
     if (typeof source.id !== 'string' || source.id.length === 0) {
-      throw new Error('llm-pi-ai: a catalog source needs a non-empty id')
+      throw /* plain-error: legacy */ new Error('llm-pi-ai: a catalog source needs a non-empty id')
     }
     if (this.registrations.has(source.id)) {
-      throw new Error(`llm-pi-ai: catalog source "${source.id}" is already registered`)
+      throw /* plain-error: legacy */ new Error(`llm-pi-ai: catalog source "${source.id}" is already registered`)
     }
     const caller = this.ctx
     const registration: Registration = { source, caller, sequence: this.sequence++ }
@@ -119,9 +119,9 @@ export class PiAiCatalogRegistry extends Service implements PiAiCatalogs {
     }, 'piAiCatalogs.register()')
     const handle = (() => void dispose()) as PiAiCatalogRegistration
     handle.replace = (next) => {
-      if (active === undefined) throw new Error('llm-pi-ai: a withdrawn catalog registration cannot replace its source')
+      if (active === undefined) throw /* plain-error: legacy */ new Error('llm-pi-ai: a withdrawn catalog registration cannot replace its source')
       if (next.id !== active.source.id) {
-        throw new Error(`llm-pi-ai: catalog registration "${active.source.id}" cannot change its id to "${next.id}"`)
+        throw /* plain-error: legacy */ new Error(`llm-pi-ai: catalog registration "${active.source.id}" cannot change its id to "${next.id}"`)
       }
       const previous = active.source
       active.source = next

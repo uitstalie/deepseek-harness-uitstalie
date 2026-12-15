@@ -2161,7 +2161,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   await service.await()
   /* v8 ignore next 3 -- the inner plugin constructs the backend before its fiber settles. */
   if (persistence === undefined) {
-    throw new Error('session-persistence-jsonl: the service plugin did not construct the backend')
+    throw /* plain-error: legacy */ new Error('session-persistence-jsonl: the service plugin did not construct the backend')
   }
   try {
     await persistence.checkStoredVocabulary()

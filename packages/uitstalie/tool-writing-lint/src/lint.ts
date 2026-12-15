@@ -89,14 +89,14 @@ export async function lintFiles(options: LintOptions): Promise<LintReport> {
     const failed = error as { code?: number | string; stdout?: string; stderr?: string }
     if (failed.code === 1 && typeof failed.stdout === 'string') stdout = failed.stdout
     else {
-      throw new Error(`writing_lint: checker failed (${String(failed.code ?? 'unknown')}): ${(failed.stderr ?? '').trim() || 'no diagnostics'}`)
+      throw /* plain-error: legacy */ new Error(`writing_lint: checker failed (${String(failed.code ?? 'unknown')}): ${(failed.stderr ?? '').trim() || 'no diagnostics'}`)
     }
   }
   let parsed: unknown
-  try { parsed = JSON.parse(stdout) } catch { throw new Error('writing_lint: checker produced invalid JSON') }
+  try { parsed = JSON.parse(stdout) } catch { throw /* plain-error: legacy */ new Error('writing_lint: checker produced invalid JSON') }
   const report = parsed as Partial<LintReport> & { totalErrors?: unknown; results?: unknown }
   if (typeof report.totalErrors !== 'number' || !Array.isArray(report.results)) {
-    throw new Error('writing_lint: checker report is missing totalErrors or results')
+    throw /* plain-error: legacy */ new Error('writing_lint: checker report is missing totalErrors or results')
   }
   return { totalErrors: report.totalErrors, results: report.results }
 }
