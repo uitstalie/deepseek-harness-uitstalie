@@ -1,15 +1,5 @@
 dsh: warning: 1 entry did not activate
 hooks-claude-code (@deepseek-ai/dsh-hooks-claude-code): Error: hooks-claude-code: could not load hook config "./hooks.json": SyntaxError: invalid claude-code regex matcher "[" on event "PreToolUse"
-    at new apply ({{repo}}/packages/experimental/hooks-claude-code/src/index.ts:126:11)
-    at Fiber.execute ({{repo}}/vendor/cordis/src/fiber.ts:280:30)
-    at <anonymous> ({{repo}}/vendor/cordis/src/fiber.ts:394:45)
 SyntaxError: invalid claude-code regex matcher "[" on event "PreToolUse"
-    at parseClaudeCodeConfig ({{repo}}/packages/experimental/hooks-claude-code/src/config.ts:113:43)
-    at new apply ({{repo}}/packages/experimental/hooks-claude-code/src/index.ts:117:20)
-    at Fiber.execute ({{repo}}/vendor/cordis/src/fiber.ts:280:30)
-    at <anonymous> ({{repo}}/vendor/cordis/src/fiber.ts:394:45)
-    at composeError ({{repo}}/vendor/cordis/src/utils.ts:282:25)
-    at Fiber._execute ({{repo}}/vendor/cordis/src/fiber.ts:386:12)
-    at Fiber._reload ({{repo}}/vendor/cordis/src/fiber.ts:713:20)
 dsh: reasoning:
 The user wants me to reply with exactly the word "PONG" and not use any tools.

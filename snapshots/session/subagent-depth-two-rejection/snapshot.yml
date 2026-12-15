@@ -8,5 +8,6 @@ header:
   pin: true
   systemPromptSource: text-turn
   toolSchemasSource: text-turn
+  childToolSchemas: [1]
 replay:
   override: true

@@ -17,13 +17,40 @@
               "type": "tool-call",
               "id": "root-resume-leaf",
               "name": "send_message",
-              "arguments": "{\"agent\":\"agent-1/agent-1\",\"message\":\"Continue once with LEAF_RESUMED.\"}"
+              "arguments": "{\"agent\":\"agent-1\",\"message\":\"Continue once with LEAF_RESUMED.\"}"
             }
           },
           {
             "type": "finish",
             "reason": {
               "kind": "tool-calls"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "at": 4,
+      "entry": {
+        "kind": "chunks",
+        "chunks": [
+          {
+            "type": "block-start",
+            "index": 0,
+            "blockType": "text"
+          },
+          {
+            "type": "block-end",
+            "index": 0,
+            "block": {
+              "type": "text",
+              "text": "TEAM_TREE_REVIEWED"
+            }
+          },
+          {
+            "type": "finish",
+            "reason": {
+              "kind": "stop"
             }
           }
         ]

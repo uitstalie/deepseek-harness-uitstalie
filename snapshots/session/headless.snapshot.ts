@@ -59,7 +59,13 @@ import { parseSessionLog, prepareSessionSnapshotFixtureForComparison } from '@de
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 const repoRootPrefix = repoRoot.replace(/[\\/]$/u, '')
-const normalizeStderrPaths = (text: string): string => text.replaceAll(repoRootPrefix, '{{repo}}')
+const normalizeStderr = (text: string): string => text
+  .replaceAll(repoRootPrefix, '{{repo}}')
+  // Stack frames name src or built lib paths and line numbers; the diagnostic
+  // text is the contract, the launch-format frames are not.
+  .split('\n')
+  .filter(line => !/^\s+at /.test(line))
+  .join('\n')
 const snapshotsRoot = fileURLToPath(new URL('./', import.meta.url))
 const dshBin = join(repoRoot, 'apps/cli/src/bin.ts')
 const tsconfigPath = join(repoRoot, 'tsconfig.json')
@@ -715,17 +721,14 @@ async function verifySessionQuerySpill(log: string, spillRoot: string, locatorRo
 
 /** Require cross-tree communication and target-only restoration with an offline creator. */
 function verifyTeamTreeMessage(logs: readonly SessionLog[]): void {
-  expect(logs).toHaveLength(3)
-  const leaf = parseSessionLog(logs[2]!.content)
+  expect(logs).toHaveLength(2)
+  const leaf = parseSessionLog(logs[1]!.content)
   const results = leaf.flatMap(event => event.type === 'tool/result' ? [event.data.message] : [])
   expect(results).toHaveLength(2)
   expect(results.every(result => result.isError === false)).toBe(true)
   const rootResults = parseSessionLog(logs[0]!.content).flatMap(event => event.type === 'tool/result' ? [event.data.message] : [])
   expect(rootResults.map(result => ({ id: result.toolCallId, error: result.isError, content: result.content })))
     .toEqual(expect.arrayContaining([expect.objectContaining({ id: 'root-resume-leaf', error: false })]))
-  const branch = parseSessionLog(logs[1]!.content)
-  expect(branch.filter(event => event.type === 'turn/start')).toHaveLength(1)
-  expect(branch.some(event => event.type === 'session/end-seed')).toBe(false)
   expect(leaf.filter(event => event.type === 'turn/start')).toHaveLength(2)
   expect(leaf.some(event => event.type === 'assistant/message'
     && event.data.message.content.some(block => block.type === 'text' && block.text === 'LEAF_RESUMED'))).toBe(true)
@@ -735,7 +738,7 @@ function verifyTeamTreeMessage(logs: readonly SessionLog[]): void {
       text: event.data.content.flatMap(block => block.type === 'text' ? [block.text] : []).join(''),
     }] : [])
   expect(deliveries).toEqual([{
-    sender: logs[2]!.header.id,
+    sender: logs[1]!.header.id,
     text: expect.stringContaining('The nested reviewer can see and contact the Lead.'),
   }])
 }
@@ -1661,14 +1664,19 @@ describe('headless recorded-session snapshots', () => {
               expect(legacyEvents.at(-1)?.data).toEqual({ provider: 'deepseek-official', model: 'deepseek-v4-flash' })
             }
             if (scenario.name === 'subagent-depth-two-rejection') {
-              expect(actualLogs).toHaveLength(3)
-              const leaf = actualLogs[2]!
-              expect(leaf.content).toContain('DEPTH_REJECTED')
-              for (const ancestor of actualLogs.slice(0, 2)) {
-                const notices = parseSessionLog(ancestor.content).filter(event => event.type === 'user/message'
-                  && event.data.source.kind === 'subagent-settled' && event.data.source.senderSessionId === leaf.header.id)
-                expect(notices).toEqual([])
-              }
+              // The role gate hides subagent from a delegated child before the
+              // depth budget is consulted: the child's recorded call settles as
+              // an unknown tool and no grandchild Session starts.
+              expect(actualLogs).toHaveLength(2)
+              const child = parseSessionLog(actualLogs[1]!.content)
+              const results = child.flatMap(event => event.type === 'tool/result' ? [event.data.message] : [])
+              expect(results).toHaveLength(1)
+              expect(results[0]).toMatchObject({
+                isError: true,
+                content: [{ type: 'text', text: 'Error: unknown tool "subagent"' }],
+              })
+              expect(child.some(event => event.type === 'assistant/message'
+                && event.data.message.content.some(block => block.type === 'text' && block.text === 'DEPTH_ONE_DONE'))).toBe(true)
             }
             if (scenario.name === 'team-tree-messages') verifyTeamTreeMessage(actualLogs)
             if (scenario.name === 'team-task-inbox') verifyTeamTaskInbox(actualLogs)
@@ -1716,9 +1724,9 @@ describe('headless recorded-session snapshots', () => {
       const stderrSidecar = join(scenario.dir, 'stderr.expected.txt')
       const hasStderrSidecar = existsSync(stderrSidecar)
       const expectedStderr = hasStderrSidecar
-        ? normalizeStderrPaths(await readFile(stderrSidecar, 'utf8'))
+        ? normalizeStderr(await readFile(stderrSidecar, 'utf8'))
         : stderrFromSession(stderrLog)
-      const actualStderr = hasStderrSidecar ? normalizeStderrPaths(result.stderr) : result.stderr
+      const actualStderr = hasStderrSidecar ? normalizeStderr(result.stderr) : result.stderr
       const actualContext = contextOf(actualLogs.map(log => log.content))
 
       if (writesCurrentSessionFixtures(scenario.manifest, mode)) {

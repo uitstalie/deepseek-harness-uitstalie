@@ -1,15 +1,5 @@
 dsh: warning: 1 entry did not activate
 hooks-codex (@deepseek-ai/dsh-hooks-codex): Error: hooks-codex: could not load hook config "./codex-hooks.json": SyntaxError: invalid codex regex matcher "[" on event "PreToolUse"
-    at new apply ({{repo}}/packages/experimental/hooks-codex/src/index.ts:106:11)
-    at Fiber.execute ({{repo}}/vendor/cordis/src/fiber.ts:280:30)
-    at <anonymous> ({{repo}}/vendor/cordis/src/fiber.ts:394:45)
 SyntaxError: invalid codex regex matcher "[" on event "PreToolUse"
-    at parseCodexConfig ({{repo}}/packages/experimental/hooks-codex/src/config.ts:79:43)
-    at new apply ({{repo}}/packages/experimental/hooks-codex/src/index.ts:98:20)
-    at Fiber.execute ({{repo}}/vendor/cordis/src/fiber.ts:280:30)
-    at <anonymous> ({{repo}}/vendor/cordis/src/fiber.ts:394:45)
-    at composeError ({{repo}}/vendor/cordis/src/utils.ts:282:25)
-    at Fiber._execute ({{repo}}/vendor/cordis/src/fiber.ts:386:12)
-    at Fiber._reload ({{repo}}/vendor/cordis/src/fiber.ts:713:20)
 dsh: reasoning:
 The user wants me to reply with exactly the word "PONG" and not use any tools.
