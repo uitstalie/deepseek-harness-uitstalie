@@ -70,8 +70,7 @@ async function serializeMessages(options: GenerateOptions, assets: RequestAssets
       out.push({ role: 'user', content: text })
     } else {
       // 有图：OpenAI 的 content 数组形态；解析失败的图用占位文本降级
-      const parts: JsonValue[] = []
-      if (text) parts.push({ type: 'text', text })
+      const parts: JsonValue[] = [{ type: 'text', text }]
       for (const block of images) {
         const resolved = await assets.image(block.attachment)
         parts.push(resolved
