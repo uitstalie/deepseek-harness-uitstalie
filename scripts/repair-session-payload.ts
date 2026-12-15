@@ -330,7 +330,7 @@ export function repairSessionsRoot(
   }
   const reports: RepairReport[] = []
   for (const logPath of logs) {
-    if (Date.now() - statSync(logPath).mtimeMs < activeWindow) {
+    if (activeWindow > 0 && Date.now() - statSync(logPath).mtimeMs < activeWindow) {
       reports.push(skip(logPath, 'written within the active window'))
       continue
     }

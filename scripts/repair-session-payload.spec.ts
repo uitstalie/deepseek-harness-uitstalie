@@ -145,6 +145,21 @@ it('reports one entry per session log and rewrites only what needs repair', () =
   expect(reports.find(report => report.log === join(fine, 'session.v4.jsonl.zstd'))?.skipped).toBeDefined()
 })
 
+it('does not treat a future mtime as active when the active window is disabled', () => {
+  const root = mkdtempSync(join(tmpdir(), 'repair-session-payload-future-'))
+  roots.push(root)
+  const file = join(root, 'session-v4', 'session.v4.jsonl.zstd')
+  mkdirSync(join(root, 'session-v4'), { recursive: true })
+  writeFileSync(file, encodeLog([JSON.stringify(image(MISSING))]))
+  const future = new Date(Date.now() + 60_000)
+  utimesSync(file, future, future)
+  const reports = repairSessionsRoot(root, {
+    apply: true, attachmentsRoot: join(root, 'attachments'), skipModifiedWithinMs: 0,
+  })
+  expect(reports).toHaveLength(1)
+  expect(reports[0]?.applied).toBe(true)
+})
+
 it('repairs through the command entry point and reports success', () => {
   const root = mkdtempSync(join(tmpdir(), 'repair-session-payload-cli-'))
   roots.push(root)

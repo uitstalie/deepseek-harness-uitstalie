@@ -16,12 +16,18 @@ vi.mock('node:child_process', async (importOriginal) => {
     }),
   }
 })
-vi.mock('node:fs', async importOriginal => ({
-  ...await importOriginal<typeof import('node:fs')>(),
-  existsSync: vi.fn(() => true),
-  readdirSync: vi.fn(() => []),
-  readFileSync: vi.fn(() => JSON.stringify({ version: '1.0.0' })),
-}))
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...original,
+    existsSync: vi.fn((path: Parameters<typeof original.existsSync>[0]) => {
+      const value = String(path)
+      return value.includes('/lib/') || value.includes('\\lib\\') || original.existsSync(path)
+    }),
+    readdirSync: vi.fn(() => []),
+    readFileSync: vi.fn(() => JSON.stringify({ version: '1.0.0' })),
+  }
+})
 vi.mock('node:module', () => ({ createRequire: () => () => 'fixture-electron' }))
 vi.mock('../scripts/development-app.ts', () => ({ prepareDevelopmentApp: vi.fn(() => 'fixture-macos-launcher') }))
 vi.mock('../scripts/development-project.ts', () => ({ prepareDevelopmentProject: vi.fn() }))

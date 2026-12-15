@@ -926,7 +926,8 @@ describe('OpenTelemetrySessionBackend per-batch record format', () => {
     const capture = async (recordFormat: 'per-event' | 'per-batch'): Promise<Capture[]> => {
       const { url, captures } = await mockCollector()
       const { ctx, fiber } = await boot(url, { recordFormat })
-      const parent = await createLiveSession(ctx, { id: brandString<SessionId>('parity-parent'), meta: { cwd: '/tmp/parity' } })
+      const createdAt = 1_800_000_000_000
+      const parent = await createLiveSession(ctx, { id: brandString<SessionId>('parity-parent'), meta: { cwd: '/tmp/parity', createdAt } })
       parent.append('turn/start', { turn: 1 })
       const childId = brandString<SessionId>('parity-child')
       const child = await createLiveSession(ctx, { id: childId, seed: parent.snapshotEvents(),
