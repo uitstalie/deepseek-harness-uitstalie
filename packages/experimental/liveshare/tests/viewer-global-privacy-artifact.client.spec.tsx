@@ -12,6 +12,7 @@ import type { ViewerAnswer, ViewerCallRequest } from '../src/viewer-channel.ts'
 import { createFixtureFaces } from './viewer-fixture.client.ts'
 import type { FixtureWorld } from './viewer-fixture.client.ts'
 import { installViewerInputFixture, promptEcho } from './viewer-input-fixture.client.ts'
+import { VIEWER_ARTIFACT_TEST_TIMEOUT_MS } from './viewer-artifact-timeout.client.ts'
 import type { ViewerInputFixture } from './viewer-input-fixture.client.ts'
 import { installViewerRelay } from './viewer-relay.client.ts'
 
@@ -221,5 +222,5 @@ describe('Assembled viewer page global configuration privacy', () => {
     await act(async () => { owner?.completeReply('fx-alpha') })
     await waitFor(() => { expect(document.body.textContent).toContain(`回声：${text}`) }, { timeout: 15_000 })
     expect(dispatch).not.toHaveBeenCalled()
-  }, 180_000)
+  }, VIEWER_ARTIFACT_TEST_TIMEOUT_MS)
 })

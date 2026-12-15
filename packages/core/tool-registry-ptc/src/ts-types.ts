@@ -272,9 +272,9 @@ function isSchemaTypeList(value: unknown): value is string[] {
 
 function renderGeneralJsonSchema(schema: unknown, indent: number): string {
   if (!isSchemaRecord(schema)) throw new Error('JSON-Schema node must be an object')
-  const definitions = isSchemaRecord(schema.$defs)
-    ? schema.$defs
-    : isSchemaRecord(schema.definitions) ? schema.definitions : undefined
+  let definitions: Record<string, unknown> | undefined
+  if (isSchemaRecord(schema.$defs)) definitions = schema.$defs
+  else if (isSchemaRecord(schema.definitions)) definitions = schema.definitions
   const render = (node: unknown, level: number, depth: number, references: ReadonlySet<string>): string => {
     if (!isSchemaRecord(node)) throw new Error('JSON-Schema node must be an object')
     if (depth > 256) throw new Error('JSON-Schema nesting exceeds the renderer limit')

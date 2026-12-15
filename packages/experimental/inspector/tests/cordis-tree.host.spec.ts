@@ -25,6 +25,10 @@ import { InspectorSourceRegistry } from '../src/worker/bridge/hub.ts'
 import { ClientRuntimeRouter } from '../src/worker/bridge/runtime-rpc.ts'
 import { ClientSourceRouter } from '../src/worker/bridge/source-rpc.ts'
 import { InspectorClientFixture } from './fixtures/client-source.host.ts'
+import { COVERAGE_TEST_TIMEOUT_ENV, coverageTestTimeoutOptions } from '../../../../scripts/coverage-partitions.ts'
+
+// A fixture request must retain the test lane's deadline under instrumented CI load.
+const CDP_CALL_TIMEOUT_MS = coverageTestTimeoutOptions(process.env[COVERAGE_TEST_TIMEOUT_ENV]).testTimeout ?? 5_000
 
 interface CdpMessage {
   readonly id?: number
@@ -68,7 +72,7 @@ class CdpClient {
   call(method: string, params: Record<string, unknown> = {}): Promise<CdpMessage> {
     const id = ++this.nextId
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { reject(new Error(`CDP call timed out: ${method}`)) }, 5_000)
+      const timer = setTimeout(() => { reject(new Error(`CDP call timed out: ${method}`)) }, CDP_CALL_TIMEOUT_MS)
       this.pending.set(id, (message) => {
         clearTimeout(timer)
         this.pending.delete(id)

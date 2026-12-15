@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFixtureFaces } from './viewer-fixture.client.ts'
 import type { FixtureWorld } from './viewer-fixture.client.ts'
 import { installViewerInputFixture, promptEcho } from './viewer-input-fixture.client.ts'
+import { VIEWER_ARTIFACT_TEST_TIMEOUT_MS } from './viewer-artifact-timeout.client.ts'
 import type { ViewerInputFixture } from './viewer-input-fixture.client.ts'
 import { installViewerRelay } from './viewer-relay.client.ts'
 
@@ -212,5 +213,5 @@ describe('Assembled liveshare viewer page on a writable share', () => {
     }, { timeout: 15_000 })
     expect(document.body.textContent).toContain('仅可查看')
     expect(screen.queryByRole('button', { name: '停止生成' })).toBeNull()
-  }, 180_000)
+  }, VIEWER_ARTIFACT_TEST_TIMEOUT_MS)
 })

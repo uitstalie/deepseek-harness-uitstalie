@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createFixtureFaces } from './viewer-fixture.client.ts'
 import type { FixtureWorld } from './viewer-fixture.client.ts'
 import { installViewerInputFixture } from './viewer-input-fixture.client.ts'
+import { VIEWER_ARTIFACT_TEST_TIMEOUT_MS } from './viewer-artifact-timeout.client.ts'
 import type { ViewerInputFixture } from './viewer-input-fixture.client.ts'
 import { installViewerRelay } from './viewer-relay.client.ts'
 
@@ -186,5 +187,5 @@ describe('Assembled liveshare viewer page', () => {
     // A slow runner measured 102 s for this mount, and the coverage lanes competing
     // for CPU took the 120 s default past its limit; the budget grows and every
     // assertion stays unchanged.
-  }, 180_000)
+  }, VIEWER_ARTIFACT_TEST_TIMEOUT_MS)
 })

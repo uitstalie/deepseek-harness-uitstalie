@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createFixtureFaces } from './viewer-fixture.client.ts'
 import { installViewerInputFixture } from './viewer-input-fixture.client.ts'
+import { VIEWER_ARTIFACT_TEST_TIMEOUT_MS } from './viewer-artifact-timeout.client.ts'
 import { installViewerRelay } from './viewer-relay.client.ts'
 
 /** The generated contribution is a build artifact; the mount boundary is what this face test covers. */
@@ -108,5 +109,5 @@ describe('Assembled liveshare viewer page prompting an unprepared branch', () =>
     expect(document.querySelectorAll('[data-slot="sidebar.session.row.leading"] [data-liveshare-fork-marker]')).toHaveLength(1)
     expect(document.querySelector('[role="treeitem"][aria-selected="true"]')).toBe(childRow)
     expect(composer.textContent).toContain('hello')
-  }, 180_000)
+  }, VIEWER_ARTIFACT_TEST_TIMEOUT_MS)
 })
