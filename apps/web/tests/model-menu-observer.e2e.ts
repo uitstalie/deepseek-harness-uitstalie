@@ -14,6 +14,18 @@ declare global {
 }
 
 const OVERLAY = fileURLToPath(new URL('./default-model.overlay.yml', import.meta.url))
+function providerModels(provider: { prefix: string }, providerIndex: number) {
+  return Array.from({ length: 7 }, (_, index) => {
+    if (providerIndex === 0 && index === 0) {
+      return { id: 'origin-large', name: 'Origin Large', reasoningEfforts: {
+        off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max',
+      } }
+    }
+    const suffix = index === 6 ? ' with a long name that exceeds the model card width' : ''
+    return { id: `${provider.prefix.toLowerCase()}-model-${index + 1}`, name: `${provider.prefix} Model ${index + 1}${suffix}` }
+  })
+}
+
 const PROVIDERS = [
   { id: 'origin-gateway', name: 'Origin Gateway', prefix: 'Origin' },
   { id: 'amber-gateway', name: 'Amber Gateway', prefix: 'Amber' },
@@ -21,11 +33,7 @@ const PROVIDERS = [
   { id: 'quartz-gateway', name: 'Quartz Gateway', prefix: 'Quartz' },
 ].map((provider, providerIndex) => ({
   ...provider,
-  models: Array.from({ length: 7 }, (_, index) => providerIndex === 0 && index === 0
-    ? { id: 'origin-large', name: 'Origin Large', reasoningEfforts: {
-      off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max',
-    } }
-    : { id: `${provider.prefix.toLowerCase()}-model-${index + 1}`, name: `${provider.prefix} Model ${index + 1}${index === 6 ? ' with a long name that exceeds the model card width' : ''}` }),
+  models: providerModels(provider, providerIndex),
 }))
 const EXPECTED_GROUPS = [
   { label: 'DeepSeek', rows: ['DeepSeek-V4-Flash', 'DeepSeek-V4-Flash-Vision-Exp'] },
