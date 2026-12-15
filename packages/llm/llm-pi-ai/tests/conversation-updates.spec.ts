@@ -191,6 +191,24 @@ describe('serialized conversation updates', () => {
     ])
   })
 
+  it('handles removal-only anchors and sibling deferred declarations', async () => {
+    const remove = createDeveloperMessage({ source: { kind: 'tool-registry' }, content: [
+      { type: 'text', text: 'note' }, { type: 'tool-removal', toolName: 'search' },
+    ] })
+    const removal = await send('anthropic', 'claude-opus-4-8', {
+      messages: [user('first'), remove], tools: [added],
+      toolHistory: { tools: [{ ...added, deferLoading: true }], updates: [{ messageId: remove.id, additions: [] }] },
+    })
+    expect(removal.requests).toHaveLength(1)
+    const update = addition()
+    const sibling = await send('anthropic', 'claude-opus-4-8', {
+      messages: [user('first'), update],
+      tools: [added, baseline],
+      toolHistory: { tools: [], updates: [{ messageId: update.id, additions: [added, baseline] }] },
+    })
+    expect(sibling.requests).toHaveLength(1)
+  })
+
   it.each([
     { provider: 'deepseek', modelId: 'deepseek-flash', field: 'messages', role: 'system' },
     { provider: 'moonshotai', modelId: 'kimi-k3', field: 'messages', role: 'system' },

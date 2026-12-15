@@ -59,6 +59,8 @@ import type {
 import type { AttachmentStore, ImageAttachmentRef } from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { idleWatchdog, timeoutOf } from '@deepseek-ai/dsh-timeout'
+import { snapshotJsonValue } from '@deepseek-ai/dsh-util-values'
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { ResolvedPiAiProviderProfile } from './config.ts'
 import { requestImageTarget, toPiContext } from './context.ts'
 import { resolveImageRequestBudget } from './image-policy.ts'
@@ -66,7 +68,7 @@ import { conversationUpdates, createModels, getSupportedThinkingLevels } from '.
 import { toStreamChunks } from './stream.ts'
 import { bindThinkingToPrefix } from './prefix-binding.ts'
 import type { PrefixDigests } from './prefix-binding.ts'
-import type { PiAiRequestHeaderContext } from './types.ts'
+import type { PiAiRequestContext } from './types.ts'
 
 /** Name of the first tool a developer tool-addition activates, if any. */
 function firstAddedToolName(messages: readonly RequestMessage[]): string | undefined {
@@ -121,7 +123,17 @@ export interface PiAiAdapterOptions {
    * @param headers - request-owned headers initialized from the profile.
    * @returns headers to pass to pi-ai after applying Harness attribution.
    */
-  prepareHeaders?: (request: PiAiRequestHeaderContext, headers: Headers) => Headers
+  prepareHeaders?: (request: PiAiRequestContext, headers: Headers) => Headers
+  /**
+   * Synchronously prepare this call's top-level request-body fields before
+   * dispatch. The input is a fresh copy of the profile's `body` fields. Throws
+   * fail the call with REQUEST_BODY before inference I/O. Do not retain the
+   * returned object after returning.
+   * @param request - immutable routing metadata from the prepared call.
+   * @param body - request-owned top-level body fields initialized from the profile.
+   * @returns top-level fields merged over the request body pi-ai serializes.
+   */
+  prepareBody?: (request: PiAiRequestContext, body: Record<string, JsonValue>) => Record<string, JsonValue>
   /** Resolve the optional durable attachment service at request time. */
   resolveAttachments?: () => AttachmentStore | undefined
   /** Bridge one attachment reference into the current model-tool execution world. */
@@ -250,14 +262,27 @@ function reasoningInfo(
   }
 }
 
-/** Native header TypeErrors can echo credentials; other plugin errors own their public message. */
-function requestHeaderDiagnostic(error: unknown): string {
+/** Native request failures can echo secrets; other plugin errors own their public message. */
+function requestDiagnostic(error: unknown, kind: 'header' | 'body'): string {
   if (error instanceof TypeError) {
-    return 'TypeError during header preparation; check the contributing plugin\'s header names, values, and configuration'
+    return kind === 'header'
+      ? 'TypeError during header preparation; check the contributing plugin\'s header names, values, and configuration'
+      : 'TypeError during body preparation; check the contributing plugin\'s JSON values and configuration'
   }
   return error instanceof Error
     ? error.message
     : 'the contributing plugin threw a non-Error value; throw an Error with a safe diagnostic'
+}
+
+/** Routing metadata shared by the header and body preparation hooks. */
+function preparedRequestContext(options: GenerateOptions<string>, baseURL: string): PiAiRequestContext {
+  return Object.freeze({
+    provider: options.provider,
+    model: options.model,
+    baseURL,
+    ...options.sessionId === undefined ? {} : { sessionId: options.sessionId },
+    ...options.purpose === undefined ? {} : { purpose: options.purpose },
+  })
 }
 
 /** Prepare request-owned headers without allowing contributors to replace attribution. */
@@ -271,22 +296,50 @@ function requestHeaders(
     const initial = new Headers()
     // Profile aliases overwrite case-insensitively; the Headers constructor appends them.
     for (const [name, value] of Object.entries(configured ?? {})) initial.set(name, value)
-    const request: PiAiRequestHeaderContext = Object.freeze({
-      provider: options.provider,
-      model: options.model,
-      baseURL,
-      ...options.sessionId === undefined ? {} : { sessionId: options.sessionId },
-      ...options.purpose === undefined ? {} : { purpose: options.purpose },
-    })
-    const headers = prepare === undefined ? initial : prepare(request, initial)
+    const headers = prepare === undefined ? initial : prepare(preparedRequestContext(options, baseURL), initial)
     for (const [name, value] of Object.entries(attributionHeaders())) headers.set(name, value)
     return Object.fromEntries(headers)
   } catch (error) {
     throw new LlmError(
-      `pi-ai request header preparation failed for provider "${options.provider}": ${requestHeaderDiagnostic(error)}`,
+      `pi-ai request header preparation failed for provider "${options.provider}": ${requestDiagnostic(error, 'header')}`,
       'REQUEST_HEADERS', { cause: error },
     )
   }
+}
+
+/** Prepare request-owned top-level body fields from the profile and contributors. */
+function requestBody(
+  configured: Readonly<Record<string, JsonValue>> | undefined,
+  options: GenerateOptions<string>,
+  baseURL: string,
+  prepare: PiAiAdapterOptions['prepareBody'],
+): Record<string, JsonValue> {
+  try {
+    const initial: Record<string, JsonValue> = configured === undefined ? {} : structuredClone(configured)
+    const candidate: unknown = prepare === undefined ? initial : prepare(preparedRequestContext(options, baseURL), initial)
+    if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) {
+      throw new Error('request body contributors must return a JSON object')
+    }
+    const snapshot = snapshotJsonValue(candidate)
+    if (snapshot === undefined) {
+      throw new Error('request body contributors must return JSON values')
+    }
+    return snapshot as Record<string, JsonValue>
+  } catch (error) {
+    throw new LlmError(
+      `pi-ai request body preparation failed for provider "${options.provider}": ${requestDiagnostic(error, 'body')}`,
+      'REQUEST_BODY', { cause: error },
+    )
+  }
+}
+
+/** Merge the prepared top-level fields over one serialized pi-ai request payload. */
+function applyRequestBody(payload: unknown, body: Readonly<Record<string, JsonValue>>): Record<string, unknown> {
+  /* v8 ignore next 3 -- every supported pi-ai protocol serializes a JSON object payload */
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    throw new LlmError('pi-ai request body fields need a JSON object payload', 'REQUEST_BODY')
+  }
+  return { ...(payload as Record<string, unknown>), ...body }
 }
 
 /**
@@ -500,11 +553,13 @@ export class PiAiAdapter extends LlmAdapter {
       const { context, digest } = bindThinkingToPrefix(converted, model.api, prefixDigests, manualThinking, (count) => {
         this.config.onThinkingOmitted?.({ provider: options.provider, model: options.model, count })
       })
+      const body = requestBody(profile.body, options, model.baseUrl, this.config.prepareBody)
       // The last response decides: pi-ai reports each one, and a call it
       // resends ends on the response to the request it sent last.
       let lastResponse: ProviderResponse | undefined
       const events = snapshot.models.streamSimple(model, context, {
         ...profileOptions(profile, reasoning, apiKey),
+        ...Object.keys(body).length === 0 ? {} : { onPayload: (payload: unknown) => applyRequestBody(payload, body) },
         onResponse: (response) => { lastResponse = response },
         ...options.temperature === undefined ? {} : { temperature: options.temperature },
         ...options.maxTokens === undefined ? {} : { maxTokens: options.maxTokens },

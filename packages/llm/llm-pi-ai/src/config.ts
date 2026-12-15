@@ -23,7 +23,8 @@ import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { resolveRetryPolicy, RetryPolicySchema } from '@deepseek-ai/dsh-llm'
 import type { ResolvedRetryPolicy, RetryPolicyConfig } from '@deepseek-ai/dsh-llm'
-import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
+import { deepEqualJson, snapshotJsonValue } from '@deepseek-ai/dsh-util-values'
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import {
   CACHE_CONTROL_FORMATS,
   CHAT_TEMPLATE_VARS,
@@ -46,6 +47,7 @@ import type {
   RouteCatalog,
 } from './catalog.ts'
 import { buildProvider, supportedProtocols } from './provider.ts'
+import type { PiAiCatalogSource } from './catalog-source.ts'
 
 /** Default maximum idle interval while an adapter stream read is outstanding. */
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300_000
@@ -119,6 +121,14 @@ export interface PiAiProviderProfile {
   /** Endpoint for this route's models; defaults to the installed catalog's endpoint. */
   baseURL?: string
   /**
+   * External model catalog reference, `<source id>:<provider id>`, such as
+   * `models-dev:deepseek`. When the referenced source describes the provider,
+   * its model list decides the route's catalog and its entries override the
+   * installed pi-ai catalog's fields; an explicit `models` list still replaces
+   * the served catalog. A reference to an unregistered source is refused.
+   */
+  catalog?: string
+  /**
    * This route's model catalog. Omission serves the installed catalog for the
    * route unchanged; an explicit list replaces it, each entry defaulting its
    * unset fields from the installed model of the same id.
@@ -166,6 +176,12 @@ export interface PiAiProviderProfile {
   defaultInput?: PiAiModality[]
   /** Provider request headers, validated against Fetch when the profile resolves; Harness attribution wins reserved names. */
   headers?: Record<string, string>
+  /**
+   * Top-level JSON request-body fields merged over the request body pi-ai
+   * serializes for this route. Route fields win on key collision. The value
+   * must be a JSON object whose members round-trip through JSON.
+   */
+  body?: Record<string, unknown>
   /** Provider-neutral pi-ai reasoning level. */
   reasoning?: ModelThinkingLevel
   /** Token budgets used by reasoning providers that support them. */
@@ -217,7 +233,7 @@ export interface PiAiProviderProfile {
 
 /** Validated profile with its route stamped and every adapter-owned default resolved. */
 export interface ResolvedPiAiProviderProfile
-  extends Omit<PiAiProviderProfile, 'apiKeyEnv' | 'retryPolicy' | 'models' | 'displayName' | 'requestImageMaxBytes'> {
+  extends Omit<PiAiProviderProfile, 'apiKeyEnv' | 'retryPolicy' | 'models' | 'displayName' | 'requestImageMaxBytes' | 'body'> {
   /** Harness route key and the `Models` collection key (the configuration dict key). */
   provider: string
   /** Resolved display name for selectors and configuration surfaces. */
@@ -240,6 +256,8 @@ export interface ResolvedPiAiProviderProfile
   maxImageBytes?: number
   /** Immutable retry policy captured with this provider route. */
   retryPolicy: ResolvedRetryPolicy
+  /** Detached JSON request-body fields; absent when none are configured. */
+  body?: Record<string, JsonValue>
   /**
    * The pi-ai provider containing this route's serviceable models. Absent when
    * a stored route cannot be constructed; its configuration remains editable.
@@ -381,6 +399,7 @@ const profile = z.object({
   displayName: z.string(),
   api: z.union(supportedProtocols()),
   baseURL: z.string(),
+  catalog: z.string(),
   models: z.array(modelProfile),
   modelOverrides: z.dict(modelOverride),
   compat: compatProfile,
@@ -388,6 +407,7 @@ const profile = z.object({
   defaultMaxTokens: z.number().step(1).min(1).default(DEFAULT_MAX_TOKENS),
   defaultInput: z.array(z.union(MODALITIES)).default([...DEFAULT_INPUT]),
   headers: z.dict(z.string()),
+  body: z.dict(z.any()),
   reasoning: z.union(THINKING_LEVELS),
   thinkingBudgets,
   cacheRetention: z.union(['none', 'short', 'long']),
@@ -482,17 +502,63 @@ function assertValidHeaders(provider: string, headers: Readonly<Record<string, s
   }
 }
 
+/** A parsed `catalog` reference: source id and provider id within that source. */
+interface CatalogReference {
+  readonly source: string
+  readonly provider: string
+}
+
+/**
+ * Parse a profile's `catalog` reference.
+ * @param provider - route key, for diagnostics.
+ * @param reference - configured `<source id>:<provider id>` text.
+ * @returns the source and provider ids.
+ * @throws {PiAiCatalogError} when the text is not `<source>:<provider>` with both parts non-empty.
+ */
+function parseCatalogReference(provider: string, reference: string): CatalogReference {
+  const separator = reference.indexOf(':')
+  const source = separator < 0 ? '' : reference.slice(0, separator)
+  const providerId = separator < 0 ? '' : reference.slice(separator + 1)
+  if (source.length === 0 || providerId.length === 0) {
+    throw new PiAiCatalogError(
+      `llm-pi-ai: provider "${provider}" catalog "${reference}" must be "<source>:<provider>" with both parts non-empty`,
+    )
+  }
+  return { source, provider: providerId }
+}
+
+/**
+ * Validate and detach a profile's request-body fields.
+ * @param provider - route key, for diagnostics.
+ * @param body - configured top-level body fields.
+ * @returns the detached JSON object, or undefined when absent or empty.
+ * @throws {Error} when the value is not a plain JSON object or a member cannot round-trip through JSON.
+ */
+function resolveBody(provider: string, body: unknown): Record<string, JsonValue> | undefined {
+  if (body === undefined) return undefined
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new Error(`llm-pi-ai: provider "${provider}" body must be a JSON object`)
+  }
+  const snapshot = snapshotJsonValue(body)
+  if (snapshot === undefined) {
+    throw new Error(`llm-pi-ai: provider "${provider}" body must contain only JSON values`)
+  }
+  return Object.keys(snapshot).length === 0 ? undefined : snapshot as Record<string, JsonValue>
+}
+
 /**
  * Resolve scalar defaults and materialize each route's serviceable models.
  * Deferred catalog validation retains diagnostics without deleting configured
  * routes. An omitted dict resolves to the empty, dormant route set.
  * @param providers - configured provider profiles keyed by route.
  * @param validation - writes require a complete catalog; stored reads retain catalog diagnostics.
+ * @param catalogs - registered external catalog sources by source id, consulted for routes naming `catalog`.
  * @returns validated profiles in configuration order.
  */
 export function resolveProfiles(
   providers: Readonly<Record<string, PiAiProviderProfile>> | undefined,
   validation: 'strict' | 'deferred' = 'strict',
+  catalogs?: ReadonlyMap<string, PiAiCatalogSource>,
 ): Map<string, ResolvedPiAiProviderProfile> {
   if (Array.isArray(providers)) {
     throw new Error('llm-pi-ai: providers is now a dict keyed by provider route, not an array of profiles')
@@ -515,6 +581,7 @@ export function resolveProfiles(
       throw new Error(`llm-pi-ai: provider "${provider}" has an empty displayName`)
     }
     assertValidHeaders(provider, source.headers)
+    const body = resolveBody(provider, source.body)
     const streamIdleTimeoutMs = source.streamIdleTimeoutMs ?? DEFAULT_STREAM_IDLE_TIMEOUT_MS
     if (!Number.isFinite(streamIdleTimeoutMs)
       || streamIdleTimeoutMs <= 0
@@ -569,6 +636,18 @@ export function resolveProfiles(
     let piProvider: Provider | undefined
     let catalogError: string | undefined
     try {
+      let externalModels: readonly PiAiModelProfile[] | undefined
+      if (source.catalog !== undefined) {
+        const reference = parseCatalogReference(provider, source.catalog)
+        const external = catalogs?.get(reference.source)
+        if (external === undefined) {
+          throw new PiAiCatalogError(
+            `llm-pi-ai: provider "${provider}" catalog "${source.catalog}" names catalog source "${reference.source}",`
+            + ' which is not registered',
+          )
+        }
+        externalModels = external.provider(reference.provider)?.models
+      }
       catalog = resolveRouteModels({
         provider,
         ...source.api === undefined ? {} : { api: source.api },
@@ -576,6 +655,7 @@ export function resolveProfiles(
         ...source.models === undefined ? {} : { models: source.models },
         ...source.modelOverrides === undefined ? {} : { modelOverrides: source.modelOverrides },
         ...source.compat === undefined ? {} : { compat: source.compat },
+        ...externalModels === undefined ? {} : { externalModels },
         defaultInput,
         defaultContextWindow: source.defaultContextWindow ?? DEFAULT_CONTEXT_WINDOW,
         defaultMaxTokens: source.defaultMaxTokens ?? DEFAULT_MAX_TOKENS,
@@ -593,9 +673,13 @@ export function resolveProfiles(
       if (validation === 'strict' || !(error instanceof PiAiCatalogError)) throw error
       catalogError ??= error.message
     }
-    const { apiKeyEnv, retryPolicy, models: _models, displayName: _displayName, requestImageMaxBytes, ...rest } = source
+    const {
+      apiKeyEnv, retryPolicy, models: _models, displayName: _displayName, requestImageMaxBytes,
+      body: _body, ...rest
+    } = source
     resolved.set(provider, {
       ...rest,
+      ...body === undefined ? {} : { body },
       ...requestImageMaxBytes === undefined ? {} : { maxImageBytes: requestImageMaxBytes },
       provider,
       displayName,

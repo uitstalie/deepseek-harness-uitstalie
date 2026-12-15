@@ -752,6 +752,8 @@ export interface RouteCatalogRequest {
   baseURL?: string
   /** Configured catalog; absent means the whole installed catalog for this route. */
   models?: readonly PiAiModelProfile[]
+  /** Model entries from the route's external catalog source, when its `catalog` reference resolved. */
+  externalModels?: readonly PiAiModelProfile[]
   /** Installed-catalog customizations by model id; only meaningful while `models` is absent. */
   modelOverrides?: Readonly<Record<string, PiAiModelOverride>>
   /** Route-level wire-compatibility switches, landing on each model whose protocol declares them; entries override per field. */
@@ -941,6 +943,29 @@ export interface RouteCatalog {
 }
 
 /**
+ * Merge one model entry over a catalog base entry. Fields the entry leaves
+ * absent (including a schema-materialized empty `input` list) keep the base
+ * entry's value; `compat` switches merge per field.
+ * @param base - the catalog entry this model inherits from, when one exists.
+ * @param entry - the more specific entry (configured model or model override).
+ * @returns the merged entry, or the entry itself when no base exists.
+ */
+function mergeModelEntry(base: PiAiModelProfile | undefined, entry: PiAiModelProfile): PiAiModelProfile {
+  if (base === undefined) return entry
+  const merged: PiAiModelProfile = { ...base, ...entry, id: entry.id }
+  const input = declaredInput(entry.input)
+  if (input === undefined && base.input !== undefined) merged.input = base.input
+  if (entry.name === undefined && base.name !== undefined) merged.name = base.name
+  if (entry.contextWindow === undefined && base.contextWindow !== undefined) merged.contextWindow = base.contextWindow
+  if (entry.maxTokens === undefined && base.maxTokens !== undefined) merged.maxTokens = base.maxTokens
+  if (entry.reasoningEfforts === undefined && base.reasoningEfforts !== undefined) merged.reasoningEfforts = base.reasoningEfforts
+  if (base.compat !== undefined || entry.compat !== undefined) {
+    merged.compat = { ...base.compat, ...entry.compat }
+  }
+  return merged
+}
+
+/**
  * Materialize one route's catalog by merging the installed catalog defaults
  * under the configured entries. A route with no configured `models` serves the
  * installed catalog unchanged, which is what keeps an existing
@@ -956,6 +981,14 @@ export function resolveRouteModels(
   const { provider } = request
   const defaults = catalogModels(provider)
   const providerBaseUrl = catalogProvider(provider)?.baseUrl
+  const external = request.externalModels !== undefined && request.externalModels.length > 0
+    ? request.externalModels
+    : undefined
+  const externalById = new Map((external ?? []).map(entry => [entry.id, entry]))
+  const catalogIds = external === undefined
+    ? new Set(defaults.keys())
+    : new Set(external.map(entry => entry.id))
+  const catalogLabel = external === undefined ? 'installed catalog' : 'catalog'
   // An absent `models` key and an empty one are the same request: the config
   // schema materializes `[]` for the absent case, and an empty catalog could
   // serve no request anyway, so both mean "serve the installed catalog".
@@ -966,16 +999,16 @@ export function resolveRouteModels(
   // after catalog removal rather than silently disappearing.
   for (const [id, override] of Object.entries(overrides)) {
     if (id.length === 0) invalid(provider, 'has a modelOverrides entry with an empty model id')
-    if (defaults.size === 0) {
-      invalid(provider, `sets modelOverrides for "${id}", but the installed catalog does not describe this route;`
+    if (catalogIds.size === 0) {
+      invalid(provider, `sets modelOverrides for "${id}", but the ${catalogLabel} does not describe this route;`
         + ' a declared route spells every model out in its models list')
     }
     if (configured.length > 0) {
       invalid(provider, `sets modelOverrides for "${id}" beside a models list; models already replaces the served`
         + ' catalog, so declare the fields on its entries')
     }
-    if (!defaults.has(id)) {
-      const message = `modelOverrides names "${id}", which the installed catalog does not describe`
+    if (!catalogIds.has(id)) {
+      const message = `modelOverrides names "${id}", which the ${catalogLabel} does not describe`
       if (validation === 'strict') invalid(provider, message)
       modelErrors.set(id, `llm-pi-ai: provider "${provider}" ${message}`)
     }
@@ -989,11 +1022,25 @@ export function resolveRouteModels(
   // An override becomes the catalog entry's configuration, so everything a
   // models entry may declare — capacities, efforts, compat — resolves through
   // the same path with the same diagnostics and request-default semantics.
-  const entries: readonly PiAiModelProfile[] = configured.length > 0
-    ? configured
-    : [...defaults.values()].map(model => ({ id: model.id, ...overrides[model.id] }))
+  let entries: readonly { entry: PiAiModelProfile; explicitMaxTokens: boolean }[]
+  if (configured.length > 0) {
+    entries = configured.map(entry => ({
+      entry: mergeModelEntry(externalById.get(entry.id), entry),
+      explicitMaxTokens: entry.maxTokens !== undefined,
+    }))
+  } else if (external === undefined) {
+    entries = [...defaults.values()].map(model => ({
+      entry: { id: model.id, ...overrides[model.id] },
+      explicitMaxTokens: overrides[model.id]?.maxTokens !== undefined,
+    }))
+  } else {
+    entries = external.map(entry => ({
+      entry: mergeModelEntry(entry, { id: entry.id, ...overrides[entry.id] }),
+      explicitMaxTokens: overrides[entry.id]?.maxTokens !== undefined,
+    }))
+  }
   if (entries.length === 0) {
-    invalid(provider, 'resolves no models; the installed catalog does not describe this route, so its models'
+    invalid(provider, `resolves no models; the ${catalogLabel} does not describe this route, so its models`
       + ' must be listed in configuration')
   }
   const routeApi = sharedCatalogApi(defaults)
@@ -1003,7 +1050,7 @@ export function resolveRouteModels(
   assertOfferedCompatFields(provider, 'route', request.compat)
   const seen = new Set<string>()
   const configuredMaxTokens = new Map<string, number>()
-  const resolveEntry = (entry: PiAiModelProfile): Model<Api> => {
+  const resolveEntry = (entry: PiAiModelProfile, explicitMaxTokens: boolean): Model<Api> => {
     assertOfferedCompatFields(provider, `model "${entry.id}"`, entry.compat)
     if (entry.id.length === 0) invalid(provider, 'has a model with an empty id')
     if (seen.has(entry.id)) invalid(provider, `lists model "${entry.id}" more than once`)
@@ -1032,7 +1079,7 @@ export function resolveRouteModels(
     }
     // Only a value the profile named is a deployment choice; the catalog's is
     // the model's capability and stays out of request defaults.
-    if (entry.maxTokens !== undefined) configuredMaxTokens.set(entry.id, entry.maxTokens)
+    if (explicitMaxTokens && entry.maxTokens !== undefined) configuredMaxTokens.set(entry.id, entry.maxTokens)
     return {
       // The installed entry lays the floor, and the fields below override it.
       // Enumerating instead would silently drop every `Model` field this
@@ -1054,10 +1101,10 @@ export function resolveRouteModels(
     }
   }
   const models: Model<Api>[] = []
-  for (const entry of entries) {
+  for (const { entry, explicitMaxTokens } of entries) {
     let model: Model<Api>
     try {
-      model = resolveEntry(entry)
+      model = resolveEntry(entry, explicitMaxTokens)
     } catch (error) {
       if (validation === 'strict' || !(error instanceof PiAiCatalogError)) throw error
       modelErrors.set(entry.id, error.message)

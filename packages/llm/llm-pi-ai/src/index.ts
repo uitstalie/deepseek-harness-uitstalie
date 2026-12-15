@@ -87,22 +87,26 @@ import { INVALID_CREDENTIAL_CODE, LlmError, resolveImageAttachmentAccess } from 
 import type { AdapterRegistrationHandle, DirectoryRegistrationHandle, LlmConfigurableProvider } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-fs'
 import { deepEqualJson } from '@deepseek-ai/dsh-util-values'
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { PiAiAdapter } from './adapter.ts'
 import { authContextFrom, credentialStoreFrom } from './auth.ts'
 import { catalogProvider, catalogProviderIds } from './catalog.ts'
+import { PiAiCatalogRegistry } from './catalog-source.ts'
+import type { PiAiCatalogSource } from './catalog-source.ts'
 import { assertServiceable, Config, resolveProfiles } from './config.ts'
-import type { ResolvedPiAiProviderProfile } from './config.ts'
+import type { PiAiProviderProfile, ResolvedPiAiProviderProfile } from './config.ts'
 import { discoverModels } from './discovery.ts'
 import type { StoredModelDiscoveryProfile } from './discovery.ts'
 import { registerPiAiFlows } from './login.ts'
 import { providerDefaultsOf } from './provider-data.ts'
 import { PiAiProviderRegistry, routesInEffect } from './registry.ts'
 import type { PiAiRowRoutes } from './registry.ts'
-import type { PiAiRequestHeaderContext } from './types.ts'
+import type { PiAiRequestContext } from './types.ts'
 
 export { PiAiAdapter } from './adapter.ts'
 export type { PiAiAdapterOptions } from './adapter.ts'
-export type { PiAiRequestHeaderContext } from './types.ts'
+export type { PiAiRequestContext, PiAiRequestHeaderContext } from './types.ts'
+export type { PiAiCatalogProvider, PiAiCatalogRegistration, PiAiCatalogSource, PiAiCatalogs } from './catalog-source.ts'
 export { Config } from './config.ts'
 export type {
   Options,
@@ -137,7 +141,25 @@ declare module '@deepseek-ai/cordis' {
      * @param next - continue header preparation through the remaining listeners.
      * @returns headers passed to pi-ai after Harness attribution is applied.
      */
-    'llm-pi-ai/request-headers'(request: PiAiRequestHeaderContext, headers: Headers, next: () => Headers): Headers
+    'llm-pi-ai/request-headers'(request: PiAiRequestContext, headers: Headers, next: () => Headers): Headers
+    /**
+     * Prepare top-level JSON request-body fields for one pi-ai inference call,
+     * excluding model discovery. Listeners run synchronously and must call
+     * next(); they may edit only the request-owned body and must not retain it.
+     * Throws fail the call with REQUEST_BODY before inference I/O. Non-TypeError
+     * messages are user-visible and must exclude secrets. TypeError details and
+     * non-Error values are replaced with safe guidance.
+     * @mode waterfall
+     * @param request - immutable routing metadata from the exact prepared call.
+     * @param body - fresh profile body fields, shared only within this dispatch.
+     * @param next - continue body preparation through the remaining listeners.
+     * @returns top-level fields merged over the request body pi-ai serializes.
+     */
+    'llm-pi-ai/request-body'(
+      request: PiAiRequestContext,
+      body: Record<string, JsonValue>,
+      next: () => Record<string, JsonValue>,
+    ): Record<string, JsonValue>
   }
 }
 
@@ -207,7 +229,9 @@ function directoryEntries(
 export function apply(ctx: Context, config: Config): void {
   ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
   const settingsNs = ctx.fiber.entry?.options.id ?? NS
-  let lastRaw: ReturnType<Config['providers']['get']> | undefined
+  let lastRaw: unknown
+  let catalogSources: ReadonlyMap<string, PiAiCatalogSource> = new Map()
+  let lastCatalogs: ReadonlyMap<string, PiAiCatalogSource> | undefined
   let memoized: ReadonlyMap<string, ResolvedPiAiProviderProfile> | undefined
   /**
    * The resolved profiles of this row's own dict, memoized by the raw
@@ -218,10 +242,15 @@ export function apply(ctx: Context, config: Config): void {
    * Scalar configuration errors still reject resolution.
    */
   const own = (): ReadonlyMap<string, ResolvedPiAiProviderProfile> => {
-    const raw = config.providers.get()
-    if (raw === lastRaw && memoized !== undefined) return memoized
-    const next = resolveProfiles(structuredClone(raw) as import('./config.ts').Options['providers'], 'deferred')
+    const raw = config.providers.get() as Readonly<Record<string, PiAiProviderProfile>>
+    if (raw === lastRaw && catalogSources === lastCatalogs && memoized !== undefined) return memoized
+    const next = resolveProfiles(
+      structuredClone(raw),
+      'deferred',
+      catalogSources,
+    )
     lastRaw = raw
+    lastCatalogs = catalogSources
     memoized = next
     return next
   }
@@ -298,6 +327,7 @@ export function apply(ctx: Context, config: Config): void {
     resolveApiKey,
     auth,
     prepareHeaders: (request, headers) => ctx.waterfall('llm-pi-ai/request-headers', request, headers, () => headers),
+    prepareBody: (request, body) => ctx.waterfall('llm-pi-ai/request-body', request, body, () => body),
     resolveAttachments: () => ctx.get('attachments'),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(
       attachments,
@@ -360,10 +390,24 @@ export function apply(ctx: Context, config: Config): void {
   // except the stored credential and deployment-owned headers: the curated UI
   // accepts neither, so an already-configured route supplies both inside the
   // Host rather than widening the discovery request.
-  ctx.llm.registerModelDiscovery(settingsNs, (request, signal) => discoverModels(
-    { ...request, ...signal === undefined ? {} : { signal } },
-    () => storedDiscoveryProfile(request.provider),
-  ))
+  ctx.llm.registerModelDiscovery(settingsNs, (request, signal) => {
+    if (request.provider !== undefined) {
+      const profile = profiles().get(request.provider)
+      if (profile?.piProvider !== undefined && profile.catalog !== undefined) {
+        return Promise.resolve(profile.piProvider.getModels().map(model => ({
+          id: model.id,
+          name: model.name,
+          contextWindow: model.contextWindow,
+          maxTokens: model.maxTokens,
+          inputModalities: [...model.input],
+        })))
+      }
+    }
+    return discoverModels(
+      { ...request, ...signal === undefined ? {} : { signal } },
+      () => storedDiscoveryProfile(request.provider),
+    )
+  })
   // Route effects bind to this apply fiber via the stable `ctx` reference,
   // even when a provider row's registration causes the swap. A bare
   // mount (zero routes) is the dormant posture: nothing registers until a
@@ -404,6 +448,21 @@ export function apply(ctx: Context, config: Config): void {
     }
   })
 
+  // Provides `ctx.piAiCatalogs` for as long as this row runs.
+  new PiAiCatalogRegistry(ctx, (next) => {
+    const previous = catalogSources
+    catalogSources = next
+    try {
+      ensureRegistrationFacts()
+      ensureDirectory()
+    } catch (error) {
+      catalogSources = previous
+      ensureRegistrationFacts()
+      ensureDirectory()
+      throw error
+    }
+  })
+
   // Provides `ctx.piAiProviders` for as long as this row runs.
   new PiAiProviderRegistry(ctx, (next) => {
     const previous = rows
@@ -418,5 +477,5 @@ export function apply(ctx: Context, config: Config): void {
       ensureDirectory()
       throw error
     }
-  })
+  }, () => catalogSources)
 }
