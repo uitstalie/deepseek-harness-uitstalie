@@ -829,6 +829,8 @@ test('start and run accept a task id and report the recorded decision', async ()
   await seedTask('task-start', {
     targetSessionId: String(superAgent.session.id),
     budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   })
   const started = await sessions(superAgent, {
     action: 'start', workspace: String(workspace.id), task: 'task-bound start', taskId: 'task-start',
@@ -849,6 +851,8 @@ test('run into a named live session counts the task budget and notes the dispatc
   await seedTask('task-run', {
     targetSessionId: String(target.session.id),
     budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   })
   const prompts: { readonly sessionId: string; readonly mode: string; readonly text: string }[] = []
   mounted.ctx.provide('sessionController' as never, {
@@ -891,6 +895,8 @@ test('run with an unadmitted instruction records the decision without linking a 
   await seedTask('task-refused', {
     targetSessionId: String(target.session.id),
     budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   })
   mounted.ctx.provide('sessionController' as never, {
     async create(): Promise<{ readonly sessionId: string }> {
