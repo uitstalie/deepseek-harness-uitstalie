@@ -588,10 +588,13 @@ export class LocalPtySession implements TerminalBackendSession {
         // The shell writes its prompt before it blocks on stdin, but the output
         // can trail the process state on a loaded host. A shell-pgid wait waits
         // for the handoff grace so a late prompt marker is not consumed by the
-        // next send; a foreground child's wait settles at the exact probe.
+        // next send; a foreground child's wait settles at the exact probe. A
+        // shell whose startup never showed a prompt marker has no learned group
+        // yet; its terminal pid is its process group on POSIX.
+        const shellGroupId = this.shellPgid ?? this.pid
         const promptPending = foreground !== undefined
           && !this.promptSeen
-          && foreground.processGroupId === this.shellPgid
+          && foreground.processGroupId === shellGroupId
         if (!promptPending || idleFor >= this.config.handoffGraceMs) {
           this.settleActive('stdin_read')
           return

@@ -730,6 +730,42 @@ describe('LocalPtySession readiness and output', () => {
     }
   })
 
+  it('holds the shell stdin wait when startup never showed a prompt marker', async () => {
+    vi.useFakeTimers()
+    const terminal = new FakeTerminal()
+    const inspector = new FakeInspector()
+    inspector.pgid = terminal.pid
+    const session = makeSession(terminal, inspector, config({
+      exactProbeAfterMs: 20,
+      idleSilenceMs: 200,
+      handoffGraceMs: 100,
+      timeoutMs: 300,
+    }))
+    try {
+      const startup = session.initialize()
+      await vi.advanceTimersByTimeAsync(0)
+      terminal.emitData('startup output')
+      inspector.waiting = true
+      await vi.advanceTimersByTimeAsync(120)
+      await startup
+      expect(session['shellPgid']).toBeUndefined()
+
+      inspector.waiting = false
+      const operation = session.startSend({ text: 'echo ready', submit: true })
+      let settled = false
+      void operation.done.then(() => { settled = true })
+      await vi.advanceTimersByTimeAsync(10)
+      inspector.waiting = true
+      await vi.advanceTimersByTimeAsync(20)
+      expect(settled).toBe(false)
+      terminal.emitData('\x1b]133;D;0\x07dsh> ')
+      await vi.advanceTimersByTimeAsync(10)
+      expect((await operation.done).waitReason).toBe('stdin_read')
+    } finally {
+      await session.close('delayed prompt cleanup')
+    }
+  })
+
   it('tracks a pre-write wait exit before exact probing begins', async () => {
     vi.useFakeTimers()
     const terminal = new FakeTerminal()
