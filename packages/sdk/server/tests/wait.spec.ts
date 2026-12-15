@@ -82,7 +82,7 @@ describe('SDK session/wait with parked child input', () => {
       ctx.subagents.interrupt(child.id, { kind: 'ancestor', agent: parent })
       release.resolve(undefined)
       await child.whenIdle()
-      await vi.waitFor(() => { expect(finished).toHaveBeenCalledOnce() })
+      await expect.poll(() => finished.mock.calls.length).toBe(1)
       await waiting
       expect(child.inbox.nextStep.length + child.inbox.nextTurn.length).toBeGreaterThan(0)
       expect(ctx.agents.get(child.id)).toBe(child)

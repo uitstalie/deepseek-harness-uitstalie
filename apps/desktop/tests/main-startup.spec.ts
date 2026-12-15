@@ -515,7 +515,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   harness.reset()
   const userData = mkdtempSync(join(tmpdir(), 'dsh-main-user-data-'))
-  onTestFinished(() => { rmSync(userData, { recursive: true, force: true }) })
+  onTestFinished(() => { rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }) })
   harness.app.getPath.mockImplementation(name => name === 'userData' ? userData : join(userData, `desktop-test-${name}`))
   vi.mocked(writeCrashReport).mockResolvedValue(join(harness.app.getPath('logs'), 'crash-test.log'))
   harness.dialog.showMessageBox.mockImplementation((options: { title?: string }) => {
