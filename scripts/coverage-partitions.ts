@@ -832,11 +832,12 @@ export class CoveragePartitionCoordinator {
       && this.standaloneFiles.length > 0
       && this.shard.index === this.shard.count
     let buckets: string[][]
-    if (standaloneShard && files.length === 1 && this.partitions > 1) {
-      // One standalone file cannot fill several file partitions; split its test
-      // cases across partitions instead, passing each partition its case share.
+    if (standaloneShard && files.length > 0 && this.partitions > 1) {
+      // Standalone files cannot fill the file partitions without leaving the
+      // heaviest one alone on a runner; split every file's test cases across
+      // the partitions instead, passing each partition its case share.
       this.splitStandalone = true
-      buckets = Array.from({ length: this.partitions }, () => [files[0] as string])
+      buckets = Array.from({ length: this.partitions }, () => [...files])
     } else {
       buckets = assignWeightedPartitions(files, weights, this.partitions)
     }
@@ -925,6 +926,7 @@ export class CoveragePartitionCoordinator {
       'exec',
       'vitest',
       'list',
+      '--filesOnly',
       `--config=${this.relativePath(configPath)}`,
       `--json=${this.relativePath(listedPath)}`,
     ], { npm_execpath: this.pnpmEntrypoint })

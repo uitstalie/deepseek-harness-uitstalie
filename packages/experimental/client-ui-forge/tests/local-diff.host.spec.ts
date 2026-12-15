@@ -1,7 +1,7 @@
 /** Local changes through real Git repositories: fork points, the four scopes, untracked files, new-side text, and the card's size. */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it as vitestIt, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { gitIn, inspectCheckout } from '../src/git.ts'
@@ -17,6 +17,56 @@ import { git, gitContext, plainSession, repository, sandboxRecord, scratch } fro
 
 const CONFIG: DiffConfig = {
   gitCommand: 'git', gitTimeoutMs: 10_000, graceMs: 500, maxOutputBytes: 1_048_576, maxDiffBytes: 1_048_576, maxUntrackedFiles: 100,
+}
+
+/** Select this partition's tests when the standalone shard splits one file. */
+const caseShare = (() => {
+  const raw = process.env.DSH_COVERAGE_CASE_SHARD
+  if (raw === undefined || raw === '') return undefined
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(raw)
+  if (match === null || Number(match[1]) > Number(match[2])) {
+    throw new Error(`DSH_COVERAGE_CASE_SHARD must be <index>/<count> with 1 <= index <= count, got ${JSON.stringify(raw)}.`)
+  }
+  return { index: Number(match[1]), count: Number(match[2]) }
+})()
+let nextCase = 0
+function selected(): boolean {
+  const position = nextCase++
+  return caseShare === undefined || position % caseShare.count === caseShare.index - 1
+}
+
+/** Register one test when this partition's case share selects it. */
+function it(name: string, fn: () => unknown): void {
+  if (selected()) vitestIt(name, fn)
+  else vitestIt.skip(name, () => {})
+}
+
+type EachRow = string | readonly unknown[]
+type EachCallback<T extends readonly unknown[]> = (name: string, fn: (...args: T) => unknown) => void
+
+function title(name: string, row: EachRow): string {
+  const args = typeof row === 'string' ? [row] : row
+  let index = 0
+  return name.replace(/%[sjo]/g, (token) => {
+    const value = args[index++]
+    return token === '%s' ? String(value) : JSON.stringify(value)
+  })
+}
+
+/** Register the selected rows of a table test. */
+function each(cases: readonly string[]): EachCallback<[string]>
+function each<T extends readonly unknown[]>(cases: readonly T[]): EachCallback<T>
+function each(cases: readonly EachRow[]): EachCallback<readonly unknown[]> {
+  const chosen: EachRow[] = []
+  const skipped: EachRow[] = []
+  for (const row of cases) (selected() ? chosen : skipped).push(row)
+  return (name, fn) => {
+    for (const row of chosen) {
+      const args = typeof row === 'string' ? [row] : row
+      vitestIt(title(name, row), () => fn(...args))
+    }
+    for (const row of skipped) vitestIt.skip(title(name, row), () => {})
+  }
 }
 
 /** Text files form the `test` layer and JSON files the `interface` layer. */
@@ -105,7 +155,7 @@ describe('forkPoint', () => {
     await expect(forkPoint(gitIn(ctx, CONFIG, await plainSession(repo), repo, signal), inspection, null)).resolves.toEqual({ commit: fork, label: 'origin/main', worktree: false })
   })
 
-  it.each([
+  each([
     ['its base branch', 'release', 'release'],
     ['the commit it started from', null, 'cccccc0'],
   ])('forks a worktree the Session created at its recorded base, named by %s', async (_label, from, label) => {
@@ -146,7 +196,7 @@ describe('chosenForkPoint', () => {
     await expect(chosenForkPoint(confined, 'refs/heads/topic')).resolves.toEqual({ commit: head, label: 'topic', worktree: false })
   })
 
-  it.each(['refs/heads/gone', 'refs/heads/feat@{1}', 'refs/remotes/origin/a..b'])('reports the missing base branch %s', async (ref) => {
+  each(['refs/heads/gone', 'refs/heads/feat@{1}', 'refs/remotes/origin/a..b'])('reports the missing base branch %s', async (ref) => {
     const { repo } = await forked(await directory())
     const confined = gitIn(await context(repo), CONFIG, await plainSession(repo), repo, signal)
 
@@ -163,7 +213,7 @@ describe('chosenForkPoint', () => {
     await expect(chosenForkPoint(confined, 'refs/heads/feat')).resolves.toBeNull()
   })
 
-  it.each(['HEAD', 'main', 'refs/tags/v1', 'refs/heads/', '--output=x'])('refuses %j, which names no branch', async (ref) => {
+  each(['HEAD', 'main', 'refs/tags/v1', 'refs/heads/', '--output=x'])('refuses %j, which names no branch', async (ref) => {
     const { repo } = await forked(await directory())
     const confined = gitIn(await context(repo), CONFIG, await plainSession(repo), repo, signal)
 
@@ -207,12 +257,13 @@ describe('baseBranches', () => {
 })
 
 describe('localDiff', () => {
-  it.each([
+  const diffCases: readonly (readonly [ForgeLocalScope, string | null, readonly string[]])[] = [
     [{ kind: 'branch', base: null, commits: null }, 'origin/main', ['committed.txt added', 'staged.txt added', 'tracked.txt modified', 'untracked.txt added untracked']],
     [{ kind: 'uncommitted' }, null, ['staged.txt added', 'tracked.txt modified', 'untracked.txt added untracked']],
     [{ kind: 'unstaged' }, null, ['tracked.txt modified', 'untracked.txt added untracked']],
     [{ kind: 'staged' }, null, ['staged.txt added']],
-  ] as const)('reads the %o scope with untracked files last, leaving out ignored files and nested repositories', async (scope, base, files) => {
+  ]
+  each(diffCases)('reads the %o scope with untracked files last, leaving out ignored files and nested repositories', async (scope, base, files) => {
     const { repo, fork } = await forked(await directory())
     const ctx = await context(repo)
     const diff = await localDiff(ctx, CONFIG, await plainSession(repo), repo, { commit: fork, label: 'origin/main', worktree: false }, scope, LAYERS, signal)
@@ -527,7 +578,7 @@ describe('localText', () => {
     await expect(localText(ctx, CONFIG, await plainSession(repo), repo, { kind: 'unstaged' }, 'staged.txt', signal)).resolves.toBe('edited after staging\n')
   })
 
-  it.each(['', '/etc/passwd', 'C:\\Windows\\win.ini', '../outside.txt', 'a/../../b', 'a\\..\\b', 'nul\0name'])(
+  each(['', '/etc/passwd', 'C:\\Windows\\win.ini', '../outside.txt', 'a/../../b', 'a\\..\\b', 'nul\0name'])(
     'refuses the path %j outside the checkout', async (path) => {
       const { repo } = await forked(await directory())
 

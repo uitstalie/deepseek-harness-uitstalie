@@ -104,7 +104,7 @@ describe('CI workflow', () => {
     expect(coverage.name).toBe('node 26 / coverage ${{ matrix.shard }}/9')
     expect(coverage.env).toMatchObject({
       DSH_COVERAGE_SHARD: '${{ matrix.shard }}/9',
-      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts',
+      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts',
     })
     const coverageLanes = isRecord(coverage.strategy) && isRecord(coverage.strategy.matrix)
       && Array.isArray(coverage.strategy.matrix.shard) ? coverage.strategy.matrix.shard.length : 0
@@ -112,11 +112,11 @@ describe('CI workflow', () => {
     expect(workflowJob(ci, 'node-24-coverage-report').needs)
       .toEqual(['push-gate', 'node-24-coverage', 'node-24-coverage-standalone'])
     const standaloneCoverage = workflowJob(ci, 'node-24-coverage-standalone')
-    expect(standaloneCoverage.name).toBe('node 26 / coverage 9/9 linked-resolution-matrix')
+    expect(standaloneCoverage.name).toBe('node 26 / coverage 9/9 standalone')
     expect(standaloneCoverage.strategy).toBeUndefined()
     expect(standaloneCoverage.env).toMatchObject({
       DSH_COVERAGE_SHARD: '9/9',
-      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts',
+      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts',
     })
     const standaloneSteps = standaloneCoverage.steps as Record<string, unknown>[]
     expect(standaloneSteps.find(step => step.name === 'Run coverage shard'))
@@ -140,11 +140,11 @@ describe('CI workflow', () => {
     expect(workflowJob(ciWindows, 'windows-coverage-report').needs)
       .toEqual(['push-gate', 'windows-coverage', 'windows-coverage-standalone', 'windows-coverage-exempt'])
     const windowsStandalone = workflowJob(ciWindows, 'windows-coverage-standalone')
-    expect(windowsStandalone.name).toBe('windows node 26 / coverage 9/9 linked-resolution-matrix')
+    expect(windowsStandalone.name).toBe('windows node 26 / coverage 9/9 standalone')
     expect(windowsStandalone.strategy).toBeUndefined()
     expect(windowsStandalone.env).toMatchObject({
       DSH_COVERAGE_SHARD: '9/9',
-      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts',
+      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts',
     })
     const windowsStandaloneSteps = windowsStandalone.steps as Record<string, unknown>[]
     expect(windowsStandaloneSteps.find(step => step.name === 'Run Windows coverage shard'))
@@ -844,7 +844,7 @@ describe('CI workflow', () => {
     expect(windowsCoverage.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] } })
     expect(windowsCoverage.env).toMatchObject({
       DSH_COVERAGE_SHARD: '${{ matrix.shard }}/9',
-      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts',
+      DSH_COVERAGE_STANDALONE_FILES: 'packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts',
       DSH_COVERAGE_PARTITIONS: "${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}",
     })
     const coverageSteps = windowsCoverage.steps as unknown[]

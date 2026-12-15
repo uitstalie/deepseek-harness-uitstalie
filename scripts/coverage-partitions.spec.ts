@@ -1041,7 +1041,7 @@ describe('coverage file shards', () => {
     expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual(['1/2', '2/2'])
   })
 
-  it('leaves several standalone files on separate partitions without a case share', async () => {
+  it('splits every standalone file across the partitions by the same case share', async () => {
     const commands: CoverageCommand[] = []
     const { root, coordinator } = await standaloneCoordinator(3, commands, {
       standaloneFiles: ['d.spec.ts', 'e.spec.ts'],
@@ -1052,7 +1052,7 @@ describe('coverage file shards', () => {
     const manifest = await readShardManifest(root)
     expect(manifest.files).toEqual(['d.spec.ts', 'e.spec.ts'])
     const runs = commands.filter(command => !command.label.endsWith(' roster'))
-    expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual([undefined, undefined])
+    expect(runs.map(command => command.env[COVERAGE_CASE_SHARD_ENV])).toEqual(['1/2', '2/2'])
   })
 
   it('refuses a standalone file that the instrumented inventory lacks', async () => {

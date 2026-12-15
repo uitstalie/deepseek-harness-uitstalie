@@ -285,7 +285,7 @@ jobs:
     timeout-minutes: 120
     env:
       DSH_COVERAGE_SHARD: ${{ matrix.shard }}/9
-      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
@@ -359,9 +359,9 @@ jobs:
           include-hidden-files: true
           retention-days: 30
 
-  # The linked-resolution matrix is one file with 4800 subprocess-backed cases:
-  # file-level sharding cannot divide it, so it runs as the ninth shard here and
-  # splits its cases across this runner's partitions.
+  # The linked-resolution matrix and the Windows-slow local-diff file are
+  # standalone: file-level sharding cannot divide one file, so they run as the
+  # ninth shard and split their cases across this runner's partitions.
   windows-coverage-standalone:
     needs: push-gate
     if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
@@ -371,11 +371,11 @@ jobs:
           && github.event.pull_request.user.login != 'dependabot[bot]'
           && fromJSON('["self-hosted", "dsh-win-ci", "windows"]')
           || 'windows-latest' }}
-    name: windows node 26 / coverage 9/9 linked-resolution-matrix
+    name: windows node 26 / coverage 9/9 standalone
     timeout-minutes: 120
     env:
       DSH_COVERAGE_SHARD: '9/9'
-      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts
+      DSH_COVERAGE_STANDALONE_FILES: packages/boot/app-boot/tests/linked-resolution-matrix.spec.ts,packages/experimental/client-ui-forge/tests/local-diff.host.spec.ts
       # Shared hosts expose host CPUs, not an isolated allocation.
       DSH_COVERAGE_MAX_WORKERS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '6' || '' }}
       DSH_COVERAGE_PARTITIONS: ${{ vars.DSH_CI_FAILOVER_WINDOWS == 'selfhosted' && github.event.pull_request.user.login != 'dependabot[bot]' && '4' || '' }}
