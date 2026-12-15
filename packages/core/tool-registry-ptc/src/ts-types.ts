@@ -8,7 +8,7 @@
 
 import type { ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { PtcProgramFormat } from '@deepseek-ai/dsh-ptc-runtime'
-import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools'
+import { assertSupportedJsonSchema, JsonSchemaError } from '@deepseek-ai/dsh-tools'
 import type { JsonSchemaNode, JsonSchemaScalar, ProgramResultAdaptation } from '@deepseek-ai/dsh-tools'
 /** Internal PTC mode projection: the model-facing schema plus the canonical output schema. */
 export interface ToolSdkSchema extends Readonly<ToolSchema> {
@@ -237,17 +237,196 @@ function renderSupportedSchema(schema: JsonSchemaNode, indent: number): TypeDocu
 }
 
 /**
- * Map one enforced JSON-Schema node to a TypeScript type literal. Supports
- * every unified schema construct; a node that declares no type renders as
- * `JsonValue`. Unsupported schemas and renderer defects throw instead of
- * producing a type the caller never declared.
- * @param schema - the JSON-Schema node; an unsupported shape throws.
+ * Check whether a value is a non-array object record.
+ * @param value - candidate JSON Schema node.
+ * @returns whether the value can carry schema keywords.
+ */
+function isSchemaRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const JSON_SCHEMA_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'null', 'object', 'array'])
+
+function isScalarValue(value: unknown): value is JsonSchemaScalar {
+  return value === null
+    || typeof value === 'string'
+    || typeof value === 'boolean'
+    || typeof value === 'number' && Number.isFinite(value)
+}
+
+function scalarMatchesType(type: string, value: JsonSchemaScalar): boolean {
+  switch (type) {
+    case 'string': return typeof value === 'string'
+    case 'number': return typeof value === 'number'
+    case 'integer': return typeof value === 'number' && Number.isInteger(value)
+    case 'boolean': return typeof value === 'boolean'
+    case 'null': return value === null
+    default: return false
+  }
+}
+
+function isSchemaTypeList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0
+    && value.every(type => typeof type === 'string' && JSON_SCHEMA_TYPES.has(type))
+}
+
+function renderGeneralJsonSchema(schema: unknown, indent: number): string {
+  if (!isSchemaRecord(schema)) throw new Error('JSON-Schema node must be an object')
+  const definitions = isSchemaRecord(schema.$defs)
+    ? schema.$defs
+    : isSchemaRecord(schema.definitions) ? schema.definitions : undefined
+  const render = (node: unknown, level: number, depth: number, references: ReadonlySet<string>): string => {
+    if (!isSchemaRecord(node)) throw new Error('JSON-Schema node must be an object')
+    if (depth > 256) throw new Error('JSON-Schema nesting exceeds the renderer limit')
+    if (node.$ref !== undefined) {
+      if (typeof node.$ref !== 'string') throw new Error('JSON-Schema $ref must be a string')
+      const reference = /^#\/(?:\$defs|definitions)\/(.+)$/u.exec(node.$ref)
+      const name = reference?.[1] === undefined ? undefined : decodeURIComponent(reference[1])
+      if (name === undefined) throw new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
+      const target = definitions?.[name]
+      if (!isSchemaRecord(target)) throw new Error(`JSON-Schema $ref cannot resolve ${JSON.stringify(node.$ref)}`)
+      if (references.has(name)) return 'JsonValue'
+      return render(target, level, depth + 1, new Set([...references, name]))
+    }
+    const variants = node.oneOf ?? node.anyOf
+    if (variants !== undefined) {
+      if (!Array.isArray(variants) || variants.length < 2) throw new Error('JSON-Schema union needs at least two branches')
+      return variants.map(branch => render(branch, level, depth + 1, references)).join(' | ')
+    }
+    let declaredTypes: string[] | undefined
+    if (node.type !== undefined) {
+      if (typeof node.type === 'string' && JSON_SCHEMA_TYPES.has(node.type)) {
+        declaredTypes = [node.type]
+      } else if (isSchemaTypeList(node.type)) {
+        declaredTypes = node.type
+      } else {
+        throw new Error('JSON-Schema type must be a supported type name or a non-empty type list')
+      }
+    }
+    if (node.const !== undefined) {
+      if (!isScalarValue(node.const)) throw new Error('JSON-Schema const must be a JSON scalar')
+      if (declaredTypes !== undefined && !declaredTypes.some(type => scalarMatchesType(type, node.const as JsonSchemaScalar))) {
+        throw new Error('JSON-Schema const does not match the declared type')
+      }
+      return JSON.stringify(node.const)
+    }
+    if (node.enum !== undefined) {
+      if (!Array.isArray(node.enum) || node.enum.length === 0 || !node.enum.every(isScalarValue)) {
+        throw new Error('JSON-Schema enum must be a non-empty array of JSON scalars')
+      }
+      if (declaredTypes !== undefined && !node.enum.every(value =>
+        declaredTypes.some(type => scalarMatchesType(type, value)))) {
+        throw new Error('JSON-Schema enum member does not match the declared type')
+      }
+      return node.enum.map(value => JSON.stringify(value)).join(' | ')
+    }
+    const hasObjectKeys = 'properties' in node || 'required' in node || 'additionalProperties' in node || 'propertyNames' in node
+    if (declaredTypes !== undefined && hasObjectKeys && !declaredTypes.includes('object')) {
+      throw new Error('JSON-Schema object keywords require type "object"')
+    }
+    if ('items' in node && declaredTypes !== undefined && !declaredTypes.includes('array')) {
+      throw new Error('JSON-Schema items requires type "array"')
+    }
+    if (declaredTypes === undefined) {
+      if (hasObjectKeys) return renderObject(node, level, depth, references, render)
+      if ('items' in node) return renderArray(node, level, depth, references, render)
+      return 'JsonValue'
+    }
+    return [...new Set(declaredTypes)].map((type) => {
+      switch (type) {
+        case 'string':
+        case 'number':
+        case 'integer':
+        case 'boolean':
+        case 'null':
+          return type === 'integer' ? 'number' : type
+        case 'array':
+          return renderArray(node, level, depth, references, render)
+        case 'object':
+          return renderObject(node, level, depth, references, render)
+        /* v8 ignore next 2 -- declaredTypes was validated against JSON_SCHEMA_TYPES above. */
+        default:
+          throw new Error(`JSON-Schema type ${JSON.stringify(type)} is not renderable`)
+      }
+    }).join(' | ')
+  }
+  return render(schema, indent, 0, new Set())
+}
+
+function renderArray(
+  node: Record<string, unknown>,
+  level: number,
+  depth: number,
+  references: ReadonlySet<string>,
+  render: (node: unknown, level: number, depth: number, references: ReadonlySet<string>) => string,
+): string {
+  if (node.items === undefined) return 'JsonValue[]'
+  if (!isSchemaRecord(node.items)) throw new Error('JSON-Schema items must be a schema object')
+  const item = render(node.items, level, depth + 1, references)
+  return item.includes('|') || item.includes('&') ? `(${item})[]` : `${item}[]`
+}
+
+function renderObject(
+  node: Record<string, unknown>,
+  level: number,
+  depth: number,
+  references: ReadonlySet<string>,
+  render: (node: unknown, level: number, depth: number, references: ReadonlySet<string>) => string,
+): string {
+  if (node.properties !== undefined && !isSchemaRecord(node.properties)) {
+    throw new Error('JSON-Schema properties must be an object')
+  }
+  if (node.required !== undefined
+    && (!Array.isArray(node.required) || !node.required.every(key => typeof key === 'string'))) {
+    throw new Error('JSON-Schema required must be an array of strings')
+  }
+  if (node.propertyNames !== undefined && !isSchemaRecord(node.propertyNames)) {
+    throw new Error('JSON-Schema propertyNames must be a schema object')
+  }
+  const additional = node.additionalProperties
+  let additionalType: string | undefined
+  if (additional === true || additional === undefined) {
+    additionalType = 'JsonValue'
+  } else if (additional !== false) {
+    if (!isSchemaRecord(additional)) throw new Error('JSON-Schema additionalProperties must be a boolean or schema')
+    additionalType = render(additional, level, depth + 1, references)
+  }
+  const properties = node.properties ?? {}
+  const required = new Set(node.required ?? [])
+  const entries = Object.entries(properties)
+  if (entries.length === 0) {
+    return additionalType === undefined ? 'Record<string, never>' : `Record<string, ${additionalType}>`
+  }
+  const lines = entries.map(([key, value]) => {
+    if (!isSchemaRecord(value)) throw new Error('JSON-Schema property must be a schema object')
+    const property = render(value, level + 1, depth + 1, references)
+    return [
+      ...docLines(value.description, level + 1),
+      `${pad(level + 1)}${renderKey(key)}${required.has(key) ? '' : '?'}: ${property};`,
+    ].join('\n')
+  })
+  const shape = `{\n${lines.join('\n')}\n${pad(level)}}`
+  return additionalType === undefined ? shape : `${shape} & Record<string, ${additionalType}>`
+}
+
+/**
+ * Map one enforced JSON-Schema node to a TypeScript type literal. The enforced
+ * subset renders exactly as before. External schemas (MCP and CUA tool input)
+ * may use additional standard JSON Schema keywords; those render their type
+ * structure while validation-only keywords and `propertyNames` are advisory
+ * here. Malformed schemas and renderer defects throw instead of widening.
+ * @param schema - the JSON-Schema node; an unsupported or malformed shape throws.
  * @param indent - the indentation level for nested object members.
  * @returns the TS type text (multi-line for objects with properties).
  * @throws Error when the schema is not supported or the renderer cannot produce a type document.
  */
 export function jsonSchemaToTs(schema: unknown, indent = 0): string {
-  assertSupportedJsonSchema(schema)
+  try {
+    assertSupportedJsonSchema(schema)
+  } catch (error: unknown) {
+    if (!(error instanceof JsonSchemaError)) throw error
+    return renderGeneralJsonSchema(schema, indent)
+  }
   return flattenTypeDocument(renderSupportedSchema(schema, indent))
 }
 

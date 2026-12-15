@@ -87,6 +87,95 @@ describe('jsonSchemaToTs', () => {
     expect(jsonSchemaToTs({ description: 'unconstrained' })).toBe('JsonValue')
   })
 
+  it('renders external JSON-Schema keywords beyond the enforced subset', () => {
+    expect(jsonSchemaToTs({ type: 'integer', minimum: 0 })).toBe('number')
+    expect(jsonSchemaToTs({ type: 'integer', const: 2, minimum: 0 })).toBe('2')
+    expect(jsonSchemaToTs({ type: 'boolean', const: true, $schema: 'x' })).toBe('true')
+    expect(jsonSchemaToTs({ type: 'null', const: null, $schema: 'x' })).toBe('null')
+    expect(jsonSchemaToTs({ type: ['string', 'null'] })).toBe('string | null')
+    expect(jsonSchemaToTs({ type: 'string', enum: ['a', 'b'], minLength: 1 })).toBe('"a" | "b"')
+    expect(jsonSchemaToTs({ type: 'number', const: 2, minimum: 0 })).toBe('2')
+    expect(jsonSchemaToTs({ anyOf: [{ type: 'string' }, { type: 'number' }] })).toBe('string | number')
+    expect(jsonSchemaToTs({ type: 'object', propertyNames: { type: 'string' }, properties: { display: { type: 'integer', minimum: 0 }, note: { type: 'string', minLength: 1 } }, required: ['display'], additionalProperties: false })).toBe([
+      '{',
+      '  display: number;',
+      '  note?: string;',
+      '}',
+    ].join('\n'))
+    expect(jsonSchemaToTs({ type: 'object', additionalProperties: { type: 'string' } })).toBe('Record<string, string>')
+    expect(jsonSchemaToTs({ type: 'object', additionalProperties: true, properties: { name: { type: 'string' } }, minProperties: 0 })).toBe('{\n  name?: string;\n} & Record<string, JsonValue>')
+    expect(jsonSchemaToTs({ type: 'object', properties: {}, additionalProperties: false, minProperties: 0 })).toBe('Record<string, never>')
+    expect(jsonSchemaToTs({ type: 'object', properties: {}, minProperties: 0 })).toBe('Record<string, JsonValue>')
+    expect(jsonSchemaToTs({ type: 'array', minItems: 0 })).toBe('JsonValue[]')
+    expect(jsonSchemaToTs({ type: 'array', minItems: 0, items: { type: 'string', minLength: 1 } })).toBe('string[]')
+    expect(jsonSchemaToTs({ type: 'array', minItems: 0, items: { oneOf: [{ type: 'string' }, { type: 'null' }] } })).toBe('(string | null)[]')
+    expect(jsonSchemaToTs({ type: 'array', minItems: 0, items: { type: 'object', properties: { a: { type: 'string' } }, minProperties: 0 } })).toBe('({\n  a?: string;\n} & Record<string, JsonValue>)[]')
+    expect(jsonSchemaToTs({ properties: { name: { type: 'string' } }, required: ['name'], minProperties: 1 })).toBe('{\n  name: string;\n} & Record<string, JsonValue>')
+    expect(jsonSchemaToTs({ items: { type: 'string' }, minItems: 0 })).toBe('string[]')
+    expect(jsonSchemaToTs({ $schema: 'https://json-schema.org/draft/2020-12/schema' })).toBe('JsonValue')
+  })
+
+  it('renders $defs, $ref, and external schema constraints with recursive references', () => {
+    expect(jsonSchemaToTs({
+      definitions: { Label: { type: 'string', minLength: 1 } },
+      type: 'object',
+      properties: { label: { $ref: '#/definitions/Label' } },
+      required: ['label'],
+      additionalProperties: false,
+      minProperties: 1,
+    })).toBe('{\n  label: string;\n}')
+    expect(jsonSchemaToTs({
+      $defs: { J: { anyOf: [{ type: 'string' }, { type: 'array', items: { $ref: '#/$defs/J' } }] } },
+      oneOf: [{ type: 'string' }, { type: 'object', properties: { value: { $ref: '#/$defs/J' } }, required: ['value'], additionalProperties: false }],
+    })).toBe('string | {\n  value: string | JsonValue[];\n}')
+  })
+
+  it('rejects malformed external schema constructs instead of widening', () => {
+    const cases: unknown[] = [
+      { $ref: 7 },
+      { $ref: '#/$defs/missing' },
+      { type: 'file', minimum: 0 },
+      { type: ['object', 7], minProperties: 0 },
+      { type: 'string', const: {}, minLength: 1 },
+      { type: 'string', const: Number.NaN, minLength: 1 },
+      { type: 'string', const: 1, minLength: 1 },
+      { type: 'string', enum: 'a', minLength: 1 },
+      { type: 'string', enum: [], minLength: 1 },
+      { type: 'string', enum: ['a', 1], minLength: 1 },
+      { type: 'object', const: 'x', minProperties: 0 },
+      { type: 'integer', const: 2.5, minimum: 0 },
+      { type: 'number', const: 'x', minimum: 0 },
+      { type: 'string', enum: [1], minLength: 1 },
+      { type: 'string', properties: {}, minLength: 1 },
+      { type: 'string', required: [], minLength: 1 },
+      { type: 'string', additionalProperties: false, minLength: 1 },
+      { type: 'string', propertyNames: { type: 'string' }, minLength: 1 },
+      { type: 'array', items: 7, minItems: 0 },
+      { type: 'number', items: { type: 'string' }, minimum: 0 },
+      { anyOf: [{ type: 'string' }, 7], minProperties: 0 },
+      { type: 'object', properties: { a: { type: 'string' } }, required: [7], minProperties: 0 },
+      { type: 'object', properties: { weird: 42 }, minProperties: 0 },
+      { type: 'object', properties: 7, minProperties: 0 },
+      { type: 'object', propertyNames: 7, minProperties: 0 },
+      { type: 'object', additionalProperties: 7, minProperties: 0 },
+      { anyOf: [{ type: 'string' }], minProperties: 0 },
+      { oneOf: 'not-an-array', minProperties: 0 },
+    ]
+    for (const schema of cases) {
+      expect(() => jsonSchemaToTs(schema), JSON.stringify(schema)).toThrow()
+    }
+    let deep: unknown = { type: 'string' }
+    for (let index = 0; index < 258; index++) deep = { anyOf: [deep, { type: 'null' }] }
+    expect(() => jsonSchemaToTs(deep)).toThrow('renderer limit')
+
+    const hostile = {}
+    Object.defineProperty(hostile, 'type', {
+      enumerable: true,
+      get() { throw new TypeError('schema getter failed') },
+    })
+    expect(() => jsonSchemaToTs(hostile)).toThrow('schema getter failed')
+  })
+
   it('escapes a comment-closer inside a description so the generated JSDoc cannot end early', () => {
     const rendered = jsonSchemaToTs({
       type: 'object',
