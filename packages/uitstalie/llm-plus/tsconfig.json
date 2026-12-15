@@ -7,40 +7,13 @@
   "include": ["src"],
   "references": [
     {
-      "path": "../../../vendor/cosmokit"
-    },
-    {
       "path": "../../../vendor/cordis"
     },
     {
-      "path": "../../../vendor/schemastery"
-    },
-    {
-      "path": "../../../vendor/loader"
-    },
-    {
-      "path": "../../llm/llm"
+      "path": "../../llm/llm-pi-ai"
     },
     {
       "path": "../models-dev"
-    },
-    {
-      "path": "../../credentials/credentials"
-    },
-    {
-      "path": "../../credentials/authorization"
-    },
-    {
-      "path": "../../settings/settings"
-    },
-    {
-      "path": "../../attachment/attachment"
-    },
-    {
-      "path": "../../typert/protocol"
-    },
-    {
-      "path": "../../util/crypto"
     }
   ]
 }

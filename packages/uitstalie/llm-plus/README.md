@@ -1,5 +1,5 @@
 ---
-description: "The self-owned multi-protocol LLM adapter for users and maintainers configuring routes, credentials, or the Models settings entry."
+description: "The models.dev catalog extension for the pi-ai adapter: contributes models.dev provider models through the piAiCatalogs seam."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-llm-plus` is this branch's own LLM adapter. It speaks four provider protocols — OpenAI chat completions, OpenAI responses, Anthropic messages, and Gemini — and registers every route with the `ctx.llm` registry, so a profile can reach providers the shipped adapters do not cover. All routes come from configuration: there are no built-in routes, credentials resolve only through the credentials seam, and a settings edit reaches the running adapter without a restart.
+`dsh-llm-plus` is the models.dev catalog extension for `@deepseek-ai/dsh-llm-pi-ai`. It registers one catalog source with `ctx.piAiCatalogs`, maps models.dev provider entries into pi-ai catalog model entries, and keeps the source in step with the models.dev service. A pi-ai profile references the source with `catalog: models-dev:<provider id>`. The package owns no adapter, protocol, OAuth flow, or remote service.
 
 ## Table of Contents
 
@@ -23,42 +23,51 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-### When to choose it
+Mount this plugin in a composition that also mounts `@deepseek-ai/dsh-llm-pi-ai` and `@deepseek-ai/dsh-models-dev`. The pi-ai adapter provides `ctx.piAiCatalogs`; the models.dev service provides `ctx.modelsDev`. Without the models.dev service the plugin still registers an empty source, so a route that references it stays visible with a repair diagnostic instead of disappearing.
 
-Choose it when a workspace should talk to a provider through one of the four supported protocol families, including OpenAI-compatible endpoints and Anthropic-style gateways. It does not replace the shipped DeepSeek adapter; both can be mounted, and the model selection decides which route a session uses.
+### Reference the catalog
 
-### Routes are configuration
+Give a pi-ai provider route the catalog reference `<source>:<provider>`, where the source id is `models-dev` and the provider is the models.dev provider id. The external catalog's model list becomes the route's catalog and overrides the installed pi-ai catalog's fields; an explicit `models` list, `modelOverrides`, and route fields still win.
 
-A route names a protocol, a base URL, a model id, and optional per-route fields; the adapter turns each entry into a provider registration. A structurally invalid route fails the mounting fiber instead of silently registering a broken provider, and the profile's `routes` object is the single place a route is edited.
+```yaml
+- id: llm-pi-ai
+  config:
+    providers:
+      deepseek-alt:
+        api: openai-completions
+        baseURL: https://api.deepseek.com
+        apiKeyEnv: DEEPSEEK_API_KEY
+        catalog: models-dev:deepseek
+```
 
-### Credentials come from the seam
+### Live catalog updates
 
-The plugin reads no environment variables. It injects `credentials` and asks for the reference each route names, so an environment fallback, a local file, or a remote authorization flow stays a provider concern rather than adapter logic. Providers that need an interactive login register an OAuth flow, and the settings section drives it.
+The plugin registers its source immediately with an empty snapshot, then publishes a snapshot after `ctx.modelsDev.whenReady()` and on each `models-dev/updated` event. Replacing the snapshot makes the pi-ai adapter re-resolve every route that references the source. The registration is released with the plugin fiber.
 
-### Live configuration
+### Removed routes configuration
 
-The route table is a volatile configuration reference. When the Loader commits a read-only change it emits `loader/volatile-update`; the plugin re-resolves the table and atomically replaces its registrations, and the configuration hook rejects a bad candidate before it can be committed.
+A legacy row config carrying `routes` is refused at mount with a diagnostic pointing to the upgrade guide. Move those entries to `llm-pi-ai.providers`; the field mapping is in `docs/upgrade-guide/v0.2.3-alpha.4/llm-plus-routes-to-pi-ai/guide.md`.
 
 -----
 
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the provider routes and request fields it registers with `dsh-llm`, which owns request assembly.
+Indirectly, through the model metadata entries that `dsh-llm-pi-ai` resolves for a route whose profile names `catalog: models-dev:<provider id>`, while the pi-ai adapter owns request assembly and the model-visible wire format.
 
 #### KV Cache effect
 
-None directly: the adapter forwards assembled requests, and the fields it contributes are part of requests `dsh-llm` owns.
+None directly: the extension only contributes model metadata and never alters a request.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-These limits define the adapter's current reach.
+These limits define the extension's current reach.
 
-- **Four protocol families** — other wire formats need a new protocol module and its request/response mapping.
-- **No built-in routes** — a profile that mounts the adapter without routes reaches no provider, by design.
-- **Catalog metadata is advisory** — model defaults come from `dsh-models-dev` when it is mounted; without it, only explicitly configured fields apply.
+- **Model metadata only** — the extension maps ids, names, context windows, output caps, input modalities, and reasoning levels; models.dev extra parameters (`extraParams`, experimental modes) are not injected into pi-ai requests, which use the route's own `headers` and `body` fields instead.
+- **No product OAuth surface** — the extension registers no OAuth flow, Remote service, or settings panel; native `llm-pi-ai` authorization flows stay available through the authorization seam, and existing `llm-plus/<route>` grants are not migrated.
+- **Catalog availability is advisory** — while the models.dev catalog is unavailable or missing a provider, the route keeps its diagnostic and serves static or explicitly configured models when those exist.
 
 <a id="dev-note"></a>
 ### Dev Note
@@ -68,6 +77,6 @@ These limits define the adapter's current reach.
 
 This Dev Note is non-authoritative working context: open questions and directions that are not decided. Shipped behavior and accepted rationale live in the sections above and in the package code.
 
-- **The route form in the settings section and the route schema in this package must move together, and nothing enforces that pairing yet.**
+- The mapping from models.dev reasoning options to pi-ai `reasoningEfforts` lives in `src/api.ts`; extend it only with a models.dev value that maps to a pi-ai thinking level.
 
 </details>

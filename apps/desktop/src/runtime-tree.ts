@@ -259,8 +259,8 @@ function isDshPeer(name: string): boolean {
  * Packaging materializes `workspace:*` peer ranges to the target package version, so a private
  * package lands as `0.0.0` and any package left on an older release lands as that release. The
  * startup compatibility preflight compares each DSH peer range with the running runtime version
- * and disables the whole row when they differ; a silent whole-row disable is how `tool-fs` and
- * `llm-plus` disappeared from the Desktop profile.
+ * and disables the whole row when they differ; a silent whole-row disable is how a shared
+ * package can disappear from the Desktop profile.
  * @param root - packaged dsh tree (the directory holding `node_modules`).
  * @param runtimeVersion - version the runtime declares, which every DSH peer must name.
  * @returns the offending requirements, in package then peer order.
