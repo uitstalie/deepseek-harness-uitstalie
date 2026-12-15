@@ -2,13 +2,12 @@
 /**
  * The models.dev catalog page: it guards its inject face, renders the load /
  * error / empty / filtered / submit states, maps every structured failure to
- * dictionary copy, and wires the OAuth and route panels to the store actions.
+ * dictionary copy, and wires the route panel to the store actions.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { RouteConfig } from '@deepseek-ai/dsh-llm-plus'
-import type { AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
+import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { ModelsDevSection, type ModelsDevSectionProps } from '../src/client/ModelsDevSection.tsx'
 import type { ModelsDevActions, ModelsDevState, SubmitFailure } from '../src/client/store.ts'
 import { defaultDraft, type ProviderDraft } from '../src/client/draft.ts'
@@ -33,25 +32,14 @@ function draftOf(base: CatalogProviderSummary, overrides: Partial<ProviderDraft>
 function routeDraft(overrides: Partial<RouteDraft> = {}): RouteDraft {
   return {
     displayName: 'Route B',
-    protocol: 'gemini',
+    api: 'google-generative-ai',
     baseURL: 'https://b.test',
-    apiKeyRef: 'B_KEY',
-    oauth: '',
+    apiKeyEnv: 'B_KEY',
     headersText: '',
     bodyText: '',
     defaultMaxTokensText: '',
     ...overrides,
   }
-}
-
-/** An OAuth route row. */
-function oauthRoute(overrides: Partial<OAuthRouteInfo> = {}): OAuthRouteInfo {
-  return { routeId: 'anthropic', flow: 'anthropic', label: 'Anthropic', configured: false, ...overrides }
-}
-
-/** A running OAuth attempt with a text prompt. */
-function attempt(overrides: Partial<AttemptView> = {}): AttemptView {
-  return { id: 'attempt-1', routeId: 'anthropic', status: 'running', notices: [], ...overrides }
 }
 
 /** A ready page snapshot with empty areas and the given overrides. */
@@ -66,7 +54,6 @@ function pageState(overrides: Partial<ModelsDevState> = {}): ModelsDevState {
     submitting: false,
     submitError: null,
     addedRoutes: [],
-    oauth: { status: 'idle', routes: [], attempts: {}, answerDrafts: {} },
     myRoutes: { routes: {}, editing: undefined, failure: null },
     ...overrides,
   }
@@ -76,10 +63,6 @@ function pageState(overrides: Partial<ModelsDevState> = {}): ModelsDevState {
 function actionSpies() {
   const actions = {
     load: vi.fn(async (): Promise<void> => {}),
-    beginLogin: vi.fn(async (_routeId: string): Promise<void> => {}),
-    cancelLogin: vi.fn(async (_routeId: string): Promise<void> => {}),
-    answerPrompt: vi.fn(async (_routeId: string, _promptId: string): Promise<void> => {}),
-    setAnswerDraft: vi.fn((_promptId: string, _value: string): void => {}),
     startEditRoute: vi.fn((_routeId: string): void => {}),
     patchEditDraft: vi.fn((_patch: Partial<RouteDraft>): void => {}),
     saveEditRoute: vi.fn(async (): Promise<void> => {}),
@@ -245,40 +228,11 @@ describe('ModelsDevSection', () => {
     expect(screen.getByText(fill(en.addedRoutes, { routes: 'alpha, beta' }))).toBeTruthy()
   })
 
-  it('wires the OAuth panel actions to the store', () => {
-    const oauth = {
-      status: 'ready' as const,
-      routes: [
-        oauthRoute({ routeId: 'anthropic', flow: 'anthropic', label: 'Anthropic', configured: false }),
-        oauthRoute({ routeId: 'xai', flow: 'xai', label: 'xAI', configured: true }),
-      ],
-      attempts: {
-        anthropic: attempt({
-          routeId: 'anthropic',
-          pendingPrompt: { promptId: 'p1', kind: 'text', message: 'Paste code', placeholder: 'code-here' },
-        }),
-      },
-      answerDrafts: {},
-    }
-    const { actions } = mount(pageState({ oauth }))
-
-    fireEvent.click(screen.getByRole('button', { name: en.oauthSignInAgain }))
-    expect(actions.beginLogin).toHaveBeenCalledWith('xai')
-
-    fireEvent.click(screen.getByRole('button', { name: en.oauthCancel }))
-    expect(actions.cancelLogin).toHaveBeenCalledWith('anthropic')
-
-    fireEvent.change(screen.getByPlaceholderText('code-here'), { target: { value: 'xyz' } })
-    expect(actions.setAnswerDraft).toHaveBeenCalledWith('p1', 'xyz')
-
-    fireEvent.click(screen.getByRole('button', { name: en.submitAnswer }))
-    expect(actions.answerPrompt).toHaveBeenCalledWith('anthropic', 'p1')
-  })
-
   it('wires the my-routes edit, save, cancel, and delete actions to the store', () => {
-    const routes: Record<string, RouteConfig> = {
-      routeA: { protocol: 'openai-completions', displayName: 'Route A' },
-      routeB: { protocol: 'gemini', displayName: 'Route B' },
+    const routes: Record<string, PiAiProviderProfile> = {
+      routeA: { api: 'openai-completions', displayName: 'Route A' },
+      routeB: { api: 'google-generative-ai', displayName: 'Route B' },
+      routeC: {},
     }
     const myRoutes = {
       routes,
@@ -299,7 +253,35 @@ describe('ModelsDevSection', () => {
     fireEvent.click(screen.getByRole('button', { name: en.routeSave }))
     expect(actions.saveEditRoute).toHaveBeenCalledTimes(1)
 
-    fireEvent.click(screen.getByRole('button', { name: en.oauthCancel }))
+    fireEvent.click(screen.getByRole('button', { name: en.routeCancel }))
     expect(actions.cancelEditRoute).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(screen.getByLabelText(en.fieldProtocol), { target: { value: 'openai-responses' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ api: 'openai-responses' })
+    fireEvent.change(screen.getByLabelText(en.fieldBaseURL), { target: { value: 'https://new.test' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ baseURL: 'https://new.test' })
+    fireEvent.change(screen.getByLabelText(en.fieldApiKeyRef), { target: { value: 'NEW_KEY' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ apiKeyEnv: 'NEW_KEY' })
+    fireEvent.change(screen.getByLabelText(en.fieldHeaders), { target: { value: '{"x":"1"}' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ headersText: '{"x":"1"}' })
+    fireEvent.change(screen.getByLabelText(en.fieldBody), { target: { value: '{"y":2}' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ bodyText: '{"y":2}' })
+    fireEvent.change(screen.getByLabelText(en.fieldMaxTokens), { target: { value: '128' } })
+    expect(actions.patchEditDraft).toHaveBeenCalledWith({ defaultMaxTokensText: '128' })
+    expect(screen.getAllByText('routeC')).toHaveLength(2)
+  })
+
+  it('maps route edit failures to dictionary copy', () => {
+    const routes: Record<string, PiAiProviderProfile> = { routeA: { displayName: 'Route A' } }
+    for (const [failure, copy] of [
+      ['headers', en.routeFailureHeaders],
+      ['body', en.routeFailureBody],
+      ['maxTokens', en.routeFailureMaxTokens],
+      ['host failure', 'host failure'],
+    ] as const) {
+      mount(pageState({ myRoutes: { routes, editing: undefined, failure } }))
+      expect(screen.getByText(copy)).toBeTruthy()
+      cleanup()
+    }
   })
 })

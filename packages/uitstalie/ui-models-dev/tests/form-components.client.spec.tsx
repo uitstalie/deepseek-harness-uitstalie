@@ -8,10 +8,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import { CredentialFields, JsonField, OAuthSelect, SelectField, TextField } from '../src/client/fields.tsx'
+import { CredentialFields, JsonField, SelectField, TextField } from '../src/client/fields.tsx'
 import { ProviderCard } from '../src/client/ProviderCard.tsx'
 import { DraftForm } from '../src/client/DraftForm.tsx'
-import { OAUTH_FLOW_CHOICES, PROTOCOLS, type RouteDraft } from '../src/client/route-edit.ts'
+import { PROTOCOLS, type RouteDraft } from '../src/client/route-edit.ts'
 import { defaultDraft, type ProviderDraft } from '../src/client/draft.ts'
 import { en, type ModelsDevKey } from '../src/client/locales.ts'
 import type { ModelsDevActions } from '../src/client/store.ts'
@@ -41,10 +41,6 @@ function draftOf(base: CatalogProviderSummary, overrides: Partial<ProviderDraft>
 function actionSpies() {
   const actions = {
     load: vi.fn(async (): Promise<void> => {}),
-    beginLogin: vi.fn(async (_routeId: string): Promise<void> => {}),
-    cancelLogin: vi.fn(async (_routeId: string): Promise<void> => {}),
-    answerPrompt: vi.fn(async (_routeId: string, _promptId: string): Promise<void> => {}),
-    setAnswerDraft: vi.fn((_promptId: string, _value: string): void => {}),
     startEditRoute: vi.fn((_routeId: string): void => {}),
     patchEditDraft: vi.fn((_patch: Partial<RouteDraft>): void => {}),
     saveEditRoute: vi.fn(async (): Promise<void> => {}),
@@ -97,33 +93,18 @@ describe('form fields', () => {
     expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['choose…', 'a', 'b'])
   })
 
-  it('renders the shared OAuth flow select with the blank option first', () => {
-    const seen: string[] = []
-    render(<OAuthSelect label="OAuth flow" emptyLabel="none" value="" onChange={(value) => { seen.push(value) }} />)
-    expect(screen.getAllByRole('option').map(option => option.textContent))
-      .toEqual(['none', ...OAUTH_FLOW_CHOICES])
-    fireEvent.change(screen.getByLabelText('OAuth flow'), { target: { value: 'anthropic' } })
-    expect(seen).toEqual(['anthropic'])
-  })
-
   it('renders the credential fields with an optional one-time API key input', () => {
-    const changes = { apiKeyRef: [] as string[], oauth: [] as string[], apiKey: [] as string[] }
+    const changes = { apiKeyEnv: [] as string[], apiKey: [] as string[] }
     const baseProps = {
-      apiKeyRef: 'OLD_REF',
-      oauth: '',
-      apiKeyRefLabel: 'Ref',
-      oauthLabel: 'OAuth',
-      oauthNoneLabel: 'none',
-      onApiKeyRef: (value: string): void => { changes.apiKeyRef.push(value) },
-      onOAuth: (value: string): void => { changes.oauth.push(value) },
+      apiKeyEnv: 'OLD_REF',
+      apiKeyEnvLabel: 'Ref',
+      onApiKeyEnv: (value: string): void => { changes.apiKeyEnv.push(value) },
     }
-    // No key at all: only the reference and OAuth fields render.
+    // No key at all: only the reference field renders.
     const { rerender } = render(<CredentialFields {...baseProps} />)
     expect(screen.queryByLabelText('Key')).toBeNull()
     fireEvent.change(screen.getByLabelText('Ref'), { target: { value: 'NEW_REF' } })
-    fireEvent.change(screen.getByLabelText('OAuth'), { target: { value: 'xai' } })
-    expect(changes.apiKeyRef).toEqual(['NEW_REF'])
-    expect(changes.oauth).toEqual(['xai'])
+    expect(changes.apiKeyEnv).toEqual(['NEW_REF'])
 
     // A key value without its handler still hides the input.
     rerender(<CredentialFields {...baseProps} apiKey="sk-1" apiKeyLabel="Key" />)
@@ -182,7 +163,6 @@ describe('ProviderCard', () => {
     expect(checkbox.checked).toBe(false)
     expect(screen.getAllByText('deepseek')).toHaveLength(2)
     expect(screen.getByText('2 models')).toBeTruthy()
-    expect(screen.queryByText('OAuth')).toBeNull()
     expect(screen.queryByLabelText(en.fieldRouteId)).toBeNull()
     expect(screen.queryByText(/api\./u)).toBeNull()
 
@@ -203,7 +183,7 @@ describe('ProviderCard', () => {
       modelMode: 'subset',
       modelIds: ['m1'],
       apiKey: 'sk-1',
-      apiKeyRef: 'ANTHROPIC_API_KEY',
+      apiKeyEnv: 'ANTHROPIC_API_KEY',
     })
     const models: readonly CatalogModelSummary[] = [{ id: 'm1', name: 'Model One' }, { id: 'm2' }]
     render(<ProviderCard provider={entry} draft={draft} models={models} t={t} actions={actions} />)
@@ -212,7 +192,6 @@ describe('ProviderCard', () => {
     expect(boxes[0]?.checked).toBe(true)
     expect(screen.getByText('Anthropic')).toBeTruthy()
     expect(screen.getByText('@ai-sdk/anthropic')).toBeTruthy()
-    expect(screen.getByText('OAuth')).toBeTruthy()
     expect(screen.getByText('5 models')).toBeTruthy()
     expect(screen.getByText('https://api.anthropic.com/${ANTHROPIC_KEY}')).toBeTruthy()
     expect(screen.getByLabelText(en.fieldRouteId)).toBeTruthy()
@@ -264,10 +243,9 @@ describe('DraftForm', () => {
 
     fireEvent.change(screen.getByLabelText(en.fieldRouteId), { target: { value: 'custom' } })
     fireEvent.change(screen.getByLabelText(en.fieldDisplayName), { target: { value: 'Custom' } })
-    fireEvent.change(screen.getByLabelText(en.fieldProtocol), { target: { value: 'gemini' } })
+    fireEvent.change(screen.getByLabelText(en.fieldProtocol), { target: { value: 'google-generative-ai' } })
     fireEvent.change(screen.getByLabelText(en.fieldBaseURL), { target: { value: 'https://example.test' } })
     fireEvent.change(screen.getByLabelText(en.fieldApiKeyRef), { target: { value: 'OTHER_KEY' } })
-    fireEvent.change(screen.getByLabelText(en.fieldOAuth), { target: { value: 'anthropic' } })
     fireEvent.change(screen.getByLabelText(en.fieldApiKey), { target: { value: 'sk-secret' } })
     fireEvent.change(screen.getByLabelText(en.fieldHeaders), { target: { value: '{"a":"b"}' } })
     fireEvent.change(screen.getByLabelText(en.fieldBody), { target: { value: '{"temperature":1}' } })
@@ -275,10 +253,9 @@ describe('DraftForm', () => {
     expect(onPatch.mock.calls).toEqual([
       [{ routeId: 'custom' }],
       [{ displayName: 'Custom' }],
-      [{ protocol: 'gemini' }],
+      [{ api: 'google-generative-ai' }],
       [{ baseURL: 'https://example.test' }],
-      [{ apiKeyRef: 'OTHER_KEY' }],
-      [{ oauth: 'anthropic' }],
+      [{ apiKeyEnv: 'OTHER_KEY' }],
       [{ apiKey: 'sk-secret' }],
       [{ headersText: '{"a":"b"}' }],
       [{ bodyText: '{"temperature":1}' }],

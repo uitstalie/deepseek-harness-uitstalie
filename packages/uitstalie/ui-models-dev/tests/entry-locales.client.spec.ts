@@ -29,7 +29,6 @@ interface CapturedContribution {
 /** A fake service map keyed by Cordis service name. */
 interface FakeServices {
   'remote.modelsDev'?: object
-  'remote.llmPlusAuth'?: object
 }
 
 /** The fake browser context handed to apply, plus the recorded wiring. */
@@ -48,13 +47,6 @@ function fixture(options: { services?: FakeServices; runInject?: boolean } = {})
       modelsDev: { listCatalogProviders: vi.fn(async () => ({ ok: true, value: [] })), listCatalogModels: vi.fn() },
       settings: { mutate: vi.fn(), describe: vi.fn() },
       credentials: { set: vi.fn() },
-      llmPlusAuth: {
-        listOAuthRoutes: vi.fn(),
-        beginFlow: vi.fn(),
-        describeAttempt: vi.fn(),
-        submitPromptAnswer: vi.fn(),
-        cancelAttempt: vi.fn(),
-      },
     },
     slots: { inject: injectSlot, register },
   }
@@ -106,15 +98,10 @@ function storeSpies() {
   return {
     dispose: vi.spyOn(ModelsDevStore.prototype, 'dispose').mockImplementation(() => {}),
     load: vi.spyOn(ModelsDevStore.prototype, 'load').mockResolvedValue(undefined),
-    loadOAuthRoutes: vi.spyOn(ModelsDevStore.prototype, 'loadOAuthRoutes').mockResolvedValue(undefined),
     loadMyRoutes: vi.spyOn(ModelsDevStore.prototype, 'loadMyRoutes').mockResolvedValue(undefined),
-    beginLogin: vi.spyOn(ModelsDevStore.prototype, 'beginLogin').mockResolvedValue(undefined),
-    cancelLogin: vi.spyOn(ModelsDevStore.prototype, 'cancelLogin').mockResolvedValue(undefined),
-    answerPrompt: vi.spyOn(ModelsDevStore.prototype, 'answerPrompt').mockResolvedValue(undefined),
     saveEditRoute: vi.spyOn(ModelsDevStore.prototype, 'saveEditRoute').mockResolvedValue(undefined),
     deleteRoute: vi.spyOn(ModelsDevStore.prototype, 'deleteRoute').mockResolvedValue(undefined),
     submit: vi.spyOn(ModelsDevStore.prototype, 'submit').mockResolvedValue(undefined),
-    setAnswerDraft: vi.spyOn(ModelsDevStore.prototype, 'setAnswerDraft').mockImplementation(() => {}),
     startEditRoute: vi.spyOn(ModelsDevStore.prototype, 'startEditRoute').mockImplementation(() => {}),
     patchEditDraft: vi.spyOn(ModelsDevStore.prototype, 'patchEditDraft').mockImplementation(() => {}),
     cancelEditRoute: vi.spyOn(ModelsDevStore.prototype, 'cancelEditRoute').mockImplementation(() => {}),
@@ -149,18 +136,18 @@ describe('host entry', () => {
 describe('client entry', () => {
   it('declares injections and default timing config', () => {
     expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.settings', 'remote.credentials'])
-    expect(Config({})).toEqual({ pollIntervalMs: 60_000, promptPollDelayMs: 800 })
-    expect(Config({ pollIntervalMs: 1_000, promptPollDelayMs: 50 })).toEqual({ pollIntervalMs: 1_000, promptPollDelayMs: 50 })
+    expect(Config({})).toEqual({ pollIntervalMs: 60_000 })
+    expect(Config({ pollIntervalMs: 1_000 })).toEqual({ pollIntervalMs: 1_000 })
   })
 
-  it('mounts both Remotes when absent, registers copy, and withdraws on cleanup', async () => {
+  it('mounts the modelsDev Remote when absent, registers copy, and withdraws on cleanup', async () => {
     const f = fixture()
     await apply(f.ctx as never)
 
-    expect(f.mount).toHaveBeenCalledTimes(2)
+    expect(f.mount).toHaveBeenCalledTimes(1)
     expect(f.localeRegister).toHaveBeenCalledWith('settings.models-dev', { zh, en, ja, es, fr, de, ru, pt })
     expect(f.localeBind).toHaveBeenCalledWith('settings.models-dev')
-    expect(f.deps()).toEqual(['slots', 'remote.modelsDev', 'remote.llmPlusAuth', 'remote.settings', 'remote.credentials'])
+    expect(f.deps()).toEqual(['slots', 'remote.modelsDev', 'remote.settings', 'remote.credentials'])
 
     const contribution = f.registered.value
     expect(contribution?.component).toBe(ModelsDevSection)
@@ -174,13 +161,13 @@ describe('client entry', () => {
     const cleanup = cleanupOf(f.effects)
     await cleanup()
     expect(spies.dispose).toHaveBeenCalledTimes(1)
-    expect(f.mountDisposers).toHaveLength(2)
+    expect(f.mountDisposers).toHaveLength(1)
     for (const disposer of f.mountDisposers) expect(disposer).toHaveBeenCalledTimes(1)
   })
 
   it('skips mounting services that are already present and leaves no remotes to dispose', async () => {
-    const f = fixture({ services: { 'remote.modelsDev': {}, 'remote.llmPlusAuth': {} } })
-    await apply(f.ctx as never, { pollIntervalMs: 5_000, promptPollDelayMs: 100 })
+    const f = fixture({ services: { 'remote.modelsDev': {} } })
+    await apply(f.ctx as never, { pollIntervalMs: 5_000 })
 
     expect(f.mount).not.toHaveBeenCalled()
     const spies = storeSpies()
@@ -189,7 +176,7 @@ describe('client entry', () => {
   })
 
   it('leaves the controller unset when the scoped services never arrive', async () => {
-    const f = fixture({ services: { 'remote.modelsDev': {}, 'remote.llmPlusAuth': {} }, runInject: false })
+    const f = fixture({ services: { 'remote.modelsDev': {} }, runInject: false })
     await apply(f.ctx as never)
     const spies = storeSpies()
     expect(f.injectSlot).not.toHaveBeenCalled()
@@ -199,14 +186,13 @@ describe('client entry', () => {
 
   it('delegates every injected action to the page store and activates once', async () => {
     const f = fixture()
-    await apply(f.ctx as never, { pollIntervalMs: 5_000, promptPollDelayMs: 250 })
+    await apply(f.ctx as never, { pollIntervalMs: 5_000 })
     const injected = f.registered.value?.spec.inject()
     if (injected === undefined) throw new Error('the section injection was not registered')
     const spies = storeSpies()
 
     injected.activate()
     expect(spies.load).toHaveBeenCalledTimes(1)
-    expect(spies.loadOAuthRoutes).toHaveBeenCalledTimes(1)
     expect(spies.loadMyRoutes).toHaveBeenCalledTimes(1)
     expect(spies.startCatalogPolling).toHaveBeenCalledTimes(1)
     injected.activate()
@@ -214,10 +200,6 @@ describe('client entry', () => {
     expect(spies.startCatalogPolling).toHaveBeenCalledTimes(1)
 
     await injected.actions.load()
-    await injected.actions.beginLogin('anthropic')
-    await injected.actions.cancelLogin('anthropic')
-    await injected.actions.answerPrompt('anthropic', 'p1')
-    injected.actions.setAnswerDraft('p1', 'value')
     injected.actions.startEditRoute('anthropic')
     injected.actions.patchEditDraft({ displayName: 'Claude' })
     await injected.actions.saveEditRoute()
@@ -232,10 +214,6 @@ describe('client entry', () => {
     await injected.actions.submit()
 
     expect(spies.load).toHaveBeenCalledTimes(2)
-    expect(spies.beginLogin).toHaveBeenCalledWith('anthropic')
-    expect(spies.cancelLogin).toHaveBeenCalledWith('anthropic')
-    expect(spies.answerPrompt).toHaveBeenCalledWith('anthropic', 'p1')
-    expect(spies.setAnswerDraft).toHaveBeenCalledWith('p1', 'value')
     expect(spies.startEditRoute).toHaveBeenCalledWith('anthropic')
     expect(spies.patchEditDraft).toHaveBeenCalledWith({ displayName: 'Claude' })
     expect(spies.saveEditRoute).toHaveBeenCalledTimes(1)

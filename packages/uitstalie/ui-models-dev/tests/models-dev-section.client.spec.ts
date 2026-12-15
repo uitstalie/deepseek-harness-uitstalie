@@ -49,18 +49,16 @@ describe('models.dev section house pattern', () => {
 
   it('uses radius, type, and state tokens instead of literals', () => {
     expect(cssRule('.rowCard')).toContain('border-radius: var(--dsw-radius-md)')
-    expect(cssRule('.oauthPanel')).toContain('border-radius: var(--dsw-radius-md)')
+    expect(cssRule('.panel')).toContain('border-radius: var(--dsw-radius-md)')
     for (const selector of ['.input', '.textarea', '.modelList']) {
       expect(cssRule(selector)).toContain('border-radius: var(--dsw-radius-sm)')
     }
     expect(cssRule('.rowMeta')).toContain('font: var(--dsw-font-xxs-12)')
     expect(cssRule('.fieldLabel')).toContain('font: var(--dsw-font-xxs-12)')
     expect(cssRule('.textarea')).toContain('font-family: var(--ds-font-family-code)')
-    expect(cssRule('.deviceCode')).toContain('font-weight: 500')
-    // The three state inks must be tokens that exist, with no literal fallback.
+    // The two state inks must be tokens that exist, with no literal fallback.
     expect(cssRule('.errorText')).toBe('color: var(--dsw-alias-state-error-primary);')
     expect(cssRule('.okText')).toBe('color: var(--dsw-alias-state-success-primary);')
-    expect(cssRule('.noticeLink')).toBe('color: var(--dsw-alias-state-business-primary); word-break: break-all;')
     const sheet = readFileSync(CSS, 'utf8')
     expect(/#[0-9a-fA-F]{3,6}/u.test(sheet)).toBe(false)
     expect(sheet).not.toContain('monospace')
@@ -68,9 +66,8 @@ describe('models.dev section house pattern', () => {
 
   it('draws its actions with the shared button, not a local one', () => {
     const section = readFileSync('packages/uitstalie/ui-models-dev/src/client/ModelsDevSection.tsx', 'utf8')
-    const panel = readFileSync('packages/uitstalie/ui-models-dev/src/client/OAuthPanel.tsx', 'utf8')
     const routes = readFileSync('packages/uitstalie/ui-models-dev/src/client/MyRoutes.tsx', 'utf8')
-    for (const source of [section, panel, routes]) {
+    for (const source of [section, routes]) {
       expect(source).toContain("from '@deepseek-ai/dsh-client-ui-primitives/client'")
       expect(source).not.toContain('<button')
       expect(source).not.toContain('styles.submitButton')

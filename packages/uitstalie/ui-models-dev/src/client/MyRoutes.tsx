@@ -1,5 +1,5 @@
 /**
- * "My routes" management area: the list of existing routes in the llm-plus namespace plus inline edit/delete.
+ * "My routes" management area: the list of existing routes in the llm-pi-ai providers dict plus inline edit/delete.
  * A pure props presentational component; all data and callbacks come from props.
  *
  * @module @deepseek-ai/dsh-client-ui-models-dev/MyRoutes
@@ -7,16 +7,16 @@
 
 import { useCallback, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
-import { CredentialFields, JsonField, SelectField, TextField } from './fields.tsx'
+import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import { RouteFields, TextField } from './fields.tsx'
 import { type ModelsDevKey } from './locales.ts'
-import { PROTOCOLS, type RouteDraft } from './route-edit.ts'
+import { type RouteDraft } from './route-edit.ts'
 import styles from './ModelsDevSection.module.css'
 
 /** Component inputs (pure data + callbacks). */
 export interface MyRoutesProps {
-  /** Current route table (the effective value of the llm-plus namespace). */
-  routes: Record<string, RouteConfig>
+  /** Current route table (the effective value of the llm-pi-ai namespace). */
+  routes: Record<string, PiAiProviderProfile>
   /** The route id being edited and its draft. */
   editing: { routeId: string; draft: RouteDraft } | undefined
   /** Host message for an edit/delete failure. */
@@ -29,7 +29,7 @@ export interface MyRoutesProps {
   onDelete: (routeId: string) => void
 }
 
-/** Edit form for one route (edit-surface fields: name/protocol/endpoint/credential/OAuth/extraParams/default output). */
+/** Edit form for one route (edit-surface fields: name/api/endpoint/credential/extraParams/default output). */
 function RouteEditForm(props: {
   draft: RouteDraft
   t: (key: ModelsDevKey) => string
@@ -38,35 +38,25 @@ function RouteEditForm(props: {
   const { draft, t, onPatch } = props
   const patch = useMemo(() => ({
     displayName: (displayName: string): void => { onPatch({ displayName }) },
-    protocol: (protocol: string): void => { onPatch({ protocol: protocol as ProtocolName }) },
-    oauth: (oauth: string): void => { onPatch({ oauth: oauth as OAuthFlowId | '' }) },
+    api: (api: string): void => { onPatch({ api: api as RouteDraft['api'] }) },
     baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
-    apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
+    apiKeyEnv: (apiKeyEnv: string): void => { onPatch({ apiKeyEnv }) },
     headersText: (headersText: string): void => { onPatch({ headersText }) },
     bodyText: (bodyText: string): void => { onPatch({ bodyText }) },
     defaultMaxTokensText: (defaultMaxTokensText: string): void => { onPatch({ defaultMaxTokensText }) },
   }), [onPatch])
   return (
     <div className={styles.draftForm}>
-      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
-      <SelectField
-        label={t('fieldProtocol')}
-        value={draft.protocol}
-        choices={PROTOCOLS}
-        onChange={patch.protocol}
+      <RouteFields
+        t={t}
+        draft={draft}
+        onDisplayName={patch.displayName}
+        onApi={patch.api}
+        onBaseURL={patch.baseURL}
+        onApiKeyEnv={patch.apiKeyEnv}
+        onHeaders={patch.headersText}
+        onBody={patch.bodyText}
       />
-      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
-      <CredentialFields
-        apiKeyRef={draft.apiKeyRef}
-        oauth={draft.oauth}
-        apiKeyRefLabel={t('fieldApiKeyRef')}
-        oauthLabel={t('fieldOAuth')}
-        oauthNoneLabel={t('oauthNone')}
-        onApiKeyRef={patch.apiKeyRef}
-        onOAuth={patch.oauth}
-      />
-      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
-      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
       <TextField label={t('fieldMaxTokens')} value={draft.defaultMaxTokensText} onChange={patch.defaultMaxTokensText} />
     </div>
   )
@@ -99,7 +89,7 @@ function RouteActions(props: {
     ? (
       <>
         <Button variant="outline" onClick={save}>{t('routeSave')}</Button>
-        <Button variant="outline" onClick={cancel}>{t('oauthCancel')}</Button>
+        <Button variant="outline" onClick={cancel}>{t('routeCancel')}</Button>
       </>
     )
     : (
@@ -113,22 +103,19 @@ function RouteActions(props: {
 /** "My routes" management area (renders nothing when there are no routes). */
 export function MyRoutes(props: MyRoutesProps) {
   const { routes, editing, t } = props
-  const ids = Object.keys(routes).sort()
-  if (ids.length === 0) return null
+  const entries = Object.entries(routes).sort(([left], [right]) => left.localeCompare(right))
+  if (entries.length === 0) return null
   return (
-    <div className={styles.oauthPanel}>
+    <div className={styles.panel}>
       <span className={styles.fieldLabel}>{t('myRoutes')}</span>
-      {ids.map((routeId) => {
-        const route = routes[routeId]
-        if (route === undefined) return null
+      {entries.map(([routeId, route]) => {
         const isEditing = editing?.routeId === routeId
         return (
           <div key={routeId} className={styles.rowCard}>
             <div className={styles.rowHead}>
               <span className={styles.rowTitle}>{route.displayName ?? routeId}</span>
               <span className={styles.rowMeta}>{routeId}</span>
-              <span className={styles.badge}>{route.protocol}</span>
-              {route.oauth !== undefined && <span className={styles.badge}>{route.oauth}</span>}
+              {route.api !== undefined && <span className={styles.badge}>{route.api}</span>}
               <span className={styles.rowAction}>
                 <RouteActions
                   routeId={routeId}

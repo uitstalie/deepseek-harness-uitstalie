@@ -2,28 +2,20 @@
  * Draft data shapes and pure materialization functions for the models.dev settings page.
  *
  * Data/logic separation: this file holds only named pure data interfaces and pure functions —
- * ProviderDraft (everything the user edits on the page) → materializeRoutes (produces the
- * finished configuration written to the llm-plus namespace routes). Components and the store only read and write this data.
+ * ProviderDraft (everything the user edits on the page) → materializeRoute (produces the
+ * finished configuration written to the llm-pi-ai providers namespace). Components and the store only read and write this data.
  *
  * @module @deepseek-ai/dsh-client-ui-models-dev/draft
  */
 
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
-import type { OAuthFlowId, ProtocolName } from '@deepseek-ai/dsh-llm-plus'
 
-/**
- * Catalog provider id → llm-plus OAuth flow mapping (an explicit data table).
- * Only entries where the catalog id and the flow id point at the same subscription product belong here — openai is
- * not mapped (models.dev's openai is the API platform, openai-codex is the ChatGPT subscription; two products).
- */
-export const OAUTH_BY_CATALOG_ID: Readonly<Record<string, OAuthFlowId>> = {
-  anthropic: 'anthropic',
-  'kimi-for-coding': 'kimi-coding',
-  'github-copilot': 'github-copilot',
-  openrouter: 'openrouter',
-  xai: 'xai',
-}
+/** The four wire protocols a llm-pi-ai provider route may name (this order is the dropdown order). */
+export const PROTOCOLS = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai'] as const
+
+/** One llm-pi-ai wire protocol name. */
+export type ProtocolName = typeof PROTOCOLS[number]
 
 /** Model subset mode: all = routes follow the catalog (no manual models table); subset = materialize the checked subset. */
 export type ModelMode = 'all' | 'subset'
@@ -38,13 +30,11 @@ export interface ProviderDraft {
   /** Display name; defaults to the catalog name ?? id. */
   displayName: string
   /** Wire protocol; '' = not selected (the user picks it manually when the catalog dialect cannot be mapped). */
-  protocol: ProtocolName | ''
+  api: ProtocolName | ''
   /** baseURL; defaults to the catalog api field; empty = use the protocol default endpoint. */
   baseURL: string
   /** Credential reference name; defaults to the catalog env[0]; empty = an unauthenticated route. */
-  apiKeyRef: string
-  /** OAuth login flow id; defaults from the catalog mapping table (OAUTH_BY_CATALOG_ID); '' = no OAuth. */
-  oauth: OAuthFlowId | ''
+  apiKeyEnv: string
   /** One-time secret: written to the credentials store via credentials.set on confirm; this field is not persisted. */
   apiKey: string
   /** Extra request headers (JSON object text; '' = none). */
@@ -58,14 +48,14 @@ export interface ProviderDraft {
 }
 
 /**
- * models.dev npm dialect → llm-plus protocol (returns '' when it cannot be mapped, so the user picks).
+ * models.dev npm dialect → llm-pi-ai api (returns '' when it cannot be mapped, so the user picks).
  * @param npm - the provider's npm package name in the catalog.
  * @returns the recognized wire protocol; '' when it cannot be mapped.
  */
 export function defaultProtocol(npm: string | undefined): ProtocolName | '' {
   if (npm === undefined) return ''
   if (npm.includes('anthropic')) return 'anthropic-messages'
-  if (npm.includes('google')) return 'gemini'
+  if (npm.includes('google')) return 'google-generative-ai'
   // openai-compatible (about 80%) and openai both follow the Chat Completions dialect
   if (npm.includes('openai')) return 'openai-completions'
   return ''
@@ -89,10 +79,9 @@ export function defaultDraft(provider: CatalogProviderSummary): ProviderDraft {
   return {
     routeId: sanitizeRouteId(provider.id),
     displayName: provider.name ?? provider.id,
-    protocol: defaultProtocol(provider.npm),
+    api: defaultProtocol(provider.npm),
     baseURL: provider.api ?? '',
-    apiKeyRef: provider.env?.[0] ?? '',
-    oauth: OAUTH_BY_CATALOG_ID[provider.id] ?? '',
+    apiKeyEnv: provider.env?.[0] ?? '',
     apiKey: '',
     headersText: '',
     bodyText: '',
@@ -120,23 +109,21 @@ export function parseJsonObjectField(text: string): Record<string, JsonValue> | 
 /**
  * Apply the field values every route draft carries; empty text fields stay absent so schema defaults apply.
  * @param route - route value being built.
- * @param draft - the draft supplying display name, endpoint, key reference, OAuth flow, headers, and body.
+ * @param draft - the draft supplying display name, endpoint, key reference, headers, and body.
  */
 export function applyDraftFields(
   route: Record<string, JsonValue>,
   draft: {
     readonly displayName: string
     readonly baseURL: string
-    readonly apiKeyRef: string
-    readonly oauth: string
+    readonly apiKeyEnv: string
     readonly headersText: string
     readonly bodyText: string
   },
 ): void {
   if (draft.displayName.trim() !== '') route.displayName = draft.displayName.trim()
   if (draft.baseURL.trim() !== '') route.baseURL = draft.baseURL.trim()
-  if (draft.apiKeyRef.trim() !== '') route.apiKeyRef = draft.apiKeyRef.trim()
-  if (draft.oauth !== '') route.oauth = draft.oauth
+  if (draft.apiKeyEnv.trim() !== '') route.apiKeyEnv = draft.apiKeyEnv.trim()
   const headers = parseJsonObjectField(draft.headersText)
   if (headers !== undefined) route.headers = headers
   const body = parseJsonObjectField(draft.bodyText)
@@ -144,13 +131,13 @@ export function applyDraftFields(
 }
 
 /**
- * Materialize one route configuration (the value written into the llm-plus namespace routes.<routeId>).
- * Empty string fields are always absent — the route schema defaults and protocol default endpoints take over;
+ * Materialize one route configuration (the value written into llm-pi-ai's providers.<routeId>).
+ * Empty string fields are always absent — the route schema defaults take over;
  * subset mode materializes the checked catalog models into a manual models table (fully overriding catalog data).
- * @param providerId - catalog provider id (the modelsDevProvider field: the link between route and catalog).
+ * @param providerId - catalog provider id (the catalog reference's provider part: the link between route and catalog).
  * @param draft - the provider draft on the page.
  * @param models - the catalog models materializable for this provider.
- * @returns the route value written into the llm-plus namespace.
+ * @returns the route value written into llm-pi-ai's providers dict.
  */
 export function materializeRoute(
   providerId: string,
@@ -158,8 +145,8 @@ export function materializeRoute(
   models: readonly CatalogModelSummary[],
 ): JsonValue {
   const route: Record<string, JsonValue> = {
-    protocol: draft.protocol,
-    modelsDevProvider: providerId,
+    api: draft.api,
+    catalog: `models-dev:${providerId}`,
   }
   applyDraftFields(route, draft)
   if (draft.modelMode === 'subset' && draft.modelIds.length > 0) {
@@ -170,7 +157,7 @@ export function materializeRoute(
         ...(model.name === undefined ? {} : { name: model.name }),
         ...(model.contextWindow === undefined ? {} : { contextWindow: model.contextWindow }),
         ...(model.maxTokens === undefined ? {} : { maxTokens: model.maxTokens }),
-        ...(model.inputModalities === undefined ? {} : { inputModalities: model.inputModalities }),
+        ...(model.inputModalities === undefined ? {} : { input: model.inputModalities }),
       }))
   }
   return route
@@ -182,7 +169,7 @@ export function materializeRoute(
  * @returns the location key of the first invalid field; undefined when all fields are valid.
  */
 export function draftError(draft: ProviderDraft): 'protocol' | 'headers' | 'body' | undefined {
-  if (draft.protocol === '') return 'protocol'
+  if (draft.api === '') return 'protocol'
   try {
     parseJsonObjectField(draft.headersText)
   } catch {

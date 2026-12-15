@@ -28,7 +28,7 @@
       "path": "../../client/ui-slots"
     },
     {
-      "path": "../llm-plus"
+      "path": "../../llm/llm-pi-ai"
     },
     {
       "path": "../models-dev"

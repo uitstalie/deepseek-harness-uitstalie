@@ -5,8 +5,9 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/fields
  */
 
-import { OAUTH_FLOW_CHOICES } from './route-edit.ts'
 import styles from './ModelsDevSection.module.css'
+import { PROTOCOLS } from './draft.ts'
+import type { ModelsDevKey } from './locales.ts'
 
 /** A label + text input row. */
 export function TextField(props: {
@@ -53,47 +54,19 @@ export function SelectField(props: {
   )
 }
 
-/** The OAuth flow select shared by both draft forms (blank option first). */
-export function OAuthSelect(props: {
-  label: string
-  emptyLabel: string
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <SelectField
-      label={props.label}
-      value={props.value}
-      choices={OAUTH_FLOW_CHOICES}
-      emptyLabel={props.emptyLabel}
-      onChange={props.onChange}
-    />
-  )
-}
-
-/** The API-key reference and OAuth flow fields both draft forms share. */
+/** The API-key reference and optional one-time secret fields both draft forms share. */
 export function CredentialFields(props: {
-  apiKeyRef: string
-  oauth: string
-  apiKeyRefLabel: string
-  oauthLabel: string
-  oauthNoneLabel: string
+  apiKeyEnv: string
+  apiKeyEnvLabel: string
   apiKey?: string
   apiKeyLabel?: string
   apiKeyPlaceholder?: string
-  onApiKeyRef: (value: string) => void
-  onOAuth: (value: string) => void
+  onApiKeyEnv: (value: string) => void
   onApiKey?: (value: string) => void
 }) {
   return (
     <>
-      <TextField label={props.apiKeyRefLabel} value={props.apiKeyRef} onChange={props.onApiKeyRef} />
-      <OAuthSelect
-        label={props.oauthLabel}
-        emptyLabel={props.oauthNoneLabel}
-        value={props.oauth}
-        onChange={props.onOAuth}
-      />
+      <TextField label={props.apiKeyEnvLabel} value={props.apiKeyEnv} onChange={props.onApiKeyEnv} />
       {props.apiKey !== undefined
         && props.onApiKey !== undefined
         && props.apiKeyLabel !== undefined
@@ -126,5 +99,63 @@ export function JsonField(props: {
         onChange={(event) => { props.onChange(event.target.value) }}
       />
     </label>
+  )
+}
+
+/** The route fields shared by the catalog draft form and the "my routes" edit form. */
+export function RouteFields(props: {
+  t: (key: ModelsDevKey) => string
+  draft: {
+    readonly displayName: string
+    readonly api: string
+    readonly baseURL: string
+    readonly apiKeyEnv: string
+    readonly headersText: string
+    readonly bodyText: string
+  }
+  interpolationNotice?: string | undefined
+  secret?: {
+    readonly apiKey: string
+    readonly apiKeyLabel: string
+    readonly apiKeyPlaceholder: string
+    onApiKey: (value: string) => void
+  }
+  onDisplayName: (value: string) => void
+  onApi: (value: string) => void
+  onBaseURL: (value: string) => void
+  onApiKeyEnv: (value: string) => void
+  onHeaders: (value: string) => void
+  onBody: (value: string) => void
+}) {
+  const { t, draft } = props
+  return (
+    <>
+      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={props.onDisplayName} />
+      <SelectField
+        label={t('fieldProtocol')}
+        value={draft.api}
+        choices={PROTOCOLS}
+        emptyLabel={t('protocolChoose')}
+        onChange={props.onApi}
+      />
+      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={props.onBaseURL} />
+      {props.interpolationNotice !== undefined
+        && <span className={styles.notice}>{props.interpolationNotice}</span>}
+      <CredentialFields
+        apiKeyEnv={draft.apiKeyEnv}
+        apiKeyEnvLabel={t('fieldApiKeyRef')}
+        {...props.secret === undefined
+          ? {}
+          : {
+            apiKey: props.secret.apiKey,
+            apiKeyLabel: props.secret.apiKeyLabel,
+            apiKeyPlaceholder: props.secret.apiKeyPlaceholder,
+            onApiKey: props.secret.onApiKey,
+          }}
+        onApiKeyEnv={props.onApiKeyEnv}
+      />
+      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={props.onHeaders} />
+      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={props.onBody} />
+    </>
   )
 }

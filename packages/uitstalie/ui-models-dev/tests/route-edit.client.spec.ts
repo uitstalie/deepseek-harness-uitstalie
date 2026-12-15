@@ -4,9 +4,8 @@
  * materializes back into a route value with empty text fields absent.
  */
 import { describe, expect, it } from 'vitest'
-import type { RouteConfig } from '@deepseek-ai/dsh-llm-plus'
+import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import {
-  OAUTH_FLOW_CHOICES,
   PROTOCOLS,
   draftToRoute,
   routeDraftError,
@@ -22,10 +21,9 @@ import type { RouteDraft } from '@deepseek-ai/dsh-client-ui-models-dev/src/clien
 function draft(overrides: Partial<RouteDraft> = {}): RouteDraft {
   return {
     displayName: 'My route',
-    protocol: 'openai-completions',
+    api: 'openai-completions',
     baseURL: '',
-    apiKeyRef: '',
-    oauth: '',
+    apiKeyEnv: '',
     headersText: '',
     bodyText: '',
     defaultMaxTokensText: '',
@@ -35,22 +33,20 @@ function draft(overrides: Partial<RouteDraft> = {}): RouteDraft {
 
 describe('route draft projection', () => {
   it('carries every editable route field, formatting non-empty objects', () => {
-    const route: RouteConfig = {
-      protocol: 'anthropic-messages',
+    const route: PiAiProviderProfile = {
+      api: 'anthropic-messages',
       displayName: 'Claude',
       baseURL: 'https://api.example.test',
-      apiKeyRef: 'CLAUDE_KEY',
-      oauth: 'anthropic',
+      apiKeyEnv: 'CLAUDE_KEY',
       headers: { 'x-team': 'alpha' },
       body: { temperature: 0.5 },
       defaultMaxTokens: 4096,
     }
     expect(routeToDraft(route)).toEqual({
       displayName: 'Claude',
-      protocol: 'anthropic-messages',
+      api: 'anthropic-messages',
       baseURL: 'https://api.example.test',
-      apiKeyRef: 'CLAUDE_KEY',
-      oauth: 'anthropic',
+      apiKeyEnv: 'CLAUDE_KEY',
       headersText: JSON.stringify({ 'x-team': 'alpha' }, null, 2),
       bodyText: JSON.stringify({ temperature: 0.5 }, null, 2),
       defaultMaxTokensText: '4096',
@@ -58,22 +54,25 @@ describe('route draft projection', () => {
   })
 
   it('leaves absent and empty route fields as empty draft text', () => {
-    const route: RouteConfig = { protocol: 'gemini', headers: {}, body: {} }
+    const route: PiAiProviderProfile = { api: 'google-generative-ai', headers: {}, body: {} }
     expect(routeToDraft(route)).toEqual({
       displayName: '',
-      protocol: 'gemini',
+      api: 'google-generative-ai',
       baseURL: '',
-      apiKeyRef: '',
-      oauth: '',
+      apiKeyEnv: '',
       headersText: '',
       bodyText: '',
       defaultMaxTokensText: '',
     })
   })
 
-  it('lists the four protocols and six OAuth flows in dropdown order', () => {
-    expect(PROTOCOLS).toEqual(['openai-completions', 'openai-responses', 'anthropic-messages', 'gemini'])
-    expect(OAUTH_FLOW_CHOICES).toEqual(['anthropic', 'openai-codex', 'github-copilot', 'openrouter', 'kimi-coding', 'xai'])
+  it('treats an absent or unknown api as unset in the edit form', () => {
+    expect(routeToDraft({ api: 'custom-api' }).api).toBe('')
+    expect(routeToDraft({}).api).toBe('')
+  })
+
+  it('lists the four protocols in dropdown order', () => {
+    expect(PROTOCOLS).toEqual(['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai'])
   })
 })
 
@@ -97,20 +96,18 @@ describe('route draft materialization', () => {
   it('writes only non-empty draft fields and the token cap when supplied', () => {
     const route = draftToRoute(draft({
       displayName: '  Trimmed  ',
-      protocol: 'openai-responses',
+      api: 'openai-responses',
       baseURL: ' https://api.example.test/ ',
-      apiKeyRef: ' KEY ',
-      oauth: 'openai-codex',
+      apiKeyEnv: ' KEY ',
       headersText: '{"x-extra":"1"}',
       bodyText: '{"seed":3}',
       defaultMaxTokensText: '1024',
     }))
     expect(route).toEqual({
-      protocol: 'openai-responses',
+      api: 'openai-responses',
       displayName: 'Trimmed',
       baseURL: 'https://api.example.test/',
-      apiKeyRef: 'KEY',
-      oauth: 'openai-codex',
+      apiKeyEnv: 'KEY',
       headers: { 'x-extra': '1' },
       body: { seed: 3 },
       defaultMaxTokens: 1024,
@@ -118,8 +115,9 @@ describe('route draft materialization', () => {
   })
 
   it('omits every field an empty draft leaves to the schema defaults', () => {
-    expect(draftToRoute(draft({ displayName: '   ', baseURL: ' ', apiKeyRef: ' ' }))).toEqual({
-      protocol: 'openai-completions',
+    expect(draftToRoute(draft({ api: '', displayName: '   ', baseURL: ' ', apiKeyEnv: ' ' }))).toEqual({})
+    expect(draftToRoute(draft({ api: 'openai-completions', displayName: '   ', baseURL: ' ', apiKeyEnv: ' ' }))).toEqual({
+      api: 'openai-completions',
     })
   })
 })

@@ -1,31 +1,27 @@
 /**
  * Draft shape and pure mapping functions for editing "my routes" (data/logic separation).
  * RouteDraft carries everything in the edit form; draftToRoute materializes it back into
- * the llm-plus route configuration (empty strings are always absent — schema defaults and
- * protocol default endpoints take over).
+ * the llm-pi-ai provider configuration (empty strings are always absent — schema defaults take over).
  *
  * @module @deepseek-ai/dsh-client-ui-models-dev/route-edit
  */
 
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
-import type { OAuthFlowId, ProtocolName, RouteConfig } from '@deepseek-ai/dsh-llm-plus'
-import { applyDraftFields, parseJsonObjectField } from './draft.ts'
+import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import { PROTOCOLS, applyDraftFields, parseJsonObjectField, type ProtocolName } from './draft.ts'
 
-/** The four llm-plus protocol options (this order is the dropdown order). */
-export const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'gemini']
+export { PROTOCOLS } from './draft.ts'
 
 /** Route edit draft (the complete carrier of the edit form; empty text field = absent). */
 export interface RouteDraft {
   /** Display name. */
   displayName: string
-  /** Wire protocol. */
-  protocol: ProtocolName
-  /** baseURL (empty = the protocol default endpoint). */
+  /** Wire protocol; empty keeps the installed catalog's protocol on a catalog route. */
+  api: ProtocolName | ''
+  /** baseURL (empty = the catalog endpoint). */
   baseURL: string
-  /** Credential reference name (empty = no apiKeyRef). */
-  apiKeyRef: string
-  /** OAuth flow id (empty = no OAuth). */
-  oauth: OAuthFlowId | ''
+  /** Credential reference name (empty = no apiKeyEnv). */
+  apiKeyEnv: string
   /** Extra request headers (JSON object text). */
   headersText: string
   /** Extra top-level request body fields (JSON object text). */
@@ -34,21 +30,22 @@ export interface RouteDraft {
   defaultMaxTokensText: string
 }
 
-/** OAuth flow options (matching the six in llm-plus; '' = no OAuth). */
-export const OAUTH_FLOW_CHOICES: readonly OAuthFlowId[] = ['anthropic', 'openai-codex', 'github-copilot', 'openrouter', 'kimi-coding', 'xai']
+/** Whether a string names one of the protocols the edit form offers. */
+function isProtocol(value: string | undefined): value is ProtocolName {
+  return value !== undefined && (PROTOCOLS as readonly string[]).includes(value)
+}
 
 /**
- * Route configuration → edit draft (models/modelsDevProvider are outside the v1 edit surface and are kept as-is, not lost).
+ * Route configuration → edit draft (models/catalog and other fields outside the v1 edit surface are kept as-is by the caller).
  * @param route - the current effective route configuration.
  * @returns the edit draft for that route.
  */
-export function routeToDraft(route: RouteConfig): RouteDraft {
+export function routeToDraft(route: PiAiProviderProfile): RouteDraft {
   return {
     displayName: route.displayName ?? '',
-    protocol: route.protocol,
+    api: isProtocol(route.api) ? route.api : '',
     baseURL: route.baseURL ?? '',
-    apiKeyRef: route.apiKeyRef ?? '',
-    oauth: route.oauth ?? '',
+    apiKeyEnv: route.apiKeyEnv ?? '',
     headersText: route.headers === undefined || Object.keys(route.headers).length === 0 ? '' : JSON.stringify(route.headers, null, 2),
     bodyText: route.body === undefined || Object.keys(route.body).length === 0 ? '' : JSON.stringify(route.body, null, 2),
     defaultMaxTokensText: route.defaultMaxTokens === undefined ? '' : String(route.defaultMaxTokens),
@@ -79,13 +76,14 @@ export function routeDraftError(draft: RouteDraft): 'headers' | 'body' | 'maxTok
 }
 
 /**
- * Materialize the draft into a route configuration. Fields outside the edit surface (models/modelsDevProvider/
- * retryPolicy/requestImagePolicy) are carried back as-is from the original route by the caller (see the call site).
+ * Materialize the draft into a route configuration. Fields outside the edit surface (models/catalog/
+ * retryPolicy/compat/image limits) are carried back as-is from the original route by the caller (see the call site).
  * @param draft - the route draft in the edit form.
- * @returns the route value written into the llm-plus namespace.
+ * @returns the route value written into llm-pi-ai's providers dict.
  */
 export function draftToRoute(draft: RouteDraft): Record<string, JsonValue> {
-  const route: Record<string, JsonValue> = { protocol: draft.protocol }
+  const route: Record<string, JsonValue> = {}
+  if (draft.api !== '') route.api = draft.api
   applyDraftFields(route, draft)
   if (draft.defaultMaxTokensText.trim() !== '') route.defaultMaxTokens = Number(draft.defaultMaxTokensText)
   return route

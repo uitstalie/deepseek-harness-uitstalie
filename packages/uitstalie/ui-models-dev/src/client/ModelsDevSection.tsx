@@ -13,7 +13,6 @@ import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { fill, type ModelsDevKey } from './locales.ts'
 import { MyRoutes } from './MyRoutes.tsx'
-import { OAuthPanel } from './OAuthPanel.tsx'
 import { ProviderCard } from './ProviderCard.tsx'
 import type { RouteDraft } from './route-edit.ts'
 import type { ModelsDevActions, ModelsDevState, SubmitFailure } from './store.ts'
@@ -58,12 +57,6 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
   const retry = useCallback((): void => { void actions.load() }, [actions])
   const submit = useCallback((): void => { void actions.submit() }, [actions])
   const changeFilter = useCallback((value: string): void => { actions.setFilter(value) }, [actions])
-  const oauthActions = useMemo(() => ({
-    onBegin: (routeId: string): void => { void actions.beginLogin(routeId) },
-    onCancel: (routeId: string): void => { void actions.cancelLogin(routeId) },
-    onAnswer: (routeId: string, promptId: string): void => { void actions.answerPrompt(routeId, promptId) },
-    onAnswerDraft: (promptId: string, value: string): void => { actions.setAnswerDraft(promptId, value) },
-  }), [actions])
   const routeActions = useMemo(() => ({
     onStartEdit: (routeId: string): void => { actions.startEditRoute(routeId) },
     onPatchDraft: (patch: Partial<RouteDraft>): void => { actions.patchEditDraft(patch) },
@@ -97,13 +90,6 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
     <div className={styles.section}>
       <h2 className={styles.title}>{t('title')}</h2>
       <p className={styles.intro}>{t('intro')}</p>
-      <OAuthPanel
-        routes={state.oauth.routes}
-        attempts={state.oauth.attempts}
-        answerDrafts={state.oauth.answerDrafts}
-        t={t}
-        {...oauthActions}
-      />
       <MyRoutes
         routes={state.myRoutes.routes}
         editing={state.myRoutes.editing}

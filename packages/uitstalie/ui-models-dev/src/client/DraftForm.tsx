@@ -7,11 +7,9 @@
 
 import { useMemo } from 'react'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { OAuthFlowId } from '@deepseek-ai/dsh-llm-plus'
 import type { ProviderDraft } from './draft.ts'
-import { CredentialFields, JsonField, SelectField, TextField } from './fields.tsx'
+import { RouteFields, TextField } from './fields.tsx'
 import { fill, type ModelsDevKey } from './locales.ts'
-import { PROTOCOLS } from './route-edit.ts'
 import styles from './ModelsDevSection.module.css'
 
 /** Component inputs (pure data + callbacks). */
@@ -76,10 +74,9 @@ export function DraftForm(props: DraftFormProps) {
   const patch = useMemo(() => ({
     routeId: (routeId: string): void => { onPatch({ routeId }) },
     displayName: (displayName: string): void => { onPatch({ displayName }) },
-    protocol: (protocol: string): void => { onPatch({ protocol: protocol as ProviderDraft['protocol'] }) },
-    oauth: (oauth: string): void => { onPatch({ oauth: oauth as OAuthFlowId | '' }) },
+    api: (api: string): void => { onPatch({ api: api as ProviderDraft['api'] }) },
     baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
-    apiKeyRef: (apiKeyRef: string): void => { onPatch({ apiKeyRef }) },
+    apiKeyEnv: (apiKeyEnv: string): void => { onPatch({ apiKeyEnv }) },
     apiKey: (apiKey: string): void => { onPatch({ apiKey }) },
     headersText: (headersText: string): void => { onPatch({ headersText }) },
     bodyText: (bodyText: string): void => { onPatch({ bodyText }) },
@@ -87,33 +84,23 @@ export function DraftForm(props: DraftFormProps) {
   return (
     <div className={styles.draftForm}>
       <TextField label={t('fieldRouteId')} value={draft.routeId} onChange={patch.routeId} />
-      <TextField label={t('fieldDisplayName')} value={draft.displayName} onChange={patch.displayName} />
-      <SelectField
-        label={t('fieldProtocol')}
-        value={draft.protocol}
-        choices={PROTOCOLS}
-        emptyLabel={t('protocolChoose')}
-        onChange={patch.protocol}
+      <RouteFields
+        t={t}
+        draft={draft}
+        interpolationNotice={provider.api?.includes('${') === true ? fill(t('interpolatedUrl'), {}) : undefined}
+        onDisplayName={patch.displayName}
+        onApi={patch.api}
+        onBaseURL={patch.baseURL}
+        onApiKeyEnv={patch.apiKeyEnv}
+        onHeaders={patch.headersText}
+        onBody={patch.bodyText}
+        secret={{
+          apiKey: draft.apiKey,
+          apiKeyLabel: t('fieldApiKey'),
+          apiKeyPlaceholder: t('apiKeyPlaceholder'),
+          onApiKey: patch.apiKey,
+        }}
       />
-      <TextField label={t('fieldBaseURL')} value={draft.baseURL} onChange={patch.baseURL} />
-      {provider.api?.includes('${') && (
-        <span className={styles.notice}>{fill(t('interpolatedUrl'), {})}</span>
-      )}
-      <CredentialFields
-        apiKeyRef={draft.apiKeyRef}
-        oauth={draft.oauth}
-        apiKey={draft.apiKey}
-        apiKeyLabel={t('fieldApiKey')}
-        apiKeyPlaceholder={t('apiKeyPlaceholder')}
-        apiKeyRefLabel={t('fieldApiKeyRef')}
-        oauthLabel={t('fieldOAuth')}
-        oauthNoneLabel={t('oauthNone')}
-        onApiKeyRef={patch.apiKeyRef}
-        onOAuth={patch.oauth}
-        onApiKey={patch.apiKey}
-      />
-      <JsonField label={t('fieldHeaders')} value={draft.headersText} onChange={patch.headersText} />
-      <JsonField label={t('fieldBody')} value={draft.bodyText} onChange={patch.bodyText} />
       <ModelPicker {...props} />
     </div>
   )

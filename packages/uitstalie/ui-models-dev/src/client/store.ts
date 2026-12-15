@@ -1,7 +1,8 @@
 /**
  * Page store for the models.dev settings page: catalog snapshot + per-provider drafts + submit state.
  * The Host is the single source of truth — the catalog is fetched through the modelsDev Remote, finished routes
- * are written into the llm-plus namespace via settings.mutate (llm-plus's hot-update wiring takes over after the write),
+ * are written into the `llm-pi-ai` namespace's `providers` dict via settings.mutate (llm-pi-ai's
+ * hot-update wiring takes over after the write),
  * and one-time secrets are written to the credentials service via credentials.set (this page never persists secrets).
  *
  * Copy discipline: the store only produces structured failure data (SubmitFailure); copy is mapped by the
@@ -13,8 +14,8 @@
 import type { ClientRemote, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { AttemptView, OAuthRouteInfo } from '@deepseek-ai/dsh-llm-plus/types'
-import type { RouteConfig } from '@deepseek-ai/dsh-llm-plus'
+import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
+import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { defaultDraft, draftError, materializeRoute, type ProviderDraft } from './draft.ts'
 import { draftToRoute, routeDraftError, routeToDraft, type RouteDraft } from './route-edit.ts'
 
@@ -23,8 +24,6 @@ export interface ModelsDevWire {
   modelsDev: Pick<ClientRemote['modelsDev'], 'listCatalogProviders' | 'listCatalogModels'>
   settings: Pick<ClientRemote['settings'], 'mutate' | 'describe'>
   credentials: Pick<ClientRemote['credentials'], 'set'>
-  /** llm-plus OAuth Remote (trigger/poll/answer/cancel sign-in flows). */
-  llmPlusAuth: Pick<ClientRemote['llmPlusAuth'], 'listOAuthRoutes' | 'beginFlow' | 'describeAttempt' | 'submitPromptAnswer' | 'cancelAttempt'>
 }
 
 /** Structured submit failure shape (the component maps it to dictionary copy). */
@@ -34,22 +33,10 @@ export type SubmitFailure =
   | { readonly kind: 'conflict' }
   | { readonly kind: 'message'; readonly message: string }
 
-/** State of the OAuth sign-in area (pure data). */
-export interface OAuthSectionState {
-  /** Manifest load status. */
-  status: 'idle' | 'loading' | 'ready' | 'error'
-  /** Routes with OAuth capability (including whether credentials are in place). */
-  routes: readonly OAuthRouteInfo[]
-  /** routeId → the latest attempt view (the polling bridge's result). */
-  attempts: Record<string, AttemptView>
-  /** promptId → text input draft (the carrier before the answer is submitted). */
-  answerDrafts: Record<string, string>
-}
-
 /** State of the "my routes" management area (pure data). */
 export interface MyRoutesState {
-  /** Current route table (the effective value of the llm-plus namespace; empty = not loaded or no routes). */
-  routes: Record<string, RouteConfig>
+  /** Current provider table (the effective value of the llm-pi-ai namespace's providers dict; empty = not loaded or no routes). */
+  routes: Record<string, PiAiProviderProfile>
   /** The route being edited (draft carrier). */
   editing: { routeId: string; draft: RouteDraft } | undefined
   /** Host message for an edit/delete failure. */
@@ -76,8 +63,6 @@ export interface ModelsDevState {
   submitError: SubmitFailure | null
   /** Route ids written by the most recent submit (success receipt). */
   addedRoutes: readonly string[]
-  /** OAuth sign-in area. */
-  oauth: OAuthSectionState
   /** "My routes" management area. */
   myRoutes: MyRoutesState
 }
@@ -94,7 +79,6 @@ function initialState(): ModelsDevState {
     submitting: false,
     submitError: null,
     addedRoutes: [],
-    oauth: { status: 'idle', routes: [], attempts: {}, answerDrafts: {} },
     myRoutes: { routes: {}, editing: undefined, failure: null },
   }
 }
@@ -111,7 +95,7 @@ export class ModelsDevStore {
 
   constructor(
     private readonly wire: ModelsDevWire,
-    private readonly pacing: { readonly pollIntervalMs: number; readonly promptPollDelayMs: number },
+    private readonly pacing: { readonly pollIntervalMs: number },
   ) {}
 
   /**
@@ -158,7 +142,7 @@ export class ModelsDevStore {
 
   /** Liveness switch for the polling loop (stopped when the fiber is removed). */
   private polling = false
-  /** Timers owned by this controller, including OAuth polling and catalog refresh. */
+  /** Timers owned by this controller, including catalog refresh. */
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
   /** Aborted when the controller is disposed, so pending waits settle immediately. */
   private readonly lifetime = new AbortController()
@@ -186,7 +170,6 @@ export class ModelsDevStore {
   dispose(): void {
     this.polling = false
     this.lifetime.abort()
-    for (const timer of this.timers) clearTimeout(timer)
     this.timers.clear()
   }
 
@@ -314,107 +297,18 @@ export class ModelsDevStore {
   }
 
   // -------------------------------------------------------------------------
-  // OAuth sign-in area (consumer side of the polling bridge: one describeAttempt every 800ms while running)
+  // "My routes" management area (reads the effective llm-pi-ai namespace, writes through mutate path ops)
   // -------------------------------------------------------------------------
 
-  /** Load the route list with OAuth capability (at mount + refresh configured after each attempt ends). */
-  async loadOAuthRoutes(): Promise<void> {
-    this.store.update((draft) => {
-      draft.oauth.status = 'loading'
-    })
-    try {
-      const result = await this.wire.llmPlusAuth.listOAuthRoutes()
-      this.store.update((draft) => {
-        draft.oauth.status = 'ready'
-        if (result.ok) draft.oauth.routes = result.value
-      })
-    } catch (error) {
-      console.error('ui-models-dev: oauth route list load rejected', error)
-      this.store.update((draft) => {
-        draft.oauth.status = 'error'
-      })
-    }
-  }
-
-  /**
-   * Start one sign-in attempt and drive polling until a terminal state.
-   * @param routeId - the route id to sign in to.
-   */
-  async beginLogin(routeId: string): Promise<void> {
-    const result = await this.wire.llmPlusAuth.beginFlow(routeId)
-    if (!result.ok) {
-      console.error('ui-models-dev: beginFlow failed', result.error)
-      return
-    }
-    const attemptId = result.value.attemptId
-    // Polling bridge: until a terminal state; refresh the route list afterwards (configured may flip to true)
-    let view: AttemptView | undefined
-    do {
-      if (this.lifetime.signal.aborted) return
-      const described = await this.wire.llmPlusAuth.describeAttempt(attemptId)
-      if (described.ok) {
-        view = described.value
-        this.store.update((draft) => {
-          draft.oauth.attempts[routeId] = described.value
-        })
-      }
-      if (view === undefined || view.status === 'running') {
-        await this.waitFor(this.pacing.promptPollDelayMs)
-      }
-    } while (view === undefined || view.status === 'running')
-    await this.loadOAuthRoutes()
-  }
-
-  /**
-   * Answer a pending prompt (the text box draft is cleared with the answer).
-   * @param routeId - the route id this attempt belongs to.
-   * @param promptId - the id of the pending prompt.
-   */
-  async answerPrompt(routeId: string, promptId: string): Promise<void> {
-    const attemptId = this.store.getSnapshot().oauth.attempts[routeId]?.id ?? ''
-    const value = this.store.getSnapshot().oauth.answerDrafts[promptId] ?? ''
-    const result = await this.wire.llmPlusAuth.submitPromptAnswer(attemptId, promptId, value)
-    if (result.ok) {
-      this.store.update((draft) => {
-        draft.oauth.answerDrafts = omitKeys(draft.oauth.answerDrafts, new Set([promptId]))
-      })
-    }
-  }
-
-  /**
-   * Update the input box draft for a prompt answer.
-   * @param promptId - the id of the pending prompt.
-   * @param value - the current text in the input box.
-   */
-  setAnswerDraft(promptId: string, value: string): void {
-    this.store.update((draft) => {
-      draft.oauth.answerDrafts[promptId] = value
-    })
-  }
-
-  /**
-   * Cancel an in-flight attempt.
-   * @param routeId - the route id this attempt belongs to.
-   */
-  async cancelLogin(routeId: string): Promise<void> {
-    const attemptId = this.store.getSnapshot().oauth.attempts[routeId]?.id
-    if (attemptId === undefined) return
-    await this.wire.llmPlusAuth.cancelAttempt(attemptId)
-  }
-
-  // -------------------------------------------------------------------------
-  // "My routes" management area (reads the effective llm-plus namespace of settings, writes through mutate path ops)
-  // -------------------------------------------------------------------------
-
-  /** Read the current route table (at mount + after every write). */
+  /** Read the current provider table (at mount + after every write). */
   async loadMyRoutes(): Promise<void> {
     const described = await this.wire.settings.describe()
     if (!described.ok) return
-    // describe's namespace view: find the effective llm-plus value (base←user already merged)
-    const view = described.value.namespaces.find((ns: { ns: string }) => ns.ns === 'llm-plus')
-    const value = (view as { value?: { routes?: Record<string, RouteConfig> } } | undefined)?.value
+    // describe's namespace view: find the effective llm-pi-ai value (base←user already merged)
+    const view = described.value.namespaces.find((ns: { ns: string }) => ns.ns === 'llm-pi-ai')
+    const value = (view as { value?: { providers?: Record<string, PiAiProviderProfile> } } | undefined)?.value
     this.store.update((draft) => {
-      draft.myRoutes.routes = value?.routes ?? {}
+      draft.myRoutes.routes = value?.providers ?? {}
     })
   }
 
@@ -462,15 +356,16 @@ export class ModelsDevStore {
       return
     }
     const original = this.store.getSnapshot().myRoutes.routes[editing.routeId]
-    // Non-edit-surface fields (modelsDevProvider/models/retryPolicy/requestImagePolicy) carried back as-is
-    const next: Record<string, unknown> = {
-      ...(original?.modelsDevProvider === undefined ? {} : { modelsDevProvider: original.modelsDevProvider }),
-      ...(original?.models === undefined || original.models.length === 0 ? {} : { models: original.models }),
-      ...(original?.retryPolicy === undefined ? {} : { retryPolicy: original.retryPolicy }),
-      ...(original?.requestImagePolicy == null ? {} : { requestImagePolicy: original.requestImagePolicy }),
+    // Non-edit-surface fields (catalog/models/modelOverrides/compat/retryPolicy/image limits) carried back as-is
+    const {
+      displayName: _displayName, api: _api, baseURL: _baseURL, apiKeyEnv: _apiKeyEnv,
+      headers: _headers, body: _body, defaultMaxTokens: _defaultMaxTokens, ...rest
+    } = original ?? {}
+    const next: Record<string, JsonValue> = {
+      ...rest as Record<string, JsonValue>,
       ...draftToRoute(editing.draft),
     }
-    const response = await this.wire.settings.mutate('llm-plus', [{ op: 'set', path: ['routes', editing.routeId], value: next as never }], undefined)
+    const response = await this.wire.settings.mutate('llm-pi-ai', [{ op: 'set', path: ['providers', editing.routeId], value: next }], undefined)
     this.store.update((draft) => {
       if (response.ok) {
         draft.myRoutes.editing = undefined
@@ -487,7 +382,7 @@ export class ModelsDevStore {
    * @param routeId - the route id to delete.
    */
   async deleteRoute(routeId: string): Promise<void> {
-    const response = await this.wire.settings.mutate('llm-plus', [{ op: 'unset', path: ['routes', routeId] }], undefined)
+    const response = await this.wire.settings.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', routeId] }], undefined)
     this.store.update((draft) => {
       draft.myRoutes.failure = response.ok ? null : response.error.message
     })
@@ -527,24 +422,25 @@ export class ModelsDevStore {
         return
       }
     }
-    const ops: SettingsPathOpView[] = entries.map(([id, draft]) => {
+    const targets = entries.map(([id, draft]) => draft.routeId.trim() === '' ? id : draft.routeId.trim())
+    const ops: SettingsPathOpView[] = entries.map(([id, draft], index) => {
       const loaded = snapshot.models[id]
       return {
         op: 'set',
-        path: ['routes', draft.routeId.trim() === '' ? id : draft.routeId.trim()],
+        path: ['providers', targets[index] as string],
         value: materializeRoute(id, draft, loaded === undefined || loaded === 'loading' ? [] : loaded),
       }
     })
-    // expectedRevision is not passed (this page does not track the llm-plus namespace revision;
+    // expectedRevision is not passed (this page does not track the llm-pi-ai namespace revision;
     // the host's settings/conflict covers conflict semantics, and v1 does not implement optimistic locking)
-    const response = await this.wire.settings.mutate('llm-plus', ops, undefined)
+    const response = await this.wire.settings.mutate('llm-pi-ai', ops, undefined)
     if (!response.ok) {
       fail(response.error.code === 'settings/conflict' ? { kind: 'conflict' } : { kind: 'message', message: response.error.message })
       return
     }
     // One-time secrets: write to the credentials service one by one (secrets never go through settings and are not persisted on this page)
     for (const [, draft] of entries) {
-      const ref = draft.apiKeyRef.trim()
+      const ref = draft.apiKeyEnv.trim()
       const key = draft.apiKey.trim()
       if (ref === '' || key === '') continue
       const stored = await this.wire.credentials.set(ref, key)
@@ -553,7 +449,7 @@ export class ModelsDevStore {
         return
       }
     }
-    const added = ops.flatMap(op => op.path[1] === undefined ? [] : [op.path[1]])
+    const added = targets
     this.store.update((draft) => {
       draft.submitting = false
       draft.addedRoutes = added
@@ -568,10 +464,6 @@ export class ModelsDevStore {
 /** The store methods the page and its rows dispatch. */
 export type ModelsDevActions = Pick<ModelsDevStore,
   | 'load'
-  | 'beginLogin'
-  | 'cancelLogin'
-  | 'answerPrompt'
-  | 'setAnswerDraft'
   | 'startEditRoute'
   | 'patchEditDraft'
   | 'saveEditRoute'

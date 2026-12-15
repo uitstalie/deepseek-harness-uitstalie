@@ -1,7 +1,7 @@
 /**
  * The models.dev page store: catalog loading and polling, draft editing, the
- * OAuth polling bridge, the "my routes" management area, and the submit write
- * with its validation, conflict, credential, and receipt branches.
+ * "my routes" management area, and the submit write with its validation,
+ * conflict, credential, and receipt branches.
  *
  * The wire is a recording fake: every result kind is injectable, so the
  * store's own state transitions and guards are asserted without a host.
@@ -38,23 +38,14 @@ class FakeWire {
   /** Replaces the catalog provider call when set. */
   providerImpl: (() => Promise<Result>) | undefined
   modelResults: Result[] = [ok([{ id: 'm1' }, { id: 'm2' }])]
-  describeResults: Result[] = [ok({ namespaces: [{ ns: 'llm-plus', value: { routes: {} } }] })]
+  describeResults: Result[] = [ok({ namespaces: [{ ns: 'llm-pi-ai', value: { providers: {} } }] })]
   mutateResults: Result[] = [ok({})]
   credentialResults: Result[] = [ok({})]
-  oauthRouteResults: Result[] = [ok([])]
-  /** Replaces the OAuth route list call when set. */
-  oauthRouteImpl: (() => Promise<Result>) | undefined
-  beginResults: Result[] = [ok({ attemptId: 'attempt-1' })]
-  attemptResults: Result[] = [ok({ id: 'attempt-1', status: 'completed' })]
-  answerResults: Result[] = [ok({})]
 
   providersCalls = 0
   modelsCalls: string[] = []
   mutations: { readonly ns: string; readonly ops: readonly unknown[] }[] = []
   secrets: { readonly ref: string; readonly key: string }[] = []
-  cancels: string[] = []
-  answers: unknown[] = []
-  describedAttempts = 0
 
   /**
    * Shift the next queued result, or repeat the last one.
@@ -95,24 +86,6 @@ class FakeWire {
           return this.next(this.credentialResults)
         },
       },
-      llmPlusAuth: {
-        listOAuthRoutes: async (): Promise<Result> => {
-          if (this.oauthRouteImpl !== undefined) return await this.oauthRouteImpl()
-          return this.next(this.oauthRouteResults)
-        },
-        beginFlow: async (): Promise<Result> => this.next(this.beginResults),
-        describeAttempt: async (): Promise<Result> => {
-          this.describedAttempts += 1
-          return this.next(this.attemptResults)
-        },
-        submitPromptAnswer: async (attemptId: string, promptId: string, value: string): Promise<Result> => {
-          this.answers.push({ attemptId, promptId, value })
-          return this.next(this.answerResults)
-        },
-        cancelAttempt: async (attemptId: string): Promise<void> => {
-          this.cancels.push(attemptId)
-        },
-      },
     }
   }
 }
@@ -134,7 +107,7 @@ afterEach(() => {
  * @returns the store under test.
  */
 function storeOf(fake: FakeWire): ModelsDevStore {
-  return new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5, promptPollDelayMs: 5 })
+  return new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5 })
 }
 
 describe('catalog loading', () => {
@@ -241,109 +214,30 @@ describe('catalog loading', () => {
     store.setModelMode('deepseek', 'all')
     expect(store.store.getSnapshot().drafts['deepseek']?.modelIds).toEqual([])
   })
-})
 
-describe('OAuth sign-in bridge', () => {
-  it('loads OAuth routes for success, failure, and rejection', async () => {
-    const fake = new FakeWire()
-    const store = storeOf(fake)
-    fake.oauthRouteResults = [ok([{ routeId: 'r1' }])]
-    await store.loadOAuthRoutes()
-    expect(store.store.getSnapshot().oauth).toMatchObject({ status: 'ready', routes: [{ routeId: 'r1' }] })
-
-    fake.oauthRouteResults = [fail('routes unavailable')]
-    await store.loadOAuthRoutes()
-    expect(store.store.getSnapshot().oauth.status).toBe('ready')
-
-    const rejecting = new FakeWire()
-    rejecting.oauthRouteImpl = async () => {
-      throw new Error('rejected')
-    }
-    const rejectStore = storeOf(rejecting)
-    await rejectStore.loadOAuthRoutes()
-    expect(rejectStore.store.getSnapshot().oauth.status).toBe('error')
-  })
-
-  it('polls a sign-in attempt until it completes, then refreshes the route list', async () => {
-    const fake = new FakeWire()
-    fake.attemptResults = [ok({ id: 'attempt-1', status: 'running' }), ok({ id: 'attempt-1', status: 'completed' })]
-    const store = storeOf(fake)
-    await store.beginLogin('route-1')
-    expect(fake.describedAttempts).toBe(2)
-    expect(store.store.getSnapshot().oauth.attempts['route-1']).toEqual({ id: 'attempt-1', status: 'completed' })
-    expect(fake.mutations).toEqual([])
-  })
-
-  it('ends a login when beginFlow fails and retries a failed attempt description', async () => {
-    const failing = new FakeWire()
-    failing.beginResults = [fail('no flow')]
-    const startStore = storeOf(failing)
-    await startStore.beginLogin('route-1')
-    expect(failing.describedAttempts).toBe(0)
-
-    const retry = new FakeWire()
-    retry.attemptResults = [fail('not found yet'), ok({ id: 'attempt-1', status: 'completed' })]
-    const retryStore = storeOf(retry)
-    await retryStore.beginLogin('route-1')
-    expect(retry.describedAttempts).toBe(2)
-  })
-
-  it('stops polling when disposed while an attempt is still running', async () => {
+  it('releases a pending timer wait when disposed before the interval elapses', async () => {
     vi.useFakeTimers()
     const fake = new FakeWire()
-    fake.attemptResults = [ok({ id: 'attempt-1', status: 'running' })]
-    const store = new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5, promptPollDelayMs: 50 })
-    const pending = store.beginLogin('route-1')
+    const store = storeOf(fake)
+    store.startCatalogPolling()
     await vi.advanceTimersByTimeAsync(0)
-    expect(fake.describedAttempts).toBe(1)
     store.dispose()
-    await pending
-    await vi.advanceTimersByTimeAsync(100)
-    expect(fake.describedAttempts).toBe(1)
-  })
-
-  it('answers a prompt and clears its draft only when accepted', async () => {
-    const fake = new FakeWire()
-    const store = storeOf(fake)
-    store.setAnswerDraft('prompt-1', 'the code')
-    store.store.update((state) => {
-      state.oauth.attempts['route-1'] = { id: 'attempt-1', status: 'running' } as never
-    })
-    await store.answerPrompt('route-1', 'prompt-1')
-    expect(fake.answers).toEqual([{ attemptId: 'attempt-1', promptId: 'prompt-1', value: 'the code' }])
-    expect(store.store.getSnapshot().oauth.answerDrafts).toEqual({})
-
-    fake.answerResults = [fail('expired')]
-    store.setAnswerDraft('prompt-2', 'again')
-    await store.answerPrompt('missing-route', 'prompt-2')
-    expect(fake.answers[1]).toEqual({ attemptId: '', promptId: 'prompt-2', value: 'again' })
-    expect(store.store.getSnapshot().oauth.answerDrafts['prompt-2']).toBe('again')
-
-    // An answer with no draft text submits the empty string.
-    await store.answerPrompt('missing-route', 'prompt-3')
-    expect(fake.answers[2]).toEqual({ attemptId: '', promptId: 'prompt-3', value: '' })
-  })
-
-  it('cancels the stored attempt and ignores a route with none', async () => {
-    const fake = new FakeWire()
-    const store = storeOf(fake)
-    await store.cancelLogin('route-1')
-    expect(fake.cancels).toEqual([])
-    store.store.update((state) => {
-      state.oauth.attempts['route-1'] = { id: 'attempt-1', status: 'running' } as never
-    })
-    await store.cancelLogin('route-1')
-    expect(fake.cancels).toEqual(['attempt-1'])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fake.providersCalls).toBe(0)
+    store.startCatalogPolling()
+    store.stopCatalogPolling()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(fake.providersCalls).toBe(0)
   })
 })
 
 describe('my routes area', () => {
-  it('loads the llm-plus route table and tolerates a failed or missing view', async () => {
+  it('loads the llm-pi-ai provider table and tolerates a failed or missing view', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
-    fake.describeResults = [ok({ namespaces: [{ ns: 'llm-plus', value: { routes: { r1: { protocol: 'gemini' } } } }] })]
+    fake.describeResults = [ok({ namespaces: [{ ns: 'llm-pi-ai', value: { providers: { r1: { api: 'openai-completions' } } } }] })]
     await store.loadMyRoutes()
-    expect(store.store.getSnapshot().myRoutes.routes).toEqual({ r1: { protocol: 'gemini' } })
+    expect(store.store.getSnapshot().myRoutes.routes).toEqual({ r1: { api: 'openai-completions' } })
 
     fake.describeResults = [ok({ namespaces: [{ ns: 'other', value: {} }] })]
     await store.loadMyRoutes()
@@ -358,22 +252,24 @@ describe('my routes area', () => {
     const fake = new FakeWire()
     fake.describeResults = [ok({
       namespaces: [{
-        ns: 'llm-plus',
+        ns: 'llm-pi-ai',
         value: {
-          routes: {
+          providers: {
             r1: {
-              protocol: 'openai-completions',
+              api: 'openai-completions',
               displayName: 'Old',
-              modelsDevProvider: 'deepseek',
+              baseURL: 'https://old.example/v1',
+              apiKeyEnv: 'OLD_KEY',
+              catalog: 'models-dev:deepseek',
               models: [{ id: 'm1' }],
               retryPolicy: { maxAttempts: 1 },
-              requestImagePolicy: { mode: 'allow' },
+              requestImagePixelBudget: 4194304,
             },
           },
         },
       }],
     })]
-    const bridge = new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5, promptPollDelayMs: 5 })
+    const bridge = new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5 })
     await bridge.loadMyRoutes()
 
     bridge.startEditRoute('missing')
@@ -391,31 +287,36 @@ describe('my routes area', () => {
     expect(bridge.store.getSnapshot().myRoutes.failure).toBe('headers')
     expect(fake.mutations).toEqual([])
 
-    bridge.patchEditDraft({ headersText: '' })
+    bridge.patchEditDraft({ headersText: '', apiKeyEnv: 'NEW_KEY' })
     await bridge.saveEditRoute()
     expect(bridge.store.getSnapshot().myRoutes.editing).toBeUndefined()
     expect(fake.mutations).toHaveLength(1)
-    const ops = fake.mutations[0]?.ops as { value: Record<string, unknown> }[]
-    expect(ops[0]?.value).toMatchObject({
-      protocol: 'openai-completions',
+    expect(fake.mutations[0]?.ns).toBe('llm-pi-ai')
+    const ops = fake.mutations[0]?.ops as { path: string[]; value: Record<string, unknown> }[]
+    expect(ops[0]?.path).toEqual(['providers', 'r1'])
+    expect(ops[0]?.value).toEqual({
+      api: 'openai-completions',
       displayName: 'Renamed',
+      baseURL: 'https://old.example/v1',
+      apiKeyEnv: 'NEW_KEY',
       defaultMaxTokens: 64,
-      modelsDevProvider: 'deepseek',
+      catalog: 'models-dev:deepseek',
       models: [{ id: 'm1' }],
       retryPolicy: { maxAttempts: 1 },
-      requestImagePolicy: { mode: 'allow' },
+      requestImagePixelBudget: 4194304,
     })
 
     bridge.startEditRoute('r1')
     bridge.cancelEditRoute()
     expect(bridge.store.getSnapshot().myRoutes.editing).toBeUndefined()
+    const count = fake.mutations.length
     await bridge.saveEditRoute()
-    expect(fake.mutations).toHaveLength(1)
+    expect(fake.mutations).toHaveLength(count)
   })
 
   it('records a mutation failure on save and delete', async () => {
     const fake = new FakeWire()
-    fake.describeResults = [ok({ namespaces: [{ ns: 'llm-plus', value: { routes: { r1: { protocol: 'gemini' } } } }] })]
+    fake.describeResults = [ok({ namespaces: [{ ns: 'llm-pi-ai', value: { providers: { r1: { api: 'google-generative-ai' } } } }] })]
     const store = storeOf(fake)
     await store.loadMyRoutes()
     store.startEditRoute('r1')
@@ -427,9 +328,33 @@ describe('my routes area', () => {
     fake.mutateResults = [fail('delete refused')]
     await store.deleteRoute('r1')
     expect(store.store.getSnapshot().myRoutes.failure).toBe('delete refused')
+    expect(fake.mutations.at(-1)?.ns).toBe('llm-pi-ai')
     fake.mutateResults = [ok({})]
     await store.deleteRoute('r1')
     expect(store.store.getSnapshot().myRoutes.failure).toBeNull()
+  })
+
+  it('saves an edit whose route was removed from the table as a fresh provider entry', async () => {
+    const fake = new FakeWire()
+    const store = storeOf(fake)
+    store.store.update((state) => {
+      state.myRoutes.editing = {
+        routeId: 'gone',
+        draft: {
+          displayName: 'Gone',
+          api: 'openai-completions',
+          baseURL: '',
+          apiKeyEnv: '',
+          headersText: '',
+          bodyText: '',
+          defaultMaxTokensText: '',
+        },
+      }
+    })
+    await store.saveEditRoute()
+    expect(fake.mutations).toHaveLength(1)
+    const ops = fake.mutations[0]?.ops as { value: Record<string, unknown> }[]
+    expect(ops[0]?.value).toEqual({ api: 'openai-completions', displayName: 'Gone' })
   })
 })
 
@@ -451,12 +376,12 @@ describe('submit', () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
     store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { protocol: '' })
+    store.updateDraft('deepseek', { api: '' })
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'protocol', provider: 'deepseek' })
     expect(store.store.getSnapshot().submitting).toBe(false)
 
-    store.updateDraft('deepseek', { protocol: 'openai-completions', headersText: '{bad' })
+    store.updateDraft('deepseek', { api: 'openai-completions', headersText: '{bad' })
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'invalidJson', field: 'headers', provider: 'deepseek' })
 
@@ -484,16 +409,17 @@ describe('submit', () => {
     store.toggleProvider(PROVIDER, true)
     store.updateDraft('deepseek', {
       routeId: 'my-deepseek',
-      apiKeyRef: 'DEEPSEEK_KEY',
+      apiKeyEnv: 'DEEPSEEK_KEY',
       apiKey: 'secret-value',
     })
     store.toggleProvider({ id: 'other', modelCount: 1 }, true)
-    store.updateDraft('other', { protocol: 'openai-completions' })
+    store.updateDraft('other', { api: 'openai-completions' })
     await store.submit()
     expect(fake.secrets).toEqual([{ ref: 'DEEPSEEK_KEY', key: 'secret-value' }])
+    expect(fake.mutations[0]?.ns).toBe('llm-pi-ai')
     const ops = fake.mutations[0]?.ops as { path: string[]; value: Record<string, unknown> }[]
-    expect(ops[0]?.path).toEqual(['routes', 'my-deepseek'])
-    expect(ops[0]?.value).toMatchObject({ modelsDevProvider: 'deepseek' })
+    expect(ops[0]?.path).toEqual(['providers', 'my-deepseek'])
+    expect(ops[0]?.value).toMatchObject({ catalog: 'models-dev:deepseek' })
     expect(store.store.getSnapshot()).toMatchObject({
       submitting: false,
       addedRoutes: ['my-deepseek', 'other'],
@@ -502,11 +428,21 @@ describe('submit', () => {
     })
   })
 
+  it('falls back to the catalog provider id when a draft route id is blank', async () => {
+    const fake = new FakeWire()
+    const store = storeOf(fake)
+    store.toggleProvider(PROVIDER, true)
+    store.updateDraft('deepseek', { routeId: '   ' })
+    await store.submit()
+    const ops = fake.mutations[0]?.ops as { path: string[] }[]
+    expect(ops[0]?.path).toEqual(['providers', 'deepseek'])
+  })
+
   it('reports a failed secret write and keeps the drafts', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
     store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { apiKeyRef: 'DEEPSEEK_KEY', apiKey: 'secret-value' })
+    store.updateDraft('deepseek', { apiKeyEnv: 'DEEPSEEK_KEY', apiKey: 'secret-value' })
     fake.credentialResults = [fail('credential store refused')]
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'credential store refused' })
@@ -517,7 +453,7 @@ describe('submit', () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
     store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { apiKeyRef: 'DEEPSEEK_KEY', apiKey: '' })
+    store.updateDraft('deepseek', { apiKeyEnv: 'DEEPSEEK_KEY', apiKey: '' })
     await store.submit()
     expect(fake.secrets).toEqual([])
     expect(store.store.getSnapshot().addedRoutes).toEqual(['deepseek'])

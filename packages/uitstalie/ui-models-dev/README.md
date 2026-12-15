@@ -1,5 +1,5 @@
 ---
-description: "The models.dev settings section for users picking catalog providers and turning them into llm-plus routes."
+description: "The models.dev settings section for users picking catalog providers and turning them into llm-pi-ai provider routes."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-models-dev` adds one section to the Web settings: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their route details, and writes the result as `llm-plus` routes. The catalog itself is fetched and cached by `dsh-models-dev`; this package is the browser surface over it, so the section works whenever that host service and the adapter are mounted.
+`dsh-client-ui-models-dev` adds one section to the Web settings: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their provider details, and writes the result into the `llm-pi-ai` namespace's `providers` dictionary. The catalog itself is fetched and cached by `dsh-models-dev`; this package is the browser surface over it, and the llm-plus extension connects selected providers to the catalog. The page carries no OAuth panel.
 
 ## Table of Contents
 
@@ -25,22 +25,22 @@ English | [中文](README.zh.md)
 
 ### Where it appears
 
-The section registers into the settings surface and shows the catalog as provider cards: each card names the provider, its protocol family, endpoint, credential variable names, and model count. A search field narrows the list, and a provider with no catalog entry can still be added by hand.
+The section registers into the settings surface and shows the catalog as provider cards: each card names the provider, its npm dialect, endpoint, credential variable names, and model count. A search field narrows the list, and a provider with no catalog entry can still be added by hand.
 
 ### What you can do
 
-Selecting a provider opens a draft form for the route and its models: choose the models to expose, adjust the endpoint or protocol, and mark which fields the catalog supplied. Saving materializes the pick as a route the adapter registers, and the section then lists it under your own routes, where it can be edited again or removed.
+Selecting a provider opens a draft form for its route and models: choose the models to expose, set the `api` protocol, `baseURL`, and `apiKeyEnv` reference, and optionally add `headers` and `body` JSON fields. Saving writes an `llm-pi-ai` provider with `catalog: models-dev:<provider id>`; the section then lists it under your own routes, where it can be edited again or removed. All catalog routes use the ordinary credential reference and one-time key fields.
 
-### OAuth providers
+### Field names
 
-A provider that needs an interactive login shows an authorization panel instead of a plain key field: the section starts the flow, shows the pending state, and reports the result, so a login that fails is visible rather than silently breaking later requests.
+The materialized route uses the native pi-ai schema: `api` (`openai-completions`, `openai-responses`, `anthropic-messages`, `google-generative-ai`), `apiKeyEnv`, `catalog`, and `models[].input`. Bulk edits preserve fields outside the edit surface, such as `catalog`, `models`, `modelOverrides`, `compat`, and image or retry settings.
 
 -----
 
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as the browser settings section only edits catalog-backed routes; the host services that register and serve them own every model-visible effect.
+None, as the browser settings section only edits `llm-pi-ai` provider profiles; the host services that register and serve them own every model-visible effect.
 
 #### KV Cache effect
 
@@ -52,9 +52,10 @@ None: the section contributes no request content.
 
 These limits describe the section's current scope.
 
-- **Settings surface only** — it lists and edits routes; it does not test a route or send a probe request.
+- **Settings surface only** — it lists and edits providers; it does not test a route or send a probe request.
 - **Catalog-driven list** — without a mounted catalog service the list is empty, and only manual entry remains.
-- **Route shape follows the adapter** — the form edits exactly the fields `dsh-llm-plus` accepts, so a new adapter field needs a matching form field here.
+- **Route shape follows the adapter** — the form edits the fields `dsh-llm-pi-ai` accepts, so a new adapter field needs a matching form field here.
+- **No OAuth sign-in** — the section exposes no OAuth panel; authenicate routes with `apiKeyEnv`.
 
 <a id="dev-note"></a>
 ### Dev Note
