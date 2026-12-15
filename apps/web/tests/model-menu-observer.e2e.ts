@@ -21,28 +21,12 @@ const PROVIDERS = [
   { id: 'quartz-gateway', name: 'Quartz Gateway', prefix: 'Quartz' },
 ].map((provider, providerIndex) => ({
   ...provider,
-  models: Array.from({ length: 7 }, (_, index) => modelAt(provider, providerIndex, index)),
+  models: Array.from({ length: 7 }, (_, index) => providerIndex === 0 && index === 0
+    ? { id: 'origin-large', name: 'Origin Large', reasoningEfforts: {
+      off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max',
+    } }
+    : { id: `${provider.prefix.toLowerCase()}-model-${index + 1}`, name: `${provider.prefix} Model ${index + 1}${index === 6 ? ' with a long name that exceeds the model card width' : ''}` }),
 }))
-/**
- * One catalog row of a fixture provider: the first provider's first model carries
- * every reasoning effort, and each provider's last model a name wider than a card.
- * @param provider - the fixture provider.
- * @param providerIndex - its position in the provider list.
- * @param index - the model's position in the provider's list.
- * @returns the catalog row.
- */
-function modelAt(
-  provider: { prefix: string },
-  providerIndex: number,
-  index: number,
-): { id: string; name: string; reasoningEfforts?: string[] } {
-  if (providerIndex === 0 && index === 0) {
-    return { id: 'origin-large', name: 'Origin Large', reasoningEfforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] }
-  }
-  const wide = index === 6 ? ' with a long name that exceeds the model card width' : ''
-  return { id: `${provider.prefix.toLowerCase()}-model-${index + 1}`, name: `${provider.prefix} Model ${index + 1}${wide}` }
-}
-
 const EXPECTED_GROUPS = [
   { label: 'DeepSeek', rows: ['DeepSeek-V4-Flash', 'DeepSeek-V4-Flash-Vision-Exp'] },
   ...PROVIDERS.map(provider => ({ label: provider.name, rows: provider.models.map(model => model.name) })),

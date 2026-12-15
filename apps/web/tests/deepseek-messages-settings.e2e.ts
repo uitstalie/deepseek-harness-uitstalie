@@ -22,9 +22,7 @@ it.skipIf(webSnapshotMode() === 'record').each(['deepseek-official', 'google', '
     const messages = provider === 'deepseek-official'
     const google = provider === 'google'
     const ref = credentialRef(messages ? 'DEEPSEEK_API_KEY' : `${provider.toUpperCase().replaceAll('-', '_')}_API_KEY`)
-    // The route names its own credential reference; native pi-ai resolves the
-    // same reference per request.
-    const envRef = ref
+    const envRef = google ? 'GEMINI_API_KEY' : ref
     const calls: { path: string; key: string | undefined }[] = []
     const server = createServer((request, response) => {
       request.on('end', () => {
@@ -173,9 +171,7 @@ it.skipIf(webSnapshotMode() === 'record').each([{ name: 'Chromium', engine: chro
       await savedPreview.waitFor()
       expect(await key.count()).toBe(0)
       await clear.click()
-      // The route names `ANTHROPIC_API_KEY` itself; pi-ai's `ANTHROPIC_AUTH_TOKEN`
-      // was that adapter's own native fallback, not the ref this route stores.
-      expect(await key.getAttribute('placeholder')).toBe('留空使用环境认证（ANTHROPIC_API_KEY）')
+      expect(await key.getAttribute('placeholder')).toBe('留空使用环境认证（ANTHROPIC_AUTH_TOKEN）')
       expect(await card.locator('[id$="-credential-hint"]').count()).toBe(0)
       await card.getByRole('button', { name: '取消', exact: true }).click()
       await edit.click()

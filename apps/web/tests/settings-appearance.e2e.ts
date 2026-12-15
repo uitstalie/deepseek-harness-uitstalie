@@ -300,10 +300,10 @@ it('shares settings card materials and control sizes in both palettes', async ()
 
     await dialog.getByRole('button', { name: '模型', exact: true }).click()
     await dialog.getByRole('button', { name: '添加模型提供商', exact: true }).click()
-    const field = dialog.getByLabel('API 协议', { exact: true })
+    const field = dialog.getByLabel('提供商', { exact: true })
     await field.waitFor()
     expect(await appearance(field)).toMatchObject({ radius: '12px', height: 32 })
-    const save = await appearance(dialog.getByRole('button', { name: '创建提供商', exact: true }))
+    const save = await appearance(dialog.getByRole('button', { name: '保存', exact: true }))
     expect(save).toMatchObject({ radius: '12px', height: 36 })
     await compareOrRefreshGolden(join(EXPECTED, `${palette}.expected.md`),
       JSON.stringify({ card: material, selector, selectedChoice, unselectedChoice, usage, topUp, save }, null, 2), webSnapshotMode())
