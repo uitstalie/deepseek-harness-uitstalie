@@ -585,8 +585,17 @@ export class LocalPtySession implements TerminalBackendSession {
       const acceptsStdinWait = startupHasOutput && foreground !== undefined
         && operation.acceptsStdinWait(foreground.processGroupId, foreground.inputWaiting)
       if (elapsed >= this.config.exactProbeAfterMs && acceptsStdinWait) {
-        this.settleActive('stdin_read')
-        return
+        // The shell writes its prompt before it blocks on stdin, but the output
+        // can trail the process state on a loaded host. A shell-pgid wait waits
+        // for the handoff grace so a late prompt marker is not consumed by the
+        // next send; a foreground child's wait settles at the exact probe.
+        const promptPending = foreground !== undefined
+          && !this.promptSeen
+          && foreground.processGroupId === this.shellPgid
+        if (!promptPending || idleFor >= this.config.handoffGraceMs) {
+          this.settleActive('stdin_read')
+          return
+        }
       }
       // A prompt candidate can race bash's foreground handoff, but an interactive
       // child also inherits PROMPT_COMMAND. Silence therefore remains the bound
