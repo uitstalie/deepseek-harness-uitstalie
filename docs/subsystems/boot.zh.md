@@ -405,7 +405,8 @@ Manage profile files and apply their declared reload lifecycle.
 /** Read current plugins, including why a row cannot be changed through the profile patch.
  * @returns Current runtime entries with persistent patch targets.
  * @throws {PluginManagerError} `PLUGIN_MANAGER_PROFILE_READ_FAILED` to in-process callers when the profile patches
- *   cannot be read; Remote callers receive `gateway/internal`.
+ *   cannot be read; Remote callers receive `gateway/internal`. A bundle whose package cannot resolve is skipped
+ *   here so the page can still list plugins and repair that selection through the bundle list.
  */
 @Remote async listPlugins(): Promise<PluginInfo[]>
 
