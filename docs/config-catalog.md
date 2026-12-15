@@ -5377,7 +5377,7 @@ export interface Config {
   /** Pin the platform rules; defaults to the running host. */
   platform?: SystemPlatform
   /** Read environment values from this map instead of `process.env`. */
-  env?: Record<string, string>
+  env?: Record<string, string> | undefined
 }
 
 /** The two path dialects this service speaks. */

@@ -3,7 +3,7 @@
  * platform's case, and the two home directories. Every case pins the platform so both rule sets
  * are exercised on any host.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { createSystemEnvironment } from '../src/api.ts'
@@ -15,6 +15,8 @@ const WINDOWS = createSystemEnvironment({
   platform: 'win32',
   env: { USERPROFILE: 'C:\\Users\\Tester', ProgramFiles: 'C:\\Program Files' },
 })
+
+afterEach(() => { vi.unstubAllEnvs() })
 
 describe('system environment: platform facts', () => {
   it('exposes the separators and PATH delimiter of each dialect', () => {
@@ -76,6 +78,20 @@ describe('system environment: names and homes', () => {
 })
 
 describe('system environment: the row', () => {
+  it('reads process.env when env is omitted and keeps an explicit empty map isolated', async () => {
+    vi.stubEnv('DSH_HOME', '/tmp/system-environment-row-home')
+    const inherited = new Context()
+    await inherited.plugin(SystemEnvironmentPlugin)
+    expect(inherited.systemEnvironment.env('DSH_HOME')).toBe('/tmp/system-environment-row-home')
+    expect(inherited.systemEnvironment.dshHome()).toBe(resolveDshHome())
+    await inherited.fiber.dispose()
+
+    const isolated = new Context()
+    await isolated.plugin(SystemEnvironmentPlugin, { env: {} })
+    expect(isolated.systemEnvironment.env('DSH_HOME')).toBeUndefined()
+    await isolated.fiber.dispose()
+  })
+
   it('registers ctx.systemEnvironment with the configured platform', async () => {
     const ctx = new Context()
     await ctx.plugin(SystemEnvironmentPlugin, { platform: 'win32', env: { USERPROFILE: 'C:\\Users\\T' } })

@@ -65,6 +65,7 @@ it.skipIf(MODE === 'record')('replays inherited schedule tools and refusals in a
     replayFixture: paths[0]!, replayChildFixtures: [paths[1]!], compareReplaySession: false,
   })
   try {
+    await scaffold.ctx.workspaceRegistry.create(scaffold.workspaceCwd)
     const sessions: Session[] = []
     scaffold.ctx.on('session/created', (session) => { sessions.push(session) })
     const { sessionId } = await scaffold.ctx.sessionController.create({ cwd: scaffold.workspaceCwd })
@@ -127,6 +128,7 @@ it.skipIf(MODE === 'record')('distinguishes the delegated task from a direct hum
     replayFixture: paths[0]!, replayChildFixtures: [paths[1]!], compareReplaySession: false,
   })
   try {
+    await scaffold.ctx.workspaceRegistry.create(scaffold.workspaceCwd)
     const { sessionId } = await scaffold.ctx.sessionController.create({ cwd: scaffold.workspaceCwd })
     const parent = scaffold.ctx.agents.get(sessionId)!
     parent.followup(createUserMessage({

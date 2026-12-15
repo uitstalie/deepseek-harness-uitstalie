@@ -31,13 +31,13 @@ export interface Config {
   /** Pin the platform rules; defaults to the running host. */
   platform?: SystemPlatform
   /** Read environment values from this map instead of `process.env`. */
-  env?: Record<string, string>
+  env?: Record<string, string> | undefined
 }
 
 /** Schemastery configuration for the row. */
 export const Config: z<Config> = z.object({
   platform: z.union([z.const('win32'), z.const('posix')]),
-  env: z.dict(z.string()),
+  env: (z.dict(z.string()) as z<Record<string, string> | undefined>).default(undefined),
 })
 
 /**

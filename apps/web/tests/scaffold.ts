@@ -872,6 +872,15 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     await ctx.plugin(Loader)
     await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext))
     await ctx.loader.await()
+    const dafeiyu = ctx.get('dafeiyu')
+    if (dafeiyu !== undefined) {
+      await vi.waitFor(() => {
+        const settling = dafeiyu.status()
+          .filter(status => status.present && status.enabled && status.state === 'disabled')
+          .map(status => status.id)
+        if (settling.length > 0) throw new Error(`dafeiyu capabilities are still settling: ${settling.join(', ')}`)
+      }, { timeout: 30_000 })
+    }
     await auditStartupEntries(ctx, 'web e2e scaffold')
     const advertised = new URL(ctx.webApp.getAdvertisedUrl())
     const entries: WebEntryUrl[] = []
