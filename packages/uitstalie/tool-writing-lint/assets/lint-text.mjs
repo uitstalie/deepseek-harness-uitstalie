@@ -162,13 +162,13 @@ function prepare(raw, kind) {
       .replace(/<!--[\s\S]*?-->/g, blank)
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, blank)
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, blank);
-  } else {
+  } else if (kind === 'md') {
     masked = raw.replace(/```[\s\S]*?```/g, blank).replace(/`[^`\n]*`/g, blank);
   }
   // plain：标签/标记换成空格，长度不变
-  const plain = kind === 'html'
-    ? masked.replace(/<[^>]*>/g, blank)
-    : masked.replace(/^#{1,6}\s/gm, (m) => ' '.repeat(m.length));
+  let plain = masked;
+  if (kind === 'html') plain = masked.replace(/<[^>]*>/g, blank);
+  else if (kind === 'md') plain = masked.replace(/^#{1,6}\s/gm, (m) => ' '.repeat(m.length));
   return { masked, plain, starts: lineStarts(raw) };
 }
 
@@ -296,11 +296,17 @@ function proseOf(p, kind) {
       const open = m.index + m[0].indexOf('>') + 1;
       put(open, open + m[1].length);
     }
-  } else {
+  } else if (kind === 'md') {
     let off = 0;
     for (const line of src.split('\n')) {
       const isTable = /^\s*\|.*\|\s*$/.test(line);
       if (!isTable) put(off, off + line.length);
+      off += line.length + 1;
+    }
+  } else {
+    let off = 0;
+    for (const line of src.split('\n')) {
+      put(off, off + line.length);
       off += line.length + 1;
     }
   }
@@ -374,7 +380,9 @@ function main() {
     hits.length = 0;
     FILE_CUR = path.resolve(f);
     const raw = fs.readFileSync(FILE_CUR, 'utf8');
-    const kind = /\.html?$/i.test(f) ? 'html' : 'md';
+    let kind = 'text';
+    if (/\.html?$/i.test(f)) kind = 'html';
+    else if (/\.(md|markdown)$/i.test(f)) kind = 'md';
     const p = prepare(raw, kind);
     const wins = kind === 'html' ? scopeWindows(rules, p, raw) : {};
 
@@ -396,7 +404,7 @@ function main() {
     scanRegex(p.plain, [RE_LOCAL_PATH], 'error', 'pattern.local_path', [0, p.plain.length]);
     // 结构性
     if (kind === 'html') { checkSpec(rules, raw, p); checkHeadings(rules, p); }
-    else checkMd(rules, p, raw);
+    else if (kind === 'md') checkMd(rules, p, raw);
     // 句长与冒号（两模式都查）
     checkSentences(rules, p, kind);
 

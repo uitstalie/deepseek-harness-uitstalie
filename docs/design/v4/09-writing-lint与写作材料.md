@@ -1,8 +1,8 @@
 # 09 · `writing_lint` 与写作材料
 
-> 状态：现行｜2026-12-10｜2026-12-10 增 opaque_shorthand 分组与先英文后译
+> 状态：现行｜2026-12-16｜2026-12-16 定位改为持续改进工具，扩展非代码交付文档格式并明确全 agent 交付前清洗要求
 
-一句话结论：`writing_lint` 是把 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7）收敛成可执行机检的模型面工具；规则、阈值、校准都来自那批材料，材料本体仍在 superAgent 工作区、未随仓库分发。现状：所有档位默认可见（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤，2026-12-01 起；该常量现同时含 `writing_lint` 与 `workspace_message`），租约分类已按只读处理。
+一句话结论：`writing_lint` 是持续改进的模型面写作检查工具——规则随模型写作习惯变化在 `assets/rules.yaml` 持续演进，`rules.yaml` 仍是唯一事实源；初始规则、阈值、校准来自 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7），材料本体仍在 superAgent 工作区、未随仓库分发。现状（2026-12-16）：所有 agent 在交付非代码文档（Markdown、HTML、纯文本、Word .docx、PowerPoint .pptx、Excel .xlsx）前必须对交付物跑 `writing_lint` 并修完 error，warn 按判断处理；工具说明随每次请求的 schema 下发给全部档位/座位（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤），即时对话回复不 lint。
 
 ## 1. 工具现状
 
@@ -11,20 +11,38 @@
 | 项 | 值 |
 |---|---|
 | 包 | `@deepseek-ai/dsh-tool-writing-lint`（plugin name `tool-writing-lint`，`inject: ['tools']`） |
-| 代码 | `packages/uitstalie/tool-writing-lint/src/{index,tool,lint}.ts` |
-| 资产 | `assets/lint-text.mjs`（429 行，零依赖检查器）、`assets/rules.yaml`（213 行，唯一事实源） |
+| 代码 | `packages/uitstalie/tool-writing-lint/src/{index,tool,lint,extract}.ts`；`extract.ts` 是单独的 OOXML 文本抽取层 |
+| 资产 | `assets/lint-text.mjs`（零依赖检查器）、`assets/rules.yaml`（唯一事实源） |
 | 来源 | 远端提交加入工具、收录目录、修目录采集（见 git 历史） |
-| 目录条目 | `docs/tool-catalog.md` 第 5673 行，写 `tool/call`、`tool/result` |
+| 目录条目 | `docs/tool-catalog.md` 的 `@deepseek-ai/dsh-tool-writing-lint` 一节，写 `tool/call`、`tool/result` |
+| 依赖 | 检查器本体零依赖；抽取层用工作区已有依赖 `fflate` 解包 OOXML，工作区包 `@deepseek-ai/dsh-error` 提供类型化失败 |
 
 ### 1.2 接口
 
 | 参数 | 必填 | 说明 |
 |---|---|---|
 | `files` | 是 | 非空路径数组，逐个 `existsSync` 校验，不存在即 `ToolArgsError` |
-| `rules` | 否 | 自定义 `rules.yaml`；缺省用随包规则。检查器把 `--rules <path>` 的值当输入文件，故自定义规则时把脚本与该文件复制进临时目录再跑 |
+| `rules` | 否 | 自定义 `rules.yaml` 路径；缺省用随包规则。检查器把 `--rules <path>` 当选项值直接读取该文件，不把它当输入文件 |
 | `noInfo` | 否 | 丢掉 info 级命中，默认 false |
 
-输出是 `totalErrors` 加每文件的 `counts{error,warn,info}` 与 `hits[]`；模型面渲染只给前 20 条非 info 命中。报告带 error 仍正常 resolve，只有参数非法、规则不可读、检查器崩溃（非退出码 1）、JSON 非法或字段缺失才 reject。检查器用当前 Node 子进程执行，`maxBuffer` 64 MB；退出码 1 时仍解析 stdout（有 error 属正常退出）。
+输出是 `totalErrors` 加每文件的 `counts{error,warn,info}` 与 `hits[]`；模型面渲染只给前 20 条非 info 命中。报告带 error 仍正常 resolve，只有参数非法、格式不支持、文档抽取失败、规则不可读、检查器崩溃（非退出码 1）、JSON 非法或字段缺失才 reject。检查器用当前 Node 子进程执行，`maxBuffer` 64 MB；退出码 1 时仍解析 stdout（有 error 属正常退出）。
+
+#### 1.2.1 支持的交付文档格式
+
+格式按扩展名分类（`src/extract.ts` 的 `documentInput`）；每文件结果的 `type` 表示实际检查模式（`html` / `md` / `text`），`file` 始终回原路径。Markdown、HTML 与纯文本把原文件直接交给检查器；OOXML 先由抽取层转成文字，再写入临时 `.txt` 交给检查器，报告中的行号指抽取后的文字行。
+
+| 格式 | 扩展名 | 抽取与检查方式 | 保留的检查 |
+|---|---|---|---|
+| Markdown | `.md`、`.markdown` | 原文件直接交检查器（`md` 模式） | 现有词/句/句式项 + md 标题与表格列检查 |
+| HTML | `.html`、`.htm` | 原文件直接交检查器；等长掩码去掉注释、`style`、`script` 与标签，只查可见文字；作用域仍按 `id` 锚点切片 | 现有词/句/句式项 + 规格、引用、标签配平、图注、标题检查 |
+| 纯文本 | `.txt` | 原文件直接交检查器（`text` 模式，不做 md 结构检查） | 现有词/句/句式与本地路径等文本项 |
+| Word | `.docx` | `fflate` 解包，抽取正文、页眉、页脚、脚注、尾注的可见文字（`<w:t>`，不含删除文本与域代码） | 文本项（全局作用域）；不跑 HTML/md 结构项 |
+| PowerPoint | `.pptx` | `fflate` 解包，按幻灯片文件序号抽取 `<a:t>` 文字 | 文本项（全局作用域）；不跑 HTML/md 结构项 |
+| Excel | `.xlsx` | `fflate` 解包，按工作表文件序号抽取被单元格引用的共享字符串、内联字符串与公式缓存字符串 | 文本项（全局作用域）；不跑 HTML/md 结构项 |
+
+无法抽取时显式失败，不静默按文本读：不支持的文件格式（包括旧版 `.doc`、`.pdf` 和未列扩展名）在参数校验阶段抛 `ToolArgsError`，消息列出支持格式并提示先转换（可用时由 `document_convert` 转成支持格式）；OOXML 归档损坏、缺必需部件（如 `word/document.xml`）、共享字符串索引非法或整篇抽不出文字时抛 `WRITING_LINT_EXTRACTION_FAILED`。旧版 `.doc` 与 `.pdf` 不走仓库里的 LibreOffice 转换（`office-kit` 只挂在 Web/SDK 组合、依赖 agent 与 office 服务），需要调用方先转成 `.docx`、`.md` 或 `.txt`。
+
+规则本身不因格式扩展改变：`rules.yaml` 继续按原流程随模型写作习惯演进；抽取层只负责把交付物带到同一套检查器与规则面前。
 
 ### 1.3 规则构成
 
@@ -32,7 +50,7 @@
 |---|---|
 | `spec` | 字号阶梯 h1 30 / h2 26 / h3 24 / body 20 / caption 16 / rule 10；5 阶色板 `#04212E #0A4A63 #38BDF8 #A6E3FA #EAF8FE`；文字纯黑白 |
 | `thresholds` | 表格列 ≤5、硬句长 100 字、提示句长 40 字、单句冒号 ≤1、每段抽象名词 ≤3、摘要上限 10 |
-| `scopes` / `scope_groups` | `qwen-reader` 按 `id` 切片（`sheet-qwen` → `sheet-hmm`）；`global` 查 cliche/machine/framework/transition_ban，页签内再查 jargon/spoken；md 不分作用域、全文查 |
+| `scopes` / `scope_groups` | `qwen-reader` 按 `id` 切片（`sheet-qwen` → `sheet-hmm`）；`global` 查 cliche/machine/framework/transition_ban，页签内再查 jargon/spoken；md、纯文本与 OOXML 抽取文本不分作用域、全文查 |
 | `groups` | jargon 12、cliche 17（2026-11-30 补回 `我们`、`建议`）、framework 3、machine 4、spoken 16、transition_ban 4、transition_ok 5（白名单只记录不查） |
 | `patterns` | 对举 4 条正则、破折号、元叙述 7 条、自我辩护尾巴 |
 | `headings` | 问句 9、口语连接词 7 |
@@ -55,23 +73,26 @@
 
 ### 1.4 已知限制
 
-1. 只量文本层：越界、对比度、SVG 边距要渲染，数字回算要 `numbers.json`，都未并入。
+1. 只量文本层：越界、对比度、SVG 边距要渲染，数字回算要 `numbers.json`，都未并入；OOXML 的版式、批注、图片与备注也不查。
 2. 分词是字面匹配，不识别近义改写。
 3. 标签会把词拆开：`<b>口</b>径` 不命中"口径"。
-4. md 无页签概念，全部按 global 查。
+4. md、纯文本与 OOXML 抽取文本无页签概念，全部按 global 查（无匹配页签窗口时 `jargon` / `spoken` 也全文生效）。
 5. 规则文档自身引用禁词，拿它当产物量 error 高是正常的。
 6. 内置词表是中文写作规则，英文正文只命中与其文本模式相符的项。
+7. OOXML 抽取只覆盖可见文字部件：docx 不含批注、pptx 不含备注、xlsx 不含公式与非文本单元格；报告行号是抽取文字的行号，不是原文档页码。旧版 `.doc`、`.pdf` 与未列扩展名显式不支持，需先转换。
 
 ### 1.5 档位与目录位置
 
 | 面 | 现状 |
 |---|---|
-| `cordis`（全量） | 源码可见；当前安装版 v4alpha3（2026-11-30 构建）尚未含该工具，等下次打包 |
-| reviewer / commander / actor / subagent-slim | **默认可见**：由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免（2026-12-01）。该常量现两项——`writing_lint` 与 `workspace_message`（回信通道）；`reviewer` / `actor` / `subagent-slim` 的 allow 名单里都没有 `workspace_message`，各多一项，`commander` 的 allow 里本就有，只多 `writing_lint`。新增档位自动继承 |
+| `cordis` / `standard` / `ptc`（无 tool-face 行的全量面） | 源码可见；工具由 base 挂载，这些档位看宿主机全量工具面，包含该工具 |
+| reviewer / commander / actor / subagent-slim / minimal / chat（带 allow 的档位） | **默认可见**：由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免 allow 过滤（2026-12-01）。该常量现两项——`writing_lint` 与 `workspace_message`（回信通道）；`reviewer` / `actor` / `subagent-slim` 的 allow 名单里都没有 `workspace_message`，各多一项，`commander` 的 allow 里本就有，只多 `writing_lint`。新增档位自动继承 |
 | 租约分类 | `READ_TOOLS` 已收（见 git 历史），只读会话可调 |
-| 工具目录 | 已收录，`ctx.tools` 来源、无第三方依赖 |
+| 工具目录 | 已收录，`ctx.tools` 来源；抽取层使用工作区已有依赖 `fflate` |
 
-默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量。`verify-preset-faces` 按该常量计可见集：四档 token 估算 reviewer 1,910 / commander 7,112 / actor 3,647 / subagent-slim 3,011。`ALWAYS_VISIBLE` 两项分开记账：`writing_lint` 按 catalog 计 157 token（通用只读检查，体量很小），`workspace_message` 计 1,101 token（回信通道，四档固定成本）；所以 reviewer / actor / subagent-slim 各 +2 工具，`commander` 只 +1。只读档按两段记账：工具面 809（4 个 allow 文件工具 528 + `writing_lint` 157 + 冷层读取 `session_event_read` 124）+ 回信通道 1,101 = 1,910，落在 2,000 预算内；subagent-slim 3,011 落在 3,100 预算内。
+默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量。2026-12-01 的 token 估算（按当时 catalog）：reviewer 1,910 / commander 7,112 / actor 3,647 / subagent-slim 3,011；`ALWAYS_VISIBLE` 两项分开记账：`writing_lint` 157 token（通用只读检查，体量很小），`workspace_message` 1,101 token（回信通道，四档固定成本），所以 reviewer / actor / subagent-slim 各 +2 工具，`commander` 只 +1。只读档按两段记账：工具面 809（4 个 allow 文件工具 528 + `writing_lint` 157 + 冷层读取 `session_event_read` 124）+ 回信通道 1,101 = 1,910，落在 2,000 预算内；subagent-slim 3,011 落在 3,100 预算内。2026-12-16 扩写工具说明后这些数需按当前 catalog 重算（本轮未重测）。
+
+“所有 agent 交付非代码文档前必须跑 `writing_lint` 并修完 error”由工具说明承载：`writing_lint` 的工具说明随每次请求的 `tools` schema 下发给所有档位/座位（Native 直接面与 PTC 程序的工具说明来自同一 schema），不依赖用户是否配置写作规则，也不新增按座位区分的分支。`personality:writing-rules` 继续只承载用户可扩写的写作口径；即时对话回复由 10 §4.1 的固定段约束，不进入本工具。
 
 ## 2. 参考材料
 
@@ -162,9 +183,12 @@ assets README 记录 2026-11-30 复跑 `bash test.sh` 全绿：
 | 缺口 | 影响 | 建议动作 |
 |---|---|---|
 | ~~四个派生档 allow 未收 `writing_lint`~~ | 已解决（2026-12-01）：`tool-face` 的 `ALWAYS_VISIBLE` 现含 `writing_lint` 与 `workspace_message`（回信通道），四档默认可见 | — |
+| ~~G11 旧「仓内 docs 门」~~ | 已关闭/被取代（2026-12-16）：用户把要求改为「所有 agent 写完要交付的非代码文档后必须跑 `writing_lint` 并清洗」，不再要求给 `docs/` 新建 CI 门；`scripts/run-gates.ts` 的文档门保持原样 | — |
+| 所有 agent 的交付前清洗要求 | 已落地（2026-12-16）：工具说明覆盖所有非代码文档与 error 修复要求，所有档位默认可见；格式抽取覆盖 md/html/纯文本/docx/pptx/xlsx，不支持格式显式失败。**产品层没有硬阻断**：`writing_lint` 有 error 仍正常返回，`present` / `document_convert` 等未加「有 error 不可交付」的门；阻断发生在模型交付流程（工具说明 + 写作规则），不是运行时强制 | 是否把「error 不可交付」做成 `present` 等交付工具的硬门，另行设计 |
+| 旧 `.doc` 与 `.pdf` 不支持 | 显式报错而非乱读；Web/SDK 组合可由模型先用 `document_convert` 转成 `.docx` / `.txt` | 如未来要在基础面支持旧格式，再接转换服务并保持失败可诊断 |
 | 材料未随仓库分发 | `rules.yaml` 是快照，规则原文与校准证据在外部目录 | 若要长期维护，把 `规则\` 与 `MANIFEST.csv` 的摘要移进仓库 docs |
 | `factcheck.js`、布局审计未并入 | 数字回算与越界/对比度仍是人工脚本 | 明确留在工具侧，不进 `writing_lint` |
 | 规则只覆盖中文 | 英文正文只命中文本模式 | 与 `output styles` 一起定英文规则，不硬翻译词表 |
 | 周报模板未进规则 | 2026-11-28 那组只有模板与迭代记录，没有可机检条目 | 先作为写 skill 的样板引用，暂不进 `rules.yaml` |
 
-维护入口不变：只改 `rules.yaml`，`node lint-text.mjs --check-rules` 确认解析，`bash test.sh` 确认金标准 0 error、反例仍报错；词表分组定级别，作用域在 `scopes` / `scope_groups` 配。
+维护入口不变：只改 `rules.yaml`，`node lint-text.mjs --check-rules` 确认解析，`bash test.sh` 确认金标准 0 error、反例仍报错；词表分组定级别，作用域在 `scopes` / `scope_groups` 配。规则随模型写作习惯变化持续迭代，格式扩展不改规则；`src/extract.ts` 只负责抽取，不复制词表。

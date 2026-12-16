@@ -31,9 +31,11 @@ export function writingLintTool(): ToolDefinition {
     lease: 'read',
     name: WRITING_LINT_TOOL_NAME,
     description:
-      'Run the bundled writing rules over one or more files and return per-file error, warn, and info counts '
-      + 'plus machine-readable hits. Errors block delivery; warnings do not. '
-      + 'Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally.',
+      'Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts '
+      + 'plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, '
+      + 'Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. '
+      + 'HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail '
+      + 'explicitly instead of being read as text. A report with errors still returns normally. Dialogue replies are not linted.',
     parameters: {
       files: {
         type: 'array',

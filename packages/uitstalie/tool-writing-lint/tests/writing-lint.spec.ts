@@ -3,14 +3,16 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { DocumentExtractionError, extractDocumentText } from '../src/extract.ts'
 import { DEFAULT_RULES_PATH, LINT_SCRIPT_PATH, lintFiles } from '../src/lint.ts'
 import { WRITING_LINT_TOOL_NAME, writingLintTool } from '../src/tool.ts'
 
 const run = promisify(execFile)
 
-async function file(content: string, name = 'page.md'): Promise<string> {
+async function file(content: string | Uint8Array, name = 'page.md'): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'writing-lint-'))
   const path = join(directory, name)
   await writeFile(path, content)
@@ -19,6 +21,15 @@ async function file(content: string, name = 'page.md'): Promise<string> {
 
 const CLICHE = '我们建议先做这个。\n'
 const CLEAN = '# 结果\n\n本页说明结果。\n'
+const DOCX_XML = '<?xml version="1.0" encoding="UTF-8"?>'
+  + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+  + '<w:p><w:r><w:t>&#25105;们建议先做这个。</w:t></w:r></w:p>'
+  + '<w:p><w:r><w:t>第二段正常。</w:t></w:r></w:p>'
+  + '</w:body></w:document>'
+
+function findCheck(report: Awaited<ReturnType<typeof lintFiles>>, check: string): number {
+  return report.results.flatMap(result => result.hits).filter(hit => hit.check === check).length
+}
 
 describe('writing_lint tool', () => {
   it('exposes the model-facing name and required files parameter', () => {
@@ -28,6 +39,12 @@ describe('writing_lint tool', () => {
     const parameters = tool.parameters as { properties?: Record<string, unknown>; required?: string[] }
     expect(parameters.properties?.files).toMatchObject({ type: 'array' })
     expect(parameters.required).toContain('files')
+    expect(tool.description).toContain('Every agent must run this before delivering a non-code document')
+    expect(tool.description).toContain('fix every error before delivery; warnings are advisory')
+    expect(tool.description).toContain('Markdown, HTML, plain text')
+    expect(tool.description).toContain('Word .docx, PowerPoint .pptx, Excel .xlsx')
+    expect(tool.description).toContain('Legacy .doc, PDF, and other unsupported formats fail explicitly')
+    expect(tool.description).toContain('Dialogue replies are not linted')
   })
 
   it('reports a cliche hit with structured counts', async () => {
@@ -42,6 +59,122 @@ describe('writing_lint tool', () => {
     const report = await lintFiles({ files: [await file(CLEAN)] })
     expect(report.totalErrors).toBe(0)
     expect(report.results[0]?.counts.error).toBe(0)
+  })
+
+  it('checks visible HTML text and excludes script, style, and comments', async () => {
+    const page = await file(
+      '<html><head><style>.x{content:"建议我们"}</style>'
+      + '<script>const note = "我们建议先做这个。";</script></head>'
+      + '<body><!-- 建议 --><p>本页说明结果。</p></body></html>',
+      'page.html',
+    )
+    const report = await lintFiles({ files: [page] })
+    expect(findCheck(report, 'word.cliche')).toBe(0)
+    expect(findCheck(report, 'spec.font')).toBeGreaterThan(0)
+    const visible = await file('<html><body><p>我们建议先做这个。</p></body></html>', 'visible.html')
+    expect(findCheck(await lintFiles({ files: [visible] }), 'word.cliche')).toBeGreaterThan(0)
+  })
+
+  it('keeps HTML scope windows while checking the new formats', async () => {
+    const page = await file(
+      '<html><body><div id="sheet-qwen"><p>降档码</p></div>'
+      + '<div id="sheet-hmm"><p>降档码</p></div></body></html>',
+      'scoped.html',
+    )
+    const report = await lintFiles({ files: [page] })
+    expect(findCheck(report, 'word.jargon')).toBe(1)
+  })
+
+  it('checks plain text as text without Markdown structural checks', async () => {
+    const report = await lintFiles({ files: [await file('我们建议先做这个。\n', 'notes.txt')] })
+    expect(report.results[0]?.type).toBe('text')
+    expect(findCheck(report, 'word.cliche')).toBeGreaterThan(0)
+    const clean = await lintFiles({ files: [await file('本页说明结果。\n', 'clean.txt')] })
+    expect(clean.totalErrors).toBe(0)
+  })
+
+  it('extracts Word, PowerPoint, and Excel text and reports the original file name', async () => {
+    const docx = await file(zipSync({ 'word/document.xml': strToU8(DOCX_XML) }), 'report.docx')
+    const docxReport = await lintFiles({ files: [docx] })
+    expect(docxReport.results[0]?.file).toBe(docx)
+    expect(docxReport.results[0]?.type).toBe('text')
+    expect(findCheck(docxReport, 'word.cliche')).toBeGreaterThan(0)
+
+    const pptx = await file(zipSync({
+      'ppt/slides/slide2.xml': strToU8('<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>第二页正常。</a:t></a:r></a:p></p:sld>'),
+      'ppt/slides/slide1.xml': strToU8('<p:sld xmlns:p="p" xmlns:a="a"><a:p><a:r><a:t>我们建议先做这个。</a:t></a:r></a:p></p:sld>'),
+    }), 'deck.pptx')
+    const pptxReport = await lintFiles({ files: [pptx] })
+    expect(pptxReport.results[0]?.file).toBe(pptx)
+    expect(findCheck(pptxReport, 'word.cliche')).toBeGreaterThan(0)
+
+    const xlsx = await file(zipSync({
+      'xl/sharedStrings.xml': strToU8('<sst><si><t>我们建议先做这个。</t></si></sst>'),
+      'xl/worksheets/sheet1.xml': strToU8(
+        '<worksheet><sheetData><row><c r="A1" t="s"><v>0</v></c>'
+        + '<c r="B1" t="inlineStr"><is><t>建议</t></is></c>'
+        + '<c r="C1" t="str"><v>口径</v></c><c r="D1"><v>42</v></c>'
+        + '<c r="E1" t="s"></c></row></sheetData></worksheet>',
+      ),
+    }), 'book.xlsx')
+    const xlsxReport = await lintFiles({ files: [xlsx] })
+    expect(xlsxReport.results[0]?.file).toBe(xlsx)
+    expect(findCheck(xlsxReport, 'word.cliche')).toBeGreaterThan(0)
+  })
+
+  it('extracts Word headers, footers, tabs, line breaks, and XML entities', async () => {
+    const docx = await file(zipSync({
+      'word/document.xml': strToU8(
+        '<w:document><w:body><w:p><w:r><w:t>&#25105;们</w:t><w:tab/>'
+        + '<w:t>&amp;建议</w:t><w:br/><w:t>口径</w:t></w:r></w:p></w:body></w:document>',
+      ),
+      'word/header1.xml': strToU8('<w:hdr><w:p><w:r><w:t>页眉正常。</w:t></w:r></w:p></w:hdr>'),
+      'word/footer1.xml': strToU8('<w:ftr><w:p><w:r><w:t>页脚正常。</w:t></w:r></w:p></w:ftr>'),
+    }), 'parts.docx')
+    const report = await lintFiles({ files: [docx] })
+    expect(findCheck(report, 'word.cliche')).toBeGreaterThanOrEqual(3)
+  })
+
+  it('reports original paths for mixed extracted and text inputs', async () => {
+    const docx = await file(zipSync({ 'word/document.xml': strToU8(DOCX_XML) }), 'mixed.docx')
+    const markdown = await file(CLEAN, 'mixed.md')
+    const report = await lintFiles({ files: [docx, markdown] })
+    expect(report.results.map(result => result.file)).toEqual([docx, markdown])
+    expect(report.results.map(result => result.type)).toEqual(['text', 'md'])
+  })
+
+  it('fails explicitly for unsupported formats instead of reading them as text', async () => {
+    const legacy = await file('我们建议先做这个。', 'legacy.doc')
+    await expect(lintFiles({ files: [legacy] })).rejects.toBeInstanceOf(ToolArgsError)
+    await expect(lintFiles({ files: [legacy] })).rejects.toThrow(/unsupported format/)
+    const pdf = await file('%PDF-1.4', 'report.pdf')
+    await expect(lintFiles({ files: [pdf] })).rejects.toBeInstanceOf(ToolArgsError)
+    const other = await file('plain', 'data.bin')
+    await expect(lintFiles({ files: [other] })).rejects.toThrow(/supported: \.md, \.markdown, \.html, \.htm, \.txt, \.docx, \.pptx, \.xlsx/)
+  })
+
+  it('fails explicitly for corrupt, incomplete, textless, and invalid OOXML documents', async () => {
+    const corrupt = await file('not a zip', 'corrupt.docx')
+    await expect(lintFiles({ files: [corrupt] })).rejects.toMatchObject({
+      name: 'DocumentExtractionError',
+      code: 'WRITING_LINT_EXTRACTION_FAILED',
+    })
+    await expect(lintFiles({ files: [corrupt] })).rejects.toBeInstanceOf(DocumentExtractionError)
+    const incomplete = await file(zipSync({ 'word/other.xml': strToU8('<w:document/>') }), 'incomplete.docx')
+    await expect(lintFiles({ files: [incomplete] })).rejects.toThrow(/missing word\/document\.xml/)
+    const textless = await file(zipSync({ 'word/document.xml': strToU8('<w:document><w:body><w:p/></w:body></w:document>') }), 'textless.docx')
+    await expect(lintFiles({ files: [textless] })).rejects.toThrow(/no text found/)
+    const badWorkbook = await file(zipSync({
+      'xl/sharedStrings.xml': strToU8('<sst><si><t>normal</t></si></sst>'),
+      'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData><row><c r="A1" t="s"><v>7</v></c></row></sheetData></worksheet>'),
+    }), 'bad.xlsx')
+    await expect(lintFiles({ files: [badWorkbook] })).rejects.toThrow(/invalid shared string index 7/)
+    const noSlides = await file(zipSync({ 'ppt/presentation.xml': strToU8('<p:presentation/>') }), 'empty.pptx')
+    await expect(lintFiles({ files: [noSlides] })).rejects.toThrow(/no slides found/)
+    const noSheets = await file(zipSync({ 'xl/sharedStrings.xml': strToU8('<sst/>') }), 'empty.xlsx')
+    await expect(lintFiles({ files: [noSheets] })).rejects.toThrow(/no worksheets found/)
+    await expect(extractDocumentText('/nonexistent/writing-lint-missing.docx', 'docx'))
+      .rejects.toMatchObject({ code: 'WRITING_LINT_EXTRACTION_FAILED' })
   })
 
   it('rejects an empty file list and missing targets', async () => {

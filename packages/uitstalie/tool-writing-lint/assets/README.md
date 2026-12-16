@@ -4,12 +4,15 @@
 
 ```bash
 node lint-text.mjs 页面.html 报告.md            # 人读
+node lint-text.mjs 说明.txt                     # 纯文本同样可查
 node lint-text.mjs 页面.html --json             # CI 用
 node lint-text.mjs --check-rules                # 只验参数表
 bash test.sh                                    # 回归测试（金标准 + 反例 + 作用域）
 ```
 
 退出码：`0` 无 error｜`1` 有 error｜`2` 用法或参数表解析失败。
+
+`writing_lint` 工具在调用本脚本前，会用 `src/extract.ts` 把 `.docx`、`.pptx`、`.xlsx` 的可见文字抽成临时 `.txt`；`.doc`、PDF 及其他未支持的扩展名在工具层显式拒绝，不会按文本读取。脚本本身仍保持零依赖。
 
 ## 它替掉哪一个
 

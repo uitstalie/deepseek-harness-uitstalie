@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-writing-lint` registers the `writing_lint` tool, which runs the bundled zero-dependency checker over the files a caller names and returns per-file error, warning, and info counts with machine-readable hits. The checker ships inside the package with its rule set, so the tool needs no third-party dependency and no network. Errors do not fail the call: a report with findings still resolves, and only invalid arguments or an unreadable rule set reject.
+`dsh-tool-writing-lint` registers the `writing_lint` tool, which runs the bundled zero-dependency checker over non-code documents a caller names and returns per-file error, warning, and info counts with machine-readable hits. Markdown, HTML, and plain text go to the checker as-is; Word, PowerPoint, and Excel OOXML files are reduced to their visible text first with `fflate`, the package's only third-party dependency. The checker and its rule set ship inside the package, and the tool needs no network. Errors do not fail the call: a report with findings still resolves, and only invalid arguments, unsupported formats, unreadable documents, or an unreadable rule set reject. Every agent must run the tool before delivering a non-code document and fix every error first.
 
 ## Table of Contents
 
@@ -31,7 +31,11 @@ Mount the plugin next to the tool registry; it injects `tools` and registers one
 
 Call `writing_lint` with `files` (required array of paths), optional `rules` (a `rules.yaml` path; the bundled rule set is the default), and optional `noInfo`. The result carries `totalErrors` and one entry per file with `counts` and `hits`.
 
-The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; the tool spawns it with the current Node binary and parses its `--json` output, so this package contains no rules and no third-party dependency.
+Supported inputs are Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`; visible text only, so `script`, `style`, and comments are excluded while the HTML structure and scope checks remain active), plain text (`.txt`), Word (`.docx`), PowerPoint (`.pptx`), and Excel (`.xlsx`). OOXML text is extracted from the main document part, headers, footers, footnotes, and endnotes for Word; slide text for PowerPoint; and used cell text for Excel, then checked as plain text without HTML or Markdown structural rules. Line numbers in a report for an OOXML file refer to the extracted text, and `type` names the checker mode (`html`, `md`, or `text`).
+
+Unsupported extensions, including legacy Word `.doc`, PDF, and any other format not listed above, reject with `ToolArgsError` naming the file and the supported formats; no input is ever read as text merely because its extension is unknown. A corrupt, incomplete, or textless OOXML file rejects with `WRITING_LINT_EXTRACTION_FAILED`. The tool's description carries the delivery rule for every agent; base mounts the tool and the `ALWAYS_VISIBLE` preset face keeps it visible under allow-list presets.
+
+The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; `src/extract.ts` owns OOXML text extraction, and the tool spawns the checker with the current Node binary and parses its `--json` output. This package contains no rules.
 
 ## Model Experience
 
@@ -39,7 +43,7 @@ The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; the tool s
 
 #### What the model sees
 
-The tool returns the structured report and a compact text summary: `totalErrors`, then each file's `counts` and at most twenty non-info `hits`. Hits are already model-facing text from the checker.
+The tool returns the structured report and a compact text summary: `totalErrors`, then each file's `counts` and at most twenty non-info `hits`. Hits are already model-facing text from the checker. The tool description tells every agent to run it before delivering any non-code document and to fix every error; dialogue replies are explicitly out of scope.
 
 #### Token effect
 
@@ -55,7 +59,8 @@ The call appends one tool result at the end of the transcript, so it extends the
 
 These limits describe current behavior.
 
-- **A custom rule set is copied per call** — the checker treats a `--rules <path>` value as another input file, so a custom rule set is served by copying the checker and that file into a temporary directory per call.
+- **OOXML checks read extracted text** — Word, PowerPoint, and Excel reports use paragraph and cell lines from the extracted text; layout, contrast, rendered overflow, comments, and images remain outside this tool.
+- **Legacy Word and PDF are unsupported** — `.doc`, `.pdf`, and unlisted extensions fail explicitly; convert them to a supported format such as `.docx`, `.md`, or `.txt` first.
 - **The bundled rules are Chinese writing rules** — English prose is checked only by the rules that apply to its text patterns.
 - **Only the text layer is measurable** — layout, contrast, and rendered overflow remain separate audits.
 
@@ -65,6 +70,6 @@ These limits describe current behavior.
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The tool owns argument validation, the checker spawn, and the report render; the checker and its rule set are assets that a writer edits in place. A rule change therefore ships with the package rather than with a plugin release.
+The tool owns argument validation, format classification, OOXML extraction, the checker spawn, and the report render; the checker and its rule set are assets that a writer edits in place. A rule change therefore ships with the package rather than with a plugin release. `assets/rules.yaml` remains the single source of truth and evolves independently of format support.
 
 </details>

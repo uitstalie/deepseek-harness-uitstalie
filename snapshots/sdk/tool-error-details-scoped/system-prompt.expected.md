@@ -274,7 +274,7 @@ interface ToolArgsMap {
     /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
     justification?: string;
   } & Record<string, JsonValue>;
-  /** Run the bundled writing rules over one or more files and return per-file error, warn, and info counts plus machine-readable hits. Errors block delivery; warnings do not. Use it before delivering Chinese prose, HTML reports, or Markdown; a report with errors still returns normally. */
+  /** Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. A report with errors still returns normally. Dialogue replies are not linted. */
   writing_lint: {
     /** Files to check, as paths the process can read. */
     files: string[];
