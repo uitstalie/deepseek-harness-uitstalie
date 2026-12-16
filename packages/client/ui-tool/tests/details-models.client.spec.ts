@@ -270,11 +270,11 @@ describe('inspection detail adapters', () => {
     const titles = new Map([
       ['s1' as never, title], ['s2' as never, { text: 'Child' }], ['s3' as never, { text: 'Grandchild' }],
     ]) as Parameters<typeof presentation.formatSessionSearch>[1]
-    const sessionSearch = presentation.formatSessionSearch({ items: [hit as never], capped: true }, titles, new Set())
+    const sessionSearch = presentation.formatSessionSearch({ items: [hit as never], capped: true, warnings: [] }, titles, new Set())
     expect(details('session_search', sessionSearch)?.items[0]).toMatchObject({ title: 'Session one', subtitle: 's1', description: 'needle' })
     const eventSearch = presentation.formatEventSearch(
       's1' as never, title,
-      { items: [{ sessionId: 's1' as never, seq: 2 as never, type: 'tool/call', time: 2_000, surface: 'current', snippet: 'needle' }], capped: false },
+      { items: [{ sessionId: 's1' as never, seq: 2 as never, type: 'tool/call', time: 2_000, surface: 'current', snippet: 'needle' }], capped: false, warnings: [] },
     )
     expect(details('session_event_search', eventSearch)?.items[0]?.title).toBe('needle')
     const trace = presentation.formatSessionTrace(

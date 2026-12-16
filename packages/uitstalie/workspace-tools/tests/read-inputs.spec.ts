@@ -232,7 +232,7 @@ describe('grounding, indicators, and decisions', () => {
     expect(value.decision).toBe('ask')
     expect(value.confirmation.required).toBe('none')
     expect(value.confirmation.why).toContain('ungrounded_rate=0.5')
-    expect(value.ask_if?.[0].question).toContain('"aitrace"')
+    expect(value.ask_if?.[0]?.question).toContain('"aitrace"')
     expect(textOf(result)).toContain('candidates: [ArchiveCleanup] 归档清理日志行')
     expect(textOf(result)).toContain('evidence: journal 行（确认：2026-12-10）')
   })
@@ -334,7 +334,7 @@ describe('grounding, indicators, and decisions', () => {
     expect(conflictedValue.confirmation.required).toBe('restate')
     expect(conflictedValue.scenarios).toContain('history-conflict')
     expect(conflictedValue.scenarios).toContain('cross-session-reference')
-    expect(conflictedValue.ask_if?.[0].question).toContain('contradicts')
+    expect(conflictedValue.ask_if?.[0]?.question).toContain('contradicts')
 
     const noHint = await readInputs({ user_text: '打印', planned_action: '查看', history_hint: [] })
     expect((valueOf(noHint) as { scenarios: string[] }).scenarios).not.toContain('cross-session-reference')
@@ -363,7 +363,7 @@ describe('grounding, indicators, and decisions', () => {
     expect(productionValue.confirmation.why).toContain('production action requires')
     expect(productionValue.scenarios).toContain('production-change')
     expect(productionValue.scenarios).toContain('irreversible')
-    expect(productionValue.ask_if?.[0].question).toContain('irreversible or touches production')
+    expect(productionValue.ask_if?.[0]?.question).toContain('irreversible or touches production')
 
     const reversible = await readInputs({ user_text: LONG_GROUNDED, planned_action: '整理归档清单' })
     const reversibleValue = valueOf(reversible) as {
