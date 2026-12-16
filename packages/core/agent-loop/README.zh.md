@@ -50,7 +50,7 @@ kind: "package-reference"
 
 ### Intent contract
 
-本包还导出 preset 挂载行 `@deepseek-ai/dsh-agent-loop/intent-contract`。挂载该行会加入三件互相独立的部件，且不修改任何其他工具。`intent_check` 是只读工具：把一条用户消息（省略 `text` 时取本会话最近一条用户消息）判为 `answer`、`clarify` 或 `act`，并返回仍缺的维度与命中的已启用启发式 id；它不写会话事件，也不修改已存储条目。`intent_heuristic` 是唯一的写入方，用 `add`、`list`、`disable`、`enable` 维护用户级条目；条目记录 `contains` 或 `regex` 匹配式、可空判定、提问前必做动作、该问什么、不该问什么，以及背后的观察。条目持久化在 `$DSH_HOME/data/agent-loop/intent-heuristics.json`，跨进程、跨会话、跨工作区生效。一段静态 system prompt 说明提问前必做的动作：读工作目录与工作区结构、读会话历史与已有工具输出、读用户点名的文档，只问材料答不了的维度，并在问题被跳过或被纠正后用 `intent_heuristic` 记下漏问的点。
+本包还导出 preset 挂载行 `@deepseek-ai/dsh-agent-loop/intent-contract`。挂载该行会加入三件互相独立的部件，且不修改任何其他工具。`intent_check` 是只读工具：把一条用户消息（省略 `text` 时取本会话最近一条用户消息）判为 `answer`、`clarify` 或 `act`，并返回仍缺的维度与命中的已启用启发式 id；它不写会话事件，也不修改已存储条目。`intent_heuristic` 是唯一的写入方，用 `add`、`list`、`disable`、`enable` 维护用户级条目；条目记录 `contains` 或 `regex` 匹配式、可空判定、提问前必做动作、该问什么、不该问什么，以及背后的观察。条目持久化在 `$DSH_HOME/data/agent-loop/intent-heuristics.json`，跨进程、跨会话、跨工作区生效。一段静态 system prompt 说明提问前必做的动作：读工作目录与工作区结构、读会话历史与已有工具输出、读用户点名的文档，只问材料答不了的维度，并在问题被跳过或被纠正后用 `intent_heuristic` 记下漏问的点。同一段还要求执行 harness 的信号纪律与确认环：把名词落到真实材料里的具体对象；60 秒内带着候选只问一个问题；用户选定的对象是唯一允许改动的对象；不可逆或生产动作要用户用自己的话复述或有独立证据；每个动作给 2–4 条可判定标准。
 
 已启用条目按最近添加优先匹配，命中即用其判定；无命中时走通用兜底：空消息或寒暄判为 `answer`，含路径、扩展名、第 N 行、文件、函数、变量、目录或大写标识符的消息判为 `act`，不超过 24 字且不含对象的消息判为 `clarify`，其余判为 `act`。`ask_user_question`、`write` 与 `edit` 保持原行为，不设任何副作用门。agent loop 自身不带默认值：preset 用该行上的 `intentContract: true` 显式开启。
 

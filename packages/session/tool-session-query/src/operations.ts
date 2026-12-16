@@ -14,6 +14,7 @@ import {
   type SessionEventSurface,
   type SessionRecord,
   type SessionSearchCursor,
+  type SessionSearchWarning,
 } from '@deepseek-ai/dsh-session-query'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { toolInput } from './input.ts'
@@ -50,6 +51,7 @@ interface EventReadArgs extends EventTargetArgs {
 interface SearchCollection<T> {
   readonly items: T[]
   readonly capped: boolean
+  readonly warnings: readonly SessionSearchWarning[]
 }
 
 // BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 搜索前先看索引状态：建库中返回进度，失败返回原因与路径
@@ -152,7 +154,7 @@ async function executeEventSearch(
   }
   const title = await workspaceAccess.readTitle(ctx, caller, sessionId, exec.signal)
   if (range.from !== undefined && range.to !== undefined && range.from > range.to) {
-    return presentation.formatEventSearch(sessionId, title, { items: [], capped: false })
+    return presentation.formatEventSearch(sessionId, title, { items: [], capped: false, warnings: [] })
   }
   const filters = toolInput.buildEventFilters({
     seqFrom: range.from,
@@ -260,24 +262,33 @@ async function collectPages<T>(
   request: (cursor?: SessionSearchCursor) => Promise<{
     readonly items: readonly T[]
     readonly nextCursor?: SessionSearchCursor
+    readonly warnings?: readonly SessionSearchWarning[]
   }>,
   accept: (item: T) => boolean,
 ): Promise<SearchCollection<T>> {
   const items: T[] = []
+  const warnings: SessionSearchWarning[] = []
+  const seenWarnings = new Set<string>()
   const seen = new Set<SessionSearchCursor>()
   let cursor: SessionSearchCursor | undefined
   while (true) {
     signal.throwIfAborted()
     const page = await request(cursor)
     signal.throwIfAborted()
+    for (const warning of page.warnings ?? []) {
+      const key = `${warning.sessionId}\u0000${warning.code}\u0000${warning.message}`
+      if (seenWarnings.has(key)) continue
+      seenWarnings.add(key)
+      warnings.push(warning)
+    }
     for (const item of page.items) {
       if (!accept(item)) continue
       if (items.length === maxResults) {
-        return { items, capped: true }
+        return { items, capped: true, warnings }
       }
       items.push(item)
     }
-    if (page.nextCursor === undefined) return { items, capped: false }
+    if (page.nextCursor === undefined) return { items, capped: false, warnings }
     if (seen.has(page.nextCursor)) {
       throw new SessionQueryError(
         'session-search provider repeated a continuation cursor',

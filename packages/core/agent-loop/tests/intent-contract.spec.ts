@@ -193,6 +193,9 @@ describe('intent contract row', () => {
       const section = assembly.sections.find(entry => entry.name === INTENT_CONTRACT_SECTION_NAME)
       expect(section?.text).toContain('intent_check')
       expect(section?.text).toContain('intent_heuristic')
+      expect(section?.text).toContain('Apply the harness signal discipline')
+      expect(section?.text).toContain('60 seconds')
+      expect(section?.text).toContain('two to four checkable standards')
     } finally {
       await ctx.fiber.dispose()
     }

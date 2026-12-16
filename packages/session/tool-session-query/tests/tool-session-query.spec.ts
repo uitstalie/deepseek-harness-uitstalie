@@ -1401,6 +1401,36 @@ describe('search paging, prior-history bounds, titles, and cancellation', () => 
     expect(output).not.toContain('Result cap reached')
   })
 
+  it('names every source the provider skipped in both search tools', async () => {
+    const mounted = await mount()
+    const warnings = [{
+      sessionId: 'bad-session',
+      code: 'SESSION_QUERY_SESSION_SKIPPED',
+      message: 'session bad-session was skipped: broken log',
+    }]
+    FakeQuery.sessionSearch = () => Promise.resolve({ items: [], warnings })
+    FakeQuery.eventSearch = request => Promise.resolve({
+      session: header(request.sessionId, '/work'),
+      items: [],
+      warnings,
+    })
+
+    const sessionResult = await mounted.call('session_search', { query: 'needle' })
+    expect(sessionResult.isError).toBe(false)
+    expect(text(sessionResult)).toContain('No prior session matches found.')
+    expect(text(sessionResult)).toContain('Some sessions were not searched (1):')
+    expect(text(sessionResult)).toContain('- bad-session: session bad-session was skipped: broken log (SESSION_QUERY_SESSION_SKIPPED)')
+
+    const eventResult = await mounted.call('session_event_search', {
+      session_id: mounted.caller.id,
+      query: 'needle',
+    })
+    expect(eventResult.isError).toBe(false)
+    expect(text(eventResult)).toContain('No prior event matches found.')
+    expect(text(eventResult)).toContain('Some sessions were not searched (1):')
+    expect(text(eventResult)).toContain('- bad-session: session bad-session was skipped: broken log (SESSION_QUERY_SESSION_SKIPPED)')
+  })
+
   it.each([
     {
       toolName: 'session_search',

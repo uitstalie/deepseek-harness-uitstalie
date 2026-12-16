@@ -13,6 +13,7 @@ import {
   type SessionRecord,
   type SessionSearchIndexStatus, // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪/失败文本需要状态类型
   type SessionSearchHit,
+  type SessionSearchWarning,
 } from '@deepseek-ai/dsh-session-query'
 import type {
   SessionEvent,
@@ -28,6 +29,7 @@ type AuthorizedDescendants = ReturnType<typeof workspaceAccess.authorizeDescenda
 interface SearchCollection<T> {
   readonly items: T[]
   readonly capped: boolean
+  readonly warnings: readonly SessionSearchWarning[]
 }
 
 interface SessionSearchCallArgs {
@@ -51,7 +53,7 @@ function formatSessionSearch(
   titles: CompleteTitleMap,
   authorizedParents: ReadonlySet<SessionId>,
 ): string {
-  if (collected.items.length === 0) return formatEmptySessionSearch()
+  if (collected.items.length === 0) return [formatEmptySessionSearch(), ...warningLines(collected.warnings)].join('\n')
   const lines = [`Session search results (${collected.items.length}):`]
   for (const [index, hit] of collected.items.entries()) {
     const parent = hit.header.parentSession === undefined
@@ -76,11 +78,27 @@ function formatSessionSearch(
   if (collected.capped) {
     lines.push('', 'Result cap reached. Narrow the query or add filters to find additional matches.')
   }
+  const warnings = warningLines(collected.warnings)
+  if (warnings.length > 0) lines.push('', ...warnings)
   return lines.join('\n')
 }
 
 function formatEmptySessionSearch(): string {
   return 'No prior session matches found.'
+}
+
+/**
+ * Name every source the search could not observe, so an empty or partial
+ * result never stands in for a complete search.
+ * @param warnings - sources skipped by the provider while producing the pages.
+ * @returns the warning block lines, or an empty list when every source was searched.
+ */
+function warningLines(warnings: readonly SessionSearchWarning[]): string[] {
+  if (warnings.length === 0) return []
+  return [
+    `Some sessions were not searched (${warnings.length}):`,
+    ...warnings.map(warning => `- ${warning.sessionId}: ${warning.message} (${warning.code})`),
+  ]
 }
 
 // BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 建库未就绪与失败时给模型显式文本（进度+原因+索引路径）
@@ -128,6 +146,8 @@ function formatEventSearch(
   const lines = [`Session ${sessionId} — ${workspaceAccess.titleText(title)}`]
   if (collected.items.length === 0) {
     lines.push('', 'No prior event matches found.')
+    const warnings = warningLines(collected.warnings)
+    if (warnings.length > 0) lines.push('', ...warnings)
     return lines.join('\n')
   }
   lines.push('', `Event search results (${collected.items.length}):`)
@@ -140,6 +160,8 @@ function formatEventSearch(
   if (collected.capped) {
     lines.push('', 'Result cap reached. Narrow the query or add filters to find additional matches.')
   }
+  const warnings = warningLines(collected.warnings)
+  if (warnings.length > 0) lines.push('', ...warnings)
   return lines.join('\n')
 }
 
