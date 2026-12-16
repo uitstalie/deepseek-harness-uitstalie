@@ -24,8 +24,8 @@ import {
   TERMS_DOCUMENT_HEADER,
   TERMS_ENTRY_PATTERN,
   validateNamespaceContent,
-} from '@deepseek-ai/dsh-store-atom/src/api.ts'
-import type { ProjectDocumentName, ProjectionDocumentName } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+} from '@deepseek-ai/dsh-store-atom'
+import type { ProjectDocumentName, ProjectionDocumentName } from '@deepseek-ai/dsh-store-atom'
 import { closureOf } from './decision-closure.ts'
 import { readDecisionLedger } from './decision-archive.ts'
 import { WorkspaceRecordError, WorkspaceScopeError } from './errors.ts'

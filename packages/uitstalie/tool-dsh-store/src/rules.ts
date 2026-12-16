@@ -9,7 +9,7 @@
 import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { DshStore } from '@deepseek-ai/dsh-store-atom'
-import { validateNamespaceContent } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import { validateNamespaceContent } from '@deepseek-ai/dsh-store-atom'
 import { DOMAIN_OUTPUT_PROPERTIES, domainPath, parseExpect } from './domain.ts'
 
 /** Inputs of the rules tool definition. */

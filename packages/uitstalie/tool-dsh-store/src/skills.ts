@@ -8,7 +8,7 @@
 
 import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { isSkillsPath, validateNamespaceContent } from '@deepseek-ai/dsh-store-atom/src/api.ts'
+import { isSkillsPath, validateNamespaceContent } from '@deepseek-ai/dsh-store-atom'
 import { DOMAIN_OUTPUT_PROPERTIES, domainPath, parseExpect } from './domain.ts'
 import type { DomainToolOptions } from './rules.ts'
 
