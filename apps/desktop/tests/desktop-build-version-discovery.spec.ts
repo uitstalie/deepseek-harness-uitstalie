@@ -89,4 +89,19 @@ describe('desktop build version discovery', () => {
     await expect(suggestDesktopBuildVersion({ productVersion: PRERELEASE, target: 'win-x64', environment: {}, date: DATE, artifactsRoot }))
       .resolves.toBe(`${PRERELEASE}.${DATE}.3`)
   })
+
+  it('falls back to local artifacts when update settings have no upload bucket', async () => {
+    const artifactsRoot = await artifactsWith([`deepseek-harness-${PRERELEASE}.${DATE}.2-win-x64-unsigned.exe`])
+    await expect(suggestDesktopBuildVersion({
+      productVersion: PRERELEASE,
+      target: 'win-x64',
+      environment: {
+        DSH_DESKTOP_AUTO_UPDATE_ENV: 'test',
+        DOWNLOAD_TEST_ORIGIN: 'https://update.example.com',
+        DOWNLOAD_TEST_RELEASE_ID: 'a'.repeat(32),
+      },
+      date: DATE,
+      artifactsRoot,
+    })).resolves.toBe(`${PRERELEASE}.${DATE}.3`)
+  })
 })
