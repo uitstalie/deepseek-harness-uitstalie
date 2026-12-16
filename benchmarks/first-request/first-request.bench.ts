@@ -5,7 +5,7 @@ import { availableParallelism, cpus, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
-import { ciTimeBudget } from '../support/calibration.ts'
+import { CI_BASELINE_TIME_SCALE, ciTimeBudget } from '../support/calibration.ts'
 import { recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import { CONVERSATIONS, WORKER_DEADLINE_MS } from './first-request.constants.ts'
 import type { FirstRequestReport } from './first-request.worker.ts'
@@ -20,7 +20,7 @@ const WORKER_TIMEOUT_MS = WORKER_DEADLINE_MS + 30_000
  * lower median measured with it composed from the full plugin listing ({@link REFERENCE_MEDIANS_MS}).
  */
 const EXPECTED_FIRST_EXCESS_MS = 100
-const FIRST_EXCESS_BUDGET_MS = ciTimeBudget(EXPECTED_FIRST_EXCESS_MS)
+const FIRST_EXCESS_BUDGET_MS = ciTimeBudget(EXPECTED_FIRST_EXCESS_MS, CI_BASELINE_TIME_SCALE)
 /** Estimated storage wait: the DSH child appends Session records and reads profile files; its CPU time is not measured. */
 const IO_SHARE = 0.15
 const WORKERS = join(import.meta.dirname, '..', '.dsh-build', 'first-request')
