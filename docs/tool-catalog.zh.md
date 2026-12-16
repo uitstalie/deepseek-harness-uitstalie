@@ -58,8 +58,8 @@
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`、`ctx.workflowEngine`、`ctx.systemPrompt`、`a calling Agent (exec.agent parents the script children)` | `tool/call`、`tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
-| `@deepseek-ai/dsh-tool-dsh-store` | `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for create and delete`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `tool-dsh-store`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, and artifact records`, `tool/result` | `ask_user_question_plus`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`tool-dsh-store`: write | - |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -1282,6 +1282,92 @@ One owner-isolated persistent pwsh tool, the Windows counterpart of the persiste
 
 ## `@deepseek-ai/dsh-tool-dsh-store`
 
+### `manage_rules`
+
+列出、读取、写入或删除 `.dsh/rules/` 下的工作区规则文件。写入要求 `expect` 为 `create` 或 `replace`：规则路径必须是 `rules/` 下的 Markdown，正文不得为空，且去空白后的正文不得与其它规则重复。处理 `.dsh/rules` 内容时用本工具而不是通用文件工具；技能用 `manage_skills`，项目记录用 `workspace_records`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete rule text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the rule must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie/tool-dsh-store/src/rules.ts)
+
+### `manage_skills`
+
+列出、读取、写入或删除 `.dsh/skills/` 下的工作区技能文档（`skills/<name>.md` 或 `skills/<name>/SKILL.md`）。写入要求 `expect` 为 `create` 或 `replace`，并带含 `name` 与 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。处理 `.dsh/skills` 内容时用本工具而不是通用文件工具；规则用 `manage_rules`，项目记录用 `workspace_records`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
+      "enum": [
+        "list",
+        "read",
+        "write",
+        "delete"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
+    },
+    "text": {
+      "type": "string",
+      "description": "`write`: complete skill document text."
+    },
+    "expect": {
+      "type": "string",
+      "description": "`write`: whether the document must be new or already exist.",
+      "enum": [
+        "create",
+        "replace"
+      ]
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
+
 ### `tool-dsh-store`
 
 在本工作区的 `.dsh` 目录下创建、查看与删除文件和文件夹；该目录承载编辑器规则（`.dsh/rules`）、项目 skill 与运行时快照，`.dsh/memory` 由 memory 能力管理且对本工具只读。路径按相对该目录给出。处理 `.dsh` 内容时用本工具而不是通用的 write、edit 或 shell 工具：它会校验路径、拒绝与既有规则重复的规则、拒绝缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
@@ -1327,7 +1413,7 @@ One owner-isolated persistent pwsh tool, the Windows counterpart of the persiste
 }
 ```
 
-Source: [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts)
+Source: [`packages/uitstalie/tool-dsh-store/src/tool.ts`](../packages/uitstalie/tool-dsh-store/src/tool.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 
@@ -3323,6 +3409,43 @@ web_search and web_fetch keep provider selection behind ctx.web so model-visible
 
 Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/workspace-tools/src/ask.ts)
 
+### `read_inputs`
+
+在任何不可逆、生产或跨会话动作之前，调用本只读工具判断用户输入是否已确认。信号受两条规则约束：沉默从不代表同意（没有回复、使用默认选项或顺着你的建议都算未确认），强烈反弹是最强的负面信号（立即停止、撤回先前的确认，并询问误解了什么）。点击一个选项只表示授权，从不证明理解。对不可逆工作，只有用户用自己的话复述或与计划一致的独立证据才算确认。工具不写状态、不改文件、不阻断任何其它工具。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "user_text": {
+      "type": "string",
+      "description": "The user message verbatim; do not paraphrase it."
+    },
+    "planned_action": {
+      "type": "string",
+      "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id used for rules, records, and history; defaults to the caller's."
+    },
+    "history_hint": {
+      "type": "array",
+      "description": "Related session ids or document paths you already know.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "user_text",
+    "planned_action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/uitstalie/workspace-tools/src/read-inputs.ts)
+
 ### `workspace_artifacts`
 
 在工作区中发布、引用、请求、批准与读取 artifact 引用。`publish` 登记工作区根内一个文件并返回不可变引用（路径、版本、sha256、大小），不复制文件。`reference` 把既有引用挂到消息或任务上而不复制。`request` 申请某个已登记的版本：在调用者自己的工作区立即解析；跨工作区时保持 `pending`，直到持有方执行 `grant`（带有效期的版本级决定），`denied` 或 `expired` 不会暴露持有方未做出的决定。`requests` 列出本工作区待处理的跨工作区请求，便于持有方先看清请求者再决定。`grant` 记录该决定，向 artifact 所在工作区的 agent 与 super agent 开放。`list` 返回每个 artifact 的最新引用，可按 session、task、kind 或路径前缀过滤；`resolve` 报告某个已登记版本与文件是否仍一致（`ok`、`changed`、`missing`、`denied`），不返回内容。取内容用 `read`。调用者的工作区是默认作用域。
@@ -4461,6 +4584,63 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 ```
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_records`
+
+读取或维护 `.dsh/projects/` 下的工作区项目记录：`terms.md`（工作区术语真源，每行一条 `- term → target｜证据：evidence｜确认：YYYY-MM-DD`）以及三份生成投影（`decisions.md`、`state.md`、`outputs.md`）。`read` 返回一份文档或报告它不存在；`append`/`upsert` 写入一条术语；`sync` 从真源（决策账、状态卡、任务回执、产物）显式重建三份投影，覆盖手改并报告漂移。真源写入从不自动刷新投影。文件通过 `.dsh/.gitignore` 排除在版本控制之外。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
+      "enum": [
+        "read",
+        "append",
+        "upsert",
+        "sync"
+      ]
+    },
+    "file": {
+      "type": "string",
+      "description": "`read`: which project document to read; defaults to `terms`.",
+      "enum": [
+        "terms",
+        "decisions",
+        "state",
+        "outputs"
+      ]
+    },
+    "term": {
+      "type": "string",
+      "description": "`append`/`upsert`: the settled term."
+    },
+    "target": {
+      "type": "string",
+      "description": "`append`/`upsert`: the object the term points at."
+    },
+    "evidence": {
+      "type": "string",
+      "description": "`append`/`upsert`: the evidence locating the object."
+    },
+    "confirmed": {
+      "type": "string",
+      "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
+    },
+    "workspace": {
+      "type": "string",
+      "description": "Workspace id; defaults to the caller's."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitstalie/workspace-tools/src/projects.ts)
 
 ### `workspace_sessions`
 

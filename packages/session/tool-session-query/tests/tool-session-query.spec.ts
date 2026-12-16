@@ -1403,11 +1403,12 @@ describe('search paging, prior-history bounds, titles, and cancellation', () => 
 
   it('names every source the provider skipped in both search tools', async () => {
     const mounted = await mount()
-    const warnings = [{
+    const warning = {
       sessionId: 'bad-session',
       code: 'SESSION_QUERY_SESSION_SKIPPED',
       message: 'session bad-session was skipped: broken log',
-    }]
+    }
+    const warnings = [warning, warning]
     FakeQuery.sessionSearch = () => Promise.resolve({ items: [], warnings })
     FakeQuery.eventSearch = request => Promise.resolve({
       session: header(request.sessionId, '/work'),
@@ -2280,6 +2281,28 @@ describe('session search index readiness surface', () => {
     expect(text(await mounted.call('session_search', { query: 'needle' })))
       .toBe('No prior session matches found.')
     expect(FakeQuery.sessionRequests).toHaveLength(1)
+  })
+
+  it('appends workspace project record matches when the .dsh store is mounted', async () => {
+    const mounted = await mount()
+    mounted.ctx.provide('dshStore' as never, {
+      projectRootFor: async () => '/work',
+      queryAt: async (_root: string, path: string) => path === 'projects/terms.md'
+        ? { kind: 'file', text: '- 打印 → target｜needle here\nother line\n' }
+        : { kind: 'missing' },
+    } as never)
+    const result = text(await mounted.call('session_search', { query: 'needle' }))
+    expect(result).toContain('No prior session matches found.')
+    expect(result).toContain('Workspace project record matches:')
+    expect(result).toContain('- .dsh/projects/terms.md:1: - 打印 → target｜needle here')
+    expect(result).toContain('Not recorded (absent): .dsh/projects/decisions.md, .dsh/projects/state.md, .dsh/projects/outputs.md')
+  })
+
+  it('omits the project record section when the .dsh store service is incomplete', async () => {
+    const mounted = await mount()
+    mounted.ctx.provide('dshStore' as never, { notAService: true } as never)
+    const withoutStore = text(await mounted.call('session_search', { query: 'needle' }))
+    expect(withoutStore).toBe('No prior session matches found.')
   })
 })
 // END uitstalie-deepseek-flash

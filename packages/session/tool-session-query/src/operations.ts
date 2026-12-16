@@ -21,6 +21,7 @@ import { toolInput } from './input.ts'
 import { presentation } from './presentation.ts'
 import { serviceBoundary } from './service-boundary.ts'
 import { workspaceAccess } from './workspace-access.ts'
+import { searchProjectRecords } from './project-records.ts'
 
 type SessionSearchArgs = Parameters<typeof toolInput.buildSessionFilters>[0]
 
@@ -130,7 +131,9 @@ async function executeSessionSearch(
     collected.items.map(hit => hit.header.id),
     exec.signal,
   )
-  return presentation.formatSessionSearch(collected, titles, authorizedParents)
+  const rendered = presentation.formatSessionSearch(collected, titles, authorizedParents)
+  const records = await searchProjectRecords(ctx, caller.session, query, exec.signal)
+  return records === undefined ? rendered : `${rendered}\n\n${records}`
 }
 
 async function executeEventSearch(

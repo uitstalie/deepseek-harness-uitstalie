@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/tool-dsh-store/README.md
 /:
-  en: edea8217b3b4961d
-  zh: cf9f7c6c9ca73f60
+  en: 5c6962f2a36b6da1
+  zh: 12e679f5caec712a
 /deepseek-ai-dsh-tool-dsh-store:
   en: 1821d1628f167bdb
   zh: d11dc28046b7206a
 /deepseek-ai-dsh-tool-dsh-store/summary:
-  en: dd66e510b213a4d0
-  zh: a20549b71f309117
+  en: 36556e14dc20aca1
+  zh: 4c1ba9e7123f11e1
 /deepseek-ai-dsh-tool-dsh-store/table-of-contents:
   en: 76368b6b1da79c80
   zh: 52384aee991ac542
@@ -18,20 +18,23 @@
   en: bbff250eba0f1b89
   zh: 0a618f05cc88ee2b
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/the-dsh-directory-is-the-store:
-  en: 6f77991a72b788ad
-  zh: f99895ba1c56cd6d
+  en: 44f9c8de835af0fd
+  zh: c2c286c71ee901a6
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/what-the-tool-does:
-  en: 7d1b156c9ce4ac77
-  zh: 46e85881f06565cb
+  en: 114037f75c8ff98e
+  zh: 92dc3bcb483b22a2
+/deepseek-ai-dsh-tool-dsh-store/use-this-package/model-capabilities:
+  en: 11c5b1446d4c30ef
+  zh: 16ab02737ffe4117
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/paths-are-validated-before-they-are-used:
   en: 50e775592f9dd94b
   zh: c73565bd0938c22f
 /deepseek-ai-dsh-tool-dsh-store/use-this-package/store-operations:
-  en: 6d40f223b1745d17
-  zh: 6e97de5c8231b9df
+  en: 54288d287c00a399
+  zh: c6ad06ab813aae2b
 /deepseek-ai-dsh-tool-dsh-store/understand-the-implementation:
-  en: 0f79282bf4c5d10f
-  zh: 7ce397472d67058c
+  en: 09769eee3c06d30d
+  zh: 72a8c3ce13ee2633
 /deepseek-ai-dsh-tool-dsh-store/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -39,17 +42,17 @@
   en: acaa26bce69ab3db
   zh: f62328a167cd936c
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/what-the-model-sees:
-  en: fc26fbab73d2b0e7
-  zh: 297021d9fd637d84
+  en: b5e21aa7604e87b7
+  zh: d24c1ae194d8ed1f
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/token-effect:
-  en: 0e396ce6b9648da9
-  zh: 25cb9e140d59fc9e
+  en: 925296e2829dc39c
+  zh: 9835c42b0bcaf192
 /deepseek-ai-dsh-tool-dsh-store/model-experience/workspace-store-tool/kv-cache-effect:
-  en: ba2c29346f3b9873
+  en: 9b2e5dd487872860
   zh: daa3e477eb17847c
 /deepseek-ai-dsh-tool-dsh-store/known-limitations-and-deferred-work:
-  en: f098ec9efd44dae5
-  zh: 4272806b24baa8a2
+  en: ee6f09a53632d2cd
+  zh: bc9db678e5aadb07
 /deepseek-ai-dsh-tool-dsh-store/known-limitations-and-deferred-work/dev-note:
   en: c5ed1d010b81d173
   zh: 110d2b2c24460c9b

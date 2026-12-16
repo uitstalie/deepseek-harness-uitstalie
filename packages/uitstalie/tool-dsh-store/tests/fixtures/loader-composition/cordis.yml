@@ -14,5 +14,9 @@
   config:
     agents: []
 - name: '@deepseek-ai/dsh-dafeiyu'
+  config:
+    capabilities:
+      store:
+        enabled: true
 - name: '@deepseek-ai/dsh-store-atom'
 - name: '@deepseek-ai/dsh-tool-dsh-store'

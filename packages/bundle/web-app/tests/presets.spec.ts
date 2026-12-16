@@ -160,10 +160,10 @@ describe('cordis agent preset', () => {
     expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
     expect([...deferred].sort()).toEqual([
       'ask_user_question_plus', 'cordis_inspect', 'count_tokens', 'create_goal', 'get_goal',
-      'load_workspace_dependencies', 'memory_forget', 'memory_search', 'memory_write',
+      'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
-      'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view', 'tool-dsh-store',
-      'update_goal', 'workspace_intents',
+      'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view', 'tool-dsh-store',
+      'update_goal', 'workspace_intents', 'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
   })
@@ -243,12 +243,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the eighteen dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the twenty dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
-      'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_context', 'workspace_judgment', 'workspace_sessions', 'workspace_tasks', 'write',
+      'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
+      'workspace_context', 'workspace_judgment', 'workspace_records', 'workspace_sessions', 'workspace_tasks', 'write',
     ])
   })
 

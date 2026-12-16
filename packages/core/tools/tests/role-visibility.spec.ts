@@ -16,6 +16,10 @@ const MATRIX: Readonly<Record<string, AgentRole>> = {
   personality_analyze: 'subagent',
   personality_apply: 'agent',
   'tool-dsh-store': 'agent',
+  manage_rules: 'agent',
+  manage_skills: 'agent',
+  workspace_records: 'subagent',
+  read_inputs: 'super',
   memory_search: 'subagent',
   memory_write: 'agent',
   memory_forget: 'agent',
@@ -82,18 +86,16 @@ test('the registry exposes the approved full matrix for subagent, agent, and sup
   expect(names('agent')).toEqual(expected('agent'))
   expect(names('super')).toEqual(expected('super'))
   // This spec snapshots the approved matrix, not any one capability's wiring. The JIRA product
-  // and the super-agent-only tools are retired; every remaining tool is visible at `agent` or
-  // below.
-  expect(names('subagent')).toHaveLength(18)
-  expect(names('agent')).toHaveLength(30)
-  expect(names('super')).toHaveLength(30)
+  // is retired; `read_inputs` is the remaining super-only tool.
+  expect(names('subagent')).toHaveLength(19)
+  expect(names('agent')).toHaveLength(33)
+  expect(names('super')).toHaveLength(34)
   expect(names('agent').filter(name => !names('subagent').includes(name))).toEqual([
-    'memory_forget',
-    'memory_write', 'personality_apply', 'plugin_manager', 'schedule_create', 'schedule_edit',
+    'manage_rules', 'manage_skills', 'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager', 'schedule_create', 'schedule_edit',
     'schedule_list', 'schedule_view', 'subagent', 'subagent_fork', 'tool-dsh-store',
     'workflow',
   ])
-  expect(names('super').filter(name => !names('agent').includes(name))).toEqual([])
+  expect(names('super').filter(name => !names('agent').includes(name))).toEqual(['read_inputs'])
   for (const name of Object.keys(MATRIX)) expect(toolMinRole(ctx.tools.get(name)!)).toBe(MATRIX[name])
 
   const plain = defineTool({

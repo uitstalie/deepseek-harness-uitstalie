@@ -17,6 +17,8 @@ import { workspaceContextTool } from './context.ts'
 import { workspaceJudgmentTool } from './judgment.ts'
 import { workspaceIntentsTool } from './intents.ts'
 import { workspaceMessageTool } from './messages.ts'
+import { readInputsTool } from './read-inputs.ts'
+import { workspaceRecordsTool } from './projects.ts'
 import { workspaceSessionsTool } from './sessions.ts'
 import { workspaceTasksTool } from './tasks.ts'
 import {
@@ -58,6 +60,8 @@ export function workspaceTools(ctx: Context): readonly ToolDefinition[] {
     alias(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
+    { ...workspaceRecordsTool(ctx), minRole: 'subagent' },
+    { ...readInputsTool(ctx), minRole: 'super' },
     // A judgment is the agent's own explicit act, so it is a tool rather than a
     // hook: only the composing agent can say what it decided and why.
     { ...workspaceJudgmentTool(ctx), minRole: 'subagent' },

@@ -540,6 +540,82 @@
       }
     },
     {
+      "name": "manage_rules",
+      "description": "List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list` rules, `read` one rule, `write` a rule, or `delete` a rule.",
+            "enum": [
+              "list",
+              "read",
+              "write",
+              "delete"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Target rule path relative to `.dsh`, for example `rules/api.md`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`write`: complete rule text."
+          },
+          "expect": {
+            "type": "string",
+            "description": "`write`: whether the rule must be new or already exist.",
+            "enum": [
+              "create",
+              "replace"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "manage_skills",
+      "description": "List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`list` skills, `read` one skill, `write` a skill, or `delete` a skill.",
+            "enum": [
+              "list",
+              "read",
+              "write",
+              "delete"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Target skill path relative to `.dsh`, for example `skills/review.md`."
+          },
+          "text": {
+            "type": "string",
+            "description": "`write`: complete skill document text."
+          },
+          "expect": {
+            "type": "string",
+            "description": "`write`: whether the document must be new or already exist.",
+            "enum": [
+              "create",
+              "replace"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    },
+    {
       "name": "memory_forget",
       "description": "Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. There are no session, turn, kind, tag, or TTL filters: global memory is a small cross-workspace store, and an entry is identified by its topic or its id. Use it to free space or to retire a superseded convention.",
       "parameters": {
@@ -922,6 +998,38 @@
       }
     },
     {
+      "name": "read_inputs",
+      "description": "Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the user input is confirmed. Two rules govern the signal: silence never means agreement (a missing reply, a default option, or following your suggestion is unconfirmed), and strong pushback is the strongest negative signal (stop immediately, withdraw earlier confirmation, ask what was misunderstood). Clicking an option only authorizes; it never proves understanding. For irreversible work, only a restatement in the user's own words or independent evidence consistent with the plan counts as confirmation. The tool writes no state, changes no file, and blocks no other tool.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "user_text": {
+            "type": "string",
+            "description": "The user message verbatim; do not paraphrase it."
+          },
+          "planned_action": {
+            "type": "string",
+            "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Workspace id used for rules, records, and history; defaults to the caller's."
+          },
+          "history_hint": {
+            "type": "array",
+            "description": "Related session ids or document paths you already know.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "user_text",
+          "planned_action"
+        ]
+      }
+    },
+    {
       "name": "schedule_create",
       "description": "Create a scheduled task. At each occurrence of rrule, prompt is delivered to the target session as a scheduled message from the user. The result includes the task id and the next occurrence as scheduledAt in UTC and scheduledAtLocal in the zone of rrule. After downtime, only the latest missed occurrence is delivered. Delivery can repeat after a crash.",
       "parameters": {
@@ -1183,48 +1291,6 @@
         },
         "required": [
           "todos"
-        ]
-      }
-    },
-    {
-      "name": "tool-dsh-store",
-      "description": "Create, inspect, and delete files and folders under this workspace's `.dsh` directory, which carries editor rules (`.dsh/rules`), project skills, and runtime snapshots; `.dsh/memory` is managed by the memory capability and read-only for this tool. Give a path relative to that directory. Use this tool instead of the generic write, edit, or shell tools for `.dsh` content, because it validates the path, refuses a rule that repeats an existing rule or a skill document missing the frontmatter a skill needs, and reports what it deleted.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "description": "create writes, query lists or reads, delete removes.",
-            "enum": [
-              "create",
-              "query",
-              "delete"
-            ]
-          },
-          "path": {
-            "type": "string",
-            "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
-          },
-          "target": {
-            "type": "string",
-            "description": "What to create; required for create and ignored otherwise.",
-            "enum": [
-              "file",
-              "folder"
-            ]
-          },
-          "content": {
-            "type": "string",
-            "description": "Complete file text; required when creating a file."
-          },
-          "recursive": {
-            "type": "boolean",
-            "description": "Delete a folder together with its contents; a populated folder is refused without it."
-          }
-        },
-        "required": [
-          "action",
-          "path"
         ]
       }
     },
@@ -2468,6 +2534,58 @@
         }
       },
       "deferLoading": true
+    },
+    {
+      "name": "workspace_records",
+      "description": "Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology source, one `- term → target｜证据：evidence｜确认：YYYY-MM-DD` line each) and three generated projections (`decisions.md`, `state.md`, `outputs.md`). `read` returns one document or reports it absent; `append`/`upsert` writes one term; `sync` explicitly rebuilds the three projections from their true sources (the decision ledger, state cards, task receipts, artifacts), overwriting hand edits and reporting drift. True-source writes never refresh projections automatically. Files stay out of version control through `.dsh/.gitignore`.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`read` a document, `append`/`upsert` a term, or `sync` the projections.",
+            "enum": [
+              "read",
+              "append",
+              "upsert",
+              "sync"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "description": "`read`: which project document to read; defaults to `terms`.",
+            "enum": [
+              "terms",
+              "decisions",
+              "state",
+              "outputs"
+            ]
+          },
+          "term": {
+            "type": "string",
+            "description": "`append`/`upsert`: the settled term."
+          },
+          "target": {
+            "type": "string",
+            "description": "`append`/`upsert`: the object the term points at."
+          },
+          "evidence": {
+            "type": "string",
+            "description": "`append`/`upsert`: the evidence locating the object."
+          },
+          "confirmed": {
+            "type": "string",
+            "description": "`append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq."
+          },
+          "workspace": {
+            "type": "string",
+            "description": "Workspace id; defaults to the caller's."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
     },
     {
       "name": "workspace_sessions",

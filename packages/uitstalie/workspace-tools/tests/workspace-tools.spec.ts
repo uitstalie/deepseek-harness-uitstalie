@@ -52,7 +52,7 @@ afterEach(async () => {
 })
 
 test('an agent without a preset sees the same workspace toolset the plugin declares', async () => {
-  const agent = await createRoot(mounted, 'session-face', projectA)
+  const agent = await createRoot(mounted, 'session-face', projectA, 'super')
   const declared = workspaceTools(mounted.ctx)
   const visible = mounted.ctx.tools.getAll(agent).filter(tool => declared.some(entry => entry.name === tool.name))
   expect(visible.map(tool => tool.name).sort()).toEqual(declared.map(tool => tool.name).sort())

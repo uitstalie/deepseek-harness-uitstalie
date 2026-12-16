@@ -247,13 +247,14 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const minimal = await agent('minimal')
     const standard = await agent()
     // The deployment root carries the host face dsh-base and the web-app fork layer
-    // mount (memory, workspace, personality, session query, and the rest): 51 rows,
+    // mount (memory, workspace, personality, session query, and the rest): 54 rows,
     // not the four team tools an upstream web-app composition would show.
     const hostFace = await names()
-    expect(hostFace).toHaveLength(51)
+    expect(hostFace).toHaveLength(54)
     expect(hostFace).toEqual(expect.arrayContaining([
       'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-      'session_search', 'workspace_sessions', 'memory_search',
+      'session_search', 'workspace_sessions', 'memory_search', 'manage_rules', 'manage_skills',
+      'workspace_records', 'read_inputs',
     ]))
     // The minimal face is its declared shell and image reader plus the always-visible baseline.
     expect(await names(minimal.agent)).toEqual([

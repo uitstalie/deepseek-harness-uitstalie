@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tool, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the common-view overlay framework, the models.dev settings section, and a sidebar rules panel. Each package README owns its contract; the design records live under [goal/](../../goal/).
+`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the common-view overlay framework, the models.dev settings section, and a sidebar rules panel. Each package README owns its contract; the design records live under [goal/](../../goal/).
 
 ## Table of Contents
 
@@ -36,16 +36,16 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`models-dev`](models-dev/README.md) | models.dev catalog service: startup fetch, disk-cache fallback, route defaults, and extra request params | `ctx.modelsDev` |
 | [`personality`](personality/README.md) | Personality capability provider: the global `PERSONALITY.md`, `OUTPUT_STYLE.yaml` and `WRITING_RULES.yaml`, three prompt sections, and the analyze/apply tools | registers on `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.md) | Role-play character card format: pure `persona/v1` validator/renderer, safe Character Card V2/V3 JSON importer, and a per-session provider with `/persona` selection, a card-directory watcher, persona state, and a depth-0 `/director` note (not the deployment persona preset) | registers on `ctx.dafeiyu` |
-| [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
+| [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator: bundled byte-level BPE tokenizer, the gated `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
-| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing store tool and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
+| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing store tools (the default-enabled `manage_rules` and `manage_skills` domain tools plus the default-off generic `tool-dsh-store` behind the `store` capability) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | Capabilities settings section that lists the organizer's providers, switches their gate, and links each provider page | settings section |
 | [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
 | [`ui-models-dev`](ui-models-dev/README.md) | Web settings section that browses the catalog and materializes chosen providers as `llm-plus` routes | settings section |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | Web sidebar button that lists and reads a workspace's `.dsh/rules` | workspace row menu |
-| [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, and artifacts scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |
+| [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |
 
 -----
 

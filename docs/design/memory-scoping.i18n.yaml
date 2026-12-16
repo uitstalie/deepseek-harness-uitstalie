@@ -36,8 +36,8 @@
   en: e5bc1f9b54babbf0
   zh: 57d8d37dc26ede9f
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/2-goals-and-non-goals/2-3-related-designs-out-of-scope-for-this-document:
-  en: 998cfa6044b67858
-  zh: 0018626c3f2e47dd
+  en: 6ce1d14b7b656b13
+  zh: f0a6cd5338383b0d
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/3-key-decisions:
   en: 79f0555b163985c2
   zh: 0077dcc1b0bd2321
@@ -99,8 +99,8 @@
   en: ab7f95831d99e72a
   zh: 3ed57e3eeeaf2755
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-2-existing-tool-to-new-home:
-  en: 7327f0ef1424ef39
-  zh: b5009cc636d545cc
+  en: c6266c7e2425d2e4
+  zh: 94a31a14e311cf54
 /memory-and-workspace-information-for-every-session-a-static-prompt-one-toolset-and-global-memory/6-tool-consolidation-and-tool-based-delivery/6-3-delivery-as-a-tool-call:
   en: 9caccb704f5a0f5b
   zh: 05f7e8eff75d61d3

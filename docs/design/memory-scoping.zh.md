@@ -73,11 +73,11 @@
 - `personality` 与 `dsh` 工具的重新排布是独立设计项；本文件只声明依赖与冲突点。
 - JIRA 一步退场：模型工具、技能、面板、CLI、本地账本、派发历史与 superagent 工具全部移除，不保留兼容层。只保留 GitHub 上的 cloudstore 仓库及其内容与历史，按数据原样保留，不接入任何工具或流程，不作为设计能力，也不需要凭据或 remote 接入说明。
 - 跨文档结论（细节归工具面设计）：
-  - 命名空间归属：不改 `dsh_*`；`tool-dsh-store` 保留名字并仍是唯一经校验的 `.dsh` 入口；`workspace_artifacts` 发布或解析 `.dsh` 路径时必须走该 store 的路径与命名空间检查；
+  - 命名空间归属：不改 `dsh_*`；`.dsh` 模型面使用默认启用的领域工具 `manage_rules` 与 `manage_skills`，通用 `tool-dsh-store` 名字保留在默认关闭的 `store` 能力后；`workspace_artifacts` 发布或解析 `.dsh` 路径时必须走该 store 的路径与命名空间检查；
   - `workspace_*` 取代退场的 super agent 编排面：会话生命周期归 `workspace_sessions`（`list`、`get`、`start`、`append`、`prompt`、`stop`、`abort`、`fork`、`archive`、`compact`、`delete`），投递失败状态与重发归 `workspace_message`（`status`、`retry`），任务状态归 `workspace_tasks`。不再有并行的任务或投递 API；`workspace_tasks` 从新开始；
   - 文件复制：随 super agent 工具移除；改由 `workspace_message.send` 携带的产物引用表达；
   - personality 存储：不合并；画像与写作规则仍分开，合并后的 `personality_apply` 是它们唯一的模型面写入者；
-  - `.dsh` 工具：`tool-dsh-store` 仍是唯一经校验的入口；产物引用它，而不是取代它；
+  - `.dsh` 工具：`manage_rules` 与 `manage_skills`（默认启用）加上默认关闭的通用 `tool-dsh-store` 是经校验的入口；产物引用存储层，而不是取代它；
   - JIRA：只保留云端数据仓（数据原样，不接入），其余全部移除；本地账本与派发历史被删除，没有工具读取它们。
   - 意图卡：工作区记录，归工作区工具集；一张卡属于一个工作区，跨工作区请求拆成每个工作区一张卡。它既不是记忆，也不是宿主全局存储。
 - 本文件不修改这两类工具的契约。
@@ -336,7 +336,7 @@ super 工作区是 super 角色的来源。工作区注册表为每个工作区�
 | `send_message`、`wait_agent` | 子代理树内消息 | 子代理树 | 保留；不在本轮范围 |
 | 回合结束投递 | 回合结束后隐式发出消息 | 删除；不留兜底 | 删除 |
 | `read`、`glob`、`grep` | 读工作区内容 | 内容工具 | 保留 |
-| `tool-dsh-store` | 规则、技能与其它 store 内容的唯一模型面 `.dsh` 入口 | 存储工具 | 保留；`workspace_artifacts` 的 `.dsh` 路径走它的路径与命名空间检查 |
+| `manage_rules`、`manage_skills`、`tool-dsh-store` | `.dsh` 模型面：规则与技能的默认启用领域工具，加上默认关闭的 `store` 能力后的通用存储工具 | 存储工具 | 保留；`workspace_artifacts` 的 `.dsh` 路径走该存储的路径与命名空间检查 |
 | `JIRA issue tool`、`JIRA knowledge tool`、`JIRA list tool` | 读取或修改本地 JIRA 账本 | 无新归属；账本被删除 | 随 JIRA 移除；不保留兼容 |
 | JIRA 技能 `jira-work`、`jira-board`、`jira-triage` | 基于 JIRA 账本的过程 | 无新归属 | 随工具移除 |
 | JIRA 本地账本 `$DSH_HOME/jira` | 单据与知识存储 | 已删除；没有工具读取它 | 删除；不可恢复 |

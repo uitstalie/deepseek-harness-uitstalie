@@ -12,7 +12,7 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## The `.dsh` store
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.md) provides `ctx.dshStore`: exactly two roots (`$DSH_HOME` as `global` and `<projectRoot>/.dsh` as `workspace`), path confinement, namespace authoring checks, workspace-rules discovery, and version-guarded reads and writes. Providers write their own area through this interface instead of assembling paths, and the store's model tool and sidebar Remote drive the same implementation.
+[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.md) provides `ctx.dshStore`: exactly two roots (`$DSH_HOME` as `global` and `<projectRoot>/.dsh` as `workspace`), path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace-rules discovery, and version-guarded reads and writes. Providers write their own area through this interface instead of assembling paths. The store's model tools — `manage_rules` under capability id `store.rules` and `manage_skills` under `store.skills` (both enabled by default), plus the default-off generic `tool-dsh-store` under legacy id `store` — and the sidebar Remote drive the same implementation; the reserved `store.index` id is not registered.
 
 ## The models.dev catalog
 
@@ -24,7 +24,7 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## Capability organizer
 
-[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` and the read-only `ctx.dafeiyuRemote` status face. A provider such as memory, personality, or the workspace information toolset declares one capability; the organizer owns the registry, the enable gate, per-agent tool registration and prompt wiring, completed-turn dispatch, failure isolation, and disposal, so a provider never subscribes to lifecycle events itself.
+[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` and the read-only `ctx.dafeiyuRemote` status face. A provider such as memory, personality, the `.dsh` store tools, or the workspace information toolset declares one capability; the organizer owns the registry, the enable gate, per-agent tool registration and prompt wiring, completed-turn dispatch, failure isolation, and disposal, so a provider never subscribes to lifecycle events itself.
 
 ## Workspace information toolset
 

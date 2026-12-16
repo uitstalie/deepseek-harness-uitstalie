@@ -51,7 +51,7 @@ async function mount(mode?: 'read-only' | 'workspace-write'): Promise<{ ctx: Con
   if (mode !== undefined) await ctx.plugin(SandboxPolicyService, { mode, workspaceRoot: project })
   const harness: AgentLoopTestHarness = await mountAgentLoopTestHarness(ctx)
   await ctx.plugin(StoreAtom, {})
-  await ctx.plugin(Dafeiyu)
+  await ctx.plugin(Dafeiyu, { capabilities: { store: { enabled: true } } })
   await ctx.plugin(Store)
   const agent = await harness.create(SessionId(`store-${++callCounter}`), {}, { cwd: project })
   return { ctx, agent }

@@ -12,7 +12,7 @@
 
 ## `.dsh` 存储
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、命名空间内容校验、工作区规则发现，以及带版本守卫的读写。提供方通过该接口写自己的区域，而不是自行拼装路径；该存储的模型工具与 Sidebar Remote 驱动同一实现。
+[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、`rules`、`skills` 与 `projects` 命名空间内容校验、工作区规则发现，以及带版本守卫的读写。提供方通过该接口写自己的区域，而不是自行拼装路径。该存储的模型工具——能力 id `store.rules` 下的 `manage_rules` 与 `store.skills` 下的 `manage_skills`（均默认启用），加上旧 id `store` 下默认关闭的通用 `tool-dsh-store`——与 Sidebar Remote 驱动同一实现；预留的 `store.index` id 尚未注册。
 
 ## models.dev 目录
 
@@ -24,7 +24,7 @@
 
 ## 能力组织者
 
-[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.zh.md) 提供 `ctx.dafeiyu` 与只读的 `ctx.dafeiyuRemote` 状态面。记忆、人格或工作区信息工具集这类提供方声明一个能力；组织者拥有注册表、启用判定、按 agent 的工具注册与提示词接线、完成轮派发、失败隔离与释放，提供方因此不必自己订阅生命周期事件。
+[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.zh.md) 提供 `ctx.dafeiyu` 与只读的 `ctx.dafeiyuRemote` 状态面。记忆、人格、`.dsh` 存储工具或工作区信息工具集这类提供方声明一个能力；组织者拥有注册表、启用判定、按 agent 的工具注册与提示词接线、完成轮派发、失败隔离与释放，提供方因此不必自己订阅生命周期事件。
 
 ## 工作区信息工具集
 

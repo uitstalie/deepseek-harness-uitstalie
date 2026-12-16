@@ -246,6 +246,28 @@ interface ToolArgsMap {
     /** Exact model id; requires provider. */
     model?: string;
   } & Record<string, JsonValue>;
+  /** List, read, write, or delete workspace rule files under `.dsh/rules/`. Writes require `expect` of `create` or `replace`: a rule path must be Markdown under `rules/`, its text must not be empty, and its trimmed text must not repeat another rule. Use this tool instead of generic file tools for `.dsh/rules` content; use `manage_skills` for skills and `workspace_records` for project records. */
+  manage_rules: {
+    /** `list` rules, `read` one rule, `write` a rule, or `delete` a rule. */
+    action: "list" | "read" | "write" | "delete";
+    /** Target rule path relative to `.dsh`, for example `rules/api.md`. */
+    path?: string;
+    /** `write`: complete rule text. */
+    text?: string;
+    /** `write`: whether the rule must be new or already exist. */
+    expect?: "create" | "replace";
+  } & Record<string, JsonValue>;
+  /** List, read, write, or delete workspace skill documents under `.dsh/skills/` (`skills/<name>.md` or `skills/<name>/SKILL.md`). Writes require `expect` of `create` or `replace` and a YAML frontmatter with `name` and `description`; the path name must match the frontmatter `name`. Use this tool instead of generic file tools for `.dsh/skills` content; use `manage_rules` for rules and `workspace_records` for project records. */
+  manage_skills: {
+    /** `list` skills, `read` one skill, `write` a skill, or `delete` a skill. */
+    action: "list" | "read" | "write" | "delete";
+    /** Target skill path relative to `.dsh`, for example `skills/review.md`. */
+    path?: string;
+    /** `write`: complete skill document text. */
+    text?: string;
+    /** `write`: whether the document must be new or already exist. */
+    expect?: "create" | "replace";
+  } & Record<string, JsonValue>;
   /** Remove a global memory entry by `topic` or `entryId` and record the removal in `GLOBAL.archive.md`. There are no session, turn, kind, tag, or TTL filters: global memory is a small cross-workspace store, and an entry is identified by its topic or its id. Use it to free space or to retire a superseded convention. */
   memory_forget: {
     /** Archive the active entry with this topic. */
@@ -449,19 +471,6 @@ interface ToolArgsMap {
       /** pending (not started) | in_progress (now) | completed (done). */
       status: "pending" | "in_progress" | "completed";
     })[];
-  } & Record<string, JsonValue>;
-  /** Create, inspect, and delete files and folders under this workspace's `.dsh` directory, which carries editor rules (`.dsh/rules`), project skills, and runtime snapshots; `.dsh/memory` is managed by the memory capability and read-only for this tool. Give a path relative to that directory. Use this tool instead of the generic write, edit, or shell tools for `.dsh` content, because it validates the path, refuses a rule that repeats an existing rule or a skill document missing the frontmatter a skill needs, and reports what it deleted. */
-  "tool-dsh-store": {
-    /** create writes, query lists or reads, delete removes. */
-    action: "create" | "query" | "delete";
-    /** Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root. */
-    path: string;
-    /** What to create; required for create and ignored otherwise. */
-    target?: "file" | "folder";
-    /** Complete file text; required when creating a file. */
-    content?: string;
-    /** Delete a folder together with its contents; a populated folder is refused without it. */
-    recursive?: boolean;
   } & Record<string, JsonValue>;
   /** Update the current goal. */
   update_goal: {
@@ -843,6 +852,23 @@ interface ToolArgsMap {
     targetSessionId?: string;
     /** Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`. */
     messageId?: string;
+  } & Record<string, JsonValue>;
+  /** Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology source, one `- term → target｜证据：evidence｜确认：YYYY-MM-DD` line each) and three generated projections (`decisions.md`, `state.md`, `outputs.md`). `read` returns one document or reports it absent; `append`/`upsert` writes one term; `sync` explicitly rebuilds the three projections from their true sources (the decision ledger, state cards, task receipts, artifacts), overwriting hand edits and reporting drift. True-source writes never refresh projections automatically. Files stay out of version control through `.dsh/.gitignore`. */
+  workspace_records: {
+    /** `read` a document, `append`/`upsert` a term, or `sync` the projections. */
+    action: "read" | "append" | "upsert" | "sync";
+    /** `read`: which project document to read; defaults to `terms`. */
+    file?: "terms" | "decisions" | "state" | "outputs";
+    /** `append`/`upsert`: the settled term. */
+    term?: string;
+    /** `append`/`upsert`: the object the term points at. */
+    target?: string;
+    /** `append`/`upsert`: the evidence locating the object. */
+    evidence?: string;
+    /** `append`/`upsert`: the confirmation date `YYYY-MM-DD`, optionally a session/seq. */
+    confirmed?: string;
+    /** Workspace id; defaults to the caller's. */
+    workspace?: string;
   } & Record<string, JsonValue>;
   /** Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and the work its Session owns (subagents, background jobs), admitting nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it. */
   workspace_sessions: {
@@ -1451,6 +1477,34 @@ interface ToolOutputMap {
     })[];
   };
   list_subagent_models: string;
+  manage_rules: {
+    action: "list" | "read" | "write" | "delete";
+    path?: string;
+    entries?: {
+      path: string;
+      kind: string;
+      size?: number;
+    }[];
+    text?: string;
+    exists?: boolean;
+    created?: boolean;
+    updated?: boolean;
+    deleted?: boolean;
+  };
+  manage_skills: {
+    action: "list" | "read" | "write" | "delete";
+    path?: string;
+    entries?: {
+      path: string;
+      kind: string;
+      size?: number;
+    }[];
+    text?: string;
+    exists?: boolean;
+    created?: boolean;
+    updated?: boolean;
+    deleted?: boolean;
+  };
   memory_forget: {
     path: string;
     removed: number;
@@ -2662,17 +2716,6 @@ interface ToolOutputMap {
       inProgress: number;
       completed: number;
     };
-  };
-  "tool-dsh-store": {
-    action: "create" | "query" | "delete";
-    path: string;
-    kind: "file" | "directory" | "missing" | "other";
-    entries?: {
-      path: string;
-      kind: string;
-      size?: number;
-    }[];
-    text?: string;
   };
   update_goal: {
     goal: null;
@@ -3965,6 +4008,25 @@ interface ToolOutputMap {
       }[];
     };
     nextCursor?: string;
+  };
+  workspace_records: {
+    action: string;
+    path: string;
+    file?: string;
+    exists?: boolean;
+    text?: string;
+    entries?: number;
+    changed?: boolean;
+    files?: {
+      file: string;
+      path: string;
+      outcome: string;
+      drift: boolean;
+      error?: string;
+    }[];
+    ignore?: string;
+    ignoreError?: string;
+    warnings?: string[];
   };
   workspace_sessions: {
     workspace?: string;

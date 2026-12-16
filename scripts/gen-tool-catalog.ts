@@ -504,15 +504,19 @@ const TOOL_PACKAGES: ToolPackage[] = [
   {
     pkg: '@deepseek-ai/dsh-tool-dsh-store',
     dir: 'tool-dsh-store',
-    source: 'packages/uitstalie/tool-dsh-store/src/index.ts',
+    source: {
+      manage_rules: 'packages/uitstalie/tool-dsh-store/src/rules.ts',
+      manage_skills: 'packages/uitstalie/tool-dsh-store/src/skills.ts',
+      'tool-dsh-store': 'packages/uitstalie/tool-dsh-store/src/tool.ts',
+    },
     requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
-    writes: ['tool/call', 'fs/write-intent for create and delete', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
+    writes: ['tool/call', 'fs/write-intent for writes and deletes', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
     async mount(ctx) {
       await ctx.plugin(LlmRuntime)
       await ctx.plugin(SessionStore)
       await ctx.plugin(AgentRegistry)
       await ctx.plugin(StoreAtom, {})
-      await ctx.plugin(Dafeiyu)
+      await ctx.plugin(Dafeiyu, { capabilities: { store: { enabled: true } } })
       await ctx.plugin(ToolDshStore)
       const harness = await mountAgentLoopTestHarness(ctx)
       catalogScopeAgent.set(ctx, await harness.create(brandString<SessionId>('catalog-dsh-store'), {}, { cwd: process.cwd() }))
@@ -951,13 +955,15 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_intents_history: 'packages/uitstalie/workspace-tools/src/intents.ts',
       workspace_intents_metrics: 'packages/uitstalie/workspace-tools/src/intents.ts',
       workspace_judgment: 'packages/uitstalie/workspace-tools/src/judgment.ts',
+      workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',
+      read_inputs: 'packages/uitstalie/workspace-tools/src/read-inputs.ts',
       ask_user_question_plus: 'packages/uitstalie/workspace-tools/src/ask.ts',
     },
     requires: [
       'ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.sessionQuery', 'ctx.workspaceRegistry', 'ctx.fs',
       'a calling Agent session',
     ],
-    writes: ['tool/call', 'workspace dispatch, roster, task, intent, and artifact records', 'tool/result'],
+    writes: ['tool/call', 'workspace dispatch, roster, task, intent, artifact, and project-record documents', 'tool/result'],
     async mount(ctx) {
       // Schema harvest never reads a Workspace or a Session: the registry and the
       // in-memory query engine answer metadata only.
@@ -1044,9 +1050,9 @@ export type ToolCatalog = CatalogPackage[]
 export function assertManifestComplete(packages: ToolPackage[] = TOOL_PACKAGES, scanRoot: string = root): void {
   // Native execution owns no tool definitions; PTC contributes run_code.
   // uitstalie-deepseek-flash, 2026/11/06, DH-904, tool-policy is a soft-policy plugin, not a tool package
-  const onDisk = globSync('packages/*/tool-*', { cwd: scanRoot })
-    .filter(path => basename(dirname(path)) !== 'test-support')
-    .map(p => basename(p))
+  const onDisk = globSync('packages/*/tool-*/package.json', { cwd: scanRoot })
+    .filter(path => !path.replaceAll('\\', '/').startsWith('packages/test-support/'))
+    .map(path => basename(dirname(path)))
     // tool-policy is the tool gate itself: it owns no tool definitions to catalog.
     .filter(dir => dir !== 'tool-registry-native' && dir !== 'tool-policy').sort()
   const listed = new Set(packages.map(p => p.dir))

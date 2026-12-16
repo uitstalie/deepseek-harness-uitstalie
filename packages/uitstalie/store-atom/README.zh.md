@@ -1,5 +1,5 @@
 ---
-description: ".dsh 存储原子：dshStore 基础接口——global（$DSH_HOME）与 workspace（.dsh）两种范围、项目根发现、路径围栏、命名空间作者校验，以及带版本守卫的读写。"
+description: ".dsh 存储原子：dshStore 基础接口——global（$DSH_HOME）与 workspace（.dsh）两种范围、项目根发现、路径围栏、命名空间作者校验（rules、skills、projects），以及带版本守卫的读写。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储实现：项目根发现、路径围栏、存储操作、rules/skills 命名空间作者校验，以及按会话的沙箱策略门。它只认两个根——用户的 `$DSH_HOME`（`global`）与会话工作区的 `<projectRoot>/.dsh`（`workspace`）——不识别其它范围。能力提供方通过这个接口写自己的存储区域，不再各自拼存储路径或重实现拒绝矩阵；`@deepseek-ai/dsh-tool-dsh-store` 中面向模型的工具与只读侧边栏 Remote 也驱动同一份实现。
+`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根——`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）——不识别其它范围。能力提供方通过这个接口写自己的存储区域；`@deepseek-ai/dsh-tool-dsh-store` 中的 `.dsh` 工具与侧边栏 Remote 驱动同一份实现。
 
 它提供 `ctx.dshStore`，自身没有模型面。分支组合层在 `web-app` 里把它挂在消费它的工具行之前；消费方声明 `inject: ['dshStore']`。
 
@@ -62,17 +62,19 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 
 - `src/service.ts` —— 服务本体：根解析、各项操作、策略门，以及 `dshStore` 接口。
 - `src/paths.ts` —— 存储相对路径的规范化与围栏，拒绝绝对路径、`..`、盘符与保留设备名。
-- `src/namespaces.ts` —— `rules/**` 与 `skills/**` 的作者校验，以及存储工具可读但不可改的 `memory` 区域。
+- `src/namespaces.ts` —— `rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及存储工具可读但不可改的 `memory` 区域。
 - `src/policy.ts` —— 解析会话的沙箱策略，并对 `read-only` 会话的变更抛出共享拒绝标记。
 - `src/rules.ts` —— `.dsh/rules/**` 的工作区规则发现（路径顺序、按去空白内容去重、逐文件上限、集合 digest）。atom 自己的重复校验与指令加载器共用同一份扫描，因此 atom 拥有 rules 区域，却不依赖指令 provider。
 - `src/store-ops.ts` —— 服务与 Remote 共用的文件系统操作。
+
+`projects/**` 只接受 `projects/terms.md`、`projects/decisions.md`、`projects/state.md` 与 `projects/outputs.md`。`terms.md` 必须以固定头开始，只允许标题、空行与符合既定格式的条目行，且至多 200 条。每份生成投影以固定投影头开始，后接一行摘要行，其 12 位十六进制 `body-sha256` 必须与后面的正文一致。模块导出 `isProjectsPath`、`PROJECTS_DIRECTORY`、`PROJECT_DOCUMENT_NAMES`、`PROJECTS_NAMESPACE_PATTERN`、`TERMS_DOCUMENT_HEADER`、`TERMS_ENTRY_PATTERN`、`MAX_TERMS_ENTRIES`、`PROJECTION_HEADERS`、`projectionBodyDigest` 与 `renderProjectionDocument`，以及 `ProjectDocumentName` 与 `ProjectionDocumentName` 两个类型。
 
 工作区根是 `<projectRoot>/.dsh`，项目根由会话 cwd 按 `.git` 标记发现。挂载了环境原子时，全局根取 `ctx.systemEnvironment.dshHome()`，否则回退 `resolveDshHome()`（设置了 `$DSH_HOME` 就用它，否则 `~/.dsh`）；挂载时包含判定也由该原子提供，独立组合则保留本原子自己的路径检查。任何会话模式下都可以读。工作区写用会话策略；全局写沿用同一个模式（`read-only` 会话仍会拒绝），并只为这次调用把存储自己的根 `$DSH_HOME` 授予进程内围栏，因此 `$DSH_HOME` 下的普通文件操作仍到不了那里。
 
 <a id="model-experience"></a>
 ## 模型体验
 
-间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文；存储本身不构造任何消息。
+间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的模型工具（默认启用的领域工具 `manage_rules`、`manage_skills`，加上默认关闭的通用 `tool-dsh-store`），它们驱动本服务；存储本身不构造任何消息。
 
 #### KV Cache 影响
 
@@ -85,6 +87,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 - **只有两个根。** 调用要么指向 `$DSH_HOME`，要么指向会话工作区的 `.dsh`；没有第三个根，也没有调用方提供的绝对路径，提供方无法把存储指向任意目录。
 - **全局 scope 是授予，不是围栏。** 全局写沿用调用会话的模式，围栏只为这一次调用授予存储自己的根；真正约束目标的是存储的路径检查，不是围栏。把任意存储路径暴露给模型的调用方仍可写到 `$DSH_HOME` 下任何位置。
 - **工作区 scope 仍需要会话。** 根解析与写入门来自会话的项目与策略。全局写可以选传会话来取模式；不传就用部署默认模式，两种情况下根都仍是 `$DSH_HOME`。
+- **`writeFile` 按设计跳过作者校验。** 作为面向提供方的写路径，它不运行 `rules`、`skills` 与 `projects` 命名空间检查；拥有某个命名空间的插件自行写入内容，像 `workspace_records` 这样的模型面写入者在调用前显式校验。
 
 ### 开发备注
 

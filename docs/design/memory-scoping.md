@@ -73,11 +73,11 @@ This was not retention pressure with a record. It was silent loss of the most re
 - Re-arranging the `personality` and `dsh` tools is an independent design item; this document only states the dependencies and the conflict points.
 - JIRA is retired in one step: model tools, skills, panel, CLI, local ledger, dispatch history, and superagent tools are all removed, with no compatibility layer. Only the cloudstore repository on GitHub, its content and history, is kept as data; it is not connected to any tool or process, is not a design capability, and needs no credentials or remote-access instructions.
 - Cross-document conclusions (the tool-surface design owns the detail):
-  - namespace ownership: no `dsh_*` rename; `tool-dsh-store` keeps its name and stays the sole validated `.dsh` entry; `workspace_artifacts` publishes or resolves a `.dsh` path only through that store's path and namespace checks;
+  - namespace ownership: no `dsh_*` rename; the `.dsh` model face uses the default-enabled domain tools `manage_rules` and `manage_skills` and keeps the generic `tool-dsh-store` name behind the default-off `store` capability; `workspace_artifacts` publishes or resolves a `.dsh` path only through that store's path and namespace checks;
   - `workspace_*` replaces the retired super-agent orchestration surface: Session lifecycle is `workspace_sessions` (`list`, `get`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, `delete`), delivery failure state and resend are `workspace_message` (`status`, `retry`), and task state is `workspace_tasks`. No parallel task or delivery API remains; `workspace_tasks` starts fresh;
   - File copying: removed with the super-agent tools; `workspace_message.send` carrying artifact references expresses it instead;
   - personality storage: no merge; the profile and writing rules stay separate, and the merged `personality_apply` is their single model-facing writer;
-  - `.dsh` tools: `tool-dsh-store` remains the sole validated entry; artifacts reference it rather than replace it;
+  - `.dsh` tools: `manage_rules` and `manage_skills` (default enabled) plus the default-off generic `tool-dsh-store` are the validated entries; artifacts reference the store rather than replace it;
   - JIRA: only the cloud data repository is kept (data as-is, not connected); everything else is removed. The local ledger and dispatch history are deleted and no tool reads them.
   - Intent cards: workspace records owned by the workspace toolset; one card per workspace, and a cross-workspace request is split into one card per workspace. They are not memory and not a host-global store.
 - This document does not modify the contracts of those two tool groups.
@@ -336,7 +336,7 @@ The target ownership is one workspace toolset for sessions, tasks, messages, art
 | `send_message`, `wait_agent` | Messaging inside the subagent tree | Subagent tree | Keep; out of scope |
 | Turn-end delivery | Implicit outbound message after a turn | Removed; no fallback | Delete |
 | `read`, `glob`, `grep` | Reads workspace content | Content tools | Keep |
-| `tool-dsh-store` | The sole model-facing `.dsh` entry for rules, skills, and other store content | Store tool | Keep; `workspace_artifacts` routes `.dsh` paths through its path and namespace checks |
+| `manage_rules`, `manage_skills`, `tool-dsh-store` | The `.dsh` model face: default-enabled domain tools for rules and skills, plus the generic store tool behind the default-off `store` capability | Store tool | Keep; `workspace_artifacts` routes `.dsh` paths through the store's path and namespace checks |
 | `JIRA issue tool`, `JIRA knowledge tool`, `JIRA list tool` | Read or changed the local JIRA ledger | No new home; the ledger is deleted | Remove with JIRA, no compatibility |
 | JIRA skills `jira-work`, `jira-board`, `jira-triage` | Procedures over the JIRA ledger | No new home | Remove with the tools |
 | JIRA local ledger `$DSH_HOME/jira` | Issue and knowledge storage | Deleted; no tool reads it | Delete; irreversible |

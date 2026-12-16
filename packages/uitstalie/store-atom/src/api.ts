@@ -43,12 +43,26 @@ export {
 export type { NormalizedStorePath, StorePathLimits, StorePathRejection } from './paths.ts'
 export {
   isMemoryPath,
+  isProjectsPath,
   isRulesPath,
   isSkillsPath,
+  MAX_TERMS_ENTRIES,
+  PROJECT_DOCUMENT_NAMES,
+  PROJECTION_DIGEST_PATTERN,
+  PROJECTION_DIGEST_PREFIX,
+  PROJECTION_DIGEST_SUFFIX,
+  PROJECTION_HEADERS,
+  projectionBodyDigest,
+  PROJECTS_DIRECTORY,
+  PROJECTS_NAMESPACE_PATTERN,
+  renderProjectionDocument,
   RULES_NAMESPACE_PATTERN,
   SKILLS_NAMESPACE_PATTERN,
+  TERMS_DOCUMENT_HEADER,
+  TERMS_ENTRY_PATTERN,
   validateNamespaceContent,
 } from './namespaces.ts'
+export type { ProjectDocumentName, ProjectionDocumentName } from './namespaces.ts'
 export { RULES_DIRECTORY, rulesScanChanged, scanWorkspaceRules } from './rules.ts'
 export type { RulesScan, RulesScanOptions } from './rules.ts'
 export {

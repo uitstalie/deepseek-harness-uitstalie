@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/store-atom/README.md
 /:
-  en: 912f3e251662807a
-  zh: 65387aaa35eaf9f3
+  en: 18c1fbeed7197d96
+  zh: 4deecc591921dd6c
 /deepseek-ai-dsh-store-atom:
   en: cc9f2e9ed914d087
   zh: 9d325247d5cc2ed5
 /deepseek-ai-dsh-store-atom/summary:
-  en: 904b7f5baa554a33
-  zh: 962f7b6672e8ef03
+  en: 713d6561581e6291
+  zh: 87a1b24b7d4b455c
 /deepseek-ai-dsh-store-atom/table-of-contents:
   en: cbfb676bb9a7a2de
   zh: 17e4d900900759b6
@@ -18,17 +18,17 @@
   en: 7d95651edd35dcbf
   zh: 49065fa973a621a4
 /deepseek-ai-dsh-store-atom/understand-the-implementation:
-  en: 796ac658d8528e13
-  zh: 0629d30d0cac1e55
+  en: 28703f626614add6
+  zh: c54381df96802a1e
 /deepseek-ai-dsh-store-atom/model-experience:
-  en: 4fa550af5118ca6d
-  zh: f3883d623e1a14e0
+  en: 9f5a50aa7fb7855b
+  zh: a6b5f86747cd70b0
 /deepseek-ai-dsh-store-atom/model-experience/kv-cache-effect:
   en: 483f40a3cae7e476
   zh: 67f1116b8cebd8dc
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work:
-  en: 2f9ee109a7bd1bea
-  zh: 02c7d2f25d3d4529
+  en: 0e67ce92678f988e
+  zh: efd07f1dae994ed2
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work/dev-note:
   en: f50716f01cbe9882
   zh: d6ed478e9f9886e6

@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 21b166e3acc43343
-  zh: 9f2fee9050089dc3
+  en: f6db28f88af603e3
+  zh: c224580522590ac9
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -158,9 +158,15 @@
 /tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store:
   en: 0b8dab662a32527b
   zh: 0b8dab662a32527b
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-rules:
+  en: b256669644b57245
+  zh: a27dd3a97c22abc5
+/tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/manage-skills:
+  en: 6985b1ecb33d3e31
+  zh: 25021b8191023157
 /tool-schema-catalog/deepseek-ai-dsh-tool-dsh-store/tool-dsh-store:
-  en: 0e0500cbb1475d18
-  zh: 3b8fd17c8e5fa910
+  en: 5f1f9227cb5b9391
+  zh: f94fb9a70db1a79f
 /tool-schema-catalog/deepseek-ai-dsh-tool-str-replace-editor:
   en: 591f6e54dbbc38fe
   zh: 591f6e54dbbc38fe
@@ -407,6 +413,9 @@
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/ask-user-question-plus:
   en: 014c62df8190c2f0
   zh: 21d9bedd4d9e87d3
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/read-inputs:
+  en: e16bdc3a1da9dd6b
+  zh: 67f6e94adbc05d3e
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-artifacts:
   en: 716219a7eab8628f
   zh: 958ff6db8dc46c8c
@@ -452,6 +461,9 @@
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-status:
   en: 6f9a821b34cd2697
   zh: c75423de14ea0f4f
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-records:
+  en: 467395eb65be3b06
+  zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
   en: 94e414d2283ccf12
   zh: bf381e239b9867af
