@@ -9,7 +9,7 @@ import {
 } from '../src/seat.ts'
 
 test('dialogue seats render the full persona and the output style', () => {
-  for (const preset of ['commander', 'cordis', GENERAL_PURPOSE_SEAT]) {
+  for (const preset of ['commander', 'cordis', 'allround', 'chat', GENERAL_PURPOSE_SEAT]) {
     expect(seatProfileFor(preset)).toEqual({ mode: 'dialogue', persona: 'full', style: 'full' })
   }
 })
@@ -23,7 +23,7 @@ test('task seats render the brief identity and no output style', () => {
 
 test('an absent or unregistered preset falls back to the general-purpose dialogue seat', () => {
   expect(seatProfileFor(undefined)).toEqual({ mode: 'dialogue', persona: 'full', style: 'full' })
-  expect(seatProfileFor('allround')).toEqual(seatProfileFor(GENERAL_PURPOSE_SEAT))
+  expect(seatProfileFor('unknown-preset')).toEqual(seatProfileFor(GENERAL_PURPOSE_SEAT))
 })
 
 test('the brief section defers the seat name and duties to the prompt variables', () => {

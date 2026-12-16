@@ -486,6 +486,7 @@ describe('bash tool', () => {
       'harness:identity',
       'deployment:persona-prefix',
       'harness:hard-boundary',
+      'harness:signal-discipline',
       'test:before-bash',
       'tool:bash',
       'test:after-bash',
@@ -507,11 +508,11 @@ describe('bash tool', () => {
     await ctx.plugin(BashEnvPlugin)
     const fiber = await ctx.plugin(ToolBash)
     expect(ctx.tools.getAll()).toHaveLength(1)
-    expect((await ctx.systemPrompt.assemble()).sections.filter(s => !s.retire).map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'tool:bash', 'deployment:persona-suffix'])
+    expect((await ctx.systemPrompt.assemble()).sections.filter(s => !s.retire).map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'harness:signal-discipline', 'tool:bash', 'deployment:persona-suffix'])
     await fiber.dispose()
     expect(ctx.tools.getAll()).toHaveLength(0)
     // Only the system-prompt plugin's own built-in sections remain.
-    expect((await ctx.systemPrompt.assemble()).sections.filter(s => !s.retire).map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'deployment:persona-suffix'])
+    expect((await ctx.systemPrompt.assemble()).sections.filter(s => !s.retire).map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'harness:signal-discipline', 'deployment:persona-suffix'])
   })
 
   it('tools depend on the executor: no registration without ctx.shell', async () => {

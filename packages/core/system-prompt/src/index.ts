@@ -193,6 +193,9 @@ const SECTION_ORDERS = {
   HARNESS_IDENTITY: -1000,
   DEPLOYMENT_PERSONA_PREFIX: 0,
   HARD_BOUNDARY: 10,
+  // BEGIN uitstalie-deepseek-flash, 2026/12/10, signal-discipline core section
+  SIGNAL_DISCIPLINE: 50,
+  // END uitstalie-deepseek-flash
   PERSONALITY: 100,
   WORKING_DISCIPLINE: 300,
   // BEGIN uitstalie-deepseek-flash, 2026/12/10, intent-contract asks-before-acting guidance
@@ -265,6 +268,9 @@ export const PERSONA_SUFFIX_SECTION = 'deployment:persona-suffix'
 /** Section name of the harness-owned safety boundary. */
 const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
 
+/** Section name of the harness-owned signal discipline. */
+export const SIGNAL_DISCIPLINE_SECTION = 'harness:signal-discipline'
+
 /**
  * The safety boundary text. It is not configurable: no style, persona, seat, or
  * deployment instruction outranks a safety, approval, sandbox, tool-permission,
@@ -272,6 +278,19 @@ const HARD_BOUNDARY_SECTION = 'harness:hard-boundary'
  * a pinned system prompt keeps one line per paragraph under `verify-md-wrap`.
  */
 const HARD_BOUNDARY_TEXT = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+
+/**
+ * The signal discipline text. Like the safety boundary it is not configurable:
+ * silence, defaults, and clicks are not confirmation, strong pushback stops the
+ * plan, and only restatement or independent evidence confirms irreversible work.
+ */
+export const SIGNAL_DISCIPLINE_TEXT = [
+  'Signal discipline:',
+  '- Silence NEVER means agreement. A missing reply, an accepted default option, or mere compliance with your suggestion NEVER means the user understood, accepted, or agreed with the request. Treat it as unconfirmed, and say so before any irreversible action.',
+  '- Strong pushback is the strongest negative signal. When the user rejects, escalates, or repeats the same correction, stop the current plan at once, do not defend it, withdraw the earlier confirmation, and ask what was misread.',
+  "- Selecting an option authorizes; it never proves comprehension. For irreversible or production work, require a restatement in the user's own words or independent evidence consistent with the plan.",
+  '- Do not report a non-response as approval, and do not count a click as verification in a completion claim.',
+].join('\n')
 
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/
@@ -339,7 +358,8 @@ function compareToolNames(a: ToolSchema, b: ToolSchema): number {
 export interface Config {
   /**
    * Include the fixed harness-owned openers before the deployment persona: the
-   * DeepSeek Harness identity and the safety boundary (default true). A
+   * DeepSeek Harness identity, the safety boundary, and the signal discipline
+   * (default true). A
    * deployment that supplies the complete prompt sets this false.
    */
   includeHarnessIdentity?: boolean
@@ -579,6 +599,11 @@ export class SystemPrompt extends Service {
         name: HARD_BOUNDARY_SECTION,
         order: this.getSectionOrder('HARD_BOUNDARY'),
         text: HARD_BOUNDARY_TEXT,
+      })
+      this.section({
+        name: SIGNAL_DISCIPLINE_SECTION,
+        order: this.getSectionOrder('SIGNAL_DISCIPLINE'),
+        text: SIGNAL_DISCIPLINE_TEXT,
       })
     }
     this.section({

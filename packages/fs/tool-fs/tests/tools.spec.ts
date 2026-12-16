@@ -14,7 +14,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { PtcRuntime } from '@deepseek-ai/dsh-ptc-runtime'
 import { createScope, type Scope } from '@deepseek-ai/dsh-scope'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
-import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+import SystemPrompt, { renderPrompt, SIGNAL_DISCIPLINE_TEXT } from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { type ToolResult } from '@deepseek-ai/dsh-tools'
 import { FileSystem, FsError, type FsTargetKey, type FsVersion } from '@deepseek-ai/dsh-fs'
 import type {
@@ -259,11 +259,11 @@ describe('registration', () => {
     expect(ctx.tools.getAll()).toHaveLength(4)
     const sectionNames = (a: { sections: { name: string; retire?: boolean }[] }) => a.sections
       .filter(s => !s.retire).map(s => s.name).sort()
-    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity', 'tool:apply_patch', 'tool:edit', 'tool:read', 'tool:write'])
+    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity', 'harness:signal-discipline', 'tool:apply_patch', 'tool:edit', 'tool:read', 'tool:write'])
     await fiber.dispose()
     expect(ctx.tools.getAll()).toHaveLength(0)
     // Only the system-prompt plugin's own built-in sections remain.
-    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity'])
+    expect(sectionNames(await ctx.systemPrompt.assemble())).toEqual(['deployment:persona-prefix', 'deployment:persona-suffix', 'harness:hard-boundary', 'harness:identity', 'harness:signal-discipline'])
   })
 })
 
@@ -1310,6 +1310,7 @@ describe('filesystem guidance registered with its tools', () => {
 function withPersona(...sections: string[]): string {
   return ['You are an AI agent powered by DeepSeek Harness.',
     'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.',
+    SIGNAL_DISCIPLINE_TEXT,
     ...sections].join('\n\n')
 }
 

@@ -45,7 +45,7 @@ The config owns the fixed opener, runtime context, deployment persona prefix and
 
 | Field | Default | Meaning |
 |---|---|---|
-| `includeHarnessIdentity` | `true` | Include the fixed first-party openers: `You are an AI agent powered by DeepSeek Harness.` at order −1000 and the non-configurable `harness:hard-boundary` safety boundary at order `10`. Set false only when a compatibility deployment owns the complete system prompt. |
+| `includeHarnessIdentity` | `true` | Include the fixed first-party openers: `You are an AI agent powered by DeepSeek Harness.` at order −1000, the non-configurable `harness:hard-boundary` safety boundary at order `10`, and the non-configurable `harness:signal-discipline` signal discipline at order `50`. Set false only when a compatibility deployment owns the complete system prompt. |
 | `includeRuntimeContext` | `true` | Include optional ordered dynamic runtime context in assembly |
 | `personaPrefix` | `''` | Global persona prefix template at order `0`, before first-party guidance |
 | `personaSuffix` | `''` | Global `deployment:persona-suffix` template at order `10200`, after first-party guidance |
@@ -168,7 +168,7 @@ The package-level contract is enough for most consumers; read these when you nee
 
 #### What the model sees
 
-The first accepted assembly commits an initial `system/message` before user messages, including when every section is empty. Nonempty sections supply its text; an empty head remains in the log and surface but contributes no model-request message. Rejected assemblies and cancellation before commitment write no system head. Later admissions append changed text or order, with an optional `replacement` notice before new text. Omitting the notice names the replaced section; an empty notice suppresses that prefix. An explicitly empty text update uses its replacement notice, or a default retraction if none is supplied. A source sends its retirement notice only after every visible registration is disposed and only if previously committed in that Session, then leaves the committed projection. At the next accepted request after compaction, assembly evaluates active sources again and commits their current instructions at the head, including changes since the last ordinary admission. Runtime context remains a separate sourced user-role snapshot. The `harness:hard-boundary` section at order `10` follows the deployment persona prefix, and both openers below are harness-owned and share `includeHarnessIdentity`; neither is reachable from persona or style configuration.
+The first accepted assembly commits an initial `system/message` before user messages, including when every section is empty. Nonempty sections supply its text; an empty head remains in the log and surface but contributes no model-request message. Rejected assemblies and cancellation before commitment write no system head. Later admissions append changed text or order, with an optional `replacement` notice before new text. Omitting the notice names the replaced section; an empty notice suppresses that prefix. An explicitly empty text update uses its replacement notice, or a default retraction if none is supplied. A source sends its retirement notice only after every visible registration is disposed and only if previously committed in that Session, then leaves the committed projection. At the next accepted request after compaction, assembly evaluates active sources again and commits their current instructions at the head, including changes since the last ordinary admission. Runtime context remains a separate sourced user-role snapshot. The `harness:hard-boundary` section at order `10` and the `harness:signal-discipline` section at order `50` follow the deployment persona prefix, and all three fixed openers below are harness-owned and share `includeHarnessIdentity`; none is reachable from persona or style configuration.
 
 ##### Harness identity and safety boundary
 
@@ -182,6 +182,16 @@ You are an AI agent powered by DeepSeek Harness.
 Hard boundary:
 
 Output style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.
+```
+
+##### Signal discipline
+
+```markdown
+Signal discipline:
+- Silence NEVER means agreement. A missing reply, an accepted default option, or mere compliance with your suggestion NEVER means the user understood, accepted, or agreed with the request. Treat it as unconfirmed, and say so before any irreversible action.
+- Strong pushback is the strongest negative signal. When the user rejects, escalates, or repeats the same correction, stop the current plan at once, do not defend it, withdraw the earlier confirmation, and ask what was misread.
+- Selecting an option authorizes; it never proves comprehension. For irreversible or production work, require a restatement in the user's own words or independent evidence consistent with the plan.
+- Do not report a non-response as approval, and do not count a click as verification in a completion claim.
 ```
 
 #### Token effect

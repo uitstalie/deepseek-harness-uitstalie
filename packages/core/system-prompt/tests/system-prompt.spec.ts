@@ -5,7 +5,8 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import SystemPrompt, {
-  AssembleContext, PromptAssembly, renderContextSections, renderContextSnapshot, renderPrompt,
+  AssembleContext, PromptAssembly, SIGNAL_DISCIPLINE_SECTION, SIGNAL_DISCIPLINE_TEXT,
+  renderContextSections, renderContextSnapshot, renderPrompt,
 } from '@deepseek-ai/dsh-system-prompt'
 import type { PromptContextOrderName, PromptPresentation, PromptSectionOrderName } from '@deepseek-ai/dsh-system-prompt'
 
@@ -15,11 +16,12 @@ import type { PromptContextOrderName, PromptPresentation, PromptSectionOrderName
  * registry MECHANICS strip them with {@link contributed} to stay focused on
  * their own sections; the built-ins' behavior is pinned by its own describe.
  */
-const BUILT_IN = ['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'deployment:persona-suffix']
+const BUILT_IN = ['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'harness:signal-discipline', 'deployment:persona-suffix']
 const IDENTITY = 'You are an AI agent powered by DeepSeek Harness.'
 const BOUNDARY = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const SIGNAL = SIGNAL_DISCIPLINE_TEXT
 const SECTION_ORDER_NAMES = [
-  'HARNESS_IDENTITY', 'DEPLOYMENT_PERSONA_PREFIX', 'HARD_BOUNDARY', 'PERSONALITY', 'WORKING_DISCIPLINE',
+  'HARNESS_IDENTITY', 'DEPLOYMENT_PERSONA_PREFIX', 'HARD_BOUNDARY', 'SIGNAL_DISCIPLINE', 'PERSONALITY', 'WORKING_DISCIPLINE',
   'PLAN_POLICY', 'TEAM_POLICY', 'PERSONALITY_OUTPUT_STYLE', 'PERSONALITY_WRITING_RULES',
   'PTC_ONLY', 'FILE_REFERENCE', 'TOOL_BASH',
   'TOOL_PWSH', 'TOOL_READ', 'TOOL_WRITE', 'TOOL_EDIT', 'TOOL_APPLY_PATCH', 'TOOL_GLOB',
@@ -212,7 +214,7 @@ describe('SystemPrompt', () => {
         ctx.systemPrompt.variable(key, () => environment[key])
       }
       const reusable = SECTION_ORDER_NAMES.filter(name =>
-        !['HARNESS_IDENTITY', 'DEPLOYMENT_PERSONA_PREFIX', 'HARD_BOUNDARY', 'HARNESS_SOURCE', 'WEB_SURFACE', 'DEPLOYMENT_PERSONA_SUFFIX'].includes(name))
+        !['HARNESS_IDENTITY', 'DEPLOYMENT_PERSONA_PREFIX', 'HARD_BOUNDARY', 'SIGNAL_DISCIPLINE', 'HARNESS_SOURCE', 'WEB_SURFACE', 'DEPLOYMENT_PERSONA_SUFFIX'].includes(name))
       for (const name of [...reusable].reverse()) {
         ctx.systemPrompt.section({ name, order: ctx.systemPrompt.getSectionOrder(name), text: name })
       }
@@ -225,7 +227,7 @@ describe('SystemPrompt', () => {
       const first = renderPrompt(await ctx.systemPrompt.assemble())
       environment = { model: 'model-a', cwd: 'C:/bob/project', platform: 'win32', source: 'C:/bob/dsh', url: 'http://127.0.0.1:4080' }
       const second = renderPrompt(await ctx.systemPrompt.assemble())
-      const prefix = [IDENTITY, 'Model model-a.', BOUNDARY, ...reusable].join('\n\n') + '\n\n'
+      const prefix = [IDENTITY, 'Model model-a.', BOUNDARY, SIGNAL, ...reusable].join('\n\n') + '\n\n'
       expect(first).toBe(prefix + '/alice/dsh\n\nhttp://127.0.0.1:3080\n\nIn /alice/project on darwin.')
       expect(second).toBe(prefix + 'C:/bob/dsh\n\nhttp://127.0.0.1:4080\n\nIn C:/bob/project on win32.')
       environment.model = 'model-b'
@@ -260,7 +262,7 @@ describe('SystemPrompt', () => {
           .toThrow('unknown prompt variable "{{cwd}}" in section "deployment:persona-suffix"')
         ctx.systemPrompt.variable('cwd', () => '/work')
         expect(renderPrompt(await ctx.systemPrompt.assemble()))
-          .toBe(`${IDENTITY}\n\nModel m.\n\n${BOUNDARY}\n\nUse tools.\n\nWorkspace /work.`)
+          .toBe(`${IDENTITY}\n\nModel m.\n\n${BOUNDARY}\n\n${SIGNAL}\n\nUse tools.\n\nWorkspace /work.`)
       } finally {
         await ctx.fiber.dispose()
       }
@@ -277,9 +279,30 @@ describe('SystemPrompt', () => {
         'harness:identity',
         'deployment:persona-prefix',
         'harness:hard-boundary',
+        'harness:signal-discipline',
         'deployment:persona-suffix',
       ])
-      expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\nYou are DeepSeek Harness.\n\n${BOUNDARY}`)
+      expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\nYou are DeepSeek Harness.\n\n${BOUNDARY}\n\n${SIGNAL}`)
+    })
+
+    it('registers the signal discipline after the hard boundary under the identity gate', async () => {
+      const ctx = new Context()
+      try {
+        await ctx.plugin(PersistedSessionDataService)
+        await ctx.plugin(SessionProjectionRegistry)
+        await ctx.plugin(SystemPrompt)
+        expect(ctx.systemPrompt.getSectionOrder('SIGNAL_DISCIPLINE')).toBe(50)
+        expect(SIGNAL_DISCIPLINE_SECTION).toBe('harness:signal-discipline')
+        const assembly = await ctx.systemPrompt.assemble()
+        const names = assembly.sections.map(section => section.name)
+        expect(names.indexOf('harness:hard-boundary')).toBeLessThan(names.indexOf(SIGNAL_DISCIPLINE_SECTION))
+        expect(names).toContain(SIGNAL_DISCIPLINE_SECTION)
+        const signal = assembly.sections.find(section => section.name === SIGNAL_DISCIPLINE_SECTION)
+        expect(signal?.order).toBe(50)
+        expect(signal?.text).toContain('Silence NEVER means agreement.')
+      } finally {
+        await ctx.fiber.dispose()
+      }
     })
 
     it('renders no persona section for a persona-less deployment (empty default)', async () => {
@@ -287,7 +310,7 @@ describe('SystemPrompt', () => {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
       await ctx.plugin(SystemPrompt)
-      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\n${BOUNDARY}`)
+      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\n${BOUNDARY}\n\n${SIGNAL}`)
     })
 
     it('can omit the harness identity for a deployment that owns the complete persona', async () => {
@@ -331,7 +354,7 @@ describe('SystemPrompt', () => {
       const service = new SystemPrompt(new Context(), { personaPrefix, personaSuffix })
       service.context({ name: 'fact', order: 1, text: 'runtime fact' })
       const assembly = await service.assemble()
-      expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\n${BOUNDARY}`)
+      expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\n${BOUNDARY}\n\n${SIGNAL}`)
       expect(assembly.contexts.map(context => context.name)).toEqual(['fact'])
     })
   })
@@ -349,15 +372,15 @@ describe('SystemPrompt', () => {
     ctx.systemPrompt.tools(() => ({ schemas: [{ name: 'echo', description: 'echo back', parameters: {} }] }))
 
     const assembly = await ctx.systemPrompt.assemble()
-    expect(assembly.sections.map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'rules', 'cwd', 'deployment:persona-suffix'])
-    expect(assembly.sections.map(s => s.text)).toEqual([IDENTITY, 'You are DeepSeek Harness.', BOUNDARY, 'Be precise.', 'cwd: /tmp', ''])
+    expect(assembly.sections.map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'harness:hard-boundary', 'rules', 'cwd', 'harness:signal-discipline', 'deployment:persona-suffix'])
+    expect(assembly.sections.map(s => s.text)).toEqual([IDENTITY, 'You are DeepSeek Harness.', BOUNDARY, 'Be precise.', 'cwd: /tmp', SIGNAL, ''])
     expect(assembly.contexts).toEqual([
       { name: 'earlier', text: 'context 1' },
       { name: 'later', text: 'context 2' },
     ])
     expect(assembly.tools).toEqual([{ name: 'echo', description: 'echo back', parameters: {} }])
     expect(assembly.variables).toEqual({})
-    expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\nYou are DeepSeek Harness.\n\n${BOUNDARY}\n\nBe precise.\n\ncwd: /tmp`)
+    expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\nYou are DeepSeek Harness.\n\n${BOUNDARY}\n\nBe precise.\n\ncwd: /tmp\n\n${SIGNAL}`)
     expect(renderContextSnapshot(assembly)).toBe('Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\ncontext 1\n\ncontext 2')
   })
 
@@ -564,8 +587,8 @@ describe('SystemPrompt', () => {
 
     const passed: AssembleContext = {}
     const assembly = await ctx.systemPrompt.assemble(passed)
-    expect(seen).toEqual([['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'deployment:persona-suffix', 'from-a']])
-    expect(assembly.sections.map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'deployment:persona-suffix', 'from-a'])
+    expect(seen).toEqual([['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'harness:signal-discipline', 'deployment:persona-suffix', 'from-a']])
+    expect(assembly.sections.map(s => s.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'harness:signal-discipline', 'deployment:persona-suffix', 'from-a'])
     expect(contexts[0]).toBe(passed) // the caller's context reaches listeners
   })
 
@@ -633,7 +656,7 @@ describe('SystemPrompt', () => {
     firstParameters.properties['leak'] = { type: 'string' }
 
     const second = await ctx.systemPrompt.assemble()
-    expect(second.sections.map(section => section.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'deployment:persona-suffix'])
+    expect(second.sections.map(section => section.name)).toEqual(['harness:identity', 'deployment:persona-prefix', 'base', 'harness:hard-boundary', 'harness:signal-discipline', 'deployment:persona-suffix'])
     expect(second.sections[0]!.text).toBe(IDENTITY)
     expect(second.contexts).toEqual([])
     expect(second.tools).toEqual([{ name: 't', description: 'tool', parameters: { type: 'object', properties: {} } }])
@@ -818,7 +841,7 @@ describe('SystemPrompt', () => {
       ctx.systemPrompt.variable('model', () => 'deepseek-v4')
       ctx.systemPrompt.variable('cwd', () => '/work')
 
-      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nYou run on deepseek-v4 in /work.\n\n${BOUNDARY}`)
+      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nYou run on deepseek-v4 in /work.\n\n${BOUNDARY}\n\n${SIGNAL}`)
     })
 
     it.each([
@@ -852,7 +875,7 @@ describe('SystemPrompt', () => {
         assembly.variables['extra'] = 'from-waterfall'
         return next()
       })
-      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nfrom-waterfall\n\n${BOUNDARY}`)
+      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nfrom-waterfall\n\n${BOUNDARY}\n\n${SIGNAL}`)
     })
 
     it('throws on a reference to an unregistered variable, listing what exists', async () => {
@@ -934,7 +957,7 @@ describe('SystemPrompt', () => {
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.section({ name: 's', order: 0, text: '{{constructor}}' })
       ctx.systemPrompt.variable('constructor', () => 'own-value')
-      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nown-value\n\n${BOUNDARY}`)
+      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\nown-value\n\n${BOUNDARY}\n\n${SIGNAL}`)
     })
 
     it('never re-scans substituted values (a value containing {{sneaky}} stays literal)', () => {

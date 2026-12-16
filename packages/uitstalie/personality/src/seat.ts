@@ -41,6 +41,8 @@ const TASK_PROFILE: SeatProfile = Object.freeze({ mode: 'task', persona: 'brief'
 export const SEAT_PROFILES: Readonly<Record<string, SeatProfile>> = Object.freeze({
   commander: DIALOGUE_PROFILE,
   cordis: DIALOGUE_PROFILE,
+  allround: DIALOGUE_PROFILE,
+  chat: DIALOGUE_PROFILE,
   [GENERAL_PURPOSE_SEAT]: DIALOGUE_PROFILE,
   actor: TASK_PROFILE,
   reviewer: TASK_PROFILE,

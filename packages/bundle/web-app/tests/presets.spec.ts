@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_SCHEMA, load, Type } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
-import { SEAT_BRIEF_TEXT } from '@deepseek-ai/dsh-personality/src/seat.ts'
+import { SEAT_BRIEF_TEXT, SEAT_PROFILES } from '@deepseek-ai/dsh-personality/src/seat.ts'
 
 interface PresetRow {
   readonly id?: string
@@ -88,6 +88,13 @@ const TASK_PRESETS = ['standard', 'ptc', 'minimal', 'actor', 'reviewer', 'subage
 const TASK_IDENTITY = 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'
 
 describe('identity template', () => {
+  it('registers every shipped preset in the seat profiles', () => {
+    const shipped = fs.readdirSync(path.join(import.meta.dirname, '..', 'presets'))
+      .filter(file => file.endsWith('.patch.yml'))
+      .map(file => file.replace(/\.patch\.yml$/, ''))
+    for (const preset of shipped) expect(SEAT_PROFILES[preset]).toBeDefined()
+  })
+
   it('keeps the three-paragraph dialogue identity in cordis', () => {
     const prefix = personaPrefix(readPreset('cordis.patch.yml'))
     expect(prefix.split('\n')[0]).toBe('You are {{name}}, running inside DeepSeek Harness on {{model}}.')

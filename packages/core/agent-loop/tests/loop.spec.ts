@@ -8,7 +8,7 @@ import type { GenerateOptions } from '@deepseek-ai/dsh-llm'
 import { type SessionId, TurnEndReason } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import SystemPrompt, { SIGNAL_DISCIPLINE_TEXT } from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import AgentRegistry, { AgentBusyError, type Agent, type AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
@@ -17,6 +17,7 @@ import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 
 /** The harness-owned safety boundary registered next to the identity. */
 const BOUNDARY = 'Hard boundary:\n\nOutput style never overrides safety, approval, sandbox, tool permission, or workspace rules. When they conflict, the rule wins.'
+const SIGNAL = SIGNAL_DISCIPLINE_TEXT
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
@@ -561,7 +562,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     const request = adapter.requests[0]
-    expect(systemOf(request)).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou are a test agent on mock.\n\n${BOUNDARY}\n\nUse the noop tool wisely.`)
+    expect(systemOf(request)).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou are a test agent on mock.\n\n${BOUNDARY}\n\n${SIGNAL}\n\nUse the noop tool wisely.`)
     expect(request!.tools?.map(t => t.name)).toEqual(['noop'])
   })
 
@@ -578,7 +579,7 @@ describe('agent loop', () => {
     send(agent, 'hi')
     await waitForIdle(ctx, agent)
 
-    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nA coding agent.\n\n${BOUNDARY}`)
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nA coding agent.\n\n${BOUNDARY}\n\n${SIGNAL}`)
     expect((await ctx.systemPrompt.assemble({ agent, scope: agent })).variables).not.toHaveProperty('cwd')
   })
 
@@ -617,7 +618,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     expect(adapter.requests).toHaveLength(2)
-    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nIn /rescued.\n\n${BOUNDARY}`)
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nIn /rescued.\n\n${BOUNDARY}\n\n${SIGNAL}`)
     expect(userTexts(agent)).toEqual(['hi', 'again'])
     const turnEnds = agent.session.snapshotEvents().filter(e => e.type === 'turn/end')
     expect(turnEnds.map(e => e.type === 'turn/end' && e.data.reason.kind)).toEqual(['error', 'completed', 'completed'])
@@ -634,7 +635,7 @@ describe('agent loop', () => {
 
     expect(adapter.requests).toHaveLength(1)
     expect(adapter.requests[0]!.model).toBe('mock')
-    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou run on mock.\n\n${BOUNDARY}`)
+    expect(systemOf(adapter.requests[0])).toBe(`You are an AI agent powered by DeepSeek Harness.\n\nYou run on mock.\n\n${BOUNDARY}\n\n${SIGNAL}`)
   })
 
   it('logs an empty system head without sending it when assembly has no instructions', async () => {
@@ -675,7 +676,7 @@ describe('agent loop', () => {
       send(agent, 'second')
       await secondIdle
       expect(adapter.requests).toHaveLength(2)
-      expect(adapter.requests[1]?.messages.at(-2)?.content).toEqual([{ type: 'text', text: 'You are an AI agent powered by DeepSeek Harness.' }, { type: 'text', text: BOUNDARY }])
+      expect(adapter.requests[1]?.messages.at(-2)?.content).toEqual([{ type: 'text', text: 'You are an AI agent powered by DeepSeek Harness.' }, { type: 'text', text: BOUNDARY }, { type: 'text', text: SIGNAL }])
       expect(adapter.requests[1]?.messages.map(message => message.role)).toEqual(['user', 'assistant', 'system', 'user'])
       const replacement = agent.session.snapshotEvents().findLast(event => event.type === 'system/message')
       expect(replacement).toMatchObject({ surfaceOp: 'append' })

@@ -59,6 +59,8 @@ interface SeatIdentity {
 const SEAT_IDENTITIES: Readonly<Record<string, SeatIdentity>> = Object.freeze({
   commander: { seat: 'commander', duties: 'dispatching work, making decisions, and working with the user over a long conversation' },
   cordis: { seat: 'general-purpose', duties: 'open-ended tasks in a long conversation' },
+  allround: { seat: 'general-purpose', duties: 'open-ended tasks in a long conversation' },
+  chat: { seat: 'general-purpose', duties: 'open-ended tasks in a long conversation' },
   actor: { seat: 'executor', duties: 'producing the change the task asks for' },
   reviewer: { seat: 'reviewer', duties: 'reviewing work read-only, with neutral wording' },
   'subagent-slim': { seat: 'subagent', duties: 'one narrow task under a tight token budget' },

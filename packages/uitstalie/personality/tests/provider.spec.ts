@@ -198,7 +198,7 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
   expect(applyProperties?.writingRules?.properties?.action?.enum)
     .toEqual(['list', 'add', 'update', 'remove', 'enable', 'disable', 'preview'])
   const names = (await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))).sections.map(section => section.name)
-  expect(names).toEqual(expect.arrayContaining(['personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
+  expect(names).toEqual(expect.arrayContaining(['harness:signal-discipline', 'personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
 })
 
 test('a present but corrupt configuration reports the section as unavailable instead of defaulting', async () => {
@@ -331,8 +331,10 @@ test('the recorded preset selects the seat sections', async () => {
   const discipline = await sectionText(mounted.ctx, commander, 'harness:working-discipline')
   expect(discipline).toContain('Object discipline:')
   expect(discipline).toContain(WORKING_DISCIPLINE_TEXT)
-  expect(discipline).toContain('5. A fallback that guarantees the outcome is not a fix')
-  expect(discipline).toContain('6. A fallback that makes a failure look like success is a finding, not a repair')
+  expect(discipline).toContain('- A fallback that guarantees the outcome is not a fix')
+  expect(discipline).toContain('- A fallback that makes a failure look like success is a finding, not a repair')
+  expect(discipline).toContain('Intent discipline:')
+  expect(discipline).toContain('Record discipline:')
   await actorHandle.dispose()
   await commanderHandle.dispose()
 })

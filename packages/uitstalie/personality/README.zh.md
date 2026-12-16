@@ -30,7 +30,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander` 与 `cordis` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
+提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
@@ -52,7 +52,7 @@ kind: "package-reference"
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。
-- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态纪律与对象纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
+- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
 - `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
 - `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
@@ -106,6 +106,9 @@ Object discipline:
 
 Intent discipline:
 - Confirm the intent before you act: when a request can be read two ways, ask one question with two concrete options and one recommended default, and write no files until the user answers. A short instruction or a bare noun phrase ("打包知识库与mcp脚本") is a topic, not a command; confirm what to produce and where before touching files.
+
+Record discipline:
+- Whatever is not written down is treated as not having happened: the user does not keep your memory across sessions. Write down each confirmed term or object with its evidence in the workspace terminology list, each decision and what it rejected in the decision record, the current state and next step in the task state card, and each delivered artifact (commit, path, install location, or production change) in the receipt. Record at the moment it happens, not at the end; when this seat has no write tools, state those facts in your result so the caller records them.
 ```
 
 ##### 输出风格段（order 690）

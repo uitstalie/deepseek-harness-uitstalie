@@ -5670,7 +5670,8 @@ export type SystemPlatform = 'win32' | 'posix'
 export interface Config {
   /**
    * Include the fixed harness-owned openers before the deployment persona: the
-   * DeepSeek Harness identity and the safety boundary (default true). A
+   * DeepSeek Harness identity, the safety boundary, and the signal discipline
+   * (default true). A
    * deployment that supplies the complete prompt sets this false.
    */
   includeHarnessIdentity?: boolean
