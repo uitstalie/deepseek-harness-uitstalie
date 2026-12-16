@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { runBuiltBenchmarkWorker } from '../support/built-worker.ts'
-import { ciTimeBudget } from '../support/calibration.ts'
+import { CI_BASELINE_TIME_SCALE, ciTimeBudget } from '../support/calibration.ts'
 import { recordPeakMemory, recordTimings, type BenchmarkCase } from '../support/scaling-report.ts'
 import type { HistoricalImageReport } from './historical-image.worker.client.ts'
 
@@ -48,7 +48,7 @@ it.each(WORKLOADS)('decodes a $mib MiB historical image within its budget', asyn
   expect(report.samples).toHaveLength(SAMPLES)
   const sorted = report.samples.toSorted((a, b) => a.ms - b.ms)
   const min = sorted[0]!
-  const budgetMs = ciTimeBudget(expectedMs)
+  const budgetMs = ciTimeBudget(expectedMs, CI_BASELINE_TIME_SCALE)
   const benchmark = benchmarkCase(mib)
   console.log(JSON.stringify({
     benchmark: benchmark.id, decoder: report.decoder, samples: report.samples,
