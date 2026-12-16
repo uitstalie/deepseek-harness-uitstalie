@@ -1,6 +1,6 @@
 # llm-plus 改为 llm-pi-ai 扩展插件
 
-> 状态：现行｜2026-12-15｜依据 `.dsh/scratch/2026-12-15-native-vs-llm-plus.md` 调研与用户 2026-12-15 决策
+> 状态：已完成｜2026-12-16｜2026-12-15 已实现：原生 llm-pi-ai 恢复 base 默认启用、llm-plus 收敛为 models.dev 目录扩展（catalog/body 接缝）、产品 OAuth 撤除、ui-models-dev 迁到 `llm-pi-ai.providers`；证据：升级指南 llm-plus-routes-to-pi-ai 与当前树测试/快照
 
 用户决定：把 `llm-plus` 从「替换 `llm-pi-ai` 的双生 adapter」改为「`llm-pi-ai` 的扩展插件」，降低侵入性；恢复原生 `llm-pi-ai` 为 base 默认启用。保留两个能力：基于 models.dev 的模型列表/目录、route 级 `body` 定制。产品内 OAuth 撤掉（`llmPlusAuth` Remote、`ui-models-dev` OAuth 面板），原生 `llm-pi-ai` 已有的 authorization flow 保持不动、不接产品 UI。
 
