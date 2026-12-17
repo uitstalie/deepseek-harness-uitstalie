@@ -95,6 +95,14 @@ test('resolves targets under the root and refuses anything outside', () => {
   const path = normalizeStorePath('rules/api.md')
   expect(resolveStoreTarget(root, path)).toBe(join(root, 'rules', 'api.md'))
   expect(resolveStoreTarget(root, normalizeStorePath(''))).toBe(root)
+  try {
+    resolveStoreTarget(root, path, () => false)
+  } catch (error: unknown) {
+    expect(error).toBeInstanceOf(StorePathError)
+    expect((error as StorePathError).reason).toBe('escape')
+    return
+  }
+  throw new Error('expected the out-of-root target to be rejected')
 })
 
 test('compares containment by path segment', () => {

@@ -56,7 +56,7 @@
 
 | 类别 | 工具与操作 |
 |---|---|
-| `write` | 文件写入、编辑、打补丁、创建、删除、移动、复制；`pwsh` 与任何 shell/终端工具默认写入；git 写命令（`commit`、`add`、`checkout`、`merge`、`rebase`、`reset`、`push`）；构建；部署；包管理安装或更新；`tool-dsh-store` 与 `manage_rules`/`manage_skills` 的 `write`/`delete` 动作；任何在 checkout 下创建或修改文件的工具 |
+| `write` | 文件写入、编辑、打补丁、创建、删除、移动、复制；`pwsh` 与任何 shell/终端工具默认写入；git 写命令（`commit`、`add`、`checkout`、`merge`、`rebase`、`reset`、`push`）；构建；部署；包管理安装或更新；`manage_rules`/`manage_skills` 的 `write`/`delete` 动作；任何在 checkout 下创建或修改文件的工具 |
 | `read` | `read`、`glob`、`grep`；会话搜索、事件读取、trace；记忆检索与读取；`workspace_sessions`、`workspace_tasks` 读取、`workspace_message` 读取、`workspace_artifacts` 列出与解析、`read_inputs`；`manage_rules`/`manage_skills` 的 `list` 与 `read` 动作 |
 | `exempt` | 控制面状态，必须在 worker 持有租约时仍可写：`memory_write` 写记忆存储、`workspace_tasks` 的任务与回执写入、`workspace_message` 的消息日志写入、`workspace_records` 写入及其投影、租约与审计文件。这些写入有版本守卫或是追加式，不是源码变更 |
 

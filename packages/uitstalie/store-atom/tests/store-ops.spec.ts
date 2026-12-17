@@ -1,11 +1,12 @@
 /**
  * `.dsh/` 存储操作的单测：真实 LocalFileSystem + 临时工作区，逐项钉住可观察结果。
  */
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
+import { FsVersion } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import {
   createStoreFile,
@@ -48,6 +49,13 @@ test('createStoreFolder creates nested folders', async () => {
   const result = await createStoreFolder(fs, target, 'rules/nested')
   expect(result).toEqual({ path: 'rules/nested', kind: 'directory' })
   expect((await queryStoreTarget(fs, target, 'rules/nested')).kind).toBe('directory')
+  const withSignal = await createStoreFolder(
+    fs,
+    join(root(), 'rules', 'signal'),
+    'rules/signal',
+    new AbortController().signal,
+  )
+  expect(withSignal).toEqual({ path: 'rules/signal', kind: 'directory' })
 })
 
 test('createStoreFile writes text that query reads back', async () => {
@@ -103,4 +111,31 @@ test('query reads a pre-existing file written outside the plugin', async () => {
   await writeFile(join(root(), 'rules', 'external.md'), 'written by another writer')
   const queried = await queryStoreTarget(fs, join(root(), 'rules', 'external.md'), 'rules/external.md', { readText: true })
   expect(queried.text).toBe('written by another writer')
+})
+
+test('query lists root children by bare name and reads a file without text', async () => {
+  await createStoreFile(fs, join(root(), 'a.md'), 'a.md', 'text')
+  const listed = await queryStoreTarget(fs, root(), '')
+  expect(listed.entries).toEqual([{ path: 'a.md', kind: 'file', size: 4 }])
+  const file = await queryStoreTarget(fs, join(root(), 'a.md'), 'a.md')
+  expect(file).toEqual({ path: 'a.md', kind: 'file', entries: [] })
+})
+
+test('query reports another kind for a target that is neither file nor directory', async () => {
+  await mkdir(root(), { recursive: true })
+  await writeFile(join(root(), 'weird'), 'x')
+  vi.spyOn(fs, 'stat').mockResolvedValueOnce({ version: FsVersion('v'), type: 'other' })
+  expect(await queryStoreTarget(fs, join(root(), 'weird'), 'weird')).toEqual({
+    path: 'weird',
+    kind: 'other',
+    entries: [],
+  })
+})
+
+test('remove reports a file kind when stat observes the target as absent', async () => {
+  await mkdir(root(), { recursive: true })
+  const target = join(root(), 'gone.md')
+  await writeFile(target, 'x')
+  vi.spyOn(fs, 'stat').mockResolvedValueOnce(undefined)
+  expect(await removeStoreTarget(fs, target, 'gone.md', false)).toEqual({ path: 'gone.md', kind: 'file' })
 })

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根——`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）——不识别其它范围。能力提供方通过这个接口写自己的存储区域；`@deepseek-ai/dsh-tool-dsh-store` 中的 `.dsh` 工具与侧边栏 Remote 驱动同一份实现。
+`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根——`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）——不识别其它范围。能力提供方通过这个接口写自己的存储区域；`@deepseek-ai/dsh-tool-dsh-store` 中的 `.dsh` 领域工具与侧边栏 Remote 驱动同一份实现，它也是各领域工具复用同一条存储逻辑的代码层 common 模块。
 
 它提供 `ctx.dshStore`，自身没有模型面。分支组合层在 `web-app` 里把它挂在消费它的工具行之前；消费方声明 `inject: ['dshStore']`。
 
@@ -62,7 +62,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 
 - `src/service.ts` —— 服务本体：根解析、各项操作、策略门，以及 `dshStore` 接口。
 - `src/paths.ts` —— 存储相对路径的规范化与围栏，拒绝绝对路径、`..`、盘符与保留设备名。
-- `src/namespaces.ts` —— `rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及存储工具可读但不可改的 `memory` 区域。
+- `src/namespaces.ts` —— `rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及保留给 memory 能力的 `memory` 区域（产物发布会拒绝它）。
 - `src/policy.ts` —— 解析会话的沙箱策略，并对 `read-only` 会话的变更抛出共享拒绝标记。
 - `src/rules.ts` —— `.dsh/rules/**` 的工作区规则发现（路径顺序、按去空白内容去重、逐文件上限、集合 digest）。atom 自己的重复校验与指令加载器共用同一份扫描，因此 atom 拥有 rules 区域，却不依赖指令 provider。
 - `src/store-ops.ts` —— 服务与 Remote 共用的文件系统操作。
@@ -74,7 +74,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 <a id="model-experience"></a>
 ## 模型体验
 
-间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的模型工具（默认启用的领域工具 `manage_rules`、`manage_skills`，加上默认关闭的通用 `tool-dsh-store`），它们驱动本服务；存储本身不构造任何消息。
+间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的领域工具 `manage_rules`、`manage_skills`，它们驱动本服务；存储本身不构造任何消息。
 
 #### KV Cache 影响
 
@@ -96,6 +96,6 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 <details>
 <summary>维护者工作上下文 —— 点击展开</summary>
 
-本包从 `@deepseek-ai/dsh-tool-dsh-store` 抽出，让存储实现被复用，而不是从工具包导入。面向模型的工具与 Remote 留在工具包里作为消费方。
+本包从 `@deepseek-ai/dsh-tool-dsh-store` 抽出，让存储实现被复用，而不是从工具包导入。面向模型的领域工具与 Remote 留在工具包里作为消费方。
 
 </details>

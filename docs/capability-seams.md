@@ -398,12 +398,13 @@ flowchart LR
   pkg_personality["personality"]
   svc_dafeiyuRemote["ctx.dafeiyuRemote<br/>Capability status Remote"]
   pkg_client_ui_dafeiyu["client-ui-dafeiyu"]
-  pkg_tool_dsh_store["tool-dsh-store"]
+  pkg_store_atom["store-atom"]
   svc_dshStore["ctx.dshStore<br/>.dsh store base interface"]
+  pkg_workspace_tools["workspace-tools"]
+  pkg_tool_dsh_store["tool-dsh-store"]
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
   svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
-  pkg_workspace_tools["workspace-tools"]
   svc_workspaceTasks["ctx.workspaceTasks<br/>Card-validated dispatch tasks"]
   pkg_models_dev["models-dev"]
   svc_modelsDev["ctx.modelsDev<br/>models.dev catalog service"]
@@ -586,6 +587,7 @@ flowchart LR
   pkg_storage_domain --> svc_storageDomain
   pkg_storage_json --> svc_storage
   pkg_storage_sqlite --> svc_storage
+  pkg_store_atom --> svc_dshStore
   pkg_subagent --> svc_subagents
   pkg_subagent_acp --> svc_subagents
   pkg_subagent_claude_code --> svc_subagents
@@ -604,7 +606,6 @@ flowchart LR
   pkg_text_to_speech --> svc_textToSpeech
   pkg_text_to_speech_deepseek --> svc_textToSpeech
   pkg_token_meter --> svc_tokenMeter
-  pkg_tool_dsh_store --> svc_dshStore
   pkg_tool_exec_host --> svc_toolExecHosts
   pkg_tool_policy --> svc_toolPolicy
   pkg_tool_subagent --> svc_subagentModelSelection
@@ -676,6 +677,8 @@ flowchart LR
   svc_directoryPicker --> pkg_api_workspace_controller
   svc_dshStore --> pkg_memory
   svc_dshStore --> pkg_personality
+  svc_dshStore --> pkg_tool_dsh_store
+  svc_dshStore --> pkg_workspace_tools
   svc_dynamicCordisRunner --> pkg_tool_cordis
   svc_execHostOption --> pkg_tool_exec_host
   svc_fileUploads --> pkg_api_session_controller
@@ -989,7 +992,7 @@ flowchart LR
 | `ctx.agentContextSources` | `service` | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | - | - | Collects sources whose rendered text joins the native instruction baseline; registration order and the per-source digest are the contract. |
 | `ctx.dafeiyu` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | Registers capability providers, gates their create() calls, and dispatches tools, prompt sections, and turn-end hooks per agent. |
 | `ctx.dafeiyuRemote` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`client-ui-dafeiyu`](../packages/uitstalie/ui-dafeiyu) | - | Publishes the read-only remote.dafeiyu status snapshot; it cannot register, enable, or disable a capability. |
-| `ctx.dshStore` | `service` | [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | Owns path-confined .dsh store operations and the per-session policy gate; the store tool and sidebar Remote consume it. |
+| `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it. |
 | `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | Owns platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories; branch plugins inject it instead of deciding platform questions a second way. |
 | `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | Exposes native instruction baseline state, project-root discovery, and config resolution to branch instruction sources. |
 | `ctx.workspaceTasks` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | Creates and cancels dispatch task records through the active intent card, coverage, and idempotency rules; the model-facing tool and the dispatcher share it. |

@@ -226,7 +226,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   ),
   ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),
   ...desktopOnlyRows(workspaceSurface, ['workspace-tools']),
-  ...desktopOnlyRows('Desktop exposes the workspace .dsh store; the SDK has no workspace root to carry it.', ['tool-dsh-store']),
+  ...desktopOnlyRows('Desktop exposes the workspace .dsh domain tools; the SDK has no workspace root to carry them.', ['tool-dsh-store']),
   ...desktopOnlyRows(sessionQueryTools, ['optional-session-query-sqlite', 'optional-tool-session-query']),
   { kind: 'config', key: 'harness-dev-context', side: 'desktop', reason: harnessSource },
   { kind: 'config', key: 'session-reference', side: 'desktop',

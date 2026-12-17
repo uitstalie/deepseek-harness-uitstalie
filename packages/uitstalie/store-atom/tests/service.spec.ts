@@ -3,7 +3,7 @@
  * filesystem-backed workspace, plus its policy and path refusals.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -13,6 +13,7 @@ import SessionProjectionPlugin from '@deepseek-ai/dsh-session-projection'
 import { SESSION_FORMAT_VERSION, Session, SessionId } from '@deepseek-ai/dsh-session'
 import { createDshStore, type DshStore, type StoreWriteResult } from '../src/service.ts'
 import { createDetachedSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { apply as applyStoreAtom } from '../src/api.ts'
 
 let project: string
 let ctx: Context
@@ -157,4 +158,97 @@ test('writeFile rejects the store root and a path that leaves it', async () => {
   await expect(store.writeFile(session, '', 'text')).rejects.toThrow(/refusing to write/)
   await expect(store.writeFile(session, '../outside.md', 'text')).rejects.toThrow(/path rejected/)
   await expect(readFile(join(project, 'outside.md'))).rejects.toThrow()
+})
+
+test('apply defaults ensureRoot when the config omits it', async () => {
+  const apiCtx = new Context()
+  try {
+    applyStoreAtom(apiCtx, {})
+    expect(apiCtx.dshStore).toBeDefined()
+  } finally {
+    await apiCtx.fiber.dispose()
+  }
+})
+
+test('ensureRoot creates workspace and global roots on first mutation', async () => {
+  vi.stubEnv('DSH_HOME', join(project, 'home'))
+  const withRoot = createDshStore(ctx, true)
+  await withRoot.createFile(session, 'rules/first.md', 'first rule')
+  expect(await readFile(absolute('rules/first.md'), 'utf8')).toBe('first rule')
+  await withRoot.writeFile(session, 'rules/first.md', 'second rule')
+  expect(await readFile(absolute('rules/first.md'), 'utf8')).toBe('second rule')
+  await withRoot.createFile(undefined, 'personality/PERSONALITY.md', 'global one', { scope: 'global' })
+  await withRoot.writeFile(undefined, 'personality/PERSONALITY.md', 'global two', { scope: 'global' })
+  expect(await readFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'utf8')).toBe('global two')
+})
+
+test('ensureRoot leaves the store root absent for a read-only session', async () => {
+  await ctx.plugin(SessionProjectionPlugin)
+  await ctx.plugin(SandboxPolicyService, { mode: 'read-only', workspaceRoot: project })
+  const withRoot = createDshStore(ctx, true)
+  await expect(withRoot.writeFile(session, 'memory/MEMORY.md', 'x')).rejects.toThrow(/\[sandbox:/)
+  await expect(readFile(absolute('memory/MEMORY.md'))).rejects.toThrow()
+})
+
+test('projectRootFor falls back to the session cwd when no project marker exists', async () => {
+  await rm(join(project, '.git'), { recursive: true, force: true })
+  expect(await store.projectRootFor(session)).toBe(project)
+})
+
+test('projectRootFor uses process cwd when the session header has no cwd', async () => {
+  const id = SessionId('store-service-no-cwd')
+  const noCwd = createDetachedSession(id, undefined, {
+    version: SESSION_FORMAT_VERSION,
+    id,
+    createdAt: 0,
+    isSeeded: false,
+  })
+  const root = await store.projectRootFor(noCwd)
+  expect(root.length).toBeGreaterThan(0)
+})
+
+test('a global write uses the session policy and grants the global root', async () => {
+  vi.stubEnv('DSH_HOME', join(project, 'home'))
+  await ctx.plugin(SessionProjectionPlugin)
+  await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: project })
+  const dispose = ctx.sandboxPolicy.registerFsWritableRoots(() => [project])
+  await store.writeFile(session, 'personality/PERSONALITY.md', 'global', { scope: 'global' })
+  dispose()
+  await store.writeFile(session, 'personality/PERSONALITY.md', 'global 2', { scope: 'global' })
+  expect(await readFile(join(project, 'home', 'personality', 'PERSONALITY.md'), 'utf8')).toBe('global 2')
+})
+
+test('queryAt reads a target without a session and forwards cancellation', async () => {
+  await mkdir(absolute('rules'), { recursive: true })
+  await writeFile(absolute('rules/api.md'), 'rule body')
+  expect(await store.queryAt(project, 'rules/api.md')).toMatchObject({
+    path: 'rules/api.md', kind: 'file', text: 'rule body',
+  })
+  expect((await store.queryAt(project, 'rules/api.md', { signal: new AbortController().signal })).text).toBe('rule body')
+  expect((await store.queryAt(project, 'rules/absent.md')).kind).toBe('missing')
+})
+
+test('scanRules forwards its byte cap and optional cancellation', async () => {
+  await mkdir(absolute('rules'), { recursive: true })
+  await writeFile(absolute('rules/a.md'), 'rule a')
+  const plain = await store.scanRules(project, { maxSourceBytes: 1024 })
+  expect(plain.files.map(file => file.displayPath)).toEqual(['.dsh/rules/a.md'])
+  const withSignal = await store.scanRules(project, {
+    maxSourceBytes: 1024,
+    signal: new AbortController().signal,
+  })
+  expect(withSignal.files.map(file => file.displayPath)).toEqual(['.dsh/rules/a.md'])
+})
+
+test('query and remove forward cancellation options', async () => {
+  const signal = new AbortController().signal
+  await store.createFile(session, 'rules/a.md', 'rule a')
+  expect((await store.query(session, 'rules')).kind).toBe('directory')
+  expect((await store.query(session, 'rules', { signal })).kind).toBe('directory')
+  expect(await store.remove(session, 'rules/a.md', { signal })).toEqual({ path: 'rules/a.md', kind: 'file' })
+})
+
+test('remove refuses the store root and a missing path', async () => {
+  await expect(store.remove(session, '')).rejects.toThrow(/refusing to delete/)
+  await expect(store.remove(session, 'rules/absent.md')).rejects.toThrow(/not found: \.dsh\/rules\/absent\.md/)
 })

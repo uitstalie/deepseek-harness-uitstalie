@@ -4,7 +4,7 @@
  * drift handling, bounded lists, and the default `.dsh/.gitignore` entry.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -239,6 +239,21 @@ describe('terms truth source', () => {
     const result = batch.results[0]?.result
     expect(result?.isError).toBe(true)
     expect(textOf(result!)).toContain('requires a caller Session')
+  })
+
+  it('confines record reads and writes to .dsh/projects', async () => {
+    for (const file of ['../rules/api.md', 'rules/api.md', 'skills/review.md', 'memory/MEMORY.md']) {
+      const refused = await records({ action: 'read', file })
+      expect(refused.isError, file).toBe(true)
+    }
+    const appended = await records({
+      action: 'append', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10',
+    })
+    expect(appended.isError, textOf(appended)).toBe(false)
+    expect(await readFile(docPath('terms'), 'utf8')).toContain('- 打印 → target')
+    await expect(stat(join(project, '.dsh', 'rules'))).rejects.toThrow()
+    await expect(stat(join(project, '.dsh', 'skills'))).rejects.toThrow()
+    await expect(stat(join(project, '.dsh', 'memory'))).rejects.toThrow()
   })
 })
 

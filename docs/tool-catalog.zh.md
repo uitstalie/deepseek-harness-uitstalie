@@ -58,7 +58,7 @@
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`、`ctx.workflowEngine`、`ctx.systemPrompt`、`a calling Agent (exec.agent parents the script children)` | `tool/call`、`tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
-| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `tool-dsh-store` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`tool-dsh-store`: write | - |
+| `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write | - |
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
@@ -1367,53 +1367,6 @@ Source: [`packages/uitstalie/tool-dsh-store/src/rules.ts`](../packages/uitstalie
 ```
 
 Source: [`packages/uitstalie/tool-dsh-store/src/skills.ts`](../packages/uitstalie/tool-dsh-store/src/skills.ts)
-
-### `tool-dsh-store`
-
-在本工作区的 `.dsh` 目录下创建、查看与删除文件和文件夹；该目录承载编辑器规则（`.dsh/rules`）、项目 skill 与运行时快照，`.dsh/memory` 由 memory 能力管理且对本工具只读。路径按相对该目录给出。处理 `.dsh` 内容时用本工具而不是通用的 write、edit 或 shell 工具：它会校验路径、拒绝与既有规则重复的规则、拒绝缺少 skill 所需 frontmatter 的 skill 文档，并报告删除了什么。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "create writes, query lists or reads, delete removes.",
-      "enum": [
-        "create",
-        "query",
-        "delete"
-      ]
-    },
-    "path": {
-      "type": "string",
-      "description": "Target path relative to `.dsh`, for example `rules/api.md`; an empty path names the store root."
-    },
-    "target": {
-      "type": "string",
-      "description": "What to create; required for create and ignored otherwise.",
-      "enum": [
-        "file",
-        "folder"
-      ]
-    },
-    "content": {
-      "type": "string",
-      "description": "Complete file text; required when creating a file."
-    },
-    "recursive": {
-      "type": "boolean",
-      "description": "Delete a folder together with its contents; a populated folder is refused without it."
-    }
-  },
-  "required": [
-    "action",
-    "path"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/tool-dsh-store/src/tool.ts`](../packages/uitstalie/tool-dsh-store/src/tool.ts)
 
 <a id="deepseek-aidsh-tool-str-replace-editor"></a>
 

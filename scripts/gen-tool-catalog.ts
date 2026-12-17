@@ -507,7 +507,6 @@ const TOOL_PACKAGES: ToolPackage[] = [
     source: {
       manage_rules: 'packages/uitstalie/tool-dsh-store/src/rules.ts',
       manage_skills: 'packages/uitstalie/tool-dsh-store/src/skills.ts',
-      'tool-dsh-store': 'packages/uitstalie/tool-dsh-store/src/tool.ts',
     },
     requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
     writes: ['tool/call', 'fs/write-intent for writes and deletes', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],
@@ -516,7 +515,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       await ctx.plugin(SessionStore)
       await ctx.plugin(AgentRegistry)
       await ctx.plugin(StoreAtom, {})
-      await ctx.plugin(Dafeiyu, { capabilities: { store: { enabled: true } } })
+      await ctx.plugin(Dafeiyu, {})
       await ctx.plugin(ToolDshStore)
       const harness = await mountAgentLoopTestHarness(ctx)
       catalogScopeAgent.set(ctx, await harness.create(brandString<SessionId>('catalog-dsh-store'), {}, { cwd: process.cwd() }))

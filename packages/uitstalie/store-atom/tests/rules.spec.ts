@@ -4,7 +4,7 @@
  * The scan lives in the store atom, so these cases mount the filesystem only —
  * no instruction provider is involved.
  */
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -105,4 +105,38 @@ test('honors an already-aborted signal', async () => {
   controller.abort()
   await expect(scanWorkspaceRules(fs, { projectRoot: project, maxSourceBytes: 1024, signal: controller.signal }))
     .rejects.toThrow()
+})
+
+test('ignores rules nested below the depth limit', async () => {
+  const nested = Array.from({ length: 17 }, (_, index) => `d${String(index)}`).join('/')
+  await writeRule(`${nested}/deep.md`, 'too deep')
+  expect((await scan()).files).toEqual([])
+})
+
+test('skips a candidate whose stat vanishes, stops being a file, or whose read fails', async () => {
+  await writeRule('a.md', 'rule a')
+  const originalStat = fs.stat.bind(fs)
+  let calls = 0
+  const vanished = vi.spyOn(fs, 'stat').mockImplementation(async (target, signal) => {
+    calls += 1
+    if (calls === 2) return undefined
+    return await originalStat(target, signal)
+  })
+  expect((await scan()).files).toEqual([])
+  vanished.mockRestore()
+
+  calls = 0
+  const rulesTarget = await fs.resolve(RULES_DIRECTORY, { cwd: project })
+  const directoryInfo = await originalStat(rulesTarget)
+  const notFile = vi.spyOn(fs, 'stat').mockImplementation(async (target, signal) => {
+    calls += 1
+    if (calls === 2) return directoryInfo
+    return await originalStat(target, signal)
+  })
+  expect((await scan()).files).toEqual([])
+  notFile.mockRestore()
+
+  const unreadable = vi.spyOn(fs, 'readText').mockRejectedValueOnce(new Error('denied'))
+  expect((await scan()).files).toEqual([])
+  unreadable.mockRestore()
 })

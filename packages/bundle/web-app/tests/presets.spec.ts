@@ -162,7 +162,7 @@ describe('cordis agent preset', () => {
       'ask_user_question_plus', 'cordis_inspect', 'count_tokens', 'create_goal', 'get_goal',
       'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
-      'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view', 'tool-dsh-store',
+      'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
       'update_goal', 'workspace_intents', 'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)

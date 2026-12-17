@@ -2,7 +2,7 @@
 
 English | [中文](tool-surface-reorg.zh.md)
 
-Status: implemented. The JIRA product is retired, including its model tools, skills, panel, CLI, local ledger, dispatch history, and super-agent tools; only the cloudstore repository on GitHub, its content and history, is kept as data, not connected to any tool or process. Session lifecycle now lives in `workspace_sessions`; delivery and return go only through `workspace_message`, task state only through `workspace_tasks`, and workspace requests and the return contract belong to the [memory and workspace design](memory-scoping.md) section 6.5. Personality owns both global files through one tool, and the `.dsh` model face uses the default-enabled domain tools `manage_rules` (`store.rules`) and `manage_skills` (`store.skills`) while the generic `tool-dsh-store` is retained behind the `store` capability and disabled by default. Length budget: 12 pages / 4,000 words.
+Status: implemented. The JIRA product is retired, including its model tools, skills, panel, CLI, local ledger, dispatch history, and super-agent tools; only the cloudstore repository on GitHub, its content and history, is kept as data, not connected to any tool or process. Session lifecycle now lives in `workspace_sessions`; delivery and return go only through `workspace_message`, task state only through `workspace_tasks`, and workspace requests and the return contract belong to the [memory and workspace design](memory-scoping.md) section 6.5. Personality owns both global files through one tool, and the `.dsh` model face uses the default-enabled domain tools `manage_rules` (`store.rules`) and `manage_skills` (`store.skills`); the generic cross-namespace store tool and capability are removed, with the shared storage logic kept as code-level common in `store-atom`. Length budget: 12 pages / 4,000 words.
 
 ## 1. Scope and result
 
@@ -10,7 +10,7 @@ This document covers the three tool groups that were re-arranged:
 
 - the personality tools and their two global files;
 - the JIRA product and the super-agent tools that existed only to run its claim/dispatch loop;
-- the `.dsh` store tool.
+- the `.dsh` domain tools.
 
 The JIRA product is removed in one step. No alias, phased removal, or compatibility layer exists. A rollback is a reinstall of the previous release; the deleted local ledger and dispatch history cannot be restored.
 
@@ -47,7 +47,7 @@ Workspace requests and the return contract belong to the memory and workspace de
 
 ## 5. `.dsh`
 
-The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/` and `manage_skills` for `.dsh/skills/` (enabled by default under `store.rules` and `store.skills`), with the generic `tool-dsh-store` retained behind the legacy `store` capability and disabled by default (`capabilities.store.enabled=true` restores it); the reserved `store.index` id is not registered. `workspace_artifacts` publishes, references, requests, grants, and resolves references; for a `.dsh` path it calls the store's path normalization and namespace check and refuses `.dsh/memory`. It never becomes a second store writer.
+The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/` and `manage_skills` for `.dsh/skills/` (enabled by default under `store.rules` and `store.skills`); the generic cross-namespace store tool and capability are removed, and no configuration can register them again. The reserved `store.index` id is not registered. `workspace_artifacts` publishes, references, requests, grants, and resolves references; for a `.dsh` path it calls the store's path normalization and namespace check and refuses `.dsh/memory`. It never becomes a second store writer.
 
 ## 6. Final tool surface
 
@@ -57,7 +57,7 @@ The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/` and `
 | `ask_user_question_plus` | Workspace information design | Refuses a non-super interactive ask inside a request from another agent and names the dispatcher; a person-started or super-agent turn delegates to the host `userQuestions` service |
 | `memory_*` | Memory design | `memory_write`, `memory_forget`, `memory_search` |
 | `personality_*` | This change | `personality_analyze`, `personality_apply` |
-| `manage_rules`, `manage_skills`, `tool-dsh-store` | This change | Domain tools for `.dsh/rules/` and `.dsh/skills/` enabled by default; the generic `tool-dsh-store` is the default-off validated `.dsh` escape hatch behind `store` |
+| `manage_rules`, `manage_skills` | This change | Domain tools for `.dsh/rules/` and `.dsh/skills/` enabled by default; each is confined to its own namespace |
 | Retired | — | JIRA and super-agent tool groups, with no alias |
 
 `workspace_sessions` now carries the lifecycle actions; `workspace_message` carries delivery status and retry. No parallel task or delivery API remains.

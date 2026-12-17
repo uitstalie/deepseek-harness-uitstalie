@@ -172,7 +172,6 @@
               defer:
                 - plugin_manager
                 - cordis_inspect
-                - tool-dsh-store
                 - manage_rules
                 - manage_skills
                 - workspace_records

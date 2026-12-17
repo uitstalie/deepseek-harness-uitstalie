@@ -39,7 +39,7 @@ kind: "package-group"
 | [`store-atom`](store-atom/README.zh.md) | `.dsh` 存储原子：`dshStore` 基础接口，含项目根发现、路径围栏、`rules`、`skills` 与 `projects` 命名空间撰写校验、工作区规则发现与带版本守卫的读写 | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.zh.md) | 宿主环境原子：平台事实、路径拼写与比较、环境变量查找，以及用户 home 与 Harness home | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器：内置 byte-level BPE 分词器、受能力门控制的 `count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
-| [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的存储工具（默认启用的 `manage_rules` 与 `manage_skills` 领域工具，加上 `store` 能力后默认关闭的通用 `tool-dsh-store`），以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
+| [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的 `.dsh` 领域工具（`manage_rules` 与 `manage_skills`），以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
 | [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | 能力设置段：列出组织者的 provider、切换其启用门，并链接到每个 provider 的设置页 | 设置页段落 |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 设置段：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | 设置页段落 |
@@ -57,7 +57,7 @@ kind: "package-group"
 - [人格层重写设计](../../docs/design/dafeiyu-personality-plugin.zh.md)——`dsh-personality` 背后的全局档案、输出风格、写作规则与 analyze/apply 工具。
 - [能力组织者设计](../../goal/dafeiyu.md)——`dafeiyu` 为其 provider 定义的注册表、启用门与接线约定。
 - [规则与指令来源](../../goal/rules.md)——`.dsh/rules` 如何经指令 seam 进入模型。
-- [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)——`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与模型工具。
+- [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)——`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与领域工具。
 - [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)——`llm-plus` 实现的、`models-dev` 为其解析路由的消息、请求与流式分片约定。
 - [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)——`agent-instructions-plus`、`memory` 与 `personality` 贡献的段与来源装配。
 

@@ -4,7 +4,7 @@
  * by the project skill root. Both refuse at write time, so a file that the
  * consumer would ignore — or that duplicates one already loaded — never reaches
  * the store. The same module names the `memory` area the memory capability owns
- * and the model-facing store tool must not modify.
+ * and other store callers must not modify.
  * @module @deepseek-ai/dsh-store-atom/namespaces
  */
 
@@ -73,8 +73,8 @@ export function isSkillsPath(displayPath: string): boolean {
 
 /**
  * Whether a `.dsh`-relative path names the managed-memory area or something
- * under it. The memory capability owns that area; the store tool may query it
- * but never writes or removes it, while the store service still can.
+ * under it. The memory capability owns that area; artifact publication refuses
+ * it, while the store service stays writable for the memory provider.
  * @param displayPath - the `.dsh`-relative target path.
  * @returns `true` for `memory` itself and every path below it.
  */

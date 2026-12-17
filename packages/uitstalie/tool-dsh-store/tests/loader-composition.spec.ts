@@ -1,7 +1,7 @@
 /**
  * Real Loader composition: a test-only `cordis.yml` boots the store row, and
  * the production Agent created by that composition gets the store root and can
- * write through the registered tool.
+ * write through the registered domain tool.
  */
 import { afterEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
@@ -26,7 +26,7 @@ import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
 import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native'
 import * as AgentLoopPlugin from '@deepseek-ai/dsh-agent-loop'
 import * as FsLocalPlugin from '@deepseek-ai/dsh-fs-local'
-import * as StorePlugin from '../src/api.ts'
+import * as StorePlugin from '../src/index.ts'
 import * as StoreAtomPlugin from '@deepseek-ai/dsh-store-atom'
 
 let context: Context | undefined
@@ -89,13 +89,14 @@ function text(result: { content: { type: string; text?: string }[] }): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-test('the composed row wires the capability and creates the root on first write', async () => {
+test('the composed row wires the domain capabilities and creates the root on first write', async () => {
   root = await mkdtemp(join(tmpdir(), 'store-loader-'))
   const project = root
   const ctx = await boot(project)
   const agent: Agent = await ctx.agentLoop.create(SessionId('store-loader-1'), {}, { cwd: project })
 
-  expect(ctx.tools.schemas(agent).some(entry => entry.name === 'tool-dsh-store')).toBe(true)
+  expect(ctx.tools.schemas(agent).map(entry => entry.name).sort()).toEqual(['manage_rules', 'manage_skills'])
+  expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   await expect(stat(join(project, '.dsh'))).rejects.toThrow()
 
   const batch = await ctx.tools.execute({
@@ -103,8 +104,8 @@ test('the composed row wires the capability and creates the root on first write'
     calls: [{
       type: 'tool-call',
       id: ToolCallId('store-loader-call-1'),
-      name: 'tool-dsh-store',
-      arguments: JSON.stringify({ action: 'create', target: 'file', path: 'rules/api.md', content: 'Document public APIs.' }),
+      name: 'manage_rules',
+      arguments: JSON.stringify({ action: 'write', path: 'rules/api.md', text: 'Document public APIs.', expect: 'create' }),
     }],
     agent,
   })

@@ -1,7 +1,6 @@
 /**
  * Domain store tools: `manage_rules` and `manage_skills`, their capability
- * defaults, namespace validation, and the legacy generic tool's default-off
- * escape hatch.
+ * defaults, namespace validation, and namespace isolation.
  */
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
@@ -20,7 +19,7 @@ import {
   mountAgentLoopTestHarness,
   type AgentLoopTestHarness,
 } from '@deepseek-ai/dsh-agent-loop-testkit'
-import * as Store from '../src/api.ts'
+import * as Store from '../src/index.ts'
 import { renderRulesValue } from '../src/rules.ts'
 import { renderSkillsValue, skillFrontmatterName } from '../src/skills.ts'
 import * as StoreAtom from '@deepseek-ai/dsh-store-atom'
@@ -81,21 +80,53 @@ function text(result: { content: { type: string; text?: string }[] }): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-test('defaults enable the domain capabilities and keep the generic store off', async () => {
+test('defaults enable only the domain capabilities and expose no generic store tool', async () => {
   const { ctx, agent } = await mount()
   const statuses = ctx.dafeiyu.status()
   expect(statuses.map(entry => [entry.id, entry.state]).sort()).toEqual([
-    ['store', 'disabled'],
     ['store.rules', 'active'],
     ['store.skills', 'active'],
   ])
+  expect(statuses.some(entry => entry.id === 'store')).toBe(false)
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
 })
 
-test('enabling the legacy store restores the generic tool alongside the domain tools', async () => {
+test('a legacy store capability config cannot register the generic tool', async () => {
   const { ctx, agent } = await mount({ capabilities: { store: { enabled: true } } })
-  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'tool-dsh-store'])
-  expect(ctx.dafeiyu.status().find(entry => entry.id === 'store')?.state).toBe('active')
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
+  expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
+  expect(ctx.dafeiyu.status().find(entry => entry.id === 'store'))
+    .toMatchObject({ present: false, state: 'missing' })
+})
+
+test('domain tools refuse writes outside their own namespace', async () => {
+  const { ctx, agent } = await mount()
+  const crossRule = await call(ctx, agent, 'manage_rules', {
+    action: 'write',
+    path: 'skills/review.md',
+    text: '---\nname: review\ndescription: Review a diff.\n---\n',
+    expect: 'create',
+  })
+  expect(crossRule.isError).toBe(true)
+  expect(text(crossRule)).toContain('path must name a rules entry')
+
+  const crossSkill = await call(ctx, agent, 'manage_skills', {
+    action: 'write', path: 'rules/api.md', text: 'Always document public APIs.', expect: 'create',
+  })
+  expect(crossSkill.isError).toBe(true)
+  expect(text(crossSkill)).toContain('path must name a skills entry')
+
+  for (const name of ['manage_rules', 'manage_skills']) {
+    const memory = await call(ctx, agent, name, {
+      action: 'write', path: 'memory/MEMORY.md', text: 'text', expect: 'create',
+    })
+    expect(memory.isError).toBe(true)
+    expect(text(memory)).toContain('path must name a')
+  }
+
+  await expect(stat(join(project, '.dsh', 'skills', 'review.md'))).rejects.toThrow()
+  await expect(stat(join(project, '.dsh', 'rules', 'api.md'))).rejects.toThrow()
+  await expect(stat(join(project, '.dsh', 'memory'))).rejects.toThrow()
 })
 
 test('manage_rules lists, creates, reads, replaces, and deletes rules', async () => {

@@ -39,7 +39,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator: bundled byte-level BPE tokenizer, the gated `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
-| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing store tools (the default-enabled `manage_rules` and `manage_skills` domain tools plus the default-off generic `tool-dsh-store` behind the `store` capability) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
+| [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules` and `manage_skills`) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | Capabilities settings section that lists the organizer's providers, switches their gate, and links each provider page | settings section |
 | [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
@@ -57,7 +57,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 - [Personality rewrite design](../../docs/design/dafeiyu-personality-plugin.md) — the global profile, output style, writing rules, and the analyze/apply tools behind `dsh-personality`.
 - [Capability organizer design](../../goal/dafeiyu.md) — the registry, enable gate, and wiring contract `dafeiyu` defines for its providers.
 - [Rules and instruction sources](../../goal/rules.md) — how `.dsh/rules` reaches the model through the instruction seam.
-- [.dsh directory plugin design](../../goal/dsh-dir-plugin.md) — the store interface, namespace checks, and model tool behind `dsh-tool-dsh-store`.
+- [.dsh directory plugin design](../../goal/dsh-dir-plugin.md) — the store interface, namespace checks, and domain tools behind `dsh-tool-dsh-store`.
 - [LLM streaming subsystem](../../docs/subsystems/llm-streaming.md) — the message, request, and stream-chunk contract `llm-plus` implements and `models-dev` resolves routes for.
 - [System-prompt subsystem](../../docs/subsystems/system-prompt.md) — the section and source assembly `agent-instructions-plus`, `memory`, and `personality` contribute to.
 

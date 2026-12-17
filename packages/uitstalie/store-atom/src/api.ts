@@ -7,7 +7,7 @@
  * sandbox policy gate, so a provider or a model tool consumes one interface
  * instead of assembling a store path or re-implementing the refusal matrix.
  *
- * Providers receive this service through injection; the model-facing tool and
+ * Providers receive this service through injection; the `.dsh` domain tools and
  * the read-only sidebar Remote live in `@deepseek-ai/dsh-tool-dsh-store` and
  * consume it.
  * @module @deepseek-ai/dsh-store-atom

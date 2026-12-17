@@ -1249,11 +1249,11 @@ const SERVICE_ROLES: ServiceRole[] = [
   },
   {
     key: 'dshStore',
-    pkg: 'tool-dsh-store',
+    pkg: 'store-atom',
     title: '.dsh store base interface',
     mode: 'service',
-    consumers: ['memory', 'personality'],
-    note: 'Owns path-confined .dsh store operations and the per-session policy gate; the store tool and sidebar Remote consume it.',
+    consumers: ['memory', 'personality', 'workspace-tools', 'tool-dsh-store'],
+    note: 'Owns path-confined .dsh store operations and the per-session policy gate; the domain tools, workspace records, and sidebar Remote consume it.',
   },
   {
     key: 'systemEnvironment',

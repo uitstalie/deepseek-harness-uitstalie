@@ -4,7 +4,7 @@
  *
  * The service owns project-root discovery, `.dsh` path confinement, the store
  * operations, the rules-namespace authoring checks, and the per-session
- * sandbox policy gate. The model-facing tool and the sidebar Remote are
+ * sandbox policy gate. The `.dsh` domain tools and the sidebar Remote are
  * consumers of this interface, so a new consumer never re-assembles a store
  * path or re-implements the refusal matrix.
  * @module @deepseek-ai/dsh-store-atom/service
@@ -246,10 +246,23 @@ export interface DshStore {
 }
 
 declare module '@deepseek-ai/cordis' {
-  /** The `.dsh` store base interface provided by `dsh-tool-dsh-store`. */
+  /** The `.dsh` store base interface provided by the store atom. */
   interface Context {
     dshStore: DshStore
   }
+}
+
+/**
+ * Require the session a workspace-scope call anchors on.
+ * @param session - calling session, or undefined for an agentless call.
+ * @returns the calling session.
+ * @throws Error when a workspace-scope call has no session.
+ */
+const requireWorkspaceSession = (session: Session | undefined): Session => {
+  if (session === undefined) {
+    throw /* plain-error: legacy */ new Error('the workspace scope requires a session; pass scope: global to address the user store')
+  }
+  return session
 }
 
 /**
@@ -290,13 +303,11 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     signal?: AbortSignal,
   ): Promise<string> => {
     if (scope === 'global') return globalStoreRoot()
-    if (session === undefined) {
-      throw /* plain-error: legacy */ new Error('the workspace scope requires a session; pass scope: global to address the user store')
-    }
-    const cached = roots.get(session)
+    const activeSession = requireWorkspaceSession(session)
+    const cached = roots.get(activeSession)
     if (cached !== undefined) return cached
-    const root = join(await projectRootFor(session, signal), STORE_DIR_NAME)
-    roots.set(session, root)
+    const root = join(await projectRootFor(activeSession, signal), STORE_DIR_NAME)
+    roots.set(activeSession, root)
     return root
   }
 
@@ -343,8 +354,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
     session: Session | undefined,
   ): SandboxExecutionPolicy | undefined => {
     if (scope !== 'workspace') return globalStorePolicy(session)
-    if (session === undefined) return undefined
-    return resolveSessionStorePolicy(ctx, session)
+    return resolveSessionStorePolicy(ctx, requireWorkspaceSession(session))
   }
 
   /** Refuse a duplicate rule before the write; the load-time set dedups by content. */
@@ -373,22 +383,22 @@ export function createDshStore(ctx: Context, ensureRoot: boolean): DshStore {
    * @returns the absolute root.
    */
   const prepare = async (scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string> => {
-    const root = await rootFor(scope, session, signal)
-    if (!ensureRoot) return root
     if (scope === 'global') {
-      if (globalPrepared) return root
+      const root = globalStoreRoot()
+      if (!ensureRoot || globalPrepared) return root
       await ensureStoreRoot(ctx.fs, root, signal)
       globalPrepared = true
       return root
     }
-    if (session === undefined) return root
-    if (prepared.has(session)) return root
-    const policy = sandboxPolicyOf(ctx)?.resolve({ session })
+    const activeSession = requireWorkspaceSession(session)
+    const root = await rootFor('workspace', activeSession, signal)
+    if (!ensureRoot || prepared.has(activeSession)) return root
+    const policy = sandboxPolicyOf(ctx)?.resolve({ session: activeSession })
     // A read-only session is deliberately not marked as prepared: its mode can
     // change later in the same session, and the next call then creates the root.
     if (policy?.mode === 'read-only') return root
     await ensureStoreRoot(ctx.fs, root, signal, policy)
-    prepared.add(session)
+    prepared.add(activeSession)
     return root
   }
 

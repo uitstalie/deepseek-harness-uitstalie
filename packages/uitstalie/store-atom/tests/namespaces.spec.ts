@@ -72,6 +72,15 @@ test('a skill with a BOM prefix or a non-mapping frontmatter is judged on its co
   }).toThrow('frontmatter must be a YAML mapping')
 })
 
+test('a skill name must be lower-case hyphenated and legacy frontmatter keys are refused', () => {
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '---\nname: Bad Name\ndescription: X.\n---\n')
+  }).toThrow('lowercase words joined by single hyphens')
+  expect(() => {
+    validateNamespaceContent('skills/example/SKILL.md', '---\nname: example\ndescription: X.\nuserInvocable: true\n---\n')
+  }).toThrow('is unsupported')
+})
+
 test('recognizes the projects root and its descendants', () => {
   expect(isProjectsPath('projects')).toBe(true)
   expect(isProjectsPath('projects/terms.md')).toBe(true)

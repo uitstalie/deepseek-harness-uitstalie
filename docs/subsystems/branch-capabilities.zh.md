@@ -12,7 +12,7 @@
 
 ## `.dsh` 存储
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、`rules`、`skills` 与 `projects` 命名空间内容校验、工作区规则发现，以及带版本守卫的读写。提供方通过该接口写自己的区域，而不是自行拼装路径。该存储的模型工具——能力 id `store.rules` 下的 `manage_rules` 与 `store.skills` 下的 `manage_skills`（均默认启用），加上旧 id `store` 下默认关闭的通用 `tool-dsh-store`——与 Sidebar Remote 驱动同一实现；预留的 `store.index` id 尚未注册。
+[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、`rules`、`skills` 与 `projects` 命名空间内容校验、工作区规则发现，以及带版本守卫的读写。它是各领域工具复用同一份存储逻辑的代码层 common 模块。提供方通过该接口写自己的区域，而不是自行拼装路径。该存储的领域工具——能力 id `store.rules` 下的 `manage_rules` 与 `store.skills` 下的 `manage_skills`（均默认启用）——与 Sidebar Remote 驱动同一实现；不存在跨命名空间的通用 `.dsh` 模型工具，预留的 `store.index` id 尚未注册。
 
 ## models.dev 目录
 

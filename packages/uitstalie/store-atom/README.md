@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, the store operations, the `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots — `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`) — and no other scope. Providers write their own area through this interface; the `.dsh` tools and sidebar Remote in `@deepseek-ai/dsh-tool-dsh-store` drive the same implementation.
+`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, the store operations, the `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots — `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`) — and no other scope. Providers write their own area through this interface; the `.dsh` domain tools and sidebar Remote in `@deepseek-ai/dsh-tool-dsh-store` drive the same implementation, and it is the code-level common module the domain tools reuse for their specific paths.
 
 It provides `ctx.dshStore` and has no model surface of its own. The branch composition mounts it in the `web-app` layer before the tool that consumes it; consumers declare `inject: ['dshStore']`.
 
@@ -58,7 +58,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 
 - `src/service.ts` — the service itself: root resolution, the operations, the policy gate, and the `dshStore` interface.
 - `src/paths.ts` — store-relative path normalization and confinement rejects absolute paths, `..`, drive letters, and reserved device names.
-- `src/namespaces.ts` — authoring checks for `rules/**`, `skills/**`, and `projects/**`, and the `memory` area the store tool may read but not modify.
+- `src/namespaces.ts` — authoring checks for `rules/**`, `skills/**`, and `projects/**`, and the `memory` area reserved for the memory capability (artifact publication refuses it).
 - `src/policy.ts` — resolves the session's sandbox policy and refuses mutations for a `read-only` session with the shared denial marker.
 - `src/rules.ts` — workspace-rules discovery for `.dsh/rules/**` (path order, trimmed-content deduplication, per-file cap, set digest). The atom's own duplicate check and the instructions loader consume the same scan, so the atom owns the rules area without depending on an instruction provider.
 - `src/store-ops.ts` — the filesystem operations shared by the service and the Remote.
@@ -70,7 +70,7 @@ The workspace root is `<projectRoot>/.dsh`, where the project root is discovered
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the workspace-rules scan whose retained files the always-on instruction source renders into the prompt context, and through the model tools in [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.md) — the default-enabled domain tools `manage_rules` and `manage_skills` plus the default-off generic `tool-dsh-store` — which drive this service; the store itself builds no message.
+Indirectly, through the workspace-rules scan whose retained files the always-on instruction source renders into the prompt context, and through the domain tools `manage_rules` and `manage_skills` in [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.md), which drive this service; the store itself builds no message.
 
 #### KV Cache effect
 
@@ -88,6 +88,6 @@ Rules that reach the prompt through the instruction source extend the reusable p
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The package was extracted from `@deepseek-ai/dsh-tool-dsh-store` so the store implementation is reused rather than imported from a tool package. The model-facing tool and the Remote stay in the tool package as consumers.
+The package was extracted from `@deepseek-ai/dsh-tool-dsh-store` so the store implementation is reused rather than imported from a tool package. The model-facing domain tools and the Remote stay in the tool package as consumers.
 
 </details>

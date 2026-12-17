@@ -12,7 +12,7 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 ## The `.dsh` store
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.md) provides `ctx.dshStore`: exactly two roots (`$DSH_HOME` as `global` and `<projectRoot>/.dsh` as `workspace`), path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace-rules discovery, and version-guarded reads and writes. Providers write their own area through this interface instead of assembling paths. The store's model tools — `manage_rules` under capability id `store.rules` and `manage_skills` under `store.skills` (both enabled by default), plus the default-off generic `tool-dsh-store` under legacy id `store` — and the sidebar Remote drive the same implementation; the reserved `store.index` id is not registered.
+[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.md) provides `ctx.dshStore`: exactly two roots (`$DSH_HOME` as `global` and `<projectRoot>/.dsh` as `workspace`), path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace-rules discovery, and version-guarded reads and writes. It is the code-level common module the domain tools reuse for their own paths. Providers write their own area through this interface instead of assembling paths. The store's domain tools — `manage_rules` under capability id `store.rules` and `manage_skills` under `store.skills` (both enabled by default) — and the sidebar Remote drive the same implementation; there is no generic cross-namespace `.dsh` model tool, and the reserved `store.index` id is not registered.
 
 ## The models.dev catalog
 

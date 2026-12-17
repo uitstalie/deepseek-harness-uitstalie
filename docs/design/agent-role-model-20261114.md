@@ -2,7 +2,7 @@
 
 English | [中文](agent-role-model-20261114.zh.md)
 
-Status: **role field, section gating, and the approved tool gates are implemented.** Tool visibility is enforced once in the tool registry; the JIRA and super-agent-only tools are retired, so every approved-matrix row is at `agent` or below. The approved-matrix snapshot is 18/30/30 for `subagent`/`agent`/`super` (`packages/core/tools/tests/role-visibility.spec.ts`). Workspace-tool writes are open to agents in the workspace; a cross-workspace write still requires the super agent.
+Status: **role field, section gating, and the approved tool gates are implemented.** Tool visibility is enforced once in the tool registry; the JIRA and super-agent-only tools are retired, so every approved-matrix row is at `agent` or below. The approved-matrix snapshot is 19/32/33 for `subagent`/`agent`/`super` (`packages/core/tools/tests/role-visibility.spec.ts`). Workspace-tool writes are open to agents in the workspace; a cross-workspace write still requires the super agent.
 
 ## 1. Role classification
 
@@ -51,7 +51,7 @@ The role field is the shared source; tool visibility is enforced centrally by th
 |---|---|---|---|---|
 | `personality_analyze` | all agents; `personality/src/api.ts:120` | `subagent`+ | Read-only research | Nothing |
 | `personality_apply` / `write_like_human` | subagent excluded; `personality/src/api.ts:120` | `agent`+ | Global write | No write access (already) |
-| `tool-dsh-store` | agent+ (new); `minRole: agent` | `agent` | Rules/skills management | Hidden from subagent |
+| `manage_rules` / `manage_skills` | agent+; `minRole: agent` | `agent` | Rules/skills management | Hidden from subagent |
 | `memory_write` / `memory_forget` | agent+ (new); `memory/src/tools.ts:42-43` `minRole: agent` | `agent` | Single writer | No write access (newly hidden) |
 | `memory_search` | subagent+ (new); `memory/src/api.ts:273` scope `all`, the tool carries `minRole: subagent` (`memory/src/tools.ts:44`) | `subagent` | Research may need history | Now available; no loss |
 | `workspace_sessions` / `workspace_intents` / `workspace_tasks` / `workspace_message` / `workspace_artifacts` | subagent+ (new); `minRole: subagent` (`packages/uitstalie/workspace-tools/src/tools.ts:27-31`), with action-level role checks inside each tool | `subagent` | Reads are open to every agent in the workspace; writes are open to any agent in the workspace: lifecycle, card writes, and task create/update/receipt all work, and a cross-workspace write needs the super agent; a cross-workspace send is allowed by a task binding, the super role, or a reply to a recorded delivery | Now available; writes work in the workspace, and cross-workspace writes stay gated |
@@ -79,7 +79,7 @@ An undeclared root defaults to `agent`, not `subagent`: a root is a normal works
 
 ## 9. Verification and non-goals
 
-- Existing tests: `role-visibility.spec.ts` asserts the 18/30/30 approved matrix; the personality, tool-dsh-store, and workspace-tools suites pass; typecheck passes.
+- Existing tests: `role-visibility.spec.ts` asserts the 19/32/33 approved matrix; the personality, tool-dsh-store, and workspace-tools suites pass; typecheck passes.
 - Tool visibility now changes exactly for the rows marked “new”: memory read/write split, communication retained, and schedule/plugin/delegation/.dsh hidden from subagents; no super-only tool row remains.
 - Not in this round: 702 extraction, localization, or any quota change.
 
