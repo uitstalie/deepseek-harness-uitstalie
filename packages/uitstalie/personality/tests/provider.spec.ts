@@ -79,7 +79,7 @@ async function seedGlobal(entries: readonly PersonalityEntry[]): Promise<void> {
 /** Mount the real services, organizer, session query, and rewritten provider. */
 async function mount(
   beforePersonality?: (ctx: Context) => void,
-  config: { name?: string } = {},
+  config: { name?: string; outputStyleLinks?: Record<string, string> } = {},
 ): Promise<Mounted> {
   const ctx = new Context()
   contexts.push(ctx)
@@ -387,6 +387,54 @@ test('role selects an independent output-style slot for ordinary and super roots
 
   expect(await sectionText(mounted.ctx, ordinary, 'personality:output-style')).not.toContain('- Dispatch voice:')
   expect(await sectionText(mounted.ctx, superAgent, 'personality:output-style')).toContain('- Dispatch voice: terse.')
+})
+
+test('default links keep missing slots independent instead of falling back to the other file', async () => {
+  await mkdir(dirname(outputStylePath()), { recursive: true })
+  await writeFile(outputStylePath(), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  const mounted = await mount()
+  const superAgent = await mounted.harness.create(
+    SessionId('super-missing-slot'),
+    { role: 'super' },
+    { cwd: project },
+  )
+  await until(() => mounted.ctx.tools.get('personality_analyze', superAgent) !== undefined)
+  await settle()
+  await untilSection(mounted.ctx, superAgent, 'personality:output-style', '- Tone: direct.')
+  const style = await sectionText(mounted.ctx, superAgent, 'personality:output-style')
+  expect(style).toContain('- Tone: direct.')
+  expect(style).not.toContain('- Tone: warm.')
+  expect(style).toContain('- Dispatch voice: terse.')
+})
+
+test('configuration links roles to output-style slots without changing the default table', async () => {
+  await mkdir(dirname(outputStylePath()), { recursive: true })
+  await writeFile(outputStylePath(), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'warm' }), 'utf8')
+  await writeFile(outputStylePath('super'), renderOutputStyle({ ...DEFAULT_OUTPUT_STYLE, tone: 'dry' }), 'utf8')
+  const mounted = await mount(undefined, { outputStyleLinks: { super: 'ordinary', agent: 'super' } })
+  const ordinary = await mounted.harness.create(SessionId('linked-agent'), {}, { cwd: project })
+  const superAgent = await mounted.harness.create(
+    SessionId('linked-super'),
+    { role: 'super' },
+    { cwd: project },
+  )
+  await until(() => mounted.ctx.tools.get('personality_analyze', ordinary) !== undefined)
+  await until(() => mounted.ctx.tools.get('personality_analyze', superAgent) !== undefined)
+  await settle()
+  await untilSection(mounted.ctx, ordinary, 'personality:output-style', '- Tone: dry.')
+  await untilSection(mounted.ctx, superAgent, 'personality:output-style', '- Tone: warm.')
+
+  const agentStyle = await sectionText(mounted.ctx, ordinary, 'personality:output-style')
+  const superStyle = await sectionText(mounted.ctx, superAgent, 'personality:output-style')
+  expect(agentStyle).toContain('- Tone: dry.')
+  expect(agentStyle).toContain('- Dispatch voice: terse.')
+  expect(superStyle).toContain('- Tone: warm.')
+  expect(superStyle).not.toContain('- Dispatch voice:')
+})
+
+test('an unknown or invalid output-style link fails when the plugin loads', async () => {
+  await expect(mount(undefined, { outputStyleLinks: { super: 'fancy' } })).rejects.toThrow(/unknown slot/u)
+  await expect(mount(undefined, { outputStyleLinks: { boss: 'super' } })).rejects.toThrow(/unknown role/u)
 })
 
 test('the fixed reader paragraph renders for dialogue seats only', async () => {

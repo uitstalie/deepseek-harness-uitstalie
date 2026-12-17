@@ -35,7 +35,9 @@ import {
 } from './global-store.ts'
 import type { PersonalityDocument, PersonalityEntry } from './global-store.ts'
 import { outputStylePath, readOutputStyle, renderOutputStyleSection } from './output-style.ts'
-import type { OutputStyleConfig } from './output-style.ts'
+import type { OutputStyleConfig, OutputStyleSlot } from './output-style.ts'
+import { outputStyleSlotFor, resolveOutputStyleLinks } from './links.ts'
+import type { OutputStyleRole } from './links.ts'
 import {
   writingRulesPath,
   readWritingRules,
@@ -81,11 +83,18 @@ export { DEFAULT_AGENT_NAME } from './name-default.ts'
 export interface Config {
   /** Identity subject interpolated as `{{name}}`; defaults to {@link DEFAULT_AGENT_NAME}. */
   name?: string
+  /**
+   * Explicit role → output-style slot links; omitted roles keep the default
+   * table (super → super slot, agent/subagent → ordinary slot). Unknown roles
+   * or slots fail when the plugin loads.
+   */
+  outputStyleLinks?: Readonly<Record<string, string>> | undefined
 }
 
 /** Runtime schema for the personality row. */
 export const Config: z<Config> = z.object({
   name: z.string().default(DEFAULT_AGENT_NAME),
+  outputStyleLinks: (z.dict(z.string()) as z<Record<string, string> | undefined>).default(undefined),
 })
 
 /** One cached rendering of the three prompt sections for one agent. */
@@ -107,6 +116,7 @@ interface PromptBundle {
  * @param config - optional identity name; an absent key renders the default name.
  */
 export function apply(ctx: Context, config: Config = {}): void {
+  const links = resolveOutputStyleLinks(config.outputStyleLinks)
   ctx.systemPrompt.variable('name', () => config.name === undefined || config.name.trim().length === 0
     ? DEFAULT_AGENT_NAME
     : config.name.trim())
@@ -116,7 +126,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     label: PERSONALITY_CAPABILITY_LABEL,
     description: PERSONALITY_CAPABILITY_DESCRIPTION,
     config: {},
-    create: runtime => createContribution(ctx, runtime),
+    create: runtime => createContribution(ctx, runtime, links),
   })
   ctx.effect(() => registration, 'personality.register()')
 }
@@ -125,6 +135,7 @@ export function apply(ctx: Context, config: Config = {}): void {
 async function createContribution(
   ctx: Context,
   runtime: CapabilityRuntime,
+  links: Readonly<Record<OutputStyleRole, OutputStyleSlot>>,
 ): Promise<CapabilityContribution> {
   try {
     await migrateLegacyPersonality(ctx, runtime.signal)
@@ -138,12 +149,12 @@ async function createContribution(
     ctx.logger.warn('personality: could not seed configuration files: %s', String(error))
   }
 
-  const fallback = await loadBundle(ctx, runtime.signal, 'agent')
+  const fallback = await loadBundle(ctx, runtime.signal, outputStyleSlotFor('agent', links))
   const promptTexts = new WeakMap<Agent, PromptBundle>()
   const checkedWorkspaceFiles = new Set<string>()
 
   const refresh = async (agent: Agent): Promise<void> => {
-    promptTexts.set(agent, await loadBundle(ctx, runtime.signal, (agent.role ?? 'agent')))
+    promptTexts.set(agent, await loadBundle(ctx, runtime.signal, outputStyleSlotFor(agent.role, links)))
   }
   const analyzeTool = personalityAnalyzeTool(ctx)
   const applyTool = personalityApplyTool(ctx, refresh)
@@ -235,7 +246,7 @@ function unavailableSection(subject: string, file: string, error: unknown): stri
  * and logs at error level: silently dropping the user's configuration made a
  * broken file look like an unconfigured one.
  */
-async function loadBundle(ctx: Context, signal: AbortSignal, role: 'subagent' | 'agent' | 'super'): Promise<PromptBundle> {
+async function loadBundle(ctx: Context, signal: AbortSignal, slot: OutputStyleSlot): Promise<PromptBundle> {
   let profile: string
   let entries: readonly PersonalityEntry[] = []
   try {
@@ -248,14 +259,13 @@ async function loadBundle(ctx: Context, signal: AbortSignal, role: 'subagent' | 
   }
   let outputStyle: string
   try {
-    const slot = role === 'super' ? 'super' : 'ordinary'
     const style: OutputStyleConfig = (await readOutputStyle(ctx, signal, slot)).config
     outputStyle = renderOutputStyleSection(style, {
       styleEntries: entries.filter(entry => entry.kind === 'style'),
-      dispatch: role === 'super',
+      dispatch: slot === 'super',
     })
   } catch (error: unknown) {
-    const file = outputStylePath(role === 'super' ? 'super' : 'ordinary')
+    const file = outputStylePath(slot)
     ctx.logger.error('personality: %s is present but unreadable: %s', file, String(error))
     outputStyle = unavailableSection('Output style', file, error)
   }

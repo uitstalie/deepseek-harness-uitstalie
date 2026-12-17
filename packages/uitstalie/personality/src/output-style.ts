@@ -56,6 +56,12 @@ export type OutputListStyle = typeof OUTPUT_LIST_STYLES[number]
 /** One dispatch voice. */
 export type OutputDispatchVoice = typeof OUTPUT_DISPATCH_VOICES[number]
 
+/** Output-style slot names; each slot owns one independent file and default. */
+export const OUTPUT_STYLE_SLOTS = ['ordinary', 'super'] as const
+
+/** One output-style slot name. */
+export type OutputStyleSlot = typeof OUTPUT_STYLE_SLOTS[number]
+
 /** Validated output-style configuration. */
 export interface OutputStyleConfig {
   /** Schema revision; always 1. */
@@ -97,7 +103,7 @@ export class OutputStyleError extends HarnessError {
  * @param slot - `super` for the super-root file, ordinary when omitted.
  * @returns the path in the personality directory under the harness home.
  */
-export function outputStylePath(slot: 'ordinary' | 'super' = 'ordinary'): string {
+export function outputStylePath(slot: OutputStyleSlot = 'ordinary'): string {
   return join(
     dirname(globalPersonalityPath()),
     slot === 'super' ? SUPERAGENT_OUTPUT_STYLE_FILE_NAME : OUTPUT_STYLE_FILE_NAME,
@@ -163,7 +169,7 @@ export function renderOutputStyle(config: OutputStyleConfig): string {
 export async function readOutputStyle(
   ctx: Context,
   signal?: AbortSignal,
-  slot: 'ordinary' | 'super' = 'ordinary',
+  slot: OutputStyleSlot = 'ordinary',
 ): Promise<OutputStyleRead> {
   const read = await ctx.dshStore.readFile(undefined, slot === 'super'
     ? SUPERAGENT_OUTPUT_STYLE_STORE_PATH
