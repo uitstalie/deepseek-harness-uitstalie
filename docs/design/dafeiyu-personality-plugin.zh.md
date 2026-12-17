@@ -2,7 +2,7 @@
 
 [English](dafeiyu-personality-plugin.md) | 中文
 
-状态：已实施（Phase 4–6，2026-11-13）。2.1.1 的删除清单记录本次重写删掉的面；2.2 的旧数据处理规则仍然有效，§12 列出不在本次范围内的内容。JIRA 与 702 已退场（只保留 GitHub 上的 cloudstore 数据仓，按数据原样，不接入）；§4 的 702/704–706 行与 §6 只保留历史记录。
+状态：已实施（Phase 4–6，2026-11-13）。2.1.1 的删除清单记录本次重写删掉的面；2.2 的旧数据处理规则仍然有效，§12 列出不在本次范围内的内容。JIRA 与 702 已退场（只保留 GitHub 上的 cloudstore 数据仓，按数据原样，不接入）；§4 的 702/704–706 行与 §6 只保留历史记录。2026-12-17 评审同步：工具面合并进 `personality_apply`（`writingRules` 分支）与七类条目；座位按 preset 决定渲染深度（10 §3.2），任务座位不渲染人格段与输出风格段但保留写作规则；损坏文件显式 unavailable；写作规则只统计启用规则正文并渲染优先级句；D1–D7 结论见 10、style-scope 与 README。
 
 ## 0. 7 条裁决与对应改动
 
@@ -13,7 +13,7 @@
 | 3. 用户可主动调用分析 | `personality_analyze` 工具，按当前/指定/最近 N 个会话分析，只返回候选，不改文件；用户说跑才跑 | 删除“只在 turn end 后台学习”的隐式路径 |
 | 4. 旧 personality 直接 drop | 旧代码移除；旧 `PERSONALITY.md` 移动到只读 legacy 备份后不再解析、不迁移；新实现从空开始 | 删除“在旧实现上加 scope/兼容层/旧数据迁移”的方案 |
 | 5. dispatch 规则并入 super agent 系统提示词/规则 | 原计划写进 `SUPERAGENT_SECTION`（702）；该 section 已随 JIRA 退场与原 `jira-agent` 包删除，计划作废 | 不新增独立 `703` section、独立数据文件或第二套 brief 注入机制；HEAD 中也没有这些对象 |
-| 6. write-like-human 改为可定制 prompt 规则的工具 | 新工具 `write_like_human` 管理全局规则文件，规则注入 prompt；工具负责增删改查/启停/预览 | HEAD 中没有 skill-only 实现或黑名单文件；write-like-human 是新增工具，不是把旧 skill 改名 |
+| 6. write-like-human 改为可定制 prompt 规则的工具 | `personality_apply` 的 `writingRules` 分支管理全局规则文件，规则注入 prompt；工具负责增删改查/启停/预览（原独立 `write_like_human` 工具已合并，见 tool-surface-reorg） | HEAD 中没有 skill-only 实现或黑名单文件；write-like-human 是新增能力，不是把旧 skill 改名 |
 | 7. 配置统一用 `output-style` | 配置对象、文件名、section 名、测试 fixture 全部用 `output-style`/`outputStyle`；`persona` 仍是 deployment persona 前缀和 persona-card 的概念，不是这个配置 | `output-summary` 不是当前名字；不要引入它，也不要重命名独立的 `persona` 概念 |
 
 ## 1. 结论
@@ -24,7 +24,7 @@
 |---|---|---|
 | user-input | 全局 personality 数据 + `personality_analyze` / `personality_apply` 工具 | `PERSONALITY.md`，section 100 |
 | super-agent-dispatch | 已退场：原是 super agent 静态规则的一部分 | 原 `SUPERAGENT_SECTION`（702），随 JIRA 与 `jira-agent` 包删除 |
-| write-like-human | 工具 + 规则文件 + 注入 section | `WRITING_RULES.yaml`，section 695 |
+| write-like-human | `personality_apply` 的 `writingRules` 分支 + 规则文件 + 注入 section | `WRITING_RULES.yaml`，section 695 |
 | output-style | 全局配置 + 注入 section | `OUTPUT_STYLE.yaml`，section 690 |
 
 **全局只有一个根：** 所有 personality 数据都在 `<DSH_HOME>/personality/` 下；`<DSH_HOME>` 由现有 home 解析逻辑产生，不写死任何机器目录。工作区没有 personality 文件，也没有 override 读取路径。
@@ -89,10 +89,10 @@
 
 | 文件 | 作用 | 谁可写 |
 |---|---|---|
-| `<DSH_HOME>/personality/PERSONALITY.md` | user-input 条目：understanding / preference / style；identity 仅人工编辑 | `personality_apply`（需确认）或人 |
+| `<DSH_HOME>/personality/PERSONALITY.md` | user-input 条目：understanding / preference / style / identity / character / value / opinion；identity 仅人工编辑 | `personality_apply`（需确认）或人 |
 | `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | 普通 root 的输出风格：tone/length/结论/列表/派活口吻 | 人；工具只读 |
 | `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立输出风格槽 | 人；工具只读 |
-| `<DSH_HOME>/personality/WRITING_RULES.yaml` | write-like-human 的规则集合 | `write_like_human` 工具（用户要求时）或人 |
+| `<DSH_HOME>/personality/WRITING_RULES.yaml` | 写作规则的规则集合 | `personality_apply`（`writingRules`，用户要求时）或人 |
 | `<DSH_HOME>/personality/legacy/PERSONALITY.<YYYYMMDDTHHMMSSZ>.md` | 旧文件只读备份 | 新实现一次性写入，之后不再写 |
 
 不存在工作区 personality 文件；所有工具都只写上述全局路径。
@@ -118,7 +118,7 @@ entries:
 ```
 
 ```ts
-type PersonalityEntryKind = 'understanding' | 'preference' | 'style' | 'identity'
+type PersonalityEntryKind = 'understanding' | 'preference' | 'style' | 'identity' | 'character' | 'value' | 'opinion'
 
 interface PersonalityEntry {
   readonly id: string                 // <kind>.<lower-kebab-name>, unique
@@ -133,7 +133,7 @@ interface PersonalityDocument {
 }
 ```
 
-- `understanding` 只描述“怎么读用户输入”；`preference` 描述“怎么做事”；`style` 描述“回复具体规则”；`identity` 只允许人工编辑，工具拒绝写，本次重写也不提供旧 identity 条目的导入器。
+- `understanding` 只描述“怎么读用户输入”；`preference` 描述“怎么做事”；`style` 描述“回复具体规则”；`character`/`value`/`opinion` 描述气质、价值观与立场，可由 `personality_apply` 写入；`identity` 只允许人工编辑，工具拒绝写，本次重写也不提供旧 identity 条目的导入器。
 - 所有条目全局；没有同名工作区覆盖，也没有 overlay 合并。
 - 写入使用 version guard；失败不覆盖旧文件。运行时删除 history/revert；旧 `PERSONALITY.history.jsonl` 原样不动，新实现不创建、不读取、不复用这个文件名。
 - 文档正文上限为 32 KiB UTF-8；超过上限的写入被拒绝且不覆盖旧文件。
@@ -205,11 +205,11 @@ interface WritingRulesDocument {
 |---:|---|---|---|---|
 | -1000 | `harness:identity` | section | all | 平台身份 |
 | 0 | `deployment:persona-prefix` | section | all | 部署人格前缀（平台既有 section，不是 output-style 配置） |
-| 100 | `personality` | section | all | understanding / preference / style / identity 条目 |
+| 100 | `personality` / `harness:seat-brief` | section | 按座位 | 对话座位渲染档案条目（七种）；任务座位渲染席位简报 |
 | 500 | `PLAN_POLICY` | section | all | 计划策略 |
 | 600 | `TEAM_POLICY` | section | all | 团队策略 |
-| 690 | `personality:output-style` | section | root agent（不含 `subagent`） | output-style 默认表达 |
-| 695 | `personality:writing-rules` | section | all | 已启用的 write-like-human 规则 |
+| 690 | `personality:output-style` | section | 对话座位（含普通 root、super root、cordis、allround、chat） | output-style 默认表达；任务座位不渲染 |
+| 695 | `personality:writing-rules` | section | all | 已启用写作规则；有启用规则时含优先级句 |
 | 1000+ | 工具 section | section | all | 工具说明 |
 
 **702、703 与 704–706 都不存在。** 702 与 704–706 随 JIRA 退场删除，也没有 `dispatch-brief.md`；不要新增独立 dispatch section 或数据文件。当前固定表只到 695，工作区目录由 workspace-tools 注册在 700。三个新名字是 `PERSONALITY`（100）、`PERSONALITY_OUTPUT_STYLE`（690）、`PERSONALITY_WRITING_RULES`（695）；三者都加进 `SECTION_ORDERS`，并通过 `getSectionOrder` 解析。
@@ -224,11 +224,13 @@ interface WritingRulesDocument {
 
 规则文件不允许时间戳、seq、当前任务名等易变内容；这些只放工具结果或 runtime context。702 与 704–706 已随 JIRA 退场删除，不再有对应的缓存失效范围。
 
+2026-12-17 评审决定：全局写入只保证调用方 agent 立即生效，其他活跃 agent 在重新装配时生效；不加广播。上面的失效范围是装配/缓存重建时的范围。
+
 ## 5. user-input：工具化收集与确认
 
 ### 5.1 数据与分类
 
-复用 `PERSONALITY.md` 的 `understanding` / `preference` / `style`；`identity` 只人工编辑。没有工作区副本。
+`PERSONALITY.md` 共有七种条目：`understanding` / `preference` / `style` / `identity` / `character` / `value` / `opinion`；`identity` 只人工编辑。没有工作区副本。
 
 A–E 与表达习惯两张表是分析目标，不是 seed 数据；`PERSONALITY.md` 从空开始。
 
@@ -392,7 +394,7 @@ Result contract:
 
 ### 7.1 形态
 
-**工具 `write_like_human` + 全局 `WRITING_RULES.yaml` + prompt section 695。** 不是 skill，不依赖 skill catalog，不再有独立黑名单文件。它实现在 `src/writing-tool.ts`，通过组织者的 `tools(agent)` 过滤只注册给 root agent；section 695 仍对所有 agent 注入。
+**`personality_apply`（`writingRules` 分支）+ 全局 `WRITING_RULES.yaml` + prompt section 695。** 不是 skill，不依赖 skill catalog，不再有独立黑名单文件。它实现在 `src/writing-tool.ts`，通过组织者的 `tools(agent)` 过滤只注册给 root agent；section 695 仍对所有 agent 注入。独立 `write_like_human` 工具已合并进 `personality_apply`。
 
 ### 7.2 工具接口
 
@@ -434,11 +436,11 @@ interface WriteLikeHumanResult {
 
 `personality:writing-rules`，order **695**，所有 agent。
 
-文本只包含启用规则，按 `order` 升序、同 order 按 id；空集合时 section 为空（assembly 丢弃）。每条一行，不渲染 id/时间戳。
+存在启用规则时，文本先输出优先级句 `More specific rules take priority.`，随后是启用规则行，按 `order` 升序、同 order 按 id；空集合时 section 为空（assembly 丢弃）。每条一行，不渲染 id/时间戳。
 
 体积上限：
 
-- 最多 100 条规则；每条 1–240 字符；启用规则正文合计 ≤ 32 KiB UTF-8 bytes。只有前 40 条启用规则常驻；其余保留并给出遗漏提示。
+- 最多 100 条规则；每条 1–240 字符；启用规则正文合计 ≤ 32 KiB UTF-8 bytes（禁用规则不计入）。只有前 40 条启用规则常驻；其余保留并给出遗漏提示。
 - 超过上限：工具拒绝写入并给出当前字节数/条数；不静默截断。
 - 注入文本超过 32 KiB 时拒绝保存；40 条常驻上限保证 section 有界。
 
@@ -452,7 +454,7 @@ interface WriteLikeHumanResult {
 4. `PERSONALITY.md` 的 `style` 条目（100）——具体场景规则。
 5. output-style 默认值（690）。
 
-writing rules 不能覆盖前两层；与 output-style 冲突时具体 writing rule 赢；与 `style` 条目同级时，id 更具体的规则在前，设计上要求 section 文本写明“更具体规则优先”。当前渲染器只输出规则行（`packages/uitstalie/personality/src/writing-rules.ts:283-296`），这句话尚未实现。
+writing rules 不能覆盖前两层；与 output-style 冲突时具体 writing rule 赢；与 `style` 条目同级时，id 更具体的规则在前，section 文本写明 `More specific rules take priority.`（`packages/uitstalie/personality/src/writing-rules.ts`）。
 
 ### 7.5 验收（3 条）
 
@@ -474,7 +476,7 @@ writing rules 不能覆盖前两层；与 output-style 冲突时具体 writing r
 
 ### 8.2 配置与注入
 
-数据见 3.3。section `personality:output-style`，order **690**，面向普通 root 与 super root；`subagent` 不收到 690。
+数据见 3.3。section `personality:output-style`，order **690**，面向对话座位（含普通 root、super root、cordis、allround、chat）；任务座位（含 `subagent-slim`）不渲染 690，保留席位简报 100 与写作规则 695（10 §3.2）。
 
 ```ts
 interface OutputStyleRenderInput {
@@ -506,13 +508,13 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
 ### 8.3 验收（3 条）
 
 1. **命名**：代码、配置、section、fixture 用 `output-style`/`outputStyle`；不得出现 `output-summary`；`persona` 只允许用于既有 deployment persona 前缀和 persona-card 概念。`outputStyle` 字段全部可解析，未知 enum 拒绝。
-2. **顺序/范围**：section order 690，普通 root 与 super root 都有（`subagent` 不收到 690）；在 writing rules 695 与工作区目录 700 之前；`style` 条目在 100，具体规则优先。
+2. **顺序/范围**：section order 690，对话座位都有；任务座位不渲染 690（10 §3.2）；在 writing rules 695 与工作区目录 700 之前；`style` 条目在 100，具体规则优先。
 3. **硬边界/状态**：section 匹配“never overrides safety, approval, sandbox, tool permission, or workspace rules”；给“报告 pending”fixture，固定状态约束禁止“已完成/已报告”。
 
 ### 8.4 风险
 
 - 全局默认风格不能按工作区变化；这是裁决 1 的代价，工作区差异只能靠具体 `style` 条目或当前轮指令。
-- `dispatchVoice` 对所有 agent 可见但只有 super agent 执行，产生少量无关 token；若测量证明浪费，再拆，但本轮不新增目标判定。
+- `dispatchVoice` 对对话座位可见但只有 super agent 执行，产生少量无关 token；若测量证明浪费，再拆，但本轮不新增目标判定。
 
 ## 9. 数据流
 
@@ -528,7 +530,7 @@ Output style never overrides safety, approval, sandbox, tool permission, or work
       → section 100 下次 assembly 生效
 
 用户维护写作规则
-  → write_like_human(add/update/remove/enable/disable)
+  → personality_apply(writingRules=add/update/remove/enable/disable)
       → 只写 <DSH_HOME>/personality/WRITING_RULES.yaml
       → section 695 下次 assembly 生效
 
@@ -547,7 +549,7 @@ super agent 派发
 | 1 | 移除旧 personality 实现；实现 legacy 备份/工作区警告 | 防止旧工具和旧数据继续产生行为；先定义边界 | 无 |
 | 2 | 新建全局 `PERSONALITY.md` 数据层 + `personality_analyze` / `personality_apply` + section 100 | user-input 是新设计的基础，其他模块依赖全局数据模型 | 1 |
 | 3 | `output-style` 配置 + section 690 | 依赖全局配置和 section 顺序；独立于工具 | 2 |
-| 4 | `write_like_human` 工具 + `WRITING_RULES.yaml` + section 695 | 需要 section 顺序与全局写入路径；可独立测 CRUD | 2 |
+| 4 | `personality_apply` 的 `writingRules` 分支 + `WRITING_RULES.yaml` + section 695 | 需要 section 顺序与全局写入路径；可独立测 CRUD | 2 |
 | 5（已作废） | 把 brief 模板并入 `SUPERAGENT_SECTION` | 702 已随 JIRA 退场删除，不再实施 | — |
 | 6 | 集成测试：注入顺序、缓存、全局路径、旧数据备份/警告 | 单模块测试不能证明优先级和全局约束 | 1–5 |
 
@@ -567,15 +569,15 @@ super agent 派发
 | 全局文件服务 | `packages/uitstalie/store-atom`、`packages/fs/fs` | 全局 `$DSH_HOME` 读写、version guard、文件监听 |
 | web 挂载 | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | 替换旧 personality/UI 行；新工具和页面需要新行 |
 
-不需要新 skill 目录，不需要 `skill-filesystem`/`tool-skill` 的改动；write-like-human 是普通工具。
+不需要新 skill 目录，不需要 `skill-filesystem`/`tool-skill` 的改动；写作规则由 `personality_apply` 的 `writingRules` 分支承载。
 
 ### 11.2 实现顺序的前置
 
 - 先决定 `PERSONALITY.md` 新格式和 legacy 备份路径，再写工具；否则 `personality_apply` 会写出旧格式兼容代码。
 - 旧数据备份必须在第一次新写入前完成；备份失败时禁止新写入。
 - 工作区旧文件警告是进程内一次性的（每个 workspace path 一次）；不要每次请求都刷日志。
-- 工具可见性：`personality_analyze` 对所有 agent 可见；`personality_apply` 与 `write_like_human` 仅 root，通过 dafeiyu `tools(agent)` 过滤，不靠提示。section 695 仍对所有 agent 注入，所以子 agent 能读规则、不能改。
-- `write_like_human` 修改全局规则，只对 root agent 开放。规则 section 对所有 agent 注入，读权限不依赖该工具。
+- 工具可见性：`personality_analyze` 对所有 agent 可见；`personality_apply` 仅 root，通过 dafeiyu `tools(agent)` 过滤，不靠提示。section 695 仍对所有 agent 注入，所以子 agent 能读规则、不能改。
+- `personality_apply` 的 `writingRules` 分支修改全局规则，只对 root agent 开放。规则 section 对所有 agent 注入，读权限不依赖该工具。
 
 ### 11.3 数据与路径
 
@@ -590,7 +592,7 @@ super agent 派发
 - 不做 turn-end 自动学习、正则、后台扫描、自动写入。
 - 不迁移旧数据；不删除旧数据；不保留旧 API 兼容别名。
 - 不做独立 dispatch section/数据文件/`703`；原 702 已退场，也不恢复任何 dispatch section。
-- 不做 skill-only write-like-human；不新增 skill 目录。
+- 不做独立 write-like-human 工具；不新增 skill 目录。
 - 不改 superagent runtime context 机制；702 与 704–706 已随 JIRA 退场删除。
 - 不删除 `PERSONALITY.history.jsonl` / `PERSONALITY.proposals.jsonl`；只留在原处。
 - 不做多用户/多 workspace 人格隔离。
@@ -599,4 +601,4 @@ super agent 派发
 
 1. 旧数据是否要在备份后**删除**？本设计只备份、不删除；如果用户要删，需单独的显式清理命令。
 2. Loader 对未知 config key 是否报错？若报错，`workspaceOverlay` 保留一版 ignored deprecated key，并在 config catalog 里注明；否则删字段。
-3. 已定：`write_like_human` 工具只给 root agent，通过 `tools(agent)` 过滤；子 agent 只拿到 section 695 作为只读上下文。
+3. 已定：`personality_apply`（含 `writingRules` 分支）只给 root agent，通过 `tools(agent)` 过滤；子 agent 只拿到 section 695 作为只读上下文。

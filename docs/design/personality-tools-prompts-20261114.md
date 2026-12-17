@@ -8,6 +8,8 @@ Dynamic content on the data side is not included: the user entries in `PERSONALI
 
 Every fenced code block in this page is copied verbatim from the source; it is not translated or rewritten.
 
+Status: historical record (2026-11-14 snapshot), not the current tool surface. The current tools are only `personality_analyze` and `personality_apply` (its `candidates` and `writingRules` branches merged the former `write_like_human`; there are seven entry kinds), as described in [tool-surface-reorg](tool-surface-reorg.md) and [10 §4](v4/10-原生提示词-人格与纪律.md). The description here that a malformed file "warns and falls back to defaults" is obsolete: a reader now logs at error level for a present but unparsable file and renders an explicit unavailable statement in the prompt section without falling back to defaults; writing rules now count only enabled rule text toward the 32 KiB limit and render the priority line `More specific rules take priority.` when any rule is enabled. The remaining verbatim source text is historical only.
+
 ## ① Index Table
 
 | Item | Source | Characters / Lines |

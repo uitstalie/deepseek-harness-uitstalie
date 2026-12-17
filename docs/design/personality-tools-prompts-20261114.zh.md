@@ -8,6 +8,8 @@
 
 本文所有 fenced code block 均为源文逐字复制，未翻译、未改写。
 
+状态：历史记录（2026-11-14 快照），不是现行工具面。现行工具只有 `personality_analyze` 与 `personality_apply`（`candidates` 与 `writingRules` 两个分支合并了旧的 `write_like_human`；条目类别为七种），见 [tool-surface-reorg](tool-surface-reorg.zh.md) 与 [10 §4](v4/10-原生提示词-人格与纪律.md)。本文中损坏文件“发 warning 并回退默认值”的描述已过时：当前读取器对存在但无法解析的文件记录 error 级日志，并在提示词段渲染显式 unavailable 文案，不回退默认值；写作规则现在只统计启用规则正文的 32 KiB 上限，并在有启用规则时渲染优先级句 `More specific rules take priority.`。其余逐字原文仅作历史记录。
+
 ## ① 索引表
 
 | 项目 | 来源 | 字数 / 行数 |

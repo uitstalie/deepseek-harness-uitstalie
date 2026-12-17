@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/personality-style-scope-20261114.md
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14:
-  en: 0690fb6c19e174f3
-  zh: 848e0ff90896c7dd
+  en: a822eb9b1134987e
+  zh: 2694fa7d4d494848
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library:
   en: 8a1f6521221234a2
   zh: 52f8313dd15c344b
@@ -15,8 +15,8 @@
   en: d19326e31787901d
   zh: 489fcadef4aac507
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library/two-directions:
-  en: 4cd9201f8d6ec4f9
-  zh: ccb52b9983693857
+  en: 4d98e2a6e59c7ea5
+  zh: 960a5e34baf26427
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating:
   en: 09ef80f08810757e
   zh: c8c62979f2b4dadf
@@ -24,11 +24,11 @@
   en: f72ef09e3f174381
   zh: d6a620ceb1975bd8
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating/decision-update-2026-11-14-two-independent-slots:
-  en: f83b22999d5c5d36
-  zh: bd9458dcbe62d284
+  en: e9f484efeb548833
+  zh: df4cb5d125e77dac
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating/subagent-tools-ban-no-read-only-variants:
-  en: f23e2a5e256b4704
-  zh: 791d5e6a2c112df0
+  en: 505006524f919401
+  zh: ef563f3fab82a5e0
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating/proposed-shape:
   en: 08d6ea8ed5e5f60e
   zh: baf9bebdea8786e7
@@ -45,8 +45,8 @@
   en: 029ffb84dde8231b
   zh: dd25d44ae99af92d
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/d-localization-of-tool-results-and-errors/strings-that-need-localization:
-  en: 5c5def715d61a449
-  zh: a8f53d86ee2ade31
+  en: c616152f5cbb52b2
+  zh: bc90cf2d90a86f0c
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/d-localization-of-tool-results-and-errors/where-the-language-comes-from:
   en: bf7b7347dd92b133
   zh: 379efbe37aa17d64
@@ -57,5 +57,5 @@
   en: 8e28a53d071450b5
   zh: cee520beb75cb903
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/non-goals-and-open-decisions:
-  en: 00b4775cda1e599a
-  zh: b4a81ae73ec5b97d
+  en: b5a579953dd6d0c5
+  zh: 308b58a1944665e6

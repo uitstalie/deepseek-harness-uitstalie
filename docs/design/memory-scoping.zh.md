@@ -453,7 +453,7 @@ agent 间请求不形成循环（已实现）。执行方对一条请求最多�
 ### 7.1 记忆写入规则
 
 - 唯一接受的条目是 `global` 事实或约定。`memory_write` 接收 `topic` 与 `text`；`topic` 必须在白名单里。调用者的会话 id 记录为 `sourceSessionId`，模型不传这个字段。
-- 正文含绝对工作区路径、JIRA 单号、版本或 commit、设备或镜像、派发状态、分析结论或人格/风格说明时拒写。拒绝码为 `NOT_GLOBAL_MEMORY`，错误信息点名拥有该文本的工具：工作区工具、`session_event_read`/`read`，或 `personality_apply`/`write_like_human`。
+- 正文含绝对工作区路径、JIRA 单号、版本或 commit、设备或镜像、派发状态、分析结论或人格/风格说明时拒写。拒绝码为 `NOT_GLOBAL_MEMORY`，错误信息点名拥有该文本的工具：工作区工具、`session_event_read`/`read`，或 `personality_apply`（`candidates` / `writingRules`）。
 - 没有 `dispatch` 命名空间，也没有每轮自动记忆条目。每轮摘要作业已移除。
 - 业务、派发或人格写入被拒；调用方被告知该文本归哪个工具。
 
@@ -699,7 +699,7 @@ schema 与服务强制这件事；提示词只说顺序：先读卡，再读任�
 | 快照注入 | 每轮记忆快照 | 不要 | 静态提示词 + 工具查询 | 已实现：已删除；注入面为空 |
 | 摘要生成 | 写每轮业务条目 | 不写记忆条目 | 只做 compaction 摘要，不做记忆 | 已实现：每轮摘要作业已移除 |
 | 跨会话索引 | “Recent sessions” 概要 | 不要 | `workspace_sessions` | 已实现：随快照在第 3 步删除 |
-| 全局与个人偏好共享 | 把跨工作区事实与画像/风格混在一起 | 拆开 | 全局记忆放事实；personality 放画像与风格 | 已实现：画像与风格归 `personality_apply` / `write_like_human` |
+| 全局与个人偏好共享 | 把跨工作区事实与画像/风格混在一起 | 拆开 | 全局记忆放事实；personality 放画像与风格 | 已实现：画像与风格归 `personality_apply`（`candidates` / `writingRules`） |
 
 意图卡不是记忆能力；它是工作区记录，永不进入全局记忆存储。
 

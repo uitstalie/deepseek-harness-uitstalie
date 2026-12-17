@@ -2,7 +2,7 @@
 
 English | [中文](dafeiyu-personality-plugin.zh.md)
 
-Status: implemented (Phases 4–6, 2026-11-13). The removal list in 2.1.1 records the surfaces dropped by this rewrite; the old-data rules in 2.2 still apply, and §12 lists what is out of scope. JIRA and 702 are retired (only the cloudstore data repository on GitHub, its content and history, is kept as data, not connected); the 702/704–706 rows in §4 and all of §6 are historical records only.
+Status: implemented (Phases 4–6, 2026-11-13). The removal list in 2.1.1 records the surfaces dropped by this rewrite; the old-data rules in 2.2 still apply, and §12 lists what is out of scope. JIRA and 702 are retired (only the cloudstore data repository on GitHub, its content and history, is kept as data, not connected); the 702/704–706 rows in §4 and all of §6 are historical records only. Synced from the 2026-12-17 review: the tool surface merged into `personality_apply` (the `writingRules` branch) with seven entry kinds; a preset's seat decides rendering depth (10 §3.2), so task seats render no profile or output-style section but keep writing rules; a malformed file renders explicit unavailable text; writing rules count only enabled rule text and render the priority line; the D1–D7 decisions are in 10, style-scope, and the README.
 
 ## 0. 7 decisions and corresponding changes
 
@@ -13,7 +13,7 @@ Status: implemented (Phases 4–6, 2026-11-13). The removal list in 2.1.1 record
 | 3. Users can invoke analysis explicitly | The `personality_analyze` tool analyzes the current, specified, or most recent N sessions and returns only candidates without changing files; it runs only when the user asks | Remove the implicit path of "learning in the background only at turn end" |
 | 4. Drop the old personality directly | Remove the old code; move the old `PERSONALITY.md` to a read-only legacy backup, then never parse or migrate it; the new implementation starts empty | Remove the approach of "adding scope/compatibility layers/old-data migration on top of the old implementation" |
 | 5. Merge dispatch rules into the super agent system prompt/rules | The plan was to write them into the existing `SUPERAGENT_SECTION` (702); that section was deleted with the JIRA retirement and the former `jira-agent` package, so the plan is void | Add no separate `703` section, no separate data file, and no second brief injection mechanism; none exists in HEAD |
-| 6. Turn write-like-human into a tool with customizable prompt rules | The new `write_like_human` tool manages a global rules file and injects the rules into the prompt; the tool handles CRUD/enable/disable/preview | No skill-only implementation or blacklist file exists in HEAD; write-like-human is added as a tool, not renamed from a skill |
+| 6. Turn write-like-human into a tool with customizable prompt rules | The `writingRules` branch of `personality_apply` manages a global rules file and injects the rules into the prompt; the tool handles CRUD/enable/disable/preview (the distinct `write_like_human` tool was merged, see tool-surface-reorg) | No skill-only implementation or blacklist file exists in HEAD; write-like-human is added as a capability, not renamed from a skill |
 | 7. Use `output-style` for the config | The config object, file names, section name, and test fixtures all use `output-style`/`outputStyle`; `persona` remains the deployment persona prefix and persona-card concept, not this config | `output-summary` is not a current name; do not introduce it, and do not rename the separate `persona` concepts |
 
 ## 1. Conclusion
@@ -24,7 +24,7 @@ The four modules keep their division of responsibilities, but all their forms ch
 |---|---|---|
 | user-input | Global personality data + `personality_analyze` / `personality_apply` tools | `PERSONALITY.md`, section 100 |
 | super-agent-dispatch | Retired: was part of the existing super agent static rules | The former `SUPERAGENT_SECTION` (702), deleted with JIRA and the `jira-agent` package |
-| write-like-human | Tool + rules file + injection section | `WRITING_RULES.yaml`, section 695 |
+| write-like-human | `personality_apply`'s `writingRules` branch + rules file + injection section | `WRITING_RULES.yaml`, section 695 |
 | output-style | Global config + injection section | `OUTPUT_STYLE.yaml`, section 690 |
 
 **There is exactly one global root:** all personality data lives under `<DSH_HOME>/personality/`; `<DSH_HOME>` comes from the existing home resolution logic, and no machine directory is hard-coded. A workspace has no personality file and no override read path.
@@ -89,10 +89,10 @@ Not migrating old data, not keeping the old API compatible, and not reading old 
 
 | File | Purpose | Who can write |
 |---|---|---|
-| `<DSH_HOME>/personality/PERSONALITY.md` | user-input entries: understanding / preference / style; identity is manual-only | `personality_apply` (confirmation required) or a person |
+| `<DSH_HOME>/personality/PERSONALITY.md` | user-input entries: understanding / preference / style / identity / character / value / opinion; identity is manual-only | `personality_apply` (confirmation required) or a person |
 | `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | ordinary-root output style: tone/length/conclusion/lists/dispatch voice | A person; tools read only |
 | `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super-root output style (independent slot) | A person; tools read only |
-| `<DSH_HOME>/personality/WRITING_RULES.yaml` | write-like-human's rule set | The `write_like_human` tool (when the user asks) or a person |
+| `<DSH_HOME>/personality/WRITING_RULES.yaml` | the writing-rules set | `personality_apply` with `writingRules` (when the user asks) or a person |
 | `<DSH_HOME>/personality/legacy/PERSONALITY.<YYYYMMDDTHHMMSSZ>.md` | Read-only backup of the old file | Written once by the new implementation, then never written again |
 
 No workspace personality file exists; all tools write only the global paths above.
@@ -118,7 +118,7 @@ entries:
 ```
 
 ```ts
-type PersonalityEntryKind = 'understanding' | 'preference' | 'style' | 'identity'
+type PersonalityEntryKind = 'understanding' | 'preference' | 'style' | 'identity' | 'character' | 'value' | 'opinion'
 
 interface PersonalityEntry {
   readonly id: string                 // <kind>.<lower-kebab-name>, unique
@@ -133,7 +133,7 @@ interface PersonalityDocument {
 }
 ```
 
-- `understanding` describes only "how to read user input"; `preference` describes "how to do things"; `style` describes "concrete reply rules"; `identity` is manual-edit-only, the tool refuses to write it, and this rewrite provides no importer for legacy identity entries.
+- `understanding` describes only "how to read user input"; `preference` describes "how to do things"; `style` describes "concrete reply rules"; `character`/`value`/`opinion` describe temperament, values, and positions and can be written by `personality_apply`; `identity` is manual-edit-only, the tool refuses to write it, and this rewrite provides no importer for legacy identity entries.
 - All entries are global; there is no same-name workspace override and no overlay merge.
 - Writes use a version guard; a failure does not overwrite the old file. History and revert are removed from the runtime; the old `PERSONALITY.history.jsonl` is left untouched, and the new implementation never creates, reads, or reuses that name.
 - The document body is capped at 32 KiB UTF-8; a write that would exceed it is rejected without overwriting.
@@ -205,11 +205,11 @@ interface WritingRulesDocument {
 |---:|---|---|---|---|
 | -1000 | `harness:identity` | section | all | Platform identity |
 | 0 | `deployment:persona-prefix` | section | all | Deployment persona prefix (an existing platform section, not the output-style config) |
-| 100 | `personality` | section | all | understanding / preference / style / identity entries |
+| 100 | `personality` / `harness:seat-brief` | section | by seat | Dialogue seats render profile entries (seven kinds); task seats render the seat brief |
 | 500 | `PLAN_POLICY` | section | all | Plan policy |
 | 600 | `TEAM_POLICY` | section | all | Team policy |
-| 690 | `personality:output-style` | section | root agents (not `subagent`) | output-style default expression |
-| 695 | `personality:writing-rules` | section | all | Enabled write-like-human rules |
+| 690 | `personality:output-style` | section | Dialogue seats (ordinary root, super root, cordis, allround, chat) | output-style default expression; task seats render none |
+| 695 | `personality:writing-rules` | section | all | Enabled writing rules; includes the priority line when any are enabled |
 | 1000+ | Tool sections | section | all | Tool descriptions |
 
 **702, 703, and 704–706 do not exist.** 702 and 704–706 were deleted with the JIRA retirement, and there is no `dispatch-brief.md`; do not add a separate dispatch section or data file. The current fixed table ends at 695, and workspace-tools registers the workspace directory at 700. The three new names are `PERSONALITY` (100), `PERSONALITY_OUTPUT_STYLE` (690), and `PERSONALITY_WRITING_RULES` (695); all three are added to `SECTION_ORDERS` and resolved through `getSectionOrder`.
@@ -224,11 +224,13 @@ interface WritingRulesDocument {
 
 The rule file must not contain timestamps, seqs, current task names, or other volatile content; those belong only in tool results or runtime context. 702 and 704–706 were deleted with the JIRA retirement, so they no longer have a cache-invalidation range.
 
+The 2026-12-17 review decided that a global write takes effect immediately only for the calling agent; other active agents pick it up when they are reassembled, with no broadcast. The invalidation ranges above apply when the cache is assembled or rebuilt.
+
 ## 5. user-input: tool-based collection and confirmation
 
 ### 5.1 Data and classification
 
-Reuse `understanding` / `preference` / `style` from `PERSONALITY.md`; `identity` is manual-only. There is no workspace copy.
+`PERSONALITY.md` has seven entry kinds: `understanding` / `preference` / `style` / `identity` / `character` / `value` / `opinion`; `identity` is manual-only. There is no workspace copy.
 
 The A–E and expression-habit tables are analysis targets, not seed data; `PERSONALITY.md` starts empty.
 
@@ -392,7 +394,7 @@ Result contract:
 
 ### 7.1 Form
 
-**Tool `write_like_human` + global `WRITING_RULES.yaml` + prompt section 695.** It is not a skill, does not depend on the skill catalog, and no longer has a separate blacklist file. It is implemented in `src/writing-tool.ts` and registered only for a root agent through the organizer's `tools(agent)` filter; section 695 is still injected for every agent.
+**`personality_apply` (`writingRules` branch) + global `WRITING_RULES.yaml` + prompt section 695.** It is not a skill, does not depend on the skill catalog, and no longer has a separate blacklist file. It is implemented in `src/writing-tool.ts` and registered only for a root agent through the organizer's `tools(agent)` filter; section 695 is still injected for every agent. The distinct `write_like_human` tool was merged into `personality_apply`.
 
 ### 7.2 Tool interface
 
@@ -434,11 +436,11 @@ interface WriteLikeHumanResult {
 
 `personality:writing-rules`, order **695**, all agents.
 
-The text contains only enabled rules, sorted by ascending `order` and then by id for the same order; when the set is empty the section is empty (dropped by assembly). Each rule is one line; ids/timestamps are not rendered.
+When at least one rule is enabled, the text first emits the priority line `More specific rules take priority.`, then the enabled rule lines sorted by ascending `order` and then by id for the same order; when the set is empty the section is empty (dropped by assembly). Each rule is one line; ids/timestamps are not rendered.
 
 Size limits:
 
-- At most 100 rules; each rule 1–240 characters; the combined body of enabled rules is ≤ 32 KiB UTF-8 bytes. Only the first 40 enabled rules are resident; the rest are stored with an omission notice.
+- At most 100 rules; each rule 1–240 characters; the combined body of enabled rules is ≤ 32 KiB UTF-8 bytes (disabled rules do not count). Only the first 40 enabled rules are resident; the rest are stored with an omission notice.
 - Above the limit: the tool rejects the write and reports the current byte/entry count; it does not silently truncate.
 - When the injected text exceeds 32 KiB, refuse to save; the 40-rule resident cap bounds the section even when more rules are stored.
 
@@ -452,7 +454,7 @@ Highest to lowest:
 4. `style` entries in `PERSONALITY.md` (100) — concrete scenario rules.
 5. output-style defaults (690).
 
-writing rules cannot override the first two layers; when they conflict with output-style, the concrete writing rule wins; when they are at the same level as `style` entries, the rule with the more specific id comes first, and the design asks the section text to state that "more specific rules take priority". The current renderer emits only the rule lines (`packages/uitstalie/personality/src/writing-rules.ts:283-296`), so that sentence is not implemented.
+writing rules cannot override the first two layers; when they conflict with output-style, the concrete writing rule wins; when they are at the same level as `style` entries, the rule with the more specific id comes first, and the section text states `More specific rules take priority.` (`packages/uitstalie/personality/src/writing-rules.ts`).
 
 ### 7.5 Acceptance (3 items)
 
@@ -474,7 +476,7 @@ writing rules cannot override the first two layers; when they conflict with outp
 
 ### 8.2 Configuration and injection
 
-Data is in 3.3. Section `personality:output-style`, order **690**, for ordinary and super roots; a `subagent` receives no 690.
+Data is in 3.3. Section `personality:output-style`, order **690**, for dialogue seats (ordinary root, super root, cordis, allround, chat); task seats (including `subagent-slim`) render no 690 and keep the seat brief at 100 and writing rules at 695 (10 §3.2).
 
 ```ts
 interface OutputStyleRenderInput {
@@ -506,13 +508,13 @@ Fixed status constraints (not disabled by configuration):
 ### 8.3 Acceptance (3 items)
 
 1. **Naming**: code, configuration, sections, and fixtures use `output-style`/`outputStyle`; `output-summary` must not appear; `persona` is allowed only for the existing deployment persona prefix and persona-card concepts. All `outputStyle` fields parse, and unknown enums are rejected.
-2. **Order/scope**: section order 690, present for ordinary and super roots (a `subagent` receives no 690); before writing rules 695 and the workspace directory 700; `style` entries are at 100, and concrete rules take priority.
+2. **Order/scope**: section order 690, present for dialogue seats; task seats render no 690 (10 §3.2); before writing rules 695 and the workspace directory 700; `style` entries are at 100, and concrete rules take priority.
 3. **Hard boundary/status**: the section matches "never overrides safety, approval, sandbox, tool permission, or workspace rules"; given a "report pending" fixture, the fixed status constraints forbid "completed/reported".
 
 ### 8.4 Risks
 
 - The global default style cannot vary by workspace; this is the cost of decision 1, and workspace differences can only rely on concrete `style` entries or the current turn's instructions.
-- `dispatchVoice` is visible to all agents but executed only by the super agent, producing a small number of irrelevant tokens; if measurement proves it wasteful, split it later, but this round adds no target detection.
+- `dispatchVoice` is visible to dialogue seats but executed only by the super agent, producing a small number of irrelevant tokens; if measurement proves it wasteful, split it later, but this round adds no target detection.
 
 ## 9. Data flow
 
@@ -528,7 +530,7 @@ Fixed status constraints (not disabled by configuration):
       → section 100 下次 assembly 生效
 
 用户维护写作规则
-  → write_like_human(add/update/remove/enable/disable)
+  → personality_apply(writingRules=add/update/remove/enable/disable)
       → 只写 <DSH_HOME>/personality/WRITING_RULES.yaml
       → section 695 下次 assembly 生效
 
@@ -547,7 +549,7 @@ super agent 派发
 | 1 | Remove the old personality implementation; implement the legacy backup/workspace warning | Prevent old tools and old data from continuing to produce behavior; define the boundary first | None |
 | 2 | Build the new global `PERSONALITY.md` data layer + `personality_analyze` / `personality_apply` + section 100 | user-input is the foundation of the new design; the other modules depend on the global data model | 1 |
 | 3 | `output-style` configuration + section 690 | Depends on global configuration and section order; independent of tools | 2 |
-| 4 | `write_like_human` tool + `WRITING_RULES.yaml` + section 695 | Needs section order and the global write path; CRUD can be tested independently | 2 |
+| 4 | `personality_apply`'s `writingRules` branch + `WRITING_RULES.yaml` + section 695 | Needs section order and the global write path; CRUD can be tested independently | 2 |
 | 5 (void) | Merge the brief template into `SUPERAGENT_SECTION` | 702 was deleted with the JIRA retirement and is not implemented | — |
 | 6 | Integration tests: injection order, caching, global paths, old-data backup/warnings | Per-module tests cannot prove priority and global constraints | 1–5 |
 
@@ -567,15 +569,15 @@ Do 1 first because "drop the old implementation directly" is the highest constra
 | Global file service | `packages/uitstalie/store-atom`, `packages/fs/fs` | Global `$DSH_HOME` reads/writes, version guard, file watching |
 | web mounting | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | Replace old personality/UI lines; new tools and pages need new lines |
 
-No new skill directory is needed, and `skill-filesystem`/`tool-skill` need no changes; write-like-human is an ordinary tool.
+No new skill directory is needed, and `skill-filesystem`/`tool-skill` need no changes; writing rules are carried by `personality_apply`'s `writingRules` branch.
 
 ### 11.2 Implementation-order prerequisites
 
 - Decide the new `PERSONALITY.md` format and the legacy backup path before writing tools; otherwise `personality_apply` will write old-format compatibility code.
 - Old data backup must complete before the first new write; when the backup fails, new writes are forbidden.
 - The workspace old-file warning is process-wide once (once per workspace path); do not spam the log on every request.
-- Tool visibility: `personality_analyze` is visible to every agent; `personality_apply` and `write_like_human` are root-only, enforced through the dafeiyu `tools(agent)` filter rather than a prompt. Section 695 stays all-agent, so child agents read the rules but cannot change them.
-- `write_like_human` modifies global rules; it is exposed only to the root agent. The rules section is injected for all agents, so read access does not depend on the tool.
+- Tool visibility: `personality_analyze` is visible to every agent; `personality_apply` is root-only, enforced through the dafeiyu `tools(agent)` filter rather than a prompt. Section 695 stays all-agent, so child agents read the rules but cannot change them.
+- `personality_apply`'s `writingRules` branch modifies global rules and is exposed only to the root agent. The rules section is injected for all agents, so read access does not depend on the tool.
 
 ### 11.3 Data and paths
 
@@ -590,7 +592,7 @@ No new skill directory is needed, and `skill-filesystem`/`tool-skill` need no ch
 - Do not build turn-end automatic learning, regexes, background scanning, or automatic writes.
 - Do not migrate old data; do not delete old data; do not keep old API compatibility aliases.
 - Do not build a separate dispatch section/data file/`703`; the former 702 is retired, and no dispatch section is restored.
-- Do not build skill-only write-like-human; do not add a skill directory.
+- Do not build a distinct write-like-human tool; do not add a skill directory.
 - Do not change superagent runtime context mechanisms; 702 and 704–706 were deleted with the JIRA retirement.
 - Do not delete `PERSONALITY.history.jsonl` / `PERSONALITY.proposals.jsonl`; leave them in place.
 - Do not build multi-user/multi-workspace personality isolation.
@@ -599,4 +601,4 @@ No new skill directory is needed, and `skill-filesystem`/`tool-skill` need no ch
 
 1. Should old data be **deleted** after backup? This design only backs up and does not delete; if the user wants deletion, a separate explicit cleanup command is required.
 2. Does the Loader reject unknown config keys? If yes, keep `workspaceOverlay` as an ignored deprecated key for one release and annotate it in the config catalog; otherwise delete the field.
-3. Resolved: the `write_like_human` tool is given only to the root agent, through `tools(agent)`; child agents receive section 695 as read-only context.
+3. Resolved: `personality_apply` (including its `writingRules` branch) is given only to the root agent, through `tools(agent)`; child agents receive section 695 as read-only context.

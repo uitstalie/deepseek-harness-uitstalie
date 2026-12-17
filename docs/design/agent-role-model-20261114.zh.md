@@ -40,8 +40,9 @@
 
 ## 5. 690 门控与配额
 
-- 对 `subagent` 会省略 section 690；普通 root 与 super root 使用彼此独立的 `OUTPUT_STYLE.yaml` 和 `SUPERAGENT_OUTPUT_STYLE.yaml` 槽位。现有的普通文件继续照常工作。
-- 写入规则：100 条规则 / 240 字符 / 共 32 KiB；只有前 40 条已启用的规则会常驻。第 41 条会被省略并附上 `N rule(s) not injected: resident limit is 40.`；不做检索。这些已实现并通过测试。
+- 按 10 §3.2，section 690 对对话座位渲染、对任务座位（含 `subagent-slim`）省略；普通 root 与 super root 使用彼此独立的 `OUTPUT_STYLE.yaml` 和 `SUPERAGENT_OUTPUT_STYLE.yaml` 槽位，任务座位保留 `harness:seat-brief` 与写作规则 695。现有的普通文件继续照常工作。
+- 写入规则：100 条规则 / 240 字符 / 已启用规则正文共 32 KiB；有启用规则时加优先级句，只有前 40 条已启用的规则会常驻。第 41 条会被省略并附上 `N rule(s) not injected: resident limit is 40.`；不做检索。这些已实现并通过测试。
+- 2026-12-17（D3）：`commander` preset 不再声明 `role`；preset 选择不按 role 限制或隐藏任何 preset（role 是代码层面的角色区分，与人格文件无关）。当前 super 输出风格槽仍由 `agent.role === 'super'` 选择 `SUPERAGENT_OUTPUT_STYLE.yaml`，保持不变；后续待办是用 link 把角色与人格文件解耦，替代这种直接选择。
 
 ## 6. 工具矩阵草案
 
@@ -50,7 +51,7 @@
 | 工具族 | 当前可见性（过滤位置） | 建议角色 | 理由 | subagent 会失去什么 |
 |---|---|---|---|---|
 | `personality_analyze` | 所有 agent；`personality/src/api.ts:120` | `subagent`+ | 只读研究 | 无 |
-| `personality_apply` / `write_like_human` | 排除 subagent；`personality/src/api.ts:120` | `agent`+ | 全局写入 | 无写权限（本来就没有） |
+| `personality_apply`（`candidates` / `writingRules`） | 排除 subagent；`personality/src/api.ts:120` | `agent`+ | 全局写入 | 无写权限（本来就没有） |
 | `manage_rules` / `manage_skills` | agent+；`minRole: agent` | `agent` | 规则/技能管理 | 对 subagent 隐藏 |
 | `memory_write` / `memory_forget` | agent+（新增）；`memory/src/tools.ts:42-43` `minRole: agent` | `agent` | 单一写入者 | 无写权限（新近隐藏） |
 | `memory_search` | subagent+（新增）；`memory/src/api.ts:273` scope 为 `all`，工具携带 `minRole: subagent`（`memory/src/tools.ts:44`） | `subagent` | 研究可能需要历史 | 现在可用；无损失 |

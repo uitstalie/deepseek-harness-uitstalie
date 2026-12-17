@@ -2,7 +2,7 @@
 
 English | [中文](personality-style-scope-20261114.zh.md)
 
-Status: the implemented decisions are the explicit role, 690 gating (omitted for subagents), independent ordinary/super style slots, and 100 rules / 240 characters / 32 KiB with 40 resident. The tiered-retrieval and localization proposals in this page are not started and carry no stage numbering; the 702 extraction lapsed when 702 retired with JIRA (the former `jira-agent` package is deleted) and will not be implemented. The analysis below remains the evaluation record.
+Status: the implemented decisions are the explicit role, rendering by the preset's seat (10 §3.2: task seats are brief/off and render no profile 100 or output style 690 but keep writing rules 695; dialogue seats are full/full), independent ordinary/super style slots (sharing the section name and order 690), and 100 rules / 240 characters / 32 KiB of enabled rule text with 40 resident. The 2026-12-17 review decided to keep 40 resident and defer tiered retrieval (adding no retrieval tool); localizing tool results and errors is not needed and will not be done, leaving model-visible text in English; the priority line is rendered; a global write takes effect immediately only for the calling agent, and other active agents pick it up when they are reassembled (no broadcast). The 702 extraction lapsed when 702 retired with JIRA (the former `jira-agent` package is deleted) and will not be implemented. The analysis below remains the evaluation record.
 
 This document answers three product directions: agent-type gating, a long-term style library, and the boundary between section 690 and the former section 702 (702 is retired). It also records the version-conflict decision: #5 remains description-only.
 
@@ -32,6 +32,8 @@ The 300-rule case consumes about a tenth of a 128k context before the conversati
 
 **Recommendation: tiered.** Set the hard storage ceiling at **100 rules / 240 characters per rule / 32 KiB total**, but keep only a core of about **20 rules** resident by default and retrieve the rest on demand. The 32 KiB byte cap still governs multilingual content; 100 Chinese rules can hit the byte ceiling before the rule count. Full resident remains a valid simple mode for a small library; 300 resident rules is not recommended.
 
+The 2026-12-17 review decided to keep 40 resident for now, add no retrieval tool, and explicitly defer tiered retrieval until the rule library approaches 40 rules.
+
 ## B. Agent-type gating
 
 ### Current behavior
@@ -47,11 +49,11 @@ Role resolution now lives in `packages/core/agent/src/role.ts`: `agentRoleOf` re
 - Ordinary and super styles **may differ from the start**; do not hold either slot back to keep them identical. The super slot owns dispatch/reporting discipline; the ordinary slot stays clean.
 - The two slots have independent sources, defaults, and write paths. A missing super file must not fall back to the ordinary file (and vice versa); the data layer already ships both files (`packages/uitstalie/personality/src/defaults.ts:46-53,76-77`), and `output-style.ts:160-161` selects the source by role.
 - Both slots still use section name/order `personality:output-style` at 690, selected per agent. A separate order is needed only if the two texts must occupy different positions; that is not required for independent content.
-- Subagents receive no output-style slot at all. Sections 100 and 695 are not part of this decision.
+- The 2026-12-16 10 §3.2 now renders by the preset's seat: `subagent-slim` is a task seat (brief/off) with no profile 100 or output style 690, keeping writing rules 695 and the `harness:seat-brief` at 100.
 
 ### Subagent tools: ban, no read-only variants
 
-Current registration already excludes both write paths for subagents: `packages/uitstalie/personality/src/api.ts:121` declares `personality_analyze` at `minRole: 'subagent'` and `personality_apply` plus `write_like_human` at `minRole: 'agent'`, enforced by the tool registry. A subagent therefore sees only `personality_analyze`; there is no read-only `write_like_human` or `personality_apply` variant. This already satisfies the “ban the tools” decision at the model-facing layer.
+Current registration already excludes `personality_apply` for subagents: `packages/uitstalie/personality/src/api.ts` declares `personality_analyze` at `minRole: 'subagent'` and `personality_apply` at `minRole: 'agent'` and rejects subagents at runtime, enforced by the tool registry. A subagent therefore sees only `personality_analyze`; there is no read-only `personality_apply` variant. This already satisfies the “ban the tools” decision at the model-facing layer.
 
 Options if implementation changes:
 
@@ -119,7 +121,7 @@ The planned step was a **partial merge**: a super-only style slot owns prose/rep
 |---|---|---|
 | `analyze.ts:164-174` | `Scanned …`, candidate line, `warning:` | Model-facing result text; evidence ids/seq must stay stable. |
 | `apply.ts:96-100` | `Applied …`, rejected lines | Model-facing result; `applied`/`rejected` keys stay English. |
-| `writing-tool.ts:169-178` | `write_like_human failed…`, success line, rule line, `Injected text:` | Model-facing result; `ok`, `action`, `rules` keys stay English. |
+| `writing-tool.ts` | `personality_apply failed…`, success line, rule line, `Injected text:` | Model-facing result; `ok`, `action`, `rules` keys stay English. |
 | `analyze.ts:143,181,188,222` | session-read warning, identity, `maxCandidates`, `recent.limit` | Error/degrade prose. |
 | `apply.ts:68,70,77` | confirm, candidate count, evidence | Error prose; stable fields/ids unchanged. |
 | `writing-rules.ts:122,256,259,339` | rule count/text/bytes | Error prose. |
@@ -155,7 +157,7 @@ All code or prompt changes require a rebuild and restart of the running harness.
 ## Non-goals and open decisions
 
 - This round does not change quotas, split sections, add a role field, or add retrieval; 702 is retired, its text no longer exists, and nothing moves it.
-- The ordinary and super slots are independent and may differ from the start; no read-only `personality_apply`/`write_like_human` variant is planned for subagents.
-- The super-agent role signal is an explicit prerequisite; cwd/title/tool-presence heuristics are rejected.
-- The version-conflict item remains description-only: writes retry once internally (`packages/uitstalie/personality/src/global-store.ts`) and the model is told to `list` before a second attempt (`packages/uitstalie/personality/src/writing-tool.ts`).
-- Product decisions still needed: the runtime source for the localized result language; whether subagents keep profile 100 and writing rules 695; whether the core always-on set is 20 or another number; whether the two slots need different prompt orders.
+- The ordinary and super slots are independent and may differ from the start; no read-only `personality_apply` variant is planned for subagents (child agents only read section 695 and cannot write).
+- The super-agent role signal is an explicit prerequisite; cwd/title/tool-presence heuristics are rejected; a later task is to decouple role from personality files with a link instead of the current direct `agent.role === 'super'` selection of `SUPERAGENT_OUTPUT_STYLE.yaml`, keeping the current behavior until then.
+- The version-conflict item remains description-only: writes retry once internally (`packages/uitstalie/personality/src/writing-tool.ts`), and when the retry still fails the tool description tells the model to call `list` for the latest state before retrying (`agent-tools.ts`).
+- The 2026-12-17 review closed these open decisions: localization is not needed and will not be done, leaving model-visible text in English (a future global personality language setting would own it); 10 §3.2 makes subagents task seats with no profile 100 and writing rules 695 retained; the always-on core stays at 40 resident with tiered retrieval deferred; the two slots share the section name and order 690.

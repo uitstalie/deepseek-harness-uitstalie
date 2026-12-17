@@ -2,7 +2,7 @@
 
 [English](personality-style-scope-20261114.md) | 中文
 
-状态：已实现的决策为显式角色、690 门控（subagent 不注入）、普通与 super 独立样式槽，以及 100 条 / 240 字符 / 32 KiB 且常驻 40 条。分层检索与本地化提案尚未开始，也没有阶段编号；702 抽取已随 702 与 JIRA 一起退场作废（原 `jira-agent` 包已删除），不再实施。下面的分析仍作为评估记录。
+状态：已实现的决策为显式角色、按 preset 座位渲染（10 §3.2：任务座位 brief/off，不渲染 profile 100 与 output style 690，保留 writing rules 695；对话座位 full/full）、普通与 super 独立样式槽（共用 section 名与 order 690），以及 100 条 / 240 字符 / 32 KiB 已启用规则正文上限且常驻 40 条。2026-12-17 评审决定：保持 40 条常驻，分层检索延期（不新增检索工具）；工具结果与错误本地化判为不需要/不做，模型可见文案保持英文；优先级句已渲染；全局写入只保证调用方 agent 立即生效，其他活跃 agent 在重新装配时生效（不加广播）。702 抽取已随 702 与 JIRA 一起退场作废（原 `jira-agent` 包已删除），不再实施。下面的分析仍作为评估记录。
 
 本文回答三个产品方向：按 agent 类型门控、长期风格库，以及 section 690 与当时 section 702 之间的边界（702 已退场）。它还记录了版本冲突决定：#5 remains description-only。
 
@@ -32,6 +32,8 @@
 
 **建议：分层。** 把硬性存储上限设为 **100 条规则 / 每条 240 字符 / 总计 32 KiB**，但默认只常驻约 **20 条规则** 的核心，其余按需检索。32 KiB 的字节上限仍然约束多语言内容；100 条中文规则可能先触及字节上限，而不是条数上限。对小库来说，全量常驻仍是有效的简单模式；不建议常驻 300 条规则。
 
+2026-12-17 评审决定：当前保持 40 条常驻，不新增检索工具，明确延期分层检索，直到规则库接近 40 条再重启该项。
+
 ## B. 按 agent 类型门控
 
 ### 当前行为
@@ -47,11 +49,11 @@ Section 690 对 `subagent` 不注入，只注册给普通 root 与 super root：
 - 普通风格与 super 风格**可以从一开始就不同**；不要为了让两者相同而压住任一个槽位。super 槽位负责派发/汇报纪律；普通槽位保持干净。
 - 两个槽位有各自独立的来源、默认值与写入路径。super 文件缺失时不得回退到普通文件（反之亦然）；数据层已经同时提供两个文件（`packages/uitstalie/personality/src/defaults.ts:46-53,76-77`），`output-style.ts:160-161` 按角色选择来源。
 - 两个槽位仍使用位于 690 的 section 名/顺序 `personality:output-style`，按 agent 选择。只有两段文本必须占据不同位置时才需要单独的 order；独立内容并不要求这一点。
-- subagent 完全收不到 output-style 槽位。section 100 与 695 不属于本决定。
+- 2026-12-16 的 10 §3.2 已改为按 preset 的座位渲染：`subagent-slim` 属任务座位（brief/off），不渲染人格段 100 与输出风格段 690，保留写作规则 695 与 `harness:seat-brief`（100 占位）。
 
 ### subagent 工具：禁用，不提供只读变体
 
-当前的注册已经对 subagent 排除了两条写入路径：`packages/uitstalie/personality/src/api.ts:121` 把 `personality_analyze` 声明为 `minRole: 'subagent'`，把 `personality_apply` 与 `write_like_human` 声明为 `minRole: 'agent'`，由工具注册表执行。因此 subagent 只看到 `personality_analyze`，不存在只读的 `write_like_human` 或 `personality_apply` 变体。这在模型可见层已经满足了“ban the tools”决定。
+当前的注册已经对 subagent 排除了 `personality_apply`：`packages/uitstalie/personality/src/api.ts` 把 `personality_analyze` 声明为 `minRole: 'subagent'`，把 `personality_apply` 声明为 `minRole: 'agent'` 并在运行时拒绝 subagent，由工具注册表执行。因此 subagent 只看到 `personality_analyze`，不存在只读的 `personality_apply` 变体。这在模型可见层已经满足了“ban the tools”决定。
 
 若实施有变，可选方案：
 
@@ -119,7 +121,7 @@ Section 690 对 `subagent` 不注入，只注册给普通 root 与 super root：
 |---|---|---|
 | `analyze.ts:164-174` | `Scanned …`、候选项行、`warning:` | 模型可见的结果文本；evidence 的 id/seq 必须保持稳定。 |
 | `apply.ts:96-100` | `Applied …`、被拒绝的行 | 模型可见的结果；`applied`/`rejected` 键保持英文。 |
-| `writing-tool.ts:169-178` | `write_like_human failed…`、成功行、规则行、`Injected text:` | 模型可见的结果；`ok`、`action`、`rules` 键保持英文。 |
+| `writing-tool.ts` | `personality_apply failed…`、成功行、规则行、`Injected text:` | 模型可见的结果；`ok`、`action`、`rules` 键保持英文。 |
 | `analyze.ts:143,181,188,222` | 会话读取警告、identity、`maxCandidates`、`recent.limit` | 错误/降级文案。 |
 | `apply.ts:68,70,77` | 确认提示、候选项计数、evidence | 错误文案；稳定字段/id 不变。 |
 | `writing-rules.ts:122,256,259,339` | 规则条数/文本/字节数 | 错误文案。 |
@@ -155,7 +157,7 @@ Section 690 对 `subagent` 不注入，只注册给普通 root 与 super root：
 ## 非目标与待定决策
 
 - 本轮不修改额度、不拆分 section、不新增角色字段、不新增检索；702 已退场，其文本不存在，也不再移动。
-- 普通与 super 槽位相互独立，且可以从一开始就不同；不计划为 subagent 提供只读的 `personality_apply`/`write_like_human` 变体。
-- super agent 角色信号是明确的前提；基于 cwd/标题/工具是否存在的启发式被否决。
-- 版本冲突项仍只写说明：写入在内部重试一次（`packages/uitstalie/personality/src/global-store.ts`），工具描述要求模型在第二次尝试前先 `list`（`packages/uitstalie/personality/src/writing-tool.ts`）。
-- 仍需产品决策：本地化结果语言的运行时来源；subagent 是否保留 profile 100 与 writing rules 695；始终在线的核心集合是 20 还是其他数字；两个槽位是否需要不同的提示词 order。
+- 普通与 super 槽位相互独立，且可以从一开始就不同；不计划为 subagent 提供只读的 `personality_apply` 变体（子 agent 只读 section 695，不能写）。
+- super agent 角色信号是明确的前提；基于 cwd/标题/工具是否存在的启发式被否决；后续待办是用 link 把角色与人格文件解耦，替代当前 `agent.role === 'super'` 直接选择 `SUPERAGENT_OUTPUT_STYLE.yaml` 的做法，在此之前保持现状。
+- 版本冲突项仍只写说明：写入在内部重试一次（`packages/uitstalie/personality/src/writing-tool.ts`）；仍失败时工具描述要求模型先 `list` 获取最新状态再重试（`agent-tools.ts`）。
+- 2026-12-17 评审已关闭以下待定项：本地化判为不需要/不做，模型可见文案保持英文（若将来需要，采用全局 personality 语言设置）；subagent 由 10 §3.2 决定为任务座位，不渲染 profile 100、保留 writing rules 695；始终在线的核心集合决定保持 40 条常驻，分层检索延期；两个槽位决定共用 section 名与 order 690。

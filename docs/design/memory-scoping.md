@@ -453,7 +453,7 @@ Who initiates changes the order: a pull checks the receiver's access before exis
 ### 7.1 Memory write rules
 
 - The only accepted entry is a `global` fact or convention. `memory_write` takes `topic` and `text`; `topic` must be in the allowlist. The caller's session id is recorded as `sourceSessionId`; the model does not pass it.
-- The body is rejected if it carries an absolute workspace path, a JIRA key, a version or commit, a device or mirror, a dispatch status, an analysis conclusion, or persona/style guidance. The rejection code is `NOT_GLOBAL_MEMORY`, and the message names the owning tool: the workspace tools, `session_event_read`/`read`, or `personality_apply`/`write_like_human`.
+- The body is rejected if it carries an absolute workspace path, a JIRA key, a version or commit, a device or mirror, a dispatch status, an analysis conclusion, or persona/style guidance. The rejection code is `NOT_GLOBAL_MEMORY`, and the message names the owning tool: the workspace tools, `session_event_read`/`read`, or `personality_apply` (`candidates` / `writingRules`).
 - There is no `dispatch` namespace and no per-turn automatic memory entry. The per-turn summary job is removed.
 - A business, dispatch, or persona write is rejected; the caller is told which tool owns the text.
 
@@ -699,7 +699,7 @@ This section lists what the two surfaces do today, whether the new design keeps 
 | Snapshot injection | Per-turn memory snapshot | No | Static prompt plus tool queries | Implemented: removed; the injection surface is empty |
 | Summary generation | Writes per-turn business entries | No memory entries | Compaction summary only, not memory | Implemented: the per-turn summary job is removed |
 | Cross-session index | "Recent sessions" outline | No | `workspace_sessions` | Implemented: removed with the snapshot in Step 3 |
-| Global and personal preference sharing | Mixes cross-workspace facts with persona and style | Split | Global memory for facts; personality for persona and style | Implemented: persona and style belong to `personality_apply` / `write_like_human` |
+| Global and personal preference sharing | Mixes cross-workspace facts with persona and style | Split | Global memory for facts; personality for persona and style | Implemented: persona and style belong to `personality_apply` (`candidates` / `writingRules`) |
 
 Intent cards are not a memory capability; they are workspace records and never enter the global memory store.
 

@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/dafeiyu-personality-plugin.md
 /dafeiyu-personality-plugin-design-2026-11-13:
-  en: ff01cb94e02d1806
-  zh: 1393d5461108eec4
+  en: a31f412ff65dc754
+  zh: 01600dcd1d4d9441
 /dafeiyu-personality-plugin-design-2026-11-13/0-7-decisions-and-corresponding-changes:
-  en: e4699d577f40f9d3
-  zh: 8218a1ef9fac474a
+  en: 36c2ec37d1e2a831
+  zh: 378493375d737990
 /dafeiyu-personality-plugin-design-2026-11-13/1-conclusion:
-  en: 2694c698dbbc4acd
-  zh: c40d96d1dab6e4af
+  en: de1d55001205076e
+  zh: 652af5cefb93bb4d
 /dafeiyu-personality-plugin-design-2026-11-13/2-old-implementation-exit:
   en: ed4ebfbb62f339f0
   zh: a87634b7a6b7757e
@@ -30,11 +30,11 @@
   en: c874cb611fc49953
   zh: f2ca437e5c2bfa57
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files/3-1-directory:
-  en: 1218606588050787
-  zh: ddd6488931b15be2
+  en: 8c8cc687e05f7a5c
+  zh: 643c4abd3c8bf74f
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files/3-2-personality-md-data-structure:
-  en: 97aee4439a872d4b
-  zh: 1d128be3d5895c34
+  en: 14c8dff8b72cdd01
+  zh: 62ae72d84b4068a0
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files/3-3-output-style-yaml-data-structure:
   en: 162aa6c727444f0d
   zh: f0772d065e65b07f
@@ -45,17 +45,17 @@
   en: d762ac601f6bae6a
   zh: f1f98f071ff883c6
 /dafeiyu-personality-plugin-design-2026-11-13/4-injection-order-and-caching/4-1-order-table:
-  en: 727a726646ab5273
-  zh: 763348d80662a15b
+  en: 7f8f50ef3e4fe04e
+  zh: 2e6bb41c2a38cdc1
 /dafeiyu-personality-plugin-design-2026-11-13/4-injection-order-and-caching/4-2-cache-impact:
-  en: bb8b8fad9327b0d4
-  zh: 9a04ae76e17f2c10
+  en: a4b87c0601e1d516
+  zh: ba9a02a67c009dbc
 /dafeiyu-personality-plugin-design-2026-11-13/5-user-input-tool-based-collection-and-confirmation:
   en: 4021c0b9bcc3ce24
   zh: 6510a9488279974a
 /dafeiyu-personality-plugin-design-2026-11-13/5-user-input-tool-based-collection-and-confirmation/5-1-data-and-classification:
-  en: c20c10070225bc98
-  zh: 54322ff534e3c04f
+  en: 17b16f36ae75fb9e
+  zh: 2fa58a47ef2b7c89
 /dafeiyu-personality-plugin-design-2026-11-13/5-user-input-tool-based-collection-and-confirmation/5-2-personality-analyze:
   en: fd4ff48589f98777
   zh: f91513a4fb594509
@@ -87,17 +87,17 @@
   en: de55a269354bff6c
   zh: 12f68d456f06178a
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-1-form:
-  en: bd30e6d67ff5b172
-  zh: 374bc4be01c0031f
+  en: 0c2d7dcc35664c61
+  zh: 99e73a49d237426d
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-2-tool-interface:
   en: 3b3d6db7e3b6d239
   zh: c7a3c466355174c0
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-3-injection:
-  en: 99fb22629b8e984c
-  zh: 8309d4b9cb1872b1
+  en: 2e9087d05ba115d6
+  zh: a63c4e98275e6df0
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-4-priority:
-  en: 275aa61caf1967af
-  zh: 07dff1ce19643347
+  en: 2be01632e92f46f9
+  zh: 7dd240f74dfd95bc
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-5-acceptance-3-items:
   en: 2615302b564fd333
   zh: 81d4e9928582ed5d
@@ -111,35 +111,35 @@
   en: cc14a80a2415d339
   zh: 96c87aa3875167bf
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-2-configuration-and-injection:
-  en: 79e1ddf7d4e5ce3a
-  zh: 858d56c231dfbf2c
+  en: aba4d36d0dd75bb9
+  zh: 78d84309613c4bb6
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-3-acceptance-3-items:
-  en: 830e6cec6391db56
-  zh: 380296976de90532
+  en: 730c01756f16f4b4
+  zh: 1fa3fd7faa04ecc8
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-4-risks:
-  en: 3f303476d636ed24
-  zh: e1b59fc9c2e2bf97
+  en: 87348a655a64aa49
+  zh: 03c56f4e1d08bdec
 /dafeiyu-personality-plugin-design-2026-11-13/9-data-flow:
   en: 3ad1650d921e4ffa
   zh: 5f2b242a0cab7c65
 /dafeiyu-personality-plugin-design-2026-11-13/10-implementation-order:
-  en: 6ee48ca8578a9e2f
-  zh: 717ea178d3cd9740
+  en: 865fcfca6beaae1a
+  zh: 6cee0f93455cb98f
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine:
   en: 72da9f86165a6bb0
   zh: 3f3212cf22ad2a1d
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine/11-1-packages-and-change-points:
-  en: 7207b6e31511ada4
-  zh: c665fdfb38d0f629
+  en: 78bbc1eea9cca2ed
+  zh: 5803e53a0ed6dee9
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine/11-2-implementation-order-prerequisites:
-  en: 812d1a938046e02d
-  zh: 15595b5a0f70fa2d
+  en: a0e1cb8b3b137b33
+  zh: 8d26caf32831dd8a
 /dafeiyu-personality-plugin-design-2026-11-13/11-prerequisites-for-implementing-on-another-machine/11-3-data-and-paths:
   en: ea31e0c1b704cf2a
   zh: c84d17a36ddfa79c
 /dafeiyu-personality-plugin-design-2026-11-13/12-not-done-in-this-rewrite:
-  en: 95c285ee4cc5e404
-  zh: aa853bacfd695905
+  en: 6376edab46710dd8
+  zh: 2cfc88db52312bc9
 /dafeiyu-personality-plugin-design-2026-11-13/13-decisions-pending:
-  en: 366bc62fc6b49229
-  zh: 9978a5e36bc0557c
+  en: 169450a13c1fa871
+  zh: f98eb7e58955b4a9

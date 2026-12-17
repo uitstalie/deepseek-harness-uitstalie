@@ -40,8 +40,9 @@ The role field is the shared source; tool visibility is enforced centrally by th
 
 ## 5. 690 gating and quota
 
-- Section 690 is omitted for `subagent`; ordinary and super roots use independent `OUTPUT_STYLE.yaml` and `SUPERAGENT_OUTPUT_STYLE.yaml` slots. The existing ordinary file keeps working unchanged.
-- Writing rules: 100 rules / 240 characters / 32 KiB total; only the first 40 enabled rules are resident. The 41st is omitted with `N rule(s) not injected: resident limit is 40.`; no retrieval. These are implemented and tested.
+- Per 10 §3.2, section 690 renders for dialogue seats and is omitted for task seats (including `subagent-slim`); ordinary and super roots use independent `OUTPUT_STYLE.yaml` and `SUPERAGENT_OUTPUT_STYLE.yaml` slots, while task seats keep `harness:seat-brief` and writing rules 695. The existing ordinary file keeps working unchanged.
+- Writing rules: 100 rules / 240 characters / 32 KiB of enabled rule text; the priority line renders when any rule is enabled, and only the first 40 enabled rules are resident. The 41st is omitted with `N rule(s) not injected: resident limit is 40.`; no retrieval. These are implemented and tested.
+- 2026-12-17 (D3): the `commander` preset declares no `role`; preset selection never restricts or hides any preset by role (role is a code-level distinction, separate from personality files). The current super output-style slot still selects `SUPERAGENT_OUTPUT_STYLE.yaml` by `agent.role === 'super'` and stays unchanged; a later task is to decouple role from personality files with a link instead of that direct selection.
 
 ## 6. Tool matrix draft
 
@@ -50,7 +51,7 @@ The role field is the shared source; tool visibility is enforced centrally by th
 | Tool family | Current visibility (filter location) | Suggested role | Why | What a subagent loses |
 |---|---|---|---|---|
 | `personality_analyze` | all agents; `personality/src/api.ts:120` | `subagent`+ | Read-only research | Nothing |
-| `personality_apply` / `write_like_human` | subagent excluded; `personality/src/api.ts:120` | `agent`+ | Global write | No write access (already) |
+| `personality_apply` (`candidates` / `writingRules`) | subagent excluded; `personality/src/api.ts:120` | `agent`+ | Global write | No write access (already) |
 | `manage_rules` / `manage_skills` | agent+; `minRole: agent` | `agent` | Rules/skills management | Hidden from subagent |
 | `memory_write` / `memory_forget` | agent+ (new); `memory/src/tools.ts:42-43` `minRole: agent` | `agent` | Single writer | No write access (newly hidden) |
 | `memory_search` | subagent+ (new); `memory/src/api.ts:273` scope `all`, the tool carries `minRole: subagent` (`memory/src/tools.ts:44`) | `subagent` | Research may need history | Now available; no loss |
