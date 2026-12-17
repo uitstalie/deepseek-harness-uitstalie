@@ -29,12 +29,12 @@ import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import type { Page } from './paging.ts'
 import { pageOf } from './paging.ts'
 import { WorkspaceRecordError, WorkspaceSessionError } from './errors.ts'
+import type { WorkspaceSessionCode } from './errors.ts'
 import { resolveWorkspace, workspaceDirectory } from './scope.ts'
 import { decisionLogPath, listArtifacts, listMessages, listTasks, readTask, writeTask } from './store.ts'
 import type { SessionRosterEntry, TaskRecord } from './records.ts'
 import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileRoster } from './roster.ts'
 import { noteDispatch } from './dispatch.ts'
-import { noteDispatchBudget, requireDispatchBudget } from './budget.ts'
 import { currentTurnOf, oneLine, requireCallerSession } from './tooling.ts'
 import {
   DEFAULT_BOUND_WORK_WINDOW_MS,
@@ -71,13 +71,22 @@ export type WorkspaceSessionAction = (typeof WORKSPACE_SESSION_ACTIONS)[number]
 
 /**
  * Context occupancy, as a percentage of the routed window, at or above which a
- * delivery into a target Session is refused before anything is admitted.
+ * reused target Session is compacted before delivery when it is idle.
  *
  * The workspace routing prompt states the same threshold, so an agent can
- * compact a target before dispatching; the tool enforces it so the step cannot
- * be skipped, and its refusal carries the exact calls that clear the gate.
+ * expect the tool to compact an idle target before reusing it; a running
+ * target is refused so the caller can stop it first.
  */
 export const WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT = 30
+
+/**
+ * Turn count above which a target Session is not reused.
+ *
+ * Reusing a long Session carries stale context and expensive history; the tool
+ * refuses the reuse and points at a fresh Session whose handover names the old
+ * Session and what to check there.
+ */
+export const WORKSPACE_SESSION_REUSE_TURN_LIMIT = 30
 
 /** How a caller asked a message to be delivered. */
 export type SessionDeliveryMode = 'queue' | 'interrupt'
@@ -664,9 +673,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
       + 'nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the '
       + 'workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds '
-      + 'the task\'s state version behind the card reports `stale`. A dispatch that names a `taskId` also counts '
-      + 'against that task\'s budget (three dispatches, 200,000 context tokens, and two hours by default): one that '
-      + 'would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. '
+      + 'the task\'s state version behind the card reports `stale`. '
       + '`start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
@@ -680,12 +687,15 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       + 'is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust '
       + '`get` before addressing a Session. A normal delivery is admitted at the target\'s next turn boundary, '
       + 'and `get` reports a snapshot rather than waiting. A delivery into a Session at or above '
-      + `${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% context occupancy is refused before anything is `
-      + 'admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its '
-      + 'turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` '
-      + '(`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot '
-      + 'shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; '
-      + 'a target the host cannot measure is delivered and marked `unmeasured`. After '
+      + `${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% context occupancy is compacted first when idle and `
+      + 'then reused; when the target is running the delivery is refused before admission '
+      + '(`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more '
+      + `than ${String(WORKSPACE_SESSION_REUSE_TURN_LIMIT)} turns is refused before admission `
+      + '(`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover '
+      + 'that names the old sessionId and what to check there. A compact that reports `compacted: false` or is '
+      + 'rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the '
+      + 'remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to '
+      + 'check; a target the host cannot measure is delivered and marked `unmeasured`. After '
       + 'dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.',
     parameters: {
       action: {
@@ -1016,9 +1026,6 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       if (action === 'start') {
         const model = modelChoiceOf(args)
         const task = requiredText(args.task, 'task', action)
-        if (args.taskId !== undefined) {
-          await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
-        }
         return await startDispatchedSession(ctx, controller, workspace, session, task, 'start', args, model, exec.agent, signal)
       }
 
@@ -1033,18 +1040,11 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
           await assertWorkspaceCapacity(ctx, controller, workspace, undefined, false, action, maxRunningSessions, signal)
-          if (args.taskId !== undefined) {
-            await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
-          }
           return await startDispatchedSession(ctx, controller, workspace, session, text, 'run', args, model, exec.agent, signal)
         }
         const sessionId = String(target.sessionId)
         await assertWorkspaceCapacity(ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal)
-        const observedTokens = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))?.tokens ?? 0
-        if (args.taskId !== undefined) {
-          await requireDispatchBudget(ctx, String(workspace.id), args.taskId, observedTokens, new Date(), signal)
-        }
-        const measured = enforceDispatchContextGate(ctx, sessionId, target.running, action)
+        const reuse = await prepareSessionReuse(ctx, controller, sessionId, target.running, action, signal)
         await applySessionModel(controller, sessionId, model)
         const delivery = decideDelivery(requestedDelivery, target.running)
         const seqFrom = await lastSeqOf(ctx, sessionId)
@@ -1055,7 +1055,6 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           action,
           mode: delivery.used,
           ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens } },
           ...seqFrom === undefined ? {} : { seqFrom },
           role: exec.agent?.role ?? 'agent',
           signal,
@@ -1071,7 +1070,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           : {}
         return {
           workspace: String(workspace.id),
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, measured),
+          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, reuse.measured),
           decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
           ...recorded,
         }
@@ -1191,7 +1190,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
             'WORKSPACE_SESSION_INVALID',
           )
         }
-        const measured = enforceDispatchContextGate(ctx, sessionId, true, action)
+        const reuse = await prepareSessionReuse(ctx, controller, sessionId, true, action, signal)
         await cancelSession(controller, sessionId, 'abort')
         const delivery = decideDelivery('queue', false)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
@@ -1199,7 +1198,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         return {
           workspace: String(workspace.id),
           aborted: { sessionId, accepted: true, resumed: admitted },
-          delivery: deliveryOf(sessionId, 'queue', delivery, false, admitted, measured),
+          delivery: deliveryOf(sessionId, 'queue', delivery, false, admitted, reuse.measured),
         }
       }
 
@@ -1678,7 +1677,6 @@ async function startDispatchedSession(
     action,
     mode: 'queue',
     ...args.taskId === undefined ? {} : { taskId: args.taskId },
-    ...args.taskId === undefined ? {} : { budget: { taskId: args.taskId, observedTokens: 0 } },
     role: agent?.role ?? 'agent',
     signal,
   })
@@ -1737,14 +1735,14 @@ async function deliverToSession(
   agent: Agent | undefined,
   signal: AbortSignal,
 ) {
-  const measured = enforceDispatchContextGate(ctx, sessionId, running, action)
+  const reuse = await prepareSessionReuse(ctx, controller, sessionId, running, action, signal)
   await applySessionModel(controller, sessionId, model)
   const delivery = decideDelivery(requestedDelivery, running)
   const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, agent?.role ?? 'agent', String(caller.id)), signal)
   if (admitted) await noteSessionDispatch(ctx, workspace, caller, sessionId, agent?.role, action)
   return {
     workspace: String(workspace.id),
-    delivery: deliveryOf(sessionId, requestedDelivery, delivery, running, admitted, measured),
+    delivery: deliveryOf(sessionId, requestedDelivery, delivery, running, admitted, reuse.measured),
   }
 }
 
@@ -1998,8 +1996,7 @@ interface DispatchAttempt {
  *
  * The row is appended first, so a dispatch whose ledger write fails never
  * delivers anything. A delivery that throws or is not admitted appends an outcome
- * row and leaves the pending row in place. A dispatch that names a task counts
- * against that task's budget as soon as the row is written.
+ * row and leaves the pending row in place.
  * @param ctx - context carrying the store.
  * @param controller - host Session controller.
  * @param workspace - workspace the dispatch goes into.
@@ -2021,7 +2018,6 @@ async function dispatchWithDecision(
     readonly mode: SessionDeliveryMode
     readonly taskId?: string | undefined
     readonly seqFrom?: number | undefined
-    readonly budget?: { readonly taskId: string; readonly observedTokens: number } | undefined
     readonly role: AgentRole
     readonly signal: AbortSignal
   },
@@ -2035,21 +2031,6 @@ async function dispatchWithDecision(
     ...dispatcherTurn === undefined ? {} : { dispatcherTurn },
   }
   const decision = await recordDecisionOrFail(ctx, workspace, caller, record, input.signal)
-  if (input.budget !== undefined) {
-    try {
-      await noteDispatchBudget(ctx, String(workspace.id), input.budget.taskId, input.budget.observedTokens, decision.at, {
-        session: caller,
-        signal: input.signal,
-      })
-    } catch (error: unknown) {
-      ctx.logger.warn(
-        'workspace-tools: budget usage for task %s in workspace %s was not recorded: %s',
-        input.budget.taskId,
-        String(workspace.id),
-        messageOf(error),
-      )
-    }
-  }
   let admitted: boolean
   try {
     admitted = await admit(
@@ -2687,63 +2668,169 @@ function sessionContextUsageOf(
 }
 
 /**
- * Refuse a delivery into a target Session whose context is at or above the
- * dispatch gate, before anything is admitted or cancelled.
+ * Build the copyable new-Session call that carries a handover naming the old
+ * Session and what to check there.
+ * @param sessionId - old Session that is not reused.
+ * @returns JSON for a new-Session dispatch with the handover text.
+ */
+function reuseHandoverCall(sessionId: string): string {
+  return JSON.stringify({
+    action: 'run',
+    new_session: true,
+    text: `Handover: old sessionId=${sessionId}; what to check: <what you need from the old Session>.`,
+  })
+}
+
+/**
+ * Refuse reuse of a Session whose turn count exceeds the reuse limit.
+ * @param sessionId - target Session.
+ * @param turns - turn count read from the Session log.
+ * @param action - delivery action that was refused.
+ * @returns the refusal; nothing was delivered.
+ */
+function turnLimitError(sessionId: string, turns: number, action: WorkspaceSessionAction): WorkspaceSessionError {
+  const handover = reuseHandoverCall(sessionId)
+  const cancelNote = action === 'abort' ? ' The running turn was not cancelled; use stop to cancel it, then ' : ' '
+  return new WorkspaceSessionError(
+    `the delivery to Session ${sessionId} was refused before admission: sessionId=${sessionId}, `
+    + `turns=${String(turns)}, limit=${String(WORKSPACE_SESSION_REUSE_TURN_LIMIT)}. Nothing was delivered.`
+    + `${cancelNote}Do not reuse this Session: start a new Session with ${handover} and let it explore the old `
+    + 'Session; the handover must state the old sessionId and what to check there.',
+    'WORKSPACE_SESSION_TURN_LIMIT',
+  )
+}
+
+/**
+ * Refuse a delivery into a running target whose context is at or above the gate.
+ * @param sessionId - target Session.
+ * @param usage - measured occupancy of the target.
+ * @param action - delivery action that was refused.
+ * @returns the refusal; nothing was delivered or cancelled.
+ */
+function contextGateError(
+  sessionId: string,
+  usage: MeasuredContextUsage,
+  action: WorkspaceSessionAction,
+): WorkspaceSessionError {
+  const stop = JSON.stringify({ action: 'stop', sessionId })
+  const handover = reuseHandoverCall(sessionId)
+  const nextStep = action === 'abort'
+    ? 'deliver the text with `append` instead of retrying `abort`'
+    : 'retry this call'
+  return new WorkspaceSessionError(
+    `the delivery to Session ${sessionId} was refused before admission: sessionId=${sessionId}, `
+    + `percent=${String(usage.percent)}, tokens=${String(usage.tokens)}, window=${String(usage.window)}, `
+    + `threshold=${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}. Nothing was delivered or cancelled. `
+    + `The target is running: call workspace_sessions with ${stop} first, then ${nextStep}; an idle target is `
+    + 'compacted before reuse. If compaction cannot shrink it, start a new Session with '
+    + `${handover} and let it explore the old Session; the handover must state the old sessionId and what to `
+    + 'check there.',
+    'WORKSPACE_SESSION_CONTEXT_GATE',
+  )
+}
+
+/**
+ * Refuse reuse when compaction before reuse fails or cannot shrink the target.
+ * @param sessionId - target Session.
+ * @param error - compaction failure that stopped the reuse.
+ * @returns the refusal with the same code and a new-Session handover remedy.
+ */
+function reuseCompactionError(sessionId: string, error: WorkspaceSessionError): WorkspaceSessionError {
+  const handover = reuseHandoverCall(sessionId)
+  const code: WorkspaceSessionCode = error.code === 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION'
+    || error.code === 'WORKSPACE_SESSION_UNAVAILABLE'
+    ? error.code
+    : 'WORKSPACE_SESSION_INVALID'
+  return new WorkspaceSessionError(
+    `reuse of Session ${sessionId} requires compaction before delivery, but compaction failed `
+    + `(code=${error.code}): ${error.message}. Nothing was delivered. If compaction cannot shrink it, do not `
+    + `retry it: start a new Session with ${handover} and let it explore the old Session; the handover must `
+    + 'state the old sessionId and what to check there.',
+    code,
+  )
+}
+
+/**
+ * Count the turns a target Session's log recorded, for the reuse limit.
+ * @param ctx - context carrying session-query and the logger.
+ * @param sessionId - target Session.
+ * @param signal - cancellation for the observation.
+ * @returns the number of recorded turns, or undefined when the log cannot be observed.
+ */
+async function sessionTurnCountOf(
+  ctx: Context,
+  sessionId: string,
+  signal: AbortSignal | undefined,
+): Promise<number | undefined> {
+  try {
+    using observation = await ctx.sessionQuery.observeSession(SessionId(sessionId), {
+      projectionMode: 'none',
+      ...signal === undefined ? {} : { signal },
+    })
+    let turns = 0
+    for (const event of await observation.data.readEvents()) {
+      if (event.type === 'turn/start') turns += 1
+    }
+    return turns
+  } catch (error: unknown) {
+    ctx.logger.debug(
+      'workspace-tools: could not count turns of %s for reuse: %s',
+      sessionId,
+      messageOf(error),
+    )
+    return undefined
+  }
+}
+
+/**
+ * Apply the reuse rules to an existing target Session before delivery.
  *
- * The measurement is the roster's own figure, and a target the host cannot
- * measure is let through rather than guessed at; the caller reports that as
- * `unmeasured` on the delivery. The refusal names the exact next calls as
- * copyable JSON, because an agent cannot infer the stop-compact-retry order
- * from an occupancy percentage alone.
- *
- * Compaction may itself refuse: `code=summary` means no smaller summary is
- * possible, so the remedy switches to a new Session with a handover task
- * instead of a retry loop; `code=busy` means the turn still runs or another
- * compaction holds the lock.
- * @param ctx - context carrying the Agent registry and the token meter.
+ * A target with more turns than the reuse limit is never reused. A target at
+ * or above the context gate is compacted first when idle and then reused; a
+ * running target is refused so the caller can stop it first. Compaction
+ * failures never fall through to delivery.
+ * @param ctx - context carrying the Agent registry, token meter, and compaction seam.
+ * @param controller - host Session controller.
  * @param sessionId - resolved target Session.
  * @param running - whether the target's turn is running at the call.
- * @param action - delivery action the gate refused, so an abort is not told to retry a now-idle abort.
- * @returns whether the target was measured; false when the gate could not apply.
- * @throws WorkspaceSessionError when the measured occupancy is at or above the gate.
+ * @param action - delivery action that is reusing the Session.
+ * @param signal - cancellation for the turn read and compaction.
+ * @returns whether the target was measured.
+ * @throws WorkspaceSessionError when the turn limit, context gate, or compaction refuses reuse.
  */
-function enforceDispatchContextGate(
+async function prepareSessionReuse(
   ctx: Context,
+  controller: SessionControllerLike,
   sessionId: string,
   running: boolean,
   action: WorkspaceSessionAction,
-): boolean {
+  signal: AbortSignal | undefined,
+): Promise<{ readonly measured: boolean }> {
+  const turns = await sessionTurnCountOf(ctx, sessionId, signal)
+  if (turns !== undefined && turns > WORKSPACE_SESSION_REUSE_TURN_LIMIT) {
+    throw turnLimitError(sessionId, turns, action)
+  }
   const usage = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))
-  if (usage === undefined) return false
-  const percent = usage.percent
-  if (percent < WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT) return true
-  const compact = JSON.stringify({ action: 'compact', sessionId })
-  const stop = JSON.stringify({ action: 'stop', sessionId })
-  const handover = JSON.stringify({
-    action: 'run',
-    new_session: true,
-    text: 'replace with: what was done; current state; key file paths; next step',
-  })
-  const retry = action === 'abort'
-    ? 'deliver the text with `append` instead of retrying `abort`'
-    : 'retry this call'
-  const cannotShrink = 'rejected with code=summary (WORKSPACE_SESSION_COMPACT_NO_REDUCTION) '
-    + 'or reports compacted=false'
-  const remedy = running
-    ? `call workspace_sessions with ${stop} to end the running turn, then with ${compact}, then ${retry}. `
-      + `If that compaction is ${cannotShrink}, do not retry it: start a new Session with ${handover} and `
-      + 'continue there. A compaction rejected with code=busy means the turn is still running or another '
-      + 'compaction holds the lock: wait or stop it, then compact again.'
-    : `call workspace_sessions with ${compact}, then ${retry}. `
-      + `If that compaction is ${cannotShrink}, do not retry it: start a new Session with ${handover} and `
-      + 'continue there.'
-  throw new WorkspaceSessionError(
-    `the delivery to Session ${sessionId} was refused before admission: sessionId=${sessionId}, `
-    + `percent=${String(percent)}, tokens=${String(usage.tokens)}, window=${String(usage.window)}, `
-    + `threshold=${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}. Nothing was delivered. `
-    + `remedy: ${remedy}.`,
-    'WORKSPACE_SESSION_CONTEXT_GATE',
-  )
+  if (usage === undefined) return { measured: false }
+  if (usage.percent < WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT) return { measured: true }
+  if (running) throw contextGateError(sessionId, usage, action)
+  let outcome: CompactionOutcome
+  try {
+    outcome = await compactWorkspaceSession(ctx, controller, sessionId, signal)
+  } catch (error: unknown) {
+    if (error instanceof WorkspaceSessionError) throw reuseCompactionError(sessionId, error)
+    throw error
+  }
+  if (!outcome.compacted) {
+    throw reuseCompactionError(
+      sessionId,
+      new WorkspaceSessionError(
+        'the Session could not be compacted to a smaller history',
+        'WORKSPACE_SESSION_COMPACT_NO_REDUCTION',
+      ),
+    )
+  }
+  return { measured: true }
 }
 
 /**

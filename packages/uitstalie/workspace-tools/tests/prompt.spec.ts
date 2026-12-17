@@ -14,7 +14,10 @@ import {
   workspaceDirectoryText,
   workspaceRoutingText,
 } from '../src/prompt.ts'
-import { WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT } from '../src/sessions.ts'
+import {
+  WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT,
+  WORKSPACE_SESSION_REUSE_TURN_LIMIT,
+} from '../src/sessions.ts'
 import { TestWorkspace, TestWorkspaceRegistry } from './harness.ts'
 
 /** One context carrying the given registry, when the caller mounts one. */
@@ -65,6 +68,9 @@ test('the routing rules state the reply, question, and dispatch rules', () => {
   expect(text).toContain('Reply at most once per request')
   expect(text).toContain(`\`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}%`)
   expect(text).toContain('WORKSPACE_SESSION_CONTEXT_GATE')
+  expect(text).toContain(`more than ${String(WORKSPACE_SESSION_REUSE_TURN_LIMIT)} turns`)
+  expect(text).toContain('WORKSPACE_SESSION_TURN_LIMIT')
+  expect(text).toContain('compacted first when idle and then reused')
   expect(text).toContain('wait for that turn to end')
   expect(text).toContain('do not use a queued message as a substitute for an interrupt')
   expect(text).toContain('`admitted` and `accepted` mean the host accepted the delivery, not that the target read it')

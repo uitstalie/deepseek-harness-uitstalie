@@ -153,6 +153,38 @@ function installMeter(mounted: WorkspaceToolsHarness, tokens: number, window: nu
   } as never)
 }
 
+/**
+ * Append `turns` recorded turns to one Session log.
+ * @param agent - Session owner.
+ * @param turns - number of turn/start events to append.
+ */
+function appendTurns(agent: Agent, turns: number): void {
+  for (let turn = 1; turn <= turns; turn += 1) {
+    agent.session.append([['turn/start', { turn }] as never])
+  }
+}
+
+/**
+ * Install a recording manual-compaction engine for the reuse gate.
+ * @param mounted - mounted composition.
+ * @param options - optional failure or no-op behavior.
+ * @returns the recorded call count.
+ */
+function installCompaction(
+  mounted: WorkspaceToolsHarness,
+  options: { readonly error?: unknown; readonly noReduction?: boolean } = {},
+): { calls: number } {
+  const state = { calls: 0 }
+  mounted.ctx.provide('compaction' as never, {
+    compactNow: async () => {
+      state.calls += 1
+      if (options.error !== undefined) throw options.error
+      return options.noReduction === true ? null : { shadowedTokenCount: 5 }
+    },
+  } as never)
+  return state
+}
+
 /** The parsed body of one successful lifecycle result. */
 type DeliveryView = {
   delivery: {
@@ -208,9 +240,10 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-test('a 31% idle target is refused before admission with a compact remedy', async () => {
+test('a 31% idle target is compacted before reuse and then delivered', async () => {
   await targetAgent('gate-idle', false)
   installMeter(mounted, 310, 1000)
+  const compaction = installCompaction(mounted)
 
   // The roster reports the same measurement the gate enforces.
   const listed = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
@@ -226,21 +259,18 @@ test('a 31% idle target is refused before admission with a compact remedy', asyn
     append: { action: 'append', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
     prompt: { action: 'prompt', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
   }
+  let expectedCalls = 0
   for (const [action, args] of Object.entries(attempts)) {
-    const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', args)
-    expect(refused.isError, `${action} must be refused at 31%`).toBe(true)
-    expect(refused).toMatchObject({ error: { info: { code: 'WORKSPACE_SESSION_CONTEXT_GATE' } } })
-    const body = textOf(refused)
-    expect(body).toContain('sessionId=gate-idle')
-    expect(body).toContain('percent=31')
-    expect(body).toContain('tokens=310')
-    expect(body).toContain('window=1000')
-    expect(body).toContain('threshold=30')
-    expect(body).toContain('{"action":"compact","sessionId":"gate-idle"}')
-    expect(body).not.toContain('"action":"stop"')
-    expect(body).toContain('Nothing was delivered')
+    const delivered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', args)
+    expectedCalls += 1
+    expect(delivered.isError, `${action} must compact and deliver: ${textOf(delivered)}`).toBe(false)
+    expect((valueOf(delivered) as DeliveryView).delivery).toMatchObject({
+      sessionId: 'gate-idle',
+      accepted: true,
+    })
+    expect(compaction.calls).toBe(expectedCalls)
   }
-  expect(controller.prompts).toHaveLength(0)
+  expect(controller.prompts).toHaveLength(3)
 })
 
 test('a 29% target is delivered', async () => {
@@ -284,10 +314,9 @@ test('a running target is told to stop before compacting, and abort cancels noth
   expect(refused.isError).toBe(true)
   const body = textOf(refused)
   const stop = body.indexOf('{"action":"stop","sessionId":"gate-running"}')
-  const compact = body.indexOf('{"action":"compact","sessionId":"gate-running"}')
   expect(stop).toBeGreaterThanOrEqual(0)
-  expect(compact).toBeGreaterThan(stop)
   expect(body).toContain('then retry this call')
+  expect(body).toContain('compacted before reuse')
 
   // abort would cancel the running turn first; the gate must refuse before that.
   const aborted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
@@ -295,6 +324,7 @@ test('a running target is told to stop before compacting, and abort cancels noth
   })
   expect(aborted.isError).toBe(true)
   expect(textOf(aborted)).toContain('{"action":"stop","sessionId":"gate-running"}')
+  expect(textOf(aborted)).toContain('deliver the text with `append`')
   expect(controller.cancelled).toHaveLength(0)
   expect(controller.prompts).toHaveLength(0)
 })
@@ -352,6 +382,10 @@ test('a compaction that cannot shrink the history points at a new Session with a
   expect(busy).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_SESSION_INVALID' } } })
   expect(textOf(busy)).toContain('code=busy')
 
+  failure = Object.assign(new Error('manual compaction could not produce a smaller summary'), {
+    name: 'ManualCompactionError',
+    code: 'summary',
+  })
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
     action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink', text: 'do the task',
   })
@@ -359,8 +393,68 @@ test('a compaction that cannot shrink the history points at a new Session with a
   const body = textOf(refused)
   expect(body).toContain('WORKSPACE_SESSION_COMPACT_NO_REDUCTION')
   expect(body).toContain('"new_session":true')
-  expect(body).toContain('replace with: what was done; current state; key file paths; next step')
+  expect(body).toContain('old sessionId=gate-no-shrink')
+  expect(body).toContain('what to check')
   expect(controller.prompts).toHaveLength(0)
+})
+
+test('a compaction that reports compacted=false does not deliver and points at a new Session', async () => {
+  await targetAgent('gate-no-compact', false)
+  installMeter(mounted, 310, 1000)
+  installCompaction(mounted, { noReduction: true })
+
+  const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-compact', text: 'do the task',
+  })
+  expect(refused).toMatchObject({
+    isError: true,
+    error: { info: { code: 'WORKSPACE_SESSION_COMPACT_NO_REDUCTION' } },
+  })
+  const body = textOf(refused)
+  expect(body).toContain('compacted to a smaller history')
+  expect(body).toContain('"new_session":true')
+  expect(body).toContain('old sessionId=gate-no-compact')
+  expect(body).toContain('what to check')
+  expect(controller.prompts).toHaveLength(0)
+})
+
+test('a target with more than 30 turns is refused before reuse with a handover naming old sessionId', async () => {
+  const target = await targetAgent('gate-turn-limit', false)
+  appendTurns(target, 31)
+  installMeter(mounted, 100, 1000)
+
+  for (const args of [
+    { action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+    { action: 'append', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+    { action: 'prompt', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+  ]) {
+    const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', args)
+    expect(refused).toMatchObject({
+      isError: true,
+      error: { info: { code: 'WORKSPACE_SESSION_TURN_LIMIT' } },
+    })
+    const body = textOf(refused)
+    expect(body).toContain('sessionId=gate-turn-limit')
+    expect(body).toContain('turns=31')
+    expect(body).toContain('limit=30')
+    expect(body).toContain('"new_session":true')
+    expect(body).toContain('old sessionId=gate-turn-limit')
+    expect(body).toContain('what to check')
+    expect(body).toContain('Nothing was delivered')
+  }
+  expect(controller.prompts).toHaveLength(0)
+})
+
+test('a target with 30 turns is still reused', async () => {
+  const target = await targetAgent('gate-turn-boundary', false)
+  appendTurns(target, 30)
+  installMeter(mounted, 100, 1000)
+
+  const delivered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-turn-boundary', text: 'do the task',
+  })
+  expect(delivered.isError, textOf(delivered)).toBe(false)
+  expect(controller.prompts).toHaveLength(1)
 })
 
 test('the gate exempts start, a run that starts a new Session, and fork', async () => {
