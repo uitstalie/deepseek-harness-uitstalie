@@ -53,6 +53,8 @@ const PRODUCT_SECTIONS: readonly string[] = [
   'capabilities',
   // uitstalie-deepseek-flash, 2026/10/28, DH-316, DH-310 的 memory 段进入 roster
   'memory',
+  // Local personality settings sections follow the memory section.
+  'output-style', 'writing-rules',
 ]
 // END uitstalie-deepseek-flash
 /** Onboarding steps the web-app roster registers, in coordinator order; both come from ui-settings-models. */

@@ -4,6 +4,8 @@ profile: headless
 composition: persistent-pwsh
 recording: live
 header:
+  toolSchemasSource: persistent-pwsh-padded-completion
+  systemPromptSource: persistent-pwsh-padded-completion
   class: persistent-pwsh
   pin: true
 platform: pwsh
