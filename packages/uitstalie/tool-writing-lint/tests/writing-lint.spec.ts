@@ -228,6 +228,13 @@ describe('writing_lint tool', () => {
 
     const paths = await file('查看 packages/sandbox/sandbox-policy 的说明。\n', 'paths.md')
     expect((await lintFiles({ files: [paths] })).results[0]?.hits.some(hit => hit.check === 'shorthand.path_flood')).toBe(true)
+
+    const scheme = await file('# 标题\n\n前置说明。\n\nI1. 按步骤处理结果。\n', 'scheme.md')
+    const schemeHits = (await lintFiles({ files: [scheme] })).results[0]?.hits ?? []
+    expect(schemeHits.some(hit => hit.check === 'shorthand.code_line' && hit.message.startsWith('I1. —'))).toBe(true)
+
+    const splitPaths = await file('先查看 a/b 的说明\n再查看 c/d 的说明\n', 'split-paths.md')
+    expect((await lintFiles({ files: [splitPaths] })).results[0]?.hits.some(hit => hit.check === 'shorthand.path_flood')).toBe(false)
   })
 
   it('explains acronyms in parentheses and keeps the two prompt-only writing rules', async () => {

@@ -63,9 +63,9 @@
 
 | 检查项 | 判据 | 级别 |
 |---|---|---|
-| `shorthand.abbrev` | 正文里未解释的全大写缩写（≥8 字符，如跨下划线常量名） | warn |
+| `shorthand.abbrev` | 正文里未解释的 2–6 字符全大写缩写与 ≥8 字符长常量名（含下划线），括号或“即/指”解释与常见技术缩写豁免 | warn |
 | `shorthand.stage` | 阶段代号（`Phase 2`、`阶段3`、`[PS]\d` 形态） | warn |
-| `shorthand.symbol` | 正文中的箭头与数学符号（`→ ← ≈ Δ ⇒ ≥ ≤`），图表与公式块豁免 | info |
+| `shorthand.symbol` | 正文中的箭头与数学符号（`→ ← ≈ Δ ⇒ ≥ ≤`、`->` `<-`），图表与公式块豁免 | info |
 | `shorthand.code_line` | 行首方案编号（`[I-Z]\d+[.、]` 之类）与连续两个缩写 | warn |
 | `shorthand.path_flood` | 单句出现三段以上路径，建议移到括号或附录 | info |
 

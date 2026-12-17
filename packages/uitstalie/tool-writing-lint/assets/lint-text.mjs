@@ -310,6 +310,7 @@ function proseOf(p, kind) {
       off += line.length + 1;
     }
   }
+  for (let i = 0; i < src.length; i++) if (src[i] === '\n') out[i] = '\n';
   return out.join('');
 }
 

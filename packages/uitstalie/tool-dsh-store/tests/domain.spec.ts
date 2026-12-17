@@ -2,7 +2,7 @@
  * Domain store tools: `manage_rules` and `manage_skills`, their capability
  * defaults, namespace validation, and namespace isolation.
  */
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +43,11 @@ afterEach(async () => {
 
 /** Mount the store plugin with optional capability configuration and one agent. */
 async function mount(
-  options: { readonly capabilities?: Record<string, { readonly enabled: boolean }>; readonly mode?: 'read-only' | 'workspace-write' } = {},
+  options: {
+    readonly capabilities?: Record<string, { readonly enabled: boolean }>
+    readonly mode?: 'read-only' | 'workspace-write'
+    readonly beforeAgent?: (ctx: Context) => void
+  } = {},
 ): Promise<{ ctx: Context; agent: Agent }> {
   const ctx = new Context()
   contexts.push(ctx)
@@ -54,6 +58,7 @@ async function mount(
   await ctx.plugin(StoreAtom, {})
   await ctx.plugin(Dafeiyu, options.capabilities === undefined ? {} : { capabilities: options.capabilities })
   await ctx.plugin(Store)
+  options.beforeAgent?.(ctx)
   const agent = await harness.create(SessionId(`domain-${++callCounter}`), {}, { cwd: project })
   return { ctx, agent }
 }
@@ -91,12 +96,21 @@ test('defaults enable only the domain capabilities and expose no generic store t
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
 })
 
-test('a legacy store capability config cannot register the generic tool', async () => {
-  const { ctx, agent } = await mount({ capabilities: { store: { enabled: true } } })
+test('a legacy store capability config reports a missing capability and cannot register the generic tool', async () => {
+  const warnings: unknown[][] = []
+  const { ctx, agent } = await mount({
+    capabilities: { store: { enabled: true } },
+    beforeAgent: (context) => {
+      vi.spyOn(context.logger, 'warn').mockImplementation((...args: unknown[]) => { warnings.push(args) })
+    },
+  })
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   expect(ctx.dafeiyu.status().find(entry => entry.id === 'store'))
     .toMatchObject({ present: false, state: 'missing' })
+  expect(warnings).toHaveLength(1)
+  expect(warnings[0]?.[0]).toBe('dafeiyu: capability "%s" is configured but no provider registered; its plugin row may be absent or disabled')
+  expect(warnings[0]?.[1]).toBe('store')
 })
 
 test('domain tools refuse writes outside their own namespace', async () => {
