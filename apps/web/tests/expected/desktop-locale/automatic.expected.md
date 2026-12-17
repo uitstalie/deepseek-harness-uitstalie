@@ -8,6 +8,8 @@
     - button "Agent 预设"
     - button "能力"
     - button "Memory"
+    - button "输出风格"
+    - button "写作规则"
   - button "打开配置文件"
   - button "关闭"
   - heading "通用设置" [level=2]

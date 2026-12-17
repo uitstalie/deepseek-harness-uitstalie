@@ -856,7 +856,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
         name: 'scaffold', dir: profileDir, patchPath: profile.patchPath, installAnchor: INSTALL_ANCHOR,
         ...options.profile?.packageManager === undefined ? {} : { packageManager: options.profile.packageManager },
         cwd: workspaceCwd, home: harnessHome,
-        startedBundles: loadProfileDirectory('dsh', profileDir, INSTALL_ANCHOR).layers.map(layer => layer.packageName),
+        startedBundles: loadProfileDirectory('dsh', profileDir, INSTALL_ANCHOR, { recordBundleFailures: true }).layers.map(layer => layer.packageName),
         overlayPaths: [overlayPath], telemetryDisabledEnv: undefined,
       }
       // HMR gates file-driven reloads on application readiness, which the
@@ -878,7 +878,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       },
     })
     // Like the launcher, resolve the dependencies of every selected bundle, not only the extra install anchors.
-    const selectedLayers = loadProfileDirectory('dsh', profileDir, INSTALL_ANCHOR).layers
+    const selectedLayers = loadProfileDirectory('dsh', profileDir, INSTALL_ANCHOR, { recordBundleFailures: true }).layers
     const resolution = await createRuntimeResolution({
       ...resolutionOptions, profile: { ...profile, layers: [...profile.layers, ...selectedLayers] },
     })
@@ -886,7 +886,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       resolution,
     })
     await ctx.plugin(Loader)
-    await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext))
+    await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext, undefined, { recordBundleFailures: true }))
     await ctx.loader.await()
     const dafeiyu = ctx.get('dafeiyu')
     if (dafeiyu !== undefined) {

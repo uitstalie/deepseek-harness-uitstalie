@@ -4,6 +4,7 @@ profile: sdk
 composition: sdk-background-wait
 recording: authored
 header:
+  systemPromptSource: desktop-context
   class: sdk-background-wait
   pin: true
 replay:

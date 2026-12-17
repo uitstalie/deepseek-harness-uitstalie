@@ -234,11 +234,12 @@ describe('sessionStats wall-time fold (controlled timestamps)', () => {
     ])).toEqual(totals({ turns: 1, steps: 1, llmMs: 4_000, ttftMs: 200, ttftSteps: 1 }))
   })
 
-  it('resumes a version 1 checkpoint between attempts with the same totals as full replay', () => {
+  it('resumes a version 2 checkpoint between attempts with the same totals as full replay', () => {
     const unit = sessionStatsProjectionDefinition
-    expect(unit.stateVersion).toBe(1)
+    expect(unit.stateVersion).toBe(2)
     const checkpoint = unit.stateSchema.parse({
       ...totals(),
+      clockDiscontinuities: 0,
       lastTurn: null,
       openStep: { turn: 1, step: 1, startTime: 1_000, firstTokenTime: 1_200 },
       pendingCalls: {},

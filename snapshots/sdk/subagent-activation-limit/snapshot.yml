@@ -4,6 +4,7 @@ profile: sdk
 composition: subagent-activation-limit
 recording: authored
 header:
+  toolSchemasSource: text-turn
   class: subagent-activation-limit
   pin: true
   promptChanges: 1

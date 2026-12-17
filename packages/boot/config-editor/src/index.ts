@@ -108,7 +108,7 @@ export class ConfigEditor extends Service {
 
   private load() {
     const context = this.ownerContext.profileContext
-    const profile = loadProfileDirectory('dsh', context.dir, context.installAnchor)
+    const profile = loadProfileDirectory('dsh', context.dir, context.installAnchor, { recordBundleFailures: true })
     const home = loadOptionalPatches('dsh', this.homePatchPath) ?? []
     const prefix = [...profile.layers.flatMap(layer => layer.patches), ...profile.patches]
     const { index } = applyEntryPatches([], structuredClone([...prefix, ...home]))
@@ -168,7 +168,7 @@ export class ConfigEditor extends Service {
    */
   async insert(row: { id: string; name: string; config: Record<string, unknown> }): Promise<void> {
     await this.exclusive(async () => {
-      const beforePatches = readProfilePatches('dsh', this.ownerContext.profileContext)
+      const beforePatches = readProfilePatches('dsh', this.ownerContext.profileContext, undefined, { recordBundleFailures: true })
       await this.reconcile(beforePatches)
       if (flatten(composeEntries([beforePatches], (message) => { this.ownerContext.logger.warn(message) }))
         .some(existing => existing.id === row.id)) {
@@ -270,7 +270,7 @@ export class ConfigEditor extends Service {
    */
   private async synchronize(entry: Entry): Promise<PatchOptions[]> {
     if (!this.entries().includes(entry)) throw new Error('Configuration entry is no longer available')
-    const patches = readProfilePatches('dsh', this.ownerContext.profileContext)
+    const patches = readProfilePatches('dsh', this.ownerContext.profileContext, undefined, { recordBundleFailures: true })
     await this.reconcile(patches)
     if (!this.entries().includes(entry)) throw new Error('Configuration entry changed during reload')
     return patches
@@ -326,12 +326,12 @@ export class ConfigEditor extends Service {
     const profile = this.ownerContext.profileContext
     let patches: PatchOptions[]
     if (home === undefined) {
-      const loaded = loadProfileDirectory('dsh', profile.dir, profile.installAnchor)
+      const loaded = loadProfileDirectory('dsh', profile.dir, profile.installAnchor, { recordBundleFailures: true })
       patches = readProfilePatches('dsh', profile, { ...loaded, patches: edited })
     } else {
       // Home config edits leave insert nodes intact. Reuse their anchored names from the Loader's parsed layer.
       const prefix = [...home.prefix, ...home.patches]
-      const current = [readProfilePatches('dsh', profile), readFileSync(target, 'utf8'), beforePatches.slice(0, prefix.length)]
+      const current = [readProfilePatches('dsh', profile, undefined, { recordBundleFailures: true }), readFileSync(target, 'utf8'), beforePatches.slice(0, prefix.length)]
       if (!isDeepStrictEqual(current, [beforePatches, before, prefix])) {
         throw new Error('Configuration changed during the edit; reload and try again')
       }

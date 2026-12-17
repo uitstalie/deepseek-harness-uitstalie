@@ -4,6 +4,7 @@ profile: sdk
 composition: image
 recording: authored
 header:
+  toolSchemasSource: session-resume
   class: sdk-image
   pin: true
 input:

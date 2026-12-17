@@ -4,6 +4,8 @@ profile: sdk
 composition: subagent-send-message
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: approval
   class: subagent-send-message
   pin: true
   childSystemPrompts: [1]

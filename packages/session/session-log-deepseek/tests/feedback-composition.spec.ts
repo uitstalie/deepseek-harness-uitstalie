@@ -197,7 +197,8 @@ it('reports available shell environment facts without blocking the first request
       expect(cached.shellImpl).toBe('gnu-bash')
       expect(cached.shellVersion).toMatch(/^\d+\.\d+/u)
     } else {
-      expect(cached.sandboxRunner).toBe('windows-acl')
+      // This branch disables the Windows ACL runner; no runner fact is available.
+      expect(cached.sandboxRunner).toBeUndefined()
     }
   })
 

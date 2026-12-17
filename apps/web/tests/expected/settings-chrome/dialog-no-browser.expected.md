@@ -9,6 +9,8 @@
     - button "Remote connection"
     - button "Capabilities"
     - button "Memory"
+    - button "Output style"
+    - button "Writing rules"
   - button "Open configuration file"
   - button "Close"
   - heading "General" [level=2]

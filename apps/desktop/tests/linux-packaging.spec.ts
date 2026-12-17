@@ -48,7 +48,7 @@ describe('Linux package icons', () => {
     const metadata = JSON.parse(
       await readFile(new URL('../package.json', import.meta.url), 'utf8'),
     ) as { readonly desktopName?: string }
-    expect(metadata.desktopName).toBe('deepseek-ai-dsh-desktop')
+    expect(metadata.desktopName).toBe('deepseek-harness.desktop')
     const posttrans = fileURLToPath(new URL('../packaging/linux/posttrans.sh', import.meta.url))
     expect(config.rpm.fpm).toEqual([
       '--rpm-posttrans',

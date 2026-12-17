@@ -4,6 +4,8 @@ profile: headless
 composition: session-query
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: text-turn
   class: session-query
   pin: true
 replay:

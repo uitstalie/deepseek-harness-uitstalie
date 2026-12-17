@@ -4,6 +4,7 @@ profile: sdk
 composition: default
 recording: authored
 header:
+  toolSchemasSource: text-turn
   class: sdk-default
   pin: true
 workspace:

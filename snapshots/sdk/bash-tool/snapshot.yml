@@ -4,5 +4,7 @@ profile: sdk
 composition: sdk-default
 recording: live
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: text-turn
   class: sdk-default
   pin: true

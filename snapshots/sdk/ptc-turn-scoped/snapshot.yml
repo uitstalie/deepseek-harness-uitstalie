@@ -4,5 +4,6 @@ profile: sdk
 composition: ptc
 recording: authored
 header:
+  toolSchemasSource: session/ptc-turn-scoped
   class: sdk-ptc-scoped
   pin: true

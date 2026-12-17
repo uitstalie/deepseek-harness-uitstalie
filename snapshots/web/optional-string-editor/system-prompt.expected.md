@@ -308,7 +308,7 @@ interface ToolArgsMap {
     /** Maximum candidates to return, 1-20; defaults to 10. */
     maxCandidates?: number;
   } & Record<string, JsonValue>;
-  /** Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after the user explicitly asks to apply the change and pass confirm: true. This tool never learns automatically and is available only to a root agent. */
+  /** Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after the user explicitly asks to apply the change and pass confirm: true. This tool never learns automatically and is available only to a root agent. Writing-rule writes retry once internally on a stale conflict; if the retry still fails as stale, call list for the latest state before retrying. */
   personality_apply: {
     /** Confirmed candidates to write, 1-20; each needs exact evidence and is rejected individually on failure. Pass this or writingRules, not both. */
     candidates?: ({
@@ -323,7 +323,7 @@ interface ToolArgsMap {
         turn?: number;
       }[];
     })[];
-    /** One WRITING_RULES.yaml action. The change affects every agent; pass this or candidates, not both. */
+    /** One WRITING_RULES.yaml action. A change is global: it takes effect immediately for the calling agent, and other active agents pick it up when they are reassembled; pass this or candidates, not both. */
     writingRules?: {
       /** list/preview need no other field; add needs text; update needs id and accepts text/order/enabled; remove and enable/disable need id. */
       action: "list" | "add" | "update" | "remove" | "enable" | "disable" | "preview";
@@ -383,6 +383,17 @@ interface ToolArgsMap {
   read_image: {
     /** Path to the image file, resolved by the filesystem backend. */
     file_path: string;
+  } & Record<string, JsonValue>;
+  /** Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the user input is confirmed. Two rules govern the signal: silence never means agreement (a missing reply, a default option, or following your suggestion is unconfirmed), and strong pushback is the strongest negative signal (stop immediately, withdraw earlier confirmation, ask what was misunderstood). Clicking an option only authorizes; it never proves understanding. For irreversible work, only a restatement in the user's own words or independent evidence consistent with the plan counts as confirmation. The tool writes no state, changes no file, and blocks no other tool. */
+  read_inputs: {
+    /** The user message verbatim; do not paraphrase it. */
+    user_text: string;
+    /** One line naming the heaviest action you plan (for example: change production service.py:172). */
+    planned_action: string;
+    /** Workspace id used for rules, records, and history; defaults to the caller's. */
+    workspace?: string;
+    /** Related session ids or document paths you already know. */
+    history_hint?: string[];
   } & Record<string, JsonValue>;
   /** Create a scheduled task. At each occurrence of rrule, prompt is delivered to the target session as a scheduled message from the user. The result includes the task id and the next occurrence as scheduledAt in UTC and scheduledAtLocal in the zone of rrule. After downtime, only the latest missed occurrence is delivered. Delivery can repeat after a crash. */
   schedule_create: {
@@ -781,7 +792,7 @@ interface ToolArgsMap {
     /** Why that is the right call: the evidence or constraint that decided it. */
     reason: string;
   } & Record<string, JsonValue>;
-  /** Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope. */
+  /** Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope. */
   workspace_message: {
     /** `send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message. */
     action: "send" | "read" | "status" | "retry";
@@ -797,6 +808,8 @@ interface ToolArgsMap {
     kind?: "message" | "followup";
     /** `normal` (default) queues for the target's next turn boundary; `urgent` steers the target's running step. */
     priority?: "normal" | "urgent";
+    /** `queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle. */
+    mode?: "queue" | "steer";
     /** Required for `priority: "urgent"`: wrong-conclusion, stop-order, or instruction-change. */
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
     /** Message this one answers. */
@@ -850,6 +863,8 @@ interface ToolArgsMap {
     priority?: "normal" | "urgent";
     /** Required for `priority: "urgent"`: wrong-conclusion, stop-order, or instruction-change. */
     urgentReason?: "wrong-conclusion" | "stop-order" | "instruction-change";
+    /** `queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle. */
+    mode?: "queue" | "steer";
     /** Message this one answers. */
     replyTo?: string;
     /** Artifact citations to push with the message; each names artifactId, version, and sha256. */
@@ -892,7 +907,7 @@ interface ToolArgsMap {
   /** Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it. */
   workspace_sessions: {
     /** `list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the super agent. */
-    action: "list" | "list_workspaces" | "get" | "run" | "start" | "append" | "prompt" | "stop" | "abort" | "fork" | "archive" | "compact" | "delete";
+    action: "list" | "list_workspaces" | "get" | "run" | "start" | "append" | "prompt" | "stop" | "abort" | "fork" | "archive" | "compact" | "delete" | "job_kill" | "job_adopt";
     /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
     workspace?: string;
     /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
@@ -915,6 +930,10 @@ interface ToolArgsMap {
     agentPreset?: string;
     /** `run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. */
     taskId?: string;
+    /** `stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range. */
+    scope?: "turn" | "work" | "all";
+    /** `job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`. */
+    jobId?: string;
     /** `start`/`append`/`prompt`: optional LLM provider id; requires `model`. */
     provider?: string;
     /** `start`/`append`/`prompt`: optional model id; requires `provider`. */
@@ -993,6 +1012,24 @@ interface ToolArgsMap {
     /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
     sessionId?: string;
   } & Record<string, JsonValue>;
+  /** Adopt a background job bound to a stopped turn so the bound-work window no longer reaps it. */
+  workspace_sessions_job_adopt: {
+    /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
+    workspace?: string;
+    /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
+    sessionId?: string;
+    /** `job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`. */
+    jobId?: string;
+  } & Record<string, JsonValue>;
+  /** Kill a background job bound to a stopped turn of a session. */
+  workspace_sessions_job_kill: {
+    /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
+    workspace?: string;
+    /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
+    sessionId?: string;
+    /** `job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`. */
+    jobId?: string;
+  } & Record<string, JsonValue>;
   /** List the sessions of a workspace with status, activity, and recent progress. */
   workspace_sessions_list: {
     /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
@@ -1069,12 +1106,14 @@ interface ToolArgsMap {
     /** `start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`. */
     reasoning_effort?: string;
   } & Record<string, JsonValue>;
-  /** Stop the running turn of a session without admitting new input. */
+  /** Stop a session with a scope (turn, work, all) without admitting new input. */
   workspace_sessions_stop: {
     /** Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it. */
     workspace?: string;
     /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
     sessionId?: string;
+    /** `stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range. */
+    scope?: "turn" | "work" | "all";
   } & Record<string, JsonValue>;
   /** Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's alignment against the referenced card version, when the task has one, and is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes. */
   workspace_tasks: {
@@ -1290,7 +1329,7 @@ interface ToolArgsMap {
     /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
     justification?: string;
   } & Record<string, JsonValue>;
-  /** Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. A report with errors still returns normally. Dialogue replies are not linted. */
+  /** Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt core from the user's WRITING_RULES.yaml for self-check. A report with errors still returns normally. Dialogue replies are not linted. */
   writing_lint: {
     /** Files to check, as paths the process can read. */
     files: string[];
@@ -1598,6 +1637,36 @@ interface ToolOutputMap {
     totalLines: number;
   };
   read_image: Image;
+  read_inputs: {
+    workspace: string;
+    referents: {
+      term: string;
+      grounded: boolean;
+      candidates: string[];
+      evidence: string[];
+    }[];
+    scenarios: string[];
+    indicators: {
+      ungrounded_rate: number;
+      irreversibility: "readonly" | "reversible" | "irreversible" | "production";
+      authorization: "covered" | "gap";
+      history_conflict: boolean;
+      user_engagement: "low" | "medium" | "high";
+      prior_correction_rate: number;
+      silent_acceptance_risk: boolean;
+    };
+    decision: "ask" | "propose_plan_and_verify" | "act" | "stop";
+    ask_if?: {
+      question: string;
+      candidates: string[];
+    }[];
+    confirmation: {
+      required: "none" | "restate" | "evidence" | "invalidated";
+      why: string;
+    };
+    missing: string[];
+    problems: string[];
+  };
   schedule_create: {
     id: string;
     title: string;
@@ -3684,6 +3753,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3710,6 +3789,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3732,6 +3821,14 @@ interface ToolOutputMap {
         version: number;
         sha256: string;
       }[];
+      deliverySeq?: number;
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedMessageIds?: string[];
+      spillPath?: string;
     };
     nextCursor?: string;
   };
@@ -3753,6 +3850,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3779,6 +3886,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3801,6 +3918,14 @@ interface ToolOutputMap {
         version: number;
         sha256: string;
       }[];
+      deliverySeq?: number;
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedMessageIds?: string[];
+      spillPath?: string;
     };
     nextCursor?: string;
   };
@@ -3822,6 +3947,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3848,6 +3983,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3870,6 +4015,14 @@ interface ToolOutputMap {
         version: number;
         sha256: string;
       }[];
+      deliverySeq?: number;
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedMessageIds?: string[];
+      spillPath?: string;
     };
     nextCursor?: string;
   };
@@ -3891,6 +4044,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3917,6 +4080,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3939,6 +4112,14 @@ interface ToolOutputMap {
         version: number;
         sha256: string;
       }[];
+      deliverySeq?: number;
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedMessageIds?: string[];
+      spillPath?: string;
     };
     nextCursor?: string;
   };
@@ -3960,6 +4141,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -3986,6 +4177,16 @@ interface ToolOutputMap {
       attempts?: number;
       replyTo?: string;
       taskId?: string;
+      deliverySeq?: number;
+      mode?: "queue" | "steer";
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedInto?: string;
+      mergedMessageIds?: string[];
+      spillPath?: string;
       receipts: ({
         at: string;
         status: "queued" | "delivered" | "interrupted" | "target_archived" | "failed";
@@ -4008,6 +4209,14 @@ interface ToolOutputMap {
         version: number;
         sha256: string;
       }[];
+      deliverySeq?: number;
+      used?: "queue" | "interrupt";
+      fallback?: boolean;
+      suppressed?: boolean;
+      suppressedReason?: string;
+      downgraded?: boolean;
+      mergedMessageIds?: string[];
+      spillPath?: string;
     };
     nextCursor?: string;
   };
@@ -4119,10 +4328,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4247,10 +4491,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4375,10 +4654,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4503,10 +4817,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4631,10 +4980,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4759,10 +5143,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -4887,10 +5306,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5015,10 +5469,371 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
+    };
+    aborted?: {
+      sessionId: string;
+      accepted: boolean;
+      resumed: boolean;
+    };
+    forked?: {
+      sessionId: string;
+      forkedFrom: string;
+      atSeq?: number;
+    };
+    archived?: {
+      sessionId: string;
+      archived: boolean;
+    };
+    compacted?: {
+      sessionId: string;
+      compacted: boolean;
+      shadowedTokens?: number;
+      before?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+      after?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+    };
+    deleted?: {
+      sessionId: string;
+      deleted: boolean;
+    };
+  };
+  workspace_sessions_job_adopt: {
+    workspace?: string;
+    workspaces?: ({
+      id: string;
+      title: string;
+      role: "agent" | "super";
+      sessions: number;
+    })[];
+    items?: ({
+      sessionId: string;
+      workspaceId?: string;
+      workspaceTitle?: string;
+      role?: string;
+      title?: string;
+      status: "running" | "idle" | "blocked" | "done";
+      currentTurn: number;
+      currentActivity?: string;
+      lastProgressAt?: string;
+      latestProgress?: string;
+      updatedAt?: string;
+      taskId?: string;
+      createdBy?: string;
+      createdAt?: string;
+      forkedFrom?: string;
+      archivedBy?: string;
+      archivedAt?: string;
+      archived?: boolean;
+      contextUsage?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+    })[];
+    session?: {
+      sessionId: string;
+      workspaceId?: string;
+      workspaceTitle?: string;
+      role?: string;
+      title?: string;
+      status: "running" | "idle" | "blocked" | "done";
+      currentTurn: number;
+      currentActivity?: string;
+      lastProgressAt?: string;
+      latestProgress?: string;
+      updatedAt?: string;
+      taskId?: string;
+      createdBy?: string;
+      createdAt?: string;
+      forkedFrom?: string;
+      archivedBy?: string;
+      archivedAt?: string;
+      archived?: boolean;
+      contextUsage?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+      recentProgress: {
+        at: string;
+        summary: string;
+      }[];
+      pendingInbox: number;
+      artifactCount: number;
+    };
+    nextCursor?: string;
+    decision?: {
+      id: string;
+      judgment: "approved" | "rejected" | "noted";
+    };
+    stale?: boolean;
+    started?: {
+      sessionId: string;
+      workspace: string;
+      cwd: string;
+      title: string;
+      titleRecorded: boolean;
+      admitted: boolean;
+    };
+    delivery?: {
+      sessionId: string;
+      requested: "queue" | "interrupt";
+      used: "queue" | "interrupt";
+      accepted: boolean;
+      wasRunning: boolean;
+      fallback?: boolean;
+      unmeasured?: boolean;
+    };
+    stopped?: {
+      sessionId: string;
+      scope: "turn" | "work" | "all";
+      accepted: boolean;
+      wasRunning: boolean;
+      alreadyIdle?: boolean;
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
+    };
+    aborted?: {
+      sessionId: string;
+      accepted: boolean;
+      resumed: boolean;
+    };
+    forked?: {
+      sessionId: string;
+      forkedFrom: string;
+      atSeq?: number;
+    };
+    archived?: {
+      sessionId: string;
+      archived: boolean;
+    };
+    compacted?: {
+      sessionId: string;
+      compacted: boolean;
+      shadowedTokens?: number;
+      before?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+      after?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+    };
+    deleted?: {
+      sessionId: string;
+      deleted: boolean;
+    };
+  };
+  workspace_sessions_job_kill: {
+    workspace?: string;
+    workspaces?: ({
+      id: string;
+      title: string;
+      role: "agent" | "super";
+      sessions: number;
+    })[];
+    items?: ({
+      sessionId: string;
+      workspaceId?: string;
+      workspaceTitle?: string;
+      role?: string;
+      title?: string;
+      status: "running" | "idle" | "blocked" | "done";
+      currentTurn: number;
+      currentActivity?: string;
+      lastProgressAt?: string;
+      latestProgress?: string;
+      updatedAt?: string;
+      taskId?: string;
+      createdBy?: string;
+      createdAt?: string;
+      forkedFrom?: string;
+      archivedBy?: string;
+      archivedAt?: string;
+      archived?: boolean;
+      contextUsage?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+    })[];
+    session?: {
+      sessionId: string;
+      workspaceId?: string;
+      workspaceTitle?: string;
+      role?: string;
+      title?: string;
+      status: "running" | "idle" | "blocked" | "done";
+      currentTurn: number;
+      currentActivity?: string;
+      lastProgressAt?: string;
+      latestProgress?: string;
+      updatedAt?: string;
+      taskId?: string;
+      createdBy?: string;
+      createdAt?: string;
+      forkedFrom?: string;
+      archivedBy?: string;
+      archivedAt?: string;
+      archived?: boolean;
+      contextUsage?: {
+        tokens?: number;
+        window?: number;
+        percent?: number;
+      };
+      recentProgress: {
+        at: string;
+        summary: string;
+      }[];
+      pendingInbox: number;
+      artifactCount: number;
+    };
+    nextCursor?: string;
+    decision?: {
+      id: string;
+      judgment: "approved" | "rejected" | "noted";
+    };
+    stale?: boolean;
+    started?: {
+      sessionId: string;
+      workspace: string;
+      cwd: string;
+      title: string;
+      titleRecorded: boolean;
+      admitted: boolean;
+    };
+    delivery?: {
+      sessionId: string;
+      requested: "queue" | "interrupt";
+      used: "queue" | "interrupt";
+      accepted: boolean;
+      wasRunning: boolean;
+      fallback?: boolean;
+      unmeasured?: boolean;
+    };
+    stopped?: {
+      sessionId: string;
+      scope: "turn" | "work" | "all";
+      accepted: boolean;
+      wasRunning: boolean;
+      alreadyIdle?: boolean;
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5143,10 +5958,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5271,10 +6121,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5399,10 +6284,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5527,10 +6447,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5655,10 +6610,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -5783,10 +6773,45 @@ interface ToolOutputMap {
     };
     stopped?: {
       sessionId: string;
+      scope: "turn" | "work" | "all";
       accepted: boolean;
       wasRunning: boolean;
       alreadyIdle?: boolean;
-      cancelledVia?: "controller";
+      cancelledVia?: "controller" | "agent";
+      boundWork: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      reaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+      escaped: ({
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      })[];
+    };
+    jobControl?: {
+      sessionId: string;
+      jobId: string;
+      action: "job_kill" | "job_adopt";
+      outcome: "killed" | "adopted";
+      item: {
+        kind: "job" | "subagent" | "process";
+        id: string;
+        label?: string;
+        pid?: number;
+        state: string;
+      };
     };
     aborted?: {
       sessionId: string;
@@ -6992,6 +8017,15 @@ interface ToolOutputMap {
         message: string;
       }[];
     }[];
+    writingRules: {
+      status: string;
+      residentCount: number;
+      onDemand: {
+        id: string;
+        text: string;
+      }[];
+      error?: string;
+    };
   };
 }
 

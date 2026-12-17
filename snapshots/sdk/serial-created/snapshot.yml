@@ -4,5 +4,7 @@ profile: sdk
 composition: sdk-serial-created
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: text-turn
   class: sdk-serial-created
   pin: true

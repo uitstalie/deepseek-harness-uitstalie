@@ -4,6 +4,7 @@ profile: sdk
 composition: sdk-team-session-mode
 recording: authored
 header:
+  toolSchemasSource: session/team-session-mode
   class: sdk-team-session-mode
   pin: true
   changes: 2

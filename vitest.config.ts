@@ -263,6 +263,7 @@ const testPlugins = () => [
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-device-hub'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-client-remote-connection'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-dafeiyu'),
+  sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-personality'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-models-dev'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-tool-dsh-store'),
 ]

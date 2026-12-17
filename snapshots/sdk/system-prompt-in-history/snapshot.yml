@@ -4,6 +4,7 @@ profile: sdk
 composition: system-prompt-in-history
 recording: authored
 header:
+  toolSchemasSource: text-turn
   class: sdk-system-prompt-in-history
   pin: true
   promptChanges: 1

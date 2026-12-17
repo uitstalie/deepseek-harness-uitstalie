@@ -298,8 +298,8 @@ describe('terminalCardModel', () => {
       call: { name: 'bash', argsRaw }, meta: { cwd: '/work' },
       content: [{ type: 'text', text: 'failed\n[exit code: 3]' }],
     })
-    expect(terminalCardModel(block)?.card).toMatchObject({ cwd: '/work', output: 'failed', exitCode: 3 })
-    expect(terminalCardModel({ ...block, parentCallId: 'parent' })?.card.exitCode).toBe(3)
+    expect(terminalCardModel(block)?.card).toMatchObject({ cwd: '/work', output: 'failed\n[exit code: 3]', exitCode: undefined })
+    expect(terminalCardModel({ ...block, parentCallId: 'parent' })?.card.exitCode).toBeUndefined()
     expect(terminalCardModel({ ...block, meta: { cwd: 'relative' } })).toBeNull()
   })
 

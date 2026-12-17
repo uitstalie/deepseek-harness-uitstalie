@@ -4,5 +4,6 @@ profile: sdk
 composition: ptc
 recording: live
 header:
+  toolSchemasSource: session/ptc-turn
   class: sdk-ptc
   pin: true

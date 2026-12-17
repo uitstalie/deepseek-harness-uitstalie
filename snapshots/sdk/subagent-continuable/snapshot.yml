@@ -4,6 +4,8 @@ profile: sdk
 composition: subagent-durability-failure
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: approval
   class: sdk-subagent-durability-failure
   pin: true
   childSystemPrompts: [1]

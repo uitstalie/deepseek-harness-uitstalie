@@ -4,5 +4,7 @@ profile: sdk
 composition: sdk-account-provider-signout
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: text-turn
   class: sdk-account-provider-signout
   pin: true

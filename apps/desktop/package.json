@@ -1,6 +1,5 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
-  "desktopName": "deepseek-ai-dsh-desktop",
   "desktop": {
     "appId": "com.deepseek.dsh"
   },

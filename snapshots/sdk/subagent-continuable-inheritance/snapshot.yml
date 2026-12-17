@@ -4,6 +4,8 @@ profile: sdk
 composition: subagent-continuable-inheritance
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: approval
   class: subagent-continuable-inheritance
   pin: true
   childSystemPrompts: [1]

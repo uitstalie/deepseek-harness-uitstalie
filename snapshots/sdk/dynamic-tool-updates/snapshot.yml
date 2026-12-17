@@ -4,6 +4,7 @@ profile: sdk
 composition: dynamic-tool-updates
 recording: authored
 header:
+  systemPromptSource: approval
   class: sdk-dynamic-tool-updates
   pin: true
   changes: 2

@@ -4,6 +4,7 @@ profile: acp
 composition: image-compaction
 recording: authored
 header:
+  systemPromptSource: session/read-image
   class: image-compaction
   pin: true
   promptChanges: 0

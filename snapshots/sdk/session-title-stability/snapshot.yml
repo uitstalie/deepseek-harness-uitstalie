@@ -4,6 +4,8 @@ profile: sdk
 composition: session-title-stability
 recording: authored
 header:
+  toolSchemasSource: text-turn
+  systemPromptSource: approval
   class: session-title-stability
   pin: true
 replay:
