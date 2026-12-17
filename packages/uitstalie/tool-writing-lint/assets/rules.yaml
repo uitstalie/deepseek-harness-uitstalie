@@ -159,6 +159,73 @@ patterns:
     - "这一节要记住"
   self_defense: "虽然[^。！？]{1,60}但是"
 
+# ---------- 面向用户的记号（12-10 §六：读者解不开的记号要报出来）----------
+opaque_shorthand:
+  abbrev_min_chars: 2
+  abbrev_max_chars: 6
+  long_abbrev_min_chars: 8
+  allowed_abbreviations:
+    - AGENTS
+    - ABI
+    - AI
+    - API
+    - CLI
+    - CPU
+    - CSS
+    - CSV
+    - DEEPSEEK
+    - DOCX
+    - DSH
+    - GIF
+    - GPU
+    - GUI
+    - HTML
+    - HTTP
+    - HTTPS
+    - ID
+    - IO
+    - IP
+    - JPEG
+    - JSON
+    - MD
+    - MCP
+    - OAUTH
+    - OS
+    - PDF
+    - PNG
+    - POSIX
+    - PPTX
+    - README
+    - RPC
+    - SDK
+    - SHA
+    - SQL
+    - SVG
+    - TXT
+    - UI
+    - URI
+    - URL
+    - UTF
+    - XML
+    - XLSX
+    - YAML
+  stage_patterns:
+    - 'Phase\s*\d+'
+    - '阶段\s*\d+'
+    - '[PS]\d+'
+  symbols:
+    - "→"
+    - "←"
+    - "≈"
+    - "Δ"
+    - "⇒"
+    - "≥"
+    - "≤"
+    - "->"
+    - "<-"
+  code_line: '^[I-Z]\d+[.、]'
+  path_flood_min: 3
+
 # ---------- 标题（warn：规则是判断，口语与问句可查）----------
 headings:
   question:
@@ -197,6 +264,8 @@ prompt_only:
   - "数字带样本与分母；一个数字全页只出现一次，第二次写见 §N（W-3、Q-7）"
   - "引号只给逐字原文，并附节号或行号（缺条，建议 L-18）"
   - "局限照留，不因读者级别高就删（H-23）"
+  - "先写英文成稿再翻译成目标语言，只把译文交给用户（12-10 §六）"
+  - "代号第一次出现必须用一句普通话解释；解释不了就换成完整说法（12-10 §六）"
 
 # ---------- 与 static-check.js v1 的对齐情况 ----------
 alignment:

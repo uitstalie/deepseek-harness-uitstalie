@@ -207,4 +207,35 @@ describe('writing_lint tool', () => {
     const report = JSON.parse(stdout) as { results: unknown[] }
     expect(report.results).toHaveLength(1)
   })
+
+  it('flags unexplained shorthand, stage labels, arrows, and compressed rows, and stays quiet after rewriting', async () => {
+    const old = await file('P1 阶段把 JBA 和 WR 的结果 -> 输出，Phase 2 继续。\n', 'old.md')
+    const report = await lintFiles({ files: [old] })
+    const checks = new Set(report.results[0]?.hits.map(hit => hit.check))
+    expect([...checks]).toEqual(expect.arrayContaining([
+      'shorthand.stage',
+      'shorthand.abbrev',
+      'shorthand.symbol',
+      'shorthand.code_line',
+    ]))
+    expect(report.results[0]?.hits.some(hit => hit.check === 'shorthand.abbrev' && hit.message.includes('JBA'))).toBe(true)
+
+    const clean = await file('第一阶段先确认分析对象，再按步骤处理结果。\n', 'clean.md')
+    const cleanReport = await lintFiles({ files: [clean] })
+    expect(cleanReport.totalErrors).toBe(0)
+    expect(cleanReport.results[0]?.counts.warn).toBe(0)
+    expect(cleanReport.results[0]?.hits.some(hit => hit.check.startsWith('shorthand.'))).toBe(false)
+
+    const paths = await file('查看 packages/sandbox/sandbox-policy 的说明。\n', 'paths.md')
+    expect((await lintFiles({ files: [paths] })).results[0]?.hits.some(hit => hit.check === 'shorthand.path_flood')).toBe(true)
+  })
+
+  it('explains acronyms in parentheses and keeps the two prompt-only writing rules', async () => {
+    const explained = await file('内部简称 JBA（分析器）在本页说明结果。\n', 'explained.md')
+    const report = await lintFiles({ files: [explained] })
+    expect(report.results[0]?.hits.some(hit => hit.check === 'shorthand.abbrev')).toBe(false)
+    const rules = await readFile(DEFAULT_RULES_PATH, 'utf8')
+    expect(rules).toContain('先写英文成稿再翻译成目标语言，只把译文交给用户')
+    expect(rules).toContain('代号第一次出现必须用一句普通话解释')
+  })
 })

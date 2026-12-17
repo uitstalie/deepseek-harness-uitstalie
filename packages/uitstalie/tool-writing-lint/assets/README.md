@@ -37,6 +37,11 @@ bash test.sh                                    # 回归测试（金标准 + 反
 | `pattern.meta` | 元叙述（本节想讲、接下来我们看、请记住…） | error | L-10 |
 | `pattern.self_defense` | 自我辩护尾巴（虽然…但是…） | warn | Q-11 |
 | `pattern.local_path` | 本地绝对路径 `D:\`、`/home/` | error | H-5 |
+| `shorthand.abbrev` | 正文里未解释的全大写缩写（2–6 字符）与长常量名（≥8 字符，含下划线）；括号/“即/指”解释与常见技术缩写豁免 | warn | 12-10 §六 |
+| `shorthand.stage` | 阶段代号（`Phase 2`、`阶段3`、`P1`/`S3`） | warn | 12-10 §六 |
+| `shorthand.symbol` | 箭头与数学符号（`→ ← ≈ Δ ⇒ ≥ ≤ -> <-`） | info | 12-10 §六 |
+| `shorthand.code_line` | 行首方案编号（`I1.` 之类）与连续两个缩写 | warn | 12-10 §六 |
+| `shorthand.path_flood` | 单句出现三段以上路径 | info | 12-10 §六 |
 | `spec.font` / `spec.palette` / `spec.ink` | 字号阶梯、5 阶色板、文字纯黑白 | error | H-1 |
 | `refs.*` | 引用命中、外链 0、base64 0 | error | H-3 |
 | `tags.balance` | 标签开闭相等 | error | H-3 |
@@ -46,7 +51,7 @@ bash test.sh                                    # 回归测试（金标准 + 反
 | `table.cols` | md 表格列数 >5 | warn | L-7 |
 | `sentence.length` | 超 100 字句数，只报计数 | info | L-1 兜底 |
 
-**不查的 15 条**在 `rules.yaml` 的 `prompt_only` 里：先定问题再定框架、减法归因、判定与方案分离、越界推断四条、计数单位、来源唯一、统计量不搭…这些要判断，脚本查不了，写 skill 时直接抄。
+**不查的 17 条**在 `rules.yaml` 的 `prompt_only` 里：先定问题再定框架、减法归因、判定与方案分离、越界推断四条、计数单位、来源唯一、统计量不搭…这些要判断，脚本查不了，写 skill 时直接抄；另含先写英文成稿再翻译、代号首现解释两条。
 
 ## 已验证（2026-11-30 复跑，`bash test.sh` 全绿）
 

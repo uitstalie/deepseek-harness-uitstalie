@@ -332,6 +332,68 @@ function checkSentences(rules, p, kind) {
   if (colonHits > (th.detail_cap || 10)) add('warn', 'sentence.colon', 0, `另有 ${colonHits - th.detail_cap} 句含多个冒号`);
 }
 
+// ---------------------------------------------------------------- 面向用户的记号（opaque_shorthand）
+function checkOpaqueShorthand(rules, p, kind) {
+  const config = rules.opaque_shorthand;
+  if (!config || typeof config !== 'object') return;
+  const text = proseOf(p, kind);
+  const allowed = new Set(config.allowed_abbreviations || []);
+  const min = config.abbrev_min_chars || 2;
+  const max = config.abbrev_max_chars || 6;
+  const longMin = config.long_abbrev_min_chars || 8;
+  const isExplained = (token, offset) => {
+    const after = text.slice(offset + token.length);
+    return /^\s*[（(]/u.test(after) || /^\s*(?:即|指)/u.test(after);
+  };
+  // 短全大写缩写（JBA、WR）与长常量（WORKSPACE_...）。
+  for (const m of text.matchAll(new RegExp(`\\b[A-Z]{${min},${max}}\\b`, 'g'))) {
+    const token = m[0];
+    if (allowed.has(token) || isExplained(token, m.index)) continue;
+    add('warn', 'shorthand.abbrev', m.index, token, '全大写缩写首现需用一句普通话解释');
+  }
+  for (const m of text.matchAll(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g)) {
+    if (m[0].length < longMin || allowed.has(m[0]) || isExplained(m[0], m.index)) continue;
+    add('warn', 'shorthand.abbrev', m.index, m[0], '全大写常量名不是普通名词');
+  }
+  for (const m of text.matchAll(new RegExp(`\\b[A-Z]{${longMin},}\\b`, 'g'))) {
+    if (allowed.has(m[0]) || isExplained(m[0], m.index)) continue;
+    add('warn', 'shorthand.abbrev', m.index, m[0], '全大写缩写首现需用一句普通话解释');
+  }
+  // 阶段代号。
+  scanRegex(text, (config.stage_patterns || []).map(s => new RegExp(s, 'g')), 'warn', 'shorthand.stage', [0, text.length]);
+  // 箭头与数学符号。
+  const symbols = (config.symbols || []).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (symbols.length) scanRegex(text, [new RegExp(symbols.join('|'), 'g')], 'info', 'shorthand.symbol', [0, text.length]);
+  // 行首方案编号。
+  if (config.code_line) {
+    let offset = 0;
+    for (const line of text.split('\n')) {
+      const match = new RegExp(config.code_line).exec(line);
+      if (match) add('warn', 'shorthand.code_line', offset + match.index, match[0], '行首方案编号改为正常句子');
+      offset += line.length + 1;
+    }
+  }
+  // 连续两个缩写（如 JBA 的 WR）。
+  const pair = /\b[A-Z]{2,6}\b(?:[ \t、/和与及,，的-]+[A-Z]{2,6}\b)/g;
+  for (const m of text.matchAll(pair)) {
+    const tokens = m[0].match(/\b[A-Z]{2,6}\b/g) || [];
+    if (tokens.length === 2 && tokens.every(token => allowed.has(token))) continue;
+    add('warn', 'shorthand.code_line', m.index, m[0], '连续两个缩写属于电报式写法');
+  }
+  // 单句出现三段以上路径。
+  const minPaths = config.path_flood_min || 3;
+  const sentence = /[^。！？\n]+[。！？]?/g;
+  let s;
+  while ((s = sentence.exec(text))) {
+    const body = s[0];
+    const paths = body.match(/\b(?:[A-Za-z]:[\\/])?[\w.-]+(?:[\\/][\w.-]+)+/g) || [];
+    const segmentCount = paths.reduce((total, value) => total + value.split(/[\\/]/).filter(Boolean).length, 0);
+    if (segmentCount >= minPaths) {
+      add('info', 'shorthand.path_flood', s.index, body.trim().slice(0, 80), '单句出现三段以上路径，建议移到括号或附录');
+    }
+  }
+}
+
 
 // ---------------------------------------------------------------- md 检查
 function checkMd(rules, p, raw) {
@@ -407,6 +469,7 @@ function main() {
     else if (kind === 'md') checkMd(rules, p, raw);
     // 句长与冒号（两模式都查）
     checkSentences(rules, p, kind);
+    checkOpaqueShorthand(rules, p, kind);
 
     // 去重
     const seen = new Set();

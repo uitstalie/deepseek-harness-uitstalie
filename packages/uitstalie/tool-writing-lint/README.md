@@ -35,6 +35,8 @@ Supported inputs are Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`; visib
 
 Unsupported extensions, including legacy Word `.doc`, PDF, and any other format not listed above, reject with `ToolArgsError` naming the file and the supported formats; no input is ever read as text merely because its extension is unknown. A corrupt, incomplete, or textless OOXML file rejects with `WRITING_LINT_EXTRACTION_FAILED`. The tool's description carries the delivery rule for every agent; base mounts the tool and the `ALWAYS_VISIBLE` preset face keeps it visible under allow-list presets.
 
+The bundled rule set also checks opaque shorthand in reader-facing prose: unexplained all-caps abbreviations and long constants (`shorthand.abbrev`), stage labels (`shorthand.stage`), arrow and math symbols (`shorthand.symbol`), line-leading scheme numbers and consecutive abbreviations (`shorthand.code_line`), and sentences carrying several paths (`shorthand.path_flood`). Code spans and fences, HTML comments/style/script, Markdown tables, and acronyms explained in parentheses are exempt; abbreviation, stage, and compressed-row findings are warnings, while symbol and path findings are informational. Two prompt-only rules cover drafting in English before translating and explaining an abbreviation on first use.
+
 The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; `src/extract.ts` owns OOXML text extraction, and the tool spawns the checker with the current Node binary and parses its `--json` output. This package contains no rules.
 
 ## Model Experience

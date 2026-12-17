@@ -35,6 +35,8 @@ kind: "package-reference"
 
 不支持的扩展名（包括旧版 Word `.doc`、PDF 及其他未列格式）会以 `ToolArgsError` 拒绝，消息里有文件名与支持列表；不会因为扩展名未知就把文件当文本读。损坏、缺必需部件或抽不出文字的 OOXML 文件会以 `WRITING_LINT_EXTRACTION_FAILED` 拒绝。工具说明把交付规则带给所有 agent；工具由 base 挂载，带 allow 的档位由 `ALWAYS_VISIBLE` 档位面保证可见。
 
+内置规则还会检查面向读者文本里的不明记号：未解释的全大写缩写与长常量（`shorthand.abbrev`）、阶段代号（`shorthand.stage`）、箭头与数学符号（`shorthand.symbol`）、行首方案编号与连续两个缩写（`shorthand.code_line`），以及单句出现多段路径（`shorthand.path_flood`）。代码片段与围栏、HTML 注释/style/script、Markdown 表格、以及括号里给出解释的缩写不查；缩写、阶段代号与电报式行是 warning，符号与路径是 info。另有两项 `prompt_only` 规则：先写英文成稿再翻译、代号第一次出现必须解释。
+
 检查器以 `assets/lint-text.mjs` 与 `assets/rules.yaml` 随包发布；`src/extract.ts` 负责 OOXML 文字抽取；工具用当前 Node 二进制执行检查器并解析 `--json` 输出。本包不含规则。
 
 <a id="model-experience"></a>
