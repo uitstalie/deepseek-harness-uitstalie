@@ -228,7 +228,7 @@ describe('commander agent preset', () => {
     expect(preset.config.id).toBe('commander')
     expect(preset.config.extends).toBe('cordis')
     expect(preset.config.plugins).toBeUndefined()
-    expect(preset.config.role).toBe('super')
+    expect(preset.config.role).toBeUndefined()
   })
 
   it('removes the execution, skill, planning, web, and governance rows', () => {

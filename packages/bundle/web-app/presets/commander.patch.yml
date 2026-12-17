@@ -17,7 +17,6 @@
         copy:
           name: presetCommanderName
           description: presetCommanderDescription
-        role: super
         order: 6
         extends: cordis
         remove:

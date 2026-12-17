@@ -216,13 +216,14 @@ export class ApiSessionAgentController {
   /**
    * Create a Session for a new conversation, reusing the named blank Session
    * while it is still reusable. A reused Session runs the requested preset, or
-   * the configured default when the request names none; the preset it recorded
-   * is not resolved, and a change is logged as `agent-preset/selected` before
-   * the Agent is published. A named Session that has started a turn, fails the
-   * caller's placement rule, or is written by another owner stays unchanged,
-   * and a new Session is created instead. Requests naming one identity run in
-   * arrival order, including their preset resolution, and check the named
-   * Session's directory and ownership before resolving the preset.
+   * `commander` when the request names none and the directory belongs to a
+   * super Workspace, or the configured default otherwise; the preset it
+   * recorded is not resolved, and a change is logged as `agent-preset/selected`
+   * before the Agent is published. A named Session that has started a turn,
+   * fails the caller's placement rule, or is written by another owner stays
+   * unchanged, and a new Session is created instead. Requests naming one
+   * identity run in arrival order, including their preset resolution, and check
+   * the named Session's directory and ownership before resolving the preset.
    * @param request - optional Session to reuse, directory, preset, and placement rule.
    * @returns the reused or created Session and the preset it ran when this request finished.
    * @throws ApiSessionCwdConflict when the named Session belongs to another directory.
@@ -234,7 +235,7 @@ export class ApiSessionAgentController {
   async createSession(request: ApiSessionCreateRequest): Promise<ApiSessionCreated> {
     const named = request.sessionId
     if (named === undefined) {
-      const composition = await this.composeAgent(request.agentPreset, await this.workspaceRoleFor(request.cwd))
+      const composition = await this.composeCreatedAgent(request.agentPreset, request.cwd)
       return this.created(await this.createMinted(request.cwd, composition))
     }
     return this.inOrder(named, async () => this.created(await this.claim(named, request)))
@@ -263,7 +264,7 @@ export class ApiSessionAgentController {
 
   /**
    * Resolve the preset id and pre-publication Agent setup for a create or resume.
-   * @param presetId - requested preset or the configured default when omitted.
+   * @param presetId - requested preset, or the configured default when omitted.
    * @param role - explicit Agent role resolved from the durable Workspace, when the caller has one.
    * @returns the resolved preset identity, optional role, and Agent setup callback.
    */
@@ -281,6 +282,19 @@ export class ApiSessionAgentController {
         await presets.mount(agentCtx, resolvedId)
       },
     }
+  }
+
+  /**
+   * Resolve the preset for a new or reused blank Session in its Workspace.
+   * An explicit request wins; otherwise a super Workspace defaults to
+   * `commander`, and every other Workspace keeps the configured default.
+   * @param presetId - preset named by the creation request, when any.
+   * @param cwd - directory of the Session being created or reused.
+   * @returns the resolved preset identity, role, and Agent setup callback.
+   */
+  private async composeCreatedAgent(presetId: string | undefined, cwd: string): Promise<ApiSessionComposition> {
+    const role = await this.workspaceRoleFor(cwd)
+    return this.composeAgent(presetId ?? (role === 'super' ? 'commander' : undefined), role)
   }
 
   private liveAgent(sessionId: SessionId): ApiSessionAgentResult | undefined {
@@ -350,7 +364,7 @@ export class ApiSessionAgentController {
       if (!await this.namesDirectory(live.session.header.cwd, request.cwd)) {
         throw new ApiSessionCwdConflict(live.id, request.cwd, live.session.header.cwd)
       }
-      const composition = await this.composeAgent(request.agentPreset, await this.workspaceRoleFor(request.cwd))
+      const composition = await this.composeCreatedAgent(request.agentPreset, request.cwd)
       return await this.reuseLive(live, request, composition) ?? this.createMinted(request.cwd, composition)
     }
     let observation: SessionObservation
@@ -358,7 +372,7 @@ export class ApiSessionAgentController {
       observation = await this.ctx.sessionQuery.observeSession(sessionId)
     } catch (error: unknown) {
       if (!(error instanceof SessionQueryError) || error.code !== 'SESSION_QUERY_SESSION_NOT_FOUND') throw error
-      const composition = await this.composeAgent(request.agentPreset, await this.workspaceRoleFor(request.cwd))
+      const composition = await this.composeCreatedAgent(request.agentPreset, request.cwd)
       return this.createAgent(sessionId, request.cwd, composition)
     }
     let reusable: boolean
@@ -373,7 +387,7 @@ export class ApiSessionAgentController {
       // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
       reusable = request.reusable(sessionId) && !observed.events.some(event => event.type === 'turn/start')
     }
-    const composition = await this.composeAgent(request.agentPreset, await this.workspaceRoleFor(request.cwd))
+    const composition = await this.composeCreatedAgent(request.agentPreset, request.cwd)
     if (!reusable) return this.createMinted(request.cwd, composition)
     this.assertPresetApplicable(sessionId, request.agentPreset)
     try {

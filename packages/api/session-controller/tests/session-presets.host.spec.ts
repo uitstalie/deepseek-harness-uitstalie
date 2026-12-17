@@ -60,6 +60,8 @@ interface HarnessOptions {
   readonly resolving?: ReadonlyMap<string, Promise<void>>
   /** Workspace placement served to `workspaceId` requests. */
   readonly workspace?: { readonly members: readonly SessionId[]; readonly archived: readonly SessionId[] }
+  /** Durable role of the fixture Workspace; omitted leaves path lookup unowned. */
+  readonly workspaceRole?: 'agent' | 'super'
   /** Whether the harness supplies a canonicalizing filesystem; a test that plugs its own passes `false`. */
   readonly fs?: boolean
 }
@@ -118,12 +120,18 @@ async function harness(options: HarnessOptions = {}) {
   }
   for (const record of options.stored?.values() ?? []) await storeSession(ctx, record.header, record.events)
   const { members, archived } = options.workspace ?? { members: [], archived: [] }
-  const workspace = { id: WORKSPACE, path: cwd, sessionIds: members, attachSession: () => Promise.resolve() }
+  const workspace = {
+    id: WORKSPACE,
+    path: cwd,
+    role: options.workspaceRole ?? 'agent',
+    sessionIds: members,
+    attachSession: () => Promise.resolve(),
+  }
   ctx.provide('workspaceRegistry', {
     get: (id: WorkspaceId) => id === WORKSPACE ? workspace : undefined,
     list: () => [workspace],
     archivedSessionIds: archived,
-    resolveByPath: async () => undefined,
+    resolveByPath: async () => options.workspaceRole === undefined ? undefined : workspace,
   } as never)
   if (options.fs !== false) {
     ctx.provide('fs', {
@@ -269,6 +277,59 @@ describe('session.create Agent preset identity', () => {
     expect(ctx.sessions.get(brandString<SessionId>('s2'))?.header.agentPreset).toBe('standard')
   })
 
+  it('defaults a new Session in a super Workspace to commander', async () => {
+    const { ctx, remote } = await harness({ presets: ['standard', 'commander'], workspaceRole: 'super' })
+
+    const created = await remote.create({ sessionId: brandString<SessionId>('super-default') })
+
+    expect(created).toMatchObject({ ok: true, value: { sessionId: 'super-default', agentPreset: 'commander' } })
+    expect(ctx.sessions.get(brandString<SessionId>('super-default'))?.header.agentPreset).toBe('commander')
+  })
+
+  it('defaults a Session created through Workspace placement in a super Workspace to commander', async () => {
+    const { remote } = await harness({ presets: ['standard', 'commander'], workspaceRole: 'super' })
+
+    const created = await remote.create({ workspaceId: WORKSPACE })
+
+    expect(created).toMatchObject({ ok: true, value: { agentPreset: 'commander' } })
+  })
+
+  it('keeps the roster default in an ordinary Workspace', async () => {
+    const { ctx, remote } = await harness({ presets: ['standard', 'commander'], workspaceRole: 'agent' })
+
+    await remote.create({ sessionId: brandString<SessionId>('ordinary-default') })
+
+    expect(ctx.sessions.get(brandString<SessionId>('ordinary-default'))?.header.agentPreset).toBe('standard')
+  })
+
+  it('keeps an explicit preset in a super Workspace', async () => {
+    const { ctx, remote } = await harness({ presets: ['standard', 'minimal', 'commander'], workspaceRole: 'super' })
+
+    const standard = await remote.create({ sessionId: brandString<SessionId>('super-standard'), agentPreset: 'standard' })
+    const minimal = await remote.create({ sessionId: brandString<SessionId>('super-minimal'), agentPreset: 'minimal' })
+
+    expect(standard).toMatchObject({ ok: true, value: { sessionId: 'super-standard', agentPreset: 'standard' } })
+    expect(minimal).toMatchObject({ ok: true, value: { sessionId: 'super-minimal', agentPreset: 'minimal' } })
+    expect(ctx.sessions.get(brandString<SessionId>('super-standard'))?.header.agentPreset).toBe('standard')
+    expect(ctx.sessions.get(brandString<SessionId>('super-minimal'))?.header.agentPreset).toBe('minimal')
+  })
+
+  it('keeps a started Session in a super Workspace under its recorded preset while new Sessions use commander', async () => {
+    const { ctx, remote } = await harness({ presets: ['standard', 'commander'], workspaceRole: 'super' })
+    const started = brandString<SessionId>('super-started')
+    await remote.create({ sessionId: started, agentPreset: 'standard' })
+    const talk = ctx.sessions.get(started)
+    talk?.append('turn/start', { turn: 1 })
+    talk?.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
+
+    const created = await remote.create({ sessionId: started })
+
+    if (!created.ok) throw new Error(`create failed: ${created.error.message}`)
+    expect(created.value.sessionId).not.toBe(started)
+    expect(created.value.agentPreset).toBe('commander')
+    expect(ctx.sessions.get(started)?.header.agentPreset).toBe('standard')
+  })
+
   it('rejects an unknown preset', async () => {
     const { remote } = await harness({ presets: ['standard'] })
 
@@ -296,6 +357,17 @@ describe('session.create reuse of a live blank Session', () => {
     expect(reused).toMatchObject({ ok: true, value: { sessionId: 'draft', agentPreset: 'standard' } })
     expect(selections).toEqual([{ sessionId: 'draft', agentPreset: 'standard' }])
     expect(presetOf(brandString<SessionId>('draft'))).toBe('standard')
+  })
+
+  it('recomposes a blank Session in a super Workspace under commander when the caller names no preset', async () => {
+    const { remote, selections, presetOf } = await harness({ presets: ['standard', 'commander'], workspaceRole: 'super' })
+    await remote.create({ sessionId: brandString<SessionId>('super-draft'), agentPreset: 'standard' })
+
+    const reused = await remote.create({ sessionId: brandString<SessionId>('super-draft') })
+
+    expect(reused).toMatchObject({ ok: true, value: { sessionId: 'super-draft', agentPreset: 'commander' } })
+    expect(selections).toEqual([{ sessionId: brandString<SessionId>('super-draft'), agentPreset: 'commander' }])
+    expect(presetOf(brandString<SessionId>('super-draft'))).toBe('commander')
   })
 
   it('recomposes a blank Session under the named preset', async () => {

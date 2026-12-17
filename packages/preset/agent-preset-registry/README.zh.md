@@ -43,7 +43,7 @@ kind: "package-reference"
 |---|---|---|
 | `default` | 无 | 未显式指定时使用的 preset ID。未配置默认值时仍可读取已记录的选择。此时省略 preset 会返回 `agent-preset/no-default` 及可用的 ID |
 
-Web 内置定义来自 `dsh-web-app` bundle，[`sdk-preset` profile](../../bundle/sdk-preset/README.zh.md) 挂载它们的生成拷贝。定义使用普通插件行；注册表不扫描目录，也不接受 preset 路径。`agent-preset-registry` 条目的 volatile 字段 `selectedDefault` 保留用户默认值，新会话优先使用它而不是部署 `default`。profile patch 仍可能带有已废弃的 `modeSelectionEnabled` 字段；注册表未声明该字段，既不读取也不重写它。
+Web 内置定义来自 `dsh-web-app` bundle，[`sdk-preset` profile](../../bundle/sdk-preset/README.zh.md) 挂载它们的生成拷贝。定义使用普通插件行；注册表不扫描目录，也不接受 preset 路径。`agent-preset-registry` 条目的 volatile 字段 `selectedDefault` 保留用户默认值，新会话优先使用它而不是部署 `default`；对 super 工作区中未显式指定 preset 的新建 Session，会话控制器会用 `commander` 覆盖该默认值。profile patch 仍可能带有已废弃的 `modeSelectionEnabled` 字段；注册表未声明该字段，既不读取也不重写它。
 
 注册表不写入任何声明。`read` Remote 把一条声明的子插件列表按 entry-list YAML 方言（含 `!!js` 条件）渲染回来，供客户端展示 preset 的组成；没有任何接口接受 YAML 写回。新建 preset 或覆盖内置 preset 都是 bundle 补丁：插入一行 `@deepseek-ai/dsh-agent-preset`，或按该行 id 写覆盖补丁，再用 `plugin_manager` 安装到 profile；创造模式在对话中编写这类 bundle。
 
@@ -63,7 +63,7 @@ preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔
 
 `inspectCompositions()` 读取本注册表仍保留的全部代际；传入 Agent 上下文时只选择它绑定的精确代际，在此没有绑定时返回空列表。每个 `AgentPresetInspection` 包含 preset ID、纯数据形式的活动模块引用及解析基址，以及泄漏的服务名。检查器查询运行中的服务，而不是模块级挂载表；结果不包含 Loader 树或 fiber。这些记录定义在 [composition-inventory.ts](src/composition-inventory.ts) 中。
 
-声明的 `role` 是 preset 侧的档位词表（`super`、`actor`、`reviewer`、`subagent-slim`）。名册与 `resolve()` 会发布它，`presetRoleOf(agent)` 从 Agent 组合的 preset 读取它。声明的 `role` 是唯一权威：Agent 自身的 `options.role` 与持久血缘都不会代替它，因此未声明 `role` 的 preset（例如只表示一种模式而非档位）不发布角色，其 Agent 也没有档位角色。无法识别的声明值会在激活期被拒绝。
+声明的 `role` 是 preset 侧的档位词表（`super`、`actor`、`reviewer`、`subagent-slim`）。名册与 `resolve()` 会发布它，`presetRoleOf(agent)` 从 Agent 组合的 preset 读取它。声明的 `role` 是唯一权威：Agent 自身的 `options.role` 与持久血缘都不会代替它，因此未声明 `role` 的 preset（例如只表示一种模式而非档位）不发布角色，其 Agent 也没有档位角色。无法识别的声明值会在激活期被拒绝。随发行版交付的 `commander` preset 不再声明 role，preset 选择也不会按 role 限制或隐藏任何 preset；role 是代码层面的角色区分，与人格文件无关。
 
 | 文件 | 职责 |
 |---|---|
