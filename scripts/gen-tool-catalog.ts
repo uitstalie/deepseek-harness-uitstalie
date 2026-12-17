@@ -42,6 +42,7 @@ import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import { mountAgentLoopTestHarness, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as ToolWritingLint from '@deepseek-ai/dsh-tool-writing-lint'
 import * as ToolWorktree from '@deepseek-ai/dsh-experimental-tool-worktree'
+import * as IntentContractPlugin from '@deepseek-ai/dsh-agent-loop/intent-contract'
 import { AttachmentStore } from '@deepseek-ai/dsh-attachment'
 import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@deepseek-ai/dsh-attachment'
 import UserQuestionService from '@deepseek-ai/dsh-user-questions'
@@ -1019,6 +1020,23 @@ const TOOL_PACKAGES: ToolPackage[] = [
     async mount(ctx) {
       await ctx.plugin(ToolWritingLint)
     },
+  },
+  {
+    pkg: '@deepseek-ai/dsh-agent-loop',
+    dir: 'agent-loop',
+    source: {
+      intent_check: 'packages/core/agent-loop/src/intent-tools.ts',
+      intent_heuristic: 'packages/core/agent-loop/src/intent-tools.ts',
+    },
+    requires: ['ctx.tools', 'ctx.systemPrompt', 'a calling Agent session for intent_check without text'],
+    writes: ['tool/call', '`$DSH_HOME/data/agent-loop/intent-heuristics.json`', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(IntentContractPlugin, { intentContract: true })
+    },
+    note:
+      'The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and '
+      + 'the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; '
+      + 'a preset that mounts the row must keep both tools visible in its tool face.',
   },
 ]
 

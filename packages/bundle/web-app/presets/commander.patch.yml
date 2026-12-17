@@ -5,8 +5,10 @@
 # planning, web, governance), and `add` mounts the tool face that hides every
 # inherited tool outside the allow list. The workspace and delegation rows stay
 # inherited because they supply tools this role keeps; so does compaction,
-# which adds no tool. The delegation row also stays inherited: it carries the
-# empty expert allowlist, so spawn starts on the default subagent-slim face.
+# which adds no tool, and the intent-contract row whose static prompt section
+# requires `intent_check` and `intent_heuristic` on this face. The delegation
+# row also stays inherited: it carries the empty expert allowlist, so spawn
+# starts on the default subagent-slim face.
 - insert:
     - id: preset-commander
       name: '@deepseek-ai/dsh-agent-preset'
@@ -59,3 +61,5 @@
                 - read
                 - send_message
                 - list_subagent_models
+                - intent_check
+                - intent_heuristic

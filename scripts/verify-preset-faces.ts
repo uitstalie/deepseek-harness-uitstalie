@@ -16,10 +16,10 @@
 
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { load } from 'js-yaml'
 import { loadCordisYaml } from './cordis-yaml.ts'
 import { countTokens } from '../packages/uitstalie/token-calculator/src/tokenizer.ts'
 import { presetToolFace } from '../packages/preset/agent-preset/src/tool-face.ts'
+import { INTENT_CONTRACT_SECTION_TEXT } from '../packages/core/agent-loop/src/intent-contract-plugin.ts'
 
 const root = resolve(import.meta.dirname, '..')
 const CATALOG = 'docs/tool-catalog.md'
@@ -53,7 +53,81 @@ interface PresetDeclaration {
     readonly extends?: string
     readonly remove?: readonly string[]
     readonly add?: readonly Row[]
+    readonly plugins?: readonly Row[]
   }
+}
+
+/** A mounted preset row whose static prompt section names model-facing tools. */
+interface PromptToolSection {
+  /** Plugin specifier of the row that registers the section. */
+  readonly rowName: string
+  /** Static section text that names the tools. */
+  readonly text: string
+}
+
+/**
+ * Static prompt sections that name tools their preset must leave visible.
+ * A section is checked only when a preset's effective rows mount its plugin.
+ */
+const PROMPT_TOOL_SECTIONS: readonly PromptToolSection[] = [
+  {
+    rowName: '@deepseek-ai/dsh-agent-loop/intent-contract',
+    text: INTENT_CONTRACT_SECTION_TEXT,
+  },
+]
+
+/**
+ * Tool names a prompt section mentions, restricted to names the catalog knows.
+ * @param text - static prompt section text.
+ * @param known - every model-visible tool name in the catalog.
+ * @returns mentioned catalog tool names, in first-mention order.
+ */
+export function promptSectionToolNames(text: string, known: ReadonlySet<string>): string[] {
+  const names = new Set<string>()
+  for (const match of text.matchAll(/`([A-Za-z][A-Za-z0-9_]*)`/g)) {
+    const name = match[1]
+    if (name !== undefined && known.has(name)) names.add(name)
+  }
+  return [...names]
+}
+
+/** Remove one row id from nested preset rows, descending into group row lists. */
+function removeRow(rows: readonly Row[], id: string): { rows: Row[]; found: boolean } {
+  let found = false
+  const next: Row[] = []
+  for (const row of rows) {
+    if (row.id === id) {
+      found = true
+      continue
+    }
+    if (Array.isArray(row.config)) {
+      const nested = removeRow(row.config as Row[], id)
+      if (nested.found) found = true
+      next.push({ ...row, config: nested.rows })
+    } else {
+      next.push(row)
+    }
+  }
+  return { rows: next, found }
+}
+
+/** Flatten plugin rows, descending into `cordis:group` child-row lists. */
+function flattenRows(rows: readonly Row[]): Row[] {
+  return rows.flatMap(row => [row, ...Array.isArray(row.config) ? flattenRows(row.config as Row[]) : []])
+}
+
+/** Effective rows of a derived preset: base rows patched by remove, override, and add. */
+function effectiveRows(file: string, base: string): Row[] {
+  const baseDeclaration = readDeclaration(base)
+  const declaration = readDeclaration(file)
+  let rows = [...baseDeclaration.config.plugins ?? []]
+  for (const id of declaration.config.remove ?? []) {
+    const removed = removeRow(rows, id)
+    if (!removed.found) throw new Error(`${file} removes ${id}, which no inherited row declares`)
+    rows = removed.rows
+  }
+  rows.push(...declaration.config.add ?? [])
+  return flattenRows(rows)
 }
 
 /**
@@ -126,7 +200,7 @@ function packageOf(specifier: string): string {
 
 /** Read the preset declaration a patch file inserts. */
 function readDeclaration(file: string): PresetDeclaration {
-  const rows = load(readFileSync(resolve(root, 'packages/bundle/web-app/presets', file), 'utf8')) as
+  const rows = loadCordisYaml(readFileSync(resolve(root, 'packages/bundle/web-app/presets', file), 'utf8')) as
     { insert: { name: string; config: PresetDeclaration['config'] }[] }[]
   const declaration = rows.flatMap(row => row.insert).find(row => row.name === '@deepseek-ai/dsh-agent-preset')
   if (declaration === undefined) throw new Error(`${file} declares no agent preset`)
@@ -183,6 +257,8 @@ export interface FaceReport {
   readonly tokens: number
   /** Allowed names with no catalog entry, so their token cost is not counted. */
   readonly tokenGaps?: readonly string[]
+  /** Tool names named by a mounted static prompt section but hidden by the face. */
+  readonly hiddenPromptTools: readonly string[]
 }
 
 /**
@@ -215,6 +291,10 @@ export function reconcile(
     const face = presetToolFace(allow)
     const always = [...face].filter(name => !allow.includes(name) && everywhere.has(name))
     const visible = [...face]
+    const mountedRows = effectiveRows(preset.file, preset.base)
+    const mountedSections = PROMPT_TOOL_SECTIONS.filter(section => mountedRows.some(row => row.name === section.rowName))
+    const namedTools = mountedSections.flatMap(section => promptSectionToolNames(section.text, everywhere))
+    const hiddenPromptTools = namedTools.filter(name => !face.has(name))
     const allowedByKept = new Set([...keptPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const allowedByRemoved = new Set([...removedPackages].flatMap(pkg => byPackage.get(pkg) ?? []))
     const missing = allow.filter(name => !everywhere.has(name))
@@ -237,6 +317,7 @@ export function reconcile(
       platformAlternative,
       tokens,
       ...tokenGaps.length === 0 ? {} : { tokenGaps },
+      hiddenPromptTools,
     })
   }
   return reports
@@ -256,6 +337,11 @@ export function report(reports: readonly FaceReport[]): number {
   const orphaned = reports.flatMap(item => item.orphaned.map(name => `${item.id}: ${name}`))
   if (orphaned.length > 0) {
     console.error(`verify-preset-faces: tool name(s) provided only by a removed row: ${orphaned.join(', ')}`)
+    return 1
+  }
+  const hiddenPromptTools = reports.flatMap(item => item.hiddenPromptTools.map(name => `${item.id}: ${name}`))
+  if (hiddenPromptTools.length > 0) {
+    console.error(`verify-preset-faces: tool name(s) a mounted prompt section requires but the face hides: ${hiddenPromptTools.join(', ')}`)
     return 1
   }
   for (const item of reports) {

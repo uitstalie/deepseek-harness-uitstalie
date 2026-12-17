@@ -2,7 +2,8 @@
 # Agent preset subagent-slim: a spawned worker's minimal face.
 #
 # Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops
-# dispatch, planning, delivery, and web rows, and `add` mounts the tool face.
+# dispatch, planning, delivery, web, and intent-contract rows, and `add` mounts
+# the tool face.
 # `bash` and `pwsh` are both allowed: a deployment registers one of them.
 - insert:
     - id: preset-subagent-slim
@@ -33,6 +34,7 @@
           - tool-workflow
           - delegation
           - tool-ask-user
+          - intent-contract
           # `planning` holds only `plan-mode`, which this role does not get.
           - plan-mode
           - planning

@@ -63,6 +63,7 @@
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
+| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -6117,3 +6118,109 @@ Three global-only memory tools: write, search, and forget. The organizer gates t
 ```
 
 Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)
+
+<a id="deepseek-aidsh-agent-loop"></a>
+
+## `@deepseek-ai/dsh-agent-loop`
+
+### `intent_check`
+
+把一条用户消息判为 answer、clarify 或 act，用来决定是否需要提问。已启用的学习启发式按最新添加优先匹配并给出判定；否则问候语判为 answer，点名具体对象的消息判为 act，不超过 24 个字符且未点名对象的消息判为 clarify，更长的消息判为 act。只读：不写 Session 事件，不改其他工具，也不修改已存储的启发式。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "User message text to classify. Omit to read the newest user message of this session. 省略时读取本会话最近一条用户消息。"
+    }
+  }
+}
+```
+
+Source: [`packages/core/agent-loop/src/intent-tools.ts`](../packages/core/agent-loop/src/intent-tools.ts)
+
+### `intent_heuristic`
+
+添加、列出、停用或启用一条学习到的提问启发式。条目记录如何识别重复出现的情况、采用的判定、提问前必做的工作、该问的问题、不该问的问题，以及背后的观察。条目按用户级持久化，跨进程、跨 Session、跨工作区生效。当用户跳过问题或在回答后纠正你时，用它记录本应问什么。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "list reads the entries; add inserts one; disable and enable toggle matching and need id.",
+      "enum": [
+        "add",
+        "list",
+        "disable",
+        "enable"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "description": "Required for disable and enable; optional for add (generated from the match when absent)."
+    },
+    "match": {
+      "type": "string",
+      "description": "Required for add: the literal substring or regular-expression source that recognizes the situation."
+    },
+    "matchKind": {
+      "type": "string",
+      "description": "For add: contains (default) or regex.",
+      "enum": [
+        "contains",
+        "regex"
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "description": "For add: the verdict this situation receives; omit to leave the generic fallback in charge.",
+      "enum": [
+        "answer",
+        "clarify",
+        "act"
+      ]
+    },
+    "before": {
+      "type": "array",
+      "description": "Work to finish before asking: read the workspace, the Session history, or a named document.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ask": {
+      "type": "string",
+      "description": "Required for add: the question this situation calls for."
+    },
+    "avoid": {
+      "type": "string",
+      "description": "What not to ask in this situation."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Required for add: why the entry exists, naming the observed instance."
+    },
+    "examples": {
+      "type": "array",
+      "description": "Example messages that belong to the situation.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the entry came from; defaults to agent."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/core/agent-loop/src/intent-tools.ts`](../packages/core/agent-loop/src/intent-tools.ts)
+
+preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。

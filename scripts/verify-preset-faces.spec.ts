@@ -4,7 +4,7 @@
  * unnamed, so the gate admits none and names every offending tool.
  */
 import { expect, test, vi } from 'vitest'
-import { type FaceReport, report } from './verify-preset-faces.ts'
+import { type FaceReport, promptSectionToolNames, reconcile, report } from './verify-preset-faces.ts'
 
 /** One clean face report; overrides set the fields under test. */
 function faceReport(overrides: Partial<FaceReport> = {}): FaceReport {
@@ -20,6 +20,7 @@ function faceReport(overrides: Partial<FaceReport> = {}): FaceReport {
     unused: 0,
     platformAlternative: false,
     tokens: 0,
+    hiddenPromptTools: [],
     ...overrides,
   }
 }
@@ -48,4 +49,27 @@ test('an unknown allowed name still fails and clean faces still pass', () => {
     error.mockRestore()
     log.mockRestore()
   }
+})
+
+test('a tool a mounted prompt section names but the face hides fails the gate', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    expect(report([faceReport({ hiddenPromptTools: ['intent_check'] })])).toBe(1)
+    expect(error.mock.calls.map(call => call.join(' ')).join('\n')).toContain('actor: intent_check')
+    expect(log).not.toHaveBeenCalled()
+  } finally {
+    error.mockRestore()
+    log.mockRestore()
+  }
+})
+
+test('promptSectionToolNames keeps only catalog tool names', () => {
+  expect(promptSectionToolNames('Call `intent_check`, then `intent_heuristic`; `answer` is a verdict.', new Set(['intent_check', 'intent_heuristic'])))
+    .toEqual(['intent_check', 'intent_heuristic'])
+})
+
+test('commander mounts the intent contract with both named tools on its face', () => {
+  const commander = reconcile().find(item => item.id === 'commander')
+  expect(commander?.hiddenPromptTools).toEqual([])
 })

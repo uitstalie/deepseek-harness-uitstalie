@@ -18,6 +18,7 @@ import * as AgentPresetPlugin from '@deepseek-ai/dsh-agent-preset'
 import * as AgentPresetRegistryPlugin from '@deepseek-ai/dsh-agent-preset-registry'
 import * as ToolFacePlugin from '../packages/preset/agent-preset/src/tool-face.ts'
 import * as ToolDeferPlugin from '../packages/preset/agent-preset/src/tool-defer.ts'
+import { promptSectionToolNames } from './verify-preset-faces.ts'
 import * as CompactionPlugin from '@deepseek-ai/dsh-compaction-basic'
 import * as CompactionPrunerPlugin from '@deepseek-ai/dsh-compaction-tool-result-pruner'
 import * as CommandCompactPlugin from '@deepseek-ai/dsh-command-compact'
@@ -292,6 +293,7 @@ function allowOf(file: string): readonly string[] {
 interface WireReading {
   readonly wire: readonly string[]
   readonly registered: readonly string[]
+  readonly sections: readonly { readonly name: string; readonly text: string }[]
 }
 
 /**
@@ -327,9 +329,11 @@ async function wireOf(presetId: string, baseFile: string, derivedFile: string): 
   // The preset scope's own view is exempt from the preset's restriction, so it
   // lists every registered tool: the unrestricted universe the face filters.
   await using lease = await ctx.agentPresets.acquireScope(presetId)
+  const assembly = await ctx.systemPrompt.assemble({ scope: handle.agent })
   return {
     wire: ctx.tools.getAll(handle.agent).map(tool => tool.name),
     registered: ctx.tools.getAll(lease.key).map(tool => tool.name),
+    sections: assembly.sections.map(section => ({ name: section.name, text: section.text })),
   }
 }
 
@@ -342,7 +346,7 @@ const FACE_CASES: readonly { preset: string; base: string; derived: string }[] =
 
 for (const { preset, base, derived } of FACE_CASES) {
   test(`preset ${preset} shows exactly its allow list plus the always-visible tools`, async () => {
-    const { wire, registered } = await wireOf(preset, base, derived)
+    const { wire, registered, sections } = await wireOf(preset, base, derived)
     const face = ToolFacePlugin.presetToolFace(allowOf(derived))
     const unexpected = wire.filter(name => !face.has(name))
     // No leak: every wire name is declared by the face.
@@ -350,6 +354,19 @@ for (const { preset, base, derived } of FACE_CASES) {
     // No silent loss: every declared face tool that any preset row registers is on the wire.
     const missing = [...face].filter(name => registered.includes(name) && !wire.includes(name))
     expect(missing).toEqual([])
+    if (preset === 'commander') {
+      expect(wire).toEqual(expect.arrayContaining(['intent_check', 'intent_heuristic']))
+      const contract = sections.find(section => section.name === 'harness:intent-contract')
+      expect(contract?.text).toContain('intent_check')
+      expect(contract?.text).toContain('intent_heuristic')
+    }
+    // Every tool a mounted prompt section names must be callable on this preset.
+    const known = new Set(registered)
+    for (const section of sections) {
+      for (const name of promptSectionToolNames(section.text, known)) {
+        expect(wire, `${preset} section ${section.name} names ${name}`).toContain(name)
+      }
+    }
     console.log(`preset ${preset}: wire ${wire.length}`, [...wire].sort())
   })
 }

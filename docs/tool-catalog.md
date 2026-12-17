@@ -59,6 +59,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
+| `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -6109,3 +6110,109 @@ Run the bundled writing rules over one or more non-code documents and return per
 ```
 
 Source: [`packages/uitstalie/tool-writing-lint/src/index.ts`](../packages/uitstalie/tool-writing-lint/src/index.ts)
+
+<a id="deepseek-aidsh-agent-loop"></a>
+
+## `@deepseek-ai/dsh-agent-loop`
+
+### `intent_check`
+
+Classify one user message as answer, clarify, or act before deciding whether to ask a question. Enabled learned heuristics are matched newest first and supply the verdict; otherwise greetings answer, a message naming a concrete object acts, a message of at most 24 characters with no object asks for a clarification, and anything longer acts. Read-only: it writes no Session event, changes no other tool, and never modifies the stored heuristics. 判断一条用户消息该直接回答（answer）、先反问（clarify），还是直接执行（act）；只读，不写会话，不改其他工具，也不修改已存储的启发式。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "User message text to classify. Omit to read the newest user message of this session. 省略时读取本会话最近一条用户消息。"
+    }
+  }
+}
+```
+
+Source: [`packages/core/agent-loop/src/intent-tools.ts`](../packages/core/agent-loop/src/intent-tools.ts)
+
+### `intent_heuristic`
+
+Add, list, disable, or enable a learned questioning heuristic. An entry records how to recognize a recurring situation, the verdict to use, the work to finish before asking, the question to ask, what not to ask, and the observation behind it. Entries persist at the user level and apply across processes, Sessions, and workspaces. Use it when the user skips a question or corrects you after answering, to record what you should have asked. 追加、列出、停用或启用一条可学习的提问启发式；条目记录识别方式、判定、提问前必做动作、该问什么、不该问什么，以及观察到的实例；按用户级持久化，跨进程、跨会话、跨工作区生效。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "list reads the entries; add inserts one; disable and enable toggle matching and need id.",
+      "enum": [
+        "add",
+        "list",
+        "disable",
+        "enable"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "description": "Required for disable and enable; optional for add (generated from the match when absent)."
+    },
+    "match": {
+      "type": "string",
+      "description": "Required for add: the literal substring or regular-expression source that recognizes the situation."
+    },
+    "matchKind": {
+      "type": "string",
+      "description": "For add: contains (default) or regex.",
+      "enum": [
+        "contains",
+        "regex"
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "description": "For add: the verdict this situation receives; omit to leave the generic fallback in charge.",
+      "enum": [
+        "answer",
+        "clarify",
+        "act"
+      ]
+    },
+    "before": {
+      "type": "array",
+      "description": "Work to finish before asking: read the workspace, the Session history, or a named document.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ask": {
+      "type": "string",
+      "description": "Required for add: the question this situation calls for."
+    },
+    "avoid": {
+      "type": "string",
+      "description": "What not to ask in this situation."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Required for add: why the entry exists, naming the observed instance."
+    },
+    "examples": {
+      "type": "array",
+      "description": "Example messages that belong to the situation.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the entry came from; defaults to agent."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/core/agent-loop/src/intent-tools.ts`](../packages/core/agent-loop/src/intent-tools.ts)
+
+The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face.

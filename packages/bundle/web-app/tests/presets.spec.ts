@@ -243,17 +243,18 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the twenty dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the twenty-two dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
-      'ask_user_question', 'edit', 'glob', 'grep', 'list_agents', 'list_subagent_models', 'present', 'read',
-      'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
+      'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
+      'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
       'workspace_context', 'workspace_judgment', 'workspace_records', 'workspace_sessions', 'workspace_tasks', 'write',
     ])
   })
 
   it('inherits the empty expert allowlist and the deferral row from cordis', () => {
     for (const kept of ['delegation', 'tool-subagent', 'tool-defer']) expect(removed).not.toContain(kept)
+    expect(removed).not.toContain('intent-contract')
   })
 
   it('does not allow execution, scheduling, governance, memory, personality, workflow, or skills', () => {
@@ -280,7 +281,7 @@ describe('actor agent preset', () => {
 
   it('removes the dispatch, governance, human-interaction, and planning rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
+      'command-goal', 'delegation', 'intent-contract', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
       'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent',
       'tool-subagent-control', 'tool-subagent-fork', 'tool-workflow', 'workflow-ptc',
     ])
@@ -336,7 +337,7 @@ describe('subagent-slim agent preset', () => {
 
   it('removes dispatch, planning, delivery, web, and governance rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'plan-mode', 'planning', 'present', 'time-context',
+      'command-goal', 'delegation', 'intent-contract', 'plan-mode', 'planning', 'present', 'time-context',
       'tool-ask-user', 'tool-cordis', 'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule',
       'tool-subagent', 'tool-subagent-control', 'tool-subagent-fork', 'tool-web', 'tool-workflow', 'workflow-ptc',
     ])

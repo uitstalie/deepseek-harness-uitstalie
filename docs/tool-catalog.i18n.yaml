@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: d4f6fedc51e2bba0
-  zh: 75337f297f8a1102
+  en: c14d31166505abf2
+  zh: b1ba38530f95201f
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -549,5 +549,14 @@
   en: cac59dd95735ea28
   zh: cac59dd95735ea28
 /tool-schema-catalog/deepseek-ai-dsh-tool-writing-lint/writing-lint:
-  en: 998d5e1a3b3e379f
-  zh: 542c5846e4e3e785
+  en: 66e92a6f3466cc92
+  zh: 0b0e6c83274350cb
+/tool-schema-catalog/deepseek-ai-dsh-agent-loop:
+  en: c767a13988e16e7f
+  zh: c767a13988e16e7f
+/tool-schema-catalog/deepseek-ai-dsh-agent-loop/intent-check:
+  en: ff9d7208e61bebed
+  zh: 25c93c8bed24c887
+/tool-schema-catalog/deepseek-ai-dsh-agent-loop/intent-heuristic:
+  en: 72e96ea490157523
+  zh: 6726f78dab466acd

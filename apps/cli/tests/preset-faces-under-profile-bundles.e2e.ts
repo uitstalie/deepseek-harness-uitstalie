@@ -25,6 +25,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { LlmAdapter, type GenerateOptions, type LlmResolvedModelInfo, type StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
+import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
@@ -135,5 +136,15 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
       if (preset === 'subagent-slim') expect(face).not.toContain('session_event_read')
       else expect(face).toContain('session_event_read')
     }
+  }, 120_000)
+
+  it('keeps the intent contract tools callable on the commander face', async () => {
+    const owner = await mount('commander')
+    const face = names(owner)
+    expect(face).toEqual(expect.arrayContaining(['intent_check', 'intent_heuristic']))
+    const assembly = await ctx.systemPrompt.assemble({ scope: owner })
+    const section = assembly.sections.find(entry => entry.name === 'harness:intent-contract')
+    expect(section?.text).toContain('intent_check')
+    expect(section?.text).toContain('intent_heuristic')
   }, 120_000)
 })

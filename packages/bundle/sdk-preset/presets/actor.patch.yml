@@ -2,8 +2,9 @@
 # Agent preset actor: execute one task, no dispatch.
 #
 # Derivation, not a copy: `extends` resolves the cordis rows, `remove` drops the
-# dispatch, governance, human-interaction, and planning rows, and `add` mounts
-# the tool face that hides every inherited tool outside the allow list. The
+# dispatch, governance, human-interaction, planning, and intent-contract rows,
+# and `add` mounts the tool face that hides every inherited tool outside the
+# allow list. The
 # planning group goes with `plan-mode` so the tool face never varies by mode.
 - insert:
     - id: preset-actor
@@ -35,6 +36,7 @@
           - tool-workflow
           - delegation
           - tool-ask-user
+          - intent-contract
           - planning
         # `override` replaces the inherited Creator persona prefix; `remove` plus
         # `add` cannot restate a row, because removal runs before the append.
