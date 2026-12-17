@@ -70,7 +70,6 @@ async function putRawTask(value: Record<string, unknown>): Promise<void> {
 test('a record carrying fields this build does not know is read, not refused', async () => {
   await putRawTask({
     ...await rawTask(),
-    budget: { maxRounds: 3 },
     stateVersion: { version: 2, hash: 'abc123' },
     stateStale: false,
     // A field no build has shipped yet: the forward case.

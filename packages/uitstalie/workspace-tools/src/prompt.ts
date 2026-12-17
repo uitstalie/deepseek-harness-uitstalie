@@ -11,7 +11,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT } from './sessions.ts'
+import { WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT, WORKSPACE_SESSION_REUSE_TURN_LIMIT } from './sessions.ts'
 
 /** Registry name of the workspace directory section. */
 export const WORKSPACE_DIRECTORY_SECTION_NAME = 'workspace-directory'
@@ -46,7 +46,8 @@ export function workspaceDirectoryText(ctx: Context): string {
  * Static text: no session or task data, so the prompt prefix stays cacheable.
  * It names only the rules an agent cannot infer from a tool schema: how to read
  * a sender header, how a dispatched Session routes a question, how many
- * replies a request gets, and the context gate that can refuse a dispatch.
+ * replies a request gets, and the reuse rules (turn limit and context gate)
+ * that decide whether a target is reused or replaced.
  * @returns the section text.
  */
 export function workspaceRoutingText(): string {
@@ -56,7 +57,7 @@ export function workspaceRoutingText(): string {
     '- Do not call `ask_user_question` or `ask_user_question_plus` for a decision inside a request that came from another agent. Send the question to the super agent, the dispatcher named in the header, with `workspace_message.send`; the super agent is the only party that talks to the person and relays the question. The super agent itself always reaches the person.',
     '- Reply at most once per request: conclusion, evidence, next step. Do not keep the thread going just to reply.',
     '- After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep, do not poll `workspace_sessions get`, and do not loop waiting for a message.',
-    `- Dispatch starts a new Session by default: call \`workspace_sessions.run\` without \`sessionId\`. Pass \`sessionId\` only to reuse an existing Session, and read \`workspace_sessions.get\` first: a reused target whose \`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% or more is refused before delivery (\`WORKSPACE_SESSION_CONTEXT_GATE\`): the tool throws with a \`remedy\` naming the exact calls to make (compact it, and stop it first when its turn is running), then retry. A compaction rejected with \`code=summary\` (\`WORKSPACE_SESSION_COMPACT_NO_REDUCTION\`, \`manual compaction could not produce a smaller summary\`) or reporting \`compacted: false\` cannot shrink it, so do not retry the compaction: start a new Session with \`run\` without \`sessionId\` (or \`start\`), whose first task is a handover recording what was done, the current state, key file paths, and the next step. A \`code=busy\` compaction rejection means its turn is still running or another compaction holds the lock. A target the host cannot measure is delivered and marked \`unmeasured\`. When the target is mid-turn and the message only adds information or a follow-up that does not change the current step, wait for that turn to end instead of interrupting it.`,
+    `- Dispatch starts a new Session by default: call \`workspace_sessions.run\` without \`sessionId\`. Pass \`sessionId\` only to reuse an existing Session, and read \`workspace_sessions.get\` first: a reused target with more than ${String(WORKSPACE_SESSION_REUSE_TURN_LIMIT)} turns is refused before delivery (\`WORKSPACE_SESSION_TURN_LIMIT\`); do not reuse it — start a new Session with \`run\` without \`sessionId\` (or \`start\`) and give it a handover whose first task names the old sessionId and what to check in the old Session. A reused target whose \`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}% or more is compacted first when idle and then reused; when the target is running it is refused (\`WORKSPACE_SESSION_CONTEXT_GATE\`) with a \`remedy\` to stop it first and retry. A compaction rejected with \`code=summary\` (\`WORKSPACE_SESSION_COMPACT_NO_REDUCTION\`, \`manual compaction could not produce a smaller summary\`) or reporting \`compacted: false\` cannot shrink it, so do not retry the compaction: start a new Session with \`run\` without \`sessionId\` (or \`start\`), whose first task is a handover naming the old sessionId and what to check there. A \`code=busy\` compaction rejection means its turn is still running or another compaction holds the lock. A target the host cannot measure is delivered and marked \`unmeasured\`. When the target is mid-turn and the message only adds information or a follow-up that does not change the current step, wait for that turn to end instead of interrupting it.`,
     '- When the message would change what the target is doing in its current step, interrupt it first with `workspace_sessions` action "stop" (or "abort" to stop and deliver the new instruction); do not use a queued message as a substitute for an interrupt.',
     '- A queued message is only for additions that do not change the target\'s current step; `admitted` and `accepted` mean the host accepted the delivery, not that the target read it.',
     '- A decision you made without dispatching — you started on your own, or you decided not to dispatch — is recorded with `workspace_judgment`: question, conclusion, reason. Write one when a later reader would otherwise have to guess why; do not record every passing consideration.',

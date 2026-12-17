@@ -764,7 +764,7 @@ test('list applies both filters, projects the optional fields, and pages with a 
   expect(textOf(firstPage)).toContain('more tasks: pass cursor 1')
 })
 
-test('get projects coverage notes, a non-coverage reason, and budget usage', async () => {
+test('get projects coverage notes and a non-coverage reason', async () => {
   const card = await createCard('card-projection')
   const taskId = objectValue<{ taskId: string }>(valueOf(await tasks(caller, {
     action: 'create',
@@ -792,13 +792,6 @@ test('get projects coverage notes, a non-coverage reason, and budget usage', asy
   expect(view.task.coverage).toHaveLength(3)
   expect(view.task.coverage[0]).toEqual({ point: 'goal[0]', brief: 'Add a small helper', note: 'mapped at dispatch' })
   expect(view.task.nonCoverage).toEqual([{ point: 'outputForm[0]', reason: 'the patch rides with the review' }])
-
-  // A recorded consumption without a wall-clock start projects no start instant.
-  await seedTask('task-budget', { budgetUsage: { rounds: 1, tokens: 2 } })
-  const budget = await tasks(caller, { action: 'get', workspace: String(workspace.id), taskId: 'task-budget' })
-  expect(valueOf(budget)).toMatchObject({ task: { budgetUsage: { rounds: 1, tokens: 2 } } })
-  expect(objectValue<{ task: { budgetUsage: { wallClockStart?: string } } }>(valueOf(budget)).task.budgetUsage.wallClockStart)
-    .toBeUndefined()
 })
 
 test('get resolves the target session title and survives an unreadable one', async () => {

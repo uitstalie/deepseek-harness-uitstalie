@@ -43,8 +43,8 @@ const refusals = [
     name: 'WorkspaceMessageError',
   },
   {
-    create: () => new WorkspaceSessionError('actionable explanation', 'WORKSPACE_BUDGET_EXCEEDED'),
-    code: 'WORKSPACE_BUDGET_EXCEEDED',
+    create: () => new WorkspaceSessionError('actionable explanation', 'WORKSPACE_SESSION_TURN_LIMIT'),
+    code: 'WORKSPACE_SESSION_TURN_LIMIT',
     name: 'WorkspaceSessionError',
   },
   {

@@ -828,7 +828,6 @@ test('start and run accept a task id and report the recorded decision', async ()
   installController(mounted)
   await seedTask('task-start', {
     targetSessionId: String(superAgent.session.id),
-    budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })
@@ -846,11 +845,10 @@ test('start and run accept a task id and report the recorded decision', async ()
   expect(textOf(ranNew)).toContain('Started')
 })
 
-test('run into a named live session counts the task budget and notes the dispatch', async () => {
+test('run into a named live session notes the dispatch', async () => {
   const target = await seedSession('edges-run-target', [['turn/start', { turn: 1 }]])
   await seedTask('task-run', {
     targetSessionId: String(target.session.id),
-    budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })
@@ -894,7 +892,6 @@ test('run with an unadmitted instruction records the decision without linking a 
   const target = await seedSession('edges-run-refused', [['turn/start', { turn: 1 }]])
   await seedTask('task-refused', {
     targetSessionId: String(target.session.id),
-    budget: { maxRounds: 3, maxTokens: 100000, maxWallClockMs: 100000000 },
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   })

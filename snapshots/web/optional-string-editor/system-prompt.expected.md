@@ -43,7 +43,7 @@ Workspace requests and dispatch:
 - Do not call `ask_user_question` or `ask_user_question_plus` for a decision inside a request that came from another agent. Send the question to the super agent, the dispatcher named in the header, with `workspace_message.send`; the super agent is the only party that talks to the person and relays the question. The super agent itself always reaches the person.
 - Reply at most once per request: conclusion, evidence, next step. Do not keep the thread going just to reply.
 - After a dispatch or a question, end your turn: the reply is queued for your next turn and opens it. Do not sleep, do not poll `workspace_sessions get`, and do not loop waiting for a message.
-- Dispatch starts a new Session by default: call `workspace_sessions.run` without `sessionId`. Pass `sessionId` only to reuse an existing Session, and read `workspace_sessions.get` first: a reused target whose `contextUsage.percent` is 30% or more is refused before delivery (`WORKSPACE_SESSION_CONTEXT_GATE`): the tool throws with a `remedy` naming the exact calls to make (compact it, and stop it first when its turn is running), then retry. A compaction rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`, `manual compaction could not produce a smaller summary`) or reporting `compacted: false` cannot shrink it, so do not retry the compaction: start a new Session with `run` without `sessionId` (or `start`), whose first task is a handover recording what was done, the current state, key file paths, and the next step. A `code=busy` compaction rejection means its turn is still running or another compaction holds the lock. A target the host cannot measure is delivered and marked `unmeasured`. When the target is mid-turn and the message only adds information or a follow-up that does not change the current step, wait for that turn to end instead of interrupting it.
+- Dispatch starts a new Session by default: call `workspace_sessions.run` without `sessionId`. Pass `sessionId` only to reuse an existing Session, and read `workspace_sessions.get` first: a reused target with more than 30 turns is refused before delivery (`WORKSPACE_SESSION_TURN_LIMIT`); do not reuse it — start a new Session with `run` without `sessionId` (or `start`) and give it a handover whose first task names the old sessionId and what to check in the old Session. A reused target whose `contextUsage.percent` is 30% or more is compacted first when idle and then reused; when the target is running it is refused (`WORKSPACE_SESSION_CONTEXT_GATE`) with a `remedy` to stop it first and retry. A compaction rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`, `manual compaction could not produce a smaller summary`) or reporting `compacted: false` cannot shrink it, so do not retry the compaction: start a new Session with `run` without `sessionId` (or `start`), whose first task is a handover naming the old sessionId and what to check there. A `code=busy` compaction rejection means its turn is still running or another compaction holds the lock. A target the host cannot measure is delivered and marked `unmeasured`. When the target is mid-turn and the message only adds information or a follow-up that does not change the current step, wait for that turn to end instead of interrupting it.
 - When the message would change what the target is doing in its current step, interrupt it first with `workspace_sessions` action "stop" (or "abort" to stop and deliver the new instruction); do not use a queued message as a substitute for an interrupt.
 - A queued message is only for additions that do not change the target's current step; `admitted` and `accepted` mean the host accepted the delivery, not that the target read it.
 - A decision you made without dispatching — you started on your own, or you decided not to dispatch — is recorded with `workspace_judgment`: question, conclusion, reason. Write one when a later reader would otherwise have to guess why; do not record every passing consideration.
@@ -889,7 +889,7 @@ interface ToolArgsMap {
     /** Workspace id; defaults to the caller's. */
     workspace?: string;
   } & Record<string, JsonValue>;
-  /** Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and the work its Session owns (subagents, background jobs), admitting nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it. */
+  /** Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it. */
   workspace_sessions: {
     /** `list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the super agent. */
     action: "list" | "list_workspaces" | "get" | "run" | "start" | "append" | "prompt" | "stop" | "abort" | "fork" | "archive" | "compact" | "delete";
@@ -1076,7 +1076,7 @@ interface ToolArgsMap {
     /** Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it. */
     sessionId?: string;
   } & Record<string, JsonValue>;
-  /** Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's alignment against the referenced card version, when the task has one, and is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. A task carries a dispatch budget — `maxRounds`, `maxTokens`, and `maxWallClockMs`, defaulting to 3 dispatches, 200000 context tokens, and 7200000 ms — overridable on `create`; `run` / `start` refuse a dispatch that would exceed it (`WORKSPACE_BUDGET_EXCEEDED`) and deliver nothing. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes. */
+  /** Deprecated alias; use `<name>_<action>` instead. Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's alignment against the referenced card version, when the task has one, and is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes. */
   workspace_tasks: {
     /** `list` returns summaries; `get` returns one task; `decisions` reads the workspace ledger; `create`, `update`, and `receipt` mutate. */
     action: "list" | "get" | "create" | "update" | "receipt" | "decisions";
@@ -1147,15 +1147,6 @@ interface ToolArgsMap {
     };
     /** Six-category task type; optional, defaults to `other`. */
     taskType?: "analysis-diagnosis" | "fix" | "test-verification" | "migration-deployment" | "design-document" | "other";
-    /** `create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task. */
-    budget?: {
-      /** Dispatches the task may record. */
-      maxRounds?: number;
-      /** Context tokens a dispatch target may occupy. */
-      maxTokens?: number;
-      /** Wall-clock milliseconds from the task's start. */
-      maxWallClockMs?: number;
-    };
     /** Session expected to execute the task; optional on `create`. */
     targetSessionId?: string;
     /** Optional one-line note. */
@@ -1213,15 +1204,6 @@ interface ToolArgsMap {
     }[];
     /** Six-category task type; optional, defaults to `other`. */
     taskType?: "analysis-diagnosis" | "fix" | "test-verification" | "migration-deployment" | "design-document" | "other";
-    /** `create`: dispatch budget overrides. Omitted fields use the defaults (3 dispatches, 200000 context tokens, 7200000 ms wall clock); the effective values are stored on the task. */
-    budget?: {
-      /** Dispatches the task may record. */
-      maxRounds?: number;
-      /** Context tokens a dispatch target may occupy. */
-      maxTokens?: number;
-      /** Wall-clock milliseconds from the task's start. */
-      maxWallClockMs?: number;
-    };
     /** Session expected to execute the task; optional on `create`. */
     targetSessionId?: string;
     /** Optional one-line note. */
@@ -5919,16 +5901,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
@@ -6120,16 +6092,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
@@ -6321,16 +6283,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
@@ -6522,16 +6474,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
@@ -6723,16 +6665,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
@@ -6924,16 +6856,6 @@ interface ToolOutputMap {
         hash: string;
       };
       stateStale?: boolean;
-      budget?: {
-        maxRounds: number;
-        maxTokens: number;
-        maxWallClockMs: number;
-      };
-      budgetUsage?: {
-        rounds: number;
-        tokens: number;
-        wallClockStart?: string;
-      };
     };
     taskId?: string;
     status?: "pending" | "in_progress" | "waiting_review" | "done" | "blocked" | "cancelled";
