@@ -761,7 +761,7 @@
     },
     {
       "name": "personality_apply",
-      "description": "Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after the user explicitly asks to apply the change and pass confirm: true. This tool never learns automatically and is available only to a root agent.",
+      "description": "Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after the user explicitly asks to apply the change and pass confirm: true. This tool never learns automatically and is available only to a root agent. Writing-rule writes retry once internally on a stale conflict; if the retry still fails as stale, call list for the latest state before retrying.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -827,7 +827,7 @@
           },
           "writingRules": {
             "type": "object",
-            "description": "One WRITING_RULES.yaml action. The change affects every agent; pass this or candidates, not both.",
+            "description": "One WRITING_RULES.yaml action. A change is global: it takes effect immediately for the calling agent, and other active agents pick it up when they are reassembled; pass this or candidates, not both.",
             "additionalProperties": false,
             "properties": {
               "action": {
@@ -1009,39 +1009,6 @@
           "file_path"
         ]
       }
-    },
-    {
-      "name": "read_inputs",
-      "description": "Before any irreversible, production, or cross-session action, call this read-only tool to judge whether the user input is confirmed. Two rules govern the signal: silence never means agreement (a missing reply, a default option, or following your suggestion is unconfirmed), and strong pushback is the strongest negative signal (stop immediately, withdraw earlier confirmation, ask what was misunderstood). Clicking an option only authorizes; it never proves understanding. For irreversible work, only a restatement in the user's own words or independent evidence consistent with the plan counts as confirmation. The tool writes no state, changes no file, and blocks no other tool.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "user_text": {
-            "type": "string",
-            "description": "The user message verbatim; do not paraphrase it."
-          },
-          "planned_action": {
-            "type": "string",
-            "description": "One line naming the heaviest action you plan (for example: change production service.py:172)."
-          },
-          "workspace": {
-            "type": "string",
-            "description": "Workspace id used for rules, records, and history; defaults to the caller's."
-          },
-          "history_hint": {
-            "type": "array",
-            "description": "Related session ids or document paths you already know.",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "user_text",
-          "planned_action"
-        ]
-      },
-      "deferLoading": true
     },
     {
       "name": "schedule_create",
@@ -1403,84 +1370,6 @@
         },
         "required": [
           "queries"
-        ]
-      }
-    },
-    {
-      "name": "workflow",
-      "description": "Run a JavaScript workflow script that orchestrates subagents at scale. Use this for work that fans out across many independent pieces — an audit over many files, a migration, multi-angle research, adversarial verification of findings — where you write the orchestration as a script instead of delegating turn by turn.\n\nScript-body hooks:\n- `agent(prompt, opts?): Promise<any>` — run one subagent to completion. Without `opts.schema` it resolves to the child's final text; with `opts.schema` (an object-rooted JSON Schema using ONLY type/properties/required/additionalProperties/items/enum/const/oneOf) it resolves to the validated object. Resolves `null` when the child fails (filter with `.filter(Boolean)`). Other opts: `label` (display), `phase` (progress group), and independent `provider`/`model` LLM target overrides.\n- `pipeline(items, ...stages): Promise<any[]>` — run each item through the stages independently with NO barrier between stages (prefer this for multi-stage work). Each stage receives `(prev, item, index)`. A stage throw drops that ITEM to `null` and skips its remaining stages.\n- `parallel(thunks): Promise<any[]>` — run zero-argument functions concurrently and await ALL of them (a barrier; use only when a stage genuinely needs every prior result together). A throwing thunk resolves to `null`.\n- `phase(title)` — start a progress phase; `log(message)` — narrate progress; `args` — the tool call's `args` input, verbatim.\n\nMisused hooks (bad arguments, unknown options, unsupported schemas, tripped caps) end the whole script instead of producing `null`. The script has no filesystem, network, timer, or Node.js APIs; the agents do the work.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "script": {
-            "type": "string",
-            "description": "The plain JavaScript body, not TypeScript and without an `export const meta` statement; top-level await is allowed. End with `return <value>`; the JSON-serializable value is this tool's result."
-          },
-          "meta": {
-            "type": "object",
-            "description": "The workflow identity as plain JSON, not code.",
-            "additionalProperties": true,
-            "properties": {
-              "name": {
-                "type": "string",
-                "description": "Short kebab-case workflow name."
-              },
-              "description": {
-                "type": "string",
-                "description": "One-line description of what the workflow does."
-              },
-              "whenToUse": {
-                "type": "string",
-                "description": "Optional guidance on when this workflow applies."
-              },
-              "phases": {
-                "type": "array",
-                "description": "Optional phase declarations matched by phase() calls.",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "properties": {
-                    "title": {
-                      "type": "string",
-                      "description": "The phase title phase() calls match by exact string."
-                    },
-                    "detail": {
-                      "type": "string",
-                      "description": "Optional one-line description of the phase."
-                    },
-                    "provider": {
-                      "type": "string",
-                      "description": "Optional provider override this phase is expected to use."
-                    },
-                    "model": {
-                      "type": "string",
-                      "description": "Optional model override this phase is expected to use."
-                    }
-                  },
-                  "required": [
-                    "title"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "name",
-              "description"
-            ]
-          },
-          "args": {
-            "type": "object",
-            "description": "Optional JSON input exposed to the script as the `args` global (wrap a bare list as a field, e.g. {\"files\": [...]}).",
-            "additionalProperties": true
-          },
-          "run_in_background": {
-            "type": "boolean",
-            "description": "Run as a background job: return a job id immediately instead of waiting; the return value arrives with the completion notice."
-          }
-        },
-        "required": [
-          "script",
-          "meta"
         ]
       }
     },
@@ -2301,7 +2190,7 @@
     },
     {
       "name": "workspace_message",
-      "description": "Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.",
+      "description": "Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: \"steer\"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: \"interrupt\"`; on an idle target it falls back to `mode: \"queue\"` with `fallback: true`. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2345,6 +2234,14 @@
             "enum": [
               "normal",
               "urgent"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+            "enum": [
+              "queue",
+              "steer"
             ]
           },
           "urgentReason": {
@@ -2495,6 +2392,14 @@
               "instruction-change"
             ]
           },
+          "mode": {
+            "type": "string",
+            "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+            "enum": [
+              "queue",
+              "steer"
+            ]
+          },
           "replyTo": {
             "type": "string",
             "description": "Message this one answers."
@@ -2610,7 +2515,7 @@
     },
     {
       "name": "workspace_sessions",
-      "description": "Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and the work its Session owns (subagents, background jobs), admitting nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
+      "description": "Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2630,7 +2535,9 @@
               "fork",
               "archive",
               "compact",
-              "delete"
+              "delete",
+              "job_kill",
+              "job_adopt"
             ]
           },
           "workspace": {
@@ -2680,6 +2587,19 @@
           "taskId": {
             "type": "string",
             "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+          },
+          "scope": {
+            "type": "string",
+            "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+            "enum": [
+              "turn",
+              "work",
+              "all"
+            ]
+          },
+          "jobId": {
+            "type": "string",
+            "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
           },
           "provider": {
             "type": "string",
@@ -2880,6 +2800,50 @@
       "deferLoading": true
     },
     {
+      "name": "workspace_sessions_job_adopt",
+      "description": "Adopt a background job bound to a stopped turn so the bound-work window no longer reaps it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "jobId": {
+            "type": "string",
+            "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_sessions_job_kill",
+      "description": "Kill a background job bound to a stopped turn of a session.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "jobId": {
+            "type": "string",
+            "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
       "name": "workspace_sessions_list",
       "description": "List the sessions of a workspace with status, activity, and recent progress.",
       "parameters": {
@@ -3068,7 +3032,7 @@
     },
     {
       "name": "workspace_sessions_stop",
-      "description": "Stop the running turn of a session without admitting new input.",
+      "description": "Stop a session with a scope (turn, work, all) without admitting new input.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3079,6 +3043,15 @@
           "sessionId": {
             "type": "string",
             "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+          },
+          "scope": {
+            "type": "string",
+            "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+            "enum": [
+              "turn",
+              "work",
+              "all"
+            ]
           }
         }
       },
@@ -3826,7 +3799,7 @@
     },
     {
       "name": "writing_lint",
-      "description": "Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. A report with errors still returns normally. Dialogue replies are not linted.",
+      "description": "Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt core from the user's WRITING_RULES.yaml for self-check. A report with errors still returns normally. Dialogue replies are not linted.",
       "parameters": {
         "type": "object",
         "properties": {

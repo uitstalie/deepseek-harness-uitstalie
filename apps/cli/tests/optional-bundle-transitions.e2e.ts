@@ -30,14 +30,13 @@ const root = fileURLToPath(new URL('../../..', import.meta.url))
 const installAnchor = join(root, 'apps/cli/package.json')
 const bundles = {
   search: '@deepseek-ai/dsh-experimental-session-search',
-  ralph: '@deepseek-ai/dsh-experimental-ralph-bundle',
   terminal: '@deepseek-ai/dsh-experimental-terminal-bundle',
   badge: '@deepseek-ai/dsh-experimental-badge-skill-bundle',
   titles: '@deepseek-ai/dsh-experimental-session-titles-bundle',
 } as const
 type Response = StreamChunk[] | ((request: GenerateOptions) => StreamChunk[])
 
-/** Only the external model is scripted; tools and child Agents use the shipped implementations. */
+/** The model scripts drive the shipped tools. */
 class BundleModel extends LlmAdapter {
   readonly requests: GenerateOptions[] = []
   readonly scripts = new Map<string, Response[]>()
@@ -51,12 +50,6 @@ class BundleModel extends LlmAdapter {
     this.requests.push(request)
     if (request.purpose === 'session-title') {
       yield* textResponse(`Bundle title ${String(++this.titleNumber)}`)
-      return
-    }
-    if (request.tools?.some(tool => tool.name === 'structured_output')) {
-      yield* toolCallResponse(`report-${randomUUID()}`, 'structured_output', {
-        status: 'complete', summary: 'OPTIONAL_RALPH_DONE', evidence: ['The scripted worker completed.'], nextSteps: [], blocker: '',
-      })
       return
     }
     const response = this.scripts.get(request.sessionId ?? '')?.shift()
@@ -247,10 +240,10 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const minimal = await agent('minimal')
     const standard = await agent()
     // The deployment root carries the host face dsh-base and the web-app fork layer
-    // mount (memory, workspace, personality, session query, and the rest): 54 rows,
-    // not the four team tools an upstream web-app composition would show.
+    // mount (memory, workspace, personality, session query, and the rest): 58 rows,
+    // including the local workspace job and record tools.
     const hostFace = await names()
-    expect(hostFace).toHaveLength(54)
+    expect(hostFace).toHaveLength(58)
     expect(hostFace).toEqual(expect.arrayContaining([
       'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
       'session_search', 'workspace_sessions', 'memory_search', 'manage_rules', 'manage_skills',
@@ -262,7 +255,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     ])
     // Session search ships selected by default; the other optional bundles stay off.
     expect(await names(standard.agent)).toContain('session_search')
-    for (const name of ['str_replace_editor', 'terminal_open', 'user_terminal_list', 'ralph']) expect(await names(standard.agent)).not.toContain(name)
+    for (const name of ['str_replace_editor', 'terminal_open', 'user_terminal_list']) expect(await names(standard.agent)).not.toContain(name)
     expect((await ctx.skills.list({ cwd: workspace, scope: standard.agent })).some(skill => skill.name === 'dsh-badge')).toBe(false)
   })
 
@@ -376,20 +369,6 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(await names((await agent()).agent)).not.toContain('user_terminal_list')
   })
 
-  it('runs a real fresh-Agent Ralph workflow through the selected bundle', async () => {
-    await select(bundles.ralph, true)
-    const owner = await agent()
-    await turn(owner.agent, 'The human explicitly requests one Ralph loop.', [
-      toolCallResponse('ralph-run', 'ralph', { objective: 'Report completion with the structured output tool.', maxRounds: 1 }),
-      textResponse('RALPH_DONE'),
-    ])
-    expect(toolResult(owner.agent, 'ralph-run')).toContain('Ralph worker reported completion after 1 round')
-    expect(toolResult(owner.agent, 'ralph-run')).toContain('OPTIONAL_RALPH_DONE')
-    expect(model.requests.some(request => request.sessionId !== owner.agent.session.id && request.tools?.some(tool => tool.name === 'structured_output'))).toBe(true)
-    await select(bundles.ralph, false)
-    expect(await names((await agent()).agent)).not.toContain('ralph')
-  })
-
   it('switches title cadence off/on/off through the live manager', async () => {
     const titleRequests = (owner: Agent) => owner.session.snapshotEvents().filter(event => event.type === 'session/title-llm-request')
     const first = await agent()
@@ -421,12 +400,12 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     expect(titleRequests(restored.agent)[0]?.data.titleProvider).toBe('session-title-first-prompt-llm')
   })
 
-  it('composes all five bundles as global tools across the host-face presets', async () => {
+  it('composes all four bundles as global tools across the host-face presets', async () => {
     for (const name of Object.values(bundles)) await select(name, true)
     let coded: Agent | undefined
     for (const preset of ['standard', 'cordis', 'ptc']) {
       const owner = await agent(preset)
-      expect(await names(owner.agent)).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'user_terminal_read', 'ralph']))
+      expect(await names(owner.agent)).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'user_terminal_read']))
       if (preset === 'ptc') coded = owner.agent
     }
     // The minimal preset declares its own face, so the global tools stay outside it.
@@ -440,7 +419,7 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     ])
     expect(toolResult(coded, 'combined-program')).toContain(coded.session.id)
     expect(toolResult(coded, 'combined-program')).toContain('dsh-badge')
-    expect(await names()).toEqual(expect.arrayContaining(['session_search', 'terminal_open', 'ralph']))
+    expect(await names()).toEqual(expect.arrayContaining(['session_search', 'terminal_open']))
     for (const name of Object.values(bundles).reverse()) await select(name, false)
     expect(await names((await agent()).agent)).not.toContain('session_search')
   })
@@ -484,24 +463,19 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     await select(bundles.search, false)
     expect(await names(native.agent)).not.toContain('session_search')
     expect(await names(native.agent)).not.toContain('session_event_read')
-    // A revision composed while the bundle is off refuses: the face names a tool
-    // no mounted row provides. The derived declaration keeps the shipped
-    // reviewer rows and adds no tool of its own.
+    // A revision composed while the bundle is off mounts without the optional
+    // tool: the face filters the allow list instead of taking the preset away.
+    // The derived declaration keeps the shipped reviewer rows and adds no tool of its own.
     await ctx.agentPresets.register({ ...declarationOf('reviewer'), id: 'refused-reviewer' })
-    let refusal = ''
-    await ctx.agents.create({
+    const reviewer = await ctx.agents.create({
       sessionId: brandString<SessionId>(`refused-reviewer-${randomUUID()}`),
       meta: { cwd: workspace, agentPreset: 'refused-reviewer' },
       agentOptions: { provider: 'bundle-test', model: 'scripted' },
       setup: scoped => ctx.agentPresets.mount(scoped, 'refused-reviewer').then(() => undefined),
-    }).then(() => {
-      throw new Error('the reviewer face composed while its bundle was off')
-    }, (error: unknown) => {
-      // The rejection carries the row diagnostic; keep it as text so a cordis
-      // context in the error value cannot reach the assertion printer.
-      refusal = error instanceof Error ? error.message : String(error)
     })
-    expect(refusal).toContain('session_event_read')
-    expect(refusal).toContain('@deepseek-ai/dsh-experimental-session-search')
+    handles.add(reviewer)
+    const reviewerFace = await names(reviewer.agent)
+    expect(reviewerFace).not.toContain('session_event_read')
+    expect(reviewerFace).toEqual(expect.arrayContaining(['read', 'glob', 'grep', 'workspace_message', 'writing_lint']))
   })
 })

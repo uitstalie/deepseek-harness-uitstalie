@@ -7,5 +7,6 @@ header:
   class: cua-native
   systemPromptSource: cua-native
   toolSchemasSource: cua-native
+  childToolSchemas: [1]
 platform: posix
 permission: danger-full-access

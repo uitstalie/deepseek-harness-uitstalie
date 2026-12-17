@@ -123,7 +123,7 @@ export class BoundWorkRegistry {
       this.entries.set(key, entry)
       if (this.options.windowMs > 0) {
         const timer = setTimeout(() => { this.reapKey(key) }, this.options.windowMs)
-        timer.unref?.()
+        timer.unref()
         this.timers.set(key, timer)
       }
       bound.push(entry.item)

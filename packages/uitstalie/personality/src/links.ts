@@ -48,7 +48,7 @@ export function resolveOutputStyleLinks(
   overrides: Readonly<Record<string, unknown>> | undefined,
 ): Readonly<Record<OutputStyleRole, OutputStyleSlot>> {
   if (overrides === undefined) return DEFAULT_OUTPUT_STYLE_LINKS
-  if (typeof overrides !== 'object' || overrides === null || Array.isArray(overrides)) {
+  if (typeof overrides !== 'object' || Array.isArray(overrides)) {
     throw new PersonalityLinkError('outputStyleLinks must be a mapping from role to output-style slot')
   }
   const resolved: Record<OutputStyleRole, OutputStyleSlot> = { ...DEFAULT_OUTPUT_STYLE_LINKS }

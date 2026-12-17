@@ -191,7 +191,7 @@ describe('reviewer agent preset', () => {
 
   it('keeps the file-tool and compaction rows and removes the other ptc rows', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'planning', 'present', 'skill-filesystem',
+      'command-goal', 'planning', 'present', 'skill-filesystem',
       'time-context', 'tool-ask-user', 'tool-bash', 'tool-document', 'tool-goal', 'tool-jobs', 'tool-plugin-manager',
       'tool-plugin-market', 'tool-pwsh', 'tool-registry-ptc', 'tool-schedule', 'tool-skill', 'tool-todo', 'tool-web',
     ])
@@ -281,9 +281,9 @@ describe('actor agent preset', () => {
 
   it('removes the dispatch, governance, human-interaction, and planning rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'intent-contract', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
+      'command-goal', 'intent-contract', 'planning', 'time-context', 'tool-ask-user', 'tool-cordis',
       'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule', 'tool-subagent',
-      'tool-subagent-control', 'tool-subagent-fork', 'tool-workflow', 'workflow-ptc',
+      'tool-subagent-control', 'tool-subagent-fork',
     ])
     for (const kept of ['tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'compaction',
       'skill-filesystem', 'tool-skill', 'tool-todo', 'tool-web', 'present']) {
@@ -337,9 +337,9 @@ describe('subagent-slim agent preset', () => {
 
   it('removes dispatch, planning, delivery, web, and governance rows but keeps compaction', () => {
     expect(removed.sort()).toEqual([
-      'command-goal', 'delegation', 'intent-contract', 'plan-mode', 'planning', 'present', 'time-context',
+      'command-goal', 'intent-contract', 'plan-mode', 'planning', 'present', 'time-context',
       'tool-ask-user', 'tool-cordis', 'tool-goal', 'tool-plugin-manager', 'tool-plugin-market', 'tool-schedule',
-      'tool-subagent', 'tool-subagent-control', 'tool-subagent-fork', 'tool-web', 'tool-workflow', 'workflow-ptc',
+      'tool-subagent', 'tool-subagent-control', 'tool-subagent-fork', 'tool-web',
     ])
     for (const kept of ['tool-bash', 'tool-pwsh', 'tool-fs', 'tool-fs-search', 'tool-jobs', 'compaction',
       'skill-filesystem', 'tool-skill', 'tool-todo']) {

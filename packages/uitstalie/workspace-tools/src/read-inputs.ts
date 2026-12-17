@@ -311,7 +311,9 @@ function decide(input: {
 } {
   const { indicators } = input
   const production = indicators.irreversibility === 'production' || indicators.irreversibility === 'irreversible'
-  const followUp = production ? 'evidence' : indicators.irreversibility === 'readonly' ? 'none' : 'restate'
+  let followUp: 'evidence' | 'none' | 'restate' = 'restate'
+  if (production) followUp = 'evidence'
+  else if (indicators.irreversibility === 'readonly') followUp = 'none'
   const candidates = (): string[] => {
     const collected: string[] = []
     for (const referent of input.referents) {

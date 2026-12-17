@@ -1,3 +1,4 @@
+/* oxlint-disable sonarjs/no-identical-functions -- each test defines its own snapshot hook over a mock controller. */
 // @vitest-environment jsdom
 /**
  * Browser-half tests: the plugin registers both settings sections and mounts
@@ -170,7 +171,7 @@ describe('OutputStyleSection', () => {
   it('shows the conflict notice after a stale save', async () => {
     let reads = 0
     const wire: OutputStyleWire = {
-      readOutputStyle: async slot => {
+      readOutputStyle: async (slot) => {
         reads += 1
         return ok(outputView(slot === 'super' ? 'super' : 'ordinary'))
       },
@@ -204,7 +205,9 @@ describe('OutputStyleSection', () => {
 
 describe('WritingRulesSection', () => {
   it('renders rules, resident/on-demand split, preview, and sends add and enable actions', async () => {
-    const applyMock = vi.fn<(request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>>(async () => ok(rulesView()))
+    const applyMock = vi.fn<
+      (request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>
+    >(async () => ok(rulesView()))
     const wire: WritingRulesWire = {
       readWritingRules: async () => ok(rulesView()),
       applyWritingRules: applyMock,

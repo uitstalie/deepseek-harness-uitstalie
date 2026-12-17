@@ -78,7 +78,8 @@ async function readCommandLine(pid: number): Promise<string | undefined> {
   try {
     const bytes = await readFile(`/proc/${String(pid)}/cmdline`)
     const line = bytes.toString('utf8').split('\0').filter(part => part.length > 0).join(' ').trim()
-    return line.length === 0 ? undefined : line.length > 200 ? `${line.slice(0, 199)}…` : line
+    if (line.length === 0) return undefined
+    return line.length > 200 ? `${line.slice(0, 199)}…` : line
   } catch (_unreadableCommandLine) {
     return undefined
   }
@@ -161,7 +162,7 @@ async function waitForExit(pids: readonly number[], timeoutMs: number): Promise<
     if (!pids.some(alive)) return
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, Math.min(25, Math.max(1, deadline - Date.now())))
-      timer.unref?.()
+      timer.unref()
     })
   }
 }

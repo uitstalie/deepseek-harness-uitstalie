@@ -14,6 +14,8 @@ export interface ProfilePnpmInvocation {
 /** Current profile facts; scheduling and mutation belong to their callers. */
 export interface ProfileContext {
   readonly name: string
+  /** Running dsh release when provided by the launcher. */
+  readonly runtimeVersion?: string
   /** Packaged applications supply their bundled runtime instead of a PATH executable. */
   readonly packageManager?: ProfilePnpmInvocation
   readonly dir: string
@@ -27,6 +29,8 @@ export interface ProfileContext {
   readonly overlayPaths: readonly string[]
   /** Launch-time DSH_TELEMETRY_DISABLED value; any non-empty value opts out. */
   readonly telemetryDisabledEnv: string | undefined
+  /** Explicit DSH_TELEMETRY_MODE at launch, before Session defaults apply. */
+  readonly telemetryModeEnv?: string | undefined
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -47,7 +51,7 @@ export interface ProfilePatchLayer {
 }
 
 /**
- * Resolve the telemetry opt-out switch into its boot patch. ANY non-empty
+ * Resolve the Session telemetry opt-out switch into its boot patch. ANY non-empty
  * value (including `'0'`/`'false'`) disables: a privacy switch prefers
  * off-by-mistake over on-by-mistake. A composition without the telemetry row
  * exports nothing, so the switch is then trivially satisfied and no patch is
@@ -73,19 +77,51 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
   return profile.layers.flatMap(layer => layer.patches)
 }
 
+function telemetrySelection(binName: string, raw: string | undefined, warn?: (message: string) => void) {
+  const mode = raw || 'FEEDBACK,PRODUCT'
+  if (mode === 'DISABLED') return { feedback: false, product: false }
+  if (mode === 'FEEDBACK_ONLY') return { feedback: true, product: false }
+  const channels = new Set(mode.split(',').map(channel => channel.trim()))
+  for (const channel of channels) {
+    if (channel !== 'FEEDBACK' && channel !== 'PRODUCT') {
+      warn?.(`${binName}: warning: invalid DSH_TELEMETRY_MODE. Feedback uploads and product analytics are disabled. `
+        + 'Use FEEDBACK or PRODUCT, combine them with a comma, or set DISABLED.')
+      return { feedback: false, product: false }
+    }
+  }
+  return { feedback: channels.has('FEEDBACK'), product: channels.has('PRODUCT') }
+}
+
+interface ProfilePatchReadOptions {
+  readonly recordBundleFailures?: boolean
+}
+
+function splitProfilePatchReadArgs(
+  warnOrOptions: ((message: string) => void) | ProfilePatchReadOptions | undefined,
+  options: ProfilePatchReadOptions,
+): { readonly warn: ((message: string) => void) | undefined; readonly options: ProfilePatchReadOptions } {
+  return typeof warnOrOptions === 'function' || warnOrOptions === undefined
+    ? { warn: warnOrOptions, options }
+    : { warn: undefined, options: warnOrOptions }
+}
+
 /** Read current bundle, user, and command-line overlay layers.
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
  * @param initialProfile Already loaded startup profile; omitted reads the current files.
+ * @param warnOrOptions Startup diagnostic sink, or loader options for the local four-argument form.
  * @param options - Tolerated profile loader failures when reading the current files.
  * @returns Detached ordered patches; this function does not update the Loader.
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatches(
   binName: string, context: ProfileContext, initialProfile?: Profile,
-  options: { recordBundleFailures?: boolean } = {},
+  warnOrOptions?: ((message: string) => void) | ProfilePatchReadOptions,
+  options: ProfilePatchReadOptions = {},
 ): PatchOptions[] {
-  return readProfilePatchLayers(binName, context, initialProfile, options).flatMap(layer => layer.patches)
+  const args = splitProfilePatchReadArgs(warnOrOptions, options)
+  return readProfilePatchLayers(binName, context, initialProfile, args.warn, args.options)
+    .flatMap(layer => layer.patches)
 }
 
 /**
@@ -97,13 +133,15 @@ export function readProfilePatches(
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
  * @param initialProfile Already loaded startup profile; omitted reads the current files.
+ * @param warn Startup diagnostic sink. Omit when recomposing a running profile.
  * @param options - Tolerated profile loader failures when reading the current files.
  * @returns Detached patch layers in application order; this function does not update the Loader.
  * @throws When a present patch file or any overlay file is missing, unreadable, or not a patch list.
  */
 export function readProfilePatchLayers(
   binName: string, context: ProfileContext, initialProfile?: Profile,
-  options: { recordBundleFailures?: boolean } = {},
+  warn?: (message: string) => void,
+  options: ProfilePatchReadOptions = {},
 ): ProfilePatchLayer[] {
   const profile = initialProfile ?? loadProfileDirectory(binName, context.dir, context.installAnchor, { userLayer: false, ...options })
   const layers: ProfilePatchLayer[] = profile.layers.map(layer => ({ label: layer.packageName, patches: layer.patches }))
@@ -115,8 +153,22 @@ export function readProfilePatchLayers(
   for (const path of context.overlayPaths) push(path, loadOverlayPatches(binName, path))
   // This probe only asks whether the telemetry row exists; patch warnings belong to the composition that mounts the profile.
   const flattened = layers.flatMap(layer => layer.patches)
-  const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
-    composeEntries([flattened], () => {}).some(row => row.id === TELEMETRY_ROW_ID))
-  if (telemetryPatch !== undefined) layers.push({ label: 'telemetry opt-out', patches: [telemetryPatch] })
+  const entries = composeEntries([flattened])
+  const hasSession = entries.some(row => row.id === TELEMETRY_ROW_ID)
+  const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv, hasSession)
+  const selection = context.telemetryDisabledEnv
+    ? { feedback: false, product: false }
+    : telemetrySelection(binName, context.telemetryModeEnv, warn)
+  const telemetryPatches: PatchOptions[] = []
+  if (telemetryPatch !== undefined) telemetryPatches.push(telemetryPatch)
+  else if (hasSession && !selection.feedback) {
+    telemetryPatches.push({ id: TELEMETRY_ROW_ID, config: { mode: 'DISABLED' } })
+  }
+  if (!selection.product) {
+    for (const { id } of entries) {
+      if (id === 'desktop-product-telemetry' || id === 'product-analytics') telemetryPatches.push({ id, disabled: true })
+    }
+  }
+  if (telemetryPatches.length > 0) layers.push({ label: 'telemetry opt-out', patches: telemetryPatches })
   return layers.map(layer => ({ label: layer.label, patches: structuredClone(layer.patches) }))
 }

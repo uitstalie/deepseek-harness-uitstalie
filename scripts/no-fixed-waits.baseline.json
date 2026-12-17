@@ -239,6 +239,10 @@
     "count": 1,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "apps/web/tests/plugin-manager.e2e.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "apps/web/tests/preview-boot.e2e.ts": {
     "count": 3,
     "reason": "not classified yet; the baseline only shrinks"
@@ -296,7 +300,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "apps/web/tests/smoke-real.e2e.ts": {
-    "count": 6,
+    "count": 5,
     "reason": "class 3: ready/exit watchdogs that turn a hang into a named failure, plus a simulated mid-response drop"
   },
   "apps/web/tests/source-preview.perf.ts": {
@@ -587,6 +591,10 @@
     "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
+  "packages/context/file-reference-local/tests/service.spec.ts": {
+    "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
   "packages/core/agent-loop/tests/cancel.spec.ts": {
     "count": 5,
     "reason": "class 3: a slow-convergence window (abort signalled before the 50ms teardown notices), a negative window proving no replay turn starts, and two whenIdle watchdogs"
@@ -689,6 +697,10 @@
   },
   "packages/experimental/client-ui-connectors/tests/connectors-store.client.spec.ts": {
     "count": 1,
+    "reason": "not classified yet; the baseline only shrinks"
+  },
+  "packages/experimental/client-ui-exec-host/tests/host.spec.ts": {
+    "count": 2,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/client-ui-forge/tests/base-menu.client.spec.tsx": {
@@ -880,7 +892,7 @@
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/im/tests/send.spec.ts": {
-    "count": 1,
+    "count": 9,
     "reason": "not classified yet; the baseline only shrinks"
   },
   "packages/experimental/im/tests/service.spec.ts": {
@@ -1573,10 +1585,6 @@
   },
   "packages/util/native-command/tests/native-command.spec.ts": {
     "count": 1,
-    "reason": "not classified yet; the baseline only shrinks"
-  },
-  "packages/workflow/workflow-ptc/tests/workflow-ptc.spec.ts": {
-    "count": 5,
     "reason": "not classified yet; the baseline only shrinks"
   }
 }

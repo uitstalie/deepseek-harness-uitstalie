@@ -196,6 +196,7 @@ const SECTION_ORDERS = {
   // BEGIN uitstalie-deepseek-flash, 2026/12/10, signal-discipline core section
   SIGNAL_DISCIPLINE: 50,
   // END uitstalie-deepseek-flash
+  BEHAVIOR_PROGRESS_UPDATES: 120,
   PERSONALITY: 100,
   WORKING_DISCIPLINE: 300,
   // BEGIN uitstalie-deepseek-flash, 2026/12/10, intent-contract asks-before-acting guidance
@@ -226,8 +227,6 @@ const SECTION_ORDERS = {
   TOOL_SESSION_QUERY: 2300,
   TOOL_GOAL: 2400,
   TOOL_SCHEDULE: 2500,
-  TOOL_WORKFLOW: 2600,
-  TOOL_RALPH: 2700,
   TOOL_SUBAGENT: 2800,
   TOOL_REPORT: 2900,
   TOOL_COMPUTER_USE: 3000,

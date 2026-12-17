@@ -44,8 +44,12 @@ function outputWire(views: { ordinary: PersonalityOutputStyleView; super: Person
   save: ReturnType<typeof vi.fn<(request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>>>
   read: ReturnType<typeof vi.fn<(slot: string, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>>>
 } {
-  const save = vi.fn<(request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>>(async () => ok(views.ordinary))
-  const read = vi.fn<(slot: string, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>>(async slot => ok(slot === 'super' ? views.super : views.ordinary))
+  const save = vi.fn<
+    (request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>
+  >(async () => ok(views.ordinary))
+  const read = vi.fn<
+    (slot: string, signal?: AbortSignal) => Promise<RemoteResult<PersonalityOutputStyleView>>
+  >(async slot => ok(slot === 'super' ? views.super : views.ordinary))
   return { wire: { readOutputStyle: read, saveOutputStyle: save }, save, read }
 }
 
@@ -70,7 +74,9 @@ function rulesWire(initial: PersonalityWritingRulesView): {
   apply: ReturnType<typeof vi.fn<(request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>>>
 } {
   const read = vi.fn<(signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>>(async () => ok(initial))
-  const apply = vi.fn<(request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>>(async () => ok(initial))
+  const apply = vi.fn<
+    (request: unknown, signal?: AbortSignal) => Promise<RemoteResult<PersonalityWritingRulesView>>
+  >(async () => ok(initial))
   return { wire: { readWritingRules: read, applyWritingRules: apply }, read, apply }
 }
 

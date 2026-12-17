@@ -9,6 +9,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import type {} from '@deepseek-ai/dsh-system-prompt'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import {
   assertFixtureInventory,
   captureStableAria,
@@ -41,12 +42,18 @@ describe('chat agent preset', () => {
       order: 999,
       text: 'THIS TEXT MUST NOT REACH THE MODEL.',
     })
+    const hostTool = defineContentToolFixture({
+      name: 'host_probe', description: 'Host tool', parameters: {},
+      execute: async () => [],
+    })
+    scaffold.ctx.tools.register(hostTool)
     agentHandle = await scaffold.ctx.agents.create({
       sessionId: brandString<SessionId>('chat-preset-smoke'),
       meta: { cwd: scaffold.workspaceCwd, agentPreset: 'chat' },
       agentOptions: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
       setup: agentCtx => scaffold.ctx.agentPresets.mount(agentCtx, 'chat').then(() => undefined),
     })
+    agentHandle.agent.ctx.tools.register({ ...hostTool, name: 'agent_probe', description: 'Agent tool' })
     agentHandle.agent.followup(createUserMessage({
       content: [{ type: 'text', text: PROMPT }],
       source: { kind: 'user' },
@@ -82,8 +89,8 @@ describe('chat agent preset', () => {
     expect(requestHeader.tools?.map(tool => tool.name)).toEqual([
       'web_fetch', 'web_search', 'workspace_message', 'writing_lint',
     ])
-    expect(injected.map(message => message.kind)).toEqual(['runtime-context', 'latest-reminder'])
-    expect(injected[1]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)
+    expect(injected.map(message => message.kind)).toEqual(['latest-reminder'])
+    expect(injected[0]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)
     expect(scaffold.ctx.agentPresets.serviceFor(agentHandle.agent, 'compaction')).toBeDefined()
     expect(scaffold.ctx.commands.find(agentHandle.agent, 'compact')).toBeDefined()
     expect(scaffold.ctx.commands.find(agentHandle.agent, 'goal')).toBeUndefined()

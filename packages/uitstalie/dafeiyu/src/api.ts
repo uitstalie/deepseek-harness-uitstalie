@@ -784,12 +784,9 @@ export class Dafeiyu extends Service {
       registration.state = 'disabled'
       return
     }
-    // A busy agent keeps the definitions its running step admitted; `reloadOnce` replaces them
-    // once that turn settles.
-    for (const agent of [...registration.registrations.keys()]) {
-      if (Dafeiyu.busy(agent)) continue
-      this.disposeAgentRegistrations(registration, agent)
-    }
+    // Keep the last active definitions until the replacement contribution is ready and the
+    // caller replaces them in one step; removing them before activation leaves a gap where a
+    // running Agent loses its scoped sections and sees retirement notices.
     this.startActivation(registration)
     await registration.ready
   }
@@ -822,7 +819,10 @@ export class Dafeiyu extends Service {
         await this.rebuild(registration)
         if (this.disposed || registration.retired) return
         const contribution = registration.contribution
-        if (registration.state !== 'active' || contribution === undefined) return
+        if (registration.state !== 'active' || contribution === undefined) {
+          for (const agent of wired) this.disposeAgentRegistrations(registration, agent)
+          return
+        }
         for (const agent of wired) {
           // An agent disposed during the rebuild must not receive the new contribution.
           if (agents?.get(agent.session.id) !== agent) continue

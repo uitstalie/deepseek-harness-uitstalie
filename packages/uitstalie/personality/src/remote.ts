@@ -47,7 +47,6 @@ import type {
   PersonalityOutputStyleChoices,
   PersonalityOutputStyleSaveRequest,
   PersonalityOutputStyleView,
-  PersonalityWritingRuleAction,
   PersonalityWritingRuleInput,
   PersonalityWritingRulesRequest,
   PersonalityWritingRulesView,
@@ -165,7 +164,7 @@ function writingRuleInputOf(input: PersonalityWritingRuleInput): WritingRuleInpu
     throw new RemoteError('personality/invalid-writing-rules', 'writing rule enabled must be a boolean', { action })
   }
   return {
-    action: action as PersonalityWritingRuleAction,
+    action,
     ...input.id === undefined ? {} : { id: input.id },
     ...input.text === undefined ? {} : { text: input.text },
     ...input.order === undefined ? {} : { order: input.order },

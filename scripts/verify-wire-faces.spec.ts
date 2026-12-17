@@ -81,8 +81,6 @@ import * as UserApprovalPlugin from '@deepseek-ai/dsh-user-approval'
 import * as UserQuestionsPlugin from '@deepseek-ai/dsh-user-questions'
 import * as WebFetchHttpPlugin from '@deepseek-ai/dsh-web-fetch-http'
 import * as WebPlugin from '@deepseek-ai/dsh-web'
-import * as WorkflowPtcPlugin from '@deepseek-ai/dsh-workflow-ptc'
-import * as ToolWorkflowHostPlugin from '@deepseek-ai/dsh-tool-workflow'
 import * as WorkingDirectory from '@deepseek-ai/dsh-working-directory'
 import * as WorkspaceRegistryPlugin from '@deepseek-ai/dsh-workspace'
 import * as WorkspaceToolsPlugin from '@deepseek-ai/dsh-workspace-tools'
@@ -138,8 +136,6 @@ const MODULES: Record<string, unknown> = {
   '@deepseek-ai/dsh-compaction-tool-result-pruner': CompactionPrunerPlugin,
   '@deepseek-ai/dsh-tool-subagent-control': SubagentControlPlugin,
   '@deepseek-ai/dsh-tool-subagent': SubagentToolPlugin,
-  '@deepseek-ai/dsh-workflow-ptc': WorkflowPtcPlugin,
-  '@deepseek-ai/dsh-tool-workflow': ToolWorkflowHostPlugin,
   '@deepseek-ai/dsh-tool-ask-user': ToolAskUserPlugin,
   '@deepseek-ai/dsh-tool-todo': ToolTodoPlugin,
   '@deepseek-ai/dsh-tool-web': ToolWebPlugin,

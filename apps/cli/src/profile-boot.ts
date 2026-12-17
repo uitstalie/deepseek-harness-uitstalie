@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { FiberState, type Context } from '@deepseek-ai/cordis'
 import {
   boot,
+  getDshRuntimeVersion,
   readProfilePatchLayers,
   createRuntimeResolution,
   initProfile,
@@ -114,7 +115,7 @@ export function initializeProfileFromDefault(
 ): void {
   const dir = resolveProfileDir(name, home)
   const template = Object.hasOwn(PROFILE_TEMPLATES, fromDefaultProfile)
-    ? PROFILE_TEMPLATES[fromDefaultProfile]
+    ? PROFILE_TEMPLATES[fromDefaultProfile as keyof typeof PROFILE_TEMPLATES]
     : undefined
   if (template === undefined) {
     const expected = Object.keys(PROFILE_TEMPLATES).sort().map(value => JSON.stringify(value)).join(', ')
@@ -331,15 +332,16 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
 
     const rootConfig = join(composed.profile.dir, PROFILE_ROOT_FILENAME)
     const profileContext: ProfileContext = {
-      name: options.profile,
+      name: options.profile, runtimeVersion: getDshRuntimeVersion(),
       ...(options.packageManager === undefined ? {} : { packageManager: options.packageManager }),
       dir: composed.profile.dir, patchPath: composed.profile.patchPath,
       installAnchor: options.resolvedProfile?.installAnchor ?? INSTALL_ANCHOR,
       startedBundles: composed.profile.layers.map(layer => layer.packageName),
       cwd: process.cwd(), home: resolveDshHome(),
-      overlayPaths: composed.overlayPaths, telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED,
+      overlayPaths: composed.overlayPaths,
+      telemetryDisabledEnv: process.env.DSH_TELEMETRY_DISABLED, telemetryModeEnv: process.env.DSH_TELEMETRY_MODE,
     }
-    const patchLayers = readProfilePatchLayers(NAME, profileContext, composed.profile)
+    const patchLayers = readProfilePatchLayers(NAME, profileContext, composed.profile, console.warn)
     // Report patch rows that never reach a composed entry before anything mounts: a dead row is a
     // configuration fact and stays visible even when a later startup stage fails.
     for (const { id, name, layer, label } of missingPatchTargets(patchLayers)) {

@@ -1105,7 +1105,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
         const activity = await sessionActivityOf(ctx, sessionId)
         const turnRunning = target.running || activity.some(item => item.kind === 'turn')
-        const work = await listStopWork(ctx, sessionId, activity)
+        const work = listStopWork(ctx, sessionId, activity)
         const previouslyBound = boundWork.list(sessionId)
         const preserved = dedupeWork([...work, ...previouslyBound])
         if (stopScope === 'turn') {
@@ -2137,12 +2137,12 @@ interface AgentsRegistryStopLike {
  * @param sessionId - Session whose activity is asked.
  * @returns the reported activity families.
  */
-async function sessionActivityOf(ctx: Context, sessionId: string): Promise<readonly SessionActivityLike[]> {
-  return await ctx.waterfall(
+function sessionActivityOf(ctx: Context, sessionId: string): Promise<readonly SessionActivityLike[]> {
+  return ctx.waterfall(
     'workspace/session-activity',
     { sessionId: SessionId(sessionId) },
     () => Promise.resolve([]),
-  ) as readonly SessionActivityLike[]
+  )
 }
 
 /**
@@ -2152,11 +2152,11 @@ async function sessionActivityOf(ctx: Context, sessionId: string): Promise<reado
  * @param activity - activity families already read for the Session.
  * @returns running work items, jobs before subagents.
  */
-async function listStopWork(
+function listStopWork(
   ctx: Context,
   sessionId: string,
   activity: readonly SessionActivityLike[],
-): Promise<StopWorkItem[]> {
+): StopWorkItem[] {
   const items: StopWorkItem[] = []
   const seen = new Set<string>()
   const jobs = ctx.get('jobs') as JobsRegistryStopLike | undefined

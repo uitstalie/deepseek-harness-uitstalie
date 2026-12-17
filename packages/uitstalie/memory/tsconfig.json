@@ -33,7 +33,7 @@
       "path": "../../interaction/commands"
     },
     {
-      "path": "../../compaction/compaction"
+      "path": "../../compaction/compaction/tsconfig.host.json"
     },
     {
       "path": "../../jobs/jobs"

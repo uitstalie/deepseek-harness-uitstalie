@@ -262,9 +262,9 @@ describe('package dependency scope', () => {
       .toEqual(['generatedWorktreeName', 'CREATED_RECORD', 'createdWorktreeSchema'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@deepseek-ai/dsh-fs']).toEqual(['FsError'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@deepseek-ai/dsh-agent'])
-      .toEqual(['emitAgentEvent', 'installModelSelection', 'AgentBusyError'])
+      .toEqual(['emitAgentEvent', 'AgentBusyError'])
     expect(PACKAGE_DEPENDENCY_POLICY.peerRequiredHostExports['@deepseek-ai/dsh-session']).toEqual([
-      'SESSION_FORMAT_VERSION', 'SessionLogOffset', 'buildForkSeed',
+      'SESSION_FORMAT_VERSION', 'SessionLogOffset',
       'MESSAGE_PROJECTION_EVENT_TYPES', 'SessionSeq', 'assertSourceEventReferences', 'checkSessionLog',
       'deriveEventMessage', 'needsInheritedSeedMarker', 'validateSessionEventData', 'validateSurfaceMetadata',
     ])

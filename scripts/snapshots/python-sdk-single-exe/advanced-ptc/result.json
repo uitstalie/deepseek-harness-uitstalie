@@ -99,6 +99,10 @@
             {
               "type": "text",
               "text": "{{system}}"
+            },
+            {
+              "type": "text",
+              "text": "{{system}}"
             }
           ],
           "source": {
@@ -111,34 +115,40 @@
                 "contentIndex": 0
               },
               {
+                "name": "harness:hard-boundary",
+                "order": 10,
+                "state": "active",
+                "contentIndex": 1
+              },
+              {
+                "name": "harness:signal-discipline",
+                "order": 50,
+                "state": "active",
+                "contentIndex": 2
+              },
+              {
                 "name": "tools:ptc-only",
                 "order": 800,
                 "state": "active",
-                "contentIndex": 1
+                "contentIndex": 3
               },
               {
                 "name": "tool:jobs",
                 "order": 1600,
                 "state": "active",
-                "contentIndex": 2
-              },
-              {
-                "name": "tool:workflow",
-                "order": 2600,
-                "state": "active",
-                "contentIndex": 3
+                "contentIndex": 4
               },
               {
                 "name": "tool:subagent",
                 "order": 2800,
                 "state": "active",
-                "contentIndex": 4
+                "contentIndex": 5
               },
               {
                 "name": "tools:sdk",
                 "order": 5000,
                 "state": "active",
-                "contentIndex": 5
+                "contentIndex": 6
               }
             ]
           },
@@ -1181,6 +1191,10 @@
                 {
                   "type": "text",
                   "text": "{{system}}"
+                },
+                {
+                  "type": "text",
+                  "text": "{{system}}"
                 }
               ],
               "source": {
@@ -1193,34 +1207,40 @@
                     "contentIndex": 0
                   },
                   {
+                    "name": "harness:hard-boundary",
+                    "order": 10,
+                    "state": "active",
+                    "contentIndex": 1
+                  },
+                  {
+                    "name": "harness:signal-discipline",
+                    "order": 50,
+                    "state": "active",
+                    "contentIndex": 2
+                  },
+                  {
                     "name": "tools:ptc-only",
                     "order": 800,
                     "state": "active",
-                    "contentIndex": 1
+                    "contentIndex": 3
                   },
                   {
                     "name": "tool:jobs",
                     "order": 1600,
                     "state": "active",
-                    "contentIndex": 2
-                  },
-                  {
-                    "name": "tool:workflow",
-                    "order": 2600,
-                    "state": "active",
-                    "contentIndex": 3
+                    "contentIndex": 4
                   },
                   {
                     "name": "tool:subagent",
                     "order": 2800,
                     "state": "active",
-                    "contentIndex": 4
+                    "contentIndex": 5
                   },
                   {
                     "name": "tools:sdk",
                     "order": 5000,
                     "state": "active",
-                    "contentIndex": 5
+                    "contentIndex": 6
                   }
                 ]
               },

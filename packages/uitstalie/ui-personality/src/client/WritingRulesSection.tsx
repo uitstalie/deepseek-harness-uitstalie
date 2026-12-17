@@ -1,3 +1,4 @@
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop -- the local settings rows bind handlers directly; no memoized child benefits. */
 /**
  * The writing-rules settings page: list, add, edit, delete, enable/disable,
  * and prompt preview.
@@ -124,7 +125,7 @@ function WritingRulesSectionBody({ actions, useSnapshot, t, activate }: {
       {state.status === 'error' ? (
         <p className={styles.error} role="alert">{t('loadFailed')} {state.error ?? ''}</p>
       ) : null}
-      {view === null ? null : (
+      {view !== null && (
         <>
           <div className={styles.actions}>
             <Button variant="ghost" size="sm" disabled={state.pending} onClick={() => { void actions.preview() }}>
@@ -154,7 +155,9 @@ function WritingRulesSectionBody({ actions, useSnapshot, t, activate }: {
               {view.resident.length === 0
                 ? <p className={styles.notice}>{t('noneResident')}</p>
                 : <ul className={styles.list}>
-                  {view.resident.map(rule => <li key={rule.id} className={styles.listItem}><span className={styles.ruleId}>{rule.id}</span> {rule.text}</li>)}
+                  {view.resident.map(rule => (
+                    <li key={rule.id} className={styles.listItem}><span className={styles.ruleId}>{rule.id}</span> {rule.text}</li>
+                  ))}
                 </ul>}
             </section>
             <section className={styles.block}>
@@ -162,18 +165,20 @@ function WritingRulesSectionBody({ actions, useSnapshot, t, activate }: {
               {view.onDemand.length === 0
                 ? <p className={styles.notice}>{t('noneOnDemand')}</p>
                 : <ul className={styles.list}>
-                  {view.onDemand.map(rule => <li key={rule.id} className={styles.listItem}><span className={styles.ruleId}>{rule.id}</span> {rule.text}</li>)}
+                  {view.onDemand.map(rule => (
+                    <li key={rule.id} className={styles.listItem}><span className={styles.ruleId}>{rule.id}</span> {rule.text}</li>
+                  ))}
                 </ul>}
             </section>
           </div>
 
           <section className={styles.block}>
-            {view.rules.length === 0
-              ? <p className={styles.notice}>{t('noneRules')}</p>
-              : <ul className={styles.rules}>
+            {view.rules.length === 0 && <p className={styles.notice}>{t('noneRules')}</p>}
+            {view.rules.length > 0 && (
+              <ul className={styles.rules}>
                 {view.rules.map(rule => (
                   <li key={rule.id} className={styles.ruleRow}>
-                    {editingId === rule.id ? (
+                    {editingId === rule.id && (
                       <div className={styles.editForm}>
                         <label className={styles.field}>
                           <span className={styles.label}>{t('ruleText')}</span>
@@ -193,7 +198,8 @@ function WritingRulesSectionBody({ actions, useSnapshot, t, activate }: {
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => { setEditingId(null) }}>{t('cancel')}</Button>
                       </div>
-                    ) : (
+                    )}
+                    {editingId !== rule.id && (
                       <>
                         <span className={styles.ruleId}>{rule.id}</span>
                         <span className={styles.ruleText}>{rule.text}</span>
@@ -214,10 +220,11 @@ function WritingRulesSectionBody({ actions, useSnapshot, t, activate }: {
                     )}
                   </li>
                 ))}
-              </ul>}
+              </ul>
+            )}
           </section>
 
-          {invalidFile ? null : (
+          {!invalidFile && (
             <section className={styles.block}>
               <h3 className={styles.blockTitle}>{t('addTitle')}</h3>
               <div className={styles.editForm}>

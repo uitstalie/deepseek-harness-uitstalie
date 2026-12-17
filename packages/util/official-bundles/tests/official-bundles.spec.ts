@@ -79,7 +79,7 @@ describe('Defaulted optional bundles', () => {
 
   it('declares every optional bundle a shipped template selects by default', () => {
     for (const [profile, template] of Object.entries(PROFILE_TEMPLATES)) {
-      const selectedOptional = template.bundles.filter(name => OPTIONAL_BUNDLES.includes(name))
+      const selectedOptional = template.bundles.filter(name => (OPTIONAL_BUNDLES as readonly string[]).includes(name))
       expect(selectedOptional.filter(name => !profileSelectedOptionalBundles(profile).includes(name))).toEqual([])
     }
   })

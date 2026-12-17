@@ -39,7 +39,7 @@ async function waitForExit(pids: readonly number[], graceMs: number): Promise<vo
     if (!pids.some(alive)) return
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, Math.min(25, Math.max(1, deadline - Date.now())))
-      timer.unref?.()
+      timer.unref()
     })
   }
 }

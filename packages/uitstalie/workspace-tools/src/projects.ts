@@ -186,9 +186,9 @@ export async function ensureProjectsIgnored(
     return trimmed === PROJECTS_IGNORE_LINE || trimmed === '/projects/' || trimmed === 'projects'
   })
   if (already) return { changed: false, path: '.dsh/.gitignore' }
-  const next = text === ''
-    ? `${PROJECTS_IGNORE_LINE}\n`
-    : `${text}${text.endsWith('\n') ? '' : '\n'}${PROJECTS_IGNORE_LINE}\n`
+  let next: string
+  if (text === '') next = `${PROJECTS_IGNORE_LINE}\n`
+  else next = `${text}${text.endsWith('\n') ? '' : '\n'}${PROJECTS_IGNORE_LINE}\n`
   const policy = resolveSessionStorePolicy(ctx, session)
   const expected = info === undefined
     ? { kind: 'createIfAbsent' as const }

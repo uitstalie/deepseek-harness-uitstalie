@@ -21,6 +21,8 @@
             config:
               prefix: |-
                 You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.
+          - id: progress-updates
+            name: '@deepseek-ai/dsh-progress-updates'
           # BEGIN uitstalie-deepseek-flash, 2026/10/28, DH-5, 原生 agent-instructions 由宿主层挂载（分支层的 plus 只装饰它），preset 不重复挂载，避免双基线
           # END uitstalie-deepseek-flash
           - id: time-context
@@ -90,34 +92,27 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-          - id: delegation
-            name: cordis:group
-            group: true
-            isolate:
-              workflowEngine: true
+          - id: tool-subagent-control
+            name: '@deepseek-ai/dsh-tool-subagent-control'
             config:
-              - id: tool-subagent-control
-                name: '@deepseek-ai/dsh-tool-subagent-control'
-                config:
-                  interrupt: false
-              - id: tool-subagent
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: spawn
-                  toolName: subagent
-                  modelSelection: true
-                  modelDiscovery: true
-              - id: tool-subagent-fork
-                name: '@deepseek-ai/dsh-tool-subagent'
-                config:
-                  provider: fork
-                  toolName: subagent_fork
-              - id: workflow-ptc
-                name: '@deepseek-ai/dsh-workflow-ptc'
-                config:
-                  provider: spawn
-              - id: tool-workflow
-                name: '@deepseek-ai/dsh-tool-workflow'
+              interrupt: false
+          - id: tool-subagent
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: spawn
+              toolName: subagent
+              modelSelection: true
+              modelDiscovery: true
+              # No expert preset is model-selectable. An empty allowlist
+              # keeps the agent_preset parameter out of the schema; spawn
+              # starts on the default subagent-slim face and a deployment
+              # that wants experts lists them here.
+              allowedAgentPresets: []
+          - id: tool-subagent-fork
+            name: '@deepseek-ai/dsh-tool-subagent'
+            config:
+              provider: fork
+              toolName: subagent_fork
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           # The intent contract is a preset decision: the read-only intent_check

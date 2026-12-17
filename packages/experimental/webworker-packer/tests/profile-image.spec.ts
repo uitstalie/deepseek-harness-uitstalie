@@ -19,8 +19,8 @@ const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 describe('profile roster', () => {
   it('lists the template bundles, every optional bundle, and the packages their patch rows name', () => {
     const { bundles, roster } = profileRoster(repoRoot, 'web')
-    const template = PROFILE_TEMPLATES.web!.bundles
-    expect(bundles).toEqual([...template, ...OPTIONAL_BUNDLES.filter(name => !template.includes(name))])
+    const template = PROFILE_TEMPLATES.web.bundles
+    expect(bundles).toEqual([...template, ...OPTIONAL_BUNDLES.filter(name => !(template as readonly string[]).includes(name))])
     expect(roster).toEqual(expect.arrayContaining([
       ...bundles,
       // Rows inserted by the base and Web bundles.

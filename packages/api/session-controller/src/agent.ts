@@ -528,7 +528,12 @@ export class ApiSessionAgentController {
     return recorded === requested || (recorded !== undefined && recorded === await this.canonical(requested))
   }
 
-  private agentOptions(role?: AgentRole): AgentOptions {
+  /**
+   * Agent options every Agent this controller creates or resumes receives.
+   * @param role - explicit Agent role resolved from the durable Workspace, when the caller has one.
+   * @returns options whose role, provider, model, and reasoning effort are read from the caller and default selection on each access.
+   */
+  agentOptions(role?: AgentRole): AgentOptions {
     const defaults = this.ctx.agentDefaultModel
     // A Session that records no selection or request follows default changes.
     return {

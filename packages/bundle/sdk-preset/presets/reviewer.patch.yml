@@ -29,7 +29,6 @@
           - command-goal
           - tool-goal
           - planning
-          - delegation
           - tool-ask-user
           - tool-todo
           - tool-web

@@ -390,7 +390,10 @@ export class WritingRulesController {
     this.update({ pending: false, actionError: result.error.message })
   }
 
-  /** Add one rule. */
+  /**
+   * Add one rule.
+   * @param rule - rule fields to add.
+   */
   async add(rule: { id?: string; text: string; order?: number; enabled?: boolean }): Promise<void> {
     await this.apply({
       action: 'add',
@@ -401,7 +404,11 @@ export class WritingRulesController {
     })
   }
 
-  /** Update one rule's supplied fields. */
+  /**
+   * Update one rule's supplied fields.
+   * @param id - rule id.
+   * @param fields - supplied fields.
+   */
   async updateRule(id: string, fields: { text?: string; order?: number; enabled?: boolean }): Promise<void> {
     await this.apply({
       action: 'update',
@@ -412,12 +419,19 @@ export class WritingRulesController {
     })
   }
 
-  /** Delete one rule. */
+  /**
+   * Delete one rule.
+   * @param id - rule id.
+   */
   async remove(id: string): Promise<void> {
     await this.apply({ action: 'remove', id })
   }
 
-  /** Enable or disable one rule. */
+  /**
+   * Enable or disable one rule.
+   * @param id - rule id.
+   * @param enabled - whether the rule is enabled.
+   */
   async setEnabled(id: string, enabled: boolean): Promise<void> {
     await this.apply({ action: enabled ? 'enable' : 'disable', id })
   }

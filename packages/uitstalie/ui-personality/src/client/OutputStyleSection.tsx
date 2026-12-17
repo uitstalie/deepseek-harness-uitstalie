@@ -1,3 +1,4 @@
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop -- local handler props; no memoized child benefits. */
 /**
  * The output-style settings page: the ordinary and super slots.
  *
@@ -103,13 +104,13 @@ function SlotCard({ state, actions, t }: {
       {state.status === 'error'
         ? <p className={styles.error} role="alert">{t('loadFailed')} {state.error ?? ''}</p>
         : null}
-      {state.status === 'ready' ? (
+      {state.status === 'ready' && (
         <>
           <p className={state.fileStatus === 'invalid' ? styles.error : styles.notice}>
             {t(statusKey(state))}
           </p>
           {state.error === null ? null : <p className={styles.error} role="alert">{state.error}</p>}
-          {state.config === null ? null : (
+          {state.config !== null && (
             <div className={styles.fields}>
               <label className={styles.field}>
                 <span className={styles.label}>{t('tone')}</span>
@@ -198,7 +199,7 @@ function SlotCard({ state, actions, t }: {
           {state.conflict ? <p className={styles.error} role="alert">{t('conflict')}</p> : null}
           {state.saveError === null ? null : <p className={styles.error} role="alert">{t('saveFailed')} {state.saveError}</p>}
         </>
-      ) : null}
+      )}
     </section>
   )
 }

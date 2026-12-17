@@ -114,7 +114,7 @@ const PEER_REQUIRED_HOST_EXPORTS = {
   // Agent notifications must use the installed Agent and scope dispatch implementation; a side conversation's
   // setup installs model selection into the installed Agent scope. The forge panel maps a busy Agent with
   // `instanceof AgentBusyError`, which needs the installed class.
-  '@deepseek-ai/dsh-agent': ['emitAgentEvent', 'installModelSelection', 'AgentBusyError'],
+  '@deepseek-ai/dsh-agent': ['emitAgentEvent', 'AgentBusyError'],
   // The job controller maps a refused stop with `instanceof JobError`, which needs the installed registry's class.
   '@deepseek-ai/dsh-jobs': ['JobError'],
   // File queries and launches use the Host's installed desktop integration.
@@ -155,10 +155,10 @@ const PEER_REQUIRED_HOST_EXPORTS = {
   '@deepseek-ai/dsh-fs': ['FsError'],
   '@deepseek-ai/dsh-scope': ['carrierKeyOf', 'createScope', 'scopeChainOf', 'scopeOf', 'scopeTarget'],
   // The DeepSeek chat importer writes its seed header with the installed Session format version.
-  // The side conversation's fork seed and offsets follow the installed Session log's event validation.
+  // The side conversation's log offsets follow the installed Session log's event validation.
   // The Session Store declares the definition package as a peer: it checks, folds, and forks logs with the installed copy.
   '@deepseek-ai/dsh-session': [
-    'SESSION_FORMAT_VERSION', 'SessionLogOffset', 'buildForkSeed',
+    'SESSION_FORMAT_VERSION', 'SessionLogOffset',
     'MESSAGE_PROJECTION_EVENT_TYPES', 'SessionSeq', 'assertSourceEventReferences', 'checkSessionLog',
     'deriveEventMessage', 'needsInheritedSeedMarker', 'validateSessionEventData', 'validateSurfaceMetadata',
   ],

@@ -29,9 +29,6 @@
           - tool-subagent-control
           - tool-subagent
           - tool-subagent-fork
-          - workflow-ptc
-          - tool-workflow
-          - delegation
           - tool-ask-user
           - intent-contract
           # `planning` holds only `plan-mode`, which this role does not get.

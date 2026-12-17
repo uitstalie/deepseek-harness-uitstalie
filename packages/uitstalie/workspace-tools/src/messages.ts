@@ -1032,8 +1032,13 @@ async function sendMessage(
         }
         if (cancelError !== undefined) {
           status = 'failed'
+          let cancelDetail = 'unknown error'
+          if (cancelError instanceof Error) cancelDetail = cancelError.message
+          else if (typeof cancelError === 'string' || typeof cancelError === 'number' || typeof cancelError === 'boolean') {
+            cancelDetail = String(cancelError)
+          }
           error = `the running step of ${targetSessionId} could not be cancelled for steer: `
-            + (cancelError instanceof Error ? cancelError.message : String(cancelError))
+            + cancelDetail
         } else {
           const decision = await recordDecision()
           const outcome = await requestDelivery(

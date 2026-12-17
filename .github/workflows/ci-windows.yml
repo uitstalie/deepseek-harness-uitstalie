@@ -626,8 +626,6 @@ jobs:
           --testTimeout 90000
           packages/shell/tool-pwsh/tests/loader.spec.ts
           packages/computer-use/cua-windows/tests/loader-composition.spec.ts
-          packages/workflow/workflow-ptc/tests/workflow-ptc.spec.ts
-          packages/experimental/tool-ralph/tests/integration.spec.ts
           packages/subprocess/subprocess-local/tests/process-exit.spec.ts
       # The ACL sandbox e2e boots the built packages and exercises the Windows ACL
       # backend, which no other lane runs: the Linux e2e lane cannot reach it and

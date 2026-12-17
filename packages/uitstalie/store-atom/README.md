@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, the store operations, the `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots — `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`) — and no other scope. Providers write their own area through this interface; the `.dsh` domain tools and sidebar Remote in `@deepseek-ai/dsh-tool-dsh-store` drive the same implementation, and it is the code-level common module the domain tools reuse for their specific paths.
+`store-atom` owns the `.dsh` store behind `ctx.dshStore`: project-root discovery, path confinement, store operations, `rules`, `skills`, and `projects` checks, and the session sandbox gate. It recognizes exactly two roots — `$DSH_HOME` (`global`) and `<projectRoot>/.dsh` (`workspace`) — and no other scope. Providers write their own area through this interface; the `.dsh` domain tools and sidebar Remote in `@deepseek-ai/dsh-tool-dsh-store` reuse it, and it is the code-level common module for their specific paths.
 
 It provides `ctx.dshStore` and has no model surface of its own. The branch composition mounts it in the `web-app` layer before the tool that consumes it; consumers declare `inject: ['dshStore']`.
 
