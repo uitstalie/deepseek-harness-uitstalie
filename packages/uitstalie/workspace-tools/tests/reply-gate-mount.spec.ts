@@ -57,6 +57,9 @@ describe('mountReplyGate', () => {
     expect(await stopping({ agent: h.agent, turn: 7 })).toEqual({ blocked: expect.stringContaining('workspace_message.send') as string })
     expect(mocks.update).toHaveBeenLastCalledWith(expect.anything(), 'w1', 'session-11111111-1111-1111-1111-111111111111', 'session-22222222-2222-2222-2222-222222222222', { pendingReplyAt: expect.any(String) as string, pendingReplyTurn: 7 })
     expect(h.appended).toHaveLength(1)
+    // A repeated stop in the same turn neither appends a second reminder nor re-reminds.
+    expect(await stopping({ agent: h.agent, turn: 7 })).toEqual({ blocked: expect.stringContaining('workspace_message.send') as string })
+    expect(h.appended).toHaveLength(1)
   })
 
   it('registers nothing when the gate is off', () => {

@@ -6085,6 +6085,12 @@ export interface Config {
    * controller) also runs under the deadline kill.
    */
   promoteOnTimeout?: boolean
+  /**
+   * Grace period between SIGTERM and SIGKILL when a cancelled background job
+   * reaps descendants that carry the job's Session token, in milliseconds
+   * (default 1000).
+   */
+  sessionTokenKillGraceMs?: number
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-bash -->
@@ -7173,6 +7179,18 @@ export interface Config {
   decisionResidentClosedRows?: number
   /** Days after which a closed decision is answered without its reasoning pointer. */
   decisionPointerTtlDays?: number
+  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 4). */
+  maxRunningSessions?: number
+  /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
+  queueLimit?: number
+  /** Age after which a queued message for an idle Session degrades to a non-waking record (default 10 minutes). */
+  queueMessageTtlMs?: number
+  /** Turn count after which a queued message for an idle Session degrades to a non-waking record (default 2). */
+  queueTurnTtl?: number
+  /** Window during which work bound by a stopped turn may be killed or adopted (default 90 seconds). */
+  boundWorkWindowMs?: number
+  /** SIGTERM grace before SIGKILL for escaped process termination (default 1 second). */
+  stopKillGraceMs?: number
 }
 
 /** When completion notices are delivered: never, or only for task-bound dispatches. */

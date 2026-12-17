@@ -477,6 +477,30 @@ export interface MessageRecord {
   readonly attempts?: number | undefined
   /** Delivery observations in report order. */
   readonly receipts: MessageReceipt[]
+  /** Per-target delivery sequence number; larger means sent later. */
+  readonly deliverySeq?: number | undefined
+  /** Requested delivery mode: queue (default) or steer. */
+  readonly mode?: 'queue' | 'steer' | undefined
+  /** Effective mode the host used: queue or interrupt. */
+  readonly used?: 'queue' | 'interrupt' | undefined
+  /** True when steer was requested on an idle target and queued instead. */
+  readonly fallback?: boolean | undefined
+  /** True while the message is held in the workspace queue awaiting the target's next turn boundary. */
+  readonly queuePending?: boolean | undefined
+  /** Target turn number when the message entered the workspace queue. */
+  readonly enqueuedTurn?: number | undefined
+  /** True when the message degraded to a non-waking inbox record after its TTL. */
+  readonly downgraded?: boolean | undefined
+  /** True when the message was recorded without waking the target (thread loop breaker). */
+  readonly suppressed?: boolean | undefined
+  /** Why the message was recorded without waking, when it was. */
+  readonly suppressedReason?: string | undefined
+  /** Digest message this record was merged into, when it was superseded by a digest. */
+  readonly mergedInto?: string | undefined
+  /** Original message ids one digest message carries. */
+  readonly mergedMessageIds?: string[] | undefined
+  /** Store-relative spill file holding the complete body when the record was merged or truncated. */
+  readonly spillPath?: string | undefined
 }
 
 /**

@@ -21,6 +21,9 @@ import { readInputsTool } from './read-inputs.ts'
 import { workspaceRecordsTool } from './projects.ts'
 import { workspaceSessionsTool } from './sessions.ts'
 import { workspaceTasksTool } from './tasks.ts'
+import { BoundWorkRegistry } from './stop-scope.ts'
+import { DEFAULT_BOUND_WORK_WINDOW_MS } from './defaults.ts'
+import type { WorkspaceToolOptions } from './defaults.ts'
 import {
   actionTools,
   WORKSPACE_INTENTS_SPLITS,
@@ -36,12 +39,17 @@ export const WORKSPACE_ALIAS_NOTICE =
 /**
  * Build the workspace toolset for one root agent.
  * @param ctx - context carrying the store, session-query, filesystem, and registry.
+ * @param options - governance limits and windows; omitted fields take design defaults.
  * @returns the tools, in registration order.
  */
-export function workspaceTools(ctx: Context): readonly ToolDefinition[] {
-  const sessions = workspaceSessionsTool(ctx)
+export function workspaceTools(ctx: Context, options: WorkspaceToolOptions = {}): readonly ToolDefinition[] {
+  const boundWork = new BoundWorkRegistry(ctx, {
+    windowMs: options.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
+  })
+  ctx.effect(() => () => { boundWork.dispose() }, 'workspace-tools: bound work')
+  const sessions = workspaceSessionsTool(ctx, { ...options, boundWork })
   const tasks = workspaceTasksTool(ctx)
-  const message = workspaceMessageTool(ctx)
+  const message = workspaceMessageTool(ctx, options)
   const intents = workspaceIntentsTool(ctx)
   const alias = (tool: ToolDefinition): ToolDefinition => ({
     ...tool,

@@ -55,7 +55,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workflow` | `workflow` | `ctx.tools`, `ctx.workflowEngine`, `ctx.systemPrompt`, `a calling Agent (exec.agent parents the script children)` | `tool/call`, `tool/result` | `workflow`: exempt | - |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -4255,7 +4255,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 ### `workspace_message`
 
-Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. The caller's workspace is the default scope.
+Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
 
 ```json
 {
@@ -4301,6 +4301,14 @@ Deprecated alias; use `<name>_<action>` instead. Send a message or follow-up to 
       "enum": [
         "normal",
         "urgent"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+      "enum": [
+        "queue",
+        "steer"
       ]
     },
     "urgentReason": {
@@ -4464,6 +4472,14 @@ Send one message to a session.
         "instruction-change"
       ]
     },
+    "mode": {
+      "type": "string",
+      "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+      "enum": [
+        "queue",
+        "steer"
+      ]
+    },
     "replyTo": {
       "type": "string",
       "description": "Message this one answers."
@@ -4589,7 +4605,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cuts off the running turn and the work its Session owns (subagents, background jobs), admitting nothing; `abort` cuts it off and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. A dispatch that names a `taskId` also counts against that task's budget (three dispatches, 200,000 context tokens, and two hours by default): one that would exceed it is refused with `WORKSPACE_BUDGET_EXCEEDED` before anything is written or delivered. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is refused before anything is admitted, and the refusal carries copyable `remedy` calls (compact the target, or stop it first when its turn is running); a compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover task; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -4611,7 +4627,9 @@ Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspac
         "fork",
         "archive",
         "compact",
-        "delete"
+        "delete",
+        "job_kill",
+        "job_adopt"
       ]
     },
     "workspace": {
@@ -4661,6 +4679,19 @@ Deprecated alias; use `<name>_<action>` instead. List the sessions of a workspac
     "taskId": {
       "type": "string",
       "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+    },
+    "scope": {
+      "type": "string",
+      "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+      "enum": [
+        "turn",
+        "work",
+        "all"
+      ]
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
     },
     "provider": {
       "type": "string",
@@ -4891,6 +4922,58 @@ Read one workspace session: status, composition, and recent progress.
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
+### `workspace_sessions_job_adopt`
+
+Adopt a background job bound to a stopped turn so the bound-work window no longer reaps it.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_job_kill`
+
+Kill a background job bound to a stopped turn of a session.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
 ### `workspace_sessions_list`
 
 List the sessions of a workspace with status, activity, and recent progress.
@@ -5100,7 +5183,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_stop`
 
-Stop the running turn of a session without admitting new input.
+Stop a session with a scope (turn, work, all) without admitting new input.
 
 ```json
 {
@@ -5113,6 +5196,15 @@ Stop the running turn of a session without admitting new input.
     "sessionId": {
       "type": "string",
       "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "scope": {
+      "type": "string",
+      "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+      "enum": [
+        "turn",
+        "work",
+        "all"
+      ]
     }
   }
 }

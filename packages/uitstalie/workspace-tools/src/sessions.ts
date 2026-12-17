@@ -36,6 +36,15 @@ import { actorOf, noteRosterArchive, noteRosterFork, noteRosterStart, reconcileR
 import { noteDispatch } from './dispatch.ts'
 import { noteDispatchBudget, requireDispatchBudget } from './budget.ts'
 import { currentTurnOf, oneLine, requireCallerSession } from './tooling.ts'
+import {
+  DEFAULT_BOUND_WORK_WINDOW_MS,
+  DEFAULT_MAX_RUNNING_SESSIONS,
+  DEFAULT_STOP_KILL_GRACE_MS,
+} from './defaults.ts'
+import type { WorkspaceToolOptions } from './defaults.ts'
+import { BoundWorkRegistry, SESSION_STOP_SCOPES } from './stop-scope.ts'
+import type { SessionStopScope, StopWorkItem } from './stop-scope.ts'
+import { scanTokenProcesses, terminateTokenProcesses } from './process-scan.ts'
 
 /** One derived status of a workspace session. */
 export type WorkspaceSessionStatus = 'running' | 'idle' | 'blocked' | 'done'
@@ -48,7 +57,7 @@ export const WORKSPACE_SESSION_READ_ACTIONS = ['list', 'list_workspaces', 'get']
 
 /** Actions that create or change a real Session; a cross-workspace write requires the super agent. */
 export const WORKSPACE_SESSION_LIFECYCLE_ACTIONS = [
-  'run', 'start', 'append', 'prompt', 'stop', 'abort', 'fork', 'archive', 'compact', 'delete',
+  'run', 'start', 'append', 'prompt', 'stop', 'abort', 'fork', 'archive', 'compact', 'delete', 'job_kill', 'job_adopt',
 ] as const
 
 /** Every accepted `workspace_sessions` action. */
@@ -187,6 +196,8 @@ export interface SessionDelivery {
 export interface StoppedSession {
   /** Session whose turn was stopped. */
   readonly sessionId: string
+  /** Cancellation scope the caller asked for. */
+  readonly scope: SessionStopScope
   /** Whether a cancel was sent. */
   readonly accepted: boolean
   /** Whether the Session's own turn was running at the call. */
@@ -194,7 +205,27 @@ export interface StoppedSession {
   /** True when the Session owned no running work and was left alone. */
   readonly alreadyIdle?: boolean
   /** Which host channel carried the cancel. */
-  readonly cancelledVia?: 'controller'
+  readonly cancelledVia?: 'controller' | 'agent'
+  /** Work preserved after the turn stop, registered as owned by the stopped turn. */
+  readonly boundWork: readonly StopWorkItem[]
+  /** Work this stop cancelled (turn-owned jobs and subagents). */
+  readonly reaped: readonly StopWorkItem[]
+  /** Token-scanned processes that escaped the managed range, with their disposition. */
+  readonly escaped: readonly StopWorkItem[]
+}
+
+/** Result of `job_kill` or `job_adopt` on one bound work item. */
+export interface BoundJobControl {
+  /** Session the bound work belongs to. */
+  readonly sessionId: string
+  /** Job id the caller named. */
+  readonly jobId: string
+  /** Action that ran. */
+  readonly action: 'job_kill' | 'job_adopt'
+  /** Disposition of the named item. */
+  readonly outcome: 'killed' | 'adopted'
+  /** The bound item as the registry held it. */
+  readonly item: StopWorkItem
 }
 
 /** Result of `abort`. */
@@ -291,6 +322,8 @@ export interface WorkspaceSessionsValue {
   readonly delivery?: SessionDelivery
   /** Result of `stop`. */
   readonly stopped?: StoppedSession
+  /** Result of `job_kill` or `job_adopt`. */
+  readonly jobControl?: BoundJobControl
   /** Result of `abort`. */
   readonly aborted?: AbortedSession
   /** Result of `fork`. */
@@ -442,6 +475,10 @@ interface LifecycleArguments {
   readonly taskId?: string
   /** Preset the new Session runs; `run` and `start` only. */
   readonly agentPreset?: string
+  /** Cancellation scope for `stop`: `turn` (default), `work`, or `all`. */
+  readonly scope?: SessionStopScope
+  /** Bound job id for `job_kill` and `job_adopt`. */
+  readonly jobId?: string
 }
 
 /** The slice of the host token meter lifecycle results read. */
@@ -576,12 +613,40 @@ const sessionSummarySchema = {
   },
 } as const
 
+/** Options of one `workspace_sessions` tool instance. */
+export interface WorkspaceSessionsOptions extends WorkspaceToolOptions {
+  /** Bound-work registry shared with the lifecycle tool; created per tool when omitted. */
+  readonly boundWork?: BoundWorkRegistry
+}
+
+/** Output schema of one stop disposition item. */
+const stopWorkItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    kind: { type: 'string', required: true, enum: ['job', 'subagent', 'process'] },
+    id: { type: 'string', required: true },
+    label: { type: 'string' },
+    pid: { type: 'integer' },
+    state: { type: 'string', required: true },
+  },
+} as const
+
 /**
  * Build `workspace_sessions`.
  * @param ctx - context carrying session-query, the store, and the registries.
+ * @param options - governance windows and the bound-work registry shared with sibling tools.
  * @returns the tool definition.
  */
-export function workspaceSessionsTool(ctx: Context): ToolDefinition {
+export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOptions = {}): ToolDefinition {
+  const boundWork = options.boundWork ?? new BoundWorkRegistry(ctx, {
+    windowMs: options.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
+  })
+  if (options.boundWork === undefined) {
+    ctx.effect(() => () => { boundWork.dispose() }, 'workspace-tools: bound work')
+  }
+  const maxRunningSessions = options.maxRunningSessions ?? DEFAULT_MAX_RUNNING_SESSIONS
+  const stopKillGraceMs = options.stopKillGraceMs ?? DEFAULT_STOP_KILL_GRACE_MS
   return defineTool({
     lease: 'write',
     name: 'workspace_sessions',
@@ -605,8 +670,11 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       + '`start` forces a new Session with a first '
       + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
-      + 'cuts off the running turn and the work its Session owns (subagents, background jobs), admitting '
-      + 'nothing; `abort` cuts it off and then sends `text`; `fork` branches '
+      + 'cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as '
+      + '`boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels '
+      + 'the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that '
+      + 'escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends '
+      + '`text`; `fork` branches '
       + 'a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases '
       + 'a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive '
       + 'is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust '
@@ -683,6 +751,16 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         description: '`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed '
           + 'state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task '
           + 'record lagged the state card.',
+      },
+      scope: {
+        type: 'string',
+        enum: [...SESSION_STOP_SCOPES],
+        description: '`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents '
+          + 'and background jobs; `all` also terminates token-scanned processes left outside the managed range.',
+      },
+      jobId: {
+        type: 'string',
+        description: '`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`.',
       },
       provider: {
         type: 'string',
@@ -799,10 +877,25 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
             additionalProperties: false,
             properties: {
               sessionId: { type: 'string', required: true },
+              scope: { type: 'string', required: true, enum: [...SESSION_STOP_SCOPES] },
               accepted: { type: 'boolean', required: true },
               wasRunning: { type: 'boolean', required: true },
               alreadyIdle: { type: 'boolean' },
-              cancelledVia: { type: 'string', enum: ['controller'] },
+              cancelledVia: { type: 'string', enum: ['controller', 'agent'] },
+              boundWork: { type: 'array', required: true, items: stopWorkItemSchema },
+              reaped: { type: 'array', required: true, items: stopWorkItemSchema },
+              escaped: { type: 'array', required: true, items: stopWorkItemSchema },
+            },
+          },
+          jobControl: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              sessionId: { type: 'string', required: true },
+              jobId: { type: 'string', required: true },
+              action: { type: 'string', required: true, enum: ['job_kill', 'job_adopt'] },
+              outcome: { type: 'string', required: true, enum: ['killed', 'adopted'] },
+              item: { ...stopWorkItemSchema, required: true },
             },
           },
           aborted: {
@@ -939,12 +1032,14 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
           ? undefined
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
+          await assertWorkspaceCapacity(ctx, controller, workspace, undefined, false, action, maxRunningSessions, signal)
           if (args.taskId !== undefined) {
             await requireDispatchBudget(ctx, String(workspace.id), args.taskId, 0, new Date(), signal)
           }
           return await startDispatchedSession(ctx, controller, workspace, session, text, 'run', args, model, exec.agent, signal)
         }
         const sessionId = String(target.sessionId)
+        await assertWorkspaceCapacity(ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal)
         const observedTokens = sessionContextUsageOf(ctx, sessionId, tokenMeterOf(ctx))?.tokens ?? 0
         if (args.taskId !== undefined) {
           await requireDispatchBudget(ctx, String(workspace.id), args.taskId, observedTokens, new Date(), signal)
@@ -985,6 +1080,9 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
       if (action === 'append') {
         const text = requiredText(args.text, 'text', action)
         const target = await appendTargetOf(controller, workspace, args.sessionId, signal)
+        await assertWorkspaceCapacity(
+          ctx, controller, workspace, String(target.sessionId), target.running, action, maxRunningSessions, signal,
+        )
         return await deliverToSession(
           ctx, controller, workspace, session, String(target.sessionId), target.running,
           requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
@@ -1003,21 +1101,83 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
 
       if (action === 'stop') {
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
+        const stopScope: SessionStopScope = args.scope ?? 'turn'
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        const wasRunning = target.running
-        // A Session whose turn already ended can still own running subagents or
-        // background jobs; stopping it cancels those through the same Agent
-        // cancellation scope.
-        if (!wasRunning && !await ownsRunningWork(ctx, sessionId)) {
+        const activity = await sessionActivityOf(ctx, sessionId)
+        const turnRunning = target.running || activity.some(item => item.kind === 'turn')
+        const work = await listStopWork(ctx, sessionId, activity)
+        const previouslyBound = boundWork.list(sessionId)
+        const preserved = dedupeWork([...work, ...previouslyBound])
+        if (stopScope === 'turn') {
+          if (!turnRunning && preserved.length === 0) {
+            return {
+              workspace: String(workspace.id),
+              stopped: {
+                sessionId,
+                scope: stopScope,
+                accepted: false,
+                wasRunning: target.running,
+                alreadyIdle: true,
+                boundWork: [],
+                reaped: [],
+                escaped: [],
+              },
+            }
+          }
+          const cancelledVia = turnRunning ? await cancelTurnOnly(ctx, controller, sessionId) : undefined
+          const registered = boundWork.register(sessionId, preserved)
           return {
             workspace: String(workspace.id),
-            stopped: { sessionId, accepted: false, wasRunning: false, alreadyIdle: true },
+            stopped: {
+              sessionId,
+              scope: stopScope,
+              accepted: turnRunning || registered.length > 0,
+              wasRunning: target.running,
+              ...cancelledVia === undefined ? {} : { cancelledVia },
+              boundWork: registered,
+              reaped: [],
+              escaped: [],
+            },
           }
         }
-        await cancelSession(controller, sessionId, 'stop')
+        const hadOwnedWork = turnRunning || work.length > 0 || previouslyBound.length > 0
+        if (stopScope === 'work' && !hadOwnedWork) {
+          const escaped = await retainedEscaped(ctx, sessionId)
+          return {
+            workspace: String(workspace.id),
+            stopped: {
+              sessionId,
+              scope: stopScope,
+              accepted: false,
+              wasRunning: target.running,
+              alreadyIdle: true,
+              boundWork: [],
+              reaped: [],
+              escaped,
+            },
+          }
+        }
+        const reaped: StopWorkItem[] = preserved.map(item => ({ ...item, state: 'cancelled' }))
+        if (hadOwnedWork) await cancelSession(controller, sessionId, 'stop')
+        for (const item of previouslyBound) boundWork.remove(sessionId, item.kind, item.id)
+        let escaped: StopWorkItem[]
+        if (stopScope === 'work') {
+          escaped = await retainedEscaped(ctx, sessionId)
+        } else {
+          escaped = await terminateEscaped(ctx, sessionId, stopKillGraceMs)
+        }
         return {
           workspace: String(workspace.id),
-          stopped: { sessionId, accepted: true, wasRunning, cancelledVia: 'controller' as const },
+          stopped: {
+            sessionId,
+            scope: stopScope,
+            accepted: hadOwnedWork || escaped.some(item => item.state !== 'survived'),
+            wasRunning: target.running,
+            ...hadOwnedWork ? { cancelledVia: 'controller' as const } : {},
+            boundWork: [],
+            reaped,
+            escaped,
+          },
         }
       }
 
@@ -1093,6 +1253,42 @@ export function workspaceSessionsTool(ctx: Context): ToolDefinition {
         return {
           workspace: String(workspace.id),
           compacted: { sessionId, ...outcome },
+        }
+      }
+
+      if (action === 'job_kill' || action === 'job_adopt') {
+        const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
+        const jobId = requiredText(args.jobId, 'jobId', action).trim()
+        requireWorkspaceMember(workspace, sessionId)
+        const bound = boundWork.list(sessionId).find(item => item.kind === 'job' && item.id === jobId)
+        if (bound === undefined) {
+          throw new WorkspaceSessionError(
+            `job ${jobId} is not bound to a stopped turn of session ${sessionId}; bound work exists only for the `
+            + 'bound-work window after workspace_sessions stop with scope "turn"',
+            'WORKSPACE_SESSION_INVALID',
+          )
+        }
+        if (action === 'job_kill') {
+          const requested = boundWork.killItem(sessionId, bound, 'killed by workspace_sessions job_kill')
+          boundWork.remove(sessionId, 'job', jobId)
+          if (!requested) {
+            throw new WorkspaceSessionError(
+              `bound job ${jobId} of session ${sessionId} could not be killed: the job registry is unavailable or refused`,
+              'WORKSPACE_SESSION_UNAVAILABLE',
+            )
+          }
+          return {
+            workspace: String(workspace.id),
+            jobControl: {
+              sessionId, jobId, action, outcome: 'killed' as const,
+              item: { ...bound, state: 'killed' },
+            },
+          }
+        }
+        boundWork.adopt(sessionId, 'job', jobId)
+        return {
+          workspace: String(workspace.id),
+          jobControl: { sessionId, jobId, action, outcome: 'adopted' as const, item: bound },
         }
       }
 
@@ -1220,6 +1416,11 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
       require('sessionId', args.sessionId)
       require('confirm', args.confirm)
       break
+    case 'job_kill':
+    case 'job_adopt':
+      require('sessionId', args.sessionId)
+      require('jobId', args.jobId)
+      break
     default:
       break
   }
@@ -1241,6 +1442,12 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
   }
   if (args.taskId !== undefined && action !== 'run' && action !== 'start') {
     violations.push('taskId is accepted only by run and start')
+  }
+  if (args.scope !== undefined && action !== 'stop') {
+    violations.push('scope is accepted only by stop')
+  }
+  if (args.jobId !== undefined && action !== 'job_kill' && action !== 'job_adopt') {
+    violations.push('jobId is accepted only by job_kill and job_adopt')
   }
   if (action === 'run' && args.new_session === true && (args.sessionId?.trim() ?? '') !== '') {
     violations.push('run with new_session: true starts a fresh Session; omit sessionId')
@@ -1887,24 +2094,244 @@ async function cancelSession(
   }
 }
 
+/** One activity family as `workspace/session-activity` reports it. */
+interface SessionActivityLike {
+  /** Family key: `turn`, `subagent`, `job`, or another provider's key. */
+  readonly kind: string
+  /** Per-item identities when the family carries them. */
+  readonly items?: readonly { readonly id: string; readonly label?: string }[]
+}
+
+/** The slice of `ctx.jobs` stop lists and kills through. */
+interface JobsRegistryStopLike {
+  /**
+   * List jobs owned by one Session.
+   * @param caller - owning Session id.
+   * @returns job projections.
+   */
+  list(caller?: SessionId): readonly {
+    readonly id: string
+    readonly owner?: SessionId
+    readonly kind: string
+    readonly label: string
+    readonly status: string
+  }[]
+}
+
+/** The slice of `ctx.agents` the turn-only stop uses. */
+interface AgentsRegistryStopLike {
+  /**
+   * Resolve one live Agent.
+   * @param id - Session id.
+   * @returns the Agent when live.
+   */
+  get(id: SessionId): {
+    readonly status?: string
+    cancel(cause: { readonly kind: 'hook'; readonly reason: string }, options?: { readonly keepInbox?: boolean }): void
+  } | undefined
+}
+
 /**
- * Whether a Session still owns running work the host reports through its
- * activity providers: its own turn, a subagent descendant, or a background job.
- * A scheduled follow-up is not running work, so it does not make `stop` act.
+ * Ask every composed activity provider what one Session still runs.
  * @param ctx - context whose composed providers answer the activity waterfall.
- * @param sessionId - Session whose owned work is tested.
- * @returns whether a stoppable activity family reported anything.
+ * @param sessionId - Session whose activity is asked.
+ * @returns the reported activity families.
  */
-async function ownsRunningWork(ctx: Context, sessionId: string): Promise<boolean> {
-  const activity = await ctx.waterfall(
+async function sessionActivityOf(ctx: Context, sessionId: string): Promise<readonly SessionActivityLike[]> {
+  return await ctx.waterfall(
     'workspace/session-activity',
     { sessionId: SessionId(sessionId) },
     () => Promise.resolve([]),
+  ) as readonly SessionActivityLike[]
+}
+
+/**
+ * List jobs and subagents one Session owns that are still running.
+ * @param ctx - context carrying the optional job registry.
+ * @param sessionId - owning Session.
+ * @param activity - activity families already read for the Session.
+ * @returns running work items, jobs before subagents.
+ */
+async function listStopWork(
+  ctx: Context,
+  sessionId: string,
+  activity: readonly SessionActivityLike[],
+): Promise<StopWorkItem[]> {
+  const items: StopWorkItem[] = []
+  const seen = new Set<string>()
+  const jobs = ctx.get('jobs') as JobsRegistryStopLike | undefined
+  if (jobs !== undefined) {
+    for (const job of jobs.list(SessionId(sessionId))) {
+      if (job.owner !== undefined && String(job.owner) !== sessionId) continue
+      if (job.status !== 'running' && job.status !== 'stopping') continue
+      const key = `job:${job.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      items.push({ kind: 'job', id: job.id, label: job.label, state: job.status })
+    }
+  }
+  for (const family of activity) {
+    if (family.kind !== 'job' && family.kind !== 'subagent') continue
+    const entries = family.items ?? []
+    if (entries.length === 0) {
+      const kind = family.kind === 'job' ? 'job' as const : 'subagent' as const
+      const key = `${kind}:${kind}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        items.push({ kind, id: kind, state: 'running' })
+      }
+      continue
+    }
+    for (const entry of entries) {
+      const kind = family.kind === 'job' ? 'job' as const : 'subagent' as const
+      const key = `${kind}:${entry.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      items.push({
+        kind,
+        id: entry.id,
+        ...entry.label === undefined ? {} : { label: entry.label },
+        state: 'running',
+      })
+    }
+  }
+  return items
+}
+
+/**
+ * Keep one entry per work identity, jobs and subagents separately.
+ * @param items - work items in any order.
+ * @returns deduplicated work items.
+ */
+function dedupeWork(items: readonly StopWorkItem[]): StopWorkItem[] {
+  const seen = new Set<string>()
+  const result: StopWorkItem[] = []
+  for (const item of items) {
+    const key = `${item.kind}:${item.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(item)
+  }
+  return result
+}
+
+/**
+ * Cancel only the running turn, leaving owned jobs and subagents alive.
+ * A live Agent is cancelled with a hook cause, which the job and subagent
+ * cancellation scopes leave alone; without a live Agent the host controller is
+ * the only cancel path available.
+ * @param ctx - context carrying the optional Agent registry.
+ * @param controller - host Session controller.
+ * @param sessionId - Session whose turn is cancelled.
+ * @returns which channel carried the cancel.
+ */
+async function cancelTurnOnly(
+  ctx: Context,
+  controller: SessionControllerLike,
+  sessionId: string,
+): Promise<'controller' | 'agent'> {
+  const agents = ctx.get('agents') as AgentsRegistryStopLike | undefined
+  const agent = agents?.get(SessionId(sessionId))
+  if (agent !== undefined && agent.status === 'running') {
+    agent.cancel({ kind: 'hook', reason: 'workspace_sessions stop (scope: turn)' }, { keepInbox: true })
+    return 'agent'
+  }
+  await cancelSession(controller, sessionId, 'stop')
+  return 'controller'
+}
+
+/**
+ * Token-scanned processes left alive by a `work` stop: they are kept and named.
+ * @param ctx - plugin context for the unsupported-platform log.
+ * @param sessionId - Session whose token prefix is scanned.
+ * @returns escaped process items, or an empty list when the platform cannot scan.
+ */
+async function retainedEscaped(ctx: Context, sessionId: string): Promise<StopWorkItem[]> {
+  const scan = await scanTokenProcesses(`${sessionId}/`, 'prefix')
+  if (!scan.supported) {
+    ctx.logger.warn(
+      'workspace-tools: session process token scan is unavailable for %s: %s',
+      sessionId,
+      scan.reason ?? 'unsupported platform',
+    )
+    return []
+  }
+  return scan.pids.map(pid => ({ kind: 'process', id: String(pid), pid, state: 'retained' }))
+}
+
+/**
+ * Terminate every token-scanned process of one Session: SIGTERM, then SIGKILL.
+ * @param ctx - plugin context for the unsupported-platform log.
+ * @param sessionId - Session whose token prefix is scanned.
+ * @param graceMs - grace period between signals.
+ * @returns escaped process items with their outcome.
+ */
+async function terminateEscaped(ctx: Context, sessionId: string, graceMs: number): Promise<StopWorkItem[]> {
+  const result = await terminateTokenProcesses(`${sessionId}/`, 'prefix', graceMs)
+  if (!result.supported) {
+    ctx.logger.warn(
+      'workspace-tools: session process token scan is unavailable for %s: %s',
+      sessionId,
+      result.reason ?? 'unsupported platform',
+    )
+    return []
+  }
+  return result.processes.map(entry => ({
+    kind: 'process',
+    id: String(entry.pid),
+    ...entry.label === undefined ? {} : { label: entry.label },
+    pid: entry.pid,
+    state: entry.outcome,
+  }))
+}
+
+/**
+ * Refuse `run`/`append` that would exceed the workspace's simultaneous running-Session limit.
+ * The refusal lists the running Sessions and the disposition options instead of
+ * admitting work that would silently pile up.
+ * @param ctx - context for the refusal message.
+ * @param controller - host Session controller.
+ * @param workspace - workspace whose running Sessions are counted.
+ * @param targetSessionId - Session the action addresses, when reusing one.
+ * @param targetRunning - whether that target is already running (no new Session is added).
+ * @param action - lifecycle action being attempted.
+ * @param maxRunningSessions - configured per-workspace limit.
+ * @param signal - cancellation for the list read.
+ * @throws WorkspaceSessionError `WORKSPACE_PILEUP` when the limit is reached.
+ */
+async function assertWorkspaceCapacity(
+  ctx: Context,
+  controller: SessionControllerLike,
+  workspace: Workspace,
+  targetSessionId: string | undefined,
+  targetRunning: boolean,
+  action: string,
+  maxRunningSessions: number,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (targetRunning) return
+  const listed = await listControllerSessions(controller, signal)
+  const members = new Set(workspace.sessionIds.map(id => String(id)))
+  const running = listed.items
+    .filter(item => members.has(String(item.sessionId)) && item.running && String(item.sessionId) !== targetSessionId)
+    .map(item => String(item.sessionId))
+  if (running.length < maxRunningSessions) return
+  ctx.logger.info(
+    'workspace-tools: %s refused in workspace %s with %d running Sessions (limit %d)',
+    action,
+    String(workspace.id),
+    running.length,
+    maxRunningSessions,
   )
-  return activity.some((item) => {
-    const kind: string = item.kind
-    return kind === 'turn' || kind === 'subagent' || kind === 'job'
-  })
+  throw new WorkspaceSessionError(
+    `WORKSPACE_PILEUP: workspace ${String(workspace.id)} already has ${String(running.length)} running `
+    + `Session${running.length === 1 ? '' : 's'} (maxRunningSessions=${String(maxRunningSessions)}), so ${action} `
+    + 'is refused instead of silently piling up. Options: wait for one of '
+    + `${running.join(', ')} to finish and retry; stop one with workspace_sessions action "stop" (scope "turn" `
+    + 'keeps its bound work, "work" also cancels owned jobs/subagents, "all" also terminates escaped processes); '
+    + 'or send it as a queued workspace_message once a slot is free.',
+    'WORKSPACE_PILEUP',
+  )
 }
 
 /**
@@ -2817,10 +3244,31 @@ function renderLifecycle(value: WorkspaceSessionsValue): string | undefined {
   if (delivery !== undefined) return renderDelivery(delivery)
   const stopped = value.stopped
   if (stopped !== undefined) {
-    if (!stopped.accepted) return `No stop sent to ${stopped.sessionId}: it is already idle.`
-    return stopped.wasRunning
-      ? `Stopped ${stopped.sessionId}: the running turn was cancelled and no text was admitted.`
-      : `Stopped the work owned by ${stopped.sessionId}; its own turn was already idle and no text was admitted.`
+    const lines: string[] = []
+    if (!stopped.accepted) {
+      lines.push(`No stop sent to ${stopped.sessionId} (scope ${stopped.scope}): it is already idle.`)
+    } else if (stopped.wasRunning) {
+      lines.push(`Stopped ${stopped.sessionId} (scope ${stopped.scope}): the running turn was cancelled and no text was admitted.`)
+    } else {
+      lines.push(`Stopped the work owned by ${stopped.sessionId} (scope ${stopped.scope}); its own turn was already idle and no text was admitted.`)
+    }
+    const table = (title: string, items: readonly StopWorkItem[]): void => {
+      if (items.length === 0) return
+      lines.push(`${title}:`)
+      for (const item of items) {
+        lines.push(`- ${item.kind} ${item.id}${item.label === undefined ? '' : ` — ${oneLine(item.label, 120)}`} · ${item.state}`
+          + (item.pid === undefined ? '' : ` · pid ${String(item.pid)}`))
+      }
+    }
+    table('boundWork', stopped.boundWork)
+    table('reaped', stopped.reaped)
+    table('escaped', stopped.escaped)
+    return lines.join('\n')
+  }
+  const jobControl = value.jobControl
+  if (jobControl !== undefined) {
+    return `${jobControl.action} ${jobControl.jobId} on ${jobControl.sessionId}: ${jobControl.outcome}`
+      + (jobControl.item.label === undefined ? '' : ` (${oneLine(jobControl.item.label, 120)})`)
   }
   const forked = value.forked
   if (forked !== undefined) {

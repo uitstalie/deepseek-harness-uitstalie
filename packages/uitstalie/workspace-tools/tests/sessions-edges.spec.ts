@@ -1083,7 +1083,12 @@ test('stop acts on an idle Session that still owns a background job', async () =
   ])) as never)
   const stoppedWork = await sessions(superAgent, { action: 'stop', workspace: String(workspace.id), sessionId })
   expect(stoppedWork.isError, textOf(stoppedWork)).toBe(false)
-  expect(valueOf(stoppedWork)).toMatchObject({ stopped: { accepted: true, wasRunning: false } })
+  expect(valueOf(stoppedWork)).toMatchObject({
+    stopped: { accepted: true, wasRunning: false, scope: 'turn' },
+  })
+  expect(valueOf(stoppedWork)).toMatchObject({
+    stopped: { boundWork: [{ kind: 'job', id: 'job', state: 'owned-by-stopped-turn' }] },
+  })
   expect(textOf(stoppedWork)).toContain('Stopped the work owned by')
-  expect(controller.cancelled).toHaveLength(2)
+  expect(controller.cancelled).toHaveLength(1)
 })

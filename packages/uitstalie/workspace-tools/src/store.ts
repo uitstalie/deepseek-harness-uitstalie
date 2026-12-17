@@ -198,6 +198,18 @@ const messageSchema = z.strictObject({
     at: z.string(),
     status: messageDeliveryStatusSchema,
   })),
+  deliverySeq: z.number().int().nonnegative().optional(),
+  mode: z.enum(['queue', 'steer']).optional(),
+  used: z.enum(['queue', 'interrupt']).optional(),
+  fallback: z.boolean().optional(),
+  queuePending: z.boolean().optional(),
+  enqueuedTurn: z.number().int().nonnegative().optional(),
+  downgraded: z.boolean().optional(),
+  suppressed: z.boolean().optional(),
+  suppressedReason: z.string().optional(),
+  mergedInto: z.string().optional(),
+  mergedMessageIds: z.array(z.string()).optional(),
+  spillPath: z.string().optional(),
 }) satisfies z.ZodType<MessageRecord>
 
 /** Durable dispatch-relation schema. */

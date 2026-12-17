@@ -933,6 +933,8 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_sessions_archive: 'packages/uitstalie/workspace-tools/src/sessions.ts',
       workspace_sessions_compact: 'packages/uitstalie/workspace-tools/src/sessions.ts',
       workspace_sessions_delete: 'packages/uitstalie/workspace-tools/src/sessions.ts',
+      workspace_sessions_job_kill: 'packages/uitstalie/workspace-tools/src/sessions.ts',
+      workspace_sessions_job_adopt: 'packages/uitstalie/workspace-tools/src/sessions.ts',
       workspace_tasks: 'packages/uitstalie/workspace-tools/src/tasks.ts',
       workspace_tasks_list: 'packages/uitstalie/workspace-tools/src/tasks.ts',
       workspace_tasks_get: 'packages/uitstalie/workspace-tools/src/tasks.ts',

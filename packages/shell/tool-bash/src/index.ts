@@ -37,6 +37,7 @@ import { processJob, processOutcome, processSources, ringDelta } from './backgro
 import type { ProcessJobHooks } from './background.ts'
 import { parseExitStatus, renderJobRead, renderPromoted, renderResult, renderResultBody, shellResultMeta } from './render.ts'
 import { execHostBashRunners, withEscalationHint } from './exec-host.ts'
+import { terminateExactTokenProcesses } from './token-scan.ts'
 
 export const name = 'tool-bash'
 export const inject = ['tools', 'shell', 'systemPrompt', 'shellEnv', 'workingDirectory']
@@ -58,12 +59,19 @@ export interface Config {
    * controller) also runs under the deadline kill.
    */
   promoteOnTimeout?: boolean
+  /**
+   * Grace period between SIGTERM and SIGKILL when a cancelled background job
+   * reaps descendants that carry the job's Session token, in milliseconds
+   * (default 1000).
+   */
+  sessionTokenKillGraceMs?: number
 }
 
 /** Runtime configuration schema for the bash tool plugin. */
 export const Config: z<Config> = z.object({
   enableRunInBackground: z.boolean().default(true),
   promoteOnTimeout: z.boolean().default(true),
+  sessionTokenKillGraceMs: z.number().step(1).min(0).default(1000),
 })
 
 /** Parsed tool args; execute validates value constraints absent from ParameterSchemaSpec. */
@@ -288,6 +296,7 @@ const BACKGROUND_OUTPUT_PROPERTIES = {
 
 export function apply(ctx: Context, config: Config = {}): void {
   const backgroundEnabled = config.enableRunInBackground ?? true
+  const tokenKillGraceMs = config.sessionTokenKillGraceMs ?? 1000
   // Keeping a timed-out command needs the whole background surface: the job
   // tools to collect and stop it, and the registry itself at execution time.
   const promoteOnTimeout = (config.promoteOnTimeout ?? true) && backgroundEnabled
@@ -300,6 +309,23 @@ export function apply(ctx: Context, config: Config = {}): void {
   /** Resolve the complete standing policy for this call when a confining executor is mounted. */
   const resolveSandboxPolicy = (exec: ToolExecution): SandboxExecutionPolicy | undefined =>
     sandboxPolicy?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+
+  /** Per-Session token generation; background job starts advance it. */
+  const sessionGenerations = new Map<string, number>()
+  /**
+   * Build the Session token exported to one local shell command.
+   * @param exec - the shell tool execution.
+   * @param nextGeneration - advance the Session generation before minting (background start).
+   * @returns `<sessionId>/<generation>`, or undefined without an owning Session.
+   */
+  const sessionTokenOf = (exec: ToolExecution, nextGeneration: boolean): string | undefined => {
+    if (exec.agent === undefined) return undefined
+    const sessionId = String(exec.agent.session.id)
+    const current = sessionGenerations.get(sessionId) ?? 0
+    const generation = nextGeneration ? current + 1 : current === 0 ? 1 : current
+    sessionGenerations.set(sessionId, generation)
+    return `${sessionId}/${String(generation)}`
+  }
 
   /**
    * Resolve a sandbox-escalation request through `ctx.approval` BEFORE
@@ -397,7 +423,13 @@ export function apply(ctx: Context, config: Config = {}): void {
     const background = jobs !== undefined
     const promote = background && promoteOnTimeout
     /** Register the command as a job; the process spawns inside the starter, after admission. */
-    const startJob = (registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec): StartedJob => {
+    const startJob = (
+      registry: JobRegistry,
+      args: BashToolArgs,
+      exec: ToolExecution,
+      spec: ShellExecSpec,
+      token: string | undefined,
+    ): StartedJob => {
       let proc: ShellExecution | undefined
       let stopped: string | undefined
       let hooks: ProcessJobHooks | undefined
@@ -420,6 +452,19 @@ export function apply(ctx: Context, config: Config = {}): void {
             cancel: (reason) => {
               stopped = reason
               job.cancel(reason)
+              if (token !== undefined) {
+                void terminateExactTokenProcesses(token, tokenKillGraceMs).then((result) => {
+                  if (!result.supported && result.reason !== undefined) {
+                    ctx.logger.info('bash: Session token cleanup skipped for %s: %s', token, result.reason)
+                  }
+                }).catch((error: unknown) => {
+                  ctx.logger.warn(
+                    'bash: Session token cleanup for %s failed: %s',
+                    token,
+                    error instanceof Error ? error.message : String(error),
+                  )
+                })
+              }
             },
           }
         },
@@ -646,7 +691,10 @@ export function apply(ctx: Context, config: Config = {}): void {
         }
         const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
         const workdir = resolveWorkdir(args.workdir, cwd)
-        const dshEnv = ctx.shellEnv.collect(exec)
+        const token = sessionTokenOf(exec, args.run_in_background === true)
+        const dshEnv = token === undefined
+          ? ctx.shellEnv.collect(exec)
+          : { ...ctx.shellEnv.collect(exec), DSH_SESSION_TOKEN: token }
         const request: ShellExecRequest = {
           command: args.command,
           ...workdir !== undefined ? { workdir } : {},
@@ -659,7 +707,7 @@ export function apply(ctx: Context, config: Config = {}): void {
           // The caller owns cancellation until ctx.jobs commits detached ownership.
           if (exec.signal.aborted) throw toolAborted()
           const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
-          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec, token).id, cwd: spec.workdir }
         }
         // A foreground call is a job the tool waits on, so the command is
         // visible and killable from the moment it starts and outlives the wait
@@ -670,7 +718,7 @@ export function apply(ctx: Context, config: Config = {}): void {
           const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
           let attached: StartedJob | undefined
           try {
-            attached = startJob(jobs, args, exec, spec)
+            attached = startJob(jobs, args, exec, spec, token)
           } catch (error) {
             ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
           }

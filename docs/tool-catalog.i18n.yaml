@@ -9,7 +9,7 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 8f3cd72d5838f9f9
+  en: d4f6fedc51e2bba0
   zh: 75337f297f8a1102
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
@@ -444,7 +444,7 @@
   en: 95f00048141d43f3
   zh: ce749fe154726610
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
-  en: 3fe69cfb4055e946
+  en: 1e5c0045124bcd92
   zh: 1bcb577d649c6e02
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-read:
   en: c7de7ae97db2f45d
@@ -462,7 +462,7 @@
   en: 467395eb65be3b06
   zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 94e414d2283ccf12
+  en: 51abf3c07f854711
   zh: bf381e239b9867af
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
@@ -485,6 +485,12 @@
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-get:
   en: 0ab78d90ff9a0008
   zh: bbf218d3b9e4d1aa
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-job-adopt:
+  en: 46569ffaf3dbc33d
+  zh: a0b0653e1825fb1a
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-job-kill:
+  en: c35c31489a5a746d
+  zh: 82ad505bd28e0c48
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-list:
   en: 56b592007f4d5972
   zh: 60f0525c159f88cc
@@ -501,7 +507,7 @@
   en: 13f04ab82bbfdcc0
   zh: c35afff30958f258
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-stop:
-  en: 4235fd254c360b27
+  en: c7189e06cc35dee1
   zh: 4b391228283b77e2
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks:
   en: 78e0a29947b4d0ef

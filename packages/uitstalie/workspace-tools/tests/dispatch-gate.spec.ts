@@ -302,7 +302,7 @@ test('a running target is told to stop before compacting, and abort cancels noth
 test('workspace_message.send is exempt from the gate', async () => {
   const sender = await createRoot(mounted, 'gate-sender', projectA)
   await workspaceA.attachSession(sender.session.id)
-  await targetAgent('gate-message-target', true)
+  await targetAgent('gate-message-target', false)
   installMeter(mounted, 310, 1000)
 
   const sent = await callTool(mounted.ctx, sender, 'workspace_message', {

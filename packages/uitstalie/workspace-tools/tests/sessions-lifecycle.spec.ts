@@ -527,9 +527,13 @@ test('stop cancels a running turn and admits no text', async () => {
   type StopView = { stopped: { sessionId: string; accepted: boolean; wasRunning: boolean; alreadyIdle?: boolean; cancelledVia?: string } }
   expect((valueOf(stopped) as StopView).stopped).toEqual({
     sessionId,
+    scope: 'turn',
     accepted: true,
     wasRunning: true,
     cancelledVia: 'controller',
+    boundWork: [],
+    reaped: [],
+    escaped: [],
   })
   expect(controller.cancelled).toEqual([sessionId])
   expect(controller.prompts).toHaveLength(1)
@@ -572,9 +576,13 @@ test('stop cancels work the Session owns after its own turn ended', async () => 
       }
     }).stopped).toEqual({
       sessionId,
+      scope: 'turn',
       accepted: true,
       wasRunning: false,
       cancelledVia: 'controller',
+      boundWork: [],
+      reaped: [],
+      escaped: [],
     })
     expect(controller.cancelled).toEqual([sessionId, sessionId])
   } finally {

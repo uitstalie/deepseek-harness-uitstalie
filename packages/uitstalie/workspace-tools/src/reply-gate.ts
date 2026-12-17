@@ -17,6 +17,7 @@ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { listMessages, updateDispatchReplyState } from './store.ts'
 import { resolveWorkspace, workspaceOwningSession } from './scope.ts'
+import { isAckOnly, MESSAGE_TEXT_MAX_CHARS, requiresReplyExplicitly } from './message-governance.ts'
 
 /** Prefix every delivered inter-agent message carries. */
 export const WORKSPACE_MESSAGE_MARKER = '[workspace_message]'
@@ -29,7 +30,8 @@ export const TASK_NOTICE_MARKER = '[workspace-task-settled]'
 
 /** Steering text appended when a dispatched turn closes without a reply. */
 export const REPLY_REMINDER = 'Your turn was started by a workspace_message from another session, and you have not replied yet. '
-  + 'Send the reply now with workspace_message.send: the complete answer (conclusion, evidence or artifact pointers, and the data the sender needs), not a one-line turn summary.'
+  + 'Send the reply now with workspace_message.send: conclusion first, then the evidence, then the next step, '
+  + `within ${String(MESSAGE_TEXT_MAX_CHARS)} characters. Do not send a bare acknowledgement or ask the sender to confirm.`
 
 /** How the gate behaves; `off` keeps only the prompt-level rule. */
 export type ReplyGateMode = 'off' | 'enforce'
@@ -78,10 +80,28 @@ export function deliveredBy(text: string): string | undefined {
 /**
  * Whether one delivered input is exempt from the reply requirement.
  * @param text - the session's user-message text.
- * @returns true for a completion notice, an explicit no-reply declaration, or non-delivery input.
+ * @returns true for a completion notice, an explicit no-reply declaration, a pure acknowledgement
+ *   body (unless it declares `reply-required: yes`), or non-delivery input.
  */
 export function exemptInput(text: string): boolean {
-  return text.startsWith(TASK_NOTICE_MARKER) || text.includes(NO_REPLY_MARKER) || deliveredBy(text) === undefined
+  if (text.startsWith(TASK_NOTICE_MARKER) || text.includes(NO_REPLY_MARKER) || deliveredBy(text) === undefined) return true
+  const body = deliveredBody(text)
+  return isAckOnly(body) && !requiresReplyExplicitly(body)
+}
+
+/**
+ * Extract the message body from one delivered input, after its sender header lines.
+ * @param text - the session's user-message text.
+ * @returns the body after the header, or the whole text when it has no header.
+ */
+function deliveredBody(text: string): string {
+  const lines = text.split(/\r?\n/u)
+  if (!text.startsWith(WORKSPACE_MESSAGE_MARKER)) return text
+  let index = 1
+  if (index < lines.length && (lines[index] ?? '').startsWith('Task ')) index += 1
+  if (index < lines.length && (lines[index] ?? '').startsWith('No task bound')) index += 1
+  if (index < lines.length && (lines[index] ?? '').startsWith('re: ')) index += 1
+  return lines.slice(index).join('\n')
 }
 
 /** One open turn and the delivery that started it. */

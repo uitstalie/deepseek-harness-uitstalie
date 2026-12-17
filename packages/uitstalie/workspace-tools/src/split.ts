@@ -103,8 +103,8 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
     description: 'Send text to an explicit session.',
   },
   {
-    action: 'stop', suffix: 'stop', minRole: 'agent', fields: ['workspace', 'sessionId'],
-    description: 'Stop the running turn of a session without admitting new input.',
+    action: 'stop', suffix: 'stop', minRole: 'agent', fields: ['workspace', 'sessionId', 'scope'],
+    description: 'Stop a session with a scope (turn, work, all) without admitting new input.',
   },
   {
     action: 'abort', suffix: 'abort', minRole: 'agent', fields: ['workspace', 'sessionId', 'text'],
@@ -125,6 +125,14 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
   {
     action: 'delete', suffix: 'delete', minRole: 'agent', fields: ['workspace', 'sessionId', 'confirm'],
     description: 'Delete a stored session when the host exposes deletion.',
+  },
+  {
+    action: 'job_kill', suffix: 'job_kill', minRole: 'agent', fields: ['workspace', 'sessionId', 'jobId'],
+    description: 'Kill a background job bound to a stopped turn of a session.',
+  },
+  {
+    action: 'job_adopt', suffix: 'job_adopt', minRole: 'agent', fields: ['workspace', 'sessionId', 'jobId'],
+    description: 'Adopt a background job bound to a stopped turn so the bound-work window no longer reaps it.',
   },
 ]
 
@@ -160,7 +168,7 @@ export const WORKSPACE_TASKS_SPLITS: readonly ActionSplit[] = [
 export const WORKSPACE_MESSAGE_SPLITS: readonly ActionSplit[] = [
   {
     action: 'send', suffix: 'send', minRole: 'agent',
-    fields: ['workspace', 'targetSessionId', 'text', 'kind', 'priority', 'urgentReason', 'replyTo', 'references',
+    fields: ['workspace', 'targetSessionId', 'text', 'kind', 'priority', 'urgentReason', 'mode', 'replyTo', 'references',
       'taskId', 'requestId'],
     description: 'Send one message to a session.',
   },

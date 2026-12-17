@@ -19,9 +19,11 @@ import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ObjectValueSchemaSpec, ParameterPropertySpec, ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type { Session } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { WorkspaceMessageError, WorkspaceRecordError } from './errors.ts'
 import { DELIVERY_ERROR_MAX_CHARS, messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import type { DeliveryOutcome } from './delivery.ts'
@@ -36,16 +38,30 @@ import type {
   UrgentReason,
 } from './records.ts'
 import { MESSAGE_DELIVERY_STATUSES, URGENT_REASONS } from './records.ts'
-import { artifactVersion, listMessages, listTasks, readArtifact, readMessage, readTask, writeMessage } from './store.ts'
-import { resolveWorkspace } from './scope.ts'
+import { artifactVersion, listMessages, listTasks, messagesDirectory, readArtifact, readMessage, readTask, writeMessage } from './store.ts'
+import { resolveWorkspace, workspaceOwningSession } from './scope.ts'
 import type { WorkspaceScope } from './scope.ts'
 import { hasInboundDelivery, noteDispatch, workspaceOfSession } from './dispatch.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
 import { recordDecisionFrom, recordFailedDispatch } from './ledger.ts'
+import {
+  DEFAULT_QUEUE_LIMIT,
+  DEFAULT_QUEUE_MESSAGE_TTL_MS,
+  DEFAULT_QUEUE_TURN_TTL,
+} from './defaults.ts'
+import type { WorkspaceToolOptions } from './defaults.ts'
+import {
+  ACK_THREAD_LIMIT,
+  ackCountInThread,
+  isAckOnly,
+  MESSAGE_TEXT_MAX_CHARS,
+  queueMessageExpired,
+  renderDigest,
+  requiresReplyExplicitly,
+} from './message-governance.ts'
+export { MESSAGE_TEXT_MAX_CHARS } from './message-governance.ts'
 
 /** Longest accepted message body, in characters. */
-export const MESSAGE_TEXT_MAX_CHARS = 600
-
 /** One message as a read result returns it. */
 export interface MessageView {
   /** Stable message id. */
@@ -82,6 +98,26 @@ export interface MessageView {
   readonly receipts: { readonly at: string; readonly status: MessageDeliveryStatus }[]
   /** Artifact citations attached at send time. */
   readonly references: { readonly artifactId: string; readonly version: number; readonly sha256: string }[]
+  /** Per-target delivery sequence number. */
+  readonly deliverySeq?: number
+  /** Requested delivery mode. */
+  readonly mode?: 'queue' | 'steer'
+  /** Effective mode the host used. */
+  readonly used?: 'queue' | 'interrupt'
+  /** True when steer fell back to queue on an idle target. */
+  readonly fallback?: boolean
+  /** True when the message was recorded without waking the target. */
+  readonly suppressed?: boolean
+  /** Why the message was suppressed. */
+  readonly suppressedReason?: string
+  /** True when the message degraded to a non-waking inbox record. */
+  readonly downgraded?: boolean
+  /** Digest message original records were merged into. */
+  readonly mergedInto?: string
+  /** Original ids one digest carries. */
+  readonly mergedMessageIds?: string[]
+  /** Spill file holding the complete original body. */
+  readonly spillPath?: string
 }
 
 /** Result of one `send` or `retry` call. */
@@ -100,6 +136,22 @@ export interface SentMessage {
   readonly attempts?: number
   /** Citations captured at send time. */
   readonly references: ArtifactCitation[]
+  /** Per-target delivery sequence number. */
+  readonly deliverySeq?: number
+  /** Effective mode the host used. */
+  readonly used?: 'queue' | 'interrupt'
+  /** True when steer fell back to queue on an idle target. */
+  readonly fallback?: boolean
+  /** True when the message was recorded without waking the target. */
+  readonly suppressed?: boolean
+  /** Why the message was suppressed. */
+  readonly suppressedReason?: string
+  /** True when the message degraded to a non-waking inbox record. */
+  readonly downgraded?: boolean
+  /** Original ids a digest carries. */
+  readonly mergedMessageIds?: string[]
+  /** Spill file holding a complete original body. */
+  readonly spillPath?: string
 }
 
 /** One `workspace_message` result value. */
@@ -151,6 +203,16 @@ const messageRecordSchema = {
     attempts: { type: 'integer' },
     replyTo: { type: 'string' },
     taskId: { type: 'string' },
+    deliverySeq: { type: 'integer' },
+    mode: { type: 'string', enum: ['queue', 'steer'] },
+    used: { type: 'string', enum: ['queue', 'interrupt'] },
+    fallback: { type: 'boolean' },
+    suppressed: { type: 'boolean' },
+    suppressedReason: { type: 'string' },
+    downgraded: { type: 'boolean' },
+    mergedInto: { type: 'string' },
+    mergedMessageIds: { type: 'array', items: { type: 'string' } },
+    spillPath: { type: 'string' },
     receipts: {
       type: 'array',
       required: true,
@@ -170,9 +232,13 @@ const messageRecordSchema = {
 /**
  * Build `workspace_message`.
  * @param ctx - context carrying the store, registry, and Session controller.
+ * @param options - queue limits and TTL bounds; omitted fields take design defaults.
  * @returns the tool definition.
  */
-export function workspaceMessageTool(ctx: Context): ToolDefinition {
+export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions = {}): ToolDefinition {
+  const queueLimit = options.queueLimit ?? DEFAULT_QUEUE_LIMIT
+  const queueTtlMs = options.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS
+  const queueTurnTtl = options.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL
   return defineTool({
     lease: 'exempt',
     name: 'workspace_message',
@@ -202,6 +268,12 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
       + 'asks the user directly. To declare that no reply is required, begin the body with a line '
       + '`reply-required: no`. '
       + '`read` returns one message by id or a page filtered by target session. '
+      + '`mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, '
+      + 'reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. '
+      + 'Queued messages are held per target up to the configured limit and merged into one '
+      + '`[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL '
+      + 'while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in '
+      + 'one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. '
       + 'The caller\'s workspace is the default scope.',
     parameters: {
       action: {
@@ -240,6 +312,13 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
         type: 'string',
         enum: ['normal', 'urgent'],
         description: '`normal` (default) queues for the target\'s next turn boundary; `urgent` steers the target\'s running step.',
+      },
+      mode: {
+        type: 'string',
+        enum: ['queue', 'steer'],
+        description: '`queue` (default) admits at the target\'s next turn boundary; `steer` cancels the target\'s '
+          + 'current step and delivers the text next when it is running, and falls back to queue with `fallback: true` '
+          + 'when it is idle.',
       },
       urgentReason: {
         type: 'string',
@@ -306,6 +385,14 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
               error: { type: 'string' },
               attempts: { type: 'integer' },
               references: messageReferencesSchema,
+              deliverySeq: { type: 'integer' },
+              used: { type: 'string', enum: ['queue', 'interrupt'] },
+              fallback: { type: 'boolean' },
+              suppressed: { type: 'boolean' },
+              suppressedReason: { type: 'string' },
+              downgraded: { type: 'boolean' },
+              mergedMessageIds: { type: 'array', items: { type: 'string' } },
+              spillPath: { type: 'string' },
             },
           },
           nextCursor: { type: 'string' },
@@ -370,7 +457,9 @@ export function workspaceMessageTool(ctx: Context): ToolDefinition {
             exec.signal,
           )
         }
-        const sent = await sendMessage(ctx, scope.workspace, session, args, binding, role, exec.signal)
+        const sent = await sendMessage(ctx, scope.workspace, session, args, binding, role, exec.signal, {
+          queueLimit, queueTtlMs, queueTurnTtl,
+        })
         if (scope.crossWorkspace) {
           await noteDispatch(ctx, scope.workspace, {
             sourceSessionId: String(session.id),
@@ -411,6 +500,7 @@ interface SendRequest {
   readonly kind?: MessageKind
   readonly priority?: MessagePriority
   readonly urgentReason?: UrgentReason
+  readonly mode?: 'queue' | 'steer'
   readonly replyTo?: string
   readonly references?: readonly { readonly artifactId: string; readonly version?: number; readonly sha256?: string }[]
   readonly taskId?: string
@@ -551,6 +641,124 @@ async function crossWorkspaceAuthority(
   throw crossWorkspaceRefusal(callerSessionId, targetSessionId, action, undefined)
 }
 
+/** The slice of the raw host Session controller the governance paths read beyond `prompt`. */
+interface RawSessionControllerLike {
+  /**
+   * Cancel one Session's running turn.
+   * @param request - target Session.
+   * @returns acknowledgement.
+   */
+  cancel?(request: { readonly sessionId: string }): { readonly accepted: boolean } | Promise<{ readonly accepted: boolean }>
+  /**
+   * List visible Sessions with their running flag.
+   * @param request - reserved list request.
+   * @param signal - cancellation.
+   * @returns Session rows.
+   */
+  list?(request?: unknown, signal?: AbortSignal): Promise<{
+    readonly items: readonly { readonly sessionId: unknown; readonly running?: boolean }[]
+  }>
+}
+
+/** The slice of `ctx.agents` the governance paths read. */
+interface AgentsGovernanceLike {
+  /**
+   * Resolve one live Agent.
+   * @param id - Session id.
+   * @returns the Agent when live.
+   */
+  get(id: SessionId): {
+    readonly status?: string
+    /** Add input to the inbox without waking the agent. */
+    inject(message: unknown): void
+  } | undefined
+}
+
+/**
+ * Whether one target Session is currently running.
+ * A live Agent's status is authoritative; without one the host Session list is
+ * asked, and an unmeasurable deployment counts as idle so a steer falls back to
+ * a queue instead of claiming an interrupt it cannot perform.
+ * @param ctx - context carrying the optional Agent registry and controller.
+ * @param targetSessionId - Session to measure.
+ * @returns true when the target is running.
+ */
+async function targetRunningState(ctx: Context, targetSessionId: string): Promise<boolean> {
+  const controller = ctx.get('sessionController') as RawSessionControllerLike | undefined
+  if (controller !== undefined && typeof controller.list === 'function') {
+    try {
+      const listed = await controller.list({}, undefined)
+      const row = listed.items.find(item => String(item.sessionId) === targetSessionId)
+      if (row !== undefined) return row.running === true
+    } catch (error: unknown) {
+      ctx.logger.debug(
+        'workspace-tools: could not measure whether %s is running for message steering: %s',
+        targetSessionId,
+        error instanceof Error ? error.message : String(error),
+      )
+    }
+  }
+  const live = (ctx.get('agents') as AgentsGovernanceLike | undefined)?.get(SessionId(targetSessionId))
+  if (live !== undefined) return live.status === 'running'
+  return false
+}
+
+/**
+ * Latest turn number one target Session's log recorded.
+ * @param ctx - context carrying session-query.
+ * @param targetSessionId - Session whose log is read.
+ * @returns the turn number, or undefined when it cannot be read.
+ */
+async function targetTurnOf(ctx: Context, targetSessionId: string): Promise<number | undefined> {
+  try {
+    using observation = await ctx.sessionQuery.observeSession(SessionId(targetSessionId), { projectionMode: 'none' })
+    let turn: number | undefined
+    for (const event of await observation.data.readEvents()) {
+      if (event.type === 'turn/start') turn = event.data.turn
+    }
+    return turn
+  } catch (error: unknown) {
+    ctx.logger.debug(
+      'workspace-tools: could not read the target turn of %s: %s',
+      targetSessionId,
+      error instanceof Error ? error.message : String(error),
+    )
+    return undefined
+  }
+}
+
+/**
+ * Write one full original message body to a spill file under the workspace messages directory.
+ * @param ctx - context carrying the store.
+ * @param workspace - workspace owning the message.
+ * @param messageId - message identity used as the spill file name.
+ * @param text - complete original body.
+ * @param session - Session writing the file.
+ * @returns the store-relative spill path.
+ */
+async function writeSpill(
+  ctx: Context,
+  workspace: Workspace,
+  messageId: string,
+  text: string,
+  session: Session,
+): Promise<string> {
+  const safe = messageId.replace(/[^A-Za-z0-9._-]/gu, '_')
+  const path = `${messagesDirectory(workspace.id)}/spill/${safe}.txt`
+  await ctx.dshStore.writeFile(session, path, `${text}\n`, { scope: 'global' })
+  return path
+}
+
+/** Governance bounds one send uses. */
+interface QueueGovernance {
+  /** Pending queue messages per target before merging into a digest. */
+  readonly queueLimit: number
+  /** Age bound for a queued message delivered to an idle target. */
+  readonly queueTtlMs: number
+  /** Turn-count bound for a queued message delivered to an idle target. */
+  readonly queueTurnTtl: number
+}
+
 /**
  * Validate, deliver, and record one message.
  *
@@ -578,6 +786,7 @@ async function sendMessage(
   binding: TaskRecord | undefined,
   role: AgentRole,
   signal: AbortSignal | undefined,
+  governance: QueueGovernance,
 ): Promise<SentMessage> {
   const targetSessionId = request.targetSessionId?.trim() ?? ''
   if (targetSessionId === '') {
@@ -610,7 +819,8 @@ async function sendMessage(
       'WORKSPACE_MESSAGE_TARGET',
     )
   }
-  const existing = (await listMessages(ctx, workspace.id, signal))
+  const workspaceMessages = await listMessages(ctx, workspace.id, signal)
+  const existing = workspaceMessages
     .find(message => message.requestId === requestId
       && message.sourceSessionId === String(session.id)
       && message.targetSessionId === targetSessionId)
@@ -642,61 +852,33 @@ async function sendMessage(
   const messageId = `message-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`
   const kind = request.kind ?? 'message'
   const archiveState = sessionArchiveState(ctx, targetSessionId)
-  const header = deliveryHeader(workspace, role, String(session.id), taskId)
+  const deliverySeq = workspaceMessages
+    .filter(message => message.targetSessionId === targetSessionId)
+    .reduce((max, message) => Math.max(max, message.deliverySeq ?? 0), 0) + 1
+  const requestMode: 'queue' | 'steer' = request.mode ?? (priority === 'urgent' ? 'steer' : 'queue')
+  const legacyUrgent = request.mode === undefined && priority === 'urgent'
+  const header = deliveryHeader(workspace, role, String(session.id), taskId, {
+    messageId,
+    deliverySeq,
+    ...request.replyTo === undefined ? {} : { replyTo: request.replyTo },
+  })
   let status: MessageDeliveryStatus = 'queued'
   let deliveredAt: string | undefined
   let error: string | undefined
-  if (archiveState === 'archived') {
-    status = 'target_archived'
-  } else if (archiveState === 'unknown') {
-    // Without the registry the archive state cannot be decided; refusing is the
-    // only outcome that cannot deliver to an archived Session.
-    status = 'failed'
-    error = 'the workspace registry is not mounted, so the target Session archive state is unknown; the message was not delivered'
-  } else {
-    const delivery = messageDeliveryController(ctx)
-    if (delivery !== undefined) {
-      // The row is written before the delivery attempt and carries the
-      // dispatcher, so the ledger answers "this Session, this turn messaged
-      // that one" for a delivery that is not a Session dispatch.
-      const decision = await recordDecisionFrom(ctx, String(workspace.id), session, {
-        request: `workspace_message ${kind} to ${targetSessionId}`,
-        targetSessionId,
-        ...taskId === undefined ? {} : { taskId },
-      }, signal === undefined ? {} : { signal })
-      const outcome = await admit(ctx, delivery, messageId, targetSessionId, priority, header, text, signal)
-      if (outcome.accepted) {
-        status = 'delivered'
-        deliveredAt = new Date().toISOString()
-      } else {
-        status = 'failed'
-        error = outcome.error
-        // The pending row stays as written; the failure is a second line.
-        try {
-          await recordFailedDispatch(ctx, String(workspace.id), {
-            request: decision.request,
-            targetSessionId,
-            ...taskId === undefined ? {} : { taskId },
-            ...decision.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: decision.dispatcherSessionId },
-            ...decision.dispatcherTurn === undefined ? {} : { dispatcherTurn: decision.dispatcherTurn },
-          }, { session, ...signal === undefined ? {} : { signal } })
-        } catch (error: unknown) {
-          ctx.logger.warn(
-            'workspace-tools: the failed-message decision row for workspace %s was not recorded: %s',
-            String(workspace.id),
-            error instanceof Error ? error.message : String(error),
-          )
-        }
-      }
-    }
-  }
-  const message: MessageRecord = {
+  let used: 'queue' | 'interrupt' | undefined
+  let fallback: boolean | undefined
+  let queuePending: boolean | undefined
+  let enqueuedTurn: number | undefined
+  let suppressed: boolean | undefined
+  let suppressedReason: string | undefined
+  let mergedMessageIds: string[] | undefined
+  let spillPath: string | undefined
+  const baseRecordFields = {
     messageId,
     workspaceId: String(workspace.id),
     targetSessionId,
     sourceSessionId: String(session.id),
     sourceRole: role,
-    text,
     kind,
     priority,
     ...request.urgentReason === undefined ? {} : { urgentReason: request.urgentReason },
@@ -704,17 +886,199 @@ async function sendMessage(
     references,
     ...taskId === undefined ? {} : { taskId },
     requestId,
-    status,
     createdAt,
+    deliverySeq,
+    mode: requestMode,
+  } as const
+  const failureLedger = async (decision: {
+    readonly request: string
+    readonly dispatcherSessionId?: string | undefined
+    readonly dispatcherTurn?: number | undefined
+  }): Promise<void> => {
+    try {
+      await recordFailedDispatch(ctx, String(workspace.id), {
+        request: decision.request,
+        targetSessionId,
+        ...taskId === undefined ? {} : { taskId },
+        ...decision.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: decision.dispatcherSessionId },
+        ...decision.dispatcherTurn === undefined ? {} : { dispatcherTurn: decision.dispatcherTurn },
+      }, { session, ...signal === undefined ? {} : { signal } })
+    } catch (ledgerError: unknown) {
+      ctx.logger.warn(
+        'workspace-tools: the failed-message decision row for workspace %s was not recorded: %s',
+        String(workspace.id),
+        ledgerError instanceof Error ? ledgerError.message : String(ledgerError),
+      )
+    }
+  }
+  const recordDecision = async () => await recordDecisionFrom(ctx, String(workspace.id), session, {
+    request: `workspace_message ${kind} to ${targetSessionId}`,
+    targetSessionId,
+    ...taskId === undefined ? {} : { taskId },
+  }, signal === undefined ? {} : { signal })
+  let bodyTextOut = text
+  const deliverQueue = async (
+    delivery: NonNullable<ReturnType<typeof messageDeliveryController>>,
+  ): Promise<void> => {
+    const decision = await recordDecision()
+    const outcome = await requestDelivery(
+      delivery,
+      {
+        requestId: `workspace-message-${messageId}`,
+        sessionId: targetSessionId,
+        mode: 'queue',
+        content: [{ type: 'text', text: header }, { type: 'text', text }],
+      },
+      signal ?? new AbortController().signal,
+    )
+    if (outcome.accepted) {
+      status = 'delivered'
+      deliveredAt = new Date().toISOString()
+      used = 'queue'
+    } else {
+      status = 'failed'
+      error = outcome.error
+      await failureLedger(decision)
+    }
+  }
+  if (archiveState === 'archived') {
+    status = 'target_archived'
+  } else if (archiveState === 'unknown') {
+    // Without the registry the archive state cannot be decided; refusing is the
+    // only outcome that cannot deliver to an archived Session.
+    status = 'failed'
+    error = 'the workspace registry is not mounted, so the target Session archive state is unknown; the message was not delivered'
+  } else if (
+    isAckOnly(text)
+    && !requiresReplyExplicitly(text)
+    && request.replyTo !== undefined
+    && ackCountInThread(workspaceMessages, request.replyTo) >= ACK_THREAD_LIMIT
+  ) {
+    // Third acknowledgement-only message in one replyTo thread: record it only.
+    status = 'queued'
+    suppressed = true
+    suppressedReason = 'ack-thread-limit'
+    used = 'queue'
+  } else {
+    const delivery = messageDeliveryController(ctx)
+    if (delivery === undefined) {
+      status = 'queued'
+    } else if (legacyUrgent) {
+      const decision = await recordDecision()
+      const outcome = await admit(ctx, delivery, messageId, targetSessionId, priority, header, text, signal)
+      if (outcome.accepted) {
+        status = 'delivered'
+        deliveredAt = new Date().toISOString()
+      } else {
+        status = 'failed'
+        error = outcome.error
+        await failureLedger(decision)
+      }
+    } else if (requestMode === 'queue') {
+      const running = await targetRunningState(ctx, targetSessionId)
+      if (!running) {
+        await deliverQueue(delivery)
+      } else {
+        await recordDecision()
+        const pending = workspaceMessages
+          .filter(message => message.targetSessionId === targetSessionId
+            && message.status === 'queued'
+            && message.queuePending === true)
+          .sort((left, right) => (left.deliverySeq ?? 0) - (right.deliverySeq ?? 0)
+            || left.createdAt.localeCompare(right.createdAt))
+        if (pending.length >= governance.queueLimit) {
+          const newOriginal: MessageRecord = {
+            ...baseRecordFields,
+            text,
+            status: 'queued',
+            receipts: [{ at: createdAt, status: 'queued' }],
+          }
+          bodyTextOut = renderDigest([...pending, newOriginal], MESSAGE_TEXT_MAX_CHARS)
+          mergedMessageIds = pending.map(message => message.messageId)
+          for (const message of pending) {
+            const originalSpill = await writeSpill(ctx, workspace, message.messageId, message.text, session)
+            const merged: MessageRecord = {
+              ...message,
+              queuePending: false,
+              mergedInto: messageId,
+              spillPath: originalSpill,
+              receipts: [...message.receipts, { at: createdAt, status: 'queued' }],
+            }
+            await writeMessage(ctx, workspace.id, merged, { session })
+          }
+          spillPath = await writeSpill(ctx, workspace, messageId, text, session)
+        }
+        status = 'queued'
+        queuePending = true
+        used = 'queue'
+        enqueuedTurn = await targetTurnOf(ctx, targetSessionId)
+      }
+    } else {
+      // Explicit mode: "steer".
+      const running = await targetRunningState(ctx, targetSessionId)
+      const admission = signal ?? new AbortController().signal
+      if (!running) {
+        fallback = true
+        await deliverQueue(delivery)
+      } else {
+        const raw = ctx.get('sessionController') as RawSessionControllerLike | undefined
+        let cancelError: unknown
+        if (raw !== undefined && typeof raw.cancel === 'function') {
+          try {
+            await raw.cancel({ sessionId: targetSessionId })
+          } catch (caught: unknown) {
+            cancelError = caught
+          }
+        }
+        if (cancelError !== undefined) {
+          status = 'failed'
+          error = `the running step of ${targetSessionId} could not be cancelled for steer: `
+            + (cancelError instanceof Error ? cancelError.message : String(cancelError))
+        } else {
+          const decision = await recordDecision()
+          const outcome = await requestDelivery(
+            delivery,
+            {
+              requestId: `workspace-message-${messageId}`,
+              sessionId: targetSessionId,
+              mode: 'steer',
+              content: [{ type: 'text', text: header }, { type: 'text', text }],
+            },
+            admission,
+          )
+          if (outcome.accepted) {
+            status = 'delivered'
+            deliveredAt = new Date().toISOString()
+            used = 'interrupt'
+          } else {
+            status = 'failed'
+            error = outcome.error
+            await failureLedger(decision)
+          }
+        }
+      }
+    }
+  }
+  const message: MessageRecord = {
+    ...baseRecordFields,
+    text: bodyTextOut,
+    status,
     ...deliveredAt === undefined ? {} : { deliveredAt },
     ...error === undefined ? {} : { error },
+    ...used === undefined ? {} : { used },
+    ...fallback === undefined ? {} : { fallback },
+    ...queuePending === undefined ? {} : { queuePending },
+    ...enqueuedTurn === undefined ? {} : { enqueuedTurn },
+    ...suppressed === undefined ? {} : { suppressed },
+    ...suppressedReason === undefined ? {} : { suppressedReason },
+    ...mergedMessageIds === undefined ? {} : { mergedMessageIds },
+    ...spillPath === undefined ? {} : { spillPath },
     attempts: 1,
     receipts: [{ at: deliveredAt ?? createdAt, status }],
   }
   await writeMessage(ctx, workspace.id, message, { session })
   return sentOf(message)
 }
-
 /**
  * Re-deliver one failed message under its original identity.
  *
@@ -990,6 +1354,14 @@ function sentOf(message: MessageRecord): SentMessage {
       version: reference.version,
       sha256: reference.sha256,
     })),
+    ...message.deliverySeq === undefined ? {} : { deliverySeq: message.deliverySeq },
+    ...message.used === undefined ? {} : { used: message.used },
+    ...message.fallback === undefined ? {} : { fallback: message.fallback },
+    ...message.suppressed === undefined ? {} : { suppressed: message.suppressed },
+    ...message.suppressedReason === undefined ? {} : { suppressedReason: message.suppressedReason },
+    ...message.downgraded === undefined ? {} : { downgraded: message.downgraded },
+    ...message.mergedMessageIds === undefined ? {} : { mergedMessageIds: message.mergedMessageIds },
+    ...message.spillPath === undefined ? {} : { spillPath: message.spillPath },
   }
 }
 
@@ -1060,6 +1432,16 @@ function messageView(message: MessageRecord): MessageView {
     ...message.attempts === undefined ? {} : { attempts: message.attempts },
     ...message.replyTo === undefined ? {} : { replyTo: message.replyTo },
     ...message.taskId === undefined ? {} : { taskId: message.taskId },
+    ...message.deliverySeq === undefined ? {} : { deliverySeq: message.deliverySeq },
+    ...message.mode === undefined ? {} : { mode: message.mode },
+    ...message.used === undefined ? {} : { used: message.used },
+    ...message.fallback === undefined ? {} : { fallback: message.fallback },
+    ...message.suppressed === undefined ? {} : { suppressed: message.suppressed },
+    ...message.suppressedReason === undefined ? {} : { suppressedReason: message.suppressedReason },
+    ...message.downgraded === undefined ? {} : { downgraded: message.downgraded },
+    ...message.mergedInto === undefined ? {} : { mergedInto: message.mergedInto },
+    ...message.mergedMessageIds === undefined ? {} : { mergedMessageIds: message.mergedMessageIds },
+    ...message.spillPath === undefined ? {} : { spillPath: message.spillPath },
     receipts: message.receipts.map(receipt => ({ at: receipt.at, status: receipt.status })),
     references: message.references.map(reference => ({
       artifactId: reference.artifactId,
@@ -1087,10 +1469,18 @@ function deliveryHeader(
   role: AgentRole,
   sourceSessionId: string,
   taskId: string | undefined,
+  meta?: {
+    readonly messageId: string
+    readonly deliverySeq: number
+    readonly replyTo?: string
+  },
 ): string {
-  return `[workspace_message] from ${role} ${sourceSessionId} in ${workspace.title} (${String(workspace.id)})\n`
+  return `[workspace_message] from ${role} ${sourceSessionId} in ${workspace.title} (${String(workspace.id)})`
+    + '\n'
     + (taskId === undefined ? 'No task bound' : `Task ${taskId}`)
+    + (meta === undefined ? '' : ` · seq ${String(meta.deliverySeq)} · message ${meta.messageId}`)
     + ` · reply to ${sourceSessionId} with workspace_message.send`
+    + (meta?.replyTo === undefined ? '' : `\nre: ${meta.replyTo}`)
 }
 
 /**
@@ -1107,6 +1497,11 @@ function renderMessages(value: WorkspaceMessageValue): string {
     return `Sent ${sent.messageId} to ${sent.targetSessionId} · ${sent.status}`
       + (sent.deliveredAt === undefined ? '' : ` at ${sent.deliveredAt}`)
       + (sent.attempts === undefined ? '' : ` · attempt ${String(sent.attempts)}`)
+      + (sent.deliverySeq === undefined ? '' : ` · seq ${String(sent.deliverySeq)}`)
+      + (sent.used === undefined ? '' : ` · used ${sent.used}`)
+      + (sent.fallback === true ? ' · fallback queue' : '')
+      + (sent.suppressed === true ? ` · recorded without waking (${sent.suppressedReason ?? 'suppressed'})` : '')
+      + (sent.mergedMessageIds === undefined ? '' : ` · digest of ${String(sent.mergedMessageIds.length)}`)
       + (sent.error === undefined ? '' : ` · error: ${oneLine(sent.error, DELIVERY_ERROR_MAX_CHARS)}`)
       + references
   }
@@ -1134,8 +1529,141 @@ function renderOneMessage(message: MessageView): string {
   return `${message.messageId} · ${message.kind} · ${message.status} · to ${message.targetSessionId}`
     + ` · ${message.createdAt}`
     + (message.attempts === undefined ? '' : ` · attempt ${String(message.attempts)}`)
+    + (message.deliverySeq === undefined ? '' : ` · seq ${String(message.deliverySeq)}`)
+    + (message.used === undefined ? '' : ` · used ${message.used}`)
+    + (message.fallback === true ? ' · fallback queue' : '')
+    + (message.suppressed === true ? ` · recorded without waking (${message.suppressedReason ?? 'suppressed'})` : '')
+    + (message.downgraded === true ? ' · downgraded to inbox record' : '')
+    + (message.mergedInto === undefined ? '' : ` · merged into ${message.mergedInto}`)
     + (message.deliveredAt === undefined ? '' : ` · delivered at ${message.deliveredAt}`)
     + references
     + (message.error === undefined ? '' : `\n  error: ${oneLine(message.error, DELIVERY_ERROR_MAX_CHARS)}`)
     + `\n  ${oneLine(message.text, MESSAGE_TEXT_MAX_CHARS)}\n  receipts: ${receipts}`
+}
+
+/**
+ * Mount the queue flusher: when a target Session's turn ends, queued workspace
+ * messages held for it are delivered (or degraded to non-waking inbox records
+ * when their TTL expired). Listener failures are logged and never break the
+ * Session event path.
+ * @param ctx - plugin context carrying session events, the store, and the controller.
+ * @param options - queue TTL bounds; omitted fields take design defaults.
+ */
+export function mountMessageQueue(ctx: Context, options: WorkspaceToolOptions = {}): void {
+  const ttlMs = options.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS
+  const turnTtl = options.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL
+  ctx.on('session/event', (session: Session, event: SessionEvent): void => {
+    if (event.type !== 'turn/end') return
+    void flushQueuedMessages(ctx, String(session.id), event.data.turn, ttlMs, turnTtl).catch((error: unknown) => {
+      ctx.logger.warn(
+        'workspace-tools: flushing queued messages for %s failed: %s',
+        String(session.id),
+        error instanceof Error ? error.message : String(error),
+      )
+    })
+  })
+}
+
+/**
+ * Deliver or degrade every held queue message of one now-idle target Session.
+ * @param ctx - context carrying the store, registry, and controller.
+ * @param targetSessionId - Session whose turn ended.
+ * @param endedTurn - turn number the Session just ended at.
+ * @param ttlMs - age bound in milliseconds.
+ * @param turnTtl - turn-count bound.
+ */
+async function flushQueuedMessages(
+  ctx: Context,
+  targetSessionId: string,
+  endedTurn: number,
+  ttlMs: number,
+  turnTtl: number,
+): Promise<void> {
+  const workspace = workspaceOwningSession(ctx, targetSessionId)
+  if (workspace === undefined) return
+  const messages = await listMessages(ctx, workspace.id)
+  const pending = messages
+    .filter(message => message.targetSessionId === targetSessionId
+      && message.status === 'queued'
+      && message.queuePending === true)
+    .sort((left, right) => (left.deliverySeq ?? 0) - (right.deliverySeq ?? 0)
+      || left.createdAt.localeCompare(right.createdAt))
+  if (pending.length === 0) return
+  const delivery = messageDeliveryController(ctx)
+  const agent = (ctx.get('agents') as AgentsGovernanceLike | undefined)?.get(SessionId(targetSessionId))
+  for (const message of pending) {
+    const now = new Date().toISOString()
+    const turnDelta = message.enqueuedTurn === undefined ? undefined : endedTurn - message.enqueuedTurn
+    const expired = queueMessageExpired({
+      createdAt: message.createdAt,
+      now: Date.parse(now),
+      turnDelta,
+      ttlMs,
+      turnTtl,
+    })
+    const header = deliveryHeader(workspace, message.sourceRole ?? 'agent', message.sourceSessionId, message.taskId, {
+      messageId: message.messageId,
+      deliverySeq: message.deliverySeq ?? 0,
+      ...message.replyTo === undefined ? {} : { replyTo: message.replyTo },
+    })
+    if (expired) {
+      if (agent !== undefined) {
+        try {
+          agent.inject(createUserMessage({
+            content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
+            source: { kind: 'user' },
+          }))
+        } catch (error: unknown) {
+          ctx.logger.warn(
+            'workspace-tools: downgraded message %s could not enter the inbox of %s: %s',
+            message.messageId,
+            targetSessionId,
+            error instanceof Error ? error.message : String(error),
+          )
+        }
+      }
+      const downgraded: MessageRecord = {
+        ...message,
+        queuePending: false,
+        downgraded: true,
+        receipts: [...message.receipts, { at: now, status: 'queued' }],
+      }
+      await writeMessage(ctx, workspace.id, downgraded)
+      continue
+    }
+    if (delivery === undefined) {
+      ctx.logger.debug('workspace-tools: queued message %s stays pending: no Session controller', message.messageId)
+      continue
+    }
+    const outcome = await requestDelivery(
+      delivery,
+      {
+        requestId: `workspace-message-${message.messageId}`,
+        sessionId: targetSessionId,
+        mode: 'queue',
+        content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
+      },
+      new AbortController().signal,
+    )
+    if (outcome.accepted) {
+      const delivered: MessageRecord = {
+        ...message,
+        status: 'delivered',
+        used: 'queue',
+        queuePending: false,
+        deliveredAt: now,
+        receipts: [...message.receipts, { at: now, status: 'delivered' }],
+      }
+      await writeMessage(ctx, workspace.id, delivered)
+    } else {
+      const failed: MessageRecord = {
+        ...message,
+        status: 'failed',
+        queuePending: false,
+        error: outcome.error,
+        receipts: [...message.receipts, { at: now, status: 'failed' }],
+      }
+      await writeMessage(ctx, workspace.id, failed)
+    }
+  }
 }

@@ -52,6 +52,16 @@ import {
 } from './prompt.ts'
 import { workspaceTools } from './tools.ts'
 import { mountReplyGate } from './reply-gate.ts'
+import { mountMessageQueue } from './messages.ts'
+import {
+  DEFAULT_BOUND_WORK_WINDOW_MS,
+  DEFAULT_MAX_RUNNING_SESSIONS,
+  DEFAULT_QUEUE_LIMIT,
+  DEFAULT_QUEUE_MESSAGE_TTL_MS,
+  DEFAULT_QUEUE_TURN_TTL,
+  DEFAULT_STOP_KILL_GRACE_MS,
+} from './defaults.ts'
+import type { WorkspaceToolOptions } from './defaults.ts'
 import {
   DEFAULT_NOTICE_MAX_PER_TASK,
   DEFAULT_NOTICE_TTL_MS,
@@ -101,6 +111,18 @@ export interface Config {
   decisionResidentClosedRows?: number
   /** Days after which a closed decision is answered without its reasoning pointer. */
   decisionPointerTtlDays?: number
+  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 4). */
+  maxRunningSessions?: number
+  /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
+  queueLimit?: number
+  /** Age after which a queued message for an idle Session degrades to a non-waking record (default 10 minutes). */
+  queueMessageTtlMs?: number
+  /** Turn count after which a queued message for an idle Session degrades to a non-waking record (default 2). */
+  queueTurnTtl?: number
+  /** Window during which work bound by a stopped turn may be killed or adopted (default 90 seconds). */
+  boundWorkWindowMs?: number
+  /** SIGTERM grace before SIGKILL for escaped process termination (default 1 second). */
+  stopKillGraceMs?: number
 }
 
 /** Validated lease schema; the minimums keep a typo from turning the idle window into no lease at all. */
@@ -115,6 +137,12 @@ export const Config: z<Config> = z.object({
   replyGate: z.boolean().default(true),
   decisionResidentClosedRows: z.number().step(1).min(0).default(DEFAULT_RESIDENT_CLOSED_DECISIONS),
   decisionPointerTtlDays: z.number().step(1).min(0).default(DEFAULT_DECISION_POINTER_TTL_DAYS),
+  maxRunningSessions: z.number().step(1).min(1).default(DEFAULT_MAX_RUNNING_SESSIONS),
+  queueLimit: z.number().step(1).min(1).default(DEFAULT_QUEUE_LIMIT),
+  queueMessageTtlMs: z.number().step(1).min(0).default(DEFAULT_QUEUE_MESSAGE_TTL_MS),
+  queueTurnTtl: z.number().step(1).min(0).default(DEFAULT_QUEUE_TURN_TTL),
+  boundWorkWindowMs: z.number().step(1).min(0).default(DEFAULT_BOUND_WORK_WINDOW_MS),
+  stopKillGraceMs: z.number().step(1).min(0).default(DEFAULT_STOP_KILL_GRACE_MS),
 })
 
 /**
@@ -150,6 +178,15 @@ export function apply(ctx: Context, config: Config = {}): void {
     ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
   })
   mountReplyGate(ctx, { mode: (config.replyGate ?? true) ? 'enforce' : 'off' })
+  const toolOptions: WorkspaceToolOptions = {
+    maxRunningSessions: config.maxRunningSessions ?? DEFAULT_MAX_RUNNING_SESSIONS,
+    queueLimit: config.queueLimit ?? DEFAULT_QUEUE_LIMIT,
+    queueMessageTtlMs: config.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS,
+    queueTurnTtl: config.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL,
+    boundWorkWindowMs: config.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
+    stopKillGraceMs: config.stopKillGraceMs ?? DEFAULT_STOP_KILL_GRACE_MS,
+  }
+  mountMessageQueue(ctx, toolOptions)
   ctx.provide(DECISION_POLICY_SERVICE, {
     residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
     pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
@@ -164,7 +201,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       // Host-plane tools: presets must be able to restrict them, and a restricted
       // Agent scope cannot hide a tool its own scope registered. The disposers
       // keep the capability gate: disabling it removes the tools again.
-      const disposeTools = workspaceTools(ctx).map(tool => ctx.tools.register(tool))
+      const disposeTools = workspaceTools(ctx, toolOptions).map(tool => ctx.tools.register(tool))
       return {
         scope: 'all',
         dispose: () => { for (const dispose of disposeTools) dispose() },

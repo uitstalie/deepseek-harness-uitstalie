@@ -65,4 +65,7 @@ test('the routing rules state the reply, question, and dispatch rules', () => {
   expect(text).toContain('Reply at most once per request')
   expect(text).toContain(`\`contextUsage.percent\` is ${String(WORKSPACE_DISPATCH_CONTEXT_GATE_PERCENT)}%`)
   expect(text).toContain('WORKSPACE_SESSION_CONTEXT_GATE')
+  expect(text).toContain('wait for that turn to end')
+  expect(text).toContain('do not use a queued message as a substitute for an interrupt')
+  expect(text).toContain('`admitted` and `accepted` mean the host accepted the delivery, not that the target read it')
 })

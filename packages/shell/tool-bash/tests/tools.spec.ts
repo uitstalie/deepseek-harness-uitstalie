@@ -1513,6 +1513,7 @@ describe('the model-facing bash tool builds its request from named args only (no
       DSH_HOME: recordingDshHome,
       DSH_NODE_EXECUTABLE: process.execPath,
       DSH_SESSION_ID: 'request-fg',
+      DSH_SESSION_TOKEN: 'request-fg/1',
       DSH_SHELL: '1',
     })
     expect(process.env.DSH_SESSION_ID).toBe(ambient)
@@ -1540,6 +1541,7 @@ describe('the model-facing bash tool builds its request from named args only (no
       DSH_HOME: recordingDshHome,
       DSH_NODE_EXECUTABLE: process.execPath,
       DSH_SESSION_ID: 'request-bg',
+      DSH_SESSION_TOKEN: 'request-bg/1',
       DSH_SHELL: '1',
     })
   })
@@ -1564,12 +1566,14 @@ describe('the model-facing bash tool builds its request from named args only (no
         DSH_HOME: recordingDshHome,
         DSH_NODE_EXECUTABLE: process.execPath,
         DSH_SESSION_ID: 'request-parent',
+        DSH_SESSION_TOKEN: 'request-parent/1',
         DSH_SHELL: '1',
       },
       {
         DSH_HOME: recordingDshHome,
         DSH_NODE_EXECUTABLE: process.execPath,
         DSH_SESSION_ID: 'request-child',
+        DSH_SESSION_TOKEN: 'request-child/1',
         DSH_SHELL: '1',
       },
     ])

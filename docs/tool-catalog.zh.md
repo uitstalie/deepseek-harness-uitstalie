@@ -4311,6 +4311,14 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
         "urgent"
       ]
     },
+    "mode": {
+      "type": "string",
+      "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+      "enum": [
+        "queue",
+        "steer"
+      ]
+    },
     "urgentReason": {
       "type": "string",
       "description": "Required for `priority: \"urgent\"`: wrong-conclusion, stop-order, or instruction-change.",
@@ -4472,6 +4480,14 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
         "instruction-change"
       ]
     },
+    "mode": {
+      "type": "string",
+      "description": "`queue` (default) admits at the target's next turn boundary; `steer` cancels the target's current step and delivers the text next when it is running, and falls back to queue with `fallback: true` when it is idle.",
+      "enum": [
+        "queue",
+        "steer"
+      ]
+    },
     "replyTo": {
       "type": "string",
       "description": "Message this one answers."
@@ -4619,7 +4635,9 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
         "fork",
         "archive",
         "compact",
-        "delete"
+        "delete",
+        "job_kill",
+        "job_adopt"
       ]
     },
     "workspace": {
@@ -4669,6 +4687,19 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
     "taskId": {
       "type": "string",
       "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+    },
+    "scope": {
+      "type": "string",
+      "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+      "enum": [
+        "turn",
+        "work",
+        "all"
+      ]
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
     },
     "provider": {
       "type": "string",
@@ -4899,6 +4930,58 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
+### `workspace_sessions_job_adopt`
+
+接管绑定在已停止 turn 上的后台任务，使其不再被绑定工作时间窗回收。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
+### `workspace_sessions_job_kill`
+
+终止绑定在某个会话已停止 turn 上的后台任务。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to read or change; defaults to the caller's workspace. A lifecycle target Session must belong to this workspace, and a cross-workspace call must name it."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "jobId": {
+      "type": "string",
+      "description": "`job_kill`/`job_adopt`: the bound job id `stop --scope turn` listed in `boundWork`."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
 ### `workspace_sessions_list`
 
 列出某工作区的 session，含状态、活动与近期进展。
@@ -5121,6 +5204,15 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "sessionId": {
       "type": "string",
       "description": "Target Session for `run`, `append`, `get`, `prompt`, `stop`, `abort`, `fork`, `archive`, `compact`, and `delete`. `run` reuses the Session it names and starts a new one when it is omitted; `append` continues this Session, or the most recently updated one when it is omitted; `prompt` and the rest require it."
+    },
+    "scope": {
+      "type": "string",
+      "description": "`stop`: `turn` (default) cancels only the running turn; `work` also cancels owned subagents and background jobs; `all` also terminates token-scanned processes left outside the managed range.",
+      "enum": [
+        "turn",
+        "work",
+        "all"
+      ]
     }
   }
 }
