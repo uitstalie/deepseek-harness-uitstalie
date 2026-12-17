@@ -5996,7 +5996,7 @@ Three global-only memory tools: write, search, and forget. The organizer gates t
 
 ### `writing_lint`
 
-对一个或多个非代码文档运行内置写作规则，返回每个文件的 error、warn、info 计数与机器可读命中。所有 agent 在交付任何非代码文档（Markdown、HTML、纯文本、Word .docx、PowerPoint .pptx、Excel .xlsx）之前必须先运行本工具并在交付前修完所有 error；warning 仅作提示。HTML 只检查可见文字（排除 script 与 style）。旧版 .doc、PDF 及其他不支持的格式会显式报错，而不会按文本读取。即使报告有 error 也照常返回。即时对话回复不做检查。
+对一个或多个非代码文档运行内置写作规则，返回每个文件的 error、warn、info 计数与机器可读命中。所有 agent 在交付任何非代码文档（Markdown、HTML、纯文本、Word .docx、PowerPoint .pptx、Excel .xlsx）之前必须先运行本工具并在交付前修完所有 error；warning 仅作提示。HTML 只检查可见文字（排除 script 与 style）。旧版 .doc、PDF 及其他不支持的格式会显式报错，而不会按文本读取。报告还会带上用户 `WRITING_RULES.yaml` 中超出常驻提示核心的已启用写作规则，供模型自检。即使报告有 error 也照常返回。即时对话回复不做检查。
 
 ```json
 {

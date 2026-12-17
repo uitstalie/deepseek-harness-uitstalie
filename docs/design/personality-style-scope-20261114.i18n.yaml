@@ -3,26 +3,26 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/personality-style-scope-20261114.md
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14:
-  en: a822eb9b1134987e
-  zh: 2694fa7d4d494848
+  en: f2e4051d9d0fb315
+  zh: d8a2572eaa207bf8
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library:
   en: 8a1f6521221234a2
   zh: 52f8313dd15c344b
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library/current-limits:
-  en: 70689c6bba116687
-  zh: df65671693d78f47
+  en: 0cb359d6ed3e3b1b
+  zh: 895989b10a18a9d5
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library/token-cost-estimate:
   en: d19326e31787901d
   zh: 489fcadef4aac507
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/a-quota-for-a-long-term-style-library/two-directions:
-  en: 4d98e2a6e59c7ea5
-  zh: 960a5e34baf26427
+  en: ee1415af25c136de
+  zh: 4d99cb093fab62a1
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating:
   en: 09ef80f08810757e
   zh: c8c62979f2b4dadf
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating/current-behavior:
-  en: f72ef09e3f174381
-  zh: d6a620ceb1975bd8
+  en: 183036f27751c382
+  zh: 6213df1f54da5f3b
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/b-agent-type-gating/decision-update-2026-11-14-two-independent-slots:
   en: e9f484efeb548833
   zh: df4cb5d125e77dac
@@ -57,5 +57,5 @@
   en: 8e28a53d071450b5
   zh: cee520beb75cb903
 /personality-style-scope-and-long-term-library-evaluation-2026-11-14/non-goals-and-open-decisions:
-  en: b5a579953dd6d0c5
-  zh: 308b58a1944665e6
+  en: dae201dd1ff2e29e
+  zh: 7308e513823c31b0

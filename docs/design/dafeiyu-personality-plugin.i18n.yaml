@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/dafeiyu-personality-plugin.md
 /dafeiyu-personality-plugin-design-2026-11-13:
-  en: a31f412ff65dc754
-  zh: 01600dcd1d4d9441
+  en: c1b543bfdcda5357
+  zh: 0c6c0b110528a95c
 /dafeiyu-personality-plugin-design-2026-11-13/0-7-decisions-and-corresponding-changes:
   en: 36c2ec37d1e2a831
   zh: 378493375d737990
@@ -24,14 +24,14 @@
   en: 6e9b9353e68d8b80
   zh: 6c5796c51975eb09
 /dafeiyu-personality-plugin-design-2026-11-13/2-old-implementation-exit/2-3-compatibility-impact:
-  en: 177e944cf3a72999
-  zh: 8d0624caf87e2756
+  en: 566f03db1d311427
+  zh: 684cf4e39e043645
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files:
   en: c874cb611fc49953
   zh: f2ca437e5c2bfa57
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files/3-1-directory:
-  en: 8c8cc687e05f7a5c
-  zh: 643c4abd3c8bf74f
+  en: 51e8c53144b3ff53
+  zh: 0ab08259237872d2
 /dafeiyu-personality-plugin-design-2026-11-13/3-global-data-and-files/3-2-personality-md-data-structure:
   en: 14c8dff8b72cdd01
   zh: 62ae72d84b4068a0
@@ -93,8 +93,8 @@
   en: 3b3d6db7e3b6d239
   zh: c7a3c466355174c0
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-3-injection:
-  en: 2e9087d05ba115d6
-  zh: a63c4e98275e6df0
+  en: 85231729bcf19313
+  zh: dc18b70040c1ae9a
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-4-priority:
   en: 2be01632e92f46f9
   zh: 7dd240f74dfd95bc
@@ -102,8 +102,8 @@
   en: 2615302b564fd333
   zh: 81d4e9928582ed5d
 /dafeiyu-personality-plugin-design-2026-11-13/7-write-like-human-rules-tool/7-6-risks:
-  en: 5f0de74678ac509b
-  zh: 55a9302249208333
+  en: 28d6a43addaf0255
+  zh: 75111c1473cad0ca
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration:
   en: 725538415f3cee36
   zh: af34c3d0e2cd8d6f
@@ -111,8 +111,8 @@
   en: cc14a80a2415d339
   zh: 96c87aa3875167bf
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-2-configuration-and-injection:
-  en: aba4d36d0dd75bb9
-  zh: 78d84309613c4bb6
+  en: d5ed40e2d0b54abe
+  zh: dad29d7ab41b4e93
 /dafeiyu-personality-plugin-design-2026-11-13/8-output-style-global-configuration/8-3-acceptance-3-items:
   en: 730c01756f16f4b4
   zh: 1fa3fd7faa04ecc8
@@ -138,8 +138,8 @@
   en: ea31e0c1b704cf2a
   zh: c84d17a36ddfa79c
 /dafeiyu-personality-plugin-design-2026-11-13/12-not-done-in-this-rewrite:
-  en: 6376edab46710dd8
-  zh: 2cfc88db52312bc9
+  en: 2e2ad256b49d7685
+  zh: fa4c3400987607eb
 /dafeiyu-personality-plugin-design-2026-11-13/13-decisions-pending:
   en: 169450a13c1fa871
   zh: f98eb7e58955b4a9

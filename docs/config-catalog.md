@@ -4196,6 +4196,12 @@ export interface Config {
 export interface Config {
   /** Identity subject interpolated as `{{name}}`; defaults to {@link DEFAULT_AGENT_NAME}. */
   name?: string
+  /**
+   * Explicit role → output-style slot links; omitted roles keep the default
+   * table (super → super slot, agent/subagent → ordinary slot). Unknown roles
+   * or slots fail when the plugin loads.
+   */
+  outputStyleLinks?: Readonly<Record<string, string>> | undefined
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-personality -->
@@ -7230,6 +7236,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-client-ui-models-dev` | — | [`packages/uitstalie/ui-models-dev/src/index.ts`](../packages/uitstalie/ui-models-dev/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-open-in-app` | — | [`packages/client/ui-open-in-app/src/index.ts`](../packages/client/ui-open-in-app/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-permission-presets` | — | [`packages/client/ui-permission-presets/src/index.ts`](../packages/client/ui-permission-presets/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-personality` | — | [`packages/uitstalie/ui-personality/src/index.ts`](../packages/uitstalie/ui-personality/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plan` | — | [`packages/client/ui-plan/src/index.ts`](../packages/client/ui-plan/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plugin-market` | — | [`packages/client/ui-plugin-market/src/index.ts`](../packages/client/ui-plugin-market/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-plugin-recommendations` | — | [`packages/client/ui-plugin-recommendations/src/index.ts`](../packages/client/ui-plugin-recommendations/src/index.ts) |

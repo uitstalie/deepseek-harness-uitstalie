@@ -2,7 +2,7 @@
 
 English | [中文](dafeiyu-personality-plugin.zh.md)
 
-Status: implemented (Phases 4–6, 2026-11-13). The removal list in 2.1.1 records the surfaces dropped by this rewrite; the old-data rules in 2.2 still apply, and §12 lists what is out of scope. JIRA and 702 are retired (only the cloudstore data repository on GitHub, its content and history, is kept as data, not connected); the 702/704–706 rows in §4 and all of §6 are historical records only. Synced from the 2026-12-17 review: the tool surface merged into `personality_apply` (the `writingRules` branch) with seven entry kinds; a preset's seat decides rendering depth (10 §3.2), so task seats render no profile or output-style section but keep writing rules; a malformed file renders explicit unavailable text; writing rules count only enabled rule text and render the priority line; the D1–D7 decisions are in 10, style-scope, and the README.
+Status: implemented (Phases 4–6, 2026-11-13). The removal list in 2.1.1 records the surfaces dropped by this rewrite; the old-data rules in 2.2 still apply, and §12 lists what is out of scope. JIRA and 702 are retired (only the cloudstore data repository on GitHub, its content and history, is kept as data, not connected); the 702/704–706 rows in §4 and all of §6 are historical records only. Synced from the 2026-12-17 reviews: the tool surface merged into `personality_apply` (the `writingRules` branch) with seven entry kinds; a preset's seat decides rendering depth (10 §3.2), so task seats render no profile or output-style section but keep writing rules; a malformed file renders explicit unavailable text; writing rules count only enabled rule text and render the priority line; output-style slots are selected through the explicit `outputStyleLinks` role table, not a role-name branch; the first 20 enabled rules stay resident and `writing_lint` reports the further enabled rules as on-demand; the output-style and writing-rules settings pages live in `ui-personality` over the version-guarded `remote.personality` namespace; the D1–D7 decisions are in 10, style-scope, and the README.
 
 ## 0. 7 decisions and corresponding changes
 
@@ -75,7 +75,7 @@ Direct consumers of the old implementation:
 | Consumer | Impact |
 |---|---|
 | `packages/uitstalie/personality` itself and its tests | Deleted/rewritten; the old tests cannot serve as acceptance for the new implementation |
-| `packages/uitstalie/ui-personality` | The old proposal/settings pages are removed; new output-style/writing-rules pages are separate work |
+| `packages/uitstalie/ui-personality` | The old proposal/settings pages were removed; the new package now provides the output-style and writing-rules pages over `remote.personality` |
 | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | The old mounting lines are removed or replaced; personality lines added manually to old profiles need migration to new lines |
 | Old `personality_learn` / `personality_propose` callers | The tools disappear; the new tools are `personality_analyze` / `personality_apply`, with no automatic writes |
 | Consumers that import `@deepseek-ai/dsh-personality` from another workspace package | The old exported API is removed; this is a breaking change and needs release notes/an upgrade guide |
@@ -90,9 +90,9 @@ Not migrating old data, not keeping the old API compatible, and not reading old 
 | File | Purpose | Who can write |
 |---|---|---|
 | `<DSH_HOME>/personality/PERSONALITY.md` | user-input entries: understanding / preference / style / identity / character / value / opinion; identity is manual-only | `personality_apply` (confirmation required) or a person |
-| `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | ordinary-root output style: tone/length/conclusion/lists/dispatch voice | A person; tools read only |
-| `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super-root output style (independent slot) | A person; tools read only |
-| `<DSH_HOME>/personality/WRITING_RULES.yaml` | the writing-rules set | `personality_apply` with `writingRules` (when the user asks) or a person |
+| `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | ordinary-root output style: tone/length/conclusion/lists/dispatch voice | A person, or the output-style settings page (version-guarded) |
+| `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super-root output style (independent slot) | A person, or the output-style settings page (version-guarded) |
+| `<DSH_HOME>/personality/WRITING_RULES.yaml` | the writing-rules set | `personality_apply` with `writingRules` (when the user asks), a person, or the writing-rules settings page |
 | `<DSH_HOME>/personality/legacy/PERSONALITY.<YYYYMMDDTHHMMSSZ>.md` | Read-only backup of the old file | Written once by the new implementation, then never written again |
 
 No workspace personality file exists; all tools write only the global paths above.
@@ -440,9 +440,9 @@ When at least one rule is enabled, the text first emits the priority line `More 
 
 Size limits:
 
-- At most 100 rules; each rule 1–240 characters; the combined body of enabled rules is ≤ 32 KiB UTF-8 bytes (disabled rules do not count). Only the first 40 enabled rules are resident; the rest are stored with an omission notice.
+- At most 100 rules; each rule 1–240 characters; the combined body of enabled rules is ≤ 32 KiB UTF-8 bytes (disabled rules do not count). Only the first 20 enabled rules are resident; the rest are stored with an omission notice and reported as on-demand rules in the `writing_lint` report. No new retrieval tool is added; the report field is the on-demand channel.
 - Above the limit: the tool rejects the write and reports the current byte/entry count; it does not silently truncate.
-- When the injected text exceeds 32 KiB, refuse to save; the 40-rule resident cap bounds the section even when more rules are stored.
+- When the injected text exceeds 32 KiB, refuse to save; the 20-rule resident cap bounds the section even when more rules are stored.
 
 ### 7.4 Priority
 
@@ -465,7 +465,7 @@ writing rules cannot override the first two layers; when they conflict with outp
 ### 7.6 Risks
 
 - Rules are written by a person and may contradict each other; the tool can only sort them and cannot judge semantic conflicts; conflicts are handled by section priority and manual review.
-- The 32 KiB limit restricts the number of rules; only 40 are resident, so a large library needs curation rather than unlimited resident growth.
+- The 32 KiB limit restricts the number of rules; only 20 are resident, so a large library needs curation rather than unlimited resident growth.
 - All agents receive the injection, and overly broad rules pollute tool-style output; rule text states clearly "user-visible prose only", and code/JSON are not changed.
 
 ## 8. output-style: global configuration
@@ -477,6 +477,8 @@ writing rules cannot override the first two layers; when they conflict with outp
 ### 8.2 Configuration and injection
 
 Data is in 3.3. Section `personality:output-style`, order **690**, for dialogue seats (ordinary root, super root, cordis, allround, chat); task seats (including `subagent-slim`) render no 690 and keep the seat brief at 100 and writing rules at 695 (10 §3.2).
+
+The role → slot binding is the explicit `outputStyleLinks` configuration table; the default maps `super` to the super slot and `agent` and `subagent` to the ordinary slot. The selection code reads that table, never compares a role name to a file name, an unknown role or slot fails at load, and the `dispatch` flag follows the selected slot. A missing slot uses its own defaults and never falls back to the other file.
 
 ```ts
 interface OutputStyleRenderInput {
@@ -587,7 +589,7 @@ No new skill directory is needed, and `skill-filesystem`/`tool-skill` need no ch
 
 ## 12. Not done in this rewrite
 
-- The new output-style/writing-rules UI pages are not part of this rewrite.
+- The output-style and writing-rules UI pages were added after the rewrite in `ui-personality`; the proposal queue and old personality UI remain removed.
 - Do not build workspace override/overlay/scope; do not write workspace personality.
 - Do not build turn-end automatic learning, regexes, background scanning, or automatic writes.
 - Do not migrate old data; do not delete old data; do not keep old API compatibility aliases.

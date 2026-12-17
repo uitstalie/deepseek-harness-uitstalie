@@ -43,6 +43,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | Capabilities settings section that lists the organizer's providers, switches their gate, and links each provider page | settings section |
 | [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
+| [`ui-personality`](ui-personality/README.md) | Output-style and writing-rules settings sections backed by the personality Remote namespace | settings section |
 | [`ui-models-dev`](ui-models-dev/README.md) | Web settings section that browses the catalog and materializes chosen providers as `llm-plus` routes | settings section |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | Web sidebar button that lists and reads a workspace's `.dsh/rules` | workspace row menu |
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |

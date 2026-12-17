@@ -2,7 +2,7 @@
 
 [English](dafeiyu-personality-plugin.md) | 中文
 
-状态：已实施（Phase 4–6，2026-11-13）。2.1.1 的删除清单记录本次重写删掉的面；2.2 的旧数据处理规则仍然有效，§12 列出不在本次范围内的内容。JIRA 与 702 已退场（只保留 GitHub 上的 cloudstore 数据仓，按数据原样，不接入）；§4 的 702/704–706 行与 §6 只保留历史记录。2026-12-17 评审同步：工具面合并进 `personality_apply`（`writingRules` 分支）与七类条目；座位按 preset 决定渲染深度（10 §3.2），任务座位不渲染人格段与输出风格段但保留写作规则；损坏文件显式 unavailable；写作规则只统计启用规则正文并渲染优先级句；D1–D7 结论见 10、style-scope 与 README。
+状态：已实施（Phase 4–6，2026-11-13）。2.1.1 的删除清单记录本次重写删掉的面；2.2 的旧数据处理规则仍然有效，§12 列出不在本次范围内的内容。JIRA 与 702 已退场（只保留 GitHub 上的 cloudstore 数据仓，按数据原样，不接入）；§4 的 702/704–706 行与 §6 只保留历史记录。2026-12-17 评审同步：工具面合并进 `personality_apply`（`writingRules` 分支）与七类条目；座位按 preset 决定渲染深度（10 §3.2），任务座位不渲染人格段与输出风格段但保留写作规则；损坏文件显式 unavailable；写作规则只统计启用规则正文并渲染优先级句；输出风格槽通过显式 `outputStyleLinks` 角色表选择，不再按角色名分支；前 20 条启用规则常驻，其余已启用规则由 `writing_lint` 报告为按需规则；输出风格与写作规则设置页在 `ui-personality`，经带版本守卫的 `remote.personality` 命名空间读写；D1–D7 结论见 10、style-scope 与 README。
 
 ## 0. 7 条裁决与对应改动
 
@@ -75,7 +75,7 @@
 | 消费者 | 影响 |
 |---|---|
 | `packages/uitstalie/personality` 自身及其测试 | 删除/重写；旧测试不能作为新实现验收 |
-| `packages/uitstalie/ui-personality` | 旧 proposal/设置页移除；新的 output-style/writing-rules 页面另做 |
+| `packages/uitstalie/ui-personality` | 旧 proposal/设置页已移除；新包现在提供输出风格与写作规则设置页，读写经 `remote.personality` |
 | `packages/bundle/web-app/cordis.patch.uitstalie.yml` | 旧挂载行移除或替换；旧 profile 中手工添加的 personality 行需要迁移到新行 |
 | 旧 `personality_learn` / `personality_propose` 调用方 | 工具消失；新工具是 `personality_analyze` / `personality_apply`，没有自动写入 |
 | 从其它工作区包 import `@deepseek-ai/dsh-personality` 的消费者 | 旧导出 API 删除；这是破坏性变更，需要发布说明/升级指南 |
@@ -90,9 +90,9 @@
 | 文件 | 作用 | 谁可写 |
 |---|---|---|
 | `<DSH_HOME>/personality/PERSONALITY.md` | user-input 条目：understanding / preference / style / identity / character / value / opinion；identity 仅人工编辑 | `personality_apply`（需确认）或人 |
-| `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | 普通 root 的输出风格：tone/length/结论/列表/派活口吻 | 人；工具只读 |
-| `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立输出风格槽 | 人；工具只读 |
-| `<DSH_HOME>/personality/WRITING_RULES.yaml` | 写作规则的规则集合 | `personality_apply`（`writingRules`，用户要求时）或人 |
+| `<DSH_HOME>/personality/OUTPUT_STYLE.yaml` | 普通 root 的输出风格：tone/length/结论/列表/派活口吻 | 人，或输出风格设置页（带版本守卫） |
+| `<DSH_HOME>/personality/SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立输出风格槽 | 人，或输出风格设置页（带版本守卫） |
+| `<DSH_HOME>/personality/WRITING_RULES.yaml` | 写作规则的规则集合 | `personality_apply`（`writingRules`，用户要求时）、人，或写作规则设置页 |
 | `<DSH_HOME>/personality/legacy/PERSONALITY.<YYYYMMDDTHHMMSSZ>.md` | 旧文件只读备份 | 新实现一次性写入，之后不再写 |
 
 不存在工作区 personality 文件；所有工具都只写上述全局路径。
@@ -440,9 +440,9 @@ interface WriteLikeHumanResult {
 
 体积上限：
 
-- 最多 100 条规则；每条 1–240 字符；启用规则正文合计 ≤ 32 KiB UTF-8 bytes（禁用规则不计入）。只有前 40 条启用规则常驻；其余保留并给出遗漏提示。
+- 最多 100 条规则；每条 1–240 字符；启用规则正文合计 ≤ 32 KiB UTF-8 bytes（禁用规则不计入）。只有前 20 条启用规则常驻；其余保留并给出遗漏提示，并在 `writing_lint` 报告里作为按需规则列出。不新增检索工具；报告字段就是按需通道。
 - 超过上限：工具拒绝写入并给出当前字节数/条数；不静默截断。
-- 注入文本超过 32 KiB 时拒绝保存；40 条常驻上限保证 section 有界。
+- 注入文本超过 32 KiB 时拒绝保存；20 条常驻上限保证 section 有界。
 
 ### 7.4 优先级
 
@@ -465,7 +465,7 @@ writing rules 不能覆盖前两层；与 output-style 冲突时具体 writing r
 ### 7.6 风险
 
 - 规则是人写的，可能互相矛盾；工具只能排序，不能判断语义冲突；冲突由 section 的优先级和人工 review 处理。
-- 32 KiB 上限会限制规则数量；只有 40 条常驻，因此大库需要 curation，不能无限常驻增长。
+- 32 KiB 上限会限制规则数量；只有 20 条常驻，因此大库需要 curation，不能无限常驻增长。
 - 所有 agent 都注入，规则太泛会污染工具型输出；规则文本明确“仅用户可见正文”，代码/JSON 不改。
 
 ## 8. output-style：全局配置
@@ -477,6 +477,8 @@ writing rules 不能覆盖前两层；与 output-style 冲突时具体 writing r
 ### 8.2 配置与注入
 
 数据见 3.3。section `personality:output-style`，order **690**，面向对话座位（含普通 root、super root、cordis、allround、chat）；任务座位（含 `subagent-slim`）不渲染 690，保留席位简报 100 与写作规则 695（10 §3.2）。
+
+角色 → 槽位绑定由显式 `outputStyleLinks` 配置表给出；缺省把 `super` 映射到 super 槽，把 `agent` 与 `subagent` 映射到 ordinary 槽。选择代码读取这张表，从不把角色名与文件名比较；未知角色或槽位在加载时失败；`dispatch` 标志跟随选中的槽位。缺失槽位使用该槽自己的默认值，绝不回退另一个文件。
 
 ```ts
 interface OutputStyleRenderInput {
@@ -587,7 +589,7 @@ super agent 派发
 
 ## 12. 本次重写不做
 
-- 新的 output-style/writing-rules UI 页面不在本次重写范围内。
+- 输出风格与写作规则设置页已在重写之后由 `ui-personality` 补齐；proposal 队列与旧人格 UI 仍保持移除。
 - 不做工作区 override/overlay/scope；不写工作区 personality。
 - 不做 turn-end 自动学习、正则、后台扫描、自动写入。
 - 不迁移旧数据；不删除旧数据；不保留旧 API 兼容别名。

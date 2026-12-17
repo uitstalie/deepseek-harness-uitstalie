@@ -2,7 +2,7 @@
 
 English | [中文](personality-style-scope-20261114.zh.md)
 
-Status: the implemented decisions are the explicit role, rendering by the preset's seat (10 §3.2: task seats are brief/off and render no profile 100 or output style 690 but keep writing rules 695; dialogue seats are full/full), independent ordinary/super style slots (sharing the section name and order 690), and 100 rules / 240 characters / 32 KiB of enabled rule text with 40 resident. The 2026-12-17 review decided to keep 40 resident and defer tiered retrieval (adding no retrieval tool); localizing tool results and errors is not needed and will not be done, leaving model-visible text in English; the priority line is rendered; a global write takes effect immediately only for the calling agent, and other active agents pick it up when they are reassembled (no broadcast). The 702 extraction lapsed when 702 retired with JIRA (the former `jira-agent` package is deleted) and will not be implemented. The analysis below remains the evaluation record.
+Status: the implemented decisions are the explicit role, rendering by the preset's seat (10 §3.2: task seats are brief/off and render no profile 100 or output style 690 but keep writing rules 695; dialogue seats are full/full), independent ordinary/super style slots selected by the explicit `outputStyleLinks` role table (sharing the section name and order 690), and 100 rules / 240 characters / 32 KiB of enabled rule text with 20 resident. The first 2026-12-17 review decided to keep 40 resident and defer tiered retrieval (adding no retrieval tool); a later 2026-12-17 decision superseded the resident count with 20 core resident rules and made `writing_lint` report the further enabled rules as on-demand (still no retrieval tool). Localizing tool results and errors is not needed and will not be done, leaving model-visible text in English; the priority line is rendered; a global write takes effect immediately only for the calling agent, and other active agents pick it up when they are reassembled (no broadcast). The output-style and writing-rules settings pages are implemented in `ui-personality` over the version-guarded `remote.personality` namespace. The 702 extraction lapsed when 702 retired with JIRA (the former `jira-agent` package is deleted) and will not be implemented. The analysis below remains the evaluation record.
 
 This document answers three product directions: agent-type gating, a long-term style library, and the boundary between section 690 and the former section 702 (702 is retired). It also records the version-conflict decision: #5 remains description-only.
 
@@ -10,7 +10,7 @@ This document answers three product directions: agent-type gating, a long-term s
 
 ### Current limits
 
-`WRITING_RULES_MAX_RULES = 100`, `WRITING_RULES_MAX_TEXT_CHARS = 240`, `WRITING_RULES_RESIDENT_MAX = 40`, and `WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024` (`packages/uitstalie/personality/src/writing-rules.ts:28-37`). For ASCII text the 100-rule cap binds first (about 24 KB of rule text); CJK text can hit the 32 KiB byte cap first. The current library is therefore a hard-rule list, not a long-term style library.
+`WRITING_RULES_MAX_RULES = 100`, `WRITING_RULES_MAX_TEXT_CHARS = 240`, `WRITING_RULES_RESIDENT_MAX = 20`, and `WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024` (`packages/uitstalie/personality/src/writing-rules.ts`). For ASCII text the 100-rule cap binds first (about 24 KB of rule text); CJK text can hit the 32 KiB byte cap first. The current library is therefore a hard-rule list, not a long-term style library.
 
 ### Token-cost estimate
 
@@ -34,11 +34,13 @@ The 300-rule case consumes about a tenth of a 128k context before the conversati
 
 The 2026-12-17 review decided to keep 40 resident for now, add no retrieval tool, and explicitly defer tiered retrieval until the rule library approaches 40 rules.
 
+A later 2026-12-17 decision superseded the resident count: keep the first 20 enabled rules resident, add no retrieval tool, and report the further enabled rules as an on-demand block in the `writing_lint` report so the model can self-check while revising. The 40-resident decision above remains recorded as superseded history.
+
 ## B. Agent-type gating
 
 ### Current behavior
 
-Section 690 is omitted for `subagent` and registered for ordinary and super roots: `packages/uitstalie/personality/src/api.ts:141-151` returns the profile and writing-rules sections for every role but adds the output-style section only when the role is not `subagent`. The dispatch flag only changes the rendered `Dispatch voice` line; it does not gate the section (`output-style.ts:190-193`).
+Section 690 is omitted for task seats by the preset's seat profile; dialogue seats get the section from the output-style slot their role links to. The explicit `outputStyleLinks` table (`packages/uitstalie/personality/src/links.ts`) binds each role to `ordinary` or `super`; the default maps `super` to `super` and `agent`/`subagent` to `ordinary`, an unknown role or slot fails at load, and the dispatch flag follows the selected slot rather than a role-name branch. A missing slot uses its own defaults and never falls back to the other file.
 
 Role resolution now lives in `packages/core/agent/src/role.ts`: `agentRoleOf` returns `subagent` from durable lineage, otherwise the declared `agent`/`super` role, defaulting to `agent`. The Workspace record carries `role` (`packages/workspace/workspace/src/entity.ts:95-117`), `SessionController` resolves it by canonical cwd, and personality reads `agent.role` rather than inferring from cwd or tool presence. That separation is what distinguishes an ordinary root from the super agent.
 
@@ -158,6 +160,6 @@ All code or prompt changes require a rebuild and restart of the running harness.
 
 - This round does not change quotas, split sections, add a role field, or add retrieval; 702 is retired, its text no longer exists, and nothing moves it.
 - The ordinary and super slots are independent and may differ from the start; no read-only `personality_apply` variant is planned for subagents (child agents only read section 695 and cannot write).
-- The super-agent role signal is an explicit prerequisite; cwd/title/tool-presence heuristics are rejected; a later task is to decouple role from personality files with a link instead of the current direct `agent.role === 'super'` selection of `SUPERAGENT_OUTPUT_STYLE.yaml`, keeping the current behavior until then.
+- The super-agent role signal is an explicit prerequisite; cwd/title/tool-presence heuristics are rejected. The role is now decoupled from personality files by the explicit `outputStyleLinks` table (`links.ts`), whose default reproduces the earlier selection (`super` → `SUPERAGENT_OUTPUT_STYLE.yaml`, other roles → `OUTPUT_STYLE.yaml`); configuring an unknown role or slot fails at load.
 - The version-conflict item remains description-only: writes retry once internally (`packages/uitstalie/personality/src/writing-tool.ts`), and when the retry still fails the tool description tells the model to call `list` for the latest state before retrying (`agent-tools.ts`).
-- The 2026-12-17 review closed these open decisions: localization is not needed and will not be done, leaving model-visible text in English (a future global personality language setting would own it); 10 §3.2 makes subagents task seats with no profile 100 and writing rules 695 retained; the always-on core stays at 40 resident with tiered retrieval deferred; the two slots share the section name and order 690.
+- The 2026-12-17 review closed these open decisions: localization is not needed and will not be done, leaving model-visible text in English (a future global personality language setting would own it); 10 §3.2 makes subagents task seats with no profile 100 and writing rules 695 retained; the always-on core initially stayed at 40 resident with tiered retrieval deferred; the two slots share the section name and order 690. A later 2026-12-17 decision superseded the 40-resident core with 20 resident rules plus the on-demand block in the `writing_lint` report, still adding no retrieval tool, and added the settings pages in `ui-personality`.

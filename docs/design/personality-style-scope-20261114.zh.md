@@ -2,7 +2,7 @@
 
 [English](personality-style-scope-20261114.md) | 中文
 
-状态：已实现的决策为显式角色、按 preset 座位渲染（10 §3.2：任务座位 brief/off，不渲染 profile 100 与 output style 690，保留 writing rules 695；对话座位 full/full）、普通与 super 独立样式槽（共用 section 名与 order 690），以及 100 条 / 240 字符 / 32 KiB 已启用规则正文上限且常驻 40 条。2026-12-17 评审决定：保持 40 条常驻，分层检索延期（不新增检索工具）；工具结果与错误本地化判为不需要/不做，模型可见文案保持英文；优先级句已渲染；全局写入只保证调用方 agent 立即生效，其他活跃 agent 在重新装配时生效（不加广播）。702 抽取已随 702 与 JIRA 一起退场作废（原 `jira-agent` 包已删除），不再实施。下面的分析仍作为评估记录。
+状态：已实现的决策为显式角色、按 preset 座位渲染（10 §3.2：任务座位 brief/off，不渲染 profile 100 与 output style 690，保留 writing rules 695；对话座位 full/full）、由显式 `outputStyleLinks` 角色表选择的普通与 super 独立样式槽（共用 section 名与 order 690），以及 100 条 / 240 字符 / 32 KiB 已启用规则正文上限且常驻 20 条。第一次 2026-12-17 评审决定保持 40 条常驻、分层检索延期（不新增检索工具）；随后 2026-12-17 的决定推翻常驻条数：改成 20 条核心常驻，并由 `writing_lint` 报告把其余启用规则列为按需规则（仍不新增检索工具）。工具结果与错误本地化判为不需要/不做，模型可见文案保持英文；优先级句已渲染；全局写入只保证调用方 agent 立即生效，其他活跃 agent 在重新装配时生效（不加广播）。输出风格与写作规则设置页已由 `ui-personality` 实现，经带版本守卫的 `remote.personality` 命名空间读写。702 抽取已随 702 与 JIRA 一起退场作废（原 `jira-agent` 包已删除），不再实施。下面的分析仍作为评估记录。
 
 本文回答三个产品方向：按 agent 类型门控、长期风格库，以及 section 690 与当时 section 702 之间的边界（702 已退场）。它还记录了版本冲突决定：#5 remains description-only。
 
@@ -10,7 +10,7 @@
 
 ### 当前限额
 
-`WRITING_RULES_MAX_RULES = 100`、`WRITING_RULES_MAX_TEXT_CHARS = 240`、`WRITING_RULES_RESIDENT_MAX = 40` 与 `WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024`（`packages/uitstalie/personality/src/writing-rules.ts:28-37`）。ASCII 文本下 100 条上限先到（规则文本约 24 KB）；CJK 文本可能先触及 32 KiB 字节上限。因此当前的库是一个硬规则列表，而不是长期风格库。
+`WRITING_RULES_MAX_RULES = 100`、`WRITING_RULES_MAX_TEXT_CHARS = 240`、`WRITING_RULES_RESIDENT_MAX = 20` 与 `WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024`（`packages/uitstalie/personality/src/writing-rules.ts`）。ASCII 文本下 100 条上限先到（规则文本约 24 KB）；CJK 文本可能先触及 32 KiB 字节上限。因此当前的库是一个硬规则列表，而不是长期风格库。
 
 ### Token 成本估算
 
@@ -34,11 +34,13 @@
 
 2026-12-17 评审决定：当前保持 40 条常驻，不新增检索工具，明确延期分层检索，直到规则库接近 40 条再重启该项。
 
+随后 2026-12-17 的决定推翻常驻条数：前 20 条启用规则常驻，不新增检索工具，其余启用规则在 `writing_lint` 报告中作为按需区块列出，供模型修改时自检。上面 40 条常驻的决定作为被取代的历史保留。
+
 ## B. 按 agent 类型门控
 
 ### 当前行为
 
-Section 690 对 `subagent` 不注入，只注册给普通 root 与 super root：`packages/uitstalie/personality/src/api.ts:141-151` 对所有角色都返回 profile 与 writing-rules 两个 section，但只有角色不是 `subagent` 时才追加 output-style section。dispatch 标志只改变渲染出的 `Dispatch voice` 一行，并不对该 section 做门控（`output-style.ts:190-193`）。
+Section 690 按 preset 座位面决定是否渲染，任务座位不渲染；对话座位按角色 link 到的输出风格槽位取内容。显式 `outputStyleLinks` 表（`packages/uitstalie/personality/src/links.ts`）把每个角色绑定到 `ordinary` 或 `super`；缺省 `super` → `super`、`agent`/`subagent` → `ordinary`，未知角色或槽位在加载时失败；dispatch 标志跟随选中的槽位，不再按角色名分支。缺失槽位使用该槽自己的默认值，绝不回退另一个文件。
 
 角色判定现在位于 `packages/core/agent/src/role.ts`：`agentRoleOf` 先看持久血缘，返回 `subagent`；否则取声明的 `agent`/`super`，缺省为 `agent`。Workspace 记录携带 `role`（`packages/workspace/workspace/src/entity.ts:95-117`），`SessionController` 按规范 cwd 解析，personality 直接读 `agent.role`，不再从 cwd 或工具存在性推断。正是这个区分把普通 root 与 super agent 分开。
 
@@ -158,6 +160,6 @@ Section 690 对 `subagent` 不注入，只注册给普通 root 与 super root：
 
 - 本轮不修改额度、不拆分 section、不新增角色字段、不新增检索；702 已退场，其文本不存在，也不再移动。
 - 普通与 super 槽位相互独立，且可以从一开始就不同；不计划为 subagent 提供只读的 `personality_apply` 变体（子 agent 只读 section 695，不能写）。
-- super agent 角色信号是明确的前提；基于 cwd/标题/工具是否存在的启发式被否决；后续待办是用 link 把角色与人格文件解耦，替代当前 `agent.role === 'super'` 直接选择 `SUPERAGENT_OUTPUT_STYLE.yaml` 的做法，在此之前保持现状。
+- super agent 角色信号是明确的前提；基于 cwd/标题/工具是否存在的启发式被否决。角色已通过显式 `outputStyleLinks` 表（`links.ts`）与人格文件解耦，缺省映射复现此前选择（`super` → `SUPERAGENT_OUTPUT_STYLE.yaml`，其他角色 → `OUTPUT_STYLE.yaml`）；配置未知角色或槽位在加载时失败。
 - 版本冲突项仍只写说明：写入在内部重试一次（`packages/uitstalie/personality/src/writing-tool.ts`）；仍失败时工具描述要求模型先 `list` 获取最新状态再重试（`agent-tools.ts`）。
-- 2026-12-17 评审已关闭以下待定项：本地化判为不需要/不做，模型可见文案保持英文（若将来需要，采用全局 personality 语言设置）；subagent 由 10 §3.2 决定为任务座位，不渲染 profile 100、保留 writing rules 695；始终在线的核心集合决定保持 40 条常驻，分层检索延期；两个槽位决定共用 section 名与 order 690。
+- 2026-12-17 评审已关闭以下待定项：本地化判为不需要/不做，模型可见文案保持英文（若将来需要，采用全局 personality 语言设置）；subagent 由 10 §3.2 决定为任务座位，不渲染 profile 100、保留 writing rules 695；始终在线的核心集合最初决定保持 40 条常驻，分层检索延期；两个槽位决定共用 section 名与 order 690。随后 2026-12-17 的决定把 40 条常驻取代为 20 条常驻加 `writing_lint` 报告的按需区块（仍不新增检索工具），并补齐 `ui-personality` 设置页。

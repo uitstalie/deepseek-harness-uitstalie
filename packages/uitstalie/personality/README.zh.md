@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按角色选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。输出风格与写作规则设置页在 ui-personality。没有工作区覆盖、turn-end 自动学习或历史文件。
 
 ## 目录
 
@@ -30,16 +30,16 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者唯一的配置项是 `name`，即身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`；其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。普通 root 从 `OUTPUT_STYLE.yaml` 取 690，super root 从 `SUPERAGENT_OUTPUT_STYLE.yaml` 取。
+提供者的配置项是 `name`（身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`）与 `outputStyleLinks`（显式的角色 → 槽位表）；省略的角色保持默认映射（super → super 槽，agent 与 subagent → ordinary 槽），未知角色或槽位在加载时失败。其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。对话 root 从角色 link 指向的槽位取 690：缺省普通 root 读 `OUTPUT_STYLE.yaml`，super root 读 `SUPERAGENT_OUTPUT_STYLE.yaml`。两个槽位相互独立；缺失槽位按该槽自己的默认值处理，不回退另一个文件。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
 | 路径 | 用途 | 谁写 |
 |---|---|---|
 | `PERSONALITY.md` | understanding / preference / style / identity / character / value / opinion 七种条目（identity 仅人工编辑） | 确认后的 `personality_apply`，或人 |
-| `OUTPUT_STYLE.yaml` | 普通 root 风格：tone、length、结论、列表、dispatch voice | 人；提供者只读 |
-| `SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立风格槽 | 人；提供者只读 |
-| `WRITING_RULES.yaml` | 已启用的写作约束 | 确认后的 `personality_apply`（`writingRules`），或人 |
+| `OUTPUT_STYLE.yaml` | 普通 root 风格：tone、length、结论、列表、dispatch voice | 人，或输出风格设置页（带版本守卫） |
+| `SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立风格槽 | 人，或输出风格设置页（带版本守卫） |
+| `WRITING_RULES.yaml` | 已启用的写作约束 | 确认后的 `personality_apply`（`writingRules`）、人，或写作规则设置页 |
 | `legacy/PERSONALITY.<YYYYMMDDTHHMMSSZ>.md` | 重写前档案的只读备份 | 首次激活写一次 |
 
 首次激活时，提供者把重写前的 `PERSONALITY.md` 移到 `legacy/`，然后创建带中性默认值的 `OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml` 和空的 `WRITING_RULES.yaml`。它不会 seed 或创建 `PERSONALITY.md`：档案缺失按空档案读取，第一次确认写入时才创建。工作区 `.dsh/memory/PERSONALITY.md` 从不读取或写入；发现时每个工作区只警告一次。
@@ -48,18 +48,20 @@ kind: "package-reference"
 
 ## 理解实现
 
-`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config`、能力 id 与标签，以及 `apply`。它注册 `name` 提示词变量与唯一一个 `contractVersion: 2`、`id: 'personality'` 的能力，并通过组织者的 `tools(agent)` 过滤接线按座位选择的提示词段和两个工具。没有设置元数据。
+`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config`、能力 id 与标签，以及 `apply`。它注册 `name` 提示词变量与唯一一个 `contractVersion: 2`、`id: 'personality'` 的能力，通过组织者的 `tools(agent)` 过滤接线按座位选择的提示词段和两个工具，并挂载设置页 Remote 命名空间。没有设置元数据。
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。
-- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用规则正文上限，只注入前 40 条启用规则，启用规则存在时在规则行前渲染优先级句 `More specific rules take priority.`，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。各读取器都把缺失文件视为空；存在但无法解析的文件记录 error 级日志，并在对应段渲染显式 unavailable 文案，不回退默认值。
+- `src/links.ts` 保存缺省的角色 → 输出风格槽位表，解析部分 `outputStyleLinks` 覆盖并为一个 agent 角色选择槽位。未知角色或槽位在插件加载时抛 `PersonalityLinkError`；角色仍只用于代码层面权限与工具区分，不再与文件名比较。
+- `src/output-style.ts` 读取一个槽位（`OUTPUT_STYLE.yaml` 或 `SUPERAGENT_OUTPUT_STYLE.yaml`），把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super 槽的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。`dispatchVoice` 行与 super 槽归属由选中的槽位决定，不按角色名分支。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用规则正文上限，只有前 20 条启用规则常驻提示词，启用规则存在时在规则行前渲染优先级句 `More specific rules take priority.`，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。各读取器都把缺失文件视为空；存在但无法解析的文件记录 error 级日志，并在对应段渲染显式 unavailable 文案，不回退默认值。
+- `src/remote.ts` 是设置页使用的受控 `remote.personality` 命名空间：读取两个输出风格槽位与 `WRITING_RULES.yaml`，通过 store 版本守卫保存单个槽位或应用一次写作规则操作，显式拒绝未知槽位、非法字段、损坏文件与过期版本，并在每个规则视图中返回常驻/按需拆分、服务端上限与提示词预览。它只接受槽位名与操作负载，不接受路径。
 - `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
 - `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
 - `src/writing-tool.ts` 支撑 `writingRules` 分支：校验 action，经 `writing-rules.ts` 修改文档，通过 store 的版本守卫写入并在 stale 时重试一次；失败返回可读的 `ok: false` 结果而不是抛栈。stale 冲突后会基于新读取的文档重新应用修改。
 - `src/defaults.ts` 保存首次激活的 seed 文本。`src/profile-prompt.ts` 渲染档案段。
 
-提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`personality_apply` 成功写入后刷新调用方。全局写入只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
+提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`personality_apply` 成功写入后刷新调用方。全局写入（来自工具或设置页）只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
 
 <a id="model-experience"></a>
 
@@ -132,7 +134,7 @@ More specific rules take priority.
 
 #### Token 影响
 
-每次请求的固定成本：每个非空段一段短前言，加上每条条目或规则一行。档案上限 32 KiB，写作规则上限 100 条 / 32 KiB 已启用规则文本，前 40 条常驻；id、时间戳和文档版本从不渲染。
+每次请求的固定成本：每个非空段一段短前言，加上每条条目或规则一行。档案上限 32 KiB，写作规则上限 100 条 / 32 KiB 已启用规则文本，前 20 条常驻；id、时间戳和文档版本从不渲染。
 
 #### KV Cache 影响
 
@@ -160,7 +162,7 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 
 #### Token 影响
 
-工具 schema 是固定成本，加上每个已应用或被拒候选一行短结果，或写作规则结果中每条规则一行。工具从不返回档案正文。100 条上限、单条 240 字符和 32 KiB 已启用文本上限把规则文件和第 695 段都限制住；只有前 40 条启用规则被注入。
+工具 schema 是固定成本，加上每个已应用或被拒候选一行短结果，或写作规则结果中每条规则一行。工具从不返回档案正文。100 条上限、单条 240 字符和 32 KiB 已启用文本上限把规则文件和第 695 段都限制住；只有前 20 条启用规则被注入。
 
 #### KV Cache 影响
 
@@ -174,7 +176,7 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 - **外部编辑只到达新 agent**：没有 watcher。手改四个文件中的任何一个，只对之后创建的 agent 可见，不影响运行中的对话；一次 `personality_apply` 写入只刷新调用方，其他活跃 agent 在重新装配时生效。
 - **没有历史，也没有 revert**：运行时从不读取、写入或复用 `PERSONALITY.history.jsonl`。旧文件作为历史证据留在原处，但没有 diff 或 revert 命令。
 - **分析是启发式且有上限的**：一次性任务可能看起来像偏好，所以弱证据报告为 `medium`，用户必须在应用前确认。`recent` 扫描最多读取 20 个会话。
-- **旧 UI 已移除**：没有 proposal 队列或设置页。输出风格与写作规则页面是另外的工作，因此两个文件都在磁盘上编辑。
+- **没有 proposal 队列**：旧的 proposal 界面已移除；`PERSONALITY.md` 条目在磁盘上或经 `personality_apply` 编辑。输出风格与写作规则由 `ui-personality` 提供设置页；损坏文件在那里显示错误，并在修好前拒绝写入。
 - **损坏文件报为 unavailable**：解析失败或手改后超出上限的正文会记录 error 级日志，并在对应段渲染显式 unavailable 文案，在修好或移除文件前不贡献提示词文本；不回退默认值。
 
 <a id="dev-note"></a>
@@ -187,7 +189,7 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 本开发备注是非权威工作上下文：记录尚未决定的问题和方向。已发布行为与已接受的理由在上文各节、[设计记录](../../../docs/design/dafeiyu-personality-plugin.zh.md)和[升级指南](../../../docs/upgrade-guide/v0.2.2-rc.2/personality-rewrite/guide.zh.md)中。
 
 - **子 agent 是否应有只读规则工具**：目前它们只读第 695 段；给子 agent 一个 `list`/`preview` 工具能省一次回主会话，但不属于已拍板的 root-only 写边界。
-- **把角色与人格文件解耦**：当前 `agent.role === 'super'` 直接选择 `SUPERAGENT_OUTPUT_STYLE.yaml`；后续用 link 把角色与人格文件绑定，替代这种直接选择。在此之前保持现状。
+- **link 表的粒度**：link 把每个 Agent 角色绑定到两个槽位之一；绑定更多输出风格文件或按工作区区分槽位不在当前设计内。
 - **是否重新加 watcher**：watcher 会让生命周期和提示词缓存失效约定变复杂；当前设计接受只在新建 agent 时刷新。
 - **旧档案迁移的回退路径是否每个后端都需要**：优先走移动路径，只有后端不能移动文件时才走复制路径。
 

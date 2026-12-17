@@ -1,6 +1,6 @@
 # 09 · `writing_lint` 与写作材料
 
-> 状态：现行｜2026-12-16｜2026-12-16 定位改为持续改进工具，扩展非代码交付文档格式并明确全 agent 交付前清洗要求
+> 状态：现行｜2026-12-17｜2026-12-16 定位改为持续改进工具，扩展非代码交付文档格式并明确全 agent 交付前清洗要求；2026-12-17 每次调用经 personality 读取器读取当前用户 `WRITING_RULES.yaml`，把常驻核心（前 20 条）之外的启用规则作为独立 `writingRules.onDemand` 区块纳入报告/提示（缺失无额外规则、损坏显式 unavailable、不改 lint 计数与结构）
 
 一句话结论：`writing_lint` 是持续改进的模型面写作检查工具——规则随模型写作习惯变化在 `assets/rules.yaml` 持续演进，`rules.yaml` 仍是唯一事实源；初始规则、阈值、校准来自 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7），材料本体仍在 superAgent 工作区、未随仓库分发。现状（2026-12-16）：所有 agent 在交付非代码文档（Markdown、HTML、纯文本、Word .docx、PowerPoint .pptx、Excel .xlsx）前必须对交付物跑 `writing_lint` 并修完 error，warn 按判断处理；工具说明随每次请求的 schema 下发给全部档位/座位（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤），即时对话回复不 lint。
 
@@ -25,7 +25,7 @@
 | `rules` | 否 | 自定义 `rules.yaml` 路径；缺省用随包规则。检查器把 `--rules <path>` 当选项值直接读取该文件，不把它当输入文件 |
 | `noInfo` | 否 | 丢掉 info 级命中，默认 false |
 
-输出是 `totalErrors` 加每文件的 `counts{error,warn,info}` 与 `hits[]`；模型面渲染只给前 20 条非 info 命中。报告带 error 仍正常 resolve，只有参数非法、格式不支持、文档抽取失败、规则不可读、检查器崩溃（非退出码 1）、JSON 非法或字段缺失才 reject。检查器用当前 Node 子进程执行，`maxBuffer` 64 MB；退出码 1 时仍解析 stdout（有 error 属正常退出）。
+输出是 `totalErrors` 加每文件的 `counts{error,warn,info}` 与 `hits[]`，再加一个独立的 `writingRules` 区块（`status` 为 `ok` 或 `unavailable`，`residentCount`、`onDemand[]` 含 `id`/`text`，不可用时带 `error`）；`writingRules` 不改原有 lint 计数与逐文件结构。模型面渲染只给前 20 条非 info 命中，并在其后追加按需 `writing_rules` 行（或显式 `writing_rules unavailable` 行）。报告带 error 仍正常 resolve，只有参数非法、格式不支持、文档抽取失败、规则不可读、检查器崩溃（非退出码 1）、JSON 非法或字段缺失才 reject。检查器用当前 Node 子进程执行，`maxBuffer` 64 MB；退出码 1 时仍解析 stdout（有 error 属正常退出）。
 
 #### 1.2.1 支持的交付文档格式
 
@@ -43,6 +43,10 @@
 无法抽取时显式失败，不静默按文本读：不支持的文件格式（包括旧版 `.doc`、`.pdf` 和未列扩展名）在参数校验阶段抛 `ToolArgsError`，消息列出支持格式并提示先转换（可用时由 `document_convert` 转成支持格式）；OOXML 归档损坏、缺必需部件（如 `word/document.xml`）、共享字符串索引非法或整篇抽不出文字时抛 `WRITING_LINT_EXTRACTION_FAILED`。旧版 `.doc` 与 `.pdf` 不走仓库里的 LibreOffice 转换（`office-kit` 只挂在 Web/SDK 组合、依赖 agent 与 office 服务），需要调用方先转成 `.docx`、`.md` 或 `.txt`。
 
 规则本身不因格式扩展改变：`rules.yaml` 继续按原流程随模型写作习惯演进；抽取层只负责把交付物带到同一套检查器与规则面前。
+
+#### 1.2.2 用户写作规则（按需区块）
+
+每次 `writing_lint` 检查请求都通过 personality 包的读取器读取当前用户 `DSH_HOME/personality/WRITING_RULES.yaml`（位置、解析、排序与常驻上限由 personality 拥有，`tool-writing-lint` 不重复实现解析逻辑）。已启用规则按现行确定序（`order` 升序、同 `order` 按 `id`）取前 20 条作为常驻核心，已由 `personality:writing-rules`（695）注入系统提示词；其余启用规则作为 `writingRules.onDemand`（id 与文本）进入报告，供模型在修改文档时自检，禁用规则不出现。文件缺失视为无额外规则（`status: "ok"`、空 `onDemand`）；存在但损坏或超限按 personality 既有语义显式返回 `status: "unavailable"` 与可读错误，不静默忽略、不回退默认。`rules.yaml` 的机检规则与该区块相互独立：用户写作规则是自由文本，不臆造到检查项的映射，原有 lint issue 计数与结构契约不变。
 
 ### 1.3 规则构成
 
@@ -186,6 +190,7 @@ assets README 记录 2026-11-30 复跑 `bash test.sh` 全绿：
 | ~~G11 旧「仓内 docs 门」~~ | 已关闭/被取代（2026-12-16）：用户把要求改为「所有 agent 写完要交付的非代码文档后必须跑 `writing_lint` 并清洗」，不再要求给 `docs/` 新建 CI 门；`scripts/run-gates.ts` 的文档门保持原样 | — |
 | 所有 agent 的交付前清洗要求 | 已落地（2026-12-16）：工具说明覆盖所有非代码文档与 error 修复要求，所有档位默认可见；格式抽取覆盖 md/html/纯文本/docx/pptx/xlsx，不支持格式显式失败。**产品层没有硬阻断**：`writing_lint` 有 error 仍正常返回，`present` / `document_convert` 等未加「有 error 不可交付」的门；阻断发生在模型交付流程（工具说明 + 写作规则），不是运行时强制 | 是否把「error 不可交付」做成 `present` 等交付工具的硬门，另行设计 |
 | 旧 `.doc` 与 `.pdf` 不支持 | 显式报错而非乱读；Web/SDK 组合可由模型先用 `document_convert` 转成 `.docx` / `.txt` | 如未来要在基础面支持旧格式，再接转换服务并保持失败可诊断 |
+| ~~`writing_lint` 只给 bundler 规则，看不到用户写作规则~~ | 已解决（2026-12-17）：常驻核心 20 条在 695 段，其余启用规则由 `writing_lint` 报告的独立 `writingRules.onDemand` 区块呈现；不新增检索工具 | — |
 | 材料未随仓库分发 | `rules.yaml` 是快照，规则原文与校准证据在外部目录 | 若要长期维护，把 `规则\` 与 `MANIFEST.csv` 的摘要移进仓库 docs |
 | `factcheck.js`、布局审计未并入 | 数字回算与越界/对比度仍是人工脚本 | 明确留在工具侧，不进 `writing_lint` |
 | 规则只覆盖中文 | 英文正文只命中文本模式 | 与 `output styles` 一起定英文规则，不硬翻译词表 |

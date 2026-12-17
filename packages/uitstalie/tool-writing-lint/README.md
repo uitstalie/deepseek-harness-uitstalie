@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-writing-lint` registers the `writing_lint` tool, which runs the bundled zero-dependency checker over non-code documents a caller names and returns per-file error, warning, and info counts with machine-readable hits. Markdown, HTML, and plain text go to the checker as-is; Word, PowerPoint, and Excel OOXML files are reduced to their visible text first with `fflate`, the package's only third-party dependency. The checker and its rule set ship inside the package, and the tool needs no network. Errors do not fail the call: a report with findings still resolves, and only invalid arguments, unsupported formats, unreadable documents, or an unreadable rule set reject. Every agent must run the tool before delivering a non-code document and fix every error first.
+`dsh-tool-writing-lint` registers the `writing_lint` tool, which runs the bundled zero-dependency checker over named non-code documents and returns per-file error, warning, and info counts with machine-readable hits. Markdown, HTML, and plain text pass through; Word, PowerPoint, and Excel OOXML files are reduced to visible text with `fflate`. Each report also carries `WRITING_RULES.yaml` enabled rules beyond the resident prompt core. Errors do not fail the call: findings still resolve, and only invalid arguments, unsupported formats, unreadable documents, or an unreadable rule set reject. Every agent runs it before delivering a non-code document and fixes every error.
 
 ## Table of Contents
 
@@ -29,11 +29,13 @@ Mount the plugin next to the tool registry; it injects `tools` and registers one
 - name: '@deepseek-ai/dsh-tool-writing-lint'
 ```
 
-Call `writing_lint` with `files` (required array of paths), optional `rules` (a `rules.yaml` path; the bundled rule set is the default), and optional `noInfo`. The result carries `totalErrors` and one entry per file with `counts` and `hits`.
+Call `writing_lint` with `files` (required array of paths), optional `rules` (a `rules.yaml` path; the bundled rule set is the default), and optional `noInfo`. The result carries `totalErrors`, one entry per file with `counts` and `hits`, and a separate `writingRules` block (`status`, `residentCount`, `onDemand`, and `error` when unavailable) that never changes the lint counts or the per-file results.
 
 Supported inputs are Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`; visible text only, so `script`, `style`, and comments are excluded while the HTML structure and scope checks remain active), plain text (`.txt`), Word (`.docx`), PowerPoint (`.pptx`), and Excel (`.xlsx`). OOXML text is extracted from the main document part, headers, footers, footnotes, and endnotes for Word; slide text for PowerPoint; and used cell text for Excel, then checked as plain text without HTML or Markdown structural rules. Line numbers in a report for an OOXML file refer to the extracted text, and `type` names the checker mode (`html`, `md`, or `text`).
 
 Unsupported extensions, including legacy Word `.doc`, PDF, and any other format not listed above, reject with `ToolArgsError` naming the file and the supported formats; no input is ever read as text merely because its extension is unknown. A corrupt, incomplete, or textless OOXML file rejects with `WRITING_LINT_EXTRACTION_FAILED`. The tool's description carries the delivery rule for every agent; base mounts the tool and the `ALWAYS_VISIBLE` preset face keeps it visible under allow-list presets.
+
+Every call reads the current user's `DSH_HOME/personality/WRITING_RULES.yaml` through the personality package's reader, so file location, parsing, ordering, and the resident limit have one owner. A missing file means no extra rules; a present but malformed or oversized file is reported explicitly with `writingRules.status = "unavailable"` and an `error` message, and the summary prints `writing_rules unavailable: ...`. Enabled rules beyond the resident core are listed in `writingRules.onDemand` with id and text so the model can self-check while revising; disabled rules never appear. These rules are free-text hints, not lint checks: no mapping to checker rules is invented, and existing lint hits are unchanged.
 
 The bundled rule set also checks opaque shorthand in reader-facing prose: unexplained all-caps abbreviations and long constants (`shorthand.abbrev`), stage labels (`shorthand.stage`), arrow and math symbols (`shorthand.symbol`), line-leading scheme numbers and consecutive abbreviations (`shorthand.code_line`), and sentences carrying several paths (`shorthand.path_flood`). Code spans and fences, HTML comments/style/script, Markdown tables, and acronyms explained in parentheses are exempt; abbreviation, stage, and compressed-row findings are warnings, while symbol and path findings are informational. Two prompt-only rules cover drafting in English before translating and explaining an abbreviation on first use.
 
@@ -45,7 +47,7 @@ The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; `src/extra
 
 #### What the model sees
 
-The tool returns the structured report and a compact text summary: `totalErrors`, then each file's `counts` and at most twenty non-info `hits`. Hits are already model-facing text from the checker. The tool description tells every agent to run it before delivering any non-code document and to fix every error; dialogue replies are explicitly out of scope.
+The tool returns the structured report and a compact text summary: `totalErrors`, then each file's `counts` and at most twenty non-info `hits`, then an on-demand `writing_rules` line (or the explicit unavailable line) when applicable. Hits are already model-facing text from the checker. The tool description tells every agent to run it before delivering any non-code document and to fix every error; dialogue replies are explicitly out of scope.
 
 #### Token effect
 
@@ -64,6 +66,7 @@ These limits describe current behavior.
 - **OOXML checks read extracted text** — Word, PowerPoint, and Excel reports use paragraph and cell lines from the extracted text; layout, contrast, rendered overflow, comments, and images remain outside this tool.
 - **Legacy Word and PDF are unsupported** — `.doc`, `.pdf`, and unlisted extensions fail explicitly; convert them to a supported format such as `.docx`, `.md`, or `.txt` first.
 - **The bundled rules are Chinese writing rules** — English prose is checked only by the rules that apply to its text patterns.
+- **User writing rules are not machine-checked** — the on-demand rules from `WRITING_RULES.yaml` are free text returned for model self-check; the checker does not map them to lint checks.
 - **Only the text layer is measurable** — layout, contrast, and rendered overflow remain separate audits.
 
 <a id="dev-note"></a>
