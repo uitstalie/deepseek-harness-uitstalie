@@ -53,6 +53,7 @@ import { OUTPUT_STYLE_ORDER_NAME, OUTPUT_STYLE_SECTION_NAME } from './output-sty
 import { WRITING_RULES_ORDER_NAME, WRITING_RULES_SECTION_NAME } from './writing-rules.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT, seatProfileFor } from './seat.ts'
 import { DEFAULT_AGENT_NAME } from './name-default.ts'
+import PersonalityRemote from './remote.ts'
 import {
   WORKING_DISCIPLINE_ORDER_NAME,
   WORKING_DISCIPLINE_SECTION_NAME,
@@ -129,6 +130,9 @@ export function apply(ctx: Context, config: Config = {}): void {
     create: runtime => createContribution(ctx, runtime, links),
   })
   ctx.effect(() => registration, 'personality.register()')
+  // The settings-page Remote waits for dshStore on its own fiber; a composition
+  // without the store keeps the model capability and loses only the pages.
+  void ctx.plugin(PersonalityRemote)
 }
 
 /** Build the contribution; activation migrates and seeds before any agent exists. */

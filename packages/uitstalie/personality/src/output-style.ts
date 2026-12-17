@@ -123,7 +123,17 @@ export function parseOutputStyle(text: string): OutputStyleConfig {
   } catch (error: unknown) {
     throw new OutputStyleError(`OUTPUT_STYLE.yaml is not valid YAML: ${String(error)}`)
   }
-  const record = asRecord(parsed)
+  return validateOutputStyle(parsed)
+}
+
+/**
+ * Validate one parsed output-style value.
+ * @param value - parsed YAML mapping or wire payload.
+ * @returns the validated configuration with fixed enum values.
+ * @throws OutputStyleError when the value is not a mapping or a field has an invalid value.
+ */
+export function validateOutputStyle(value: unknown): OutputStyleConfig {
+  const record = asRecord(value)
   if (record.version !== 1) throw new OutputStyleError('OUTPUT_STYLE.yaml.version must be 1')
   const tone = enumValue(record.tone, OUTPUT_TONES, 'tone')
   const length = enumValue(record.length, OUTPUT_LENGTHS, 'length')
@@ -139,6 +149,35 @@ export function parseOutputStyle(text: string): OutputStyleConfig {
     leadWithConclusion: record.leadWithConclusion,
     lists,
     dispatchVoice,
+  }
+}
+
+/**
+ * Write one output-style slot through the store's opaque version guard.
+ * @param ctx - plugin context carrying the global store.
+ * @param slot - slot to write.
+ * @param config - validated configuration to serialize.
+ * @param expectedVersion - store version the write must still match; omitted for a first create.
+ * @param signal - cancellation for the write.
+ * @returns the slot path and the new opaque store version when the backend reports one.
+ */
+export async function writeOutputStyle(
+  ctx: Context,
+  slot: OutputStyleSlot,
+  config: OutputStyleConfig,
+  expectedVersion?: string,
+  signal?: AbortSignal,
+): Promise<{ readonly path: string; readonly version?: string }> {
+  const written = await ctx.dshStore.writeFile(undefined, slot === 'super'
+    ? SUPERAGENT_OUTPUT_STYLE_STORE_PATH
+    : OUTPUT_STYLE_STORE_PATH, renderOutputStyle(config), {
+    scope: 'global',
+    ...expectedVersion === undefined ? {} : { expected: expectedVersion },
+    ...signal === undefined ? {} : { signal },
+  })
+  return {
+    path: outputStylePath(slot),
+    ...written.version === undefined ? {} : { version: written.version },
   }
 }
 
