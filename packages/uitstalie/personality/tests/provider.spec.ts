@@ -77,7 +77,10 @@ async function seedGlobal(entries: readonly PersonalityEntry[]): Promise<void> {
 }
 
 /** Mount the real services, organizer, session query, and rewritten provider. */
-async function mount(beforePersonality?: (ctx: Context) => void): Promise<Mounted> {
+async function mount(
+  beforePersonality?: (ctx: Context) => void,
+  config: { name?: string } = {},
+): Promise<Mounted> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
@@ -87,7 +90,7 @@ async function mount(beforePersonality?: (ctx: Context) => void): Promise<Mounte
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
   beforePersonality?.(ctx)
-  const personalityFiber = await ctx.plugin(Personality, {})
+  const personalityFiber = await ctx.plugin(Personality, config)
   const harness = await mountAgentLoopTestHarness(ctx)
   return { ctx, harness, personalityFiber }
 }
@@ -187,6 +190,8 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
   expect(visible).toEqual(expect.arrayContaining(['personality_analyze', 'personality_apply']))
   expect(visible).not.toContain('write_like_human')
   const apply = mounted.ctx.tools.get('personality_apply', root)
+  expect(apply?.description).toContain('retry once internally on a stale conflict')
+  expect(apply?.description).toContain('call list for the latest state before retrying')
   const applyProperties = (apply?.parameters as {
     properties?: {
       candidates?: { items?: { properties?: { kind?: { enum?: readonly string[] } } } }
@@ -197,8 +202,14 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
     .toEqual(['understanding', 'preference', 'style', 'character', 'value', 'opinion'])
   expect(applyProperties?.writingRules?.properties?.action?.enum)
     .toEqual(['list', 'add', 'update', 'remove', 'enable', 'disable', 'preview'])
+  const writingRulesDescription = (apply?.parameters as {
+    properties?: { writingRules?: { description?: string } }
+  } | undefined)?.properties?.writingRules?.description
+  expect(writingRulesDescription).toContain('takes effect immediately for the calling agent')
+  expect(writingRulesDescription).toContain('other active agents pick it up when they are reassembled')
   const names = (await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))).sections.map(section => section.name)
   expect(names).toEqual(expect.arrayContaining(['harness:signal-discipline', 'personality', 'harness:working-discipline', 'personality:output-style', 'personality:writing-rules']))
+  expect(await sectionText(mounted.ctx, root, WRITING_RULES_SECTION_NAME) ?? '').toBe('')
 })
 
 test('a present but corrupt configuration reports the section as unavailable instead of defaulting', async () => {
@@ -235,6 +246,22 @@ test('the identity variable defaults to the personality subject 大肥鱼', asyn
 
   expect(Personality.DEFAULT_AGENT_NAME).toBe('大肥鱼')
   expect(assembly.variables.name).toBe('大肥鱼')
+})
+
+test('the identity variable applies a trimmed configured name and falls back for blank values', async () => {
+  let index = 0
+  for (const [configured, expected] of [
+    ['小助手', '小助手'],
+    ['  小助手  ', '小助手'],
+    ['', '大肥鱼'],
+    ['   ', '大肥鱼'],
+  ] as const) {
+    const mounted = await mount(undefined, { name: configured })
+    const root = await createRoot(mounted, `personality-name-${String(index)}`)
+    index += 1
+    const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))
+    expect(assembly.variables.name, JSON.stringify(configured)).toBe(expected)
+  }
 })
 
 test('an empty profile contributes an empty profile section', async () => {
@@ -416,7 +443,7 @@ test('personality_apply with writingRules writes the global file and refreshes t
 
   const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))
   const section = assembly.sections.find(candidate => candidate.name === 'personality:writing-rules')
-  expect(section?.text).toBe('- Prefer no em dash.')
+  expect(section?.text).toBe('More specific rules take priority.\n- Prefer no em dash.')
 
   const preview = await call(mounted.ctx, root, 'personality_apply', {
     writingRules: { action: 'preview' },

@@ -130,7 +130,8 @@ export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Pr
       'Write confirmed personality changes to the global PERSONALITY.md or WRITING_RULES.yaml. Pass exactly '
       + 'one of candidates (confirmed profile candidates) or writingRules (one rule action). Call only after '
       + 'the user explicitly asks to apply the change and pass confirm: true. This tool never learns '
-      + 'automatically and is available only to a root agent.',
+      + 'automatically and is available only to a root agent. Writing-rule writes retry once internally on a '
+      + 'stale conflict; if the retry still fails as stale, call list for the latest state before retrying.',
     parameters: {
       candidates: {
         type: 'array',
@@ -154,7 +155,7 @@ export function personalityApplyTool(ctx: Context, refresh: (agent: Agent) => Pr
       writingRules: {
         type: 'object',
         additionalProperties: false,
-        description: 'One WRITING_RULES.yaml action. The change affects every agent; pass this or candidates, not both.',
+        description: 'One WRITING_RULES.yaml action. A change is global: it takes effect immediately for the calling agent, and other active agents pick it up when they are reassembled; pass this or candidates, not both.',
         properties: {
           action: {
             type: 'string',

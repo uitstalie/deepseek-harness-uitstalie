@@ -33,8 +33,11 @@ export const WRITING_RULES_MAX_TEXT_CHARS = 240
 /** Number of enabled rules injected on every request. */
 export const WRITING_RULES_RESIDENT_MAX = 40
 
-/** Maximum combined rule-text bytes in one file. */
+/** Maximum combined enabled rule-text bytes in one file. */
 export const WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024
+
+/** Line rendered before enabled rules to state their priority over style defaults. */
+export const WRITING_RULES_PRIORITY_LINE = 'More specific rules take priority.'
 
 /** One writing rule. */
 export interface WritingRule {
@@ -278,7 +281,7 @@ export function mutateWritingRules(document: WritingRulesDocument, input: Writin
 /**
  * Render enabled rules in section order; an empty set is an empty string.
  * @param document - document whose enabled rules are rendered.
- * @returns up to the resident limit of enabled rules plus an omission line when more are enabled, or '' when none are.
+ * @returns the priority line and up to the resident enabled-rule limit, plus an omission line when more are enabled, or '' when none are.
  */
 export function previewWritingRules(document: WritingRulesDocument): string {
   const enabled = [...document.rules]
@@ -286,7 +289,10 @@ export function previewWritingRules(document: WritingRulesDocument): string {
     .sort((left, right) => left.order - right.order || (left.id < right.id ? -1 : 1))
   if (enabled.length === 0) return ''
   const injected = enabled.slice(0, WRITING_RULES_RESIDENT_MAX)
-  const lines = injected.map(rule => `- ${rule.text.replaceAll(/\s+/gu, ' ').trim()}`)
+  const lines = [
+    WRITING_RULES_PRIORITY_LINE,
+    ...injected.map(rule => `- ${rule.text.replaceAll(/\s+/gu, ' ').trim()}`),
+  ]
   const omitted = enabled.length - injected.length
   if (omitted > 0) {
     lines.push('', `${String(omitted)} rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
@@ -380,9 +386,10 @@ function assertRuleBudget(document: WritingRulesDocument): void {
   if (document.rules.length > WRITING_RULES_MAX_RULES) {
     throw new WritingRulesError(`writing rules hold ${String(document.rules.length)} rules, over the ${String(WRITING_RULES_MAX_RULES)}-rule limit`, 'PERSONALITY_RULE_LIMIT')
   }
-  const bytes = document.rules.reduce((total, rule) => total + Buffer.byteLength(rule.text, 'utf8'), 0)
+  const bytes = document.rules.reduce((total, rule) =>
+    total + (rule.enabled ? Buffer.byteLength(rule.text, 'utf8') : 0), 0)
   if (bytes > WRITING_RULES_MAX_TEXT_BYTES) {
-    throw new WritingRulesError(`writing rule text is ${String(bytes)} bytes, over the ${String(WRITING_RULES_MAX_TEXT_BYTES)}-byte limit`, 'PERSONALITY_RULE_LIMIT')
+    throw new WritingRulesError(`enabled writing rule text is ${String(bytes)} bytes, over the ${String(WRITING_RULES_MAX_TEXT_BYTES)}-byte limit`, 'PERSONALITY_RULE_LIMIT')
   }
 }
 

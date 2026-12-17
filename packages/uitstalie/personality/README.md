@@ -34,7 +34,7 @@ All data lives under `<DSH_HOME>/personality/`, where `$DSH_HOME` defaults to `~
 
 | Path | Purpose | Who writes it |
 |---|---|---|
-| `PERSONALITY.md` | understanding / preference / style / identity entries | `personality_apply` after confirmation, or a person |
+| `PERSONALITY.md` | understanding / preference / style / identity / character / value / opinion entries (identity is manual-only) | `personality_apply` after confirmation, or a person |
 | `OUTPUT_STYLE.yaml` | ordinary root style: tone, length, conclusion, lists, dispatch voice | A person; the provider only reads it |
 | `SUPERAGENT_OUTPUT_STYLE.yaml` | super-root style (independent slot) | A person; the provider only reads it |
 | `WRITING_RULES.yaml` | enabled writing constraints | `personality_apply` with `writingRules` after confirmation, or a person |
@@ -48,14 +48,14 @@ On first activation the provider moves a pre-rewrite `PERSONALITY.md` into `lega
 
 - `src/global-store.ts` owns `PERSONALITY.md`: a YAML frontmatter with `version`, `updatedAt`, and an `entries` sequence, followed by no body. Entry ids are `<kind>.<lower-kebab-name>`; `understanding`, `preference`, `style`, `identity`, `character`, `value`, and `opinion` are accepted. One entry is at most 400 characters and the serialized document at most 32 KiB. Reads through the store atom's `global` scope; writes use `expected: version`, retry once on `FS_STALE_VERSION`, and refuse to overwrite when the retry also conflicts. Identity entries can only be written by a person; the tool path rejects them.
 - `src/global-store.ts` also owns the legacy backup: it moves the old file with `ctx.fs.moveFile`, falls back to read → create-if-absent → hash compare → delete when the backend cannot move, and reports a collision or a differing leftover on the next startup without overwriting either file. A failed migration keeps the capability unavailable and blocks writes.
-- `src/output-style.ts` reads `OUTPUT_STYLE.yaml` and renders the style-only section as two halves: the user fields (`tone`, `length`, `leadWithConclusion`, `lists`, and the super-root `dispatchVoice`) decide how a reply sounds, then the fixed `Write for the reader` paragraph decides whether a person can understand it, then any concrete style entries. Unknown enums are rejected; the paragraph is not a configuration field and no YAML value removes it. The safety boundary and status rules are no longer part of the section. `src/seat.ts` holds `SEAT_PROFILES` and the two-line brief. `src/profile-prompt.ts` renders the four profile groups. `src/working-discipline.ts` holds the fixed status, object, intent, and record discipline registered for every seat. `src/writing-rules.ts` reads `WRITING_RULES.yaml`, enforces 100 rules and 32 KiB of enabled text; only the first 40 enabled rules are injected, with an omission line when more exist, mutates the document for CRUD callers, and renders the enabled rules sorted by `order` then id. Every reader treats a missing file as empty and degrades a malformed file to a warning.
+- `src/output-style.ts` reads `OUTPUT_STYLE.yaml` and renders the style-only section as two halves: the user fields (`tone`, `length`, `leadWithConclusion`, `lists`, and the super-root `dispatchVoice`) decide how a reply sounds, then the fixed `Write for the reader` paragraph decides whether a person can understand it, then any concrete style entries. Unknown enums are rejected; the paragraph is not a configuration field and no YAML value removes it. The safety boundary and status rules are no longer part of the section. `src/seat.ts` holds `SEAT_PROFILES` and the two-line brief. `src/profile-prompt.ts` renders the four profile groups. `src/working-discipline.ts` holds the fixed status, object, intent, and record discipline registered for every seat. `src/writing-rules.ts` reads `WRITING_RULES.yaml`, enforces 100 rules and 32 KiB of enabled rule text; only the first 40 enabled rules are injected, with `More specific rules take priority.` before them when any are enabled and an omission line when more exist, mutates the document for CRUD callers, and renders the enabled rules sorted by `order` then id. Every reader treats a missing file as empty; a present but malformed file logs at error level and renders an explicit unavailable statement in its section instead of falling back to defaults.
 - `src/analyze.ts` reads session records through `ctx.sessionQuery`: the current session, one named session, or the most recent 1–20 sessions. It groups recurring evidence into candidates with a stable hash id, at least one exact excerpt and seq, an occurrence count, and `high` or `medium` confidence. It writes nothing.
 - `src/apply.ts` validates `confirm: true`, 1–20 candidates, and per-candidate evidence, rejects `identity`, and upserts each accepted entry through the version-guarded store. A per-candidate store failure is reported as a rejection instead of aborting the batch.
 - `src/agent-tools.ts` defines both model-facing tools. `personality_apply` accepts exactly one of `candidates` or `writingRules`, requires literal `confirm: true`, and is root-only.
 - `src/writing-tool.ts` backs the `writingRules` branch: it validates the action, mutates the document through `writing-rules.ts`, writes through the store's version guard with one stale retry, and returns a readable `ok: false` result instead of throwing. It re-applies the mutation to a fresh read after a stale conflict.
 - `src/defaults.ts` holds the first-activation seed text. `src/profile-prompt.ts` renders the profile section.
 
-Prompt text is cached per agent in a `WeakMap`. `onAgentCreated` loads the four files for that agent; `personality_apply` refreshes the calling agent after a successful write. There is no file watcher, so a file edited outside the tools reaches a newly created agent, not a live one.
+Prompt text is cached per agent in a `WeakMap`. `onAgentCreated` loads the four files for that agent; `personality_apply` refreshes the calling agent after a successful write. A global write takes effect immediately for the calling agent; other active agents keep their cached prompt until they are reassembled (a new session or restart). There is no file watcher, so a file edited outside the tools reaches a newly created agent, not a live one.
 
 ## Model Experience
 
@@ -120,12 +120,13 @@ Write for the reader: be short, but keep the information that decides the answer
 ##### Writing rules section (order 695)
 
 ```markdown
+More specific rules take priority.
 - 面向人的正文不用 em dash；代码、路径、引用原文除外。
 ```
 
 #### Token effect
 
-A fixed cost on every request: a short preamble per non-empty section plus one line per entry or rule. The profile is capped at 32 KiB; writing rules allow 100 rules and 32 KiB, but only the first 40 enabled rules are resident. Ids, timestamps, and document versions are never rendered.
+A fixed cost on every request: a short preamble per non-empty section plus one line per entry or rule. The profile is capped at 32 KiB; writing rules allow 100 rules and 32 KiB of enabled rule text, but only the first 40 enabled rules are resident. Ids, timestamps, and document versions are never rendered.
 
 #### KV Cache effect
 
@@ -149,7 +150,7 @@ Prefix-stable while the tool definition is unchanged. Analysis never writes a fi
 
 #### What the model sees
 
-A root agent additionally gets this tool; it owns both global files and requires the literal `confirm: true`. Pass exactly one payload: `candidates` (1–20 confirmed profile entries, each with `kind`, `name`, `text`, and at least one evidence reference; identity candidates are rejected; the result lists applied entry ids, rejected names with reasons, the profile path, and the revision) or `writingRules` (one `WRITING_RULES.yaml` action, where `action` is `list`, `add`, `update`, `remove`, `enable`, `disable`, or `preview`; `id` selects a rule for update, remove, enable, and disable; `text` of 1–240 characters is required for add and update; `order` and `enabled` are optional; and `add` derives a lower-kebab id from the text when none is given and appends `-2`, `-3` on collision; its `writingRules` result reports `ok`, the current rules with id, text, enabled state, and order, the file path, and the store version; `preview` also returns the injected text; failures set `ok: false` and a readable `error`, while `applied` and `rejected` stay empty, the path is the writing-rules path, and revision is 0). Passing both payloads, neither payload, or a non-literal `confirm` returns a readable refusal without writing, and a writing-rules change is global and affects every agent.
+A root agent additionally gets this tool; it owns both global files and requires the literal `confirm: true`. Pass exactly one payload: `candidates` (1–20 confirmed profile entries, each with `kind`, `name`, `text`, and at least one evidence reference; identity candidates are rejected; the result lists applied entry ids, rejected names with reasons, the profile path, and the revision) or `writingRules` (one `WRITING_RULES.yaml` action, where `action` is `list`, `add`, `update`, `remove`, `enable`, `disable`, or `preview`; `id` selects a rule for update, remove, enable, and disable; `text` of 1–240 characters is required for add and update; `order` and `enabled` are optional; and `add` derives a lower-kebab id from the text when none is given and appends `-2`, `-3` on collision; its `writingRules` result reports `ok`, the current rules with id, text, enabled state, and order, the file path, and the store version; `preview` also returns the injected text; failures set `ok: false` and a readable `error`, while `applied` and `rejected` stay empty, the path is the writing-rules path, and revision is 0). Passing both payloads, neither payload, or a non-literal `confirm` returns a readable refusal without writing, and a writing-rules change is global: it takes effect immediately for the calling agent, and other active agents pick it up when they are reassembled; a stale write retries once internally, and the tool description tells the model to call `list` for the latest state before retrying when the retry still fails as stale.
 
 #### Token effect
 
@@ -162,11 +163,11 @@ Prefix-stable while the definition and both files are unchanged. A successful pr
 ## Known Limitations and Deferred Work
 
 - **One global profile, no workspace scope** — workspace-specific preferences cannot override the global file; the current turn's instructions are the only workspace-level adjustment. This is the accepted cost of the rewrite.
-- **External edits reach only new agents** — there is no watcher. A hand edit to any of the four files is visible to an agent created afterwards or refreshed by `personality_apply`, not to a live conversation.
+- **External edits reach only new agents** — there is no watcher. A hand edit to any of the four files is visible to an agent created afterwards, not to a live conversation; one `personality_apply` write refreshes only the calling agent, and other active agents pick it up when they are reassembled.
 - **No history and no revert** — the runtime never reads, writes, or reuses `PERSONALITY.history.jsonl`. The old file stays in place as historical evidence, but there is no diff or revert command.
 - **Analysis is heuristic and bounded** — a one-off task can look like a preference, so weak evidence is reported as `medium` and the user must confirm before applying. A `recent` scan reads at most 20 sessions.
 - **The old UI is gone** — there is no proposal queue or settings page. Output-style and writing-rules pages are separate work, so both files are edited on disk.
-- **A malformed file empties its section** — a parse failure or an oversized hand-edited body is logged as a warning and contributes no prompt text until the file is fixed.
+- **A malformed file reports its section as unavailable** — a parse failure or an oversized hand-edited body logs an error and renders an explicit unavailable statement in that section until the file is repaired or removed; it does not fall back to defaults.
 
 ### Dev Note
 
@@ -176,6 +177,7 @@ Prefix-stable while the definition and both files are unchanged. A successful pr
 This Dev Note is non-authoritative working context: open questions and directions that are not decided. Shipped behavior and accepted rationale live in the sections above, in the [design record](../../../docs/design/dafeiyu-personality-plugin.md), and in the [upgrade guide](../../../docs/upgrade-guide/v0.2.2-rc.2/personality-rewrite/guide.md).
 
 - **Whether child agents should get a read-only rules tool** — today they read section 695 only; a `list`/`preview` tool for children would avoid a round trip but is not part of the decided root-only write boundary.
+- **Decouple role from the output-style file** — today `agent.role === 'super'` selects `SUPERAGENT_OUTPUT_STYLE.yaml`; a later link should bind the role to a personality file instead, replacing that direct selection. The current selection stays unchanged until then.
 - **Whether to add a watcher back** — a watcher complicates lifecycle and the prompt cache invalidation contract; the current design accepts new-agent-only refresh.
 - **Whether the legacy migration fallback is needed on every backend** — the move path is preferred, and the copy path runs only when the backend cannot move a file.
 

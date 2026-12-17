@@ -20,6 +20,7 @@ import {
   renderWritingRules,
   WRITING_RULES_MAX_TEXT_BYTES,
   WRITING_RULES_MAX_TEXT_CHARS,
+  WRITING_RULES_PRIORITY_LINE,
   WRITING_RULES_RESIDENT_MAX,
   writingRulesPath,
   writeWritingRules,
@@ -91,7 +92,7 @@ test('previews only enabled rules in order then id', () => {
     rule('a', 'A.', 10),
     rule('z', 'Z.', 10),
   ])
-  expect(previewWritingRules(document)).toBe('- A.\n- B.\n- Z.\n- Late.')
+  expect(previewWritingRules(document)).toBe(`${WRITING_RULES_PRIORITY_LINE}\n- A.\n- B.\n- Z.\n- Late.`)
   expect(previewWritingRules(EMPTY_WRITING_RULES)).toBe('')
 })
 
@@ -99,6 +100,7 @@ test('injects only the first 40 enabled rules and reports the remainder', () => 
   const document = documentWith(Array.from({ length: 41 }, (_, index) =>
     rule(`r-${String(index).padStart(3, '0')}`, `Rule ${String(index)}.`, index)))
   const text = previewWritingRules(document)
+  expect(text.startsWith(`${WRITING_RULES_PRIORITY_LINE}\n`)).toBe(true)
   expect(text).toContain('- Rule 39.')
   expect(text).not.toContain('- Rule 40.')
   expect(text).toContain(`1 rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
@@ -120,7 +122,7 @@ test('mutates rules through add, update, enable, disable, remove, list, and prev
   current = mutateWritingRules(current, { action: 'update', id: 'no-em-dash', text: 'No em dash in prose.', enabled: true }).document
   expect(current.rules[1]).toMatchObject({ id: 'no-em-dash', text: 'No em dash in prose.', enabled: true, order: 20 })
   current = mutateWritingRules(current, { action: 'disable', id: 'use-active-voice' }).document
-  expect(previewWritingRules(current)).toBe('- No em dash in prose.')
+  expect(previewWritingRules(current)).toBe(`${WRITING_RULES_PRIORITY_LINE}\n- No em dash in prose.`)
   current = mutateWritingRules(current, { action: 'enable', id: 'use-active-voice' }).document
   expect(previewWritingRules(current)).toContain('Use active voice.')
   expect(mutateWritingRules(current, { action: 'list' }).promptSection).toBe(previewWritingRules(current))
@@ -171,6 +173,24 @@ test('rejects writes that violate the rule budget', () => {
   const tooMany = Array.from({ length: 101 }, (_, index) => rule(`r-${String(index)}`, 'x', index))
   expect(() => renderWritingRules(documentWith(tooMany))).toThrow(/over the 100-rule limit/u)
   expect(() => renderWritingRules(documentWith([rule('long', 'x'.repeat(241), 10)]))).toThrow(/over the 240-character limit/u)
+})
+
+test('counts only enabled rule text toward the 32 KiB byte limit', () => {
+  const disabledHeavy = documentWith(Array.from({ length: 100 }, (_, index) =>
+    rule(`r-${String(index)}`, '中'.repeat(WRITING_RULES_MAX_TEXT_CHARS), index, false)))
+  expect(() => parseWritingRules(raw(disabledHeavy.rules))).not.toThrow()
+  expect(() => renderWritingRules(disabledHeavy)).not.toThrow()
+  expect(previewWritingRules(disabledHeavy)).toBe('')
+
+  const mixed = documentWith([
+    ...disabledHeavy.rules.slice(0, 99),
+    rule('enabled', 'Keep this enabled rule short.', 100, true),
+  ])
+  expect(() => renderWritingRules(mixed)).not.toThrow()
+
+  const enabledHeavy = documentWith(Array.from({ length: 100 }, (_, index) =>
+    rule(`r-${String(index)}`, '中'.repeat(WRITING_RULES_MAX_TEXT_CHARS), index, true)))
+  expect(() => renderWritingRules(enabledHeavy)).toThrow(/over the 32768-byte limit/u)
 })
 
 test('updates only the supplied fields and rejects an empty rule', () => {

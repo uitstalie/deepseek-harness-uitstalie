@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件——`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`——并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按角色选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按角色选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。没有工作区覆盖、turn-end 自动学习、历史文件或设置页。
 
 ## 目录
 
@@ -36,7 +36,7 @@ kind: "package-reference"
 
 | 路径 | 用途 | 谁写 |
 |---|---|---|
-| `PERSONALITY.md` | understanding / preference / style / identity 条目 | 确认后的 `personality_apply`，或人 |
+| `PERSONALITY.md` | understanding / preference / style / identity / character / value / opinion 七种条目（identity 仅人工编辑） | 确认后的 `personality_apply`，或人 |
 | `OUTPUT_STYLE.yaml` | 普通 root 风格：tone、length、结论、列表、dispatch voice | 人；提供者只读 |
 | `SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立风格槽 | 人；提供者只读 |
 | `WRITING_RULES.yaml` | 已启用的写作约束 | 确认后的 `personality_apply`（`writingRules`），或人 |
@@ -52,14 +52,14 @@ kind: "package-reference"
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。
-- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用文本上限，只注入前 40 条启用规则，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。两个读取器都把缺失文件视为空，把损坏文件降级为警告。
+- `src/output-style.ts` 读取 `OUTPUT_STYLE.yaml`，把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super root 的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用规则正文上限，只注入前 40 条启用规则，启用规则存在时在规则行前渲染优先级句 `More specific rules take priority.`，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。各读取器都把缺失文件视为空；存在但无法解析的文件记录 error 级日志，并在对应段渲染显式 unavailable 文案，不回退默认值。
 - `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
 - `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
 - `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
 - `src/writing-tool.ts` 支撑 `writingRules` 分支：校验 action，经 `writing-rules.ts` 修改文档，通过 store 的版本守卫写入并在 stale 时重试一次；失败返回可读的 `ok: false` 结果而不是抛栈。stale 冲突后会基于新读取的文档重新应用修改。
 - `src/defaults.ts` 保存首次激活的 seed 文本。`src/profile-prompt.ts` 渲染档案段。
 
-提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`personality_apply` 成功写入后刷新调用方。没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
+提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`personality_apply` 成功写入后刷新调用方。全局写入只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
 
 <a id="model-experience"></a>
 
@@ -126,12 +126,13 @@ Write for the reader: be short, but keep the information that decides the answer
 ##### 写作规则段（order 695）
 
 ```markdown
+More specific rules take priority.
 - 面向人的正文不用 em dash；代码、路径、引用原文除外。
 ```
 
 #### Token 影响
 
-每次请求的固定成本：每个非空段一段短前言，加上每条条目或规则一行。档案上限 32 KiB，写作规则上限 100 条 / 32 KiB，前 40 条常驻；id、时间戳和文档版本从不渲染。
+每次请求的固定成本：每个非空段一段短前言，加上每条条目或规则一行。档案上限 32 KiB，写作规则上限 100 条 / 32 KiB 已启用规则文本，前 40 条常驻；id、时间戳和文档版本从不渲染。
 
 #### KV Cache 影响
 
@@ -155,7 +156,7 @@ Write for the reader: be short, but keep the information that decides the answer
 
 #### 模型看到什么
 
-root agent 额外拿到这个工具；它拥有两个全局文件，并要求字面量 `confirm: true`。每次调用只传两种负载之一：`candidates`（1–20 个已确认的档案条目，每个带 `kind`、`name`、`text` 和至少一条证据引用；identity 候选会被拒绝；结果列出已应用条目 id、被拒名称与原因、档案路径和 revision），或 `writingRules`（对 `WRITING_RULES.yaml` 的一个操作：`action` 是 `list`、`add`、`update`、`remove`、`enable`、`disable` 或 `preview`；`id` 用于 update、remove、enable、disable 选择规则；`text`（1–240 字符）在 add/update 时必填；`order` 与 `enabled` 可选；未给 id 时 `add` 从文本推导 lower-kebab id，冲突时追加 `-2`、`-3`；其 `writingRules` 结果包含 `ok`、当前规则的 id/text/enabled/order、文件路径和 store 版本；`preview` 还会返回注入文本；失败时 `ok: false` 并给出可读的 `error`，此时 `applied` 与 `rejected` 为空数组，path 使用写作规则路径，revision 为 0）。同时给两种负载、两种都不给，或 `confirm` 不是字面量 true，都会返回可读拒绝且不写文件；写作规则改动是全局的，影响所有 agent。
+root agent 额外拿到这个工具；它拥有两个全局文件，并要求字面量 `confirm: true`。每次调用只传两种负载之一：`candidates`（1–20 个已确认的档案条目，每个带 `kind`、`name`、`text` 和至少一条证据引用；identity 候选会被拒绝；结果列出已应用条目 id、被拒名称与原因、档案路径和 revision），或 `writingRules`（对 `WRITING_RULES.yaml` 的一个操作：`action` 是 `list`、`add`、`update`、`remove`、`enable`、`disable` 或 `preview`；`id` 用于 update、remove、enable、disable 选择规则；`text`（1–240 字符）在 add/update 时必填；`order` 与 `enabled` 可选；未给 id 时 `add` 从文本推导 lower-kebab id，冲突时追加 `-2`、`-3`；其 `writingRules` 结果包含 `ok`、当前规则的 id/text/enabled/order、文件路径和 store 版本；`preview` 还会返回注入文本；失败时 `ok: false` 并给出可读的 `error`，此时 `applied` 与 `rejected` 为空数组，path 使用写作规则路径，revision 为 0）。同时给两种负载、两种都不给，或 `confirm` 不是字面量 true，都会返回可读拒绝且不写文件；写作规则改动是全局的：对调用方立即生效，其他活跃 agent 在重新装配时生效；写入遇到 stale 冲突会内部重试一次，仍失败时工具描述要求先 `list` 获取最新状态再重试。
 
 #### Token 影响
 
@@ -169,24 +170,25 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 
 ## 已知限制与延期工作
 
-- **只有一份全局档案，没有工作区 scope** —— 工作区特有偏好无法覆盖全局文件；当前轮的指令是唯一的工作区级调整。这是本次重写接受的代价。
-- **外部编辑只到达新 agent** —— 没有 watcher。手改四个文件中的任何一个，只对之后创建的 agent 或被 `personality_apply` 刷新的 agent 可见，不影响运行中的对话。
-- **没有历史，也没有 revert** —— 运行时从不读取、写入或复用 `PERSONALITY.history.jsonl`。旧文件作为历史证据留在原处，但没有 diff 或 revert 命令。
-- **分析是启发式且有上限的** —— 一次性任务可能看起来像偏好，所以弱证据报告为 `medium`，用户必须在应用前确认。`recent` 扫描最多读取 20 个会话。
-- **旧 UI 已移除** —— 没有 proposal 队列或设置页。输出风格与写作规则页面是另外的工作，因此两个文件都在磁盘上编辑。
-- **损坏文件会清空对应段** —— 解析失败或手改后超出上限的正文会记为警告，在修好文件前不贡献提示词文本。
+- **只有一份全局档案，没有工作区 scope**：工作区特有偏好无法覆盖全局文件；当前轮的指令是唯一的工作区级调整。这是本次重写接受的代价。
+- **外部编辑只到达新 agent**：没有 watcher。手改四个文件中的任何一个，只对之后创建的 agent 可见，不影响运行中的对话；一次 `personality_apply` 写入只刷新调用方，其他活跃 agent 在重新装配时生效。
+- **没有历史，也没有 revert**：运行时从不读取、写入或复用 `PERSONALITY.history.jsonl`。旧文件作为历史证据留在原处，但没有 diff 或 revert 命令。
+- **分析是启发式且有上限的**：一次性任务可能看起来像偏好，所以弱证据报告为 `medium`，用户必须在应用前确认。`recent` 扫描最多读取 20 个会话。
+- **旧 UI 已移除**：没有 proposal 队列或设置页。输出风格与写作规则页面是另外的工作，因此两个文件都在磁盘上编辑。
+- **损坏文件报为 unavailable**：解析失败或手改后超出上限的正文会记录 error 级日志，并在对应段渲染显式 unavailable 文案，在修好或移除文件前不贡献提示词文本；不回退默认值。
 
 <a id="dev-note"></a>
 
 ### 开发备注
 
 <details>
-<summary>维护者工作上下文——点击展开</summary>
+<summary>维护者工作上下文（点击展开）</summary>
 
 本开发备注是非权威工作上下文：记录尚未决定的问题和方向。已发布行为与已接受的理由在上文各节、[设计记录](../../../docs/design/dafeiyu-personality-plugin.zh.md)和[升级指南](../../../docs/upgrade-guide/v0.2.2-rc.2/personality-rewrite/guide.zh.md)中。
 
-- **子 agent 是否应有只读规则工具** —— 目前它们只读第 695 段；给子 agent 一个 `list`/`preview` 工具能省一次回主会话，但不属于已拍板的 root-only 写边界。
-- **是否重新加 watcher** —— watcher 会让生命周期和提示词缓存失效约定变复杂；当前设计接受只在新建 agent 时刷新。
-- **旧档案迁移的回退路径是否每个后端都需要** —— 优先走移动路径，只有后端不能移动文件时才走复制路径。
+- **子 agent 是否应有只读规则工具**：目前它们只读第 695 段；给子 agent 一个 `list`/`preview` 工具能省一次回主会话，但不属于已拍板的 root-only 写边界。
+- **把角色与人格文件解耦**：当前 `agent.role === 'super'` 直接选择 `SUPERAGENT_OUTPUT_STYLE.yaml`；后续用 link 把角色与人格文件绑定，替代这种直接选择。在此之前保持现状。
+- **是否重新加 watcher**：watcher 会让生命周期和提示词缓存失效约定变复杂；当前设计接受只在新建 agent 时刷新。
+- **旧档案迁移的回退路径是否每个后端都需要**：优先走移动路径，只有后端不能移动文件时才走复制路径。
 
 </details>

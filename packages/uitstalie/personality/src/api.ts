@@ -14,7 +14,9 @@
  * first moves the pre-rewrite `PERSONALITY.md` to `legacy/`, then seeds the two
  * configuration files when absent. Prompt text is cached per agent; there is no
  * watcher, so a file edited outside the tools reaches a new agent, not a live
- * one. The apply tool refreshes the calling agent after a write.
+ * one. The apply tool refreshes the calling agent after a write; a global
+ * write takes effect immediately for that caller, and other active agents keep
+ * their cached prompt until they are reassembled.
  * @module @deepseek-ai/dsh-personality
  */
 

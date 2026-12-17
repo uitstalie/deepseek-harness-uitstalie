@@ -10,7 +10,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
-import { renderWritingRules, readWritingRules, writingRulesPath } from '../src/writing-rules.ts'
+import { renderWritingRules, readWritingRules, writingRulesPath, WRITING_RULES_PRIORITY_LINE } from '../src/writing-rules.ts'
 import type { WritingRule } from '../src/writing-rules.ts'
 import { renderWritingRulesResult, runWritingRuleAction } from '../src/writing-tool.ts'
 
@@ -128,7 +128,7 @@ test('preview returns only the enabled rules as injected text', async () => {
   const preview = await runWritingRuleAction(ctx, { action: 'preview' }, signal)
   expect(preview.ok).toBe(true)
   expect(preview.rules).toHaveLength(2)
-  expect(preview.promptSection).toBe('- No em dash.')
+  expect(preview.promptSection).toBe(`${WRITING_RULES_PRIORITY_LINE}\n- No em dash.`)
 })
 
 test('rejects a write that would exceed the rule limit without changing the file', async () => {
