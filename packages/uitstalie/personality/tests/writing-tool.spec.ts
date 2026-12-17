@@ -228,7 +228,7 @@ test('renders success, preview, and failure reports', () => {
     .toBe('personality_apply failed (add): nope')
   const many = Array.from({ length: 41 }, (_, index) => rule(`r-${String(index)}`, 'On.', index))
   expect(renderWritingRulesResult({ action: 'list', ok: true, rules: many, path: '/rules.yaml' }))
-    .toContain('1 rule(s) not injected: resident limit is 40.')
+    .toContain('21 rule(s) not injected: resident limit is 20.')
 })
 
 test('omits the version when the store reports none after a write', async () => {
