@@ -37,6 +37,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-error": "workspace:*",
+    "@deepseek-ai/dsh-personality": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",
     "fflate": "^0.8.2"
   },

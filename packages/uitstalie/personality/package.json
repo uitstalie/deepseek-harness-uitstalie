@@ -15,6 +15,10 @@
       "types": "./lib/types/name.d.ts",
       "default": "./lib/types/name.js"
     },
+    "./writing-rules": {
+      "types": "./lib/types/writing-rules.d.ts",
+      "default": "./lib/types/writing-rules.js"
+    },
     "./src/*": "./src/*",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json"

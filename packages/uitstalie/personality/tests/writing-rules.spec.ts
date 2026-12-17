@@ -16,12 +16,14 @@ import {
   mutateWritingRules,
   parseWritingRules,
   previewWritingRules,
+  readWritingRulesFromHome,
   readWritingRules,
   renderWritingRules,
   WRITING_RULES_MAX_TEXT_BYTES,
   WRITING_RULES_MAX_TEXT_CHARS,
   WRITING_RULES_PRIORITY_LINE,
   WRITING_RULES_RESIDENT_MAX,
+  splitWritingRules,
   writingRulesPath,
   writeWritingRules,
 } from '../src/writing-rules.ts'
@@ -96,14 +98,28 @@ test('previews only enabled rules in order then id', () => {
   expect(previewWritingRules(EMPTY_WRITING_RULES)).toBe('')
 })
 
-test('injects only the first 40 enabled rules and reports the remainder', () => {
-  const document = documentWith(Array.from({ length: 41 }, (_, index) =>
+test('keeps only the first 20 enabled rules resident and reports the remainder as on demand', () => {
+  const document = documentWith(Array.from({ length: 22 }, (_, index) =>
     rule(`r-${String(index).padStart(3, '0')}`, `Rule ${String(index)}.`, index)))
   const text = previewWritingRules(document)
   expect(text.startsWith(`${WRITING_RULES_PRIORITY_LINE}\n`)).toBe(true)
-  expect(text).toContain('- Rule 39.')
-  expect(text).not.toContain('- Rule 40.')
-  expect(text).toContain(`1 rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
+  expect(WRITING_RULES_RESIDENT_MAX).toBe(20)
+  expect(text).toContain('- Rule 19.')
+  expect(text).not.toContain('- Rule 20.')
+  expect(text).toContain(`2 rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
+  const layers = splitWritingRules(document)
+  expect(layers.resident.map(item => item.id)).toEqual(Array.from({ length: 20 }, (_, index) => `r-${String(index).padStart(3, '0')}`))
+  expect(layers.onDemand.map(item => item.id)).toEqual(['r-020', 'r-021'])
+})
+
+test('reads WRITING_RULES.yaml from DSH_HOME directly: missing is empty, malformed propagates', async () => {
+  expect(await readWritingRulesFromHome()).toEqual({ path: writingRulesPath(), document: EMPTY_WRITING_RULES })
+  await mkdir(dirname(writingRulesPath()), { recursive: true })
+  await writeFile(writingRulesPath(), 'version: 1\nrules: nope\n', 'utf8')
+  await expect(readWritingRulesFromHome()).rejects.toThrow(/rules must be a sequence/u)
+  const document = documentWith([rule('no-em-dash', 'No em dash.', 10)])
+  await writeFile(writingRulesPath(), renderWritingRules(document), 'utf8')
+  expect((await readWritingRulesFromHome()).document).toEqual(document)
 })
 
 test('mutates rules through add, update, enable, disable, remove, list, and preview', () => {

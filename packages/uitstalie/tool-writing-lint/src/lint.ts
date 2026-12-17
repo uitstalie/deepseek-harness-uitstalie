@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { readWritingRulesFromHome, splitWritingRules, writingRulesPath } from '@deepseek-ai/dsh-personality/writing-rules'
 import { documentInput, extractDocumentText, isExtractable, SUPPORTED_FORMAT_LIST, type DocumentInput } from './extract.ts'
 
 const run = promisify(execFile)
@@ -41,6 +42,57 @@ export interface LintFileResult {
 export interface LintReport {
   readonly totalErrors: number
   readonly results: LintFileResult[]
+}
+
+/** One enabled writing rule beyond the resident prompt core. */
+export interface LintWritingRule {
+  readonly id: string
+  readonly text: string
+}
+
+/** The on-demand writing-rule block carried by one lint report. */
+export interface LintWritingRules {
+  /** `ok` when the file was read (or absent); `unavailable` when it exists but cannot be read. */
+  readonly status: 'ok' | 'unavailable'
+  /** Enabled rules kept resident in the system prompt. */
+  readonly residentCount: number
+  /** Enabled rules beyond the resident core, in section order. */
+  readonly onDemand: LintWritingRule[]
+  /** Explicit failure detail when {@link status} is `unavailable`. */
+  readonly error?: string
+}
+
+/** A lint report plus the user's on-demand writing rules. */
+export interface LintToolReport extends LintReport {
+  readonly writingRules: LintWritingRules
+}
+
+/**
+ * Read the user's `WRITING_RULES.yaml` into the report's on-demand block.
+ *
+ * The file location and parsing belong to the personality reader. Absence is
+ * the empty document; a present but unreadable file is reported explicitly
+ * instead of being silently ignored or replaced with defaults.
+ * @param signal - cancellation for the file read.
+ * @returns the on-demand rule block; never rejects for a file failure.
+ */
+export async function loadLintWritingRules(signal?: AbortSignal): Promise<LintWritingRules> {
+  try {
+    const read = await readWritingRulesFromHome(signal)
+    const layers = splitWritingRules(read.document)
+    return {
+      status: 'ok',
+      residentCount: layers.resident.length,
+      onDemand: layers.onDemand.map(rule => ({ id: rule.id, text: rule.text })),
+    }
+  } catch (error: unknown) {
+    return {
+      status: 'unavailable',
+      residentCount: 0,
+      onDemand: [],
+      error: `${writingRulesPath()} exists but could not be read (${String(error)}).`,
+    }
+  }
 }
 
 /** Accepted options for one lint pass. */

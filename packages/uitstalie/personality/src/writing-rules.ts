@@ -9,6 +9,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-error'
@@ -30,8 +31,8 @@ export const WRITING_RULES_MAX_RULES = 100
 /** Maximum characters in one rule text. */
 export const WRITING_RULES_MAX_TEXT_CHARS = 240
 
-/** Number of enabled rules injected on every request. */
-export const WRITING_RULES_RESIDENT_MAX = 40
+/** Number of enabled rules kept resident in the prompt on every request. */
+export const WRITING_RULES_RESIDENT_MAX = 20
 
 /** Maximum combined enabled rule-text bytes in one file. */
 export const WRITING_RULES_MAX_TEXT_BYTES = 32 * 1024
@@ -92,6 +93,14 @@ export interface WritingRulesMutation {
   readonly document: WritingRulesDocument
   /** Preview text when the action is `preview` or `list`; otherwise undefined. */
   readonly promptSection?: string
+}
+
+/** Enabled rules split into the resident core and the on-demand remainder. */
+export interface WritingRulesLayers {
+  /** First {@link WRITING_RULES_RESIDENT_MAX} enabled rules in section order. */
+  readonly resident: readonly WritingRule[]
+  /** Further enabled rules in section order; not injected into the prompt. */
+  readonly onDemand: readonly WritingRule[]
 }
 
 /** Typed writing-rules failure. */
@@ -199,6 +208,30 @@ export async function readWritingRules(ctx: Context, signal?: AbortSignal): Prom
 }
 
 /**
+ * Read `WRITING_RULES.yaml` directly from the current user's `DSH_HOME`.
+ *
+ * Consumers without a store context (the `writing_lint` tool) use this reader
+ * so file location and parsing have one owner. A missing file returns the
+ * empty document; a present but malformed or oversized file propagates the
+ * parse error instead of falling back.
+ * @param signal - cancellation for the file read.
+ * @returns the file path and parsed document.
+ * @throws WritingRulesError when an existing file cannot be parsed; filesystem
+ *   errors other than absence propagate unchanged.
+ */
+export async function readWritingRulesFromHome(signal?: AbortSignal): Promise<WritingRulesRead> {
+  const path = writingRulesPath()
+  let text: string
+  try {
+    text = await readFile(path, { encoding: 'utf8', ...signal === undefined ? {} : { signal } })
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { path, document: EMPTY_WRITING_RULES }
+    throw error
+  }
+  return { path, document: parseWritingRules(text) }
+}
+
+/**
  * Write one document through the store's opaque version guard.
  * @param ctx - plugin context carrying the global store.
  * @param document - document to validate and write.
@@ -284,20 +317,31 @@ export function mutateWritingRules(document: WritingRulesDocument, input: Writin
  * @returns the priority line and up to the resident enabled-rule limit, plus an omission line when more are enabled, or '' when none are.
  */
 export function previewWritingRules(document: WritingRulesDocument): string {
+  const { resident, onDemand } = splitWritingRules(document)
+  if (resident.length === 0) return ''
+  const lines = [
+    WRITING_RULES_PRIORITY_LINE,
+    ...resident.map(rule => `- ${rule.text.replaceAll(/\s+/gu, ' ').trim()}`),
+  ]
+  if (onDemand.length > 0) {
+    lines.push('', `${String(onDemand.length)} rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
+  }
+  return lines.join('\n')
+}
+
+/**
+ * Split the enabled rules into the resident core and the on-demand remainder.
+ * @param document - document whose enabled rules are classified.
+ * @returns the resident rules and the further enabled rules, both sorted by order then id.
+ */
+export function splitWritingRules(document: WritingRulesDocument): WritingRulesLayers {
   const enabled = [...document.rules]
     .filter(rule => rule.enabled)
     .sort((left, right) => left.order - right.order || (left.id < right.id ? -1 : 1))
-  if (enabled.length === 0) return ''
-  const injected = enabled.slice(0, WRITING_RULES_RESIDENT_MAX)
-  const lines = [
-    WRITING_RULES_PRIORITY_LINE,
-    ...injected.map(rule => `- ${rule.text.replaceAll(/\s+/gu, ' ').trim()}`),
-  ]
-  const omitted = enabled.length - injected.length
-  if (omitted > 0) {
-    lines.push('', `${String(omitted)} rule(s) not injected: resident limit is ${String(WRITING_RULES_RESIDENT_MAX)}.`)
+  return {
+    resident: enabled.slice(0, WRITING_RULES_RESIDENT_MAX),
+    onDemand: enabled.slice(WRITING_RULES_RESIDENT_MAX),
   }
-  return lines.join('\n')
 }
 
 /** Build the seeded empty document text. */

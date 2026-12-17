@@ -1,16 +1,18 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { strToU8, zipSync } from 'fflate'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
 import { DocumentExtractionError, extractDocumentText } from '../src/extract.ts'
 import { DEFAULT_RULES_PATH, LINT_SCRIPT_PATH, lintFiles } from '../src/lint.ts'
 import { WRITING_LINT_TOOL_NAME, writingLintTool } from '../src/tool.ts'
 
 const run = promisify(execFile)
+
+const signal = new AbortController().signal
 
 async function file(content: string | Uint8Array, name = 'page.md'): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), 'writing-lint-'))
@@ -31,7 +33,27 @@ function findCheck(report: Awaited<ReturnType<typeof lintFiles>>, check: string)
   return report.results.flatMap(result => result.hits).filter(hit => hit.check === check).length
 }
 
+/** Run one tool execution with an isolated DSH_HOME. */
+async function runTool(home: string, page: string): Promise<Record<string, unknown>> {
+  vi.stubEnv('DSH_HOME', home)
+  try {
+    const tool = writingLintTool()
+    return await tool.execute({ files: [page] }, { signal } as never) as Record<string, unknown>
+  } finally {
+    vi.unstubAllEnvs()
+  }
+}
+
+/** Write a WRITING_RULES.yaml under an isolated home. */
+async function writeRules(home: string, text: string): Promise<void> {
+  const directory = join(home, 'personality')
+  await mkdir(directory, { recursive: true })
+  await writeFile(join(directory, 'WRITING_RULES.yaml'), text, 'utf8')
+}
+
 describe('writing_lint tool', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+
   it('exposes the model-facing name and required files parameter', () => {
     const tool = writingLintTool()
     expect(tool.name).toBe(WRITING_LINT_TOOL_NAME)
@@ -53,6 +75,59 @@ describe('writing_lint tool', () => {
     const hits = report.results[0]?.hits ?? []
     expect(hits.some(hit => hit.check === 'word.cliche')).toBe(true)
     expect(report.results[0]?.counts.error).toBe(report.totalErrors)
+  })
+
+  it('reports non-resident enabled writing rules without changing lint counts or results', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const rules = Array.from({ length: 22 }, (_, index) => ({
+        id: `rule-${String(index).padStart(2, '0')}`,
+        text: `规则 ${String(index)}。`,
+        enabled: true,
+        order: index,
+      }))
+      rules.push({ id: 'disabled-rule', text: '禁用规则。', enabled: false, order: 999 })
+      await writeRules(home, `version: 1\nrules:\n${rules.map(rule =>
+        `  - id: ${rule.id}\n    text: ${rule.text}\n    enabled: ${String(rule.enabled)}\n    order: ${String(rule.order)}`).join('\n')}\n`)
+      const page = await file(CLICHE)
+      vi.stubEnv('DSH_HOME', home)
+      const tool = writingLintTool()
+      const result = await tool.execute({ files: [page] }, { signal } as never) as {
+        totalErrors: number
+        results: unknown[]
+        writingRules: { status: string; residentCount: number; onDemand: { id: string; text: string }[] }
+      }
+      expect(result.totalErrors).toBeGreaterThan(0)
+      expect(result.results).toHaveLength(1)
+      expect(result.writingRules.status).toBe('ok')
+      expect(result.writingRules.residentCount).toBe(20)
+      expect(result.writingRules.onDemand.map(rule => rule.id)).toEqual(['rule-20', 'rule-21'])
+      expect(result.writingRules.onDemand.some(rule => rule.id === 'disabled-rule')).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('treats a missing WRITING_RULES.yaml as no extra rules and reports a corrupt file explicitly', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const page = await file(CLEAN)
+      const missing = await runTool(home, page) as {
+        writingRules: { status: string; residentCount: number; onDemand: unknown[] }
+      }
+      expect(missing.writingRules).toMatchObject({ status: 'ok', residentCount: 0, onDemand: [] })
+
+      await writeRules(home, 'rules: nope\n')
+      const corrupt = await runTool(home, page) as {
+        writingRules: { status: string; onDemand: unknown[]; error?: string }
+      }
+      expect(corrupt.writingRules.status).toBe('unavailable')
+      expect(corrupt.writingRules.onDemand).toEqual([])
+      expect(corrupt.writingRules.error).toContain('WRITING_RULES.yaml exists but could not be read')
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
   })
 
   it('returns a clean report without errors', async () => {
