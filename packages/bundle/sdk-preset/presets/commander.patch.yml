@@ -7,9 +7,9 @@
 # inherited tool outside the allow list. The workspace and delegation rows stay
 # inherited because they supply tools this role keeps; so does compaction,
 # which adds no tool, and the intent-contract row whose static prompt section
-# requires `intent_check` and `intent_heuristic` on this face. The delegation
-# row also stays inherited: it carries the empty expert allowlist, so spawn
-# starts on the default subagent-slim face.
+# requires `intent_check` and `intent_heuristic` on this face. The empty
+# `allowedAgentPresets` allowlist on the inherited subagent row keeps spawn on
+# the default subagent-slim face.
 - insert:
     - id: preset-commander
       name: '@deepseek-ai/dsh-agent-preset'
