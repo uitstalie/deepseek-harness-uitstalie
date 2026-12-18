@@ -44,12 +44,10 @@ import {
   readRoster,
   readStateText,
   readTask,
-  recordDispatchRelation,
   requestPath,
   safeRecordSegment,
   taskPath,
   tasksDirectory,
-  updateDispatchReplyState,
   writeAccessRequest,
   writeArtifact,
   writeGrant,
@@ -388,24 +386,6 @@ test('roster and access-request records round-trip with a version guard', async 
   )
   expect(guardedRequest.version).not.toBe(wroteRequest.version)
   expect((await listAccessRequests(mounted.ctx, WORKSPACE)).map(row => row.requestId)).toEqual([request.requestId])
-})
-
-test('a reply-state update merges into a recorded relation and answers nothing without one', async () => {
-  expect(await updateDispatchReplyState(mounted.ctx, WORKSPACE, 'session-source', 'session-target', { replyRemindedAt: AT }))
-    .toBeUndefined()
-
-  const relation = await recordDispatchRelation(mounted.ctx, WORKSPACE, {
-    sourceSessionId: 'session-source',
-    targetSessionId: 'session-target',
-    lastAction: 'message',
-  })
-  expect(relation.deliveries).toBe(1)
-
-  const updated = await updateDispatchReplyState(mounted.ctx, WORKSPACE, 'session-source', 'session-target', {
-    pendingReplyAt: AT,
-    pendingReplyTurn: 2,
-  })
-  expect(updated).toMatchObject({ deliveries: 1, pendingReplyAt: AT, pendingReplyTurn: 2 })
 })
 
 test('a case-card listing keeps only the cards at the cases root', async () => {

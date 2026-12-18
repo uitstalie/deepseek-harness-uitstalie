@@ -7153,8 +7153,6 @@ export interface Config {
   noticeMaxPerTask?: number
   /** Window for the per-task notice cap and duplicate guard, in milliseconds. */
   noticeTtlMs?: number
-  /** Enforce that a turn started by a workspace_message must send a reply; default true. */
-  replyGate?: boolean
   /** Closed decisions kept resident by a ledger read; open ones are always resident. */
   decisionResidentClosedRows?: number
   /** Days after which a closed decision is answered without its reasoning pointer. */

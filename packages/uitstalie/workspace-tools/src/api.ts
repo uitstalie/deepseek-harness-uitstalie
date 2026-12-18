@@ -51,7 +51,6 @@ import {
   workspaceRoutingText,
 } from './prompt.ts'
 import { workspaceTools } from './tools.ts'
-import { mountReplyGate } from './reply-gate.ts'
 import { mountMessageQueue } from './messages.ts'
 import {
   DEFAULT_BOUND_WORK_WINDOW_MS,
@@ -105,8 +104,6 @@ export interface Config {
   noticeMaxPerTask?: number
   /** Window for the per-task notice cap and duplicate guard, in milliseconds. */
   noticeTtlMs?: number
-  /** Enforce that a turn started by a workspace_message must send a reply; default true. */
-  replyGate?: boolean
   /** Closed decisions kept resident by a ledger read; open ones are always resident. */
   decisionResidentClosedRows?: number
   /** Days after which a closed decision is answered without its reasoning pointer. */
@@ -134,7 +131,6 @@ export const Config: z<Config> = z.object({
   completionNotice: z.union([z.const('off'), z.const('task-bound')]).default('off'),
   noticeMaxPerTask: z.number().step(1).min(1).default(DEFAULT_NOTICE_MAX_PER_TASK),
   noticeTtlMs: z.number().step(1).min(1).default(DEFAULT_NOTICE_TTL_MS),
-  replyGate: z.boolean().default(true),
   decisionResidentClosedRows: z.number().step(1).min(0).default(DEFAULT_RESIDENT_CLOSED_DECISIONS),
   decisionPointerTtlDays: z.number().step(1).min(0).default(DEFAULT_DECISION_POINTER_TTL_DAYS),
   maxRunningSessions: z.number().step(1).min(1).default(DEFAULT_MAX_RUNNING_SESSIONS),
@@ -177,7 +173,6 @@ export function apply(ctx: Context, config: Config = {}): void {
     maxPerTask: config.noticeMaxPerTask ?? DEFAULT_NOTICE_MAX_PER_TASK,
     ttlMs: config.noticeTtlMs ?? DEFAULT_NOTICE_TTL_MS,
   })
-  mountReplyGate(ctx, { mode: (config.replyGate ?? true) ? 'enforce' : 'off' })
   const toolOptions: WorkspaceToolOptions = {
     maxRunningSessions: config.maxRunningSessions ?? DEFAULT_MAX_RUNNING_SESSIONS,
     queueLimit: config.queueLimit ?? DEFAULT_QUEUE_LIMIT,
