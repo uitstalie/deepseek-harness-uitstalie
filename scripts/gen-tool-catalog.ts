@@ -497,6 +497,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
     source: {
       manage_rules: 'packages/uitstalie/tool-dsh-store/src/rules.ts',
       manage_skills: 'packages/uitstalie/tool-dsh-store/src/skills.ts',
+      workspace_index: 'packages/uitstalie/tool-dsh-store/src/index-tool.ts',
     },
     requires: ['ctx.tools', 'ctx.fs', 'ctx.dafeiyu', 'an owning Agent session at execution time', 'ctx.sandboxPolicy in a confining composition'],
     writes: ['tool/call', 'fs/write-intent for writes and deletes', 'fs/observed after query presence/absence or successful mutation', 'tool/result'],

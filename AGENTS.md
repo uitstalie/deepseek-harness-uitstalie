@@ -145,3 +145,8 @@ Docs accompany every code change: update affected README and JSDoc contracts tog
 ## Vendoring policy
 
 `vendor/` packages are pinned source copies (manifest with upstream SHAs in [vendor/README.md](vendor/README.md)). Update via the sync procedure there; re-apply or retire the logged local modifications; rerun `pnpm run test && pnpm run build`.
+<!-- workspace-index:begin -->
+<!-- 由 workspace_index refresh 生成；改内容请改索引后重跑，勿手改本块 -->
+- 全局快速索引：`C:\Users\TS\.dsh\projects\index.md`（42 个项目，10 个活跃）
+- 本工作区结构：`C:\Users\TS\.dsh\projects\deepseek-harness-uitstalie-dev\structure.md`（目录构成、入口、常用命令、不读目录）
+<!-- workspace-index:end -->

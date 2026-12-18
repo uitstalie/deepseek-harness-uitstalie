@@ -6198,6 +6198,23 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-document -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
+<a id="deepseek-aidsh-tool-dsh-store"></a>
+
+## `@deepseek-ai/dsh-tool-dsh-store`
+
+- `inject`: `dafeiyu` · `dshStore` · `tools` · `fs`
+- `source`: [`packages/uitstalie/tool-dsh-store/src/api.ts`](../packages/uitstalie/tool-dsh-store/src/api.ts)
+
+```ts config-catalog
+/** Tool configuration. */
+export interface Config {
+  /** Root holding generated `projects/` files; empty uses `$DSH_HOME`. */
+  indexRoot?: string
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-tool-dsh-store -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-tool-fs -->
 <a id="deepseek-aidsh-tool-fs"></a>
 
@@ -7323,7 +7340,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-token-calculator` | `dafeiyu` | [`packages/uitstalie/token-calculator/src/index.ts`](../packages/uitstalie/token-calculator/src/index.ts) |
 | `@deepseek-ai/dsh-tool-call-timeout-policy` | `tools` | [`packages/guard/timeout-policy/src/index.ts`](../packages/guard/timeout-policy/src/index.ts) |
 | `@deepseek-ai/dsh-tool-cordis` | `tools` · `cordisInspect` | [`packages/extensions/tool-cordis/src/index.ts`](../packages/extensions/tool-cordis/src/index.ts) |
-| `@deepseek-ai/dsh-tool-dsh-store` | `dafeiyu` · `dshStore` · `tools` | [`packages/uitstalie/tool-dsh-store/src/index.ts`](../packages/uitstalie/tool-dsh-store/src/index.ts) |
 | `@deepseek-ai/dsh-tool-schedule` | `tools` · `systemPrompt` | [`packages/schedule/tool-schedule/src/index.ts`](../packages/schedule/tool-schedule/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-control` | `tools` · `sessionController` · `workspaceRegistry` | [`packages/session/tool-session-control/src/index.ts`](../packages/session/tool-session-control/src/index.ts) |
 | `@deepseek-ai/dsh-tool-session-list` | `tools` · `sessions` · `sessionQuery` · `workspaceRegistry` · `sessionProjections` | [`packages/session-query/tool-session-list/src/index.ts`](../packages/session-query/tool-session-list/src/index.ts) |

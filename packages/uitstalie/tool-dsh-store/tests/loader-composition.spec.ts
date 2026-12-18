@@ -95,7 +95,7 @@ test('the composed row wires the domain capabilities and creates the root on fir
   const ctx = await boot(project)
   const agent: Agent = await ctx.agentLoop.create(SessionId('store-loader-1'), {}, { cwd: project })
 
-  expect(ctx.tools.schemas(agent).map(entry => entry.name).sort()).toEqual(['manage_rules', 'manage_skills'])
+  expect(ctx.tools.schemas(agent).map(entry => entry.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   await expect(stat(join(project, '.dsh'))).rejects.toThrow()
 

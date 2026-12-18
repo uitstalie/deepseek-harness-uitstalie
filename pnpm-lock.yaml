@@ -24780,6 +24780,15 @@ importers:
       '@deepseek-ai/dsh-dafeiyu':
         specifier: workspace:*
         version: link:../dafeiyu
+      '@deepseek-ai/dsh-error':
+        specifier: workspace:*
+        version: link:../../util/error
+      '@deepseek-ai/dsh-fs':
+        specifier: workspace:*
+        version: link:../../fs/fs
+      '@deepseek-ai/dsh-sandbox':
+        specifier: workspace:*
+        version: link:../../sandbox/sandbox
       '@deepseek-ai/dsh-store-atom':
         specifier: workspace:*
         version: link:../store-atom

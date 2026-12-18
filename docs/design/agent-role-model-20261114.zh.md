@@ -52,7 +52,7 @@
 |---|---|---|---|---|
 | `personality_analyze` | 所有 agent；`personality/src/api.ts:120` | `subagent`+ | 只读研究 | 无 |
 | `personality_apply`（`candidates` / `writingRules`） | 排除 subagent；`personality/src/api.ts:120` | `agent`+ | 全局写入 | 无写权限（本来就没有） |
-| `manage_rules` / `manage_skills` | agent+；`minRole: agent` | `agent` | 规则/技能管理 | 对 subagent 隐藏 |
+| `manage_rules` / `manage_skills` / `workspace_index` | agent+；`minRole: agent` | `agent` | 规则/技能与工作区索引管理 | 对 subagent 隐藏 |
 | `memory_write` / `memory_forget` | agent+（新增）；`memory/src/tools.ts:42-43` `minRole: agent` | `agent` | 单一写入者 | 无写权限（新近隐藏） |
 | `memory_search` | subagent+（新增）；`memory/src/api.ts:273` scope 为 `all`，工具携带 `minRole: subagent`（`memory/src/tools.ts:44`） | `subagent` | 研究可能需要历史 | 现在可用；无损失 |
 | `workspace_sessions` / `workspace_intents` / `workspace_tasks` / `workspace_message` / `workspace_artifacts` | subagent+（新增）；`minRole: subagent`（`packages/uitstalie/workspace-tools/src/tools.ts:27-31`），动作级角色检查在各工具内 | `subagent` | 读对工作区内所有 agent 开放；写动作对工作区内任何 agent 开放：生命周期、卡写入与任务 create/update/receipt 均可用，跨工作区写要求 super；跨工作区发送由任务绑定、super 角色或回复一条已记录的投递放行 | 现在可用；本工作区可写，跨工作区写受门控 |

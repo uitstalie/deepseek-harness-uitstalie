@@ -2,7 +2,7 @@
 
 [English](tool-surface-reorg.md) | 中文
 
-状态：已实现。JIRA 产品退场，包括其模型工具、技能、面板、CLI、本地账本、派发历史与 super agent 工具；只保留 GitHub 上的 cloudstore 仓库及其内容与历史，按数据原样保留，不接入任何工具或流程。会话生命周期现在由 `workspace_sessions` 承载；投递与回传只经 `workspace_message`，任务状态只经 `workspace_tasks`，工作区请求与回传契约归[记忆/工作区设计](memory-scoping.zh.md) 6.5 节。personality 用一个工具拥有两个全局文件；`.dsh` 模型面使用默认启用的领域工具 `manage_rules`（`store.rules`）与 `manage_skills`（`store.skills`）；跨命名空间的通用 store 工具与能力已移除，共享存储逻辑保留在 `store-atom` 作为代码层 common。篇幅上限：12 页 / 4,600 汉字。
+状态：已实现。JIRA 产品退场，包括其模型工具、技能、面板、CLI、本地账本、派发历史与 super agent 工具；只保留 GitHub 上的 cloudstore 仓库及其内容与历史，按数据原样保留，不接入任何工具或流程。会话生命周期现在由 `workspace_sessions` 承载；投递与回传只经 `workspace_message`，任务状态只经 `workspace_tasks`，工作区请求与回传契约归[记忆/工作区设计](memory-scoping.zh.md) 6.5 节。personality 用一个工具拥有两个全局文件；`.dsh` 模型面使用默认启用的领域工具 `manage_rules`（`store.rules`）、`manage_skills`（`store.skills`）与 `workspace_index`（`store.index`）；跨命名空间的通用 store 工具与能力已移除，共享存储逻辑保留在 `store-atom` 作为代码层 common。篇幅上限：12 页 / 4,600 汉字。
 
 ## 1. 范围与结果
 
@@ -47,7 +47,7 @@ JIRA 只保留云端数据仓：GitHub 上的 cloudstore 仓库及其内容与�
 
 ## 5. `.dsh`
 
-`.dsh` 模型面是领域工具：`.dsh/rules/` 用 `manage_rules`、`.dsh/skills/` 用 `manage_skills`（在 `store.rules` 与 `store.skills` 下默认启用）；跨命名空间的通用 store 工具与能力已移除，且没有任何配置能把它们再注册出来。预留的 `store.index` id 尚未注册。`workspace_artifacts` 发布、引用、请求、授权与解析引用；对 `.dsh` 路径调用 store 的路径归一化与命名空间检查，并拒绝 `.dsh/memory`。它不会成为第二个 store 写入者。
+`.dsh` 模型面是领域工具：`.dsh/rules/` 用 `manage_rules`、`.dsh/skills/` 用 `manage_skills`、生成的全局索引、当前工作区结构与 `AGENTS.md` 指针块用 `workspace_index`（在 `store.rules`、`store.skills` 与 `store.index` 下默认启用）；跨命名空间的通用 store 工具与能力已移除，且没有任何配置能把它们再注册出来。`workspace_index` 使用配置的 `indexRoot`（默认 `$DSH_HOME`），没有 path 参数。`workspace_artifacts` 发布、引用、请求、授权与解析引用；对 `.dsh` 路径调用 store 的路径归一化与命名空间检查，并拒绝 `.dsh/memory`。它不会成为第二个 store 写入者。
 
 ## 6. 最终工具面
 
@@ -57,7 +57,7 @@ JIRA 只保留云端数据仓：GitHub 上的 cloudstore 仓库及其内容与�
 | `ask_user_question_plus` | 工作区信息设计 | 拒绝非 super 会话在别的 agent 发来的请求里的交互提问，并给出派发方；人自己发起的或 super agent 的 turn 原样转给宿主 `userQuestions` 服务 |
 | `memory_*` | 记忆设计 | `memory_write`、`memory_forget`、`memory_search` |
 | `personality_*` | 本次改动 | `personality_analyze`、`personality_apply` |
-| `manage_rules`、`manage_skills` | 本次改动 | `.dsh/rules/` 与 `.dsh/skills/` 的领域工具默认启用；各自限定在自己的命名空间内 |
+| `manage_rules`、`manage_skills`、`workspace_index` | 本次改动 | 默认启用的领域工具：规则与技能各自限定在自己的命名空间内；`workspace_index` 拥有生成的全局索引、当前工作区结构与 `AGENTS.md` 块 |
 | 已退场 | — | JIRA 与 super agent 工具组，无别名 |
 
 `workspace_sessions` 现在承载生命周期动作；`workspace_message` 承载投递状态与重发。不再保留并行的任务或投递 API。

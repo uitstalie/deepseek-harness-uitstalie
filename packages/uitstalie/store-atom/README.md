@@ -70,7 +70,7 @@ The workspace root is `<projectRoot>/.dsh`, where the project root is discovered
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the workspace-rules scan whose retained files the always-on instruction source renders into the prompt context, and through the domain tools `manage_rules` and `manage_skills` in [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.md), which drive this service; the store itself builds no message.
+Indirectly, through the workspace-rules scan whose retained files the always-on instruction source renders into the prompt context, and through the domain tools `manage_rules`, `manage_skills`, and `workspace_index` in [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.md), which drive this service; `workspace_index` uses `projectRootFor` and `rootFor` for its generated index targets. The store itself builds no message.
 
 #### KV Cache effect
 

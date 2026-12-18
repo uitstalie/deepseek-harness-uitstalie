@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/tool-surface-reorg.md
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools:
-  en: e295a61d045a81aa
-  zh: aecc16de4e1db918
+  en: bf3ac89e180209c5
+  zh: 6c9243d88643edd8
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/1-scope-and-result:
   en: 885620a6f7d49d71
   zh: 101ebae5f55714b9
@@ -18,11 +18,11 @@
   en: f05491045ee0c491
   zh: a9f65c1a35d79e0c
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/5-dsh:
-  en: 9369e8d9de25df0d
-  zh: 3490002f9435225f
+  en: 155ae0dd2bc16504
+  zh: f02f61905bba08e5
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/6-final-tool-surface:
-  en: e5b30ee04481981d
-  zh: 413b614c7da3d53d
+  en: 5f0f45b5fa0faa29
+  zh: 7f4f01b75b9735e7
 /tool-surface-re-organization-personality-jira-retirement-and-dsh-tools/7-risks-and-rollback:
   en: f506d78b9d2dd7b8
   zh: 2529c3dcf9e21c92

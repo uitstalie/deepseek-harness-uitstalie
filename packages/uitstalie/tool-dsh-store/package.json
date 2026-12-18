@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-tool-dsh-store",
-  "description": "The .dsh domain tools (manage_rules and manage_skills) and the read-only sidebar Remote over the store atom's dshStore service",
+  "description": "The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service",
   "version": "0.3.0-rc.4",
   "icon": "./icon.svg",
   "private": true,
@@ -49,6 +49,9 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-dafeiyu": "workspace:*",
+    "@deepseek-ai/dsh-error": "workspace:*",
+    "@deepseek-ai/dsh-fs": "workspace:*",
+    "@deepseek-ai/dsh-sandbox": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "@deepseek-ai/dsh-store-atom": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",

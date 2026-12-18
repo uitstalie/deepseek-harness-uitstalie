@@ -52,7 +52,7 @@ The role field is the shared source; tool visibility is enforced centrally by th
 |---|---|---|---|---|
 | `personality_analyze` | all agents; `personality/src/api.ts:120` | `subagent`+ | Read-only research | Nothing |
 | `personality_apply` (`candidates` / `writingRules`) | subagent excluded; `personality/src/api.ts:120` | `agent`+ | Global write | No write access (already) |
-| `manage_rules` / `manage_skills` | agent+; `minRole: agent` | `agent` | Rules/skills management | Hidden from subagent |
+| `manage_rules` / `manage_skills` / `workspace_index` | agent+; `minRole: agent` | `agent` | Rules/skills and workspace index management | Hidden from subagent |
 | `memory_write` / `memory_forget` | agent+ (new); `memory/src/tools.ts:42-43` `minRole: agent` | `agent` | Single writer | No write access (newly hidden) |
 | `memory_search` | subagent+ (new); `memory/src/api.ts:273` scope `all`, the tool carries `minRole: subagent` (`memory/src/tools.ts:44`) | `subagent` | Research may need history | Now available; no loss |
 | `workspace_sessions` / `workspace_intents` / `workspace_tasks` / `workspace_message` / `workspace_artifacts` | subagent+ (new); `minRole: subagent` (`packages/uitstalie/workspace-tools/src/tools.ts:27-31`), with action-level role checks inside each tool | `subagent` | Reads are open to every agent in the workspace; writes are open to any agent in the workspace: lifecycle, card writes, and task create/update/receipt all work, and a cross-workspace write needs the super agent; a cross-workspace send is allowed by a task binding, the super role, or a reply to a recorded delivery | Now available; writes work in the workspace, and cross-workspace writes stay gated |

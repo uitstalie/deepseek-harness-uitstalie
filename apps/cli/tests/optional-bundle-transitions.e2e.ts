@@ -243,10 +243,10 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     // mount (memory, workspace, personality, session query, and the rest): 58 rows,
     // including the local workspace job and record tools.
     const hostFace = await names()
-    expect(hostFace).toHaveLength(58)
+    expect(hostFace).toHaveLength(59)
     expect(hostFace).toEqual(expect.arrayContaining([
       'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
-      'session_search', 'workspace_sessions', 'memory_search', 'manage_rules', 'manage_skills',
+      'session_search', 'workspace_sessions', 'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
       'workspace_records', 'read_inputs',
     ]))
     // The minimal face is its declared shell and image reader plus the always-visible baseline.

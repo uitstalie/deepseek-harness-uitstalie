@@ -2,7 +2,7 @@
 
 English | [中文](tool-surface-reorg.zh.md)
 
-Status: implemented. The JIRA product is retired, including its model tools, skills, panel, CLI, local ledger, dispatch history, and super-agent tools; only the cloudstore repository on GitHub, its content and history, is kept as data, not connected to any tool or process. Session lifecycle now lives in `workspace_sessions`; delivery and return go only through `workspace_message`, task state only through `workspace_tasks`, and workspace requests and the return contract belong to the [memory and workspace design](memory-scoping.md) section 6.5. Personality owns both global files through one tool, and the `.dsh` model face uses the default-enabled domain tools `manage_rules` (`store.rules`) and `manage_skills` (`store.skills`); the generic cross-namespace store tool and capability are removed, with the shared storage logic kept as code-level common in `store-atom`. Length budget: 12 pages / 4,000 words.
+Status: implemented. The JIRA product is retired, including its model tools, skills, panel, CLI, local ledger, dispatch history, and super-agent tools; only the cloudstore repository on GitHub, its content and history, is kept as data, not connected to any tool or process. Session lifecycle now lives in `workspace_sessions`; delivery and return go only through `workspace_message`, task state only through `workspace_tasks`, and workspace requests and the return contract belong to the [memory and workspace design](memory-scoping.md) section 6.5. Personality owns both global files through one tool, and the `.dsh` model face uses the default-enabled domain tools `manage_rules` (`store.rules`), `manage_skills` (`store.skills`), and `workspace_index` (`store.index`); the generic cross-namespace store tool and capability are removed, with the shared storage logic kept as code-level common in `store-atom`. Length budget: 12 pages / 4,000 words.
 
 ## 1. Scope and result
 
@@ -47,7 +47,7 @@ Workspace requests and the return contract belong to the memory and workspace de
 
 ## 5. `.dsh`
 
-The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/` and `manage_skills` for `.dsh/skills/` (enabled by default under `store.rules` and `store.skills`); the generic cross-namespace store tool and capability are removed, and no configuration can register them again. The reserved `store.index` id is not registered. `workspace_artifacts` publishes, references, requests, grants, and resolves references; for a `.dsh` path it calls the store's path normalization and namespace check and refuses `.dsh/memory`. It never becomes a second store writer.
+The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/`, `manage_skills` for `.dsh/skills/`, and `workspace_index` for the generated global index, current-workspace structure, and `AGENTS.md` pointer block (all enabled by default under `store.rules`, `store.skills`, and `store.index`); the generic cross-namespace store tool and capability are removed, and no configuration can register them again. `workspace_index` uses the configured `indexRoot` (default `$DSH_HOME`) and has no path argument. `workspace_artifacts` publishes, references, requests, grants, and resolves references; for a `.dsh` path it calls the store's path normalization and namespace check and refuses `.dsh/memory`. It never becomes a second store writer.
 
 ## 6. Final tool surface
 
@@ -57,7 +57,7 @@ The `.dsh` model face is the domain tools `manage_rules` for `.dsh/rules/` and `
 | `ask_user_question_plus` | Workspace information design | Refuses a non-super interactive ask inside a request from another agent and names the dispatcher; a person-started or super-agent turn delegates to the host `userQuestions` service |
 | `memory_*` | Memory design | `memory_write`, `memory_forget`, `memory_search` |
 | `personality_*` | This change | `personality_analyze`, `personality_apply` |
-| `manage_rules`, `manage_skills` | This change | Domain tools for `.dsh/rules/` and `.dsh/skills/` enabled by default; each is confined to its own namespace |
+| `manage_rules`, `manage_skills`, `workspace_index` | This change | Domain tools enabled by default: rules and skills are confined to their own namespaces; `workspace_index` owns the generated global index, current-workspace structure, and `AGENTS.md` block |
 | Retired | — | JIRA and super-agent tool groups, with no alias |
 
 `workspace_sessions` now carries the lifecycle actions; `workspace_message` carries delivery status and retry. No parallel task or delivery API remains.

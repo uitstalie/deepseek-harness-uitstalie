@@ -74,7 +74,7 @@ const globalWrite = await ctx.dshStore.writeFile(session, 'personality/PERSONALI
 <a id="model-experience"></a>
 ## 模型体验
 
-间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的领域工具 `manage_rules`、`manage_skills`，它们驱动本服务；存储本身不构造任何消息。
+间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的领域工具 `manage_rules`、`manage_skills` 与 `workspace_index`，它们驱动本服务；`workspace_index` 用 `projectRootFor` 与 `rootFor` 定位生成的索引目标。存储本身不构造任何消息。
 
 #### KV Cache 影响
 

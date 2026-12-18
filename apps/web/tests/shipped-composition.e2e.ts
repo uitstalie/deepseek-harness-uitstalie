@@ -515,6 +515,7 @@ const EXPECTED_TOOLS = [
   'web_fetch',
   'workspace_artifacts',
   'workspace_context',
+  'workspace_index',
   'workspace_intents',
   'workspace_intents_confirm',
   'workspace_intents_correct',
@@ -662,7 +663,7 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
     'workspace_intents_metrics', 'workspace_sessions', 'workspace_tasks', 'workspace_message',
     'workspace_artifacts', 'workspace_intents', 'ask_user_question_plus', 'workspace_context',
     'workspace_records', 'read_inputs', 'workspace_judgment', 'count_tokens', 'memory_write', 'memory_forget',
-    'memory_search', 'manage_rules', 'manage_skills',
+    'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
   ])
   const handle = await ctx.agents.create({

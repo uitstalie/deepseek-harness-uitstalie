@@ -580,6 +580,17 @@ interface ToolArgsMap {
     /** `write`: the one-line next step. */
     next?: string;
   } & Record<string, JsonValue>;
+  /** Inspect, refresh, or check the workspace index: the global `.dsh/projects/index.md` four-column project index and the current workspace's `.dsh/projects/<name>/structure.md` six-section structure snapshot, plus the pointer block in this workspace's `AGENTS.md`. `refresh` is idempotent: it writes only changed files, atomically, and writes nothing when content is unchanged; `status` is read-only; `check` validates entries, counts, commits, and the marker block and returns `ok` plus a `problems` list instead of throwing. `scope` defaults to `all`; there is no `path` parameter. Outputs use the tool's configured `indexRoot` (default `$DSH_HOME`). */
+  workspace_index: {
+    /** `status` reports freshness, `refresh` regenerates targets, `check` returns check problems. */
+    action: "status" | "refresh" | "check";
+    /** Which files to address: `global` index only, `workspace` current structure and AGENTS.md block only, or `all` (default) for both. */
+    scope?: "global" | "workspace" | "all";
+    /** `refresh`: compute and report the changes without writing any file. */
+    dryRun?: boolean;
+    /** Maximum entries per list section; changes only truncation lines, never the declared totals or counts. */
+    maxEntries?: number;
+  } & Record<string, JsonValue>;
   /** Deprecated alias; use `<name>_<action>` instead. Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope. */
   workspace_intents: {
     /** Action to run. */
@@ -2890,6 +2901,44 @@ interface ToolOutputMap {
     version: number;
     hash: string;
     card: string;
+  };
+  workspace_index: {
+    action: "status" | "refresh" | "check";
+    scope: "global" | "workspace" | "all";
+    ok?: boolean;
+    dryRun?: boolean;
+    changed?: boolean;
+    files?: {
+      path: string;
+      changed: boolean;
+      added: number;
+      removed: number;
+      modified: number;
+    }[];
+    truncated?: {
+      path: string;
+      section: string;
+      shown: number;
+      total: number;
+      omitted: number;
+      fullList: string;
+    }[];
+    state?: ({
+      kind: "index" | "structure";
+      path: string;
+      exists: boolean;
+      updated?: string;
+      commit?: string;
+      entries?: number;
+      freshness: "fresh" | "stale" | "unknown" | "absent";
+    })[];
+    problems?: {
+      code: string;
+      path: string;
+      message: string;
+      line?: number;
+      source?: string;
+    }[];
   };
   workspace_intents: {
     workspace: string;

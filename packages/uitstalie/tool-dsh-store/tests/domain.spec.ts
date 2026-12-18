@@ -85,15 +85,16 @@ function text(result: { content: { type: string; text?: string }[] }): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-test('defaults enable only the domain capabilities and expose no generic store tool', async () => {
+test('defaults enable the three domain capabilities and expose no generic store tool', async () => {
   const { ctx, agent } = await mount()
   const statuses = ctx.dafeiyu.status()
   expect(statuses.map(entry => [entry.id, entry.state]).sort()).toEqual([
+    ['store.index', 'active'],
     ['store.rules', 'active'],
     ['store.skills', 'active'],
   ])
   expect(statuses.some(entry => entry.id === 'store')).toBe(false)
-  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
 })
 
 test('a legacy store capability config reports a missing capability and cannot register the generic tool', async () => {
@@ -104,7 +105,7 @@ test('a legacy store capability config reports a missing capability and cannot r
       vi.spyOn(context.logger, 'warn').mockImplementation((...args: unknown[]) => { warnings.push(args) })
     },
   })
-  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills'])
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   expect(ctx.dafeiyu.status().find(entry => entry.id === 'store'))
     .toMatchObject({ present: false, state: 'missing' })

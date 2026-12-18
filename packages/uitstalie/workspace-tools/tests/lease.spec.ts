@@ -335,6 +335,10 @@ describe('lease classification', () => {
     expect(classifyLeaseTool('plugin_manager', { action: 'list_plugins' }, 'write')).toBe('read')
     expect(classifyLeaseTool('plugin_manager', { action: 'install_bundle' }, 'write')).toBe('exempt')
     expect(classifyLeaseTool('plugin_manager', { action: 'unknown_action' }, 'write')).toBe('write')
+    expect(classifyLeaseTool('workspace_index', { action: 'status' }, 'write')).toBe('read')
+    expect(classifyLeaseTool('workspace_index', { action: 'check' }, 'write')).toBe('read')
+    expect(classifyLeaseTool('workspace_index', { action: 'refresh' }, 'write')).toBe('write')
+    expect(classifyLeaseTool('workspace_index', {}, 'write')).toBe('write')
   })
 })
 

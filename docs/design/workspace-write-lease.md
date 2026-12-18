@@ -56,8 +56,8 @@ Every tool declares a lease class: `write`, `read`, or `exempt`. The default for
 
 | Class | Tools and operations |
 |---|---|
-| `write` | File write, edit, patch, create, delete, move, and copy; `pwsh` and any shell or terminal tool by default; git write commands (`commit`, `add`, `checkout`, `merge`, `rebase`, `reset`, `push`); build commands; deploy commands; package-manager install or update; the `write`/`delete` actions of `manage_rules` and `manage_skills`; any tool that creates or changes a file under the checkout |
-| `read` | `read`, `glob`, `grep`; session search, event read, trace; memory search and read; `workspace_sessions`, `workspace_tasks` read, `workspace_message` read, `workspace_artifacts` list and resolve, `read_inputs`; the `list` and `read` actions of `manage_rules` and `manage_skills` |
+| `write` | File write, edit, patch, create, delete, move, and copy; `pwsh` and any shell or terminal tool by default; git write commands (`commit`, `add`, `checkout`, `merge`, `rebase`, `reset`, `push`); build commands; deploy commands; package-manager install or update; the `write`/`delete` actions of `manage_rules` and `manage_skills`; `workspace_index` `refresh` (writes `$DSH_HOME/projects` and the current workspace's `AGENTS.md` block); any tool that creates or changes a file under the checkout |
+| `read` | `read`, `glob`, `grep`; session search, event read, trace; memory search and read; `workspace_sessions`, `workspace_tasks` read, `workspace_message` read, `workspace_artifacts` list and resolve, `read_inputs`; the `list` and `read` actions of `manage_rules` and `manage_skills`; `workspace_index` `status`/`check` |
 | `exempt` | Control-plane state that must remain writable while a worker holds the lease: `memory_write` into the memory store, `workspace_tasks` task and receipt writes, `workspace_message` journal writes, `workspace_records` writes and its projections, lease and audit files. These writes are version-guarded or append-only and are not source changes |
 
 ### 4.2 Shell commands

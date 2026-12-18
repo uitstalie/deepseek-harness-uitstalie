@@ -621,7 +621,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
-| `@deepseek-ai/dsh-tool-dsh-store` | no | The .dsh domain tools (manage_rules and manage_skills) and the read-only sidebar Remote over the store atom's dshStore service |
+| `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
 | `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, intent cards, messages, and artifact references scoped to one registered workspace |
 

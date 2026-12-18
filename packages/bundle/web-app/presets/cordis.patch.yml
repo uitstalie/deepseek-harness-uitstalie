@@ -162,6 +162,7 @@
                 - cordis_inspect
                 - manage_rules
                 - manage_skills
+                - workspace_index
                 - workspace_records
                 - read_inputs
                 - memory_search

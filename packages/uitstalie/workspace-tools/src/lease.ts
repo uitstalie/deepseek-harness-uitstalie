@@ -113,7 +113,7 @@ const PROFILE_PLUGIN_ACTIONS: ReadonlySet<string> = new Set([
 
 /** Tools whose class comes from the call's action rather than from the name alone. */
 const ACTION_SCOPED_TOOLS: ReadonlySet<string> = new Set([
-  'workspace_sessions', 'persona_state', 'plugin_manager', 'manage_rules', 'manage_skills',
+  'workspace_sessions', 'persona_state', 'plugin_manager', 'manage_rules', 'manage_skills', 'workspace_index',
 ])
 
 /** Domain `.dsh` actions that only read the store. */
@@ -160,6 +160,9 @@ export function classifyLeaseTool(name: string, args: unknown, declared?: LeaseC
   }
   if (name === 'manage_rules' || name === 'manage_skills') {
     return action !== undefined && STORE_READ_ACTIONS.has(action) ? 'read' : 'write'
+  }
+  if (name === 'workspace_index') {
+    return action === 'status' || action === 'check' ? 'read' : 'write'
   }
   if (declared !== undefined) return declared
   return 'write'
