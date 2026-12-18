@@ -1,7 +1,7 @@
 /**
  * Pure rules of message queue governance: pure-ack detection, thread loop
- * breaking, queue TTL evaluation, and digest rendering. The tool and the reply
- * gate share these predicates so both read a delivery the same way.
+ * breaking, queue TTL evaluation, and digest rendering. The message tool reads
+ * these predicates so deliveries are judged the same way.
  * @module @deepseek-ai/dsh-workspace-tools/message-governance
  */
 
