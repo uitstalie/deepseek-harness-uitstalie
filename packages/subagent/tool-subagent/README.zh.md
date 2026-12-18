@@ -66,7 +66,7 @@ kind: "package-reference"
 <a id="selecting-a-child-preset"></a>
 ### 选择子级 preset
 
-设置 `agentPreset`，为每个子级指定默认的独立 preset。设置 `allowedAgentPresets`，允许模型通过 `agent_preset` 选择 id；没有此白名单时，模型不能覆盖配置中的选择。空名单让 `agent_preset` 不进入 schema，同时启用部署默认值。只有进程内 spawn 支持这些选项；fork 与外部后端会拒绝它们。
+设置 `agentPreset`，为每个子级指定默认的独立 preset。设置 `allowedAgentPresets`，允许模型通过 `agent_preset` 选择 id；没有此白名单时，模型不能覆盖配置中的选择。空名单让 `agent_preset` 不进入 schema，同时启用部署默认值。白名单非空时，`agent_preset` 参数与工具说明让模型在某个允许的 preset 比默认值更适合任务时考虑指定它，每个可见的此类工具还会贡献一个带同样提示的 `tool:subagent:preset:<toolName>` 提示词段。白名单缺席或为空时不添加这些文本。只有进程内 spawn 支持这些选项；fork 与外部后端会拒绝它们。
 
 重复或空 preset id 在加载时被拒绝。调用启动子级时解析选中的 preset；未知或无法加载的 preset 返回出错的工具结果，不会启动子级。创建父 Agent 或切换其 preset 时不解析子级引用。两个选择字段都省略时，工具不要求 preset 服务，子级加入父方当前 preset 代际。已配置 preset 选择且没有 `agentPreset` 时，新 spawn 子级使用 `subagent-slim`；显式 `agentPreset` 覆盖该默认值。模型省略选择时使用得到的默认值；显式 id 挂载当前可用代际，即使与父方 id 相同。非空白名单之外的模型 `agent_preset` 返回 `PRESET_NOT_ALLOWED`；空名单以 `PRESET_SELECTION_DISABLED` 拒绝每个显式 id。
 
@@ -141,11 +141,11 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-生成的默认 [`subagent` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-subagent) 在提供方存在时以配置的工具名公开。设置了 `modelSelection` 的实例在每个 Session 中都会增加 `provider`、`model`、`reasoning_effort`。`provider` 的说明要求仅在任务需要指定模型时才同时填写 `provider` 和 `model`。同一实例启用 `modelDiscovery` 时，它还指明 provider id 取自 `list_subagent_models`。非空 `allowedAgentPresets` 增加 `agent_preset` 枚举及默认选择的引导。上下文继承和继续执行能力决定任务与后续工作描述。Agent 限制作用于继承自 preset 的委派工具的 schema、使用指引与执行入口，恢复历史 `toolFilter` 覆盖时也相同；同级 Agent 不受影响。preset 选择提示仅依赖工具配置，因此不依赖其他 preset 的声明顺序。
+生成的默认 [`subagent` schema](../../../docs/tool-catalog.zh.md#deepseek-aidsh-tool-subagent) 在提供方存在时以配置的工具名公开。设置了 `modelSelection` 的实例在每个 Session 中都会增加 `provider`、`model`、`reasoning_effort`。`provider` 的说明要求仅在任务需要指定模型时才同时填写 `provider` 和 `model`。同一实例启用 `modelDiscovery` 时，它还指明 provider id 取自 `list_subagent_models`。非空 `allowedAgentPresets` 增加 `agent_preset` 枚举，在参数说明与工具说明中指明何时选择允许的 preset，并在该工具可见时贡献一个 `tool:subagent:preset:<toolName>` 提示词段。上下文继承和继续执行能力决定任务与后续工作描述。Agent 限制作用于继承自 preset 的委派工具的 schema、使用指引与执行入口，恢复历史 `toolFilter` 覆盖时也相同；同级 Agent 不受影响。preset 选择提示仅依赖工具配置，因此不依赖其他 preset 的声明顺序。
 
 #### Token 影响
 
-每次父级请求承担固定 schema 成本，其中包括可选的 `name` 字段；`modelSelection` 会增加三个可选路由字段，非空 preset 白名单则增加一个枚举参数及默认值引导。每个工具实例增加一份 schema；这些委派工具共享一个简短系统提示词段。
+每次父级请求承担固定 schema 成本，其中包括可选的 `name` 字段；`modelSelection` 会增加三个可选路由字段，非空 preset 白名单则增加一个带选择引导的枚举参数，并为每个可见的此类工具增加一个预设选择提示词段。每个工具实例增加一份 schema；这些委派工具共享一个简短系统提示词段。
 
 #### KV Cache 影响
 
@@ -169,7 +169,7 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-每个委派工具都以 `tool:subagent` 作为其 `guidance`，因此同一组合中的委派工具共享一个委派与协作段。该段按名称顺序列出该 Agent 可以调用的委派工具，指示模型一起启动相互独立的委派，并在它们运行时继续工作；当只剩等待它们的结果时，结束本轮，而不是休眠或轮询。结束本轮之所以可行，是因为子代理结束后会通知父级，而通知到达空闲父级会起一次独立的模型请求；在子代理继续推进期间，宿主交替等待 `agent.whenIdle()` 与 `waitForChildren(agent)`（[`dsh-subagent`](../subagent/README.zh.md)、[`session.ts`](../../acp/acp/src/session.ts)）。提供方不可用的工具，或该 Agent 的作用域所限制的工具，都不列入其中；该 Agent 无法调用任何委派工具时不出现使用指引。`subagent` 和 `subagent_fork` 都已挂载且并发上限为默认值 `8` 时，文本为：
+每个委派工具都以 `tool:subagent` 作为其 `guidance`，因此同一组合中的委派工具共享一个委派与协作段。该段按名称顺序列出该 Agent 可以调用的委派工具，指示模型一起启动相互独立的委派，并在它们运行时继续工作；当只剩等待它们的结果时，结束本轮，而不是休眠或轮询。结束本轮之所以可行，是因为子代理结束后会通知父级，而通知到达空闲父级会起一次独立的模型请求；在子代理继续推进期间，宿主交替等待 `agent.whenIdle()` 与 `waitForChildren(agent)`（[`dsh-subagent`](../subagent/README.zh.md)、[`session.ts`](../../acp/acp/src/session.ts)）。提供方不可用的工具，或该 Agent 的作用域所限制的工具，都不列入其中；该 Agent 无法调用任何委派工具时不出现使用指引。非空 `allowedAgentPresets` 的委派工具还会增加 `tool:subagent:preset:<toolName>` 段，提醒模型在某个允许的 preset 比默认值更适合任务时考虑指定它；该工具被隐藏或被遮蔽时，该段渲染为空。`subagent` 和 `subagent_fork` 都已挂载且并发上限为默认值 `8` 时，文本为：
 
 ##### 工具指导 section
 
@@ -181,11 +181,11 @@ Bash, formatters, code generators, and scripts can overwrite concurrent edits wi
 
 #### Token 影响
 
-Agent 可以调用委派工具时，每个父级请求包含两段使用指引，列出可调用的委派工具和共享文件协作规则；受限的委派工具不会列出，Agent 无法调用任何委派工具时不发送该段。
+Agent 可以调用委派工具时，每个父级请求包含两段使用指引，列出可调用的委派工具和共享文件协作规则；受限的委派工具不会列出，Agent 无法调用任何委派工具时不发送该段。一个可见且 preset 白名单非空的委派工具会增加一句简短的预设选择提示。
 
 #### KV Cache 影响
 
-可见工具名和配置的并发上限不变时，前缀保持稳定；每次组装提示词都会读取当前上限。
+可见工具名、配置的并发上限与 preset 白名单不变时，前缀保持稳定；每次组装提示词都会读取当前上限。
 
 ### 运行时深度上下文
 

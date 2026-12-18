@@ -70,6 +70,12 @@ async function setup(config: Omit<tool.Config, 'provider'>, providerConfig: Part
 
 const args = { description: 'review task', prompt: 'Review this change.' }
 
+/** Read the model-visible system prompt text. */
+async function promptText(ctx: Context): Promise<string> {
+  const assembly = await ctx.systemPrompt.assemble()
+  return assembly.sections.map(section => section.text).join('\n')
+}
+
 describe('spawn preset selection', () => {
   it.each([false, true])('selects presets with modelSelection=%s and enforces route authorization', async (modelSelection) => {
     const { ctx, onStart } = await setup({
@@ -80,6 +86,14 @@ describe('spawn preset selection', () => {
     expect(JSON.stringify(schema)).toContain('agent_preset')
     expect(schema).toHaveProperty('parameters.properties.agent_preset.enum', ['writer', 'reviewer'])
     expect(schema?.parameters.properties).toHaveProperty('agent_preset')
+    expect(schema?.description).toContain('Consider setting `agent_preset` when an allowed agent preset fits the task better than the default.')
+    expect(schema).toHaveProperty(
+      'parameters.properties.agent_preset.description',
+      'Agent preset for this child. Set it when an allowed preset fits the task better than the default; omit to use subagent-slim.',
+    )
+    expect(await promptText(ctx)).toContain(
+      'When calling `subagent`, consider whether one of the allowed agent presets fits the task better than the default',
+    )
     expect(Object.hasOwn(schema!.parameters.properties!, 'model')).toBe(modelSelection)
     expect((await callSubagent(ctx, { ...args, agent_preset: 'reviewer' })).isError).not.toBe(true)
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({
@@ -95,6 +109,7 @@ describe('spawn preset selection', () => {
   it('uses a default without exposing a model selector', async () => {
     const { ctx, onStart } = await setup({ agentPreset: 'reviewer' })
     expect(JSON.stringify(ctx.tools.getAll().map(tool => projectToolSchema(tool, true)))).not.toContain('agent_preset')
+    expect(await promptText(ctx)).not.toContain('agent_preset')
     await callSubagent(ctx, args)
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'reviewer' }))
     const forced = await callSubagent(ctx, { ...args, agent_preset: 'writer' })
@@ -137,12 +152,28 @@ describe('spawn preset selection', () => {
     const { ctx, onStart } = await setup({ allowedAgentPresets: [] })
     const schema = ctx.tools.getAll().find(entry => entry.name === 'subagent')
     expect(JSON.stringify(projectToolSchema(schema!, true))).not.toContain('agent_preset')
+    expect(await promptText(ctx)).not.toContain('agent_preset')
+    expect(schema?.description).not.toContain('agent_preset')
     expect((await callSubagent(ctx, args)).isError).not.toBe(true)
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'subagent-slim' }))
     const forced = await callSubagent(ctx, { ...args, agent_preset: 'actor' })
     expect(forced.isError).toBe(true)
     expect(forced.error?.info).toEqual({ name: 'SubagentError', code: 'PRESET_SELECTION_DISABLED' })
     expect(onStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows preset advice only while the tool with a non-empty allowlist is visible', async () => {
+    const { ctx } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] })
+    const { agent } = await ctx.agents.create({ sessionId: brandString<SessionId>('preset-advice-scope') })
+    const sectionText = async (viewer?: Agent) => (
+      await ctx.systemPrompt.assemble(viewer === undefined ? undefined : assembleContextFor(viewer))
+    ).sections.find(section => section.name === 'tool:subagent:preset:subagent')?.text
+    expect(await sectionText()).toContain('When calling `subagent`')
+    expect(await sectionText(agent)).toContain('When calling `subagent`')
+    const remove = agent.ctx.tools.restrict({ deny: ['subagent'] })
+    expect(await sectionText(agent) ?? '').toBe('')
+    remove()
+    expect(await sectionText(agent)).toContain('When calling `subagent`')
   })
 
   it.each([

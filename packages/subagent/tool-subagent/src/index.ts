@@ -215,6 +215,7 @@ export function apply(ctx: Context, config: Config): void {
     const wording = providerWording(subagentProvider.inheritsParentContext)
     const providerRouteDefaults = subagentProvider.agentRouteDefaults
     const providerSource = config.modelDiscovery === true ? ' Use a provider id listed by `list_subagent_models`.' : ''
+    const presetGuidance = presets.guidance(toolName)
     // Delegation is a root capability: a delegated child neither fans out again
     // nor pays for the route fields of a tool it cannot call.
     const definition = { ...defineTool({
@@ -232,6 +233,9 @@ export function apply(ctx: Context, config: Config): void {
         + (subagentProvider.continuable === true
           ? ' Use `send_message` to steer it while running or continue its conversation after it finishes.'
           : ' This backend does not accept follow-up messages.')
+        + (presetGuidance === undefined
+          ? ''
+          : ' Consider setting `agent_preset` when an allowed agent preset fits the task better than the default.')
         + (modelSelectionEnabled && subagentProvider.inheritsParentContext
           ? ' Changing the route can prevent provider-side reuse of the inherited conversation prefix.'
           : ''),
@@ -364,7 +368,21 @@ export function apply(ctx: Context, config: Config): void {
         return { kind: 'activation' as const, name: started.name }
       },
     }), minRole: 'agent' as const }
-    const disposeTool = ctx.effect(() => ctx.tools.register(definition))
+    const disposeTool = ctx.effect(() => {
+      const disposeRegistration = ctx.tools.register(definition)
+      const disposePresetGuidance = presetGuidance === undefined
+        ? undefined
+        : ctx.systemPrompt.section({
+          name: `${DELEGATION_SECTION}:preset:${toolName}`,
+          order: ctx.systemPrompt.getSectionOrder('TOOL_SUBAGENT'),
+          interpolate: false,
+          text: context => ctx.tools.get(toolName, context.scope) === definition ? presetGuidance : '',
+        })
+      return () => {
+        disposePresetGuidance?.()
+        disposeRegistration()
+      }
+    })
     // oxlint-disable-next-line typescript/no-misused-promises -- Tool and guidance disposal are synchronous.
     mounted = { subagentProvider, definition, disposeTool }
   }

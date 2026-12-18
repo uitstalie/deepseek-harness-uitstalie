@@ -66,7 +66,7 @@ For every backend, the runtime automatically delivers the completion notice if t
 <a id="selecting-a-child-preset"></a>
 ### Selecting a child preset
 
-Set `agentPreset` to give every child an independent preset by default. Set `allowedAgentPresets` to let the model choose an id through `agent_preset`; without this allowlist, the model cannot override the configured choice. An empty allowlist keeps `agent_preset` out of the schema while enabling the deployment default. Only in-process spawn supports these options; fork and external backends reject them.
+Set `agentPreset` to give every child an independent preset by default. Set `allowedAgentPresets` to let the model choose an id through `agent_preset`; without this allowlist, the model cannot override the configured choice. An empty allowlist keeps `agent_preset` out of the schema while enabling the deployment default. With a non-empty allowlist, the `agent_preset` parameter and tool description tell the model to consider an allowed preset when it fits the task better than the default, and each visible such tool contributes a `tool:subagent:preset:<toolName>` prompt section with the same advice. An absent or empty allowlist adds none of that text. Only in-process spawn supports these options; fork and external backends reject them.
 
 Duplicate or empty preset ids fail at load. The selected preset is resolved when a call starts the child; an unknown or unloadable preset returns an errored tool result without starting a child. Creating a parent Agent or switching its preset does not resolve child references. Without either selection field, the tool does not require the preset service and children join the parent's current preset revision. With preset selection configured and no `agentPreset`, a fresh-spawn child starts on `subagent-slim`; an explicit `agentPreset` overrides that default. An omitted model choice uses the resulting default, and an explicit id mounts the currently available revision, even when it matches the parent's id. A model-supplied `agent_preset` outside a non-empty allowlist returns `PRESET_NOT_ALLOWED`; an empty allowlist rejects every explicit id with `PRESET_SELECTION_DISABLED`.
 
@@ -141,11 +141,11 @@ Read these pages when the package-level contract is not enough; they move from t
 
 #### What the model sees
 
-The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. A non-empty `allowedAgentPresets` adds the `agent_preset` enum and guidance for the default selection. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets' declaration order.
+The generated default [`subagent` schema](../../../docs/tool-catalog.md#deepseek-aidsh-tool-subagent) appears under the configured tool name while its provider exists. An instance with `modelSelection` adds `provider`, `model`, and `reasoning_effort` in every Session. The `provider` description asks for `provider` and `model` together only when the task requires a specific model. It names `list_subagent_models` as the source of provider ids when the same instance enables `modelDiscovery`. A non-empty `allowedAgentPresets` adds the `agent_preset` enum, describes when to choose an allowed preset in the parameter and tool descriptions, and contributes a `tool:subagent:preset:<toolName>` prompt section while that tool is visible. Context inheritance and continuation support determine task and follow-up descriptions. Agent restrictions apply to inherited preset delegation tools in schemas, guidance, and execution, including when historical `toolFilter` overrides are restored; sibling Agents remain unaffected. Preset-selection guidance depends only on the tool configuration, so it does not depend on other presets' declaration order.
 
 #### Token effect
 
-Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while a non-empty preset allowlist adds one enum parameter and default guidance. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
+Fixed schema cost per parent request, including the optional `name` field; `modelSelection` adds three optional route fields, while a non-empty preset allowlist adds one enum parameter with selection guidance and one visible preset-selection prompt section per such tool. Each tool instance adds one schema; the delegation tools share one short system-prompt section.
 
 #### KV Cache effect
 
@@ -169,7 +169,7 @@ The schema is prefix-stable across adapter registration and catalog changes. Eac
 
 #### What the model sees
 
-Every delegation tool carries `tool:subagent` as its `guidance`, so the delegation tools of one composition share one delegation and collaboration section, which lists, in name order, the delegation tools the Agent can call and instructs the model to start independent delegations together and keep working while they run, and to end its turn instead of sleeping or polling when only waiting for their results remains. Ending the turn works because a settled child notifies its parent and a notice that reaches an idle parent starts one independent model request; hosts that keep children progressing alternate `agent.whenIdle()` and `waitForChildren(agent)` ([`dsh-subagent`](../subagent/README.md), [`session.ts`](../../acp/acp/src/session.ts)). A tool whose provider is unavailable or that the Agent's scope restricts is omitted, and no guidance appears when the Agent can call none. With both `subagent` and `subagent_fork` mounted and the default concurrency limit of `8`, the text is:
+Every delegation tool carries `tool:subagent` as its `guidance`, so the delegation tools of one composition share one delegation and collaboration section, which lists, in name order, the delegation tools the Agent can call and instructs the model to start independent delegations together and keep working while they run, and to end its turn instead of sleeping or polling when only waiting for their results remains. Ending the turn works because a settled child notifies its parent and a notice that reaches an idle parent starts one independent model request; hosts that keep children progressing alternate `agent.whenIdle()` and `waitForChildren(agent)` ([`dsh-subagent`](../subagent/README.md), [`session.ts`](../../acp/acp/src/session.ts)). A tool whose provider is unavailable or that the Agent's scope restricts is omitted, and no guidance appears when the Agent can call none. A delegation tool with a non-empty `allowedAgentPresets` also adds a `tool:subagent:preset:<toolName>` section that asks the model to consider an allowed preset when it fits the task better than the default; that section renders empty while the tool is hidden or shadowed. With both `subagent` and `subagent_fork` mounted and the default concurrency limit of `8`, the text is:
 
 ##### Tool-guidance section
 
@@ -181,11 +181,11 @@ Bash, formatters, code generators, and scripts can overwrite concurrent edits wi
 
 #### Token effect
 
-Two guidance paragraphs per parent request whose Agent can call a delegation tool, listing the callable delegation tools and the shared-file coordination rules; a restricted delegation tool is left out, and no section is sent when the Agent can call none.
+Two guidance paragraphs per parent request whose Agent can call a delegation tool, listing the callable delegation tools and the shared-file coordination rules; a restricted delegation tool is left out, and no section is sent when the Agent can call none. A visible delegation tool with a non-empty preset allowlist contributes one additional short preset-selection sentence.
 
 #### KV Cache effect
 
-Prefix-stable while the visible tool names and configured concurrency limit are unchanged; each prompt assembly reads the current limit.
+Prefix-stable while the visible tool names, configured concurrency limit, and preset allowlists are unchanged; each prompt assembly reads the current limit.
 
 ### Runtime depth context
 

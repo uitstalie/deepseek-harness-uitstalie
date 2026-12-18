@@ -56,8 +56,18 @@ export class SubagentPresetSelection {
 
   /** Model-visible selection and default guidance. */
   get description(): string {
-    const fallback = `Omit to use ${this.config.agentPreset ?? DEFAULT_AGENT_PRESET}.`
-    return `Agent preset for this child. ${fallback}`
+    const fallback = this.config.agentPreset ?? DEFAULT_AGENT_PRESET
+    return `Agent preset for this child. Set it when an allowed preset fits the task better than the default; omit to use ${fallback}.`
+  }
+
+  /**
+   * Model-visible prompt advice for a tool whose schema exposes `agent_preset`.
+   * @param toolName - Model-visible delegation tool name.
+   * @returns Guidance text, or undefined when no allowlist offers a choice.
+   */
+  guidance(toolName: string): string | undefined {
+    if (this.choices === undefined) return undefined
+    return `When calling \`${toolName}\`, consider whether one of the allowed agent presets fits the task better than the default; if so, set \`agent_preset\` to that preset's id.`
   }
 
   /**
