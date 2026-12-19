@@ -3,17 +3,17 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design-placeholder:
-  en: 9cbbdd2a970ef639
-  zh: 4dd16fc1016f4b61
+  en: 5dbf2642b1fc9957
+  zh: 31709c5b023732f1
 /v4-5-design-placeholder/optimization-items:
   en: 19c3cdddb304f6fe
   zh: ad1ff9416be19fe8
 /v4-5-design-placeholder/optimization-items/old-session-first-open-unload-policy:
-  en: 7687df8aa9f11ff3
-  zh: b1e98a111d56ce98
+  en: 3090b4b098a3998f
+  zh: 0c18d3fbec1f1d4e
 /v4-5-design-placeholder/optimization-items/necessity-of-the-intent-check-tools:
-  en: b10958773354eed6
-  zh: ce3b8ede59a84ccb
+  en: d279195c67c790a4
+  zh: 20ef5cb9ed2e0945
 /v4-5-design-placeholder/optimization-items/writing-rules-and-retrieval-as-a-standalone-plugin:
-  en: 1c9bb7a48c8a9e16
-  zh: 726a2f5b95439262
+  en: 80d5403f4f7fbe25
+  zh: 5c5fe105d154244e
