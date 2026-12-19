@@ -24,7 +24,7 @@
 
 现在工作区 role 只有 `agent | super`（`spec.ts:31-40`、`index.ts:265`）；9 个无 role 的记录解析为 agent，role 决定 super 授权（[agent 角色模型](../design/agent-role-model-20261114.md:21)）。
 
-06 只给了**会话**的三值回落（`super`→super、`agent`→actor、`subagent`→subagent-slim，[06-工具分类表](../design/v4/06-工具分类表.md:114)），没有定义工作区注册表能写哪些档位名（是否允许 reviewer / subagent-slim），也没有定义 9 个无 role 的工作区迁成 `actor` 还是保留空 role。这不是格式迁移：写错会改授权面。
+原 06（现迁入 02 第五节与工具目录）只给了**会话**的三值回落（`super`→super、`agent`→actor、`subagent`→subagent-slim，[02-设计判断](../design/v4/02-设计判断.md)），没有定义工作区注册表能写哪些档位名（是否允许 reviewer / subagent-slim），也没有定义 9 个无 role 的工作区迁成 `actor` 还是保留空 role。这不是格式迁移：写错会改授权面。
 
 ## 没有开始的部分
 

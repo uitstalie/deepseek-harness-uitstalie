@@ -87,7 +87,7 @@
 | `feature.workspaceSlots` | `true` | `true` | `feature.workspaceSlots` | `ui-workspace` 的 `apply` 首句 | 与 upstream 布局一致 |
 | `feature.catalogEntries` | `true` | 无 | 无 | 生成器参数（无运行期 API） | 输出等同 upstream |
 
-「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；六个有运行时层的开关里，只有 `softToolPolicy` 与 `agentInstructions` 当前树里有消费点，其余四个的打开不改变行为——偏差对账见 [2026-12-08-差距复查.md](2026-12-08-差距复查.md) 的 F 系列。
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；六个有运行时层的开关里，只有 `softToolPolicy` 与 `agentInstructions` 当前树里有消费点，其余四个的打开不改变行为——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 
