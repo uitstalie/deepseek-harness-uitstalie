@@ -650,9 +650,13 @@ export function defineTool<const S extends ParameterSchemaSpec, const O extends 
  * @param detachParameters - copy parameters for a caller-owned inspection result.
  * @param deferred - request deferred definition loading for this request; a
  *   registry-scoped deferral adds the marker without changing the definition.
+ * @param activated - the scope lifted the definition's own `deferLoading`
+ *   request; an explicit scope deferral still marks the schema deferred.
  * @returns the model-facing schema fields.
  */
-export function projectToolSchema(definition: ToolDefinition, detachParameters: boolean, deferred = false): ToolSchema {
+export function projectToolSchema(
+  definition: ToolDefinition, detachParameters: boolean, deferred = false, activated = false,
+): ToolSchema {
   const { name, description, parameters, deferLoading } = definition
   const detached = detachParameters ? snapshotJsonValue(parameters) : parameters
   if (detached === undefined) throw new Error(`tool "${name}" parameters must be lossless JSON before schema projection`)
@@ -660,6 +664,6 @@ export function projectToolSchema(definition: ToolDefinition, detachParameters: 
     name,
     description,
     parameters: detached,
-    ...deferLoading === true || deferred ? { deferLoading: true as const } : {},
+    ...deferred || (deferLoading === true && !activated) ? { deferLoading: true as const } : {},
   }
 }

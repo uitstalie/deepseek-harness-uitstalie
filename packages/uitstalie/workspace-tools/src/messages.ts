@@ -264,7 +264,7 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
       + 'to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user '
       + 'instruction change. Attach files with `references` (artifact ids), never pasted content. '
       + 'A delivered message starts with a `[workspace_message]` header naming the sender\'s role, Session, workspace, '
-      + 'and task, so the receiver replies to that Session with `workspace_message.send`; a dispatched Session never '
+      + 'and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never '
       + 'asks the user directly. To declare that no reply is required, begin the body with a line '
       + '`reply-required: no`. '
       + '`read` returns one message by id or a page filtered by target session. '
@@ -1484,7 +1484,7 @@ function deliveryHeader(
     + '\n'
     + (taskId === undefined ? 'No task bound' : `Task ${taskId}`)
     + (meta === undefined ? '' : ` · seq ${String(meta.deliverySeq)} · message ${meta.messageId}`)
-    + ` · reply to ${sourceSessionId} with workspace_message.send`
+    + ` · reply to ${sourceSessionId} with workspace_message_send`
     + (meta?.replyTo === undefined ? '' : `\nre: ${meta.replyTo}`)
 }
 

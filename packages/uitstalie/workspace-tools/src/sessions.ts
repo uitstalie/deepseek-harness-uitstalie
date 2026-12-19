@@ -1622,7 +1622,7 @@ async function admit(
  */
 function deliveryHeader(workspace: Workspace, role: AgentRole, sourceSessionId: string): string {
   return `[workspace_session] from ${role} ${sourceSessionId} in ${workspace.title} (${String(workspace.id)})\n`
-    + `reply to ${sourceSessionId} with workspace_message.send`
+    + `reply to ${sourceSessionId} with workspace_message_send`
 }
 
 /**

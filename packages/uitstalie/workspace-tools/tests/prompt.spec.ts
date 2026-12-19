@@ -55,7 +55,7 @@ test('the pointer names the workspace count and the action that lists them', () 
   const one = workspaceDirectoryText(ctx)
   expect(one).toContain('1 registered workspace (')
   expect(one).toContain('a subdirectory is not a workspace')
-  expect(one).toContain('action: "list_workspaces"')
+  expect(one).toContain('`workspace_sessions_list_workspaces`')
 
   registry.add(workspace('ws-b', 'B'))
   expect(workspaceDirectoryText(ctx)).toContain('2 registered workspaces (')
@@ -74,4 +74,11 @@ test('the routing rules state the reply, question, and dispatch rules', () => {
   expect(text).toContain('wait for that turn to end')
   expect(text).toContain('do not use a queued message as a substitute for an interrupt')
   expect(text).toContain('`admitted` and `accepted` mean the host accepted the delivery, not that the target read it')
+  for (const name of [
+    'workspace_message_send', 'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_get',
+    'workspace_sessions_stop', 'workspace_sessions_abort',
+  ]) expect(text).toContain(`\`${name}\``)
+  expect(text).not.toContain('workspace_message.send')
+  expect(text).not.toContain('workspace_sessions get')
+  expect(text).not.toContain('workspace_sessions.run')
 })

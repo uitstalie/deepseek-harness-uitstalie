@@ -68,7 +68,7 @@ export function askUserQuestionPlusTool(ctx: Context): ToolDefinition {
     description:
       'Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. '
       + 'When a non-super turn was started by another agent (a `[workspace_message]` or `[workspace_session]` header), '
-      + 'this tool refuses: send the question to that Session with `workspace_message.send` instead, because the super '
+      + 'this tool refuses: send the question to that Session with `workspace_message_send` instead, because the super '
       + 'agent is the only party that talks to the person. A super-agent turn always reaches the person.',
     parameters: askUserQuestionParameters,
     output: {
@@ -88,7 +88,7 @@ export function askUserQuestionPlusTool(ctx: Context): ToolDefinition {
       if (dispatcher !== undefined) {
         throw new WorkspaceQuestionError(
           `this turn was started by a workspace request from Session ${dispatcher}; do not ask the user directly. `
-          + `Send the question to ${dispatcher} with workspace_message.send, then end your turn; the reply arrives `
+          + `Send the question to ${dispatcher} with workspace_message_send, then end your turn; the reply arrives `
           + 'as your next turn. Do not sleep or poll for it; the super agent is the only party that talks to the person.',
           'WORKSPACE_QUESTION_FORWARDED',
         )

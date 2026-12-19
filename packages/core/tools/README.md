@@ -89,7 +89,7 @@ A provider whose tool depends on Agent state includes an `AgentToolRegistry` (ex
 
 ### Restrict tools per agent
 
-`ctx.tools.restrict(filter)` applies an allow or deny mask to the tools one agent inherits, including tools an ancestor includes from another registry; masks intersect, the scope's own registrations and inclusions stay visible, and the restriction lifts when disposed. An `allow` name must be inherited, while `deny` accepts a name nothing offers yet. Roots apply the mask to their entries and program bindings, and a restricted tool's `guidance` stops rendering for that agent. A policy that must match the definition that executed reads `exec.definition`. `projectToolSchema()` returns a definition's model-facing schema without its callbacks.
+`ctx.tools.restrict(filter)` applies an allow or deny mask to the tools one agent inherits, including tools an ancestor includes from another registry; masks intersect, the scope's own registrations and inclusions stay visible, and the restriction lifts when disposed. An `allow` name must be inherited, while `deny` accepts a name nothing offers yet. Roots apply the mask to their entries and program bindings, and a restricted tool's `guidance` stops rendering for that agent. A policy that must match the definition that executed reads `exec.definition`. `ctx.tools.defer(names)` marks low-frequency tools deferred for the calling scope, while `ctx.tools.activate(names)` lifts a definition's own `deferLoading` marker for that scope; an explicit `defer()` still wins. `projectToolSchema()` returns a definition's model-facing schema without its callbacks.
 
 ### Enforce policy on calls
 

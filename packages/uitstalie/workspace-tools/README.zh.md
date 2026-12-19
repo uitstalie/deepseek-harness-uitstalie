@@ -41,9 +41,9 @@ kind: "package-reference"
 
 工作区复合工具及其投影、`workspace_records` 与治理类工具以 `minRole: 'subagent'` 注册；`read_inputs` 以 `minRole: 'super'` 注册；调用者的工作区是默认作用域。读取对能看到该工具的每个 agent 开放；变更在工具内部检查调用者角色。
 
-每个复合工具还为每个动作投影一个细粒度工具，名为 `<composite>_<action>`（例如 `workspace_sessions_run` 或 `workspace_tasks_receipt`）。投影固定动作、只保留该动作的参数，并声明自己的 `minRole`（读取为 `subagent`，变更为 `agent`），因此 preset 可以只放行一个动作而不必承担复合 schema。复合工具名保留一个版本作为弃用别名；两种形式调用同一实现。
+每个复合工具还为每个动作投影一个细粒度工具，名为 `<composite>_<action>`（例如 `workspace_sessions_run` 或 `workspace_tasks_receipt`）。投影固定动作、只保留该动作的参数，并声明自己的 `minRole`（读取为 `subagent`，变更为 `agent`），因此 preset 可以只放行一个动作而不必承担复合 schema。工具面保留全部动作集时仍注册并使用复合工具；两种形式调用同一实现。
 
-投影以 `deferLoading: true` 声明：注册表保留它，但首次请求只在 tool addition 激活时才加载，因此拆分不会放大既有工具面。
+投影以 `deferLoading: true` 声明：注册表默认保持延后，preset 的 `tool-face` 会激活其 `allow` 名单点名的投影，使它们在该工具面的首次请求即加载；未放行该投影的工具面永远不会加载它，因此拆分不会放大该工具面。
 
 | 工具 | 动作 | 结果 |
 |---|---|---|
@@ -146,7 +146,7 @@ kind: "package-reference"
 
 #### Token 影响
 
-agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。五个复合 schema 携带 action 枚举、过滤器、卡条目、覆盖与对齐，是这项贡献中最大的固定部分；`workspace_records` 为每个 agent 增加它的四动作 schema，super agent 再多付一份 `read_inputs` schema。只放行投影的 preset 仅看到该动作的参数；随附的档位 preset 仍保留复合别名，因此它们的工具面在别名退役前保持不变。
+agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。五个复合 schema 携带 action 枚举、过滤器、卡条目、覆盖与对齐，是这项贡献中最大的固定部分；`workspace_records` 为每个 agent 增加它的四动作 schema，super agent 再多付一份 `read_inputs` schema。只放行投影的 preset 仅看到该动作的参数，并通过其工具面立即加载被放行的投影；commander 档使用经审计挑出的投影，完整 creator 面仍保留复合工具。
 
 #### KV 缓存影响
 

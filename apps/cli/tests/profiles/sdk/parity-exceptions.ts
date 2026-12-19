@@ -169,24 +169,24 @@ const presetSkills: readonly ParityException[] = [
  */
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
   standard: [...graphicalContext, ...localPresetSections, ...localPresetTools, ...presetSkills],
-  chat: [{ kind: 'tool', key: 'workspace_message', side: 'desktop', reason: workspaceSurface }],
+  chat: [{ kind: 'tool', key: 'workspace_message_send', side: 'desktop', reason: workspaceSurface }],
   ptc: [
     ...graphicalContext, ...localPresetSections, ...presetSkills,
     { kind: 'section', key: 'tools:sdk', reason: 'Desktop includes its branch-local Host tools in the programmatic tool catalog; the SDK catalog carries only the upstream composition.' },
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
-    ...localPresetSections, ...presetTools(['workspace_message']),
+    ...localPresetSections, ...presetTools(['workspace_message_send']),
   ],
   cordis: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message'])],
+  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_send'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message', 'workspace_sessions', 'workspace_tasks', 'workspace_records']),
+    ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
   ],
   allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message'])],
-  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message'])],
+  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_send'])],
+  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_send'])],
 }
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'

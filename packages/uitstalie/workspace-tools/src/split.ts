@@ -3,7 +3,9 @@
  *
  * Each projection fixes one `action` and keeps only that action's parameters,
  * so a preset can allow one action without paying for the composite schema.
- * The composite tools stay registered as one-release aliases.
+ * The composite tools stay registered beside the projections for presets
+ * whose face keeps the full action set; both forms call the same
+ * implementation.
  * @module @deepseek-ai/dsh-workspace-tools/split
  */
 
@@ -42,7 +44,8 @@ export function actionTools(base: ToolDefinition, splits: readonly ActionSplit[]
     parameters: actionParameters(base, split.fields),
     minRole: split.minRole,
     // Opt-in projection: registered everywhere, loaded only once a request
-    // activates it, so the split never enlarges a first-request face.
+    // activates it (a preset tool-face activates its declared allow list), so
+    // the split never enlarges a first-request face that does not allow it.
     deferLoading: true,
     async execute(args, exec) {
       return await base.execute(typeof args === 'object' && args !== null ? { ...args, action: split.action } : args, exec)

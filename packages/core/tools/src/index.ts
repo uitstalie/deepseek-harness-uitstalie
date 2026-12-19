@@ -59,6 +59,7 @@ class ToolLayer implements ScopeLayer {
   readonly includes = new AnonymousEntries<ToolSource>()
   readonly restrictions = new AnonymousEntries<CompiledToolRestriction>()
   readonly deferrals = new AnonymousEntries<ReadonlySet<string>>()
+  readonly activations = new AnonymousEntries<ReadonlySet<string>>()
 
   constructor(scope: ScopeKey | undefined) {
     this.tools = new NamedEntries(name => new Error(scope === undefined
@@ -68,7 +69,8 @@ class ToolLayer implements ScopeLayer {
 
   /** Whether every contribution table in this layer is empty. */
   isEmpty(): boolean {
-    return this.tools.isEmpty() && this.includes.isEmpty() && this.restrictions.isEmpty() && this.deferrals.isEmpty()
+    return this.tools.isEmpty() && this.includes.isEmpty() && this.restrictions.isEmpty()
+      && this.deferrals.isEmpty() && this.activations.isEmpty()
   }
 
   /** Whether every compiled restriction in this layer admits an inherited tool name. */
@@ -150,8 +152,11 @@ export class ToolsService extends Service implements ToolRegistry {
         ? toolStep.declarations
         : this.getAll(scope)
       const deferred = this.deferredNames(scope)
+      const activated = this.activatedNames(scope)
       return {
-        schemas: declared.map(definition => projectToolSchema(definition, false, deferred.has(definition.name))),
+        schemas: declared.map(definition => projectToolSchema(
+          definition, false, deferred.has(definition.name), activated.has(definition.name),
+        )),
         knownNames: [...new Set([...declared.map(definition => definition.name), ...this.names(scope).known])],
       }
     })
@@ -330,6 +335,35 @@ export class ToolsService extends Service implements ToolRegistry {
   }
 
   /**
+   * Lift the definition-level deferred marker of named tools in the calling
+   * scope. A tool whose own definition sets `deferLoading` (such as an opt-in
+   * action projection) becomes immediately loaded for this scope and its
+   * descendants. A `defer()` layer still defers it: explicit scope deferral
+   * stays additive and this does not override it.
+   * @param names - tool names whose own `deferLoading` request is lifted.
+   * @returns the exact disposer that restores the definition's deferred marker.
+   * @throws Error when the context is unscoped, the list is empty, a name is
+   *   repeated, or a name is `run_code`.
+   */
+  activate(names: readonly string[]): () => void {
+    const scope = scopeOf(this.ctx)
+    if (scope === undefined) {
+      throw /* plain-error: legacy */ new Error('tools.activate() requires a scoped context (agent.ctx): a context-global activation would apply to every agent — activate the tool for the intended agent instead')
+    }
+    if (names.length === 0) {
+      throw /* plain-error: legacy */ new Error('tools.activate([]) is a no-op: name at least one tool to activate')
+    }
+    const unique = new Set(names)
+    if (unique.size !== names.length) {
+      throw /* plain-error: legacy */ new Error('tools.activate() contains duplicate tool names')
+    }
+    if (unique.has(RUN_CODE_NAME)) {
+      throw /* plain-error: legacy */ new Error(`tools.activate() cannot name reserved PTC program entry "${RUN_CODE_NAME}"`)
+    }
+    return this.layers.effect(this.ctx, layer => layer.activations.append(unique), { label: 'tools.activate()' })
+  }
+
+  /**
    * Collect the deferred names of the scope chain.
    * @param scope - the viewing scope, or undefined for the unscoped view.
    * @returns deferred tool names across the global layer and the scope chain.
@@ -338,6 +372,20 @@ export class ToolsService extends Service implements ToolRegistry {
     const names = new Set<string>()
     for (const layer of [this.layers.global, ...this.layers.chainLayers(scope)]) {
       for (const deferred of layer.deferrals.values()) for (const name of deferred) names.add(name)
+    }
+    return names
+  }
+
+  /**
+   * Collect the names whose definition-level deferred marker is lifted in the
+   * scope chain.
+   * @param scope - the viewing scope, or undefined for the unscoped view.
+   * @returns activated tool names across the global layer and the scope chain.
+   */
+  private activatedNames(scope: ScopeKey | undefined): ReadonlySet<string> {
+    const names = new Set<string>()
+    for (const layer of [this.layers.global, ...this.layers.chainLayers(scope)]) {
+      for (const activated of layer.activations.values()) for (const name of activated) names.add(name)
     }
     return names
   }
@@ -461,7 +509,10 @@ export class ToolsService extends Service implements ToolRegistry {
    */
   schemas(scope?: ScopeKey): readonly import('@deepseek-ai/dsh-llm').ToolSchema[] {
     const deferred = this.deferredNames(scope)
-    return this.getAll(scope).map(definition => projectToolSchema(definition, false, deferred.has(definition.name)))
+    const activated = this.activatedNames(scope)
+    return this.getAll(scope).map(definition => projectToolSchema(
+      definition, false, deferred.has(definition.name), activated.has(definition.name),
+    ))
   }
 
   /**

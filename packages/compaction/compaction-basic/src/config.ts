@@ -64,8 +64,22 @@ export const DEFAULT_UNLOAD_MIN_PENDING_TOKENS = 10_000
 /** Probe tools whose old results may be replaced by a pointer. */
 export const DEFAULT_PROBE_TOOLS = ['read', 'grep', 'glob', 'bash', 'pwsh'] as const
 
-/** Tool completions that count as a dispatch boundary. */
-export const DEFAULT_DISPATCH_TOOLS = ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent'] as const
+/**
+ * Tool completions that count as a dispatch boundary. The composite workspace
+ * tools and their fine-grained projections both count, so a preset that
+ * allows only the projections keeps the same boundary behavior.
+ */
+export const DEFAULT_DISPATCH_TOOLS = [
+  'workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent',
+  'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get',
+  'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_append',
+  'workspace_sessions_prompt', 'workspace_sessions_stop', 'workspace_sessions_abort',
+  'workspace_sessions_fork', 'workspace_sessions_archive', 'workspace_sessions_compact',
+  'workspace_sessions_delete', 'workspace_sessions_job_kill', 'workspace_sessions_job_adopt',
+  'workspace_tasks_list', 'workspace_tasks_get', 'workspace_tasks_create', 'workspace_tasks_update',
+  'workspace_tasks_receipt',
+  'workspace_message_send', 'workspace_message_read', 'workspace_message_status', 'workspace_message_retry',
+] as const
 
 /** Complete exact-target override key set. */
 const MODEL_POLICY_KEYS: ReadonlySet<string> = new Set([

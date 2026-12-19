@@ -153,8 +153,9 @@
           # model-facing projection changes: every listed tool stays
           # registered, visible, and callable. The high-frequency file, shell,
           # web, skill, todo, present, dispatch, and human-question rows stay
-          # immediate, and the shipped tiers keep the composite workspace
-          # aliases (the fine-grained projections are declared deferred).
+          # immediate. The full creator face keeps the composite workspace
+          # tools; derived tiers select their own workspace tools in their
+          # tool-face allow list.
           - id: tool-defer
             name: '@deepseek-ai/dsh-agent-preset/tool-defer'
             config:

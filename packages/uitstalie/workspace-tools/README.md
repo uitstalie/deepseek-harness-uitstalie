@@ -39,9 +39,9 @@ The provider injects `dafeiyu`, `dshStore`, `sessionQuery`, `workspaceRegistry`,
 
 The workspace composites, their projections, `workspace_records`, and the governance tools register at `minRole: 'subagent'`; `read_inputs` registers at `minRole: 'super'`; the caller's workspace is the default scope. Reads are open to every agent that can see the tool; mutations check the caller's role inside the tool.
 
-Each composite also projects one fine-grained tool per action, named `<composite>_<action>` (for example `workspace_sessions_run` or `workspace_tasks_receipt`). A projection fixes the action, keeps only that action's parameters, and declares its own `minRole` (reads `subagent`, mutations `agent`), so a preset can allow one action without paying for the composite schema. The composite names stay registered for one release as deprecated aliases; both forms call the same implementation.
+Each composite also projects one fine-grained tool per action, named `<composite>_<action>` (for example `workspace_sessions_run` or `workspace_tasks_receipt`). A projection fixes the action, keeps only that action's parameters, and declares its own `minRole` (reads `subagent`, mutations `agent`), so a preset can allow one action without paying for the composite schema. The composite tools stay registered for presets whose face keeps the whole action set; both forms call the same implementation.
 
-A projection is declared with `deferLoading: true`: the registry keeps it, but a first request loads it only when a tool addition activates it, so the split never enlarges an existing face.
+A projection is declared with `deferLoading: true`: the registry keeps it deferred by default, and a preset's `tool-face` activates the projections its `allow` list names so they load on that face's first request. A face that does not allow the projection never loads it, so the split does not enlarge that face.
 
 | Tool | Actions | Result |
 |---|---|---|
@@ -136,7 +136,7 @@ Every agent in a workspace sees the five composite tools and their fine-grained 
 
 #### Token effect
 
-Fixed schema cost on every request where the agent sees the tools, plus the bounded result of each call and the static `workspace-directory` pointer (one line, independent of workspace count; the index is a separate on-demand call). The five composite schemas carry the action enums, filters, card items, coverage, and alignment, which is the largest fixed part of the contribution; `workspace_records` adds its four-action schema for every agent, and the super agent pays one additional `read_inputs` schema. A preset that allows a projection instead sees only that action's parameters; the shipped tier presets keep the composite aliases, so their faces are unchanged until the aliases retire.
+Fixed schema cost on every request where the agent sees the tools, plus the bounded result of each call and the static `workspace-directory` pointer (one line, independent of workspace count; the index is a separate on-demand call). The five composite schemas carry the action enums, filters, card items, coverage, and alignment, which is the largest fixed part of the contribution; `workspace_records` adds its four-action schema for every agent, and the super agent pays one additional `read_inputs` schema. A preset that allows a projection instead sees only that action's parameters and, through its tool face, loads the allowed projections immediately; the commander tier uses the audited projections, while the full creator face keeps the composites.
 
 #### KV Cache effect
 

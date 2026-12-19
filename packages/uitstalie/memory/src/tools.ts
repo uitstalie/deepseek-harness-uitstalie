@@ -55,8 +55,8 @@ function defineMemoryWriteTool(ctx: Context): ToolDefinition {
       + 'so every workspace session can recover it. A newer entry with the same topic archives the older one. '
       + 'Use this only for a fact that applies everywhere: a shared server, the harness default model, a shared '
       + 'account or tooling fact, or a shared convention. Business facts, dispatch or session state, and '
-      + 'persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks`, '
-      + '`workspace_intents`, `workspace_sessions`, `workspace_message`, `workspace_artifacts`, `session_search`, '
+      + 'persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks_get`, '
+      + '`workspace_intents_get`, `workspace_sessions_get`, `workspace_message_send`, `workspace_artifacts`, `session_search`, '
       + '`session_event_read`, `read`, or `personality_apply`. Do not edit `.dsh/memory` with file tools.',
     parameters: {
       topic: {
@@ -191,7 +191,7 @@ function defineMemorySearchTool(ctx: Context): ToolDefinition {
       'Search the global memory store (cross-workspace facts and conventions) and, when `includeArchived` is set, '
       + 'its archive. Returns exact-topic or substring matches with their topic, text, and source session. '
       + 'Session history is not searched here: use `session_search` for an older session and `session_event_read` '
-      + 'for one turn; use `workspace_sessions` for what a session is doing.',
+      + 'for one turn; use `workspace_sessions_get` for what a session is doing.',
     parameters: {
       query: {
         type: 'string',

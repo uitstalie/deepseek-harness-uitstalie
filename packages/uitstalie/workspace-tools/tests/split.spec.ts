@@ -1,6 +1,6 @@
 /**
  * Fine-grained projections of the composite workspace tools: one tool per
- * action, narrowed parameters, and the one-release composite aliases.
+ * action, narrowed parameters, and the composites kept beside them.
  */
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
@@ -38,7 +38,7 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-test('registers one tool per composite action beside the one-release aliases', () => {
+test('registers one tool per composite action beside the composites', () => {
   const declared = workspaceTools(mounted.ctx)
   const names = declared.map(tool => tool.name)
   for (const name of [
@@ -59,6 +59,13 @@ test('registers one tool per composite action beside the one-release aliases', (
     expect(names).toContain(alias)
   }
   expect(new Set(names).size).toBe(names.length)
+})
+
+test('keeps the composites descriptive beside the projections', () => {
+  const declared = workspaceTools(mounted.ctx)
+  for (const name of ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'workspace_intents']) {
+    expect(declared.find(tool => tool.name === name)?.description).not.toContain('Deprecated alias')
+  }
 })
 
 test('fixes the action and narrows the parameters of a projection', () => {

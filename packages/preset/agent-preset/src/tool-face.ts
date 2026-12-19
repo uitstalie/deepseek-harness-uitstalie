@@ -36,13 +36,13 @@ export const Config: z<Config> = z.object({
  * Tools every preset keeps visible regardless of its allow list.
  *
  * `writing_lint` is a general-purpose read-only check whose usefulness does
- * not depend on the preset's role. `workspace_message` is the reply channel a
- * dispatched preset needs to report back to its dispatcher; it stays visible
- * because it is a harness communication capability, not a file permission.
- * Listing both here instead of in each preset's `allow` keeps a new preset
- * from silently losing them.
+ * not depend on the preset's role. `workspace_message_send` is the reply
+ * channel a dispatched preset needs to report back to its dispatcher; it
+ * stays visible because it is a harness communication capability, not a file
+ * permission. Listing both here instead of in each preset's `allow` keeps a
+ * new preset from silently losing them.
  */
-export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint', 'workspace_message']
+export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint', 'workspace_message_send']
 
 /**
  * Optional bundles whose rows own the only way a deployment registers a tool.
@@ -107,6 +107,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   const allow = presetToolFace(config.allow)
   const scope = scopeOf(ctx)
   if (scope === undefined) throw /* plain-error: legacy */ new Error('agent-preset tool-face: mounting requires a preset scope')
+  // A declared face is the preset's complete model-visible set: lift a
+  // definition's own deferred marker (action projections) for this face so an
+  // allowed projection is loaded like any other allowed tool. An explicit
+  // scope-level `tool-defer` entry still defers it.
+  ctx.effect(() => ctx.tools.activate([...allow]))
   const denied = new Set<string>()
   const disposers: (() => void)[] = []
   const sync = (): void => {

@@ -71,7 +71,7 @@ test('a turn started by a workspace message refuses and names the dispatcher', a
     content: [{
       type: 'text',
       text: '[workspace_message] from super dispatcher-session in Ask workspace (ws-ask-workspace)\n'
-        + 'No task bound · reply to dispatcher-session with workspace_message.send',
+        + 'No task bound · reply to dispatcher-session with workspace_message_send',
     }, { type: 'text', text: 'Do the task.' }],
     source: { kind: 'user' },
   }), { surfaceOp: 'append' })
@@ -91,7 +91,7 @@ test('a super-agent turn with a workspace header still reaches the person', asyn
     content: [{
       type: 'text',
       text: '[workspace_message] from agent executor-session in Ask workspace (ws-ask-workspace)\n'
-        + 'No task bound · reply to executor-session with workspace_message.send',
+        + 'No task bound · reply to executor-session with workspace_message_send',
     }, { type: 'text', text: 'I need a decision: proceed?' }],
     source: { kind: 'user' },
   }), { surfaceOp: 'append' })
@@ -109,7 +109,7 @@ test('a turn started by a workspace session request refuses and names the dispat
     content: [{
       type: 'text',
       text: '[workspace_session] from agent dispatcher-session in Ask workspace (ws-ask-workspace)\n'
-        + 'reply to dispatcher-session with workspace_message.send',
+        + 'reply to dispatcher-session with workspace_message_send',
     }, { type: 'text', text: 'Do the task.' }],
     source: { kind: 'user' },
   }), { surfaceOp: 'append' })

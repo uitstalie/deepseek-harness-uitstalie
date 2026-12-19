@@ -399,8 +399,8 @@
   en: 15b1720cad9fce72
   zh: 15b1720cad9fce72
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/ask-user-question-plus:
-  en: 014c62df8190c2f0
-  zh: 21d9bedd4d9e87d3
+  en: 6cf4f8dc335e7662
+  zh: c7e828023ace47a9
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/read-inputs:
   en: e16bdc3a1da9dd6b
   zh: 67f6e94adbc05d3e
@@ -411,8 +411,8 @@
   en: 3eda11776f4c642e
   zh: 3ca8459ac5b0180c
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents:
-  en: b86a97362e2feccb
-  zh: 1e16090d06f1e8b5
+  en: 4e73dd3acdf4039c
+  zh: 55c31c1a552dfd5c
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-confirm:
   en: 91e4162c230b5eca
   zh: 1811f108e8e3dbb1
@@ -435,8 +435,8 @@
   en: 95f00048141d43f3
   zh: ce749fe154726610
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
-  en: 1e5c0045124bcd92
-  zh: 1bcb577d649c6e02
+  en: a7e3945078f9f06c
+  zh: d82cf07b902c45ec
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-read:
   en: c7de7ae97db2f45d
   zh: 8405de08fb7381ed
@@ -453,8 +453,8 @@
   en: 467395eb65be3b06
   zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 98d050312352bf85
-  zh: fb83d5ba7f575350
+  en: 78b618c61bfc6aec
+  zh: 08c1b9602573584a
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
   zh: b6e9ce9b867e7eae
@@ -501,8 +501,8 @@
   en: c7189e06cc35dee1
   zh: 4b391228283b77e2
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks:
-  en: 41b63888a24253ca
-  zh: 1f24bfc0a086a332
+  en: 4be6f7069b3efab3
+  zh: 35a6656c0d3524ec
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-create:
   en: 8ef35bec990d9c90
   zh: bc189607f9c848ea
@@ -531,11 +531,11 @@
   en: eba02576ca6eb145
   zh: baa0b388b9b0f799
 /tool-schema-catalog/deepseek-ai-dsh-memory/memory-search:
-  en: 2b1a109f439df626
-  zh: 8cfcf01e3608b1b0
+  en: 3478d7d422f525cd
+  zh: 419e49f995a61d32
 /tool-schema-catalog/deepseek-ai-dsh-memory/memory-write:
-  en: 450f213465167567
-  zh: 6d9915eff5ce2b6f
+  en: 0e6eccae7a6c4a80
+  zh: e845b1933937ebfc
 /tool-schema-catalog/deepseek-ai-dsh-tool-writing-lint:
   en: cac59dd95735ea28
   zh: cac59dd95735ea28

@@ -954,6 +954,19 @@ restrict(filter: ToolRestriction): () => void
 defer(names: readonly string[]): () => void
 
 /**
+ * Lift the definition-level deferred marker of named tools in the calling
+ * scope. A tool whose own definition sets `deferLoading` (such as an opt-in
+ * action projection) becomes immediately loaded for this scope and its
+ * descendants. A `defer()` layer still defers it: explicit scope deferral
+ * stays additive and this does not override it.
+ * @param names - tool names whose own `deferLoading` request is lifted.
+ * @returns the exact disposer that restores the definition's deferred marker.
+ * @throws Error when the context is unscoped, the list is empty, a name is
+ *   repeated, or a name is `run_code`.
+ */
+activate(names: readonly string[]): () => void
+
+/**
  * Resolve one entry of the root a scope selects: a native root resolves the
  * scope's registrations, a PTC root only its program entry.
  * @param name - entry name.

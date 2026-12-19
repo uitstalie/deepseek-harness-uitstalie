@@ -481,7 +481,7 @@ test('a recorded dispatch authorizes the receiver to reply without a task', asyn
   expect(delivered).toHaveLength(1)
   expect(delivered[0]?.sessionId).toBe(String(executor.session.id))
   expect(delivered[0]?.text).toMatch(/^\[workspace_session\] from super reply-dispatcher in reply-a \(ws-reply-a\)/)
-  expect(delivered[0]?.text).toContain(`reply to ${String(dispatcher.session.id)} with workspace_message.send`)
+  expect(delivered[0]?.text).toContain(`reply to ${String(dispatcher.session.id)} with workspace_message_send`)
 
   // The receiver answers by session id alone: no task, no workspace argument.
   const reply = await callTool(mounted.ctx, executor, 'workspace_message', {

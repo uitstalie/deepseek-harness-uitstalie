@@ -45,8 +45,16 @@
                 - workspace_context
                 - workspace_judgment
                 - workspace_records
-                - workspace_tasks
-                - workspace_sessions
+                - workspace_sessions_list_workspaces
+                - workspace_sessions_list
+                - workspace_sessions_get
+                - workspace_sessions_run
+                - workspace_sessions_prompt
+                - workspace_sessions_compact
+                - workspace_tasks_create
+                - workspace_tasks_get
+                - workspace_tasks_update
+                - workspace_message_status
                 - read_inputs
                 - subagent
                 - subagent_fork

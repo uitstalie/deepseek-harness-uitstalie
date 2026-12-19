@@ -3204,7 +3204,7 @@ web_search and web_fetch keep provider selection behind ctx.web so model-visible
 
 ### `ask_user_question_plus`
 
-在继续之前需要确认、选择或缺失信息时，向用户提一个简洁的问题。当这一轮由其他 agent 发起（带 `[workspace_message]` 或 `[workspace_session]` 头）时本工具会拒绝：请改用 `workspace_message.send` 把问题发给那个 Session，因为只有 super agent 才与人对话。super agent 的轮次总能触达用户。
+在继续之前需要确认、选择或缺失信息时，向用户提一个简洁的问题。当这一轮由其他 agent 发起（带 `[workspace_message]` 或 `[workspace_session]` 头）时本工具会拒绝：请改用 `workspace_message_send` 把问题发给那个 Session，因为只有 super agent 才与人对话。super agent 的轮次总能触达用户。
 
 ```json
 {
@@ -3473,7 +3473,7 @@ Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitsta
 
 ### `workspace_intents`
 
-已弃用的别名，请改用 `<name>_<action>`。创建、读取、确认与更正经由工作区 intent 卡片：一张记录用户请求的卡片，其中每个 goal、acceptance、boundary 与 output-form 条目都标注为用户原话、指名的文档或推断。`create` 由这些标注推出状态：全部可追溯为 `active`，含推断则为 `proposed` 并附带一次合并的确认请求。`confirm` 记录该确认；`correct` 追加新版本并取代上一版。`history` 列出版本，`metrics` 汇总派发对齐情况。读取对所有 agent 开放；`create`、`confirm`、`correct` 向卡片所在工作区的 agent 开放，跨工作区写入需要 super agent。调用者的工作区是默认作用域。
+创建、读取、确认与更正经由工作区 intent 卡片：一张记录用户请求的卡片，其中每个 goal、acceptance、boundary 与 output-form 条目都标注为用户原话、指名的文档或推断。`create` 由这些标注推出状态：全部可追溯为 `active`，含推断则为 `proposed` 并附带一次合并的确认请求。`confirm` 记录该确认；`correct` 追加新版本并取代上一版。`history` 列出版本，`metrics` 汇总派发对齐情况。读取对所有 agent 开放；`create`、`confirm`、`correct` 向卡片所在工作区的 agent 开放，跨工作区写入需要 super agent。调用者的工作区是默认作用域。
 
 ```json
 {
@@ -4171,7 +4171,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 ### `workspace_message`
 
-已弃用的别名，请改用 `<name>_<action>`。向一个 Session 发送消息或跟进、重投一次失败投递、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message.send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。调用者的工作区是默认作用域。
+向一个 Session 发送消息或跟进、重投一次失败投递、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message_send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。调用者的工作区是默认作用域。
 
 ```json
 {
@@ -4521,7 +4521,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-已弃用的别名，请改用 `<name>_<action>`。列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
+列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
 
 ```json
 {
@@ -5130,7 +5130,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_tasks`
 
-已弃用的别名，请改用 `<name>_<action>`。创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查，并且是通往 `done` 的唯一路径。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
+创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查，并且是通往 `done` 的唯一路径。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
 
 ```json
 {
@@ -5890,7 +5890,7 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 ### `memory_search`
 
-搜索全局 memory 存储（跨工作区的事实与约定）；设置 `includeArchived` 时一并搜索归档。返回精确 topic 或子串匹配，附带 topic、文本与来源 session。这里不搜索 session 历史：查旧 session 用 `session_search`，读某一轮用 `session_event_read`，看某个 session 在做什么用 `workspace_sessions`。
+搜索全局 memory 存储（跨工作区的事实与约定）；设置 `includeArchived` 时一并搜索归档。返回精确 topic 或子串匹配，附带 topic、文本与来源 session。这里不搜索 session 历史：查旧 session 用 `session_search`，读某一轮用 `session_event_read`，看某个 session 在做什么用 `workspace_sessions_get`。
 
 ```json
 {
@@ -5919,7 +5919,7 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 ### `memory_write`
 
-把一条跨工作区的事实或约定记入全局 memory 存储（`$DSH_HOME/memory/GLOBAL.md`），以便每个工作区的 session 都能取回。topic 相同的新条目会归档旧条目。仅用于处处适用的事实：共享服务器、harness 默认模型、共享账号或工具事实、共享约定。业务事实、派发或 session 状态、persona/风格说明会被拒绝，并指向拥有它们的工具：`workspace_tasks`、`workspace_intents`、`workspace_sessions`、`workspace_message`、`workspace_artifacts`、`session_search`、`session_event_read`、`read` 或 `personality_apply`。不要用文件工具编辑 `.dsh/memory`。
+把一条跨工作区的事实或约定记入全局 memory 存储（`$DSH_HOME/memory/GLOBAL.md`），以便每个工作区的 session 都能取回。topic 相同的新条目会归档旧条目。仅用于处处适用的事实：共享服务器、harness 默认模型、共享账号或工具事实、共享约定。业务事实、派发或 session 状态、persona/风格说明会被拒绝，并指向拥有它们的工具：`workspace_tasks_get`、`workspace_intents_get`、`workspace_sessions_get`、`workspace_message_send`、`workspace_artifacts`、`session_search`、`session_event_read`、`read` 或 `personality_apply`。不要用文件工具编辑 `.dsh/memory`。
 
 ```json
 {

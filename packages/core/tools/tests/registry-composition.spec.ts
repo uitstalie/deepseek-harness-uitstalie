@@ -785,6 +785,58 @@ describe('defer()', () => {
   })
 })
 
+describe('activate()', () => {
+  const deferredTool = (name: string): ToolDefinition => ({ ...tool(name), deferLoading: true })
+  const schemaOf = (schemas: readonly ToolSchema[], name: string) => schemas.find(schema => schema.name === name)
+
+  it('lifts a definition-level deferral for the activating scope only and keeps dispatch unchanged', async () => {
+    const ctx = await mount()
+    ctx.tools.register(deferredTool('projected'))
+    ctx.tools.register(tool('read'))
+    const preset = await presetScope(ctx)
+    const { agent } = await agentScope(ctx, 'commander', preset.key)
+    const sibling = await agentScope(ctx, 'sibling')
+    // Before activation the definition's own marker defers it everywhere.
+    expect(schemaOf(ctx.tools.schemas(agent), 'projected')?.deferLoading).toBe(true)
+    preset.scope.ctx.tools.activate(['projected'])
+    expect(schemaOf(ctx.tools.schemas(agent), 'projected')?.deferLoading).toBeUndefined()
+    expect(schemaOf(ctx.tools.schemas(agent), 'read')?.deferLoading).toBeUndefined()
+    const assembly = await ctx.systemPrompt.assemble({ scope: agent })
+    expect(assembly.tools.find(schema => schema.name === 'projected')?.deferLoading).toBeUndefined()
+    // Unscoped and sibling views keep the definition's deferred marker.
+    expect(schemaOf(ctx.tools.schemas(), 'projected')?.deferLoading).toBe(true)
+    expect(schemaOf(ctx.tools.schemas(sibling.agent), 'projected')?.deferLoading).toBe(true)
+    expect(text(await call(ctx, 'projected', agent))).toBe('ran:projected')
+  })
+
+  it('does not override an explicit scope deferral and restores the marker when disposed', async () => {
+    const ctx = await mount()
+    ctx.tools.register(deferredTool('projected'))
+    const preset = await presetScope(ctx)
+    const { agent } = await agentScope(ctx, 'commander', preset.key)
+    const lift = preset.scope.ctx.tools.activate(['projected'])
+    preset.scope.ctx.tools.defer(['projected'])
+    expect(schemaOf(ctx.tools.schemas(agent), 'projected')?.deferLoading).toBe(true)
+    lift()
+    expect(schemaOf(ctx.tools.schemas(agent), 'projected')?.deferLoading).toBe(true)
+  })
+
+  it.each([
+    { names: [], message: 'tools.activate([]) is a no-op' },
+    { names: ['read', 'read'], message: 'contains duplicate tool names' },
+    { names: [RUN_CODE_NAME], message: 'cannot name reserved PTC program entry' },
+  ])('rejects an invalid activation %j', async ({ names, message }) => {
+    const ctx = await mount()
+    const { scope } = await agentScope(ctx, 'cordis')
+    expect(() => scope.ctx.tools.activate(names)).toThrow(message)
+  })
+
+  it('rejects a context-global activation', async () => {
+    const ctx = await mount()
+    expect(() => ctx.tools.activate(['read'])).toThrow('requires a scoped context')
+  })
+})
+
 describe('registration disposers', () => {
   it('removes only the registration whose disposer runs', async () => {
     const ctx = await mount()

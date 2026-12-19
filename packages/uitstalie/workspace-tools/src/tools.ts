@@ -32,10 +32,6 @@ import {
   WORKSPACE_TASKS_SPLITS,
 } from './split.ts'
 
-/** One-line deprecation notice prefixed to a composite alias description. */
-export const WORKSPACE_ALIAS_NOTICE =
-  'Deprecated alias; use `<name>_<action>` instead. '
-
 /**
  * Build the workspace toolset for one root agent.
  * @param ctx - context carrying the store, session-query, filesystem, and registry.
@@ -51,21 +47,17 @@ export function workspaceTools(ctx: Context, options: WorkspaceToolOptions = {})
   const tasks = workspaceTasksTool(ctx)
   const message = workspaceMessageTool(ctx, options)
   const intents = workspaceIntentsTool(ctx)
-  const alias = (tool: ToolDefinition): ToolDefinition => ({
-    ...tool,
-    description: `${WORKSPACE_ALIAS_NOTICE}${tool.description}`,
-    minRole: 'subagent',
-  })
+  const composite = (tool: ToolDefinition): ToolDefinition => ({ ...tool, minRole: 'subagent' })
   return [
     ...actionTools(sessions, WORKSPACE_SESSIONS_SPLITS),
     ...actionTools(tasks, WORKSPACE_TASKS_SPLITS),
     ...actionTools(message, WORKSPACE_MESSAGE_SPLITS),
     ...actionTools(intents, WORKSPACE_INTENTS_SPLITS),
-    alias(sessions),
-    alias(tasks),
-    alias(message),
+    composite(sessions),
+    composite(tasks),
+    composite(message),
     { ...workspaceArtifactsTool(ctx), minRole: 'subagent' },
-    alias(intents),
+    composite(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
     { ...workspaceRecordsTool(ctx), minRole: 'subagent' },

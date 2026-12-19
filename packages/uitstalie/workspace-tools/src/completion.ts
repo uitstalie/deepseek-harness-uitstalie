@@ -271,6 +271,6 @@ function noticeText(task: TaskRecord, sessionId: string, turn: FinishedTurn): st
   return [
     `${COMPLETION_NOTICE_MARKER} ${task.taskId} · ${oneLine(task.title, 80)}`,
     `Executor ${sessionId} finished turn ${String(turn.turn)} (${reason}); task status: ${task.status}.`,
-    'Read the report with workspace_message.read or workspace_tasks.get; reply with workspace_message.send.',
+    'Read the report with workspace_message_read or workspace_tasks_get; reply with workspace_message_send.',
   ].join('\n')
 }

@@ -6460,6 +6460,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['Error when the context is unscoped, the list is empty, a name is repeated, or a name is `run_code`.'],
       },
       {
+        signature: 'activate(names: readonly string[]): () => void',
+        description: 'Lift the definition-level deferred marker of named tools in the calling scope. A tool whose own definition sets `deferLoading` (such as an opt-in action projection) becomes immediately loaded for this scope and its descendants. A `defer()` layer still defers it: explicit scope deferral stays additive and this does not override it.',
+        parameters: [{ name: 'names', description: 'tool names whose own `deferLoading` request is lifted.' }],
+        returns: 'the exact disposer that restores the definition\'s deferred marker.',
+        throws: ['Error when the context is unscoped, the list is empty, a name is repeated, or a name is `run_code`.'],
+      },
+      {
         signature: 'get(name: string, scope?: ScopeKey): ToolDefinition | undefined',
         description: 'Resolve one entry of the root a scope selects: a native root resolves the scope\'s registrations, a PTC root only its program entry.',
         parameters: [{ name: 'name', description: 'entry name.' }, { name: 'scope', description: 'the viewing scope (the agent); omitted reads the root the unscoped context selects.' }],
@@ -14685,7 +14692,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ToolsService',
-    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    resolve(options: {\n        readonly agent?: ScopeKey;\n        readonly modelSelection?: unknown;\n        readonly signal?: AbortSignal;\n    } = {}): {\n        view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition>;\n        dispose(): void;\n    };\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
+    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    activate(names: readonly string[]): () => void;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    resolve(options: {\n        readonly agent?: ScopeKey;\n        readonly modelSelection?: unknown;\n        readonly signal?: AbortSignal;\n    } = {}): {\n        view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition>;\n        dispose(): void;\n    };\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
   },
   {
     name: 'ToolStep',

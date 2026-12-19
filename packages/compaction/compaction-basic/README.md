@@ -80,7 +80,7 @@ All settings are optional. With context window `W`, effective request output cap
 | `unload.maxBatchTokens` | `20000` | Heuristic token budget for one unload batch; candidates beyond it wait for the next trigger. |
 | `unload.minPendingTokens` | `10000` | Minimum accumulated heuristic tokens across eligible closed-turn results before a pass runs; below it no `compaction/prune` event is written. |
 | `unload.probeTools` | `read`, `grep`, `glob`, `bash`, `pwsh` | Tool names whose old results may be unloaded. |
-| `unload.dispatchTools` | `workspace_sessions`, `workspace_tasks`, `workspace_message`, `subagent` | Tool completions that count as a dispatch boundary. |
+| `unload.dispatchTools` | `workspace_sessions`, `workspace_tasks`, `workspace_message`, `subagent`, and the fine-grained `workspace_sessions_*`, `workspace_tasks_*`, and `workspace_message_*` projections | Tool completions that count as a dispatch boundary. |
 | `unload.wholeTurns` | `true` | Replace a closed turn that recorded no decision as one whole segment; see [Unloading old tool results](#unloading-old-tool-results). |
 
 Misconfiguration fails fast: unknown settings, duplicate per-model overrides, invalid token counts, both retention forms together, a retention ratio at least as large as the threshold ratio, or an invalid unload policy reject the plugin at load. When the model is first used, `W − O − B` must be positive and the resolved retained budget must be below the trigger. Zero headroom requires an explicit positive `maxTokens`, globally or in that model policy. Small-window deployments must configure headroom that fits their capacity; lower `thresholdRatio` to compact earlier.

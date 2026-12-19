@@ -80,7 +80,7 @@ kind: "package-reference"
 | `unload.maxBatchTokens` | `20000` | 单次卸载批量的启发式 token 预算；超出部分留到下一次触发。 |
 | `unload.minPendingTokens` | `10000` | 可卸载的已结束轮次结果累计启发式 token 达到该值才执行；低于它不写任何 `compaction/prune` 事件。 |
 | `unload.probeTools` | `read`、`grep`、`glob`、`bash`、`pwsh` | 允许卸载旧结果的工具名。 |
-| `unload.dispatchTools` | `workspace_sessions`、`workspace_tasks`、`workspace_message`、`subagent` | 计入派发边界的工具完成事件。 |
+| `unload.dispatchTools` | `workspace_sessions`、`workspace_tasks`、`workspace_message`、`subagent`，以及细粒度投影 `workspace_sessions_*`、`workspace_tasks_*`、`workspace_message_*` | 计入派发边界的工具完成事件。 |
 | `unload.wholeTurns` | `true` | 把没有记录任何决策的已结束轮次整段换成一条指针；见[卸载旧工具结果](#unloading-old-tool-results)。 |
 
 配置错误会快速失败：未知设置、重复的按模型覆盖、无效 token 数、两种保留形式同时出现、保留比例不小于阈值比例，或无效的卸载策略，都会在加载时拒绝插件。模型首次使用时，`W − O − B` 必须为正，且解析出的保留预算必须低于触发阈值。余量为零时，必须在全局或对应模型策略中显式设置正数 `maxTokens`。小窗口部署必须配置适合其容量的余量；降低 `thresholdRatio` 可以提早压缩。

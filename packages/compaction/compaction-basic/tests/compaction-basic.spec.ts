@@ -337,7 +337,17 @@ describe('compact configuration and defaults', () => {
         maxBatchTokens: 20_000,
         minPendingTokens: 10_000,
         probeTools: new Set(['read', 'grep', 'glob', 'bash', 'pwsh']),
-        dispatchTools: new Set(['workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent']),
+        dispatchTools: new Set([
+          'workspace_sessions', 'workspace_tasks', 'workspace_message', 'subagent',
+          'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get',
+          'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_append',
+          'workspace_sessions_prompt', 'workspace_sessions_stop', 'workspace_sessions_abort',
+          'workspace_sessions_fork', 'workspace_sessions_archive', 'workspace_sessions_compact',
+          'workspace_sessions_delete', 'workspace_sessions_job_kill', 'workspace_sessions_job_adopt',
+          'workspace_tasks_list', 'workspace_tasks_get', 'workspace_tasks_create', 'workspace_tasks_update',
+          'workspace_tasks_receipt',
+          'workspace_message_send', 'workspace_message_read', 'workspace_message_status', 'workspace_message_retry',
+        ]),
         wholeTurns: true,
       },
     })
