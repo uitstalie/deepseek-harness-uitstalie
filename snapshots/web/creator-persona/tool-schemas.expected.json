@@ -2554,7 +2554,7 @@
     },
     {
       "name": "workspace_sessions",
-      "description": "List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
+      "description": "List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -2625,7 +2625,47 @@
           },
           "taskId": {
             "type": "string",
-            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+          },
+          "handover": {
+            "type": "object",
+            "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+            "additionalProperties": false,
+            "properties": {
+              "oldSessionId": {
+                "type": "string",
+                "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+              },
+              "whatToCheck": {
+                "type": "string",
+                "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+              },
+              "completed": {
+                "type": "string",
+                "description": "What is already finished."
+              },
+              "state": {
+                "type": "string",
+                "description": "Branch, HEAD, and uncommitted work."
+              },
+              "keyPaths": {
+                "type": "array",
+                "description": "Files or directories the next Session must read first.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nextStep": {
+                "type": "string",
+                "description": "The first thing the next Session should do."
+              }
+            },
+            "required": [
+              "completed",
+              "state",
+              "keyPaths",
+              "nextStep"
+            ]
           },
           "scope": {
             "type": "string",
@@ -2967,7 +3007,7 @@
     },
     {
       "name": "workspace_sessions_run",
-      "description": "Start a new session by default, or reuse the session named by sessionId.",
+      "description": "Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3009,7 +3049,47 @@
           },
           "taskId": {
             "type": "string",
-            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+          },
+          "handover": {
+            "type": "object",
+            "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+            "additionalProperties": false,
+            "properties": {
+              "oldSessionId": {
+                "type": "string",
+                "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+              },
+              "whatToCheck": {
+                "type": "string",
+                "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+              },
+              "completed": {
+                "type": "string",
+                "description": "What is already finished."
+              },
+              "state": {
+                "type": "string",
+                "description": "Branch, HEAD, and uncommitted work."
+              },
+              "keyPaths": {
+                "type": "array",
+                "description": "Files or directories the next Session must read first.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nextStep": {
+                "type": "string",
+                "description": "The first thing the next Session should do."
+              }
+            },
+            "required": [
+              "completed",
+              "state",
+              "keyPaths",
+              "nextStep"
+            ]
           },
           "provider": {
             "type": "string",
@@ -3029,7 +3109,7 @@
     },
     {
       "name": "workspace_sessions_start",
-      "description": "Start a new session in a workspace with a first task.",
+      "description": "Start a new session in a workspace with a first task or a structured handover.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3051,7 +3131,47 @@
           },
           "taskId": {
             "type": "string",
-            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+            "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+          },
+          "handover": {
+            "type": "object",
+            "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+            "additionalProperties": false,
+            "properties": {
+              "oldSessionId": {
+                "type": "string",
+                "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+              },
+              "whatToCheck": {
+                "type": "string",
+                "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+              },
+              "completed": {
+                "type": "string",
+                "description": "What is already finished."
+              },
+              "state": {
+                "type": "string",
+                "description": "Branch, HEAD, and uncommitted work."
+              },
+              "keyPaths": {
+                "type": "array",
+                "description": "Files or directories the next Session must read first.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nextStep": {
+                "type": "string",
+                "description": "The first thing the next Session should do."
+              }
+            },
+            "required": [
+              "completed",
+              "state",
+              "keyPaths",
+              "nextStep"
+            ]
           },
           "provider": {
             "type": "string",

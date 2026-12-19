@@ -30,14 +30,17 @@ const fallbackId = 'unknown'
  * Build localized copy from an event's opaque ids.
  * @param locale - the shell's resolved locale.
  * @param event - classified event carrying task/session/decision ids only.
+ * @param mergedCount - earlier events suppressed in the dedupe or flood window and merged into this notification.
  * @returns title, identifier-only body, and the platform action label.
  */
-export function notificationCopy(locale: DesktopLocale, event: NotificationEvent): NotificationCopy {
+export function notificationCopy(locale: DesktopLocale, event: NotificationEvent, mergedCount = 0): NotificationCopy {
   const table = locale.id === 'zh-CN' ? zh : en
   const entry = table[event.category]
   const body = entry.body
     .replaceAll('{session}', event.sessionId ?? fallbackId)
     .replaceAll('{task}', event.taskId ?? fallbackId)
     .replaceAll('{decision}', event.decisionId ?? fallbackId)
-  return { title: entry.title, body, action: entry.action }
+  let merged = ''
+  if (mergedCount > 0) merged = locale.id === 'zh-CN' ? `（另 ${String(mergedCount)} 条）` : ` (+${String(mergedCount)} more)`
+  return { title: entry.title, body: `${body}${merged}`, action: entry.action }
 }

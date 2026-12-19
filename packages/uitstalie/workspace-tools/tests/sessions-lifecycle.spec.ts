@@ -947,3 +947,135 @@ test('start records the calling agent as the creator in the roster sidecar', asy
   )) as { createdBy?: string; workspaceId?: string }
   expect(entry).toMatchObject({ createdBy: 'agent:lifecycle-ordinary', workspaceId: String(workspaceA.id) })
 })
+
+test('start and run accept a structured handover that generates the first task', async () => {
+  const controller = installController(mounted)
+  const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start',
+    workspace: String(workspaceB.id),
+    handover: {
+      oldSessionId: 'old-session-1',
+      whatToCheck: 'the review checklist in the old session',
+      completed: 'port the module',
+      state: 'branch cli-desktop, HEAD abc123, clean tree',
+      keyPaths: ['packages/a.ts', 'packages/b.ts'],
+      nextStep: 'run the focused tests',
+    },
+  })
+  expect(started.isError, textOf(started)).toBe(false)
+  const prompt = controller.prompts.at(-1)
+  expect(prompt?.text).toContain('Handover:')
+  expect(prompt?.text).toContain('- Completed: port the module')
+  expect(prompt?.text).toContain('- State: branch cli-desktop, HEAD abc123, clean tree')
+  expect(prompt?.text).toContain('- Key paths: packages/a.ts, packages/b.ts')
+  expect(prompt?.text).toContain('- Next step: run the focused tests')
+  expect(prompt?.text).toContain('- Old Session: old-session-1')
+  expect(prompt?.text).toContain('- What to check there: the review checklist in the old session')
+  expect(controller.renamed.at(-1)?.title).toBe('run the focused tests')
+  expect(valueOf(started)).toMatchObject({
+    scope: { requested: String(workspaceB.id), resolved: String(workspaceB.id), defaulted: false },
+  })
+
+  const ran = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceB.id),
+    text: 'also read the design note',
+    handover: {
+      completed: 'collect the notes',
+      state: 'branch cli-desktop, uncommitted notes',
+      keyPaths: ['docs/design/v4/2026-12-06-设计改进.md'],
+      nextStep: 'summarize the gaps',
+    },
+  })
+  expect(ran.isError, textOf(ran)).toBe(false)
+  expect(controller.prompts.at(-1)?.text).toContain('Task: also read the design note')
+})
+
+test('start and run refuse an incomplete handover and handover on a reused Session', async () => {
+  const controller = installController(mounted)
+  const missing = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start',
+    workspace: String(workspaceB.id),
+    handover: { completed: '', state: 's', keyPaths: [], nextStep: 'n' },
+  })
+  expect(missing.isError).toBe(true)
+  expect(textOf(missing)).toContain('handover.completed')
+  expect(textOf(missing)).toContain('handover.keyPaths')
+
+  const paired = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start',
+    workspace: String(workspaceB.id),
+    handover: { oldSessionId: 'old-1', completed: 'c', state: 's', keyPaths: ['a'], nextStep: 'n' },
+  })
+  expect(paired.isError).toBe(true)
+  expect(textOf(paired)).toContain('oldSessionId and whatToCheck are supplied together')
+
+  const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start', workspace: String(workspaceB.id), task: 'target',
+  })
+  const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
+  const reused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceB.id),
+    sessionId,
+    text: 'continue',
+    handover: { completed: 'c', state: 's', keyPaths: ['a'], nextStep: 'n' },
+  })
+  expect(reused.isError).toBe(true)
+  expect(textOf(reused)).toContain('handover applies only to a new Session')
+  expect(controller.created).toHaveLength(1)
+})
+
+test('run and start report requested, resolved, and defaulted workspace scope', async () => {
+  installController(mounted)
+  const named = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'start', workspace: String(workspaceB.id), task: 'named scope',
+  })
+  expect(valueOf(named)).toMatchObject({
+    scope: { requested: String(workspaceB.id), resolved: String(workspaceB.id), defaulted: false },
+  })
+  expect(textOf(named)).toContain('Scope:')
+  expect(textOf(named)).toContain('requested')
+
+  const defaulted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', text: 'default scope',
+  })
+  expect(valueOf(defaulted)).toMatchObject({
+    scope: { resolved: String(workspaceA.id), defaulted: true },
+  })
+  expect(textOf(defaulted)).toContain('defaulted from the caller')
+})
+
+test('a taskId dispatch must cover the task acceptance points', async () => {
+  installController(mounted)
+  const created = await callTool(mounted.ctx, superAgent, 'workspace_tasks', {
+    action: 'create',
+    workspace: String(workspaceA.id),
+    goal: 'ship the structured dispatch changes',
+    acceptance: ['add the handover tests', 'report the scope'],
+    boundaries: ['no force push'],
+  })
+  const taskId = (valueOf(created) as { taskId: string }).taskId
+  const uncovered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run', workspace: String(workspaceA.id), text: 'do the work', taskId,
+  })
+  expect(uncovered.isError).toBe(true)
+  expect(textOf(uncovered)).toContain('does not cover its acceptance point')
+  expect(textOf(uncovered)).toContain('add the handover tests')
+
+  const accepted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceA.id),
+    text: 'ship it: add the handover tests and report the scope',
+    taskId,
+  })
+  expect(accepted.isError, textOf(accepted)).toBe(false)
+
+  const repeated = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
+    action: 'run',
+    workspace: String(workspaceA.id),
+    text: 'ship it again: add the handover tests and report the scope',
+    taskId,
+  })
+  expect(repeated.isError, textOf(repeated)).toBe(false)
+})

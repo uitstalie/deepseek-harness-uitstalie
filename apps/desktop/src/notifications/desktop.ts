@@ -56,7 +56,7 @@ export function createDesktopNotificationService(options: {
       const window = options.window()
       return window !== undefined && !window.isDestroyed() && window.isFocused()
     },
-    copy: event => notificationCopy(options.locale(), event),
+    copy: (event, mergedCount) => notificationCopy(options.locale(), event, mergedCount),
     create: (copy) => {
       // The action label travels as `text`: `title` is not a NotificationAction
       // field, and a button built from it renders empty.

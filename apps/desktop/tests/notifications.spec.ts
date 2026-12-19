@@ -2,7 +2,13 @@ import { mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopNotifications, NOTIFICATION_DEDUPE_MS, type NotificationEvent, type NotificationHandle } from '../src/notifications/engine.ts'
+import {
+  DesktopNotifications,
+  NOTIFICATION_DEDUPE_MS,
+  NOTIFICATION_FLOOD_WINDOW_MS,
+  type NotificationEvent,
+  type NotificationHandle,
+} from '../src/notifications/engine.ts'
 import { notificationCopy } from '../src/notifications/copy.ts'
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
@@ -125,6 +131,56 @@ describe('desktop notification engine', () => {
     expect(later.notify(event)).toBe(true)
   })
 
+  it('carries the merged count into the next notification after the owner window', () => {
+    let now = 0
+    const merged: number[] = []
+    const notifications = new DesktopNotifications({
+      settings: () => DEFAULT_NOTIFICATION_SETTINGS,
+      isSupported: () => true,
+      isFocused: () => false,
+      copy: (_event, mergedCount) => {
+        merged.push(mergedCount)
+        return { title: 't', body: `b ${String(mergedCount)}` }
+      },
+      create: () => ({ on: () => {}, show: () => {} }),
+      route: () => {},
+      now: () => now,
+    })
+    const event: NotificationEvent = { category: 'crossSession', taskId: TASK, sessionId: SESSION }
+    expect(notifications.notify(event)).toBe(true)
+    now = 5_000
+    expect(notifications.notify(event)).toBe(false)
+    expect(notifications.notify(event)).toBe(false)
+    now = NOTIFICATION_FLOOD_WINDOW_MS
+    expect(notifications.notify(event)).toBe(true)
+    expect(merged).toEqual([0, 2])
+  })
+
+  it('shows one notification per category per minute and merges the excess into the next one', () => {
+    let now = 0
+    const merged: number[] = []
+    const notifications = new DesktopNotifications({
+      settings: () => DEFAULT_NOTIFICATION_SETTINGS,
+      isSupported: () => true,
+      isFocused: () => false,
+      copy: (_event, mergedCount) => {
+        merged.push(mergedCount)
+        return { title: 't', body: `b ${String(mergedCount)}` }
+      },
+      create: () => ({ on: () => {}, show: () => {} }),
+      route: () => {},
+      now: () => now,
+    })
+    expect(notifications.notify({ category: 'turnComplete', sessionId: 'session-1' })).toBe(true)
+    now = 1_000
+    expect(notifications.notify({ category: 'turnComplete', sessionId: 'session-2' })).toBe(false)
+    now = 2_000
+    expect(notifications.notify({ category: 'turnComplete', sessionId: 'session-3' })).toBe(false)
+    now = NOTIFICATION_FLOOD_WINDOW_MS
+    expect(notifications.notify({ category: 'turnComplete', sessionId: 'session-4' })).toBe(true)
+    expect(merged).toEqual([0, 2])
+  })
+
   it('contains a failing native creation and reports no notification', () => {
     const log = vi.fn()
     const notifications = new DesktopNotifications({
@@ -150,6 +206,15 @@ describe('notification copy', () => {
     const zh = notificationCopy(resolveDesktopLocale('zh-CN'), { category: 'needsInput', sessionId: SESSION })
     expect(zh.title).toBe('需要你的输入')
     expect(zh.action).toBe('打开')
+  })
+
+  it('appends the merged count in the active locale only when events were suppressed', () => {
+    const en = notificationCopy(resolveDesktopLocale('en'), { category: 'turnComplete', sessionId: SESSION }, 2)
+    expect(en.body).toBe('Session session-1 (+2 more)')
+    const zh = notificationCopy(resolveDesktopLocale('zh-CN'), { category: 'turnComplete', sessionId: SESSION }, 2)
+    expect(zh.body).toBe('会话 session-1（另 2 条）')
+    const none = notificationCopy(resolveDesktopLocale('en'), { category: 'turnComplete', sessionId: SESSION })
+    expect(none.body).toBe('Session session-1')
   })
 })
 

@@ -4521,7 +4521,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
+列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`run` 与 `start` 接受结构化 `handover` 对象（`oldSessionId`、`whatToCheck`、`completed`、`state`、`keyPaths`、`nextStep`），由它生成新 Session 的首条任务；两者都回 `scope: { requested, resolved, defaulted }`，带 `taskId` 的派发必须覆盖该任务的验收点。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
 
 ```json
 {
@@ -4594,7 +4594,47 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
     },
     "taskId": {
       "type": "string",
-      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+    },
+    "handover": {
+      "type": "object",
+      "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+      "additionalProperties": false,
+      "properties": {
+        "oldSessionId": {
+          "type": "string",
+          "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+        },
+        "whatToCheck": {
+          "type": "string",
+          "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+        },
+        "completed": {
+          "type": "string",
+          "description": "What is already finished."
+        },
+        "state": {
+          "type": "string",
+          "description": "Branch, HEAD, and uncommitted work."
+        },
+        "keyPaths": {
+          "type": "array",
+          "description": "Files or directories the next Session must read first.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextStep": {
+          "type": "string",
+          "description": "The first thing the next Session should do."
+        }
+      },
+      "required": [
+        "completed",
+        "state",
+        "keyPaths",
+        "nextStep"
+      ]
     },
     "scope": {
       "type": "string",
@@ -4647,6 +4687,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 ```
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
 
 ### `workspace_sessions_abort`
 
@@ -4987,7 +5028,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_run`
 
-默认新建 session，或复用 sessionId 指定的 session。
+默认新建 session（可选由结构化 handover 生成首条任务），或复用 sessionId 指定的 session。
 
 ```json
 {
@@ -5031,7 +5072,47 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "taskId": {
       "type": "string",
-      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+    },
+    "handover": {
+      "type": "object",
+      "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+      "additionalProperties": false,
+      "properties": {
+        "oldSessionId": {
+          "type": "string",
+          "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+        },
+        "whatToCheck": {
+          "type": "string",
+          "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+        },
+        "completed": {
+          "type": "string",
+          "description": "What is already finished."
+        },
+        "state": {
+          "type": "string",
+          "description": "Branch, HEAD, and uncommitted work."
+        },
+        "keyPaths": {
+          "type": "array",
+          "description": "Files or directories the next Session must read first.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextStep": {
+          "type": "string",
+          "description": "The first thing the next Session should do."
+        }
+      },
+      "required": [
+        "completed",
+        "state",
+        "keyPaths",
+        "nextStep"
+      ]
     },
     "provider": {
       "type": "string",
@@ -5051,9 +5132,10 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
+
 ### `workspace_sessions_start`
 
-在工作区中以首个任务新建一个 session。
+在工作区中新建 session，并给出首条任务或结构化 handover。
 
 ```json
 {
@@ -5077,7 +5159,47 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "taskId": {
       "type": "string",
-      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card."
+      "description": "`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task record lagged the state card. The dispatch text must cover every acceptance point of that task."
+    },
+    "handover": {
+      "type": "object",
+      "description": "`run`/`start` for a new Session: structured handover whose fields generate the first task. `oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old Session. Rejected when `run` reuses an explicit `sessionId`.",
+      "additionalProperties": false,
+      "properties": {
+        "oldSessionId": {
+          "type": "string",
+          "description": "Old Session this handover replaces; supplied with `whatToCheck`."
+        },
+        "whatToCheck": {
+          "type": "string",
+          "description": "What the new Session must check in the old Session; supplied with `oldSessionId`."
+        },
+        "completed": {
+          "type": "string",
+          "description": "What is already finished."
+        },
+        "state": {
+          "type": "string",
+          "description": "Branch, HEAD, and uncommitted work."
+        },
+        "keyPaths": {
+          "type": "array",
+          "description": "Files or directories the next Session must read first.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextStep": {
+          "type": "string",
+          "description": "The first thing the next Session should do."
+        }
+      },
+      "required": [
+        "completed",
+        "state",
+        "keyPaths",
+        "nextStep"
+      ]
     },
     "provider": {
       "type": "string",
@@ -5096,6 +5218,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 ```
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
+
 
 ### `workspace_sessions_stop`
 

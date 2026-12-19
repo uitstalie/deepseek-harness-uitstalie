@@ -87,13 +87,13 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
   },
   {
     action: 'run', suffix: 'run', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'provider', 'model', 'reasoning_effort'],
-    description: 'Start a new session by default, or reuse the session named by sessionId.',
+    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
+    description: 'Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.',
   },
   {
     action: 'start', suffix: 'start', minRole: 'agent',
-    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'provider', 'model', 'reasoning_effort'],
-    description: 'Start a new session in a workspace with a first task.',
+    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
+    description: 'Start a new session in a workspace with a first task or a structured handover.',
   },
   {
     action: 'append', suffix: 'append', minRole: 'agent',

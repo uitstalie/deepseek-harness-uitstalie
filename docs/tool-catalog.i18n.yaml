@@ -453,8 +453,8 @@
   en: 467395eb65be3b06
   zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 78b618c61bfc6aec
-  zh: 08c1b9602573584a
+  en: 276721e0bdda3367
+  zh: 96e451fefc89847b
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
   zh: b6e9ce9b867e7eae
@@ -492,11 +492,11 @@
   en: 23f6a9314cea64f4
   zh: 8e8a60ef67da7bcf
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-run:
-  en: a9457afb9bec3657
-  zh: d8620111a76efe3e
+  en: 9da627c68d6e8d0d
+  zh: 2dcf7445b4ba5f6f
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-start:
-  en: 13f04ab82bbfdcc0
-  zh: c35afff30958f258
+  en: a0e5fab7b16c0f7b
+  zh: 8725beb798c26123
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-stop:
   en: c7189e06cc35dee1
   zh: 4b391228283b77e2

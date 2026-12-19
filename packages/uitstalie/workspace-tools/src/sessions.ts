@@ -91,6 +91,32 @@ export const WORKSPACE_SESSION_REUSE_TURN_LIMIT = 30
 /** How a caller asked a message to be delivered. */
 export type SessionDeliveryMode = 'queue' | 'interrupt'
 
+/** Structured handover for a new-Session dispatch. */
+export interface SessionHandover {
+  /** Old Session the new one replaces; supplied together with `whatToCheck`. */
+  readonly oldSessionId?: string
+  /** What the new Session must check in the old Session; supplied with `oldSessionId`. */
+  readonly whatToCheck?: string
+  /** What is already finished. */
+  readonly completed: string
+  /** Where things stand: branch, HEAD, and uncommitted work. */
+  readonly state: string
+  /** Files or directories the next Session must read first. */
+  readonly keyPaths: readonly string[]
+  /** The first thing the next Session should do. */
+  readonly nextStep: string
+}
+
+/** The workspace a dispatch requested, the workspace it resolved to, and whether the caller defaulted. */
+export interface DispatchScope {
+  /** Workspace id the caller named; absent when the call defaulted to its own workspace. */
+  readonly requested?: string
+  /** Workspace id the call resolved to. */
+  readonly resolved: string
+  /** Whether the call used the caller's workspace because the caller named no workspace id. */
+  readonly defaulted: boolean
+}
+
 /** Reason recorded by the latest `turn/end` event. */
 type TurnEndReason = Extract<SessionEvent, { type: 'turn/end' }>['data']['reason']
 
@@ -347,6 +373,8 @@ export interface WorkspaceSessionsValue {
   readonly decision?: { readonly id: string; readonly judgment: DecisionJudgment }
   /** Whether the dispatch found the task's state card newer than the task record. */
   readonly stale?: boolean
+  /** Requested, resolved, and defaulted workspace scope for `run` and `start`. */
+  readonly scope?: DispatchScope
 }
 
 /** One Session row as the host Session controller reports it. */
@@ -484,6 +512,8 @@ interface LifecycleArguments {
   readonly taskId?: string
   /** Preset the new Session runs; `run` and `start` only. */
   readonly agentPreset?: string
+  /** Structured handover for a new Session; `run` and `start` only. */
+  readonly handover?: SessionHandover
   /** Cancellation scope for `stop`: `turn` (default), `work`, or `all`. */
   readonly scope?: SessionStopScope
   /** Bound job id for `job_kill` and `job_adopt`. */
@@ -667,7 +697,10 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       + 'requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an '
       + 'explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session '
       + 'default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. '
-      + '`task` and `title` '
+      + '`run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, '
+      + '`state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report '
+      + '`scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task\'s '
+      + 'acceptance points. `task` and `title` '
       + 'are optional for that new Session, and the title is derived from the task when omitted. A Session started '
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
@@ -760,7 +793,33 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         type: 'string',
         description: '`run`/`start`: the workspace task this dispatch fulfills. Its decision id and the refreshed '
           + 'state-card version are recorded on that task, and the dispatch reports a `stale` marker when the task '
-          + 'record lagged the state card.',
+          + 'record lagged the state card. The dispatch text must cover every acceptance point of that task.',
+      },
+      handover: {
+        type: 'object',
+        additionalProperties: false,
+        description: '`run`/`start` for a new Session: structured handover whose fields generate the first task. '
+          + '`oldSessionId` and `whatToCheck` are supplied together when the new Session replaces a refused old '
+          + 'Session. Rejected when `run` reuses an explicit `sessionId`.',
+        properties: {
+          oldSessionId: {
+            type: 'string',
+            description: 'Old Session this handover replaces; supplied with `whatToCheck`.',
+          },
+          whatToCheck: {
+            type: 'string',
+            description: 'What the new Session must check in the old Session; supplied with `oldSessionId`.',
+          },
+          completed: { type: 'string', required: true, description: 'What is already finished.' },
+          state: { type: 'string', required: true, description: 'Branch, HEAD, and uncommitted work.' },
+          keyPaths: {
+            type: 'array',
+            required: true,
+            items: { type: 'string' },
+            description: 'Files or directories the next Session must read first.',
+          },
+          nextStep: { type: 'string', required: true, description: 'The first thing the next Session should do.' },
+        },
       },
       scope: {
         type: 'string',
@@ -805,6 +864,15 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         additionalProperties: false,
         properties: {
           workspace: { type: 'string' },
+          scope: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              requested: { type: 'string' },
+              resolved: { type: 'string', required: true },
+              defaulted: { type: 'boolean', required: true },
+            },
+          },
           workspaces: {
             type: 'array',
             items: {
@@ -1022,11 +1090,17 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       const controller = requireSessionController(ctx)
       const signal = exec.signal
       const requestedDelivery: SessionDeliveryMode = args.delivery === 'interrupt' ? 'interrupt' : 'queue'
+      const dispatchScope = scopeReportOf(args.workspace, workspace)
 
       if (action === 'start') {
         const model = modelChoiceOf(args)
-        const task = requiredText(args.task, 'task', action)
-        return await startDispatchedSession(ctx, controller, workspace, session, task, 'start', args, model, exec.agent, signal)
+        const task = args.task?.trim() ?? ''
+        const text = composeNewSessionText(task, args.handover)
+        await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
+        return await startDispatchedSession(
+          ctx, controller, workspace, session, text, 'start', args, model, exec.agent, signal,
+          task || args.handover?.nextStep || text, dispatchScope,
+        )
       }
 
       if (action === 'run') {
@@ -1039,9 +1113,15 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           ? undefined
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
+          const firstTask = composeNewSessionText(text, args.handover)
+          await validateDispatchTask(ctx, workspace, args.taskId, firstTask, signal)
           await assertWorkspaceCapacity(ctx, controller, workspace, undefined, false, action, maxRunningSessions, signal)
-          return await startDispatchedSession(ctx, controller, workspace, session, text, 'run', args, model, exec.agent, signal)
+          return await startDispatchedSession(
+            ctx, controller, workspace, session, firstTask, 'run', args, model, exec.agent, signal,
+            text || args.handover?.nextStep || firstTask, dispatchScope,
+          )
         }
+        await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
         const sessionId = String(target.sessionId)
         await assertWorkspaceCapacity(ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal)
         const reuse = await prepareSessionReuse(ctx, controller, sessionId, target.running, action, signal)
@@ -1070,6 +1150,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           : {}
         return {
           workspace: String(workspace.id),
+          scope: dispatchScope,
           delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, reuse.measured),
           decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
           ...recorded,
@@ -1386,11 +1467,12 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
   }
   switch (action) {
     case 'start':
-      require('task', args.task)
+      if (args.handover === undefined) require('task', args.task)
       break
     case 'run':
       // `run` starts when the workspace has no Session, so either `text` or `task` can carry the instruction.
-      if ((args.text === undefined || args.text.trim() === '')
+      if (args.handover === undefined
+        && (args.text === undefined || args.text.trim() === '')
         && (args.task === undefined || args.task.trim() === '')) {
         violations.push('workspace_sessions with action "run" requires text (or task for a new Session)')
       }
@@ -1441,6 +1523,26 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
   }
   if (args.taskId !== undefined && action !== 'run' && action !== 'start') {
     violations.push('taskId is accepted only by run and start')
+  }
+  if (args.handover !== undefined) {
+    if (action !== 'run' && action !== 'start') {
+      violations.push('handover is accepted only by run and start')
+    } else if (action === 'run' && (args.sessionId?.trim() ?? '') !== '') {
+      violations.push('run reuses the named Session; handover applies only to a new Session (omit sessionId)')
+    } else {
+      const handover = args.handover
+      if (handover.completed.trim() === '') violations.push('handover.completed must state what is already finished')
+      if (handover.state.trim() === '') violations.push('handover.state must state branch, HEAD, and uncommitted work')
+      if (handover.nextStep.trim() === '') violations.push('handover.nextStep must state the first next step')
+      if (handover.keyPaths.length === 0 || handover.keyPaths.some(path => path.trim() === '')) {
+        violations.push('handover.keyPaths must name at least one non-blank path')
+      }
+      const hasOldSession = (handover.oldSessionId?.trim() ?? '') !== ''
+      const hasWhatToCheck = (handover.whatToCheck?.trim() ?? '') !== ''
+      if (hasOldSession !== hasWhatToCheck) {
+        violations.push('handover oldSessionId and whatToCheck are supplied together')
+      }
+    }
   }
   if (args.scope !== undefined && action !== 'stop') {
     violations.push('scope is accepted only by stop')
@@ -1497,6 +1599,93 @@ function modelChoiceOf(args: LifecycleArguments): SessionModelChoice | undefined
     provider: provider as string,
     model: model as string,
     ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  }
+}
+
+/**
+ * Report the workspace a dispatch requested, the workspace it resolved to, and
+ * whether the caller named none and defaulted to its own workspace.
+ * @param requested - workspace id the caller named, when any.
+ * @param workspace - resolved workspace.
+ * @returns the scope report for a `run` or `start` result.
+ */
+function scopeReportOf(requested: string | undefined, workspace: Workspace): DispatchScope {
+  const requestedId = requested?.trim()
+  const named = requestedId !== undefined && requestedId !== ''
+  return {
+    ...named ? { requested: requestedId } : {},
+    resolved: String(workspace.id),
+    defaulted: !named,
+  }
+}
+
+/**
+ * Compose the first task of a new Session from its structured handover and any
+ * free-form instruction text.
+ * @param task - free-form instruction text, possibly blank for `start` with handover.
+ * @param handover - structured handover, when the caller supplied one.
+ * @returns the text the new Session receives first; `task` itself without a handover.
+ */
+function composeNewSessionText(task: string, handover: SessionHandover | undefined): string {
+  const instruction = task.trim()
+  if (handover === undefined) return instruction
+  const lines = [
+    'Handover:',
+    `- Completed: ${handover.completed.trim()}`,
+    `- State: ${handover.state.trim()}`,
+    `- Key paths: ${handover.keyPaths.map(path => path.trim()).join(', ')}`,
+    `- Next step: ${handover.nextStep.trim()}`,
+  ]
+  const oldSessionId = handover.oldSessionId?.trim() ?? ''
+  if (oldSessionId !== '') {
+    lines.push(`- Old Session: ${oldSessionId}`)
+    lines.push(`- What to check there: ${handover.whatToCheck?.trim() ?? ''}`)
+  }
+  const block = lines.join('\n')
+  return instruction === '' ? block : `${block}\n\nTask: ${instruction}`
+}
+
+/**
+ * Normalize text for acceptance-point coverage comparison: Unicode composed,
+ * case-folded, and whitespace-collapsed.
+ * @param value - text to normalize.
+ * @returns the normalized comparison form.
+ */
+function normalizedCoverageText(value: string): string {
+  return value.normalize('NFC').toLowerCase().replace(/\s+/gu, ' ').trim()
+}
+
+/**
+ * Validate a dispatch that names a workspace task: every acceptance point must
+ * appear in the dispatched text.
+ * @param ctx - context carrying the store.
+ * @param workspace - workspace that owns the task.
+ * @param taskId - task the dispatch names, when any.
+ * @param text - instruction the new or reused Session receives.
+ * @param signal - cancellation for the task read.
+ * @throws WorkspaceSessionError when an acceptance point is uncovered.
+ */
+async function validateDispatchTask(
+  ctx: Context,
+  workspace: Workspace,
+  taskId: string | undefined,
+  text: string,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  if (taskId === undefined) return
+  const stored = await readTask(ctx, workspace.id, taskId, signal)
+  if (stored === undefined) return
+  const task = stored.task
+  const normalized = normalizedCoverageText(text)
+  const uncovered = task.acceptance.filter(point =>
+    normalizedCoverageText(point) !== '' && !normalized.includes(normalizedCoverageText(point)))
+  if (uncovered.length > 0) {
+    throw new WorkspaceSessionError(
+      `the dispatch for task ${taskId} does not cover its acceptance point${uncovered.length > 1 ? 's' : ''}: `
+      + `${uncovered.map(point => JSON.stringify(oneLine(point, 160))).join(', ')}. Include every acceptance `
+      + 'point in the dispatched text, or record a revised task before dispatching.',
+      'WORKSPACE_SESSION_INVALID',
+    )
   }
 }
 
@@ -1662,9 +1851,12 @@ async function startDispatchedSession(
   model: SessionModelChoice | undefined,
   agent: Agent | undefined,
   signal: AbortSignal,
+  titleSeed: string,
+  scope: DispatchScope,
 ) {
   const created = await createWorkspaceSession(ctx, controller, workspace, caller, {
     task: text,
+    titleSeed,
     ...args.title === undefined ? {} : { title: args.title },
     ...model === undefined ? {} : { model },
     ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
@@ -1699,6 +1891,7 @@ async function startDispatchedSession(
   }
   return {
     workspace: String(workspace.id),
+    scope,
     started,
     decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
     ...recorded,
@@ -2488,13 +2681,14 @@ async function createWorkspaceSession(
   caller: Session,
   input: {
     readonly task: string
+    readonly titleSeed?: string
     readonly title?: string
     readonly model?: SessionModelChoice
     readonly agentPreset?: string
     readonly signal: AbortSignal
   },
 ): Promise<CreatedSession> {
-  const title = input.title?.trim() || derivedTitle(input.task)
+  const title = input.title?.trim() || derivedTitle(input.titleSeed ?? input.task)
   const delegatedPolicy = captureDelegatedPermissionPolicy(ctx, caller)
   let created: { readonly sessionId: unknown }
   try {
@@ -2677,7 +2871,14 @@ function reuseHandoverCall(sessionId: string): string {
   return JSON.stringify({
     action: 'run',
     new_session: true,
-    text: `Handover: old sessionId=${sessionId}; what to check: <what you need from the old Session>.`,
+    handover: {
+      oldSessionId: sessionId,
+      whatToCheck: '<what you need from the old Session>',
+      completed: '<what is already finished>',
+      state: '<branch, HEAD, uncommitted work>',
+      keyPaths: ['<path>'],
+      nextStep: '<first next step>',
+    },
   })
 }
 
@@ -3319,6 +3520,7 @@ function renderLifecycle(value: WorkspaceSessionsValue): string | undefined {
       + ` · cwd ${started.cwd}`
       + (started.titleRecorded ? '' : ' · title not recorded: the host exposes no rename API')
       + (started.admitted ? ' · first task admitted' : ' · first task not admitted')
+      + (value.scope === undefined ? '' : `\n${renderScope(value.scope)}`)
   }
   const aborted = value.aborted
   if (aborted !== undefined) {
@@ -3328,7 +3530,9 @@ function renderLifecycle(value: WorkspaceSessionsValue): string | undefined {
       + (delivery === undefined ? '' : `\n${renderDelivery(delivery)}`)
   }
   const delivery = value.delivery
-  if (delivery !== undefined) return renderDelivery(delivery)
+  if (delivery !== undefined) {
+    return renderDelivery(delivery) + (value.scope === undefined ? '' : `\n${renderScope(value.scope)}`)
+  }
   const stopped = value.stopped
   if (stopped !== undefined) {
     const lines: string[] = []
@@ -3389,4 +3593,15 @@ function renderDelivery(delivery: SessionDelivery): string {
     + (delivery.fallback === true ? ' · the Session was idle, so interrupt queued' : '')
     + (delivery.unmeasured === true ? ' · occupancy unmeasured, so the dispatch gate could not apply' : '')
     + ` · ${delivery.accepted ? 'accepted' : 'not accepted'}`
+}
+
+/**
+ * Render one dispatch scope report.
+ * @param scope - requested, resolved, and defaulted workspace scope.
+ * @returns the model-facing scope line.
+ */
+function renderScope(scope: DispatchScope): string {
+  return scope.defaulted
+    ? `Scope: ${scope.resolved} (defaulted from the caller's workspace)`
+    : `Scope: ${scope.resolved} (requested ${scope.requested ?? scope.resolved})`
 }
