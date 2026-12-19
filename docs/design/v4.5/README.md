@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-> Status: pending design | 2026-12-19 | Progressive disclosure, the deferred old-session first-open unload policy, the intent-check tools' necessity, and writing rules and retrieval as a standalone lint plugin, prompted by the v4 01 unload measurements and v4 gap decisions; no concrete design is decided, and none is implemented in the v4 round. 2026-12-20 user direction: v4.5 is the next major iteration target.
+> Status: pending design | 2026-12-19 | Progressive disclosure, the deferred old-session first-open unload policy, the intent-check tools' necessity, and writing rules and retrieval as a standalone lint plugin, prompted by the v4 unload measurements (the original 01 document and data were deleted on 2026-12-20; see git history) and v4 gap decisions; no concrete design is decided, and none is implemented in the v4 round. 2026-12-20 user direction: v4.5 is the next major iteration target.
 
 ## Optimization items
 

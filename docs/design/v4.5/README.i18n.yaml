@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design-placeholder:
-  en: 5dbf2642b1fc9957
-  zh: 31709c5b023732f1
+  en: ca67bb46025b4733
+  zh: e501fea4438c4efc
 /v4-5-design-placeholder/optimization-items:
   en: 19c3cdddb304f6fe
   zh: ad1ff9416be19fe8
