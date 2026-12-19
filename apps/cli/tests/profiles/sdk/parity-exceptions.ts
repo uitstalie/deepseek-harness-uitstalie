@@ -30,7 +30,8 @@ const workspaceTools = [
   'workspace_artifacts', 'workspace_context', 'workspace_judgment',
   'workspace_intents', 'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_create',
   'workspace_intents_get', 'workspace_intents_history', 'workspace_intents_metrics',
-  'workspace_message', 'workspace_message_read', 'workspace_message_retry', 'workspace_message_send', 'workspace_message_status',
+  'workspace_message', 'workspace_message_edit', 'workspace_message_read', 'workspace_message_retract',
+  'workspace_message_retry', 'workspace_message_send', 'workspace_message_status',
   'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
   'workspace_sessions_compact', 'workspace_sessions_delete', 'workspace_sessions_fork', 'workspace_sessions_get',
   'workspace_sessions_job_adopt', 'workspace_sessions_job_kill',
@@ -169,24 +170,24 @@ const presetSkills: readonly ParityException[] = [
  */
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
   standard: [...graphicalContext, ...localPresetSections, ...localPresetTools, ...presetSkills],
-  chat: [{ kind: 'tool', key: 'workspace_message_send', side: 'desktop', reason: workspaceSurface }],
+  chat: desktopTools(workspaceSurface, ['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
   ptc: [
     ...graphicalContext, ...localPresetSections, ...presetSkills,
     { kind: 'section', key: 'tools:sdk', reason: 'Desktop includes its branch-local Host tools in the programmatic tool catalog; the SDK catalog carries only the upstream composition.' },
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
-    ...localPresetSections, ...presetTools(['workspace_message_send']),
+    ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
   ],
   cordis: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_send'])],
+  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
+    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
   ],
   allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_send'])],
-  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_send'])],
+  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
+  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
 }
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'

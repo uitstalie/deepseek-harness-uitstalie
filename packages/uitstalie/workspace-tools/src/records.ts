@@ -379,11 +379,11 @@ export interface IntentIndex {
 export type MessageKind = 'message' | 'followup'
 
 /** Delivery state of one message. */
-export type MessageDeliveryStatus = 'queued' | 'delivered' | 'interrupted' | 'target_archived' | 'failed'
+export type MessageDeliveryStatus = 'queued' | 'delivered' | 'interrupted' | 'target_archived' | 'failed' | 'retracted'
 
 /** Every accepted delivery state, in state-machine order. */
 export const MESSAGE_DELIVERY_STATUSES: readonly MessageDeliveryStatus[] = [
-  'queued', 'delivered', 'interrupted', 'target_archived', 'failed',
+  'queued', 'delivered', 'interrupted', 'target_archived', 'failed', 'retracted',
 ]
 
 /** Priority of one message; `urgent` is limited to the three validated cases. */

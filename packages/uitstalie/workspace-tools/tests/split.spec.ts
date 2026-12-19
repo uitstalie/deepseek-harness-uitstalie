@@ -49,6 +49,7 @@ test('registers one tool per composite action beside the composites', () => {
     'workspace_tasks_list', 'workspace_tasks_get', 'workspace_tasks_create', 'workspace_tasks_update',
     'workspace_tasks_receipt',
     'workspace_message_send', 'workspace_message_read', 'workspace_message_status', 'workspace_message_retry',
+    'workspace_message_edit', 'workspace_message_retract',
     'workspace_intents_create', 'workspace_intents_get', 'workspace_intents_confirm', 'workspace_intents_correct',
     'workspace_intents_history', 'workspace_intents_metrics',
   ]) {

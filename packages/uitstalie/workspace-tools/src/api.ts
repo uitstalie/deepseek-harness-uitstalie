@@ -51,7 +51,7 @@ import {
   workspaceRoutingText,
 } from './prompt.ts'
 import { workspaceTools } from './tools.ts'
-import { mountMessageQueue } from './messages.ts'
+import { MessageQueueCoordinator, mountMessageQueue } from './messages.ts'
 import {
   DEFAULT_BOUND_WORK_WINDOW_MS,
   DEFAULT_MAX_RUNNING_SESSIONS,
@@ -181,7 +181,8 @@ export function apply(ctx: Context, config: Config = {}): void {
     boundWorkWindowMs: config.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
     stopKillGraceMs: config.stopKillGraceMs ?? DEFAULT_STOP_KILL_GRACE_MS,
   }
-  mountMessageQueue(ctx, toolOptions)
+  const messageQueue = new MessageQueueCoordinator()
+  mountMessageQueue(ctx, toolOptions, messageQueue)
   ctx.provide(DECISION_POLICY_SERVICE, {
     residentClosedRows: config.decisionResidentClosedRows ?? DEFAULT_RESIDENT_CLOSED_DECISIONS,
     pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
@@ -196,7 +197,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       // Host-plane tools: presets must be able to restrict them, and a restricted
       // Agent scope cannot hide a tool its own scope registered. The disposers
       // keep the capability gate: disabling it removes the tools again.
-      const disposeTools = workspaceTools(ctx, toolOptions).map(tool => ctx.tools.register(tool))
+      const disposeTools = workspaceTools(ctx, toolOptions, messageQueue).map(tool => ctx.tools.register(tool))
       return {
         scope: 'all',
         dispose: () => { for (const dispose of disposeTools) dispose() },

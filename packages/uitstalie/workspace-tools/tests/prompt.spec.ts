@@ -74,9 +74,18 @@ test('the routing rules state the reply, question, and dispatch rules', () => {
   expect(text).toContain('wait for that turn to end')
   expect(text).toContain('do not use a queued message as a substitute for an interrupt')
   expect(text).toContain('`admitted` and `accepted` mean the host accepted the delivery, not that the target read it')
+  expect(text).toContain('workspace_sessions_abort` cancels the running turn')
+  expect(text).toContain('mode: "steer"')
+  expect(text).toContain('neither the user nor an agent can retract or overwrite a steered input')
+  expect(text).toContain('Only your own still-pending next-turn queued `workspace_message`')
+  expect(text).toContain('steered messages, steer fallbacks, digest-merged messages, expired messages')
+  expect(text).toContain('When the user does not name a workspace')
+  expect(text).toContain('automatically recommend suitable existing workspace(s) or the option to create a new workspace')
+  expect(text).toContain('show the candidates to the user and confirm before dispatching or creating')
+  expect(text).toContain('never silently default to a workspace')
   for (const name of [
     'workspace_message_send', 'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_get',
-    'workspace_sessions_stop', 'workspace_sessions_abort',
+    'workspace_sessions_stop', 'workspace_sessions_abort', 'workspace_message_edit', 'workspace_message_retract',
   ]) expect(text).toContain(`\`${name}\``)
   expect(text).not.toContain('workspace_message.send')
   expect(text).not.toContain('workspace_sessions get')

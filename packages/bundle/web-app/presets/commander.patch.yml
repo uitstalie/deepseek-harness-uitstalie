@@ -54,6 +54,7 @@
                 - workspace_sessions_get
                 - workspace_sessions_run
                 - workspace_sessions_prompt
+                - workspace_sessions_abort
                 - workspace_sessions_compact
                 - workspace_tasks_create
                 - workspace_tasks_get

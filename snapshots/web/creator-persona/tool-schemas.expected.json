@@ -2229,18 +2229,20 @@
     },
     {
       "name": "workspace_message",
-      "description": "Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: \"steer\"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: \"interrupt\"`; on an idle target it falls back to `mode: \"queue\"` with `fallback: true`. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.",
+      "description": "Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: \"steer\"` cancels the target's current step and delivers the text at the next step; `mode: \"queue\"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: \"urgent\"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: \"steer\"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: \"interrupt\"`; on an idle target it falls back to `mode: \"queue\"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.",
       "parameters": {
         "type": "object",
         "properties": {
           "action": {
             "type": "string",
-            "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+            "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message; `edit` rewrites one of your own still-pending next-turn queued messages; `retract` withdraws one and marks its ledger record retracted.",
             "enum": [
               "send",
               "read",
               "status",
-              "retry"
+              "retry",
+              "edit",
+              "retract"
             ]
           },
           "workspace": {
@@ -2253,11 +2255,11 @@
           },
           "messageId": {
             "type": "string",
-            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
           },
           "text": {
             "type": "string",
-            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+            "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
           },
           "kind": {
             "type": "string",
@@ -2341,6 +2343,28 @@
       }
     },
     {
+      "name": "workspace_message_edit",
+      "description": "Rewrite the body of your own still-pending next-turn queued message, keeping its id, position, and header.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
       "name": "workspace_message_read",
       "description": "Read one message or a page of a session inbox.",
       "parameters": {
@@ -2356,7 +2380,7 @@
           },
           "messageId": {
             "type": "string",
-            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
           },
           "cursor": {
             "type": "string",
@@ -2365,6 +2389,24 @@
           "limit": {
             "type": "integer",
             "description": "Page size, 1 to 100; defaults to 20."
+          }
+        }
+      },
+      "deferLoading": true
+    },
+    {
+      "name": "workspace_message_retract",
+      "description": "Withdraw your own still-pending next-turn queued message and mark its ledger record retracted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
           }
         }
       },
@@ -2382,7 +2424,7 @@
           },
           "messageId": {
             "type": "string",
-            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
           }
         }
       },
@@ -2404,7 +2446,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+            "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
           },
           "kind": {
             "type": "string",
@@ -2493,7 +2535,7 @@
           },
           "messageId": {
             "type": "string",
-            "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
           }
         }
       },

@@ -36,6 +36,44 @@
       }
     },
     {
+      "name": "workspace_message_edit",
+      "description": "Rewrite the body of your own still-pending next-turn queued message, keeping its id, position, and header.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
+          },
+          "text": {
+            "type": "string",
+            "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+          }
+        }
+      }
+    },
+    {
+      "name": "workspace_message_retract",
+      "description": "Withdraw your own still-pending next-turn queued message and mark its ledger record retracted.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "workspace": {
+            "type": "string",
+            "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+          },
+          "messageId": {
+            "type": "string",
+            "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
+          }
+        }
+      }
+    },
+    {
       "name": "workspace_message_send",
       "description": "Send one message to a session.",
       "parameters": {
@@ -51,7 +89,7 @@
           },
           "text": {
             "type": "string",
-            "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+            "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
           },
           "kind": {
             "type": "string",

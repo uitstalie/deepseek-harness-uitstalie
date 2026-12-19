@@ -251,7 +251,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     ]))
     // The minimal face is its declared shell and image reader plus the always-visible baseline.
     expect(await names(minimal.agent)).toEqual([
-      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_send', 'writing_lint',
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_edit',
+      'workspace_message_retract', 'workspace_message_send', 'writing_lint',
     ])
     // Session search ships selected by default; the other optional bundles stay off.
     expect(await names(standard.agent)).toContain('session_search')
@@ -330,7 +331,8 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     const minimal = await agent('minimal')
     expect((await ctx.skills.list({ cwd: workspace, scope: minimal.agent })).map(skill => skill.name)).toContain('dsh-badge')
     expect(await names(minimal.agent)).toEqual([
-      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_send', 'writing_lint',
+      process.platform === 'win32' ? 'pwsh' : 'bash', 'read_image', 'workspace_message_edit',
+      'workspace_message_retract', 'workspace_message_send', 'writing_lint',
     ])
     await select(bundles.badge, false)
     expect((await load('badge-after')).isError).toBe(true)
@@ -476,6 +478,9 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Official option
     handles.add(reviewer)
     const reviewerFace = await names(reviewer.agent)
     expect(reviewerFace).not.toContain('session_event_read')
-    expect(reviewerFace).toEqual(expect.arrayContaining(['read', 'glob', 'grep', 'workspace_message_send', 'writing_lint']))
+    expect(reviewerFace).toEqual(expect.arrayContaining([
+      'read', 'glob', 'grep', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send',
+      'writing_lint',
+    ]))
   })
 })

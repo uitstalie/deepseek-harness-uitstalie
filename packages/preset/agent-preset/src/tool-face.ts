@@ -36,13 +36,17 @@ export const Config: z<Config> = z.object({
  * Tools every preset keeps visible regardless of its allow list.
  *
  * `writing_lint` is a general-purpose read-only check whose usefulness does
- * not depend on the preset's role. `workspace_message_send` is the reply
- * channel a dispatched preset needs to report back to its dispatcher; it
- * stays visible because it is a harness communication capability, not a file
- * permission. Listing both here instead of in each preset's `allow` keeps a
+ * not depend on the preset's role. `workspace_message_send`,
+ * `workspace_message_edit`, and `workspace_message_retract` are the reply and
+ * pending-next-turn queue channels a dispatched preset needs to report back
+ * and to withdraw or rewrite its own still-pending queued message; they stay
+ * visible because they are harness communication capabilities, not file
+ * permissions. Listing them here instead of in each preset's `allow` keeps a
  * new preset from silently losing them.
  */
-export const ALWAYS_VISIBLE: readonly string[] = ['writing_lint', 'workspace_message_send']
+export const ALWAYS_VISIBLE: readonly string[] = [
+  'writing_lint', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
+]
 
 /**
  * Optional bundles whose rows own the only way a deployment registers a tool.

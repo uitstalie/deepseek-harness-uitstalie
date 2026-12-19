@@ -24,6 +24,7 @@ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { AgentRole } from '@deepseek-ai/dsh-agent'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import type { UserMessage } from '@deepseek-ai/dsh-llm'
 import { WorkspaceMessageError, WorkspaceRecordError } from './errors.ts'
 import { DELIVERY_ERROR_MAX_CHARS, messageDeliveryController, requestDelivery, sessionArchiveState } from './delivery.ts'
 import type { DeliveryOutcome } from './delivery.ts'
@@ -39,7 +40,7 @@ import type {
 } from './records.ts'
 import { MESSAGE_DELIVERY_STATUSES, URGENT_REASONS } from './records.ts'
 import { artifactVersion, listMessages, listTasks, messagesDirectory, readArtifact, readMessage, readTask, writeMessage } from './store.ts'
-import { resolveWorkspace, workspaceOwningSession } from './scope.ts'
+import { resolveWorkspace, workspaceDirectory, workspaceOwningSession } from './scope.ts'
 import type { WorkspaceScope } from './scope.ts'
 import { hasInboundDelivery, noteDispatch, workspaceOfSession } from './dispatch.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
@@ -230,12 +231,57 @@ const messageRecordSchema = {
 } as const satisfies ObjectValueSchemaSpec
 
 /**
+ * Serialize queue mutations of one target Session: sends, edits, retractions,
+ * and the turn-end flusher share this serializer so a record read for delivery
+ * cannot be edited or withdrawn between the read and the delivery.
+ */
+export class MessageQueueCoordinator {
+  private readonly tails = new Map<string, Promise<void>>()
+
+  /**
+   * Run one task after every earlier task for the same key settles.
+   * @param key - workspace and target Session identity.
+   * @param task - queue mutation to run exclusively for that target.
+   * @returns the task's result.
+   */
+  async run<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.tails.get(key) ?? Promise.resolve()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const tail = previous.then(() => gate)
+    this.tails.set(key, tail)
+    await previous
+    try {
+      return await task()
+    } finally {
+      release()
+      if (this.tails.get(key) === tail) this.tails.delete(key)
+    }
+  }
+}
+
+/**
+ * Serializer key for one workspace target Session.
+ * @param workspaceId - workspace owning the message records.
+ * @param targetSessionId - Session whose queue is mutated.
+ * @returns the key shared by the tool and the flusher.
+ */
+function queueKey(workspaceId: Workspace['id'] | string, targetSessionId: string): string {
+  return `${String(workspaceId)}\u0000${targetSessionId}`
+}
+
+/**
  * Build `workspace_message`.
  * @param ctx - context carrying the store, registry, and Session controller.
  * @param options - queue limits and TTL bounds; omitted fields take design defaults.
+ * @param queue - per-target queue mutation serializer shared with the turn-end flusher.
  * @returns the tool definition.
  */
-export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions = {}): ToolDefinition {
+export function workspaceMessageTool(
+  ctx: Context,
+  options: WorkspaceToolOptions = {},
+  queue: MessageQueueCoordinator = new MessageQueueCoordinator(),
+): ToolDefinition {
   const queueLimit = options.queueLimit ?? DEFAULT_QUEUE_LIMIT
   const queueTtlMs = options.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS
   const queueTurnTtl = options.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL
@@ -243,14 +289,27 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
     lease: 'exempt',
     name: 'workspace_message',
     description:
-      'Send a message or follow-up to one Session, retry a failed delivery, inspect one message\'s delivery status, '
-      + 'or read messages a workspace delivered and their receipts. '
+      'Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending '
+      + 'next-turn queued message, inspect one message\'s delivery status, or read messages a workspace delivered '
+      + 'and their receipts. '
       + '`send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and '
       + 'the next step are suggested); '
       + '`requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. '
       + 'A normal message is admitted at the target\'s next turn boundary, so the recipient sees it after its '
       + 'current turn ends. After sending a request or a question, end your turn: the reply is queued for your next '
       + 'turn and opens it; do not sleep or poll for it. '
+      + 'Three routes for a busy target: `workspace_sessions_abort` cancels the target\'s running turn and then '
+      + 'delivers new text; `mode: "steer"` cancels the target\'s current step and delivers the text at the next '
+      + 'step; `mode: "queue"` (the default) adds the text for the target\'s next turn boundary without changing '
+      + 'the current step. '
+      + '`edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue '
+      + 'position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). '
+      + '`retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the '
+      + 'target\'s next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the '
+      + 'record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or '
+      + 'retract follows the same authorization rules as `send`. A message that has already started or been '
+      + 'consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, '
+      + 'expired, or was already retracted is refused without changing state. '
       + 'Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. '
       + 'A cross-workspace send is allowed when a task binds it (the caller is the task\'s `targetSessionId`, the '
       + 'target is the task\'s `dispatcherSessionId`, and the task lives in the caller\'s workspace), when the caller '
@@ -270,6 +329,7 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
       + '`read` returns one message by id or a page filtered by target session. '
       + '`mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, '
       + 'reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. '
+      + 'Steered messages and steer fallbacks cannot be edited or retracted. '
       + 'Queued messages are held per target up to the configured limit and merged into one '
       + '`[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL '
       + 'while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in '
@@ -279,10 +339,12 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
       action: {
         type: 'string',
         required: true,
-        enum: ['send', 'read', 'status', 'retry'],
+        enum: ['send', 'read', 'status', 'retry', 'edit', 'retract'],
         description:
           '`send` delivers one message; `read` returns messages and receipts; `status` returns one message\'s '
-          + 'delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.',
+          + 'delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message; '
+          + '`edit` rewrites one of your own still-pending next-turn queued messages; `retract` withdraws one and '
+          + 'marks its ledger record retracted.',
       },
       workspace: {
         type: 'string',
@@ -297,11 +359,13 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
       messageId: {
         type: 'string',
         description:
-          'Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`.',
+          'Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with '
+          + '`retract`; required by `retry`, `edit`, and `retract`.',
       },
       text: {
         type: 'string',
-        description: 'Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested.',
+        description: 'Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. '
+          + 'A conclusion, the evidence, and the next step are suggested.',
       },
       kind: {
         type: 'string',
@@ -457,9 +521,10 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
             exec.signal,
           )
         }
-        const sent = await sendMessage(ctx, scope.workspace, session, args, binding, role, exec.signal, {
-          queueLimit, queueTtlMs, queueTurnTtl,
-        })
+        const sent = await queue.run(queueKey(scope.workspace.id, targetSessionId), () =>
+          sendMessage(ctx, scope.workspace, session, args, binding, role, exec.signal, {
+            queueLimit, queueTtlMs, queueTurnTtl,
+          }))
         if (scope.crossWorkspace) {
           await noteDispatch(ctx, scope.workspace, {
             sourceSessionId: String(session.id),
@@ -469,6 +534,14 @@ export function workspaceMessageTool(ctx: Context, options: WorkspaceToolOptions
           }, exec.signal)
         }
         return { workspace: String(scope.workspace.id), sent }
+      }
+      if (args.action === 'edit' || args.action === 'retract') {
+        return await mutatePendingMessage(ctx, session, role, {
+          action: args.action,
+          ...args.workspace === undefined ? {} : { workspace: args.workspace },
+          ...args.messageId === undefined ? {} : { messageId: args.messageId },
+          ...args.text === undefined ? {} : { text: args.text },
+        }, exec.signal, queue, { queueTtlMs, queueTurnTtl })
       }
       const scope = await resolveWorkspace(ctx, session, 'message.read', args.workspace)
       if (args.action === 'status') {
@@ -587,7 +660,7 @@ async function boundTask(
 function crossWorkspaceRefusal(
   callerSessionId: string,
   targetSessionId: string,
-  action: 'send' | 'retry',
+  action: 'send' | 'retry' | 'edit' | 'retract',
   taskId: string | undefined,
 ): WorkspaceMessageError {
   return new WorkspaceMessageError(
@@ -627,7 +700,7 @@ async function crossWorkspaceAuthority(
   targetSessionId: string,
   taskId: string | undefined,
   role: AgentRole,
-  action: 'send' | 'retry',
+  action: 'send' | 'retry' | 'edit' | 'retract',
   signal: AbortSignal | undefined,
 ): Promise<TaskRecord | undefined> {
   const callerSessionId = String(session.id)
@@ -639,6 +712,362 @@ async function crossWorkspaceAuthority(
   if (role === 'super') return undefined
   if (await hasInboundDelivery(ctx, callerWorkspace, callerSessionId, targetSessionId, signal)) return undefined
   throw crossWorkspaceRefusal(callerSessionId, targetSessionId, action, undefined)
+}
+
+/** The pending-message slice of a live target Agent's inbox. */
+interface LiveInboxLike {
+  /** Prompts waiting for the target's next turn, in queue order. */
+  readonly nextTurn: readonly UserMessage[]
+  /**
+   * Replace one pending message in place.
+   * @param messageId - identity of the pending inbox item.
+   * @param replacement - new message carrying the same identity.
+   * @returns whether the message was still pending.
+   */
+  replace(messageId: UserMessage['id'], replacement: UserMessage): boolean
+  /**
+   * Remove one pending message.
+   * @param messageId - identity of the pending inbox item.
+   * @returns whether the message was still pending.
+   */
+  remove(messageId: UserMessage['id']): boolean
+}
+
+/** One `edit` or `retract` request after schema validation. */
+interface PendingMessageRequest {
+  /** Mutation to apply. */
+  readonly action: 'edit' | 'retract'
+  /** Workspace id named by the caller, when one was named. */
+  readonly workspace?: string
+  /** Message to mutate. */
+  readonly messageId?: string
+  /** Replacement body for `edit`. */
+  readonly text?: string
+}
+
+/** Queue TTL bounds used to reject an expired pending message. */
+interface PendingMessageGovernance {
+  /** Age bound in milliseconds. */
+  readonly queueTtlMs: number
+  /** Turn-count bound. */
+  readonly queueTurnTtl: number
+}
+
+/**
+ * Reject every message state that is not a retractable/editable next-turn queue message.
+ * @param record - the durable message record.
+ * @throws WorkspaceMessageError naming the state that refuses the mutation.
+ */
+function assertPendingMessageMutable(record: MessageRecord): void {
+  const id = record.messageId
+  if (record.status === 'retracted') {
+    throw new WorkspaceMessageError(`message ${id} was already retracted`, 'WORKSPACE_MESSAGE_INVALID')
+  }
+  if (record.mergedInto !== undefined || record.mergedMessageIds !== undefined) {
+    throw new WorkspaceMessageError(
+      `message ${id} was merged into a queue digest and can no longer be edited or retracted`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+  if (record.downgraded === true) {
+    throw new WorkspaceMessageError(
+      `message ${id} expired and degraded to a non-waking inbox record; it can no longer be edited or retracted`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+  if (record.fallback === true) {
+    throw new WorkspaceMessageError(
+      `message ${id} was a steer fallback to the queue and cannot be edited or retracted`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+  if (record.mode === 'steer' || record.used === 'interrupt') {
+    throw new WorkspaceMessageError(
+      `message ${id} was steered into the next step and cannot be edited or retracted`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+  if (record.mode !== 'queue') {
+    throw new WorkspaceMessageError(
+      `message ${id} is not a next-turn queued message and cannot be edited or retracted`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+}
+
+/**
+ * Find one workspace message's pending item in the live target Session's next-turn inbox.
+ * @param ctx - context carrying the optional Agent registry.
+ * @param record - the durable message record.
+ * @returns the owning inbox and item, or undefined when no matching item is pending.
+ */
+function locatePendingInboxItem(
+  ctx: Context,
+  record: MessageRecord,
+): { readonly inbox: LiveInboxLike; readonly item: UserMessage } | undefined {
+  const live = (ctx.get('agents') as AgentsGovernanceLike | undefined)?.get(SessionId(record.targetSessionId))
+  const inbox = live?.inbox
+  if (inbox === undefined) return undefined
+  const rpcId = `workspace-message-${record.messageId}`
+  const item = inbox.nextTurn.find((candidate) => {
+    const pendingRpcId: unknown = Reflect.get(candidate.source, 'rpcId')
+    return pendingRpcId === rpcId
+  })
+  return item === undefined ? undefined : { inbox, item }
+}
+
+/**
+ * Whether a workspace-held queued message has aged past its delivery TTL.
+ * @param ctx - context carrying session-query for the target's latest turn.
+ * @param record - the pending message record.
+ * @param governance - configured age and turn bounds.
+ * @returns true when the flusher would degrade the message instead of delivering it.
+ */
+async function pendingWorkspaceMessageExpired(
+  ctx: Context,
+  record: MessageRecord,
+  governance: PendingMessageGovernance,
+): Promise<boolean> {
+  let turnDelta: number | undefined
+  if (record.enqueuedTurn !== undefined) {
+    const currentTurn = await targetTurnOf(ctx, record.targetSessionId)
+    if (currentTurn !== undefined) turnDelta = currentTurn - record.enqueuedTurn
+  }
+  return queueMessageExpired({
+    createdAt: record.createdAt,
+    now: Date.now(),
+    turnDelta,
+    ttlMs: governance.queueTtlMs,
+    turnTtl: governance.queueTurnTtl,
+  })
+}
+
+/**
+ * Resolve the workspace owning one message and the caller's own workspace.
+ * @param ctx - context carrying the workspace registry.
+ * @param session - calling Session.
+ * @param request - resolved action and selectors.
+ * @param messageId - trimmed message identity.
+ * @param signal - cancellation for the store reads.
+ * @returns the message scope, the caller workspace, and the stored record.
+ * @throws WorkspaceRecordError when no registered workspace holds the message.
+ */
+async function resolvePendingMessageScope(
+  ctx: Context,
+  session: Session,
+  request: PendingMessageRequest,
+  messageId: string,
+  signal: AbortSignal | undefined,
+): Promise<{
+  readonly scope: WorkspaceScope
+  readonly callerWorkspace: Workspace
+  readonly stored: NonNullable<Awaited<ReturnType<typeof readMessage>>>
+}> {
+  const requestedId = request.workspace?.trim()
+  if (requestedId !== undefined && requestedId.length > 0) {
+    const scope = await resolveWorkspace(ctx, session, `message.${request.action}`, requestedId)
+    const stored = await readMessage(ctx, scope.workspace.id, messageId, signal)
+    if (stored === undefined) {
+      throw new WorkspaceRecordError(
+        `workspace ${String(scope.workspace.id)} holds no message ${JSON.stringify(messageId)}`,
+        'WORKSPACE_RECORD_NOT_FOUND',
+      )
+    }
+    const callerWorkspace = scope.crossWorkspace
+      ? (await resolveWorkspace(ctx, session, `message.${request.action}`)).workspace
+      : scope.workspace
+    return { scope, callerWorkspace, stored }
+  }
+  const callerScope = await resolveWorkspace(ctx, session, `message.${request.action}`)
+  const local = await readMessage(ctx, callerScope.workspace.id, messageId, signal)
+  if (local !== undefined) {
+    return { scope: callerScope, callerWorkspace: callerScope.workspace, stored: local }
+  }
+  for (const candidate of workspaceDirectory(ctx).list()) {
+    if (String(candidate.id) === String(callerScope.workspace.id)) continue
+    const stored = await readMessage(ctx, candidate.id, messageId, signal)
+    if (stored !== undefined) {
+      return {
+        scope: { workspace: candidate, crossWorkspace: true },
+        callerWorkspace: callerScope.workspace,
+        stored,
+      }
+    }
+  }
+  throw new WorkspaceRecordError(
+    `workspace ${String(callerScope.workspace.id)} holds no message ${JSON.stringify(messageId)}`,
+    'WORKSPACE_RECORD_NOT_FOUND',
+  )
+}
+
+/**
+ * Rewrite or retract one still-pending next-turn queued message owned by the caller.
+ * @param ctx - context carrying the store, registry, and live Agents.
+ * @param session - calling Session, which must be the original sender.
+ * @param role - caller's role for cross-workspace authorization.
+ * @param request - validated action, workspace selector, message id, and edit body.
+ * @param signal - cancellation for the store reads.
+ * @param queue - per-target serializer shared with the flusher.
+ * @param governance - queue TTL bounds.
+ * @returns the workspace and mutated message view.
+ */
+async function mutatePendingMessage(
+  ctx: Context,
+  session: Session,
+  role: AgentRole,
+  request: PendingMessageRequest,
+  signal: AbortSignal | undefined,
+  queue: MessageQueueCoordinator,
+  governance: PendingMessageGovernance,
+): Promise<WorkspaceMessageValue> {
+  const action = request.action
+  const messageId = request.messageId?.trim() ?? ''
+  if (messageId === '') {
+    throw new WorkspaceMessageError(
+      `workspace_message with action "${action}" requires messageId`,
+      'WORKSPACE_MESSAGE_INVALID',
+    )
+  }
+  let newText: string | undefined
+  if (action === 'edit') {
+    const text = request.text ?? ''
+    if (text.trim().length === 0) {
+      throw new WorkspaceMessageError(
+        'workspace_message with action "edit" requires non-empty text',
+        'WORKSPACE_MESSAGE_INVALID',
+      )
+    }
+    if (text.length > MESSAGE_TEXT_MAX_CHARS) {
+      throw new WorkspaceMessageError(
+        `a message body is at most ${String(MESSAGE_TEXT_MAX_CHARS)} characters; this one is ${String(text.length)}`,
+        'WORKSPACE_MESSAGE_INVALID',
+      )
+    }
+    newText = text
+  }
+  const { scope, callerWorkspace, stored } = await resolvePendingMessageScope(ctx, session, request, messageId, signal)
+  if (stored.message.sourceSessionId !== String(session.id)) {
+    throw new WorkspaceMessageError(
+      `only the original sender session ${stored.message.sourceSessionId} may ${action} message ${messageId}`,
+      'WORKSPACE_MESSAGE_FORBIDDEN',
+    )
+  }
+  if (scope.crossWorkspace) {
+    await crossWorkspaceAuthority(
+      ctx,
+      callerWorkspace,
+      session,
+      stored.message.targetSessionId,
+      stored.message.taskId,
+      role,
+      action,
+      signal,
+    )
+  }
+  const view = await queue.run(queueKey(scope.workspace.id, stored.message.targetSessionId), async () => {
+    const fresh = await readMessage(ctx, scope.workspace.id, messageId, signal)
+    if (fresh === undefined) {
+      throw new WorkspaceRecordError(
+        `workspace ${String(scope.workspace.id)} holds no message ${JSON.stringify(messageId)}`,
+        'WORKSPACE_RECORD_NOT_FOUND',
+      )
+    }
+    const record = fresh.message
+    if (record.sourceSessionId !== String(session.id)) {
+      throw new WorkspaceMessageError(
+        `only the original sender session ${record.sourceSessionId} may ${action} message ${messageId}`,
+        'WORKSPACE_MESSAGE_FORBIDDEN',
+      )
+    }
+    assertPendingMessageMutable(record)
+    const now = new Date().toISOString()
+    if (record.queuePending === true && record.status === 'queued') {
+      if (await pendingWorkspaceMessageExpired(ctx, record, governance)) {
+        throw new WorkspaceMessageError(
+          `message ${messageId} expired in the target's next-turn queue and can no longer be edited or retracted`,
+          'WORKSPACE_MESSAGE_INVALID',
+        )
+      }
+      const updated: MessageRecord = action === 'edit'
+        ? {
+          ...record,
+          text: newText ?? record.text,
+          receipts: [...record.receipts, { at: now, status: record.status }],
+        }
+        : {
+          ...record,
+          status: 'retracted',
+          queuePending: false,
+          receipts: [...record.receipts, { at: now, status: 'retracted' }],
+        }
+      await writeMessage(ctx, scope.workspace.id, updated, {
+        session,
+        ...fresh.version === undefined ? {} : { expected: fresh.version },
+      })
+      return messageView(updated)
+    }
+    if (record.status !== 'delivered') {
+      throw new WorkspaceMessageError(
+        `message ${messageId} is not pending for the target's next turn (status ${record.status})`,
+        'WORKSPACE_MESSAGE_INVALID',
+      )
+    }
+    const located = locatePendingInboxItem(ctx, record)
+    if (located === undefined) {
+      throw new WorkspaceMessageError(
+        `message ${messageId} is not pending in the target Session's next-turn inbox; it may have already started, `
+        + 'been consumed, or never reached the next-turn queue',
+        'WORKSPACE_MESSAGE_INVALID',
+      )
+    }
+    if (action === 'edit') {
+      const header = located.item.content[0]
+      if (header === undefined || header.type !== 'text') {
+        throw new WorkspaceMessageError(
+          `message ${messageId} has no sender header block to preserve`,
+          'WORKSPACE_MESSAGE_INVALID',
+        )
+      }
+      const replacement: UserMessage = {
+        ...located.item,
+        content: [header, { type: 'text', text: newText ?? record.text }],
+      }
+      if (!located.inbox.replace(located.item.id, replacement)) {
+        throw new WorkspaceMessageError(
+          `message ${messageId} was claimed from the target Session's next-turn inbox before it could be edited`,
+          'WORKSPACE_MESSAGE_INVALID',
+        )
+      }
+      const updated: MessageRecord = {
+        ...record,
+        text: newText ?? record.text,
+        receipts: [...record.receipts, { at: now, status: record.status }],
+      }
+      await writeMessage(ctx, scope.workspace.id, updated, {
+        session,
+        ...fresh.version === undefined ? {} : { expected: fresh.version },
+      })
+      return messageView(updated)
+    }
+    if (!located.inbox.remove(located.item.id)) {
+      throw new WorkspaceMessageError(
+        `message ${messageId} was claimed from the target Session's next-turn inbox before it could be retracted`,
+        'WORKSPACE_MESSAGE_INVALID',
+      )
+    }
+    const retracted: MessageRecord = {
+      ...record,
+      status: 'retracted',
+      queuePending: false,
+      receipts: [...record.receipts, { at: now, status: 'retracted' }],
+    }
+    await writeMessage(ctx, scope.workspace.id, retracted, {
+      session,
+      ...fresh.version === undefined ? {} : { expected: fresh.version },
+    })
+    return messageView(retracted)
+  })
+  return { workspace: String(scope.workspace.id), message: view }
 }
 
 /** The slice of the raw host Session controller the governance paths read beyond `prompt`. */
@@ -669,6 +1098,8 @@ interface AgentsGovernanceLike {
    */
   get(id: SessionId): {
     readonly status?: string
+    /** Live pending inbox, when the Agent exposes one. */
+    readonly inbox?: LiveInboxLike
     /** Add input to the inbox without waking the agent. */
     inject(message: unknown): void
   } | undefined
@@ -1553,13 +1984,18 @@ function renderOneMessage(message: MessageView): string {
  * Session event path.
  * @param ctx - plugin context carrying session events, the store, and the controller.
  * @param options - queue TTL bounds; omitted fields take design defaults.
+ * @param queue - per-target queue mutation serializer shared with the tool.
  */
-export function mountMessageQueue(ctx: Context, options: WorkspaceToolOptions = {}): void {
+export function mountMessageQueue(
+  ctx: Context,
+  options: WorkspaceToolOptions = {},
+  queue: MessageQueueCoordinator = new MessageQueueCoordinator(),
+): void {
   const ttlMs = options.queueMessageTtlMs ?? DEFAULT_QUEUE_MESSAGE_TTL_MS
   const turnTtl = options.queueTurnTtl ?? DEFAULT_QUEUE_TURN_TTL
   ctx.on('session/event', (session: Session, event: SessionEvent): void => {
     if (event.type !== 'turn/end') return
-    void flushQueuedMessages(ctx, String(session.id), event.data.turn, ttlMs, turnTtl).catch((error: unknown) => {
+    void flushQueuedMessages(ctx, String(session.id), event.data.turn, ttlMs, turnTtl, queue).catch((error: unknown) => {
       ctx.logger.warn(
         'workspace-tools: flushing queued messages for %s failed: %s',
         String(session.id),
@@ -1576,6 +2012,7 @@ export function mountMessageQueue(ctx: Context, options: WorkspaceToolOptions = 
  * @param endedTurn - turn number the Session just ended at.
  * @param ttlMs - age bound in milliseconds.
  * @param turnTtl - turn-count bound.
+ * @param queue - per-target queue mutation serializer shared with the tool.
  */
 async function flushQueuedMessages(
   ctx: Context,
@@ -1583,92 +2020,95 @@ async function flushQueuedMessages(
   endedTurn: number,
   ttlMs: number,
   turnTtl: number,
+  queue: MessageQueueCoordinator,
 ): Promise<void> {
   const workspace = workspaceOwningSession(ctx, targetSessionId)
   if (workspace === undefined) return
-  const messages = await listMessages(ctx, workspace.id)
-  const pending = messages
-    .filter(message => message.targetSessionId === targetSessionId
+  await queue.run(queueKey(workspace.id, targetSessionId), async () => {
+    const messages = await listMessages(ctx, workspace.id)
+    const pending = messages
+      .filter(message => message.targetSessionId === targetSessionId
       && message.status === 'queued'
       && message.queuePending === true)
-    .sort((left, right) => (left.deliverySeq ?? 0) - (right.deliverySeq ?? 0)
+      .sort((left, right) => (left.deliverySeq ?? 0) - (right.deliverySeq ?? 0)
       || left.createdAt.localeCompare(right.createdAt))
-  if (pending.length === 0) return
-  const delivery = messageDeliveryController(ctx)
-  const agent = (ctx.get('agents') as AgentsGovernanceLike | undefined)?.get(SessionId(targetSessionId))
-  for (const message of pending) {
-    const now = new Date().toISOString()
-    const turnDelta = message.enqueuedTurn === undefined ? undefined : endedTurn - message.enqueuedTurn
-    const expired = queueMessageExpired({
-      createdAt: message.createdAt,
-      now: Date.parse(now),
-      turnDelta,
-      ttlMs,
-      turnTtl,
-    })
-    const header = deliveryHeader(workspace, message.sourceRole ?? 'agent', message.sourceSessionId, message.taskId, {
-      messageId: message.messageId,
-      deliverySeq: message.deliverySeq ?? 0,
-      ...message.replyTo === undefined ? {} : { replyTo: message.replyTo },
-    })
-    if (expired) {
-      if (agent !== undefined) {
-        try {
-          agent.inject(createUserMessage({
-            content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
-            source: { kind: 'user' },
-          }))
-        } catch (error: unknown) {
-          ctx.logger.warn(
-            'workspace-tools: downgraded message %s could not enter the inbox of %s: %s',
-            message.messageId,
-            targetSessionId,
-            error instanceof Error ? error.message : String(error),
-          )
+    if (pending.length === 0) return
+    const delivery = messageDeliveryController(ctx)
+    const agent = (ctx.get('agents') as AgentsGovernanceLike | undefined)?.get(SessionId(targetSessionId))
+    for (const message of pending) {
+      const now = new Date().toISOString()
+      const turnDelta = message.enqueuedTurn === undefined ? undefined : endedTurn - message.enqueuedTurn
+      const expired = queueMessageExpired({
+        createdAt: message.createdAt,
+        now: Date.parse(now),
+        turnDelta,
+        ttlMs,
+        turnTtl,
+      })
+      const header = deliveryHeader(workspace, message.sourceRole ?? 'agent', message.sourceSessionId, message.taskId, {
+        messageId: message.messageId,
+        deliverySeq: message.deliverySeq ?? 0,
+        ...message.replyTo === undefined ? {} : { replyTo: message.replyTo },
+      })
+      if (expired) {
+        if (agent !== undefined) {
+          try {
+            agent.inject(createUserMessage({
+              content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
+              source: { kind: 'user' },
+            }))
+          } catch (error: unknown) {
+            ctx.logger.warn(
+              'workspace-tools: downgraded message %s could not enter the inbox of %s: %s',
+              message.messageId,
+              targetSessionId,
+              error instanceof Error ? error.message : String(error),
+            )
+          }
         }
+        const downgraded: MessageRecord = {
+          ...message,
+          queuePending: false,
+          downgraded: true,
+          receipts: [...message.receipts, { at: now, status: 'queued' }],
+        }
+        await writeMessage(ctx, workspace.id, downgraded)
+        continue
       }
-      const downgraded: MessageRecord = {
-        ...message,
-        queuePending: false,
-        downgraded: true,
-        receipts: [...message.receipts, { at: now, status: 'queued' }],
+      if (delivery === undefined) {
+        ctx.logger.debug('workspace-tools: queued message %s stays pending: no Session controller', message.messageId)
+        continue
       }
-      await writeMessage(ctx, workspace.id, downgraded)
-      continue
+      const outcome = await requestDelivery(
+        delivery,
+        {
+          requestId: `workspace-message-${message.messageId}`,
+          sessionId: targetSessionId,
+          mode: 'queue',
+          content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
+        },
+        new AbortController().signal,
+      )
+      if (outcome.accepted) {
+        const delivered: MessageRecord = {
+          ...message,
+          status: 'delivered',
+          used: 'queue',
+          queuePending: false,
+          deliveredAt: now,
+          receipts: [...message.receipts, { at: now, status: 'delivered' }],
+        }
+        await writeMessage(ctx, workspace.id, delivered)
+      } else {
+        const failed: MessageRecord = {
+          ...message,
+          status: 'failed',
+          queuePending: false,
+          error: outcome.error,
+          receipts: [...message.receipts, { at: now, status: 'failed' }],
+        }
+        await writeMessage(ctx, workspace.id, failed)
+      }
     }
-    if (delivery === undefined) {
-      ctx.logger.debug('workspace-tools: queued message %s stays pending: no Session controller', message.messageId)
-      continue
-    }
-    const outcome = await requestDelivery(
-      delivery,
-      {
-        requestId: `workspace-message-${message.messageId}`,
-        sessionId: targetSessionId,
-        mode: 'queue',
-        content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
-      },
-      new AbortController().signal,
-    )
-    if (outcome.accepted) {
-      const delivered: MessageRecord = {
-        ...message,
-        status: 'delivered',
-        used: 'queue',
-        queuePending: false,
-        deliveredAt: now,
-        receipts: [...message.receipts, { at: now, status: 'delivered' }],
-      }
-      await writeMessage(ctx, workspace.id, delivered)
-    } else {
-      const failed: MessageRecord = {
-        ...message,
-        status: 'failed',
-        queuePending: false,
-        error: outcome.error,
-        receipts: [...message.receipts, { at: now, status: 'failed' }],
-      }
-      await writeMessage(ctx, workspace.id, failed)
-    }
-  }
+  })
 }

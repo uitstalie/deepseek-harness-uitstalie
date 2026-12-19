@@ -53,7 +53,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | `enter_worktree`: write<br>`exit_worktree`: write | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -4163,7 +4163,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 ### `workspace_message`
 
-Send a message or follow-up to one Session, retry a failed delivery, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
+Send a message or follow-up to one Session, retry a failed delivery, edit or retract your own pending next-turn queued message, inspect one message's delivery status, or read messages a workspace delivered and their receipts. `send` requires `targetSessionId` and `text` (at most 600 characters; a conclusion, the evidence, and the next step are suggested); `requestId` is optional — omit it to send a new message, supply it so a retry returns the first result. A normal message is admitted at the target's next turn boundary, so the recipient sees it after its current turn ends. After sending a request or a question, end your turn: the reply is queued for your next turn and opens it; do not sleep or poll for it. Three routes for a busy target: `workspace_sessions_abort` cancels the target's running turn and then delivers new text; `mode: "steer"` cancels the target's current step and delivers the text at the next step; `mode: "queue"` (the default) adds the text for the target's next turn boundary without changing the current step. `edit` rewrites the body of your own still-pending next-turn queued message, keeping its messageId, queue position, and sender header; it requires `messageId` and non-empty `text` (at most 600 characters). `retract` withdraws your own still-pending next-turn queued message: it removes the pending item from the target's next-turn inbox or workspace queue and marks the ledger record `retracted` while keeping the record for audit. Only the original sender Session may edit or retract, and a cross-workspace edit or retract follows the same authorization rules as `send`. A message that has already started or been consumed, was steered into the next step, was a steer fallback to the queue, was merged into a digest, expired, or was already retracted is refused without changing state. Same-workspace sends are allowed, and `targetSessionId` alone is enough to reply across workspaces. A cross-workspace send is allowed when a task binds it (the caller is the task's `targetSessionId`, the target is the task's `dispatcherSessionId`, and the task lives in the caller's workspace), when the caller is the super agent, or as a reply: every cross-workspace delivery is recorded, so a Session that received one may answer its sender without a task. `retry` applies the same rules. A delivery the host rejects is recorded as `failed` with its reason and attempt count instead of being lost. `status` returns one message by `messageId` (or the newest message for `targetSessionId`) with its delivery state, failure reason, attempts, receipts, and references. `retry` re-delivers one `failed` message under its original identity; retrying a message that is not failed returns its current state without delivering again. `priority: "urgent"` is limited to an urgentReason: a wrong conclusion being acted on, a stop order for a dangerous operation, or a user instruction change. Attach files with `references` (artifact ids), never pasted content. A delivered message starts with a `[workspace_message]` header naming the sender's role, Session, workspace, and task, so the receiver replies to that Session with `workspace_message_send`; a dispatched Session never asks the user directly. To declare that no reply is required, begin the body with a line `reply-required: no`. `read` returns one message by id or a page filtered by target session. `mode: "steer"` interrupts a running target: its current step is cancelled and the text is delivered next, reported as `used: "interrupt"`; on an idle target it falls back to `mode: "queue"` with `fallback: true`. Steered messages and steer fallbacks cannot be edited or retracted. Queued messages are held per target up to the configured limit and merged into one `[workspace_message digest]` beyond it (originals go to spill); a queued message that ages past its TTL while the target is idle degrades to a non-waking inbox record. A third acknowledgement-only message in one replyTo thread is recorded without waking the target unless the body declares `reply-required: yes`. The caller's workspace is the default scope.
 
 ```json
 {
@@ -4171,12 +4171,14 @@ Send a message or follow-up to one Session, retry a failed delivery, inspect one
   "properties": {
     "action": {
       "type": "string",
-      "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+      "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message; `edit` rewrites one of your own still-pending next-turn queued messages; `retract` withdraws one and marks its ledger record retracted.",
       "enum": [
         "send",
         "read",
         "status",
-        "retry"
+        "retry",
+        "edit",
+        "retract"
       ]
     },
     "workspace": {
@@ -4189,11 +4191,11 @@ Send a message or follow-up to one Session, retry a failed delivery, inspect one
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4279,6 +4281,32 @@ Send a message or follow-up to one Session, retry a failed delivery, inspect one
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
 
+### `workspace_message_edit`
+
+Rewrite the body of your own still-pending next-turn queued message, keeping its id, position, and header.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
+    },
+    "text": {
+      "type": "string",
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
 ### `workspace_message_read`
 
 Read one message or a page of a session inbox.
@@ -4297,7 +4325,7 @@ Read one message or a page of a session inbox.
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     },
     "cursor": {
       "type": "string",
@@ -4306,6 +4334,28 @@ Read one message or a page of a session inbox.
     "limit": {
       "type": "integer",
       "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_retract`
+
+Withdraw your own still-pending next-turn queued message and mark its ledger record retracted.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }
@@ -4327,7 +4377,7 @@ Re-deliver one failed message under its original identity.
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }
@@ -4353,7 +4403,7 @@ Send one message to a session.
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4446,7 +4496,7 @@ Read one message delivery status and receipts.
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }

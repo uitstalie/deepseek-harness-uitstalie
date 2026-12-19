@@ -94,12 +94,16 @@ describe('shipped preset tool faces', () => {
   })
 
   it('keeps the fine-grained reply channel on the always-visible baseline', () => {
-    expect(ALWAYS_VISIBLE).toEqual(['writing_lint', 'workspace_message_send'])
+    expect(ALWAYS_VISIBLE).toEqual([
+      'writing_lint', 'workspace_message_send', 'workspace_message_edit', 'workspace_message_retract',
+    ])
     for (const file of ['reviewer.patch.yml', 'commander.patch.yml', 'actor.patch.yml', 'subagent-slim.patch.yml']) {
       const preset = restricted.find(item => item.file === file)
       expect(preset, file).toBeDefined()
       const face = presetToolFace(preset?.allow ?? [])
       expect(face.has('workspace_message_send'), file).toBe(true)
+      expect(face.has('workspace_message_edit'), file).toBe(true)
+      expect(face.has('workspace_message_retract'), file).toBe(true)
       for (const composite of ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'workspace_intents']) {
         expect(face.has(composite), `${file} keeps ${composite}`).toBe(false)
       }

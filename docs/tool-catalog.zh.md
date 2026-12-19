@@ -57,7 +57,7 @@
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_read`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
@@ -4171,7 +4171,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 ### `workspace_message`
 
-向一个 Session 发送消息或跟进、重投一次失败投递、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message_send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。调用者的工作区是默认作用域。
+向一个 Session 发送消息或跟进、重投一次失败投递、改写或撤回你自己仍待生效的下一轮排队消息、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。目标忙时有三条路径：`workspace_sessions_abort` 取消目标正在跑的轮次后再投递新文本；`mode: "steer"` 取消目标当前步并把文本送到下一步；`mode: "queue"`（默认）把文本加入目标下一轮边界，不改变当前步。`edit` 改写你自己仍待生效的下一轮排队消息正文，保留其 messageId、队列位置与来源头；需要 `messageId` 与非空 `text`（最多 600 字符）。`retract` 撤回你自己仍待生效的下一轮排队消息：从目标下一轮收件箱或工作区队列移除待生效项，并把账本记录标为 `retracted`，同时保留记录以供审计。只有原发送 Session 可以 edit 或 retract；跨工作区的 edit/retract 遵循与 `send` 相同的授权规则。已经开始或已被消费、已 steer 进入下一步、steer 回退到队列、已合并 digest、已过期或已撤回的消息都会被拒绝且不改状态。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message_send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。`mode: "steer"` 会打断运行中的目标：取消当前步并把文本送进下一步，报告 `used: "interrupt"`；目标空闲时回退为 `mode: "queue"` 并标 `fallback: true`。已 steer 的消息与 steer 回退都不能 edit 或 retract。排队消息按目标保存到配置上限，超出时合并成一条 `[workspace_message digest]`（原文进 spill）；目标空闲且排队消息超过 TTL 时降级为不唤醒的收件箱记录。同一 `replyTo` 线程的第三条纯确认消息只记录、不唤醒目标，除非正文声明 `reply-required: yes`。调用者的工作区是默认作用域。
 
 ```json
 {
@@ -4179,12 +4179,14 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
   "properties": {
     "action": {
       "type": "string",
-      "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message.",
+      "description": "`send` delivers one message; `read` returns messages and receipts; `status` returns one message's delivery status, failure reason, attempts, and references; `retry` re-delivers one failed message; `edit` rewrites one of your own still-pending next-turn queued messages; `retract` withdraws one and marks its ledger record retracted.",
       "enum": [
         "send",
         "read",
         "status",
-        "retry"
+        "retry",
+        "edit",
+        "retract"
       ]
     },
     "workspace": {
@@ -4197,11 +4199,11 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4287,6 +4289,32 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
 
+### `workspace_message_edit`
+
+改写你自己仍待生效的下一轮排队消息正文，保留其 id、位置与来源头。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
+    },
+    "text": {
+      "type": "string",
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
 ### `workspace_message_read`
 
 读取一条消息，或某个 session 收件箱的一页。
@@ -4305,7 +4333,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     },
     "cursor": {
       "type": "string",
@@ -4314,6 +4342,28 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
     "limit": {
       "type": "integer",
       "description": "Page size, 1 to 100; defaults to 20."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
+
+### `workspace_message_retract`
+
+撤回你自己仍待生效的下一轮排队消息，并把账本记录标为已撤回。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to address; defaults to the caller's workspace, or to the target Session's workspace for a reply."
+    },
+    "messageId": {
+      "type": "string",
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }
@@ -4335,7 +4385,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }
@@ -4361,7 +4411,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
     },
     "text": {
       "type": "string",
-      "description": "Message body for `send`; at most 600 characters. A conclusion, the evidence, and the next step are suggested."
+      "description": "Message body for `send` or replacement body for `edit`; non-empty, at most 600 characters. A conclusion, the evidence, and the next step are suggested."
     },
     "kind": {
       "type": "string",
@@ -4454,7 +4504,7 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
     },
     "messageId": {
       "type": "string",
-      "description": "Message to read, inspect with `status`, or re-deliver with `retry`; required by `retry`."
+      "description": "Message to read, inspect with `status`, re-deliver with `retry`, rewrite with `edit`, or withdraw with `retract`; required by `retry`, `edit`, and `retract`."
     }
   }
 }

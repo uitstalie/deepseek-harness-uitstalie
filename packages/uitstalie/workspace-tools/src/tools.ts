@@ -16,7 +16,7 @@ import { askUserQuestionPlusTool } from './ask.ts'
 import { workspaceContextTool } from './context.ts'
 import { workspaceJudgmentTool } from './judgment.ts'
 import { workspaceIntentsTool } from './intents.ts'
-import { workspaceMessageTool } from './messages.ts'
+import { MessageQueueCoordinator, workspaceMessageTool } from './messages.ts'
 import { readInputsTool } from './read-inputs.ts'
 import { workspaceRecordsTool } from './projects.ts'
 import { workspaceSessionsTool } from './sessions.ts'
@@ -36,16 +36,21 @@ import {
  * Build the workspace toolset for one root agent.
  * @param ctx - context carrying the store, session-query, filesystem, and registry.
  * @param options - governance limits and windows; omitted fields take design defaults.
+ * @param queue - per-target queue mutation serializer shared with the flusher.
  * @returns the tools, in registration order.
  */
-export function workspaceTools(ctx: Context, options: WorkspaceToolOptions = {}): readonly ToolDefinition[] {
+export function workspaceTools(
+  ctx: Context,
+  options: WorkspaceToolOptions = {},
+  queue: MessageQueueCoordinator = new MessageQueueCoordinator(),
+): readonly ToolDefinition[] {
   const boundWork = new BoundWorkRegistry(ctx, {
     windowMs: options.boundWorkWindowMs ?? DEFAULT_BOUND_WORK_WINDOW_MS,
   })
   ctx.effect(() => () => { boundWork.dispose() }, 'workspace-tools: bound work')
   const sessions = workspaceSessionsTool(ctx, { ...options, boundWork })
   const tasks = workspaceTasksTool(ctx)
-  const message = workspaceMessageTool(ctx, options)
+  const message = workspaceMessageTool(ctx, options, queue)
   const intents = workspaceIntentsTool(ctx)
   const composite = (tool: ToolDefinition): ToolDefinition => ({ ...tool, minRole: 'subagent' })
   return [

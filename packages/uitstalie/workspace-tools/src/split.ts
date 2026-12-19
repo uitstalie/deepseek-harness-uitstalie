@@ -189,6 +189,14 @@ export const WORKSPACE_MESSAGE_SPLITS: readonly ActionSplit[] = [
     action: 'retry', suffix: 'retry', minRole: 'agent', fields: ['workspace', 'messageId'],
     description: 'Re-deliver one failed message under its original identity.',
   },
+  {
+    action: 'edit', suffix: 'edit', minRole: 'agent', fields: ['workspace', 'messageId', 'text'],
+    description: 'Rewrite the body of your own still-pending next-turn queued message, keeping its id, position, and header.',
+  },
+  {
+    action: 'retract', suffix: 'retract', minRole: 'agent', fields: ['workspace', 'messageId'],
+    description: 'Withdraw your own still-pending next-turn queued message and mark its ledger record retracted.',
+  },
 ]
 
 /** Fine-grained projections of `workspace_intents`. */

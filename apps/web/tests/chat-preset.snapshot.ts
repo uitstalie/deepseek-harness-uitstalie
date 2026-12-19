@@ -87,7 +87,8 @@ describe('chat agent preset', () => {
 
     expect(system?.content).toEqual([{ type: 'text', text: '该助手为DeepSeek，由深度求索公司创造。' }])
     expect(requestHeader.tools?.map(tool => tool.name)).toEqual([
-      'web_fetch', 'web_search', 'workspace_message_send', 'writing_lint',
+      'web_fetch', 'web_search', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send',
+      'writing_lint',
     ])
     expect(injected.map(message => message.kind)).toEqual(['latest-reminder'])
     expect(injected[0]?.text).toMatch(/^<system-reminder>\n\d{4}-\d{2}-\d{2},[^,\n]+,,Web,[^,\n]+\n<\/system-reminder>$/u)

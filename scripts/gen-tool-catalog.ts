@@ -909,6 +909,8 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_message_read: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_message_status: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_message_retry: 'packages/uitstalie/workspace-tools/src/messages.ts',
+      workspace_message_edit: 'packages/uitstalie/workspace-tools/src/messages.ts',
+      workspace_message_retract: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_context: 'packages/uitstalie/workspace-tools/src/context.ts',
       workspace_artifacts: 'packages/uitstalie/workspace-tools/src/artifacts.ts',
       workspace_intents: 'packages/uitstalie/workspace-tools/src/intents.ts',

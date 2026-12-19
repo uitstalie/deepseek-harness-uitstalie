@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: b5825886d5cce51f
-  zh: d791c595fa9efcea
+  en: 8afcabc673556579
+  zh: dfc8a83e87f24a7a
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -435,11 +435,17 @@
   en: 95f00048141d43f3
   zh: ce749fe154726610
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
-  en: a7e3945078f9f06c
-  zh: d82cf07b902c45ec
+  en: 501a5f0ba3096bc3
+  zh: 22fff90159135733
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-edit:
+  en: 24577112b0921fa7
+  zh: c225a7fae2af780e
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-read:
   en: c7de7ae97db2f45d
   zh: 8405de08fb7381ed
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-retract:
+  en: 3e23b0874bfc7970
+  zh: dc0a41bf1a2dce05
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-retry:
   en: d179d266ae95d9a2
   zh: e3923f9392c9948a

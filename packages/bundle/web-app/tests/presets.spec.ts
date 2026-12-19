@@ -243,13 +243,13 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the thirty-one dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the thirty-two dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
       'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
       'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_records',
-      'workspace_sessions_compact', 'workspace_sessions_get',
+      'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_sessions_get',
       'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt',
       'workspace_sessions_run', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'write',
     ])
@@ -257,7 +257,7 @@ describe('commander agent preset', () => {
 
   it('keeps only the audited fine-grained actions and drops the composite aliases', () => {
     for (const name of ['workspace_sessions', 'workspace_tasks', 'workspace_message',
-      'workspace_sessions_start', 'workspace_sessions_append', 'workspace_sessions_stop', 'workspace_sessions_abort',
+      'workspace_sessions_start', 'workspace_sessions_append', 'workspace_sessions_stop',
       'workspace_sessions_fork', 'workspace_sessions_archive', 'workspace_sessions_delete',
       'workspace_sessions_job_kill', 'workspace_sessions_job_adopt',
       'workspace_tasks_list', 'workspace_tasks_receipt',
@@ -266,6 +266,8 @@ describe('commander agent preset', () => {
     }
     // The reply channel is always visible and never restated in allow.
     expect(allow).not.toContain('workspace_message_send')
+    expect(allow).not.toContain('workspace_message_edit')
+    expect(allow).not.toContain('workspace_message_retract')
     expect(allow).not.toContain('writing_lint')
   })
 

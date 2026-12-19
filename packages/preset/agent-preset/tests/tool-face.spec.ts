@@ -122,7 +122,8 @@ describe('agent-preset tool-face', () => {
     const ctx = await mount()
     for (const name of [
       'glob', 'grep', 'read', 'read_image',
-      'writing_lint', 'workspace_message', 'workspace_message_send',
+      'writing_lint', 'workspace_message', 'workspace_message_send', 'workspace_message_edit',
+      'workspace_message_retract',
       'write', 'edit', 'apply_patch', 'pwsh', 'bash',
     ]) ctx.tools.register(tool(name))
     const preset = await mintPresetScope(ctx)
@@ -131,7 +132,8 @@ describe('agent-preset tool-face', () => {
     // The whole face, not just the allow list: the writing check and the reply
     // channel stay, every file writer and shell is denied.
     expect(ctx.tools.getAll(agent).map(entry => entry.name).sort()).toEqual([
-      'glob', 'grep', 'read', 'read_image', 'workspace_message_send', 'writing_lint',
+      'glob', 'grep', 'read', 'read_image', 'workspace_message_edit', 'workspace_message_retract',
+      'workspace_message_send', 'writing_lint',
     ])
   })
 
@@ -186,7 +188,9 @@ describe('agent-preset tool-face', () => {
 
   it('computes the whole face in one place', () => {
     expect([...toolFace.presetToolFace(['read'])].sort())
-      .toEqual(['read', 'workspace_message_send', 'writing_lint'].sort())
+      .toEqual([
+        'read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint',
+      ].sort())
   })
 
   it('rejects an allow list that restates an always-visible tool', async () => {
