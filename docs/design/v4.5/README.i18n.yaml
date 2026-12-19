@@ -3,11 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/README.md
 /v4-5-design-placeholder:
-  en: 5d8e40d8097c2acf
-  zh: bd2700b82306e73e
+  en: a7049151bd805792
+  zh: 0e89dec959463e07
 /v4-5-design-placeholder/optimization-items:
   en: 19c3cdddb304f6fe
   zh: ad1ff9416be19fe8
+/v4-5-design-placeholder/optimization-items/old-session-first-open-unload-policy:
+  en: 6c0dd70e90b13cfc
+  zh: 0db48335eb6419af
 /v4-5-design-placeholder/optimization-items/necessity-of-the-intent-check-tools:
-  en: 6296cbaeffd30c81
-  zh: 383881792e12ab1d
+  en: fdd955fff383668b
+  zh: 911606f508ef747a
