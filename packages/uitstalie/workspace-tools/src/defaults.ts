@@ -6,7 +6,7 @@
  */
 
 /** Simultaneous running Sessions one workspace may have before `run`/`append` refuse with `WORKSPACE_PILEUP`. */
-export const DEFAULT_MAX_RUNNING_SESSIONS = 4
+export const DEFAULT_MAX_RUNNING_SESSIONS = 5
 
 /** Pending queued message count per target Session before new queue messages merge into a digest. */
 export const DEFAULT_QUEUE_LIMIT = 4

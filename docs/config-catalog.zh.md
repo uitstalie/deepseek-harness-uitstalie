@@ -7176,7 +7176,7 @@ export interface Config {
   decisionResidentClosedRows?: number
   /** Days after which a closed decision is answered without its reasoning pointer. */
   decisionPointerTtlDays?: number
-  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 4). */
+  /** Simultaneous running Sessions per workspace before `run`/`append` return `WORKSPACE_PILEUP` (default 5). */
   maxRunningSessions?: number
   /** Pending queued messages per target Session before new ones merge into a digest (default 4). */
   queueLimit?: number

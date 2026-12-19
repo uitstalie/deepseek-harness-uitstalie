@@ -267,6 +267,31 @@ test('the third acknowledgement-only message in a thread is recorded without wak
   expect(isAckOnly('the tests passed and the report is at artifact-1')).toBe(false)
 })
 
+test('default maxRunningSessions=5 admits a fifth running Session and refuses a sixth', async () => {
+  const workspace = await setup()
+  const caller = await createRoot(mounted, 'caller', project)
+  await workspace.attachSession(caller.session.id)
+  for (const id of ['busy-1', 'busy-2', 'busy-3', 'busy-4']) {
+    await workspace.attachSession(SessionId(id))
+    controller.rows.set(id, { running: true, cwd: project, updatedAt: 1 })
+  }
+
+  const admitted = await callTool(mounted.ctx, caller, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'fifth running session', title: 'fill fifth slot',
+  })
+  expect(admitted.isError).toBe(false)
+
+  await workspace.attachSession(SessionId('busy-5'))
+  controller.rows.set('busy-5', { running: true, cwd: project, updatedAt: 2 })
+  const refused = await callTool(mounted.ctx, caller, 'workspace_sessions', {
+    action: 'run', workspace: String(workspace.id), text: 'sixth running session', title: 'over limit',
+  })
+  expect(refused.isError).toBe(true)
+  const refusedText = refused.content.map(block => block.type === 'text' ? block.text : '').join('')
+  expect(refusedText).toContain('WORKSPACE_PILEUP')
+  expect(refusedText).toContain('maxRunningSessions=5')
+})
+
 test('run and append over maxRunningSessions return WORKSPACE_PILEUP with disposition options', async () => {
   const workspace = await setup({ config: { maxRunningSessions: 2 } })
   const caller = await createRoot(mounted, 'caller', project)
