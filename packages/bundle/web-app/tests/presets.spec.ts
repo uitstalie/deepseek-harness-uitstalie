@@ -234,7 +234,7 @@ describe('commander agent preset', () => {
   it('removes the execution, skill, planning, web, and governance rows', () => {
     expect(removed.sort()).toEqual([
       'command-goal', 'planning', 'skill-filesystem', 'time-context', 'tool-bash',
-      'tool-cordis', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
+      'tool-cordis', 'tool-defer', 'tool-goal', 'tool-jobs', 'tool-plugin-manager', 'tool-plugin-market', 'tool-pwsh',
       'tool-schedule', 'tool-skill', 'tool-web',
     ])
     // The rows that supply the allow list, and compaction, stay inherited.
@@ -243,12 +243,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the thirty dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the thirty-one dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
       'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_context', 'workspace_judgment', 'workspace_message_status', 'workspace_records',
+      'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_records',
       'workspace_sessions_compact', 'workspace_sessions_get',
       'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt',
       'workspace_sessions_run', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'write',
@@ -269,8 +269,9 @@ describe('commander agent preset', () => {
     expect(allow).not.toContain('writing_lint')
   })
 
-  it('inherits the empty expert allowlist and the deferral row from cordis', () => {
-    for (const kept of ['delegation', 'tool-subagent', 'tool-defer']) expect(removed).not.toContain(kept)
+  it('inherits the empty expert allowlist and drops the deferral row so every allowed tool loads immediately', () => {
+    for (const kept of ['delegation', 'tool-subagent']) expect(removed).not.toContain(kept)
+    expect(removed).toContain('tool-defer')
     expect(removed).not.toContain('intent-contract')
   })
 

@@ -142,6 +142,12 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('Presets under t
     const owner = await mount('commander')
     const face = names(owner)
     expect(face).toEqual(expect.arrayContaining(['intent_check', 'intent_heuristic']))
+    const schemas = ctx.tools.schemas(owner)
+    for (const name of ['workspace_index', 'workspace_records']) {
+      const schema = schemas.find(entry => entry.name === name)
+      expect(schema, name).toBeDefined()
+      expect(schema?.deferLoading, name).toBeUndefined()
+    }
     const assembly = await ctx.systemPrompt.assemble({ scope: owner })
     const section = assembly.sections.find(entry => entry.name === 'harness:intent-contract')
     expect(section?.text).toContain('intent_check')

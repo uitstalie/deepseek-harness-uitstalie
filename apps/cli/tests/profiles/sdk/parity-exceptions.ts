@@ -182,7 +182,7 @@ export const presetParityExceptions: Readonly<Record<string, readonly ParityExce
   reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_send'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
+    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
   ],
   allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
   actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_send'])],
