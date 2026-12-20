@@ -57,7 +57,8 @@ describe('Linux package icons', () => {
     ])
     const script = await readFile(posttrans, 'utf8')
     expect(script).toContain('gtk-update-icon-cache -f -t /usr/share/icons/hicolor')
-    expect(script).toContain('rm -f /usr/share/applications/deepseek-harness.desktop')
+    expect(script).toContain('rm -f /usr/share/applications/deepseek-ai-dsh-desktop.desktop')
+    expect(script).not.toContain('rm -f /usr/share/applications/deepseek-harness.desktop')
     expect(script).toContain('update-desktop-database /usr/share/applications')
     await config.beforeBuild()
     expect(config.rpm.fpm).toEqual([
