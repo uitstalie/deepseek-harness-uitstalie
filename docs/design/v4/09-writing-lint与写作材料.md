@@ -1,6 +1,6 @@
 # 09 · `writing_lint` 与写作材料
 
-> 状态：现行｜2026-12-17｜2026-12-16 定位改为持续改进工具，扩展非代码交付文档格式并明确全 agent 交付前清洗要求；2026-12-17 每次调用经 personality 读取器读取当前用户 `WRITING_RULES.yaml`，把常驻核心（前 20 条）之外的启用规则作为独立 `writingRules.onDemand` 区块纳入报告/提示（缺失无额外规则、损坏显式 unavailable、不改 lint 计数与结构）；2026-12-17 复核档位工具面计数与预算（四档均超预算，预算未改）；2026-12-19 按当前 catalog 重估：`writing_lint` ~248、`workspace_message` ~1,316，四档仍 7/~2,216、24/~9,596、20/~4,545、12/~3,317，预算常量未改，超预算现状见 06
+> 状态：现行｜2026-12-17｜2026-12-16 定位改为持续改进工具，扩展非代码交付文档格式并明确全 agent 交付前清洗要求；2026-12-17 每次调用经 personality 读取器读取当前用户 `WRITING_RULES.yaml`，把常驻核心（前 20 条）之外的启用规则作为独立 `writingRules.onDemand` 区块纳入报告/提示（缺失无额外规则、损坏显式 unavailable、不改 lint 计数与结构）；2026-12-17 复核档位工具面计数与预算（四档均超预算，预算未改）；2026-12-19 按当前 catalog 重估：`writing_lint` ~248、`workspace_message` ~1,316，四档仍 7/~2,216、24/~9,596、20/~4,545、12/~3,317，预算常量未改，超预算现状见 06；2026-12-20 复核：06 已删除（迁入 02 §5），bcc 后 `ALWAYS_VISIBLE` 四项、四档基线更新为 reviewer 9 / ~1,727、commander 36 / ~9,040、actor 22 / ~4,056、subagent-slim 14 / ~2,828，预算常量未改；早期计数保留为历史
 
 一句话结论：`writing_lint` 是持续改进的模型面写作检查工具——规则随模型写作习惯变化在 `assets/rules.yaml` 持续演进，`rules.yaml` 仍是唯一事实源；初始规则、阈值、校准来自 2026-11-26→28 那批"给领导写汇报页"的习作材料（规则 6、记录 5、样板 121、工具 7），材料本体仍在 superAgent 工作区、未随仓库分发。现状（2026-12-16）：所有 agent 在交付非代码文档（Markdown、HTML、纯文本、Word .docx、PowerPoint .pptx、Excel .xlsx）前必须对交付物跑 `writing_lint` 并修完 error，warn 按判断处理；工具说明随每次请求的 schema 下发给全部档位/座位（`tool-face` 的 `ALWAYS_VISIBLE` 豁免 allow 过滤），即时对话回复不 lint。
 
@@ -90,11 +90,11 @@
 | 面 | 现状 |
 |---|---|
 | `cordis` / `standard` / `ptc`（无 tool-face 行的全量面） | 源码可见；工具由 base 挂载，这些档位看宿主机全量工具面，包含该工具 |
-| reviewer / commander / actor / subagent-slim / minimal / chat（带 allow 的档位） | **默认可见**：由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免 allow 过滤（2026-12-01）。该常量现两项——`writing_lint` 与 `workspace_message`（回信通道）；`reviewer` / `actor` / `subagent-slim` 的 allow 名单里都没有 `workspace_message`，各多一项，`commander` 的 allow 里本就有，只多 `writing_lint`。新增档位自动继承 |
+| reviewer / commander / actor / subagent-slim / minimal / chat（带 allow 的档位） | **默认可见**：由 `tool-face` 的 `ALWAYS_VISIBLE` 常量豁免 allow 过滤（2026-12-01）。该常量 2026-12-20 bcc 后为四项：`writing_lint`、`workspace_message_send`、`workspace_message_edit`、`workspace_message_retract`（回信与待生效队列改写/撤回通道）；四档 allow 都看不到 edit/retract，由常驻面提供。新增档位自动继承 |
 | 租约分类 | `READ_TOOLS` 已收（见 git 历史），只读会话可调 |
 | 工具目录 | 已收录，`ctx.tools` 来源；抽取层使用工作区已有依赖 `fflate` |
 
-默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message_send` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量 `ALWAYS_VISIBLE`。2026-12-20 按当前树实跑 `pnpm run verify-preset-faces`（catalog 估算）：reviewer 7 / ~1,406、commander 33 / ~8,484（超 8,000 的 484 按用户 2026-12-19「工具优先、门禁仅参考」决定为非阻断告警）、actor 20 / ~3,735、subagent-slim 12 / ~2,507；预算常量 2,000 / 8,000 / 4,000 / 3,100 未改；工具面基线见 [02-设计判断.md](02-设计判断.md) 第五节。
+默认可见的理由：`writing_lint` 是通用只读检查，与角色无关，reviewer 与 subagent 同样需要它；`workspace_message_send` 是派发出去后的回信通道，属 harness 通信能力而不是文件权限，缺它时子档位跑完无法把回执发回派发方。写进每档 allow 会让新档漏配，所以收成一处常量 `ALWAYS_VISIBLE`。2026-12-20 bcc 后按当前树实跑 `pnpm run verify-preset-faces`（catalog 估算）：reviewer 9 / ~1,727、commander 36 / ~9,040（超 8,000 的 1,040）、actor 22 / ~4,056（超 4,000 的 56）、subagent-slim 14 / ~2,828；超预算均按用户「工具优先、门禁仅参考」决定为非阻断告警；预算常量 2,000 / 8,000 / 4,000 / 3,100 未改；工具面基线见 [02-设计判断.md](02-设计判断.md) 第五节。
 
 “所有 agent 交付非代码文档前必须跑 `writing_lint` 并修完 error”由工具说明承载：`writing_lint` 的工具说明随每次请求的 `tools` schema 下发给所有档位/座位（Native 直接面与 PTC 程序的工具说明来自同一 schema），不依赖用户是否配置写作规则，也不新增按座位区分的分支。`personality:writing-rules` 继续只承载用户可扩写的写作口径；即时对话回复由 10 §4.1 的固定段约束，不进入本工具。
 
