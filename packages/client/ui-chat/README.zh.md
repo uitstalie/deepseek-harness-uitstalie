@@ -124,6 +124,8 @@ Chat 末尾为进行中的 Turn 控制行，且该轮尚无可见输入时，第
 
 工作步骤展示模式控制过程组显示与推理预览。简洁、标准、详细模式收起符合条件的已完成轮次，保留所有 Assistant 回复可见，选「仅最终回答」时只保留最终答案；完全展开模式保留时长或状态抬头，但不支持收起，历史过程行直接显示。[业务规则明细](src/client/conversation-nodes/README.zh.md#display-modes) 统一说明模式表、组头行为、整轮折叠资格、时钟与开合重置。
 
+当 Assistant Step 的消息包含 Tool 调用且回复块均为文本时，该回复渲染为回合中的进度更新：以紧凑的次级排版、本地化的「进度更新」标题与低调的左侧竖线呈现，运行中和结束后保持一致。仅含文本的 Step（包括最终答案及后续 notice 或记录类回复）保持普通 Assistant 回复样式。该规则独立于「收起后显示的回复」：选「全部回复」时进度更新保持可见，选「仅最终回答」时随过程一起收起。
+
 工作步骤展示下方的设置行提供[独立的收起时机设置](src/client/conversation-nodes/README.zh.md#collapse-timing)和[「收起后显示的回复」设置](src/client/conversation-nodes/README.zh.md#folded-replies)（`ui-chat.foldedReplies`，完全展开模式下隐藏），二者都通过相同的 Host profile 配置保存。
 
 -----

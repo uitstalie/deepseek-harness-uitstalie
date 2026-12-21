@@ -28,6 +28,30 @@
   --dsh-assistant-block-gap: 4px;
 }
 
+/* A mid-turn progress update is a secondary note: compact body typography,
+   a quiet rail, and a caption distinguish it from a full Assistant reply. */
+.root[data-chat-response-variant="progress"] {
+  box-sizing: border-box;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--dsw-alias-label-caption);
+}
+
+.root[data-chat-response-variant="progress"] .body {
+  --dsh-assistant-block-gap: 4px;
+}
+
+.root[data-chat-response-variant="progress"] [data-markdown-variant="compact"] {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.progressLabel {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
+  font-weight: 500;
+  line-height: calc(18px + var(--dsh-content-font-delta-secondary, 0px));
+}
+
 /* Replies override MarkdownText's hover reveal and its resting padding so
    native scrolling stays available without changing table height on hover. */
 .body > :where(:not(.reasoning)) :global(.md-table-wide) {

@@ -16,7 +16,7 @@ import { AssistantStreamAccumulator } from '@deepseek-ai/dsh-llm/assistant-strea
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { LlmAttemptId, ToolCallId } from '@deepseek-ai/dsh-llm/types'
 import type { StreamChunk } from '@deepseek-ai/dsh-llm'
-import { hasAssistantReplyContent } from '../src/client/contract/assistant-content.ts'
+import { hasAssistantReplyContent, isAssistantProgressUpdate } from '../src/client/contract/assistant-content.ts'
 import { assistantDefinition } from '../src/client/conversation-nodes/assistant.ts'
 import { chatViewDefinition } from '../src/client/conversation-nodes/chat-snapshot-builder.ts'
 import { commandDefinition } from '../src/client/conversation-nodes/command.ts'
@@ -380,6 +380,29 @@ describe('built-in conversation node Definitions', () => {
     expect(hasAssistantReplyContent([{ kind: 'text', text: 'answer' }])).toBe(true)
     expect(hasAssistantReplyContent([{ kind: 'image', attachment: {} as never }])).toBe(true)
     expect(hasAssistantReplyContent([{ kind: 'other', block: { type: 'future' } }])).toBe(true)
+  })
+
+  it('treats only text reply content beside Tool calls as a mid-turn progress update', () => {
+    const toolCall = { kind: 'tool-call' as const, callId: 'c', name: 'read', argsRaw: '{}' }
+    expect(isAssistantProgressUpdate([
+      { kind: 'reasoning', text: 'inspect' },
+      { kind: 'text', text: 'Reading the workspace now.' },
+      toolCall,
+    ])).toBe(true)
+    expect(isAssistantProgressUpdate([{ kind: 'text', text: 'final answer' }])).toBe(false)
+    expect(isAssistantProgressUpdate([{ kind: 'text', text: 'notice reply' }, { kind: 'text', text: 'record' }])).toBe(false)
+    expect(isAssistantProgressUpdate([{ kind: 'reasoning', text: 'thinking' }, toolCall])).toBe(false)
+    expect(isAssistantProgressUpdate([{ kind: 'text', text: '  ' }, toolCall])).toBe(false)
+    expect(isAssistantProgressUpdate([
+      { kind: 'text', text: 'progress' },
+      { kind: 'image', attachment: {} as never },
+      toolCall,
+    ])).toBe(false)
+    expect(isAssistantProgressUpdate([
+      { kind: 'text', text: 'progress' },
+      { kind: 'other', block: { type: 'future' } },
+      toolCall,
+    ])).toBe(false)
   })
 
   it.each(['replay', 'live', 'prepend'] as const)('retains permission data outside visible Chat order and shows Context (%s)', (mode) => {

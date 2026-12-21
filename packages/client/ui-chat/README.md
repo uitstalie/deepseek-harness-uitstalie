@@ -124,6 +124,8 @@ When Chat ends with an open Turn control and that Turn has no visible input, the
 
 Work-details modes control process-group display and reasoning previews. Compact, Standard, and Detailed fold eligible completed Turns while keeping every Assistant reply visible, or only the final answer under Final answer only; Verbose retains the duration/status header without a collapse action and shows historical process rows directly. The [business-rule reference](src/client/conversation-nodes/README.md#display-modes) contains the mode table, title behavior, whole-Turn eligibility, clocks, and disclosure resets.
 
+An Assistant Step whose message carries a Tool call and whose reply blocks are text renders its reply as a mid-turn progress update: compact secondary typography under a localized Progress update caption with a quiet left rail, both while the Turn runs and after it settles. A text-only Step — the final answer and later Notice or record replies — keeps the ordinary Assistant reply presentation. The rule is independent of Replies after collapse: All replies keeps progress updates visible, while Final answer only folds them with the process.
+
 The Settings rows below Work details offer an [independent collapse-timing preference](src/client/conversation-nodes/README.md#collapse-timing) and a [Replies After Collapse preference](src/client/conversation-nodes/README.md#folded-replies) (`ui-chat.foldedReplies`, hidden in Verbose), both saved through the same Host profile configuration.
 
 -----

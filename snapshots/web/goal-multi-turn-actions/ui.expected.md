@@ -42,6 +42,7 @@
   - time: {{clock}}
 - status: Completed
 - button "Completed in {{duration}}"
+- text: Progress update
 - paragraph:
   - strong: Turn 2 / 2
   - text: — 随机选中的包：
@@ -61,6 +62,7 @@
   - text: ，turn 2：
   - code: token-meter
   - text: ）。这一轮到此结束。
+- text: Progress update
 - paragraph: 两个 turn 均已完成，目标达成，标记 goal 为完成。
 - paragraph: 两个 turn 都完成了 ✅
 - paragraph:

@@ -66,6 +66,7 @@
 - button "Bash Re-roll excluding the package from turn 1"
 - button "Bash List all files in token-meter package"
 - 'button "Think This is turn 2 of 2. I''ve output the file structure for `packages/llm/token-meter`. Both turns are done. I should output the content, stop, and then mark the goal as complete since both turns are finished."'
+- text: Progress update
 - paragraph:
   - strong: Turn 2 / 2
   - text: — 随机选中的包：
@@ -87,6 +88,7 @@
   - text: ）。这一轮到此结束。
 - button "Updated the plan" [expanded]
 - button "View goal 做两个turn，每个turn输出随机一个包的文件结构。注意你做完一个turn之后，直接输出内容，停止，我们的系统会帮你再开一个turn，你看着做一个类似的"
+- text: Progress update
 - paragraph: 两个 turn 均已完成，目标达成，标记 goal 为完成。
 - button "Updated the plan" [expanded]
 - button "Update goal 做两个turn，每个turn输出随机一个包的文件结构。注意你做完一个turn之后，直接输出内容，停止，我们的系统会帮你再开一个turn，你看着做一个类似的"

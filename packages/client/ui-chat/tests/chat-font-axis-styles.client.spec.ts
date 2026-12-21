@@ -178,4 +178,25 @@ describe('chat flow font-size axis', () => {
       'line-height: 18px',
     ]))
   })
+
+  it('progress updates use compact secondary typography with a caption and quiet rail', () => {
+    const css = read('AssistantMarkdown.module.css')
+    expect(declarationsFrom(css, '.progressLabel')).toEqual(expect.arrayContaining([
+      'color: var(--dsw-alias-label-tertiary)',
+      'font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px)',
+      'font-weight: 500',
+      'line-height: calc(18px + var(--dsh-content-font-delta-secondary, 0px))',
+    ]))
+    expect(declarationsFrom(css, '.root[data-chat-response-variant="progress"]')).toEqual(expect.arrayContaining([
+      'padding-left: 12px',
+      'border-left: 2px solid var(--dsw-alias-label-caption)',
+    ]))
+    expect(declarationsFrom(css, '.root[data-chat-response-variant="progress"] .body')).toEqual(expect.arrayContaining([
+      '--dsh-assistant-block-gap: 4px',
+    ]))
+    expect(declarationsFrom(css, '.root[data-chat-response-variant="progress"] [data-markdown-variant="compact"]'))
+      .toEqual(expect.arrayContaining([
+        'color: var(--dsw-alias-label-secondary)',
+      ]))
+  })
 })

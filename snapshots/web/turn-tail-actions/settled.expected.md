@@ -13,6 +13,7 @@
 - status: Stopped
 - button "Stopped" [disabled] [expanded]
 - button "Analysis completed"
+- text: Progress update
 - paragraph: Reading the workspace now.
 - button "Ran commands"
 - paragraph: partial

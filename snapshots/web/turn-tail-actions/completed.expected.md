@@ -12,6 +12,7 @@
 - button "Copy"
 - status: Completed
 - button "Completed in {{duration}}"
+- text: Progress update
 - paragraph: Reading the workspace now.
 - paragraph: DONE
 - button "Copy"

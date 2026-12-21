@@ -2957,6 +2957,116 @@ describe('ChatView', () => {
     expect(notice.getAttribute('hidden')).toBeNull()
   })
 
+  it('renders mid-turn progress replies apart from final and notice replies while running and after completion', () => {
+    const progressStep = (seq: number, text: string, turn: number, step: number) => ({
+      ...assistant(seq, text, turn, step),
+      blocks: [
+        { kind: 'reasoning' as const, text: `thinking in ${String(seq)}` },
+        { kind: 'text' as const, text },
+        { kind: 'tool-call' as const, callId: `call-${String(seq)}`, name: 'bash', argsRaw: '{}' },
+      ],
+    })
+    const progress = [
+      progressStep(2, 'Checking the workspace.', 1, 1),
+      toolResult(3, 'call-2'),
+      progressStep(4, 'Found the cause.', 1, 2),
+      toolResult(5, 'call-4'),
+    ]
+    const nodes = [
+      userInTurn(1, 'question', 1),
+      ...progress,
+      assistant(6, 'The final answer.', 1, 3),
+      userInTurn(8, 'next question', 2),
+      assistant(9, 'The earlier reply.', 2, 1),
+      assistant(10, 'The notice after it.', 2, 2),
+    ]
+    const h = makeHarness({
+      nodes: [userInTurn(1, 'question', 1), ...progress],
+      turnTimings: new Map([[1, { startTime: 0 }]]),
+    }, { running: true })
+    const view = render(<h.ChatView {...h.props} />)
+    const progressRow = (text: string) =>
+      view.getByText(text).closest<HTMLElement>('[data-chat-response-variant="progress"]')
+    const visible = (text: string) => view.getByText(text).closest('[hidden]') === null
+
+    expect(view.getAllByText('进度更新')).toHaveLength(2)
+    expect(progressRow('Checking the workspace.')).not.toBeNull()
+    expect(progressRow('Found the cause.')).not.toBeNull()
+    expect(visible('Checking the workspace.')).toBe(true)
+    expect(visible('Found the cause.')).toBe(true)
+
+    act(() => {
+      h.set({ nodes, turnEnds: new Map([[1, 7], [2, 11]]), running: false })
+    })
+    expect(view.getAllByText('进度更新')).toHaveLength(2)
+    expect(progressRow('Checking the workspace.')).not.toBeNull()
+    expect(progressRow('Found the cause.')).not.toBeNull()
+    expect(visible('Checking the workspace.')).toBe(true)
+    expect(visible('Found the cause.')).toBe(true)
+    expect(view.getByText('The final answer.').closest('[data-chat-response-variant]')).toBeNull()
+    expect(view.getByText('The earlier reply.').closest('[data-chat-response-variant]')).toBeNull()
+    expect(view.getByText('The notice after it.').closest('[data-chat-response-variant]')).toBeNull()
+    expect(visible('The final answer.')).toBe(true)
+    expect(visible('The earlier reply.')).toBe(true)
+    expect(visible('The notice after it.')).toBe(true)
+
+    for (const mode of ['compact', 'standard', 'detailed', 'verbose'] as const) {
+      act(() => { h.setTranscriptView(mode) })
+      expect(view.getAllByText('进度更新')).toHaveLength(2)
+      expect(progressRow('Checking the workspace.')).not.toBeNull()
+      expect(view.getByText('The final answer.').closest('[data-chat-response-variant]')).toBeNull()
+      expect(view.getByText('The earlier reply.').closest('[data-chat-response-variant]')).toBeNull()
+      expect(view.getByText('The notice after it.').closest('[data-chat-response-variant]')).toBeNull()
+    }
+
+    act(() => { h.setTranscriptView('compact') })
+    act(() => { h.setFoldedReplies('final') })
+    expect(view.getByText('Checking the workspace.').closest('[hidden]')).not.toBeNull()
+    expect(view.getByText('Found the cause.').closest('[hidden]')).not.toBeNull()
+    expect(view.getByText('The final answer.').closest('[hidden]')).toBeNull()
+    expect(view.getByText('The earlier reply.').closest('[hidden]')).not.toBeNull()
+    expect(view.getByText('The notice after it.').closest('[hidden]')).toBeNull()
+
+    act(() => { h.setFoldedReplies('all') })
+    expect(visible('Checking the workspace.')).toBe(true)
+    expect(progressRow('Checking the workspace.')).not.toBeNull()
+    expect(visible('Found the cause.')).toBe(true)
+    expect(progressRow('Found the cause.')).not.toBeNull()
+    expect(visible('The earlier reply.')).toBe(true)
+    expect(visible('The notice after it.')).toBe(true)
+  })
+
+  it('captions only the reply part of a grouped progress Step while its reasoning joins the process', () => {
+    const progress = {
+      ...assistant(2, 'Checking the grouped transcript.', 1, 1),
+      blocks: [
+        { kind: 'reasoning' as const, text: 'grouped thinking' },
+        { kind: 'text' as const, text: 'Checking the grouped transcript.' },
+        { kind: 'tool-call' as const, callId: 'call-2', name: 'bash', argsRaw: '{}' },
+      ],
+    }
+    const builder = new ChatSnapshotBuilder()
+    const groups = new ConversationGroupStore<ProcessGroupData>()
+    const state = new ProcessState()
+    const snapshot = installGroupedSnapshot(builder, state, groups, chatSnapshotFixture({
+      nodes: [
+        userInTurn(1, 'question', 1),
+        progress,
+        toolResult(3, 'call-2'),
+        assistant(4, 'The grouped final answer.', 1, 2),
+      ],
+      turnTimings: new Map([[1, { startTime: 0 }]]),
+      turnEnds: new Map([[1, 5]]),
+    }))
+    const h = makeHarness({ chat: snapshot })
+    h.setGrouped(groups)
+    const view = render(<h.ChatView {...h.props} />)
+    expect(view.getAllByText('进度更新')).toHaveLength(1)
+    expect(view.getByText('Checking the grouped transcript.').closest('[data-chat-response-variant="progress"]')).not.toBeNull()
+    expect(view.getByText('The grouped final answer.').closest('[data-chat-response-variant]')).toBeNull()
+    expect(view.getByText('grouped thinking').closest('[data-chat-response-variant]')).toBeNull()
+  })
+
   it('folds Think and Tool rows around visible replies without unmounting them', () => {
     const first = {
       ...assistant(2, 'earlier reply', 1, 1),

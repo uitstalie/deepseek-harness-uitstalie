@@ -11,6 +11,7 @@
 - button "Copy"
 - status: Completed
 - button "Completed in {{duration}}"
+- text: Progress update
 - paragraph:
   - text: Since the user has explicitly asked me not to read or write any files and to go straight to planning, I'll proceed with
   - code: exit_plan_mode

@@ -151,6 +151,8 @@ Verbose retains its flat process rows under either timing. Failed, stopped, and 
 
 Settings → General → Replies after collapse appears directly below Collapse work details and chooses which Assistant replies stay visible when a Turn's process folds. All replies is the default: every reply stays visible and only reasoning, tool calls, and step groups fold; a Turn whose range holds only replies offers no collapse action. Final answer only folds intermediate replies with the process and keeps only the final answer visible. The choice is saved as `ui-chat.foldedReplies` through the same Host profile settings and applies immediately to already rendered Turns without remounting their rows. Verbose never folds a Turn, so the setting is hidden while Verbose is selected.
 
+An Assistant reply row whose Step also carries a Tool call and whose reply blocks are text renders as a progress update: compact secondary typography, a localized Progress update caption, and a quiet left rail. Text-only Steps — the final answer and later Notice or record replies — keep ordinary reply presentation. Progress updates stay outside process grouping; under All replies they remain visible with that progress presentation, while Final answer only folds them with the process.
+
 ### Group-title rules
 
 A closed group's header names the first three categories from its ranked summary, without displaying counts. A group without categories uses the thinking label. A running header names its live tool category; without one it uses the thinking label until a non-Context category is counted, then the completed-work title followed by the next-step phrase. Standard appends live detail. Live titles remain visible for at least 150ms, retaining only the newest pending title.
