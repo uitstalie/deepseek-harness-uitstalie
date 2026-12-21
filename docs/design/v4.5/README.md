@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-> Status: pending design | 2026-12-19 | Progressive disclosure, the deferred old-session first-open unload policy, the intent-check tools' necessity, and writing rules and retrieval as a standalone lint plugin, prompted by the v4 unload measurements (the original 01 document and data were deleted on 2026-12-20; see git history) and v4 gap decisions; no concrete design is decided, and none is implemented in the v4 round. 2026-12-20 user direction: v4.5 is the next major iteration target.
+> Status: pending design | 2026-12-19 | Progressive disclosure, the deferred old-session first-open unload policy, the intent-check tools' necessity, and writing rules and retrieval as a standalone lint plugin, prompted by the v4 unload measurements (the original 01 document and data were deleted on 2026-12-20; see git history) and v4 gap decisions; no concrete design is decided, and none is implemented in the v4 round. 2026-12-20 user direction: v4.5 is the next major iteration target. 2026-12-21: the self-developed plugin externalization design is decided under Design evaluations. 2026-12-22: the five final confirmations and the last two placement decisions are recorded and the externalization plan is frozen with no open design question.
 
 ## Optimization items
 
@@ -32,3 +32,12 @@ Items deferred to v4.5 for evaluation. Recording an item here neither changes th
 - Decision: 2026-12-19 user decision — move the writing-rules and retrieval remaining items to v4.5 and make them a standalone plugin that provides the whole lint tool and its methods, without depending on any other plugin or component.
 - Scope carried over: the `prompt_only` rules (English draft before translation, explain a codename on first use), the confirmation-record one-line ledger, a fixed reader-guidance segment, Chinese-oriented lint rules, `.doc`/`.pdf` conversion, and the absence of a runtime hard gate.
 - Relation to v4: the item is no longer counted as an open v4 medium gap; v4 now has high 0 / medium 0 / low 2 = 2 open items (low item 12 deferred to the final stage).
+
+## Design evaluations
+
+### Self-developed plugins as installable bundles
+
+- Status: frozen design | 2026-12-22 | Design only; no code, profile, or installed application is changed; implementation is pending. The last decisions remove `common-view` and merge `persona-card` into the personality plugin first.
+- Direction: 2026-12-21 user decision — self-developed uitstalie plugins (personality, memory, dafeiyu, workspace-tools, and others) leave the built-in bundles and become ordinary installable and uninstallable plugins with settings on the plugin page; official built-in plugins stay unchanged.
+- Decisions: 2026-12-21 user decisions cover a connector-style catalog install; default enablement with plugin dependencies; a split into FWK and 大肥鱼; retained built-in feature switches and source-changing parts; all settings on plugin pages; a displayed uninstall cleanup plan; case-by-case workspace-tools removal protection; versions that follow the DSH source without separate release; and `tool-writing-lint` as a standalone plugin. 2026-12-22 final confirmations regroup the packages into thematic plugins (models combines `llm-plus` and `models-dev`; `.dsh`, memory, personality, and workspace with super-agent packages grouped together; common-view and deletable items reviewed), package the plugins with the DSH source, make deletion visible with default keep and optional delete, accept `dsh.bundle.requires` with dependency-aware install, enable, disable, and remove, and limit default enablement to Web and Desktop profiles. The last two 2026-12-22 decisions remove `common-view` and merge `persona-card` into the personality plugin first.
+- Document: [Self-developed plugins as installable bundles](uitstalie-plugin-externalization.md). The document records the final grouping, common-view and deletion evidence, DSH-source packaging and install/remove resolution, the dependency contract, cleanup, risks, and the phased plan.

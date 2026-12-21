@@ -1,0 +1,152 @@
+# 自研插件外置为可安装 bundle
+
+[English](uitstalie-plugin-externalization.md) | 中文
+
+状态：方案冻结｜2026-12-22｜已记录首轮 9 项决策、最终 5 项确认与最后 2 项归属决策。分组、DSH 源码打包、清理、依赖、profile 范围、移除与归属决策全部冻结，没有开放的设计问题。仍只做设计：不改代码、profile 配置、已安装 RPM 或会话数据，不安装插件，不删除或合并任何包，不推送。
+
+## 1. 已记录的决策
+
+**首轮（2026-12-21）。**
+
+1. **安装渠道：** 参照 Plugins 页连接器卡（`@deepseek-ai/dsh-client-ui-connectors`）的方式：在 Plugins 页用目录分组安装并打开自研插件；自定义内容仍走现有插件安装入口。
+2. **默认与依赖：** 插件默认开启，允许插件依赖其他插件（B 依赖 A 才能工作）。
+3. **两部分拆分：** 自研包拆成 FWK 与大肥鱼两部分。
+4. **保留内置：** 分支功能开关以及必须修改源码的部分保留内置。
+5. **设置归属：** 所有插件设置放在插件页面；Settings 页面不保留自研设置入口。
+6. **卸载清理：** 卸载时显示清理方案，列出可清理项与保留项。
+7. **workspace-tools 保护：** 移除保护根据移除时的实际情况决定。
+8. **版本：** 版本跟随 DSH 源码发布，不单独发布。
+9. **写作 lint：** `tool-writing-lint` 单独成为独立插件。
+
+**最终确认（2026-12-22）。**
+
+1. **重组与审查：** 接受 FWK/大肥鱼映射，但重新审查不必要或可拆出的项：`llm-plus` 与 `models-dev` 放一个插件；`common-view` 可能不再需要，因为已有 view 机制；`.dsh` 相关放一起；memory 放一起；personality 放一起；workspace 与 super agent 相关放一起；其余按此思路重组并评估可删除项。
+2. **分发：** 跟 DSH 源码一起打包。
+3. **清理：** 显示删除项；默认保留，提供可见的可选删除。
+4. **依赖：** 同意新增 `dsh.bundle.requires` 以及依赖感知的安装、启用、停用与移除。
+5. **默认范围：** 默认启用只适用于 Web 与 Desktop profile。
+
+**最后的归属决策（2026-12-22）。**
+
+1. **移除 common-view：** 移除 `common-view`。
+2. **合并 persona-card：** `persona-card` 先并入 personality 插件。
+
+## 2. 最终包分组
+
+家族仍拆为 FWK 与大肥鱼。每个家族现在包含按主题划分的插件 bundle，各自有插件页面。下表是最终分组映射；工作名不是最终包名。
+
+| 插件（工作名） | 家族 | 包 | 依赖 | 插件页 |
+|---|---|---|---|---|
+| `uitstalie-fwk-core` | FWK | dafeiyu、ui-dafeiyu、system-environment | 无 | 能力列表（今天的 `capabilities` 页面） |
+| `uitstalie-dsh` | FWK | store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus | `uitstalie-fwk-core` | `.dsh` rules 与存储配置；rules 侧栏入口 |
+| `uitstalie-models` | FWK | models-dev、llm-plus、ui-models-dev | 仅现有 `llm-pi-ai` 适配器 | models.dev 目录页面 |
+| `uitstalie-workspace` | FWK | workspace-tools 工具（任务、派发、消息、意图卡、产物、记录、super agent 的 `read_inputs`） | `uitstalie-fwk-core` | 工作区与 super agent 配置 |
+| `uitstalie-token-calculator` | FWK | token-calculator | `uitstalie-fwk-core` | token 计算器页面 |
+| `uitstalie-home-backup` | FWK | home-backup | 无（存在时使用 system-environment） | home-backup 配置 |
+| `uitstalie-writing-lint` | FWK 独立插件 | tool-writing-lint 及其规则读取器 | 无 | 写作 lint 页面 |
+| `uitstalie-memory` | 大肥鱼 | memory、ui-memory | `uitstalie-fwk-core` | memory 表单 |
+| `uitstalie-personality` | 大肥鱼 | personality、ui-personality、persona-card | `uitstalie-fwk-core`、`uitstalie-dsh` | 输出风格、写作规范与角色卡表单 |
+
+- **不属于插件：** `feature` 按决策 4 保留内置。`common-view` 列入移除计划。工作区存储路由与镜像保留为内置组件。官方内置插件保持现有行与设置页面。
+- **common-view 移除（已决定）。** 没有任何包或应用导入 `common-view`；在其自身目录之外，它只出现在分支 web-app 行、web-app 与 test-support 依赖、一个 parity 例外和生成的目录中。它的所有贡献默认关闭（`sessionRowAction: false`、`takeoverArchive: false`、`scaffold: false`），因此未配置的安装不添加任何界面；任务记录说明 2026-10-12 放弃了待办切片，停放的代码保持默认关闭并留在产品路径之外（`goal/mission/task24.md:54`；`goal/mission/task35.md:39`）。官方客户端已有自己的 slot 与对话 view 机制（`ui-conversation.views`、`ui-conversation/README.md`）。移除计划包括从包中删除 `common-view`，并移除其 web-app 行与依赖、test-support 引用、parity 例外与生成的目录引用；本轮设计中不删除或合并任何包，实施不改变产品行为。
+- **system-environment。** 它是 store-atom 与 home-backup 使用的共享路径/平台辅助项（也列在生成的目录中）；`packages/uitstalie/` 之外没有包依赖它。不删除，也不作为单独插件暴露：它保持为 FWK core 插件的内部包。
+- **models 插件。** `llm-plus` 是基于 `ctx.piAiCatalogs` 的两文件目录映射器，没有适配器、OAuth 流程，也不重复 `llm-pi-ai`；`models-dev` 提供目录服务，`ui-models-dev` 提供页面。它们放在一个插件中；内部仍可作为独立包保留，把 `llm-plus` 并入 `models-dev` 是可选内部清理。
+- **token-calculator。** 官方 `dsh-token-meter` 是用于会话压力的重放式启发式估算；token-calculator 提供精确的离线 DeepSeek V4 BPE 分词器与 `count_tokens` 工具。两者不重复，因此 token-calculator 保留为独立插件，不是删除候选。
+- **home-backup 与 persona-card。** 其他包不提供定时 home 备份；它保留为独立工具插件。`persona-card` 是默认关闭的角色扮演能力，与官方部署 persona preset 不同；它先并入 personality 插件。合并保持其能力默认关闭，把它的包与行加入 personality 插件，并把配置放在 personality 插件页面；它没有独立插件页或卸载入口，其文件继续作为 personality 插件的自有数据参与清理。
+
+## 3. 连接器式目录与 DSH 源码分发
+
+**采用连接器卡的部分。** 随安装包携带的目录 UI bundle 像 `@deepseek-ai/dsh-client-ui-connectors` 一样，通过 `ctx.pluginSections` 在 Plugins 页注册分区，通过 `plugins.section.detail` 注册详情。静态包名、标题、描述、图标与预览内嵌在目录中，所以缺失插件离线可见；已安装条目被认领并打开标准包详情页，带开关与 Remove；缺失条目显示 Install；关闭目录 bundle 时已安装条目继续运行（`packages/experimental/client-ui-connectors/README.md:30,32`；`packages/experimental/client-ui-connectors/src/client/connectors.ts:15-22`）。自研目录提供 FWK 与大肥鱼分区，第 2 节每个插件一个条目；默认 profile 显示已安装，移除后的 profile 显示 Install，现有 Add plugin 路径继续处理自定义包。不复用自定义 MCP 编辑器。
+
+**DSH 源码打包与安装目标。**
+
+- 所有插件包留在 DSH monorepo 中，保持 DSH 发布版本，并由 DSH 源码构建打成 tarball。构建已经把私有分支包打成 tarball（`apps/desktop/scripts/pack-local-packages.ts:55-65`），Desktop 也已经用包含 name、version、file、bytes 与 integrity 的描述符验证本地 tarball 集合（`apps/desktop/src/core-package-set.ts:7-44,109-123`）。设计增加带相同描述符字段的独立插件产物集；它不属于 dsh 或 Desktop Host 的依赖闭包。
+- 插件 tarball 随 DSH 安装包放在产物目录中，但不是 `dsh`、Desktop Host、`dsh-base` 或 `dsh-web-app` 的依赖，也不进入运行时 `node_modules`。否则插件管理器会把它们当作没有 `source` 的安装包提供 bundle，普通 Remove 不再适用（`packages/boot/plugin-manager/README.md:48`；`packages/client/ui-plugin-manager/README.md:139`）。
+- 源码 Web 与开发态 Desktop 通过现有源码安装目标把插件目标解析为 `link:<absolute workspace package directory>`（`packages/boot/plugin-manager/README.md:54`）。已打包的 DSH 安装把相同插件名与运行中的 DSH 版本解析为随附 tarball；安装器在校验版本与完整性后，把 tarball 复制到 profile 自有目录（例如 `plugin-packages/`），记录 `file:` profile 依赖并选中 bundle。复制让依赖路径在 DSH 升级间保持稳定，也让包保持为可移除的 profile 依赖。
+- 插件管理器已接受绝对 tarball 与本地路径 spec，并用 pnpm 安装（`packages/boot/plugin-manager/src/install-spec.ts:74-85`）。新的解析器为自研插件替换连接器的注册表目标：不联网、不用注册表，目录的 Install 动作以本地 tarball spec 打开相同安装对话框。Web 与 Desktop 的默认安装会在 profile 初始化或迁移时运行同一解析。
+- 卸载取消选择 bundle 并运行 `pnpm remove`；插件 tarball 留在安装产物集中，目录可以重新安装。profile 自有的 tarball 可由可见清理步骤删除。两条路径都不删除用户数据。版本与更新跟随 DSH：没有独立插件发布、版本列表或更新控件；DSH 升级替换产物集，并把 profile 依赖与选择迁移到新版本。回退到旧 DSH 安装前必须先取消选择并移除外部 profile 依赖，否则内置行与 bundle 行可能被组合两次。
+- 离线安装可以工作，因为 tarball 随安装包携带。DSH 升级无法安装新 tarball 时报告失败，而不是留下已启用但缺少代码的 bundle。Headless、ACP 与 SDK profile 不默认启用，也没有 Web 目录；在那些 profile 中手动安装使用现有源码链接或本地 tarball 路径。
+
+## 4. 默认启用、profile 范围与插件依赖
+
+- **范围。** 只有 Web 与 Desktop profile 默认安装并选中自研插件。Headless、ACP 与 SDK profile 不选中它们，其纯宿主能力也不默认安装。现有 Web 与 Desktop profile 通过迁移获得默认插件；新 profile 在初始化时获得。用户仍可关闭或移除任意默认插件。
+- **profile 依赖。** 默认插件作为 profile 依赖安装，而不是安装包提供的 bundle。当前安装器迁移只替换精确匹配的安装包自有 bundle 元组（`packages/util/official-bundles/src/bundles.ts`），因此需要新的 Web/Desktop 初始化与迁移路径来复制 tarball、安装依赖并追加 bundle 选择。目录仍是移除后的重装入口。
+- **依赖声明。** 为 bundle manifest 增加 `requires`，提议字段名 `dsh.bundle.requires`（bundle 包名数组）。`DshBundleManifest` 目前只声明 `platforms`、`patch` 与 `listedByDefault`（`packages/util/package-manifest/src/types.ts:71-78`）。包管理会把声明 bundle 的 profile 直接依赖协调进 `dsh.profile.bundles`（`packages/boot/app-boot/src/profile-plugins.ts:98-130`），但传递 npm 依赖不会成为 profile 依赖，其 bundle 层也不会被选中。
+- **安装与启用。** 插件管理器在安装与启用前解析 `requires` 闭包。每个被依赖 bundle 成为已安装的直接 profile 依赖并在依赖它的 bundle 之前被选中；缺失依赖从相同的本地产物或源码链接目标安装；选择顺序把依赖放在前面；闭包安装失败时恢复 profile manifest 与锁文件。缺失依赖在插件诊断中报告，而不是留下只部分工作的 bundle。
+- **停用与移除。** A 被已启用的 B 依赖时，停用或移除 A 会被拒绝并列出依赖方，同时提供先停用或移除依赖方的可选级联操作。级联先移除依赖方再移除依赖。卸载方案把移除后没有已启用依赖方的依赖列为可选移除，不自动移除。清理不删除仍有其他已启用 bundle 需要的依赖。
+- **必需依赖边。** `uitstalie-dsh`、`uitstalie-memory`、`uitstalie-workspace`、`uitstalie-token-calculator` 与 `uitstalie-personality` 依赖 FWK core；`uitstalie-personality` 还依赖 `.dsh` 插件以使用全局存储；persona-card 属于 personality 插件，没有独立依赖边；`uitstalie-writing-lint`、`uitstalie-models` 与 `uitstalie-home-backup` 没有自研依赖。
+
+## 5. 设置迁移到插件页面
+
+所有自研 UI 包停止注册 `settings.section`。Settings 页面随后不再包含 FWK 或大肥鱼设置；它保留官方分区与 Plugins 导航入口。
+
+| 当前 `settings.section` | 所属 UI | 新的插件页位置 |
+|---|---|---|
+| `capabilities` | ui-dafeiyu | FWK core 插件页面 |
+| `models-dev` | ui-models-dev | models 插件页面 |
+| `output-style` | ui-personality | personality 插件页面 |
+| `writing-rules` | ui-personality | personality 插件页面 |
+| `memory` | ui-memory | memory 插件页面 |
+
+- **注册形式。** 使用以 bundle 包名为键的 `plugins.bundle.config`；只有某一行需要独立 Configure 页面时才使用以 `<package name>#<row id>` 为键的 `plugins.row.config`。`plugins.item` 继续保留给官方插件页面。注册只在该 bundle 开启时存在，因此关闭的插件不显示设置页（`packages/client/ui-plugin-manager/README.md:98,108,110`；`packages/client/ui-plugin-manager/src/client/slot-contract.ts:297-321`）。
+- **数据与持久化不变。** 表单继续用 `configForms` 处理 volatile profile 配置，用 `remote.personality` 处理 harness-home 文件，用 `remote.dafeiyu` 处理能力状态。目前仅 YAML 的字段保持仅 YAML；若增加表单，就放在对应插件页面，绝不放入 Settings。目前没有 UI 表单的插件（`.dsh`、workspace、token calculator、home backup、writing lint）在存在表单时把配置放在自己的插件页；persona-card 的配置放在 personality 插件页面。
+- **提供方链接。** `ui-dafeiyu` 当前通过 `settings.sectionId` 与 Settings 的 `openSection` 回调打开提供方页面（`packages/uitstalie/dafeiyu/src/api.ts:864,884-885`；`packages/uitstalie/ui-dafeiyu/src/client/CapabilitiesSection.tsx:63,89-97`；`packages/uitstalie/memory/src/api.ts:271`）。提供方链接必须改为插件页导航，指向提供方的插件页与分区（例如 `pluginNavigation.openBundle` 加分区锚点）。这是实施与验证项。
+- **每页多个表单。** core、models、`.dsh`、workspace、memory 与 personality 页面必须渲染各自的分组或标签页，含独立草稿与保存控件。每个表单保持现有表单行为，并在离开页面时丢弃暂存编辑。
+
+## 6. 卸载显示与清理方案
+
+- **可见清理方案。** 卸载确认显示将被移除的 bundle 与包版本；依赖它的 bundle；它依赖的 bundle 以及其他已启用 bundle 是否仍使用这些依赖；指向其行的 profile `cordis.patch.yml` 覆盖；插件自有数据路径与大小；使用时的 profile 自有 tarball 副本；以及不会删除的共享路径（会话、存储、工作区记录与项目文档、工作区 `.dsh` rules 与 skills、用户项目文件）。
+- **默认行为。** 卸载默认保留设置与数据。对话框提供可见的可选复选框或操作，用于删除列出的插件自有设置与数据；只移除用户选中的项。共享数据从不提供删除。
+- **声明的清理路径。** 每个 bundle 在清理元数据中声明自有路径（例如 personality 文件、memory 目录、models 缓存、角色卡文件与复制出的 tarball）。宿主在已知根目录下验证这些路径，显示大小，并拒绝根目录之外的路径。home-backup 目标位于 `$DSH_HOME` 之外，因此单独显示并单独确认。
+- **补丁清理。** 移除 profile 覆盖只在选择清理时触及该 bundle 自身行 id 的条目；无关的用户覆盖保留。移除前用预览列出准确条目。保留数据后重新安装会复用之前设置与文件；删除后从默认值开始。
+- **依赖。** 移除 bundle 后若某依赖没有已启用的依赖方，方案把该不再使用的依赖列为可选移除；默认不移除。当前插件管理器只在失败时恢复 `package.json` 与 `pnpm-lock.yaml`，并保留用户补丁配置与应用数据（`packages/boot/plugin-manager/README.md:211,213`）；清理 manifest、显示与可选删除都是新工作。
+
+## 7. 内置边界与 workspace-tools 保护
+
+- **内置边界。** `feature`、官方包内分支源码改动、内置工作区存储组件与官方插件留在已安装的 DSH 代码中。2026-12-21 检查到 `packages/uitstalie/` 之外有 163 个文件带有 `BEGIN uitstalie-deepseek-flash` 标记；这些改动保持源码级，无法移入可安装插件。停用或移除插件无法移除它们；各功能开关通过现有 `feature` 服务回到上游行为。
+- **工作区存储拆分。** 把 `workspace-storage-route` 注册与镜像工作区存储行为从可移除的 `workspace-tools` bundle 中抽到 `dsh-base` 引用的内置组件，使基础 bundle 的路由行不再导入外部包。外部 workspace 插件消费该服务。
+- **workspace-tools 移除保护（看情况）。** 有了内置存储组件，移除 workspace 插件会保留现有工作区数据与存储访问。移除时，若仍有工作区会话或派发任务在 workspace 插件下运行，方案阻止移除；否则显示清理方案，把工作区记录与项目文档列为保留，并允许移除。若分阶段实现仍把存储路由留在 `workspace-tools` 内，只要存在 unified 工作区存储或工作区数据就阻止移除。两条路径都不删除工作区记录、会话、存储或项目文档。
+- **验证。** 拆分必须在 legacy 与 unified 两种存储模式下，以及对仍包含内置 workspace-tools 行的 DSH 安装回退时验证；本次只读评估未运行该验证。
+
+## 8. 风险
+
+**风险。**
+
+1. 插件产物集必须留在运行时依赖闭包与 profile 覆盖之外；否则插件管理器把插件当作安装包提供，失去 `source`，普通 Remove 不再适用。打包与产品使用检查必须强制这一点。
+2. 本地 tarball 解析器、复制到 profile 的产物与新的默认安装迁移都是新代码。升级失败或产物缺失必须显式报错，不能留下已选中但缺少代码的默认 bundle。
+3. bundle 依赖支持尚不存在。闭包安装、依赖顺序、停用/移除拒绝与级联行为需要实施与测试，出错可能让 bundle 在缺少服务提供方时仍处于启用状态。
+4. 把所有设置移出 Settings 会失去通过 Settings 发现的入口。ui-dafeiyu 的提供方链接、一个 bundle 页面上的多个表单，以及 bundle 关闭时表单的可用性都需要验证。
+5. 卸载清理在归属声明出错时可能删除用户数据。共享工作区数据、位于 `$DSH_HOME` 之外的 home-backup 目标与 profile 覆盖需要严格的范围检查以及默认保留数据的设置。
+6. 从 workspace-tools 拆出工作区存储路由会改变现有 unified 工作区数据的关键路径；必须先在两种存储模式下验证拆分与回退，再让工具 bundle 可移除。
+7. 目录分区必须与标准 Installed 分组、FWK 与大肥鱼的归属认领以及默认安装条目共存，不能出现重复卡片或隐藏已安装插件详情。Headless、ACP 与 SDK profile 不能默认选择 Web 客户端行。
+8. 重组改变打包、profile 模板、安装对话框与产品隔离检查；移除 common-view 需要移除其 web-app 行与依赖、test-support 依赖、parity 例外与生成的目录引用。
+9. 把 persona-card 并入 personality 会同时移动它的包、行、页面与清理归属；部分合并可能让它的能力或数据路径失去归属。
+
+## 9. 阶段计划与工作量粗估
+
+以下范围是基于当前代码路径推断的规划估算，不是实测工作量；假设由一名熟悉仓库的开发者完成，且不包含上游评审。
+
+| 阶段 | 工作 | 粗略估算 |
+|---|---|---|
+| 0. 冻结 | 固定 common-view 移除清单与最终插件包名、清理元数据 | 0.5-1 天 |
+| 1. 依赖机制 | 增加 `dsh.bundle.requires`、闭包安装与选择顺序、依赖感知的停用/移除、诊断与测试 | 4-7 天 |
+| 2. 打包与目录 | 构建带描述符与完整性的 DSH 源码插件产物集，增加本地 tarball 解析器，并增加连接器式 FWK/大肥鱼目录分区 | 5-8 天 |
+| 3. 重组与拆分 | 拆成 `fwk-core`、`.dsh`、models、workspace、token-calculator、home-backup、writing-lint、memory 与 personality（含 persona-card）；迁移设置页；移除旧 uitstalie 行与依赖；从包、web-app 行与依赖、test-support 引用、parity 例外与生成的目录引用中删除 common-view | 6-10 天 |
+| 4. 默认安装与迁移 | 增加 Web/Desktop 默认安装与迁移、profile 自有 tarball 副本、DSH 升级刷新与回退行为 | 4-7 天 |
+| 5. 清理、存储拆分与独立 lint | 增加清理 manifest 与可见可选删除界面，把工作区存储组件拆到内置代码，让 writing-lint 独立，并加入工作区移除保护 | 4-7 天 |
+| 6. 验证与文档 | 验证安装、启用、停用、移除、依赖拒绝、清理、离线安装、迁移、回退与存储模式；编写升级指南并更新包文档 | 3-5 天 |
+
+粗略总计：各阶段约 27-45 人日；估算已包含已决定的 common-view 移除与 persona-card 合并。
+
+## 10. 证据索引
+
+- 首轮连接器参照：`packages/experimental/client-ui-connectors/README.md:30,32`、`packages/experimental/client-ui-connectors/src/client/connectors.ts:15-22`、`packages/experimental/client-ui-connectors/src/client/ConnectorDetail.tsx:95-99`。
+- DSH 源码打包先例：`apps/desktop/scripts/pack-local-packages.ts:55-65`、`apps/desktop/src/core-package-set.ts:7-44,109-123`、`apps/desktop/scripts/prepare-dsh.ts:135-181`、`packages/boot/plugin-manager/src/install-spec.ts:74-85`、`packages/boot/plugin-manager/README.md:48,54`。
+- bundle manifest 与 profile 激活：`packages/util/package-manifest/src/types.ts:71-78`、`packages/boot/app-boot/src/profile-plugins.ts:98-130`、`packages/util/official-bundles/src/bundles.ts`（`INSTALLATION_OWNED_PROFILE_TUPLES`、`APPLICATION_PROFILE_DEFAULTS`）。
+- common-view 证据：`packages/uitstalie/common-view/src/config.ts:36-50`、`packages/uitstalie/common-view/src/client/index.ts:73-106`、`packages/bundle/web-app/cordis.patch.uitstalie.yml:40-41`、`packages/bundle/web-app/package.json:116`、`packages/test-support/client-runtime/package.json:71`、`apps/cli/tests/profiles/sdk/parity-exceptions.ts:232`、`goal/mission/task24.md:54`、`goal/mission/task35.md:39`、`packages/client/ui-conversation/README.md`（对话 view 注册表）。
+- 包消费方：`packages/uitstalie/store-atom/package.json:49`、`packages/uitstalie/home-backup/src/api.ts:107`、`packages/uitstalie/llm-plus/README.md:12`、`packages/llm/token-meter/README.md:12`、`packages/uitstalie/persona-card/README.md:12`、`packages/uitstalie/persona-card/src/provider.ts:283`。
+- 设置分区与插件页 slot：`packages/uitstalie/ui-memory/src/client/index.ts:56-57`、`packages/uitstalie/ui-dafeiyu/src/client/index.ts:68-69`、`packages/uitstalie/ui-personality/src/client/index.ts:115-116,134-135`、`packages/uitstalie/ui-models-dev/src/client/index.ts:122-124`、`packages/client/ui-plugin-manager/README.md:98,108,110`、`packages/client/ui-plugin-manager/src/client/slot-contract.ts:297-321`、`packages/settings/settings/README.md:12,33`。
+- 提供方链接：`packages/uitstalie/dafeiyu/src/api.ts:864,884-885`、`packages/uitstalie/ui-dafeiyu/src/client/CapabilitiesSection.tsx:63,89-97`、`packages/uitstalie/memory/src/api.ts:271`。
+- 内置边界：`packages/bundle/base/cordis.patch.uitstalie.yml:13-16,25-37,45-53`、`packages/bundle/base/cordis.patch.yml:476-477`、`packages/uitstalie/feature/src/feature.ts`；2026-12-21 检查的分支标记数量：`packages/uitstalie/` 之外 163 个文件。
+- 工作区数据与存储：`packages/uitstalie/workspace-tools/README.md:12,100,102,108,120`。
+- 移除与清理行为：`packages/boot/plugin-manager/README.md:48,70,211,213`、`packages/client/ui-plugin-manager/README.md:14,139`。

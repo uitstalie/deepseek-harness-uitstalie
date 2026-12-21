@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for uitstalie-plugin-externalization.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/uitstalie-plugin-externalization.md
+/self-developed-plugins-as-installable-bundles:
+  en: a9ae0e313f4587d8
+  zh: b9fa2fe1e1af5228
+/self-developed-plugins-as-installable-bundles/1-recorded-decisions:
+  en: 89dc536f15e97732
+  zh: f80b7f7dc36ffcc8
+/self-developed-plugins-as-installable-bundles/2-final-package-grouping:
+  en: 43296435d29e23ec
+  zh: ebd60d0caaf80b27
+/self-developed-plugins-as-installable-bundles/3-connector-style-catalog-and-dsh-source-distribution:
+  en: 0464ebef9d5c7e6a
+  zh: 2e2da89d20dd62bb
+/self-developed-plugins-as-installable-bundles/4-default-enablement-profile-scope-and-plugin-dependencies:
+  en: 2e9eb8078d3cbec8
+  zh: 10972a63aecf40cf
+/self-developed-plugins-as-installable-bundles/5-settings-on-plugin-pages:
+  en: 611e47ee8fb80792
+  zh: 123d18fbe2921676
+/self-developed-plugins-as-installable-bundles/6-uninstall-display-and-cleanup:
+  en: 40d07440e083209c
+  zh: c7a4e12bb4233fe8
+/self-developed-plugins-as-installable-bundles/7-built-in-boundary-and-workspace-tools-protection:
+  en: 2968c5cce0775ceb
+  zh: 0e7c55f44d925acb
+/self-developed-plugins-as-installable-bundles/8-risks:
+  en: c8f692b4c3c91543
+  zh: c9f512e8f25f43e4
+/self-developed-plugins-as-installable-bundles/9-phases-and-rough-effort:
+  en: 5047aea8373be063
+  zh: d14a9deb4533b4c2
+/self-developed-plugins-as-installable-bundles/10-evidence-index:
+  en: 8c9179e1fc7bbf10
+  zh: 9aa2d6d01170ea87
