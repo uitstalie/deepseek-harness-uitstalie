@@ -56,21 +56,19 @@ export class WebController {
       opening = { ...opening, assistantStream }
       assistantListener.setOrdinalCut(ordinal)
     }
-    // Increments come from the queue, so the opening ends this lease in every branch;
-    // activation continues on its own retained lease. Promotion starts before the opening is
-    // delivered, so a consumer that stops after the snapshot still gets the activation it asked for.
+    // The stream owns this observation until it closes: an open history keeps its prepared
+    // entry pinned for paging, and releasing the stream makes the entry eligible for eviction.
+    // Promotion starts before the opening is delivered, so a consumer that stops after the
+    // snapshot still gets the activation it asked for; the promoted lease owns its own copy.
     if (request.activate === true && !signal.aborted
       && observation.header.origin !== 'subagent' && observation.source === 'prepared') {
       const promotion = observation.retain()
-      observation[Symbol.dispose]()
       try {
         this.promote(promotion)
       } catch (error: unknown) {
         promotion[Symbol.dispose]()
         throw error
       }
-    } else {
-      observation[Symbol.dispose]()
     }
     yield opening
     yield* queue.items()

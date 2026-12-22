@@ -222,7 +222,7 @@ interface UserQuestionProjectionView {
 
 收起 Client 面板不会发送内容。前台超时只结束工具等待。已继续的问题没有期限；在回复进入会话前，问题仍可回答。
 
-Host 重启后，Session 重开时 Remote 层会恢复根 agent。之后的迟到回复会作为新一轮进入。
+Host 重启后，提交迟到回复会经 Remote lookup 解析根 agent；只重新打开历史视图保持被动。回复随后作为新一轮进入。
 
 ## 错误
 

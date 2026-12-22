@@ -222,7 +222,7 @@ An open question accepts answers only through the waterfall. Once it is `continu
 
 Closing the Client panel sends nothing. A foreground timeout ends only the tool wait. Continued questions have no deadline; they stay answerable until a reply is admitted.
 
-After a Host restart, the Remote layer resumes the root agent when the Session reopens. A late reply then enters a new turn.
+After a Host restart, submitting a late reply resolves the root agent through the Remote lookup; reopening only the history view stays passive. The reply then enters a new turn.
 
 ## Errors
 

@@ -1659,6 +1659,24 @@ describe('JsonlSessionPersistence: durability and crash semantics', () => {
     expect(readTally.bySuffix.get(rawLogPath(root, '/work', third.id))).toBe(1)
   })
 
+  it('does not memoize a cold log above the handoff byte budget', async () => {
+    const m = meta('memo-large', '/work')
+    const events = oneTurnLog()
+    const user = events[1] as SessionEvent<'user/message'>
+    events[1] = {
+      ...user,
+      data: { ...user.data, content: [{ type: 'text', text: 'x'.repeat(8_500_000) }] },
+    }
+    await writeLog(ctx.sessionPersistence, m, events)
+    await readAll(ctx.sessionPersistence, m.id)
+    const internals = ctx.sessionPersistence as unknown as { coldLogMemo: Map<SessionId, unknown> }
+    expect(internals.coldLogMemo.has(m.id)).toBe(false)
+    readTally.enabled = true
+    await readAll(ctx.sessionPersistence, m.id)
+    expect(readTally.bySuffix.get(rawLogPath(root, '/work', m.id)) ?? 0).toBeGreaterThan(0)
+    expect(internals.coldLogMemo.has(m.id)).toBe(false)
+  })
+
   it('a handle read retries once when the file revision changes during the read', async () => {
     const m = meta('read-revision-race', '/work')
     await writeLog(ctx.sessionPersistence, m, oneTurnLog())

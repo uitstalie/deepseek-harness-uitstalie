@@ -23,7 +23,7 @@ A live Session, a Session that ended every turn, and a crashed Session that was 
 
 ## Migration
 
-1. To fork a crashed Session with its last turn included, resume it first, for example by opening it in Web or Desktop or sending it a prompt, then call `session.fork`. Resuming stores the `interrupted` closer.
+1. To fork a crashed Session with its last turn included, resume it first, for example by sending it a prompt or performing another operation that resolves its Agent, then call `session.fork`. Resuming stores the `interrupted` closer.
 2. To fork without resuming, pass the `seq` of the last stored event as `atSeq`. The child inherits the open turn and closes it as `forked`.
 3. Handle `session/fork-unavailable` from `session.fork` for a Session that has no stored completed turn.
 4. In code that calls `ReadonlySessionData.fork` on data opened for reading, choose `at` below `persistedEventCount`.

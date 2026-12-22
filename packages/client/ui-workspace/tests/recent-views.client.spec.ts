@@ -69,10 +69,10 @@ function bench(ids: readonly SessionId[], limit = 10) {
 }
 
 describe('recently viewed Sessions', () => {
-  it('holds a left Session without facets and releases it when the main view returns to it', () => {
+  it('holds a left Session without facets or connection and releases it when the main view returns to it', () => {
     const b = bench([sid('a'), sid('b')])
     b.visit([sid('a')], sid('b'))
-    expect(b.retain).toHaveBeenCalledExactlyOnceWith(sid('a'), { source: 'recentViews' })
+    expect(b.retain).toHaveBeenCalledExactlyOnceWith(sid('a'), { source: 'recentViews', connection: false })
     expect(b.retained()).toEqual([sid('a')])
     b.recent.show(sid('a'))
     expect(b.retained()).toEqual([sid('b')])
@@ -89,7 +89,7 @@ describe('recently viewed Sessions', () => {
     b.visit([sid('blank'), sid('archived'), sid('missing')])
     expect(b.retain).not.toHaveBeenCalled()
     b.visit([sid('child')])
-    expect(b.retain).toHaveBeenCalledExactlyOnceWith(address, { source: 'recentViews' })
+    expect(b.retain).toHaveBeenCalledExactlyOnceWith(address, { source: 'recentViews', connection: false })
   })
 
   it('keeps ten idle Sessions beyond any running ones and evicts the least recently left idle Session', () => {
@@ -202,7 +202,7 @@ describe('recently viewed Sessions', () => {
     b.recent.show(sid('d'))
     b.setOnRetain(() => { b.stop() })
     b.recent.show(undefined)
-    expect(b.retain).toHaveBeenLastCalledWith(sid('d'), { source: 'recentViews' })
+    expect(b.retain).toHaveBeenLastCalledWith(sid('d'), { source: 'recentViews', connection: false })
     expect(b.retained()).toEqual([])
   })
 })

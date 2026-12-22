@@ -225,6 +225,16 @@ describe('registration', () => {
     source.warm!(proj('s1')) // s1 already pending → no duplicate pull
     expect(listCalls).toHaveLength(2)
   })
+
+  it('does not prewarm a cold session merely because its history opened', async () => {
+    const { source, listCalls, sessions } = await bench()
+    sessions.list.update((draft) => {
+      draft.byId[sid('s1')]!.agentAvailable = false
+    })
+    source.warm!(proj('s1'))
+    await Promise.resolve()
+    expect(listCalls).toEqual([])
+  })
 })
 
 describe('candidates', () => {

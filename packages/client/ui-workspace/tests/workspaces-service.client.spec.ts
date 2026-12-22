@@ -444,7 +444,7 @@ describe('UiWorkspaceService', () => {
       .map(item => item.reference.sessionId)
     b.uiWorkspace.openSession(sid('a'))
     b.uiWorkspace.openSession(sid('b'))
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'recentViews' })
+    expect(b.sessions.retain).toHaveBeenLastCalledWith(sid('a'), { source: 'recentViews', connection: false })
     expect(live()).toEqual([sid('b'), sid('a')])
     b.uiWorkspace.openSession(sid('a'))
     expect(live()).toEqual([sid('a'), sid('b')])
@@ -474,7 +474,7 @@ describe('UiWorkspaceService', () => {
     expect(recent()).toHaveLength(10)
   })
 
-  it('returns to a recent view through the same generation without reopening its history', async () => {
+  it('returns to a recent view through the same generation and reopens its history', async () => {
     const storage = new Map<string, string>()
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => storage.get(key) ?? null,
@@ -497,11 +497,14 @@ describe('UiWorkspaceService', () => {
     )
     uiWorkspace.openSession(sid('a'))
     const binding = sessions.binding('a')
+    expect(sessions.retainInfo(sid('a')).getSnapshot().connectionCount).toBe(1)
     expect(sessions.retainInfo(sid('a')).getSnapshot().retainedFacets?.conversation).toBe(1)
     uiWorkspace.openSession(sid('b'))
+    expect(sessions.retainInfo(sid('a')).getSnapshot().connectionCount).toBeUndefined()
     expect(sessions.binding('a')).toBe(binding)
     expect(sessions.retainInfo(sid('a')).getSnapshot().retainedFacets?.conversation).toBeUndefined()
     uiWorkspace.openSession(sid('a'))
+    expect(sessions.retainInfo(sid('a')).getSnapshot().connectionCount).toBe(1)
     expect(sessions.binding('a')).toBe(binding)
     expect(sessions.retainInfo(sid('a')).getSnapshot().retainedFacets?.conversation).toBe(1)
     expect(opened).toHaveBeenCalledOnce()
@@ -996,7 +999,7 @@ describe('UiWorkspaceService', () => {
       expect(b.sessions.retain).toHaveBeenCalledWith(sid('created-current-home'), { source: 'mainView', facets: { conversation: true } })
     })
     // Leaving a non-blank Session keeps it as a recent view after the new main view is retained.
-    expect(b.sessions.retain).toHaveBeenLastCalledWith(current.id, { source: 'recentViews' })
+    expect(b.sessions.retain).toHaveBeenLastCalledWith(current.id, { source: 'recentViews', connection: false })
     const recentOnly = bench({
       sessions: sessionState([current, recent]),
       workspaces: workspaceState([

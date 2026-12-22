@@ -542,6 +542,56 @@ describe('SessionObservationReader cold path', () => {
     await ctx.fiber.dispose()
   })
 
+  it('keeps an over-budget prepared entry only while a lease pins it', async () => {
+    const ctx = await readerContext()
+    const meta = header('bytes-pinned')
+    const store = new Map([[meta.id, { header: meta, events: [messageEvent(0, 'retained')], revision: 'r1' }]])
+    const counters = { stat: 0, open: 0, read: 0 }
+    ctx.provide('sessionPersistence', stubPersistence(store, counters))
+    const reader = new SessionObservationReader(ctx, 5, 1)
+
+    const pinned = await reader.read(meta.id, { projectionMode: 'none' })
+    {
+      using hit = await reader.read(meta.id, { projectionMode: 'none' })
+      expect(hit.events).toBe(pinned.events)
+    }
+    expect(counters.read).toBe(1)
+    pinned[Symbol.dispose]()
+    {
+      using reread = await reader.read(meta.id, { projectionMode: 'none' })
+      void reread
+    }
+    expect(counters.read).toBe(2)
+    await ctx.fiber.dispose()
+  })
+
+  it('evicts the least recently used unpinned entry at the estimated-byte bound', async () => {
+    const ctx = await readerContext()
+    const a = header('bytes-lru-a')
+    const b = header('bytes-lru-b')
+    const text = 'x'.repeat(2_000)
+    const store = new Map([
+      [a.id, { header: a, events: [messageEvent(0, text)], revision: 'ra' }],
+      [b.id, { header: b, events: [messageEvent(0, text)], revision: 'rb' }],
+    ])
+    const counters = { stat: 0, open: 0, read: 0 }
+    ctx.provide('sessionPersistence', stubPersistence(store, counters))
+    const reader = new SessionObservationReader(ctx, 5, 9_000)
+    const readOnce = async (id: SessionIdType): Promise<void> => {
+      using observed = await reader.read(id, { projectionMode: 'none' })
+      void observed
+    }
+
+    await readOnce(a.id)
+    await readOnce(b.id) // B fits alone but not with A, so it evicts the older A
+    expect(counters.read).toBe(2)
+    await readOnce(b.id)
+    expect(counters.read).toBe(2)
+    await readOnce(a.id) // miss; evicts B in turn
+    expect(counters.read).toBe(3)
+    await ctx.fiber.dispose()
+  })
+
   it('discards cached revisions produced by a replaced persistence instance', async () => {
     const meta = header('swapped-instance')
 

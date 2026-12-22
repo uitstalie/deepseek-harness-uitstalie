@@ -42,6 +42,7 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { KNOWN_SESSION_EVENT_TYPES, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionId, SessionHeader, SessionOrigin, SessionLogOffset as SessionLogOffsetType } from '@deepseek-ai/dsh-session'
+import { estimateRetainedBytes } from '@deepseek-ai/dsh-session-persistence'
 import {
   assertNoRetiredHeaderFields, encodeSegment, eventLines, generationLogFilename, generationLogPath, logPath, logSuffix,
   parseGenerationLogFilename, projectDir, scanLog, sessionDir, SessionLogScanner, toHeaderLine,
@@ -88,6 +89,9 @@ export type { JsonlCompression } from './format.ts'
  * log, so the memo only needs the sessions in flight between those steps.
  */
 const COLD_LOG_MEMO_MAX_ENTRIES = 2
+
+/** Estimated retained-byte ceiling for the cold-log handoff memo. */
+const COLD_LOG_MEMO_MAX_BYTES = 16 * 1024 * 1024
 
 const DEFAULT_COMPRESSION: JsonlCompression = 'zstd'
 /**
@@ -153,6 +157,7 @@ interface StoredLogBase extends FrozenStoredEvents {
   /** Exact fork-inherited prefix length stored in the header line. */
   readonly inheritedEventCount: SessionLogOffsetType
   readonly revision: PersistenceRevision
+  readonly estimatedBytes: number
 }
 
 /** A decoded current generation that is already durable. */
@@ -1026,6 +1031,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       ...skipped === undefined ? {} : { skipped },
       inheritedEventCount: SessionLogOffset(prepared.artifact.inheritedEventCount),
       revision: fileRevision(prepared.sourceIdentity),
+      estimatedBytes: estimateRetainedBytes(events),
       publication: { source: selected, value: prepared },
     }
     this.memoizeStoredLog(id, stored)
@@ -1052,6 +1058,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       recoveredTail: stored.recoveredTail,
       inheritedEventCount: stored.inheritedEventCount,
       revision: fileRevision(identity),
+      estimatedBytes: stored.estimatedBytes,
     }
     this.memoizeStoredLog(id, published)
     return published
@@ -1174,6 +1181,7 @@ export class JsonlSessionPersistence extends SessionPersistence {
       ...rest,
       ...freezeStoredEvents(events),
       revision,
+      estimatedBytes: estimateRetainedBytes(events),
     }
     this.memoizeStoredLog(expectedId, stored)
     return stored
@@ -1182,10 +1190,17 @@ export class JsonlSessionPersistence extends SessionPersistence {
   /** Insert one parsed log into the bounded handoff cache. */
   private memoizeStoredLog(id: SessionId, stored: StoredLog): void {
     this.coldLogMemo.delete(id)
+    if (stored.estimatedBytes > COLD_LOG_MEMO_MAX_BYTES) return
     this.coldLogMemo.set(id, stored)
+    let bytes = 0
+    for (const entry of this.coldLogMemo.values()) bytes += entry.estimatedBytes
     for (const oldest of this.coldLogMemo.keys()) {
-      if (this.coldLogMemo.size <= COLD_LOG_MEMO_MAX_ENTRIES) break
+      if (this.coldLogMemo.size <= COLD_LOG_MEMO_MAX_ENTRIES
+        && bytes <= COLD_LOG_MEMO_MAX_BYTES) break
+      const entry = this.coldLogMemo.get(oldest)
+      if (entry === undefined) continue
       this.coldLogMemo.delete(oldest)
+      bytes -= entry.estimatedBytes
     }
   }
 

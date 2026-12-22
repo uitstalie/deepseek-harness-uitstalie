@@ -111,7 +111,13 @@ export class CommandUiRuntime extends Service implements CommandUiContract {
       matchSpace: (session, token) => this.matchSpace(session, token),
       matchClaim: (session, token, signal) => this.matchClaim(session, token, signal),
       matchEnter: (session, line, signal, envelope) => this.matchEnter(session, line, signal, envelope),
-      warm: (session) => { this.directory.warm(session.sessionId) },
+      warm: (session) => {
+        // Opening a cold history is passive. Prewarm only an already-live Agent;
+        // a cold Session's command catalog is pulled when the slash menu or an
+        // enter adjudication first asks for it.
+        const summary = this.sessions().list.getSnapshot().byId[session.sessionId]
+        if (summary?.agentAvailable === true) this.directory.warm(session.sessionId)
+      },
     }), 'command: slash source')
     ctx.remote.$on('commands/change', () => { this.directory.invalidateAll() })
     // A preset switch changes which commands one session's agent resolves and

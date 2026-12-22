@@ -1,4 +1,4 @@
-/** Recently viewed Sessions that keep their history stream after leaving the main view. */
+/** Recently viewed Sessions that keep their local Session state after leaving the main view. */
 import type {
   ISessions, SessionListState, SessionReference,
 } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -13,7 +13,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
  * The state records only what the user did: the order in which Sessions left the main view and the Session it
  * shows now. {@link RecentSessionViews.sync} derives the Sessions to hold from that state and the current Session,
  * Workspace, and status snapshots, then retains the missing ones before releasing the rest. Each held Session has
- * one `recentViews` reference without facets, so its history stays loaded but nothing is derived from it.
+ * one `recentViews` reference without facets or a connection, so its local state stays alive while its history
+ * stream and window close; returning reopens history on the same Session generation.
  *
  * A Session that is running, awaits the user, or has an unread completion is neither counted nor evicted; beyond
  * the limit, the least recently left unpinned Session is evicted first, then the least recently left pinned one.
@@ -131,7 +132,7 @@ export class RecentSessionViews {
   private acquire(sessionId: SessionId): void {
     const target = this.sessions.subagentAddress(sessionId) ?? sessionId
     try {
-      this.held.set(sessionId, this.sessions.retain(target, { source: 'recentViews' }))
+      this.held.set(sessionId, this.sessions.retain(target, { source: 'recentViews', connection: false }))
     } catch (error: unknown) {
       // Without the reference the Session is released with its main-view reference; navigation continues.
       console.warn('recent Session view retention failed:', error)

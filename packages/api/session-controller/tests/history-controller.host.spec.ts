@@ -123,13 +123,14 @@ describe('HistoryController passive reads', () => {
     expect(output.records.map(record => record.event.seq)).toEqual([replaced.seq])
   })
 
-  it('releases the opening Observation when activation has nothing to promote', async () => {
+  it('keeps the opening Observation pinned until the follow stream closes', async () => {
     const f = await fixture()
     const source = await f.ctx.sessionQuery.observeSession(f.session.id)
     const dispose = vi.fn(() => { source[Symbol.dispose]() })
     vi.spyOn(f.ctx.sessionQuery, 'observeSession').mockResolvedValue({ ...source, [Symbol.dispose]: dispose })
     const stream = f.web.follow({ address: f.address, activate: true }, f.abort.signal)[Symbol.asyncIterator]()
     await stream.next()
+    expect(dispose).not.toHaveBeenCalled()
     f.abort.abort()
     await stream.next()
     expect(dispose).toHaveBeenCalled()

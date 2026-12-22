@@ -36,6 +36,7 @@ export {
   sessionFormatVersionRefusal,
 } from './errors.ts'
 export type { SessionLocation } from './errors.ts'
+export { estimateRetainedBytes } from './estimate.ts'
 export {
   SESSION_FORK_INHERITED_COUNT_MISMATCH,
   adoptStoredEvents,

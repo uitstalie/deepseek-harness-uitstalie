@@ -4992,6 +4992,8 @@ export interface Config extends SessionQueryConfig {
   persistedReadConcurrency?: number
   /** Maximum cold prepared-Session observations the inherited reader retains for reuse. Defaults to 5. */
   preparedSessionCacheSize?: number
+  /** Maximum estimated retained bytes of unpinned cold prepared-Session observations. Defaults to 32 MiB. */
+  preparedSessionCacheBytes?: number
 }
 
 /** SQLite module/handle opening phase; `never` disables full-text search entirely. */

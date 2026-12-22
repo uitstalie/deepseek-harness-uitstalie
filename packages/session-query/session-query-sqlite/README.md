@@ -52,6 +52,7 @@ Choose it when you want full-text recall over prior sessions with ranking and pa
 | `readWindowMax` | `50` | Maximum `before`/`after` raw events for the inherited `readEvent()` |
 | `persistedReadConcurrency` | `4` | Concurrent persisted-log reads for inherited batch reads |
 | `preparedSessionCacheSize` | `5` | Cold prepared-Session observations the inherited `observeSession` reader retains for reuse |
+| `preparedSessionCacheBytes` | `33554432` | Estimated retained bytes of unpinned cold observations; `0` disables retention |
 <!-- uitstalie-deepseek-flash, 2026/12/05, P26, 上表新增 indexAt 行 -->
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-session-query-sqlite) is the exhaustive source for every accepted field and its JSDoc.

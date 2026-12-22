@@ -23,7 +23,7 @@ live 的 Session、每个轮次都已结束的 Session，以及已恢复过的�
 
 ## 迁移
 
-1. 要让 fork 包含崩溃 Session 的最后一轮，先恢复它（例如在 Web 或 Desktop 中打开它，或向它发送提示），再调用 `session.fork`。恢复会存储 `interrupted` 结束事件。
+1. 要让 fork 包含崩溃 Session 的最后一轮，先恢复它（例如向它发送提示词或其他会解析其 Agent 的操作），再调用 `session.fork`。恢复会存储 `interrupted` 结束事件。
 2. 要在不恢复的情况下 fork，把最后一个已存储事件的 `seq` 作为 `atSeq` 传入。子会话继承未结束的轮次，并以 `forked` 结束它。
 3. 对没有已存储的已结束轮次的 Session，处理 `session.fork` 返回的 `session/fork-unavailable`。
 4. 在对为读取而打开的数据调用 `ReadonlySessionData.fork` 的代码中，选择小于 `persistedEventCount` 的 `at`。
