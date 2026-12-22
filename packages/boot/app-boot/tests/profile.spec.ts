@@ -47,7 +47,7 @@ const tmp = (): string => {
 
 /** Stage a fake installed app: package.json with deps and a node_modules holding bundles. */
 function stageInstallation(
-  bundles: Record<string, { patch?: string; deps?: Record<string, string>; platforms?: string[] }>,
+  bundles: Record<string, { patch?: string; deps?: Record<string, string>; platforms?: string[]; requires?: unknown }>,
   appName = 'dsh-app',
 ): string {
   const root = tmp()
@@ -64,7 +64,11 @@ function stageInstallation(
       type: 'module',
       main: './index.js',
       dependencies: spec.deps ?? {},
-      ...spec.patch === undefined ? {} : { dsh: { bundle: { patch: './cordis.patch.yml', ...spec.platforms === undefined ? {} : { platforms: spec.platforms } } } },
+      ...spec.patch === undefined ? {} : { dsh: { bundle: {
+        patch: './cordis.patch.yml',
+        ...spec.platforms === undefined ? {} : { platforms: spec.platforms },
+        ...spec.requires === undefined ? {} : { requires: spec.requires },
+      } } },
     }))
     writeFileSync(join(dir, 'index.js'), `export const packageName = ${JSON.stringify(name)}\n`)
     if (spec.patch !== undefined) writeFileSync(join(dir, 'cordis.patch.yml'), spec.patch)
@@ -612,6 +616,77 @@ describe('loadProfile', () => {
     ) as string }])
     writeFileSync(join(dir, PROFILE_COMPATIBILITY_FILENAME), JSON.stringify({ 'guarded@0.0.0': [getDshRuntimeVersion()] }))
     expect(loadProfileDirectory('dsh', dir, anchor).layers.map(layer => layer.packageName)).toEqual(['guarded', 'kept'])
+  })
+
+  it('skips bundles with invalid, cyclic, missing, or unselected requirements and names the reason', () => {
+    const anchor = stageInstallation({
+      base: { patch: '[]\n' },
+      dep: { patch: '[]\n' },
+      'other-dep': { patch: '[]\n' },
+      child: { patch: '[]\n', requires: ['dep'] },
+      'missing-child': { patch: '[]\n', requires: ['absent'] },
+      'disabled-child': { patch: '[]\n', requires: ['other-dep'] },
+      'cycle-a': { patch: '[]\n', requires: ['cycle-b'] },
+      'cycle-b': { patch: '[]\n', requires: ['cycle-a'] },
+      self: { patch: '[]\n', requires: ['self'] },
+      duplicate: { patch: '[]\n', requires: ['dep', 'dep'] },
+      invalid: { patch: '[]\n', requires: ['../bad'] },
+      'bad-type': { patch: '[]\n', requires: 'dep' },
+    })
+    const dir = resolveProfileDir('demo', tmp())
+    initProfile(dir, ['base', 'dep', 'child', 'missing-child', 'cycle-a', 'cycle-b', 'self', 'duplicate', 'invalid', 'bad-type', 'disabled-child'])
+    const before = readFileSync(join(dir, 'package.json'), 'utf8')
+    const profile = loadProfileDirectory('t', dir, anchor)
+    expect(profile.layers.map(layer => layer.packageName)).toEqual(['base', 'dep', 'child'])
+    const reasons = new Map(profile.skippedBundles.map(item => [item.packageName, item.reason]))
+    expect(reasons.get('missing-child')).toContain('requires absent, which is not installed')
+    expect(reasons.get('cycle-a')).toContain('requires cycle: cycle-a -> cycle-b -> cycle-a')
+    expect(reasons.get('cycle-b')).toContain('requires cycle: cycle-a -> cycle-b -> cycle-a')
+    expect(reasons.get('self')).toContain('requires itself')
+    expect(reasons.get('duplicate')).toContain('repeats dep')
+    expect(reasons.get('invalid')).toContain('invalid dsh.bundle.requires entry')
+    expect(reasons.get('bad-type')).toContain('not an array of package names')
+    expect(reasons.get('disabled-child')).toContain('requires other-dep, which is not selected')
+    // A disabled requirement is installed but not selected; selecting both admits the dependent.
+    const manifest = readProfileManifest('t', dir)
+    manifest.dsh = { profile: { bundles: ['base', 'other-dep', 'disabled-child'] } }
+    writeProfileManifest(dir, manifest)
+    expect(loadProfileDirectory('t', dir, anchor).layers.map(layer => layer.packageName)).toEqual(['base', 'other-dep', 'disabled-child'])
+    writeFileSync(join(dir, 'package.json'), before)
+  })
+
+  it('skips a dependent when its required bundle is incompatible', () => {
+    const anchor = stageInstallation({
+      base: { patch: '[]\n' },
+      guarded: { patch: '[]\n' },
+      child: { patch: '[]\n', requires: ['guarded'] },
+    })
+    const manifestPath = join(anchor, '..', 'node_modules', 'guarded', 'package.json')
+    writeFileSync(manifestPath, JSON.stringify({
+      ...JSON.parse(readFileSync(manifestPath, 'utf8')) as object, peerDependencies: { '@deepseek-ai/dsh': '999.0.0' },
+    }))
+    const dir = resolveProfileDir('demo', tmp())
+    initProfile(dir, ['base', 'guarded', 'child'])
+    const profile = loadProfileDirectory('dsh', dir, anchor)
+    expect(profile.layers.map(layer => layer.packageName)).toEqual(['base'])
+    const reasons = new Map(profile.skippedBundles.map(item => [item.packageName, item.reason]))
+    expect(reasons.get('guarded')).toContain('incompatible')
+    expect(reasons.get('child')).toContain('requires guarded, which is not loaded')
+  })
+
+  it('skips dependents when a required bundle patch cannot load in a recorded-failure composition', () => {
+    const anchor = stageInstallation({
+      base: { patch: '[]\n' },
+      broken: { patch: '[invalid' },
+      child: { patch: '[]\n', requires: ['broken'] },
+    })
+    const dir = resolveProfileDir('demo', tmp())
+    initProfile(dir, ['base', 'broken', 'child'])
+    const profile = loadProfileDirectory('t', dir, anchor, { recordBundleFailures: true })
+    expect(profile.layers.map(layer => layer.packageName)).toEqual(['base'])
+    const reasons = new Map(profile.skippedBundles.map(item => [item.packageName, item.reason]))
+    expect(reasons.get('broken')).toBeDefined()
+    expect(reasons.get('child')).toContain('requires broken, which is not loaded')
   })
 
   it('still rejects invalid profile manifests and user patches', () => {

@@ -134,6 +134,62 @@ function localBundleDependencies(dir: string): void {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...readProfileManifest('test', dir), dependencies }))
 }
 
+/** Link one local source bundle into the profile and declare its local file dependency. */
+function addLocalBundle(dir: string, name: string, requires: readonly string[] = []): string {
+  const home = dirname(dirname(dir))
+  const source = join(home, 'bundles', name)
+  mkdirSync(source, { recursive: true })
+  writeFileSync(join(source, 'package.json'), JSON.stringify({
+    name, version: '1.0.0',
+    dsh: { bundle: { patch: './cordis.patch.yml', ...requires.length === 0 ? {} : { requires: [...requires] } } },
+  }))
+  writeFileSync(join(source, 'cordis.patch.yml'), '[]\n')
+  const destination = join(dir, 'node_modules', name)
+  mkdirSync(dirname(destination), { recursive: true })
+  if (!existsSync(destination)) symlinkSync(source, destination, 'junction')
+  const manifest = readProfileManifest('test', dir)
+  manifest.dependencies = { ...manifest.dependencies, [name]: `file:../../bundles/${name}` }
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
+  return source
+}
+
+/** Update one bundle's package.json under the profile (through its local link). */
+function setBundleRequires(dir: string, name: string, requires: unknown): void {
+  const path = join(dir, 'node_modules', name, 'package.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf8')) as { dsh: { bundle: Record<string, unknown> } }
+  manifest.dsh.bundle.requires = requires
+  writeFileSync(path, JSON.stringify(manifest))
+}
+
+/** Stage a packaged runtime with self-developed plugin tarballs and return its install anchor. */
+function stageBundledPluginRuntime(
+  home: string,
+  specs: readonly { name: string; version: string; packageVersion?: string; requires?: readonly string[] }[],
+): string {
+  const packageDir = join(home, 'runtime/node_modules/@deepseek-ai/dsh')
+  const owned = join(packageDir, 'plugin-packages')
+  mkdirSync(owned, { recursive: true })
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '1.0.0' }))
+  const plugins = specs.map((spec) => {
+    const source = join(home, `bundle-source-${spec.name.replaceAll('/', '_').replace('@', '')}`)
+    mkdirSync(join(source, 'package'), { recursive: true })
+    writeFileSync(join(source, 'package/package.json'), JSON.stringify({
+      name: spec.name, version: spec.packageVersion ?? spec.version,
+      dsh: { bundle: { patch: './cordis.patch.yml', ...spec.requires === undefined || spec.requires.length === 0 ? {} : { requires: [...spec.requires] } } },
+    }))
+    writeFileSync(join(source, 'package/cordis.patch.yml'), '[]\n')
+    const file = `${spec.name.replace('@', '').replaceAll('/', '-')}-${spec.version}.tgz`
+    execFileSync('tar', ['-czf', join(owned, file), '-C', source, 'package'])
+    const body = readFileSync(join(owned, file))
+    return {
+      name: spec.name, version: spec.version, file,
+      bytes: body.byteLength, integrity: `sha512-${createHash('sha512').update(body).digest('base64')}`,
+    }
+  })
+  writeFileSync(join(owned, 'bundled-plugins.json'), JSON.stringify({ schemaVersion: 1, plugins }))
+  return join(packageDir, 'package.json')
+}
+
 it.each(['live', 'startup'] as const)('refuses an unsupported bundle before saving or applying it with %s reload', async (reload) => {
   const { manager, dir, ctx } = await fixture(reload, false, undefined, {}, undefined, (dir) => {
     const path = join(dir, 'node_modules/extra/package.json')
@@ -2941,6 +2997,210 @@ it('removes only explicitly selected plugin-owned cleanup paths and keeps them b
   expect(await refused.manager.removeBundle('extra', { cleanup: ['not-declared'] })).toMatchObject({ application: 'failed' })
   expect(existsSync(join(dirname(dirname(refused.dir)), 'cache/models-dev.json'))).toBe(true)
 })
+
+it('validates dsh.bundle.requires declarations and cycles in listings and selection', async () => {
+  const { manager, dir } = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+  })
+  const cases: Array<[unknown, RegExp]> = [
+    [['extra'], /requires itself/],
+    [['core', 'core'], /repeats core/],
+    [['../bad'], /invalid dsh\.bundle\.requires entry/],
+    ['core', /not an array of package names/],
+  ]
+  for (const [requires, message] of cases) {
+    setBundleRequires(dir, 'extra', requires)
+    const listed = (await manager.listBundles({ names: ['extra'] }))[0]
+    expect(listed?.error).toMatchObject({ code: 'bundle-requires' })
+    expect(listed?.error?.diagnostic).toMatch(message)
+    const selected = readProfileManifest('test', dir).dsh?.profile?.bundles
+    const changed = await manager.setBundleEnabled('extra', true)
+    expect(changed).toMatchObject({ changed: false, application: 'failed', error: { code: 'bundle-requires' } })
+    expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(selected)
+  }
+  setBundleRequires(dir, 'extra', undefined)
+  addLocalBundle(dir, 'cycle-a', ['cycle-b'])
+  addLocalBundle(dir, 'cycle-b', ['cycle-a'])
+  const manifest = readProfileManifest('test', dir)
+  manifest.dsh = { profile: { bundles: ['core', 'extra', 'cycle-a', 'cycle-b'] } }
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
+  const cycle = (await manager.listBundles({ names: ['cycle-a'] }))[0]
+  expect(cycle?.error).toMatchObject({ code: 'bundle-requires' })
+  expect(cycle?.error?.diagnostic).toContain('cycle')
+  expect(await manager.setBundleEnabled('cycle-a', true)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'bundle-requires', diagnostic: expect.stringContaining('cycle') as string },
+  })
+})
+
+it('reports missing, unselected, and incompatible requirements in listBundles', async () => {
+  const { manager, dir } = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    addLocalBundle(profileDir, 'dep')
+  })
+  setBundleRequires(dir, 'extra', ['missing-dep'])
+  const missing = (await manager.listBundles({ names: ['extra'] }))[0]
+  expect(missing?.error).toMatchObject({ code: 'bundle-requires' })
+  expect(missing?.error?.diagnostic).toContain('missing-dep, which is not installed')
+
+  setBundleRequires(dir, 'extra', ['dep'])
+  const unselected = (await manager.listBundles({ names: ['extra'] }))[0]
+  expect(unselected?.error).toMatchObject({ code: 'bundle-requires' })
+  expect(unselected?.error?.diagnostic).toContain('dep, which is not selected')
+  // Enabling the dependent selects the already-installed requirement before it.
+  const enabled = await manager.setBundleEnabled('extra', true)
+  expect(['applied', 'restart-required'], JSON.stringify(enabled)).toContain(enabled.application)
+  const bundles = readProfileManifest('test', dir).dsh?.profile?.bundles ?? []
+  expect(bundles.indexOf('dep')).toBeLessThan(bundles.indexOf('extra'))
+
+  const depManifestPath = join(dir, 'node_modules/dep/package.json')
+  const depManifest = JSON.parse(readFileSync(depManifestPath, 'utf8')) as Record<string, unknown>
+  depManifest.peerDependencies = { '@deepseek-ai/dsh': '999.0.0' }
+  writeFileSync(depManifestPath, JSON.stringify(depManifest))
+  const incompatible = (await manager.listBundles({ names: ['extra'] }))[0]
+  expect(incompatible?.error).toMatchObject({ code: 'bundle-requires' })
+  expect(incompatible?.error?.diagnostic).toContain('incompatible')
+})
+
+it('installs a missing requirement closure from bundled tarballs, selects dependencies first, and copies their tarballs', async () => {
+  const c = '@deepseek-ai/dsh-test-req-c'
+  const a = '@deepseek-ai/dsh-test-req-a'
+  const b = '@deepseek-ai/dsh-test-req-b'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: c, version: '1.0.0' },
+    { name: a, version: '1.0.0', requires: [c] },
+    { name: b, version: '1.0.0', requires: [a] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const listed = (await staged.manager.listBundles()).find(bundle => bundle.name === b)
+  expect(listed?.installTarget?.spec).toMatch(/^file:/)
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(['applied', 'restart-required'], JSON.stringify(installed)).toContain(installed.application)
+  expect(installed).toMatchObject({ bundle: b, version: '1.0.0' })
+  const manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[c]).toMatch(/^file:\.\/plugin-packages\//)
+  expect(manifest.dependencies?.[a]).toMatch(/^file:\.\/plugin-packages\//)
+  expect(manifest.dependencies?.[b]).toMatch(/^file:\.\/plugin-packages\//)
+  const bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.indexOf(c)).toBeLessThan(bundles.indexOf(a))
+  expect(bundles.indexOf(a)).toBeLessThan(bundles.indexOf(b))
+  for (const name of [a, b, c]) {
+    expect(existsSync(join(staged.dir, 'node_modules', ...name.split('/'), 'package.json'))).toBe(true)
+  }
+}, 30_000)
+
+it('restores package.json and lockfile and leaves selection unchanged when closure installation fails', async () => {
+  const a = '@deepseek-ai/dsh-test-req-a'
+  const b = '@deepseek-ai/dsh-test-req-b'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+    writeFileSync(join(profileDir, 'pnpm-lock.yaml'), 'original lockfile\n')
+    // The first pnpm run installs B into the manifest; the second adds A and fails.
+    mkdirSync(join(profileDir, 'node_modules', ...b.split('/')), { recursive: true })
+    writeFileSync(join(profileDir, 'node_modules', ...b.split('/'), 'package.json'), JSON.stringify({
+      name: b, version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml', requires: [a] } },
+    }))
+    writeFileSync(join(profileDir, 'node_modules', ...b.split('/'), 'cordis.patch.yml'), '[]\n')
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: a, version: '1.0.0' },
+    { name: b, version: '1.0.0', requires: [a] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const before = readFileSync(join(staged.dir, 'package.json'), 'utf8')
+  const lockBefore = readFileSync(join(staged.dir, 'pnpm-lock.yaml'), 'utf8')
+  const run = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async (_context, args) => {
+    const manifest = readProfileManifest('test', staged.dir)
+    if (args[0] === 'add' && args.some(arg => arg.includes('dsh-test-req-b'))) {
+      manifest.dependencies = { ...manifest.dependencies, [b]: '1.0.0' }
+      writeFileSync(join(staged.dir, 'package.json'), JSON.stringify(manifest))
+      return { exitCode: 0, output: 'installed B', truncated: false, logPath: join(tmpdir(), 'pnpm.log') }
+    }
+    manifest.dependencies = { ...manifest.dependencies, [a]: '1.0.0' }
+    writeFileSync(join(staged.dir, 'package.json'), JSON.stringify(manifest))
+    writeFileSync(join(staged.dir, 'pnpm-lock.yaml'), 'partial lockfile\n')
+    return { exitCode: 42, output: 'ERR_PNPM_META_FETCH_FAIL  GET https://registry/a: ENOTFOUND', truncated: false, logPath: join(tmpdir(), 'pnpm.log') }
+  })
+  onTestFinished(() => { run.mockRestore() })
+  const bundleSpec = (await staged.manager.listBundles({ names: [b] }))[0]?.installTarget?.spec
+  const result = await staged.manager.installBundle(bundleSpec as string)
+  expect(result).toMatchObject({ changed: false, application: 'failed', stage: 'install' })
+  expect(readFileSync(join(staged.dir, 'package.json'), 'utf8')).toBe(before)
+  expect(readFileSync(join(staged.dir, 'pnpm-lock.yaml'), 'utf8')).toBe(lockBefore)
+  expect((await staged.manager.listBundles({ names: [b] }))[0]?.installed).toBe(false)
+  // The failed dependency install is retried on the configured fallback registry before restoration.
+  expect(run).toHaveBeenCalledTimes(3)
+})
+
+it('installs a missing link requirement when enabling, and refuses or cascades disable and remove', async () => {
+  const official = '@deepseek-ai/dsh-test-link-requirement'
+  Array.prototype.push.call(OFFICIAL_ON_DEMAND_CATALOG, { ...OFFICIAL_ON_DEMAND_CATALOG[0]!, packageName: official })
+  onTestFinished(() => { Array.prototype.pop.call(OFFICIAL_ON_DEMAND_CATALOG) })
+  const { manager, dir } = await fixture('live', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const home = dirname(dirname(profileDir))
+    const workspace = join(home, 'packages', 'official', 'connector')
+    mkdirSync(workspace, { recursive: true })
+    writeFileSync(join(workspace, 'package.json'), JSON.stringify({
+      name: official, version: getDshRuntimeVersion(), main: './index.js',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }))
+    writeFileSync(join(workspace, 'index.js'), 'export const apply = () => {}\n')
+    writeFileSync(join(workspace, 'cordis.patch.yml'), '[]\n')
+    setBundleRequires(profileDir, 'extra', [official])
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  }, true)
+  const listed = (await manager.listBundles({ names: ['extra'] }))[0]
+  expect(listed?.error).toMatchObject({ code: 'bundle-requires' })
+  expect(listed?.error?.diagnostic).toContain(official)
+  const enabled = await manager.setBundleEnabled('extra', true)
+  expect(enabled, JSON.stringify(enabled)).toMatchObject({ application: 'applied' })
+  const manifest = readProfileManifest('test', dir)
+  expect(manifest.dependencies?.[official]).toMatch(/^link:/)
+  const bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.indexOf(official)).toBeLessThan(bundles.indexOf('extra'))
+  // Disabling the required bundle is refused until its dependent is disabled or cascaded.
+  expect(await manager.setBundleEnabled(official, false)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: ['extra'] },
+  })
+  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(bundles)
+  const cascaded = await manager.setBundleEnabled(official, false, { cascade: true })
+  expect(cascaded, JSON.stringify(cascaded)).toMatchObject({ application: 'applied', cascaded: ['extra'] })
+  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core'])
+  // After the dependent is disabled, the requirement can be disabled normally.
+  expect((await manager.setBundleEnabled('extra', true)).application).toBe('applied')
+  expect((await manager.setBundleEnabled('extra', false)).application).toBe('applied')
+  expect((await manager.setBundleEnabled(official, false)).application).toBe('applied')
+  // Removing the requirement is refused with the dependent list; cascade removes dependents first.
+  expect((await manager.setBundleEnabled('extra', true)).application).toBe('applied')
+  const plan = manager.bundleUninstallPlan(official)
+  expect(plan).toMatchObject({ dependents: ['extra'], dependencies: [] })
+  expect(manager.bundleUninstallPlan('extra')).toMatchObject({ dependents: [], dependencies: [official] })
+  expect(await manager.removeBundle(official)).toMatchObject({
+    application: 'failed', error: { code: 'required-by-bundle', dependents: ['extra'] },
+  })
+  expect(readProfileManifest('test', dir).dependencies?.[official]).toBeDefined()
+  const removed = await manager.removeBundle(official, { cascade: true })
+  expect(removed, JSON.stringify(removed)).toMatchObject({ application: 'applied', cascaded: ['extra'] })
+  const after = readProfileManifest('test', dir)
+  expect(after.dependencies?.[official]).toBeUndefined()
+  expect(after.dependencies?.extra).toBeUndefined()
+  expect(after.dsh?.profile?.bundles).toEqual(['core'])
+}, 30_000)
 
 it('offers the self-developed bundled plugin locally, installs its tarball into the profile, removes it, and reinstalls it', async () => {
   const name = '@deepseek-ai/dsh-test-bundled-fixture'

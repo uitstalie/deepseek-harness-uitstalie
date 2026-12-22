@@ -44,7 +44,7 @@ Packaged installations are recognized by the `node_modules/@deepseek-ai/dsh` lay
 <a id="known-limitations-and-deferred-work"></a>
 
 - **One default bundle today** — the Web and Desktop default list names the `@deepseek-ai/dsh-uitstalie-models` bundle; other self-developed bundles join the same list as they are split out.
-- **No dependency graph for external bundles** — `dsh.bundle.requires` is not introduced; the models bundle has no self-developed dependency and bundles its three packages inside its tarball.
+- **Defaults do not expand requirements** — the default installer selects only the bundles named by the profile template; requirement closure resolution and dependency-first selection belong to the plugin manager, and the current models default has no `dsh.bundle.requires` declaration.
 
 <a id="dev-note"></a>
 ### Dev Note

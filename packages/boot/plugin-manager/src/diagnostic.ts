@@ -54,6 +54,8 @@ const operation: z.ZodType<PluginOperation> = z.discriminatedUnion('phase', [
       'not-removable': 'not-removable',
       'stop-profile': 'stop-profile',
       'bundle-in-use': 'bundle-in-use',
+      'bundle-requires': 'bundle-requires',
+      'required-by-bundle': 'required-by-bundle',
       'stale-approval': 'stale-approval',
       'incompatible-version': 'incompatible-version',
       'unsupported-platform': 'unsupported-platform',

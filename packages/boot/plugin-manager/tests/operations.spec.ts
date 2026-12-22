@@ -511,6 +511,31 @@ it('accepts a run that installs the package the caller expects', async () => {
   expect(command.run).toHaveBeenCalledOnce()
 })
 
+it('accepts a closure run where every expected package installs, and rejects an unexpected dependency', async () => {
+  const { dir, context, pnpm } = fixture()
+  pnpm.mutate = (target) => {
+    installGuarded(target, 'extra', 'extra', '1.1.0', '*')
+    installGuarded(target, 'other', 'other', '2.0.0', '*')
+  }
+  const expectedPackages = [{ name: 'extra', version: '1.1.0' }, { name: 'other', version: '2.0.0' }]
+  const accepted = await runProfilePnpm(context, ['add', 'extra@1.1.0'], {
+    execution: 'service', outputBytes: 8192, activateNewBundles: false, expectedPackages,
+  })
+  expect(accepted).toMatchObject({ exitCode: 0 })
+  const manifestBefore = readFileSync(join(dir, 'package.json'), 'utf8')
+  pnpm.mutate = (target) => {
+    installGuarded(target, 'extra', 'extra', '1.1.0', '*')
+    installGuarded(target, 'other', 'other', '2.0.0', '*')
+    installGuarded(target, 'surprise', 'surprise', '3.0.0', '*')
+  }
+  const refused = await runProfilePnpm(context, ['add', 'extra@1.1.0'], {
+    execution: 'service', outputBytes: 8192, activateNewBundles: false, expectedPackages,
+  })
+  expect(refused).toMatchObject({ exitCode: 1, unmet: 'unexpected-package' })
+  expect(refused.output).toContain('surprise@3.0.0 is installed where no expected dependency was requested')
+  expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(manifestBefore)
+})
+
 it('repairs a profile that had no lockfile without creating one', async () => {
   const { dir, context, pnpm } = fixture()
   pnpm.mutate = (target) => {

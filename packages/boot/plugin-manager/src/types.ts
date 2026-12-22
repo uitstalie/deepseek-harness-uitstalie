@@ -36,12 +36,16 @@ export interface IncompatiblePlugin {
 
 /** Localizable management failure and optional external diagnostic. */
 export interface ManagementError {
-  code: ReadOnlyReason | 'unknown-plugin' | 'invalid-spec' | 'already-installed' | 'ambiguous-install' | 'not-bundle' | 'not-removable' | 'stop-profile' | 'bundle-in-use' | 'stale-approval' | 'incompatible-version' | 'unsupported-platform' | 'unexpected-package' | 'operation-error'
+  code: ReadOnlyReason | 'unknown-plugin' | 'invalid-spec' | 'already-installed' | 'ambiguous-install' | 'not-bundle' | 'not-removable' | 'stop-profile' | 'bundle-in-use' | 'bundle-requires' | 'required-by-bundle' | 'stale-approval' | 'incompatible-version' | 'unsupported-platform' | 'unexpected-package' | 'operation-error'
   diagnostic?: string
   /** Present with `incompatible-version`: the packages the running DSH version rejects. */
   incompatible?: IncompatiblePlugin[]
   /** Present with `unsupported-platform`: the Host platforms the bundle supports. */
   platforms?: string[]
+  /** Present with `required-by-bundle`: enabled bundles that still require the target. */
+  dependents?: string[]
+  /** Present with `bundle-requires`: bundle package names named by the requirement failure. */
+  requires?: string[]
 }
 
 /**
@@ -156,9 +160,9 @@ export interface BundleUninstallPlan {
   readonly rows: readonly { readonly rowId: string; readonly moduleName: string }[]
   /** Existing rows the bundle's patch changes or disables. */
   readonly overrides: readonly string[]
-  /** Enabled bundles that require this bundle; empty while no self-developed plugin declares `requires`. */
+  /** Enabled bundles that require this bundle, directly or through other enabled bundles. */
   readonly dependents: readonly string[]
-  /** Enabled bundles this bundle requires; empty while no self-developed plugin declares `requires`. */
+  /** Enabled bundles this bundle's `dsh.bundle.requires` names. */
   readonly dependencies: readonly string[]
   /** Optional plugin-owned items the person may select for deletion; all are kept by default. */
   readonly cleanup: readonly BundleCleanupItem[]
@@ -170,6 +174,14 @@ export interface BundleUninstallPlan {
 export interface RemoveBundleOptions {
   /** Cleanup item ids from `bundleUninstallPlan()`; omitted keeps settings, data, and the tarball copy. */
   readonly cleanup?: readonly string[]
+  /** Explicitly remove enabled dependents first instead of refusing while other bundles require this one. */
+  readonly cascade?: boolean
+}
+
+/** Controls for selecting or deselecting one bundle. */
+export interface SetBundleEnabledOptions {
+  /** Explicitly disable enabled dependents first instead of refusing while other bundles require this one. */
+  readonly cascade?: boolean
 }
 
 /** A registry to install from: an http(s) URL, or null for the one pnpm's own configuration names. */
@@ -238,6 +250,8 @@ export interface ChangeResult {
   packageResult?: PackageResult
   /** The bundle an installation added, once pnpm and the bundle check accepted it. */
   bundle?: string
+  /** Enabled bundles explicitly disabled or removed before the requested bundle by a cascade. */
+  cascaded?: readonly string[]
   /** The installed bundle's manifest version, when declared; pnpm's `minimumReleaseAge` can make it older than the newest release. */
   version?: string
   /** Exact `allowBuilds` keys awaiting explicit script approval in the profile's pnpm settings, read after a failed run. */

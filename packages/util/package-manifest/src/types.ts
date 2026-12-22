@@ -77,6 +77,8 @@ export interface DshBundleManifest {
   listedByDefault?: boolean
   /** Plugin-owned data paths below the Harness home that removal may offer to delete; default removal keeps them. */
   cleanup?: DshBundleCleanupEntry[]
+  /** Bundle package names this bundle needs to work; the launcher and plugin manager resolve, install, and select them first. */
+  requires?: string[]
 }
 
 /** One plugin-owned file or directory declared for optional removal cleanup. */

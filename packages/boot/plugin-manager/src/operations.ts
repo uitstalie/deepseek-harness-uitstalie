@@ -59,6 +59,11 @@ export interface PackageOperationOptions {
    * dependency, is undone like a compatibility rejection after it.
    */
   expected?: { readonly name: string; readonly version: string }
+  /**
+   * Additional exact packages a dependency-closure run must install alongside {@link expected}. A run that changes
+   * another direct dependency, or leaves an expected package at another version, is undone the same way.
+   */
+  expectedPackages?: readonly { readonly name: string; readonly version: string }[]
 }
 
 /** Resolve relative package specs against the caller's directory.
@@ -508,8 +513,12 @@ export async function runProfilePnpm(
     // A terminated run's exit status says nothing about what it wrote, so it never reconciles the selection.
     if (exitCode === 0 && !control.stalled) {
       const after = readProfileManifest('dsh', dir)
-      const { expected } = options
-      let seen = false
+      const expectedPackages = [
+        ...options.expectedPackages ?? [],
+        ...options.expected === undefined ? [] : [options.expected],
+      ]
+      const expectedByName = new Map(expectedPackages.map(entry => [entry.name, entry]))
+      const seen = new Set<string>()
       for (const [name, spec] of Object.entries(directDependencies(after))) {
         const packageDir = join(dir, 'node_modules', name)
         const installed = optionalFile(join(packageDir, 'package.json'))
@@ -521,16 +530,20 @@ export async function runProfilePnpm(
         try {
           const manifest = readProfileManifest('dsh', packageDir)
           const installedAs = `${name}@${String(manifest.version)}`
-          const wanted = expected === undefined ? undefined : `${expected.name}@${expected.version}`
+          const expected = expectedByName.get(name)
           // The expected package is checked even when the run left it as it was, as adding its saved spec again does.
-          if (name === expected?.name) {
-            seen = true
-            if (installedAs !== wanted) fail('unexpected-package', `${installedAs} is installed where ${String(wanted)} was expected`)
+          if (expected !== undefined) {
+            seen.add(name)
+            const wanted = `${expected.name}@${expected.version}`
+            if (installedAs !== wanted) fail('unexpected-package', `${installedAs} is installed where ${wanted} was expected`)
             else if (manifest.dsh?.bundle === undefined) fail('not-bundle', `${installedAs} declares no bundle`)
             // The caller loads these patches next; one that cannot load is refused here, while its modules can go back.
             else for (const file of bundlePatchPaths(packageDir, manifest.dsh.bundle)) loadOverlayPatches('dsh', file)
-          } else if (wanted !== undefined && !untouched) {
-            fail('unexpected-package', `${installedAs} is installed where ${wanted} was expected`)
+          } else if (expectedPackages.length === 1 && !untouched) {
+            const only = expectedPackages[0] as { name: string; version: string }
+            fail('unexpected-package', `${installedAs} is installed where ${only.name}@${only.version} was expected`)
+          } else if (expectedPackages.length > 0 && !untouched) {
+            fail('unexpected-package', `${installedAs} is installed where no expected dependency was requested`)
           }
           for (const candidate of [manifest, ...bundleComponentManifests(manifest, packageDir, context.installAnchor)]) {
             const issue = evaluatePluginCompatibility(candidate, readProfileVersionExemptions(dir))
@@ -553,7 +566,9 @@ export async function runProfilePnpm(
           options.onOutput?.(notice, 'stderr')
         }
       }
-      if (expected !== undefined && !seen) fail('unexpected-package', `${expected.name}@${expected.version} is not installed`)
+      for (const expected of expectedPackages) {
+        if (!seen.has(expected.name)) fail('unexpected-package', `${expected.name}@${expected.version} is not installed`)
+      }
       if (warnings.length > 0) {
         // A bundle component's requirements need installed contents, so this rejection lands after pnpm
         // replaced the tree: restore the files, then reinstall the restored lockfile so the version

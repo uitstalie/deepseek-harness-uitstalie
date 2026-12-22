@@ -328,12 +328,14 @@ export function asksMirror(install: InstallState): boolean {
   return registryKey(choice.kind === 'custom' ? choice.url.trim() : choice.registry, install.registries?.resolved ?? null) === NPMMIRROR_REGISTRY
 }
 
-/** A destructive action waiting for the user's confirmation: a package's uninstall. */
+/** A destructive action waiting for the user's confirmation: a package's uninstall or cascade disable. */
 export interface ConfirmState {
-  readonly action: 'uninstall'
+  readonly action: 'uninstall' | 'disable'
   readonly packageName: string
   /** Host-computed cleanup plan; absent when the Host could not provide one. */
   readonly plan?: BundleUninstallPlan
+  /** Enabled bundles that still require the bundle when a disable needs a cascade. */
+  readonly dependents?: readonly string[]
 }
 
 /** One package's version check: in flight, or the Host's answer and when it arrived. */
@@ -507,7 +509,7 @@ export interface PluginManagerFace {
   update: (packageName: string) => void
   /** Ask before removing a package from the profile. */
   uninstall: (packageName: string) => void
-  confirm: (cleanup?: readonly string[]) => void
+  confirm: (cleanup?: readonly string[], cascade?: boolean) => void
   cancelConfirm: () => void
   /** Switch one of a bundle's rows on or off in the profile's user layer. */
   setRowEnabled: (entryId: PluginEntryId, enabled: boolean) => void
@@ -705,7 +707,7 @@ export class PluginManagerController {
   private disposed = false
   /** A successful managed-profile read remains usable even when it returned no bundles. */
   private hasCachedInventory = false
-  private pendingConfirm: ((cleanup?: readonly string[]) => Promise<void>) | undefined
+  private pendingConfirm: ((cleanup?: readonly string[], cascade?: boolean) => Promise<void>) | undefined
   /** Cancels the check the dialog has in flight. */
   private inspectAbort: AbortController | undefined
   private request: InstallRequest | undefined
@@ -858,6 +860,19 @@ export class PluginManagerController {
         }
         void this.run(packageName, { packageName, action: enabled ? 'enable' : 'disable' }, async () => {
           const result = await this.ctx.remote.pluginManager.setBundleEnabled(packageName, enabled)
+          if (!enabled && result.ok && result.value.application === 'failed'
+            && result.value.error?.code === 'required-by-bundle') {
+            const dependents = result.value.error.dependents ?? []
+            this.patch({ confirm: { action: 'disable', packageName, dependents } })
+            this.pendingConfirm = () => this.run(packageName, { packageName, action: 'disable' }, async () => {
+              const cascaded = await this.ctx.remote.pluginManager.setBundleEnabled(packageName, false, { cascade: true })
+              this.applied(cascaded, packageName)
+              if (cascaded.ok && (cascaded.value.application === 'applied' || cascaded.value.application === 'restart-required')) {
+                this.trackToggle(packageName, false)
+              }
+            })
+            return
+          }
           this.applied(result, packageName)
           if (result.ok && (result.value.application === 'applied' || result.value.application === 'restart-required')) this.trackToggle(packageName, enabled)
         })
@@ -894,17 +909,21 @@ export class PluginManagerController {
             plan = undefined
           }
           if (this.disposed) return
-          this.pendingConfirm = cleanup => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
+          this.pendingConfirm = (cleanup, cascade) => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
             this.ctx.get('productAnalytics')?.track('confirm_uninstall_plugin', { plugin_name: packageName })
-            const removed = cleanup === undefined || cleanup.length === 0
+            const options = {
+              ...cleanup === undefined || cleanup.length === 0 ? {} : { cleanup },
+              ...cascade === true ? { cascade: true } : {},
+            }
+            const removed = Object.keys(options).length === 0
               ? await this.ctx.remote.pluginManager.removeBundle(packageName)
-              : await this.ctx.remote.pluginManager.removeBundle(packageName, { cleanup })
+              : await this.ctx.remote.pluginManager.removeBundle(packageName, options)
             this.applied(removed, packageName)
           })
           this.patch({ confirm: { action: 'uninstall', packageName, ...plan === undefined ? {} : { plan } } })
         })()
       },
-      confirm: (cleanup) => { void this.confirm(cleanup) },
+      confirm: (cleanup, cascade) => { void this.confirm(cleanup, cascade) },
       cancelConfirm: () => { this.pendingConfirm = undefined; this.patch({ confirm: null }) },
       setRowEnabled: (entryId, enabled) => {
         void this.run(rowKey(entryId), { packageName: entryId, action: enabled ? 'rowEnable' : 'rowDisable' }, async () => {
@@ -1232,11 +1251,11 @@ export class PluginManagerController {
     return this.rerun
   }
 
-  private async confirm(cleanup?: readonly string[]): Promise<void> {
+  private async confirm(cleanup?: readonly string[], cascade?: boolean): Promise<void> {
     const pending = this.pendingConfirm
     this.pendingConfirm = undefined
     this.patch({ confirm: null })
-    if (pending !== undefined) await pending(cleanup)
+    if (pending !== undefined) await pending(cleanup, cascade)
   }
 
   /** Drop the check in flight; its answer is ignored. */

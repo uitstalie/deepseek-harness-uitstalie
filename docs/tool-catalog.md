@@ -314,7 +314,7 @@ The dsh-web-app bundle mounts this package on a disabled row; the Web Session co
 
 ### `plugin_manager`
 
-List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.
+List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. Installing or enabling a bundle also installs and selects its dsh.bundle.requires closure in dependency-first order; disabling or removing still-required bundles is refused with their dependents, and cascade explicitly changes those dependents first. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.
 
 ```json
 {
@@ -360,6 +360,10 @@ List plugins or bundles in the current profile, enable or disable them, install 
     "registry": {
       "type": "string",
       "description": "For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable."
+    },
+    "cascade": {
+      "type": "boolean",
+      "description": "For set_bundle (disable) and remove_bundle: true also disables or removes the enabled bundles that require the target. Only pass true after the user explicitly asks to change those dependents too."
     },
     "offset": {
       "type": "number",

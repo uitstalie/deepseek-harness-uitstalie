@@ -74,6 +74,8 @@ const CODE_KEYS = {
   'not-removable': 'reasonNotRemovable',
   'stop-profile': 'reasonStopProfile',
   'bundle-in-use': 'reasonBundleInUse',
+  'bundle-requires': 'reasonBundleRequires',
+  'required-by-bundle': 'reasonRequiredByBundle',
   'stale-approval': 'reasonStaleApproval',
   'incompatible-version': 'reasonIncompatibleVersionUnnamed',
   'unsupported-platform': 'reasonUnsupportedPlatform',
@@ -117,6 +119,12 @@ export function managementText(error: ManagementError & {
     return platforms.length === 0
       ? t('reasonUnsupportedPlatform')
       : t('reasonUnsupportedPlatformList', { platforms: platformList(platforms, t) })
+  }
+  if (error.code === 'bundle-requires') {
+    return error.diagnostic === undefined || error.diagnostic === '' ? t('reasonBundleRequires') : error.diagnostic
+  }
+  if (error.code === 'required-by-bundle') {
+    return t('reasonRequiredByBundle', { bundles: (error.dependents ?? []).join(', ') })
   }
   if (error.code !== 'operation-error') return t(CODE_KEYS[error.code])
   return error.diagnostic === undefined || error.diagnostic === '' ? t('reasonOperationError') : error.diagnostic

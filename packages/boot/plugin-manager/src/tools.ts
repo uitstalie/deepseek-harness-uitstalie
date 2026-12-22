@@ -21,6 +21,8 @@ const ERROR_STEPS: Record<ManagementError['code'], string> = {
   'not-removable': 'Call list_bundles; only bundles marked removable can be removed.',
   'stop-profile': 'This profile runs without HMR; tell the user to stop DSH and run `dsh plugin --profile <profile> remove <bundle>`.',
   'bundle-in-use': 'Call list_plugins, disable the entries from other layers that still use this bundle, then retry.',
+  'bundle-requires': 'Read the diagnostic and call list_bundles; its required bundles are missing, disabled, incompatible, or form a cycle. Resolve that before retrying.',
+  'required-by-bundle': 'Other enabled bundles still require this bundle. Tell the user which dependents are listed; disable or remove those dependents first, or retry with cascade true after the user explicitly asks to change them together.',
   'stale-approval': 'Call install_bundle again without approvedBuilds to read the current pendingBuilds.',
   'incompatible-version': 'Install a version compatible with the running DSH. A version exemption needs the user\'s explicit acceptance of crash and data-loss risk.',
   'unsupported-platform': 'This bundle cannot run on the current Host platform; ask the user to use a supported Host.',
@@ -87,7 +89,7 @@ export function apply(ctx: Context): void {
   ctx.tools.register({ ...defineTool({
     lease: 'write',
     name: 'plugin_manager',
-    description: 'List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.',
+    description: 'List plugins or bundles in the current profile, enable or disable them, install a bundle, or remove an installed bundle. Every action requires danger-full-access permission or approval for this call. Approval does not change the session permission mode. Changes affect every session in this profile. List first to obtain exact identifiers. Package installation can execute allowed build scripts. Installing or enabling a bundle also installs and selects its dsh.bundle.requires closure in dependency-first order; disabling or removing still-required bundles is refused with their dependents, and cascade explicitly changes those dependents first. The application field of a change result is authoritative: applied means the change is in effect and needs no restart; any other value carries nextStep, which says what to do or tell the user. Unmet DSH version requirements (engines.dsh, else DSH peer dependencies) block installation and activation. Version exemptions risk crashes and data loss: warn the user and obtain explicit permission for the exact plugin and runtime versions before granting one.',
     parameters: {
       action: { type: 'string', required: true, enum: ['list_plugins', 'list_bundles', 'set_plugin', 'set_bundle', 'install_bundle', 'remove_bundle', 'list_version_exemptions', 'set_version_exemption'], description: 'Management operation.' },
       target: { type: 'string', description: 'Plugin entry id, bundle package name, or installation spec, according to action. For an Official catalog entry, pass list_bundles installTarget.spec to install_bundle.' },
@@ -96,6 +98,7 @@ export function apply(ctx: Context): void {
       acceptRisk: { type: 'boolean', description: 'For granting an exemption: true only after warning the user about possible crashes and data loss and receiving explicit permission for this exact plugin/runtime pair. General installation permission is not enough.' },
       approvedBuilds: { type: 'array', items: { type: 'string' }, description: 'For install_bundle: pass names from pendingBuilds only after the user explicitly approves running their install scripts in the conversation. This grants persistent permission for this profile.' },
       registry: { type: 'string', description: 'For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable.' },
+      cascade: { type: 'boolean', description: 'For set_bundle (disable) and remove_bundle: true also disables or removes the enabled bundles that require the target. Only pass true after the user explicitly asks to change those dependents too.' },
       offset: { type: 'number', description: 'Zero-based list offset; defaults to 0.' },
       limit: { type: 'number', description: 'List page size, from 1 to 100; defaults to 25.' },
     },
@@ -144,7 +147,9 @@ export function apply(ctx: Context): void {
           if (args.target === undefined || args.enabled === undefined) throw new ToolArgsError(['target and enabled are required'])
           return JSON.stringify(withNextStep(await (args.action === 'set_plugin'
             ? manager.setPluginEnabled(args.target as PluginEntryId, args.enabled)
-            : manager.setBundleEnabled(args.target, args.enabled))))
+            : args.cascade === true && !args.enabled
+              ? manager.setBundleEnabled(args.target, args.enabled, { cascade: true })
+              : manager.setBundleEnabled(args.target, args.enabled))))
         }
         case 'install_bundle':
           if (args.target === undefined) throw new ToolArgsError(['target package spec is required'])
@@ -155,7 +160,9 @@ export function apply(ctx: Context): void {
           })))
         case 'remove_bundle':
           if (args.target === undefined) throw new ToolArgsError(['target bundle name is required'])
-          return JSON.stringify(withNextStep(await manager.removeBundle(args.target)))
+          return JSON.stringify(withNextStep(await (args.cascade === true
+            ? manager.removeBundle(args.target, { cascade: true })
+            : manager.removeBundle(args.target))))
         /* v8 ignore next -- tool JSON validation rejects actions outside the declared enum */
         default: return assertNever(args.action)
       }

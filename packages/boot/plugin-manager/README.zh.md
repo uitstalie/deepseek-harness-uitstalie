@@ -41,6 +41,8 @@ kind: "package-reference"
 
 组合包的平台声明会在保存启用选择前检查。Host 不受支持时返回 `unsupported-platform`。组合包仍保留显示信息，并允许取消选择。包操作后的自动启用执行同一检查。给模型的下一步说明会提示用户在受支持的 Host 上运行该组合包。
 
+组合包依赖由 `dsh.bundle.requires` 以组合包名称列表声明，并在列出和选择前校验。非数组值、非法包名、自依赖、重复项或循环依赖会以 `bundle-requires` 拒绝；省略该字段或空数组保持现有行为。`listBundles` 会用 `bundle-requires` 诊断说明依赖非法、缺失、未启用、不兼容或成环，`setBundleEnabled` 拒绝选择依赖闭包无法加载的组合包。安装或启用组合包时，会从安装随附的插件产物、源码检出链接、官方目录或安装提供的组合包解析可达依赖闭包。缺失依赖会按与其他安装相同的 registry 计划和精确版本检查安装为 profile 直接依赖，按依赖先于依赖方的顺序选择并写入；闭包任一步安装失败时，恢复 `package.json` 与 `pnpm-lock.yaml`，选择保持不变。停用或移除仍被已启用组合包需要的组合包会以 `required-by-bundle` 拒绝并列出 `dependents`；`setBundleEnabled(name, false, { cascade: true })` 与 `removeBundle(name, { cascade: true })` 会显式先停用或移除依赖方，`bundleUninstallPlan` 列出已启用依赖方和已启用依赖。依赖方停用后，被依赖方可以正常停用或移除。
+
 `listBundles` 保留默认隐藏的组合包，根据各包的展示声明和 Host 平台支持范围生成 `listedByDefault`。不支持的组合包默认不出现在主列表或“更多”中；profile 显式安装的依赖和已保存的选择仍可管理，显示平台原因并允许关闭。官方离线目录携带同一份包级平台声明，因此无需解析提供方代码或查询注册表，也能检查未安装的条目。这些检查不改变选择或激活状态。声明不是布尔值时返回元数据诊断，因为启动器不读取该声明。已选择但无法加载的组合包仍会出现在 `listBundles` 中，携带 `error`，且没有带 `entryId` 的行；`enabled` 表示保存的选择，不代表加载成功。插件页面将其标记为未运行，并允许取消选择。损坏的组合包无法启用。管理组合包的文件变得不可读后仍受保护。
 
 推荐 Skill 使用 `@deepseek-ai/dsh-plugin-manager/catalog` 导出的 `bundleCatalogEntry(bundle)` 生成英文目录条目，包含包名、标题、描述和当前的 `enabled` 值。缺少展示文案时，标题回退到包名，描述回退到清单中的描述。

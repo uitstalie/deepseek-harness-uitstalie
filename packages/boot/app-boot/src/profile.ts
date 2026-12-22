@@ -20,6 +20,7 @@ import {
 import { ensureDefaultBundledPlugins } from '@deepseek-ai/dsh-bundled-plugins'
 import { migrateCuaBundle } from './migrate-cua.ts'
 import { assertBundlePlatform } from './bundle-platform.ts'
+import { BundleRequiresError, findBundleRequiresCycle, parseBundleRequires } from './bundle-requires.ts'
 import { evaluatePluginCompatibility, pluginCompatibilityWarning } from './plugin-compatibility.ts'
 import { readProfileVersionExemptions } from './profile-compatibility.ts'
 import { loadOverlayPatches } from './index.ts'
@@ -980,6 +981,8 @@ export function loadProfileDirectory(
   const layers: ProfileLayer[] = []
   const skippedBundles: SkippedBundle[] = []
   const exemptions = bundles.length === 0 ? {} : readProfileVersionExemptions(dir)
+  /** Selected bundles admitted by their own manifest, platform, and compatibility checks. */
+  const candidates = new Map<string, { packageName: string; packageDir: string; bundle: DshBundleManifest; requires: string[] }>()
   for (const packageName of bundles) {
     try {
       const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
@@ -999,13 +1002,81 @@ export function loadProfileDirectory(
         skippedBundles.push({ packageName, reason: String(error) })
         continue
       }
-      const patchPaths = bundlePatchPaths(packageDir, bundle)
-      const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
-      layers.push({ packageName, packageDir, patchPaths, patches })
+      try {
+        const requires = parseBundleRequires(bundle.requires, packageName)
+        candidates.set(packageName, { packageName, packageDir, bundle, requires })
+      } catch (error) {
+        if (!(error instanceof BundleRequiresError)) throw error
+        skippedBundles.push({ packageName, reason: error.message })
+      }
     } catch (error) {
       if (options.recordBundleFailures !== true) throw error
       skippedBundles.push({ packageName, reason: String(error) })
     }
+  }
+  const graphOf = (): Map<string, readonly string[]> =>
+    new Map([...candidates].map(([name, candidate]) => [name, candidate.requires]))
+  for (let cycle = findBundleRequiresCycle(graphOf()); cycle !== undefined; cycle = findBundleRequiresCycle(graphOf())) {
+    const text = cycle.join(' -> ')
+    for (const name of new Set(cycle.slice(0, -1))) {
+      const candidate = candidates.get(name)
+      if (candidate === undefined) continue
+      skippedBundles.push({ packageName: name, reason: `bundle ${name} is in a dsh.bundle.requires cycle: ${text}` })
+      candidates.delete(name)
+    }
+  }
+  const pruneUnmetRequirements = (): void => {
+    let unmet = true
+    while (unmet) {
+      unmet = false
+      for (const [name, candidate] of candidates) {
+        for (const required of candidate.requires) {
+          if (candidates.has(required)) continue
+          const skipped = skippedBundles.find(item => item.packageName === required)
+          let reason: string
+          if (skipped !== undefined) {
+            reason = `bundle ${name} requires ${required}, which is not loaded: ${skipped.reason}`
+          } else if (bundles.includes(required)) {
+            reason = `bundle ${name} requires ${required}, which is not loaded`
+          } else {
+            let installed = false
+            try {
+              resolveBundleDir(binName, required, installAnchor, dir)
+              installed = true
+            } catch (_error) {
+              // An unresolvable requirement is missing rather than merely disabled.
+            }
+            reason = installed
+              ? `bundle ${name} requires ${required}, which is not selected`
+              : `bundle ${name} requires ${required}, which is not installed`
+          }
+          skippedBundles.push({ packageName: name, reason })
+          candidates.delete(name)
+          unmet = true
+          break
+        }
+      }
+    }
+  }
+  pruneUnmetRequirements()
+  const loaded = new Map<string, ProfileLayer>()
+  for (const packageName of bundles) {
+    const candidate = candidates.get(packageName)
+    if (candidate === undefined) continue
+    try {
+      const patchPaths = bundlePatchPaths(candidate.packageDir, candidate.bundle)
+      const patches = patchPaths.flatMap(patchPath => loadOverlayPatches(binName, patchPath))
+      loaded.set(packageName, { packageName, packageDir: candidate.packageDir, patchPaths, patches })
+    } catch (error) {
+      if (options.recordBundleFailures !== true) throw error
+      skippedBundles.push({ packageName, reason: String(error) })
+      candidates.delete(packageName)
+    }
+  }
+  pruneUnmetRequirements()
+  for (const packageName of bundles) {
+    const layer = loaded.get(packageName)
+    if (layer !== undefined && candidates.has(packageName)) layers.push(layer)
   }
   const patchPath = join(dir, PROFILE_PATCH_FILENAME)
   const patches = options.userLayer !== false && existsSync(patchPath)

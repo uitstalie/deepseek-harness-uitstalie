@@ -266,6 +266,8 @@ it('forwards all mutation actions and renders the returned outcome', async () =>
   expect(manager.setPluginEnabled).toHaveBeenCalledWith('include:1', false)
   await call({ action: 'set_bundle', target: 'bundle', enabled: true })
   expect(manager.setBundleEnabled).toHaveBeenCalledWith('bundle', true)
+  await call({ action: 'set_bundle', target: 'bundle', enabled: false, cascade: true })
+  expect(manager.setBundleEnabled).toHaveBeenLastCalledWith('bundle', false, { cascade: true })
   await call({ action: 'install_bundle', target: 'bundle' })
   expect(manager.installBundle).toHaveBeenLastCalledWith('bundle', {})
   await call({ action: 'install_bundle', target: 'bundle', enabled: false })
@@ -276,6 +278,8 @@ it('forwards all mutation actions and renders the returned outcome', async () =>
   expect(manager.installBundle).toHaveBeenLastCalledWith('bundle', { registry: 'https://registry.npmmirror.com/' })
   expect(resultText(await call({ action: 'remove_bundle', target: 'bundle' }))).toContain('"application":"failed"')
   expect(manager.removeBundle).toHaveBeenCalledWith('bundle')
+  await call({ action: 'remove_bundle', target: 'bundle', cascade: true })
+  expect(manager.removeBundle).toHaveBeenLastCalledWith('bundle', { cascade: true })
 })
 
 it.each([

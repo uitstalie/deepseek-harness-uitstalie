@@ -606,6 +606,45 @@ describe('PluginManagerController', () => {
     await vi.waitFor(() => { expect(state().notice).toEqual({ kind: 'failed', action: 'uninstall', error: { code: 'not-removable' }, reason: '', packageName: BUNDLE.name, seq: 1 }) })
   })
 
+  it('asks before cascading an uninstall to dependent bundles and passes the chosen cleanup and cascade', async () => {
+    const plan = {
+      name: BUNDLE.name, rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [],
+    }
+    const { plugins, face, state, controller } = bench({
+      bundleUninstallPlan: vi.fn(() => Promise.resolve(ok(plan))),
+    })
+    await controller.load()
+    face.uninstall(BUNDLE.name)
+    await vi.waitFor(() => { expect(state().confirm).toEqual({ action: 'uninstall', packageName: BUNDLE.name, plan }) })
+    face.confirm([], true)
+    await vi.waitFor(() => {
+      expect(plugins.removeBundle).toHaveBeenCalledExactlyOnceWith(BUNDLE.name, { cascade: true })
+    })
+    expect(state().confirm).toBeNull()
+  })
+
+  it('asks before cascading a disable when enabled dependents still require the bundle', async () => {
+    const refusal = failed({ code: 'required-by-bundle', dependents: ['dsh-dependent'] }, undefined, { stage: 'enable', enabled: false })
+    const { plugins, face, state, controller } = bench({
+      setBundleEnabled: vi.fn()
+        .mockResolvedValueOnce(ok(refusal))
+        .mockResolvedValueOnce(ok({ ...APPLIED, enabled: false, cascaded: ['dsh-dependent'] })),
+    })
+    await controller.load()
+    face.setEnabled(BUNDLE.name, false)
+    await vi.waitFor(() => {
+      expect(state().confirm).toEqual({ action: 'disable', packageName: BUNDLE.name, dependents: ['dsh-dependent'] })
+    })
+    expect(state().notice).toBeNull()
+    expect(plugins.setBundleEnabled).toHaveBeenCalledExactlyOnceWith(BUNDLE.name, false)
+    face.confirm()
+    await vi.waitFor(() => {
+      expect(plugins.setBundleEnabled).toHaveBeenLastCalledWith(BUNDLE.name, false, { cascade: true })
+      expect(state().busy).toEqual([])
+    })
+    expect(state().confirm).toBeNull()
+  })
+
   it('switches rows under their own busy keys and reports what the Host said', async () => {
     const gate = deferred<ReturnType<typeof ok<ChangeResult>>>()
     const { plugins, face, state, controller } = bench({

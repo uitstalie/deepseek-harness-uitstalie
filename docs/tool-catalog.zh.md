@@ -318,7 +318,7 @@ The dsh-web-app bundle mounts this package on a disabled row; the Web Session co
 
 ### `plugin_manager`
 
-列出当前 profile 中的插件或组合包，启用或禁用它们，安装组合包或移除已安装的组合包。每项操作都要求 danger-full-access 权限或本次调用的批准。批准不改变会话权限模式。变更影响该 profile 的所有会话。先列出条目以获取准确标识。包安装可能运行已获批准的构建脚本。变更结果的 application 字段具有权威性：applied 表示变更已生效，无需重启；其他取值都带有 nextStep，说明下一步要做什么或告诉用户什么。不兼容的 DSH peer 依赖会阻止安装和激活。版本豁免可能导致崩溃和数据丢失：授权前必须警告用户，并获得用户对精确插件版本与运行时版本组合的明确许可。
+列出当前 profile 中的插件或组合包，启用或禁用它们，安装组合包或移除已安装的组合包。每项操作都要求 danger-full-access 权限或本次调用的批准。批准不改变会话权限模式。变更影响该 profile 的所有会话。先列出条目以获取准确标识。包安装可能运行已获批准的构建脚本。安装或启用组合包时也会按依赖优先顺序安装并选择其 dsh.bundle.requires 闭包；停用或移除仍被需要的组合包会连同依赖方被拒绝，cascade 会显式先更改这些依赖方。变更结果的 application 字段具有权威性：applied 表示变更已生效，无需重启；其他取值都带有 nextStep，说明下一步要做什么或告诉用户什么。不兼容的 DSH peer 依赖会阻止安装和激活。版本豁免可能导致崩溃和数据丢失：授权前必须警告用户，并获得用户对精确插件版本与运行时版本组合的明确许可。
 
 ```json
 {
@@ -364,6 +364,10 @@ The dsh-web-app bundle mounts this package on a disabled row; the Web Session co
     "registry": {
       "type": "string",
       "description": "For install_bundle: the npm registry URL asked first, when the user names one; otherwise the configured registry is asked, and its configured fallbacks while a registry is unreachable."
+    },
+    "cascade": {
+      "type": "boolean",
+      "description": "For set_bundle (disable) and remove_bundle: true also disables or removes the enabled bundles that require the target. Only pass true after the user explicitly asks to change those dependents too."
     },
     "offset": {
       "type": "number",

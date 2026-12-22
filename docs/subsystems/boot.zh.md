@@ -502,9 +502,10 @@ Manage profile files and apply their declared reload lifecycle.
 /** Select or remove a bundle layer while retaining installed dependencies.
  * @param name Bundle package name.
  * @param enabled Whether the bundle contributes its patch layer.
+ * @param options Optional cascade choice when disabling.
  * @returns Persisted and runtime outcomes.
  */
-@Remote setBundleEnabled(name: string, enabled: boolean): Promise<ChangeResult>
+@Remote setBundleEnabled(name: string, enabled: boolean, options?: SetBundleEnabledOptions): Promise<ChangeResult>
 
 /**
  * Install a package using the same pnpm implementation as dsh plugin. GitHub

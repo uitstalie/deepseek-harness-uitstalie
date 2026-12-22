@@ -3213,6 +3213,30 @@ describe('PluginManagerPage', () => {
     expect(actions.confirm).toHaveBeenCalledTimes(1)
   })
 
+  it('shows dependent bundles before an uninstall cascade and requires the cascade choice', () => {
+    const plan = {
+      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [],
+    }
+    const { actions, set } = renderTab({
+      packages: [pkg()],
+      confirm: { action: 'uninstall', packageName: 'dsh-better-sidebar', plan },
+    })
+    expect(screen.getByText(en.uninstallDependents.replace('{dependents}', 'dsh-dependent'))).toBeTruthy()
+    const uninstall = screen.getByRole('button', { name: en.confirmUninstall }) as HTMLButtonElement
+    expect(uninstall.disabled).toBe(true)
+    const checkbox = screen.getByRole('checkbox')
+    fireEvent.click(checkbox)
+    expect(uninstall.disabled).toBe(false)
+    fireEvent.click(uninstall)
+    expect(actions.confirm).toHaveBeenCalledWith([], true)
+    // A disable confirmation names the dependents being disabled with the bundle.
+    set({ confirm: { action: 'disable', packageName: 'dsh-better-sidebar', dependents: ['dsh-dependent'] } })
+    expect(screen.getByRole('dialog', { name: en.confirmDisableTitle.replace('{name}', 'dsh-better-sidebar') })).toBeTruthy()
+    expect(screen.getByText(en.confirmDisableDescription.replace('{name}', 'dsh-better-sidebar').replace('{dependents}', 'dsh-dependent'))).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.unifiedDisablePlugin }))
+    expect(actions.confirm).toHaveBeenCalledWith([], false)
+  })
+
   it('words every notice as a toast that dismisses itself', () => {
     vi.useFakeTimers()
     try {
@@ -3230,6 +3254,10 @@ describe('PluginManagerPage', () => {
       expect(screen.getByRole('alert').textContent).toContain(en.failedEnable.replace('{reason}', 'the tree rejected it'))
       set({ notice: { kind: 'failed', action: 'uninstall', error: { code: 'bundle-in-use' }, reason: '', packageName: 'pkg-1', seq: 5 } })
       expect(screen.getByRole('alert').textContent).toContain(en.failedUninstall.replace('{reason}', en.reasonBundleInUse))
+      set({ notice: { kind: 'failed', action: 'disable', error: { code: 'bundle-requires', diagnostic: 'missing-requirement' }, reason: 'missing-requirement', packageName: 'pkg-1', seq: 5 } })
+      expect(screen.getByRole('alert').textContent).toContain(en.failedDisable.replace('{reason}', 'missing-requirement'))
+      set({ notice: { kind: 'failed', action: 'disable', error: { code: 'required-by-bundle', dependents: ['dep'] }, reason: '', packageName: 'pkg-1', seq: 5 } })
+      expect(screen.getByRole('alert').textContent).toContain(en.failedDisable.replace('{reason}', en.reasonRequiredByBundle.replace('{bundles}', 'dep')))
       set({ notice: { kind: 'failed', action: 'enable', error: { code: 'incompatible-version', incompatible: [INCOMPATIBLE] }, reason: '', packageName: 'pkg-1', seq: 5 } })
       expect(screen.getByRole('alert').textContent).toContain(en.failedEnable.replace('{reason}', `${incompatibleText()} ${en.reasonIncompatibleInstalled}`))
       set({ notice: { kind: 'failed', action: 'rowDisable', error: { code: 'operation-error', diagnostic: 'EACCES' }, reason: 'EACCES', packageName: 'pkg-1', seq: 6 } })

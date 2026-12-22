@@ -1346,6 +1346,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   BundleUninstallPlan: 'packages/boot/plugin-manager/README.md',
   BundleCleanupItem: 'packages/boot/plugin-manager/README.md',
   RemoveBundleOptions: 'packages/boot/plugin-manager/README.md',
+  SetBundleEnabledOptions: 'packages/boot/plugin-manager/README.md',
   RemoteConfigSnapshot: 'packages/boot/remote-config/README.md',
   AnyConnectorAccountView: 'generic connector account view is owned by packages/client/ui-connector-account/README.md',
   ConnectorAccountRegistration: 'Plugins page account registration is owned by packages/client/ui-connector-account/README.md',

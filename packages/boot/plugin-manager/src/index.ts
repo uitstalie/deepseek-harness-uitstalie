@@ -24,7 +24,8 @@ import {
   setProfileVersionExemption, validatePluginVersionExemption, PROFILE_COMPATIBILITY_FILENAME,
   getDshRuntimeVersion, ResolutionRestartRequired,
   assertBundlePlatform, UnsupportedBundlePlatformError,
-  missingPatchTargets,
+  missingPatchTargets, BundleRequiresError, findBundleRequiresCycle, orderBundleRequires,
+  orderBundlesWithRequires, parseBundleRequires,
 } from '@deepseek-ai/dsh-app-boot'
 import {
   OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS, profileSelectedOptionalBundles,
@@ -56,7 +57,7 @@ import type {
   PackageResult, PluginChange, PluginEntryId, PluginInfo, PluginInstallCancellation, PluginInstallProgress, PluginInstallRequestId,
   PluginRegistries, PluginSpecInspection, PluginUpdateResult, PluginUpdateStep, PluginVersion, PluginVersionList, Registry,
   RegistryAttempt, UpdateBundleOptions,
-  PluginOperation, PluginOperationId,
+  PluginOperation, PluginOperationId, SetBundleEnabledOptions,
 } from './types.ts'
 export type * from './types.ts'
 export { classifyInstallFailure, type InstallFailureFacts } from './install-failure.ts'
@@ -123,7 +124,29 @@ function messageOf(error: unknown): string { return error instanceof Error ? err
 function managementError(error: unknown): ManagementError {
   if (error instanceof UnsupportedBundlePlatformError) return { code: 'unsupported-platform', platforms: [...error.platforms] }
   if (!(error instanceof ManagementFailure)) return { code: 'operation-error', diagnostic: messageOf(error) }
-  return { code: error.code, ...error.incompatible === undefined ? {} : { incompatible: error.incompatible } }
+  return {
+    code: error.code,
+    ...error.incompatible === undefined ? {} : { incompatible: error.incompatible },
+    ...error.dependents === undefined ? {} : { dependents: error.dependents },
+    ...error.requires === undefined ? {} : { requires: error.requires },
+    ...error.diagnostic === undefined ? {} : { diagnostic: error.diagnostic },
+  }
+}
+
+/** A missing required bundle resolved from the same installation or catalog source as other installs. */
+interface RequirementTarget {
+  readonly name: string
+  readonly spec: string
+  readonly version: string
+  /** `installation` is already present in the DSH installation and needs no package installation. */
+  readonly kind: 'bundled' | 'official' | 'installation'
+}
+
+/** One traversal of a bundle's requirement graph before missing packages are installed. */
+interface RequirementClosure {
+  readonly graph: Map<string, string[]>
+  readonly manifests: Map<string, ProfileManifest>
+  readonly missing: Map<string, RequirementTarget>
 }
 
 /** The caller stopped an installation; its files are restored before this is thrown. */
@@ -576,6 +599,7 @@ export class PluginManager extends TypertRemoteService {
       installation: JSON.parse(readFileSync(this.profile.installAnchor, 'utf8')) as InstallationManifest,
     }))
     const selected = bundleSelection(manifest)
+    const selectedSet = new Set(selected)
     const recorded = manifest.dependencies ?? {}
     const dependencies = Object.keys(recorded)
     const catalog = new Map(OFFICIAL_ON_DEMAND_CATALOG.map(entry => [entry.packageName, entry]))
@@ -672,7 +696,8 @@ export class PluginManager extends TypertRemoteService {
         try { assertBundlePlatform(info.dsh?.bundle?.platforms, process.platform) }
         catch (error) { platformError = managementError(error) }
         if (platformError?.code === 'unsupported-platform') listing = { listedByDefault: false }
-        const error = platformError ?? targetError
+        const requirementError = platformError === undefined ? this.requirementDiagnostic(name, info, selectedSet) : undefined
+        const error = platformError ?? requirementError ?? targetError
         bundles.push({ name, official, ...(bundled ? { bundled: true } : {}), availability, ...listing, ...target,
           ...(version === undefined ? {} : { version }),
           ...(info.description === undefined || info.description === '' ? {} : { description: info.description }),
@@ -1056,17 +1081,381 @@ export class PluginManager extends TypertRemoteService {
     }), { stage: 'enable', target: id, enabled }, 'plugin')
   }
 
+  /**
+   * Resolve one missing required bundle from the installation's local artifacts, official catalog, or installation
+   * dependencies. A requirement with no known source is reported rather than fetched from an arbitrary registry.
+   */
+  private requirementTarget(name: string): RequirementTarget | undefined {
+    const installation = JSON.parse(readFileSync(this.profile.installAnchor, 'utf8')) as InstallationManifest
+    if (Object.hasOwn(installation.dependencies ?? {}, name)) {
+      const dir = resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+      const manifest = readProfileManifest('dsh', dir)
+      if (typeof manifest.version !== 'string') return undefined
+      return { name, spec: name, version: manifest.version, kind: 'installation' }
+    }
+    const bundled = bundledPluginTarget(this.profile.installAnchor, name)
+    if (bundled !== undefined) return { name, spec: bundled.spec, version: bundled.version, kind: 'bundled' }
+    if (OFFICIAL_ON_DEMAND_CATALOG.some(entry => entry.packageName === name)) {
+      const target = officialBundleInstallTarget(name, this.profile.installAnchor, getDshRuntimeVersion())
+      return { name, spec: target.spec, version: target.version, kind: 'official' }
+    }
+    return undefined
+  }
+
+  /**
+   * Traverse the bundles required by `root`, validating each declaration, platform, and compatibility.
+   * Missing requirements are resolved to their install targets and collected; they are retried after installation
+   * reveals their own requirements.
+   */
+  private collectRequirementClosure(root: string): RequirementClosure {
+    const graph = new Map<string, string[]>()
+    const manifests = new Map<string, ProfileManifest>()
+    const missing = new Map<string, RequirementTarget>()
+    const visit = (name: string, parent: string | undefined): void => {
+      if (graph.has(name) || missing.has(name)) return
+      let info: ProfileManifest | undefined
+      try {
+        info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+      } catch (error) {
+        if (parent === undefined) throw error
+        info = undefined
+      }
+      if (info?.dsh?.bundle === undefined) {
+        if (parent === undefined) throw new ManagementFailure('not-bundle')
+        const target = this.requirementTarget(name)
+        if (target === undefined) {
+          let reason = 'is not installed and this installation has no local artifact or catalog target for it'
+          try {
+            resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir)
+            reason = 'is installed but declares no readable dsh.bundle'
+          } catch (_error) {
+            // An unresolvable required package is missing rather than unreadable.
+          }
+          throw new ManagementFailure('bundle-requires', undefined, {
+            diagnostic: `Bundle ${parent} requires ${name}, which ${reason}`, requires: [name],
+          })
+        }
+        if (target.kind === 'installation') {
+          throw new ManagementFailure('bundle-requires', undefined, {
+            diagnostic: `Bundle ${parent} requires ${name}, which this installation provides without a readable dsh.bundle`, requires: [name],
+          })
+        }
+        missing.set(name, target)
+        return
+      }
+      const bundle = info.dsh.bundle
+      let requires: string[]
+      try {
+        requires = parseBundleRequires(bundle.requires, name)
+      } catch (error) {
+        if (!(error instanceof BundleRequiresError)) throw error
+        throw new ManagementFailure('bundle-requires', undefined, { diagnostic: error.message, requires: [name] })
+      }
+      try {
+        assertBundlePlatform(bundle.platforms, process.platform)
+      } catch (error) {
+        if (parent === undefined) throw error
+        throw new ManagementFailure('bundle-requires', undefined, {
+          diagnostic: `Bundle ${parent} requires ${name}, which does not support ${process.platform}: ${messageOf(error)}`,
+          requires: [name],
+        })
+      }
+      const compatibility = evaluatePluginCompatibility(info, readProfileVersionExemptions(this.profile.dir))
+      if (compatibility !== undefined && !compatibility.exempted) {
+        const plugin = incompatiblePlugin(compatibility)
+        if (parent === undefined) throw new ManagementFailure('incompatible-version', [plugin])
+        const requirements = Object.entries(plugin.requirements).map(([key, range]) => `${key} ${range}`).join(', ')
+        throw new ManagementFailure('bundle-requires', undefined, {
+          diagnostic: `Bundle ${parent} requires ${plugin.name}@${plugin.version}, which is incompatible with DSH ${plugin.runtimeVersion} (${requirements})`,
+          requires: [name],
+        })
+      }
+      graph.set(name, requires)
+      manifests.set(name, info)
+      for (const required of requires) visit(required, name)
+    }
+    visit(root, undefined)
+    return { graph, manifests, missing }
+  }
+
+  /** Copy a bundled-plugin tarball into the profile before pnpm records the dependency. */
+  private prepareInstallSpec(spec: string): string {
+    const parsed = parsedForRegistry(spec)
+    if (parsed.kind !== 'tarball' || parsed.path === undefined) return spec
+    const artifacts = readBundledPluginArtifacts(this.profile.installAnchor) ?? []
+    const artifact = artifacts.find(item => item.tarball !== undefined
+      && resolve(item.tarball.path) === resolve(parsed.path as string))
+    if (artifact?.tarball === undefined) return spec
+    const source = verifyBundledPluginTarball(artifact.tarball, dirname(artifact.tarball.path))
+    const owned = join(this.profile.dir, BUNDLED_PLUGINS_DIR)
+    mkdirSync(owned, { recursive: true })
+    const destination = join(owned, artifact.tarball.file)
+    if (resolve(source) !== resolve(destination)) copyFileSync(source, destination)
+    return `file:${destination}`
+  }
+
+  /** Install one batch of missing required bundles with the same registry plan and exact-version check as other installs. */
+  private async installRequirementBatch(
+    missing: ReadonlyMap<string, RequirementTarget>,
+    result: ChangeResult | undefined,
+    signal: AbortSignal | undefined,
+    requestId: PluginInstallRequestId | undefined,
+  ): Promise<void> {
+    const targets = [...missing.values()]
+    const specs = targets.map(target => this.prepareInstallSpec(target.spec))
+    const expectedPackages = targets.map(target => ({ name: target.name, version: target.version }))
+    const saveExact = specs.some(spec => parsedForRegistry(spec).kind === 'registry')
+    const files = await this.readRestoredFiles()
+    const plan = registryPlan(undefined, await this.registries())
+    const cancelled = (): boolean => signal?.aborted === true
+    let run: PackageResult | undefined
+    for (const [index, registry] of plan.entries()) {
+      if (index > 0) await this.restoreFiles(files)
+      if (cancelled()) throw new InstallCancelledError()
+      if (requestId !== undefined) {
+        this.ownerContext.emit('plugin-manager/install-state', {
+          requestId, phase: 'installing', attempt: { registry, index: index + 1, total: plan.length },
+        })
+      }
+      run = await this.runPnpm(
+        ['add', ...specs, ...saveExact ? ['--save-exact'] : [], ...registryArguments(registry)],
+        signal, requestId, undefined, expectedPackages,
+      )
+      if (result !== undefined) {
+        result.packageResult = run
+        result.registries = [...result.registries ?? [], registry]
+      }
+      if (cancelled()) throw new InstallCancelledError()
+      if (run.incompatible !== undefined) throw new ManagementFailure('incompatible-version', run.incompatible)
+      if (run.unmet !== undefined) throw new ManagementFailure(run.unmet)
+      if (run.exitCode === 0 && run.timedOut !== true) {
+        for (const target of targets) this.installedFrom.set(target.name, registry)
+        return
+      }
+      /* v8 ignore next 2 -- runPnpm classifies every run it does not report as succeeded */
+      if (run.kind === undefined) break
+      if (result !== undefined) delete result.failedAt
+      if (run.timedOut === true) break
+      const failedAt = attributeFailure(run.kind, run.output, parsedForRegistry(specs[0] as string))
+      if (result !== undefined && failedAt !== 'other') result.failedAt = failedAt
+      if (failedAt !== 'registry' || index === plan.length - 1) break
+    }
+    /* v8 ignore next -- the plan is never empty, so a run always settled */
+    if (run === undefined) throw new Error('no registry was asked')
+    if (result !== undefined) delete result.failedAt
+    try {
+      if (result !== undefined) result.pendingBuilds = await recordPendingBuilds(this.profile.dir, run.output)
+    } catch (error) {
+      this.ownerContext.logger.warn('Could not read pending build approvals after pnpm failed', error)
+    }
+    throw new Error(run.output)
+  }
+
+  /**
+   * Install every missing requirement of `root` and validate the completed dependency closure.
+   * The profile manifest and lockfile are restored when any step fails, before any selection is saved.
+   */
+  private async resolveAndInstallRequirements(
+    root: string,
+    result: ChangeResult | undefined,
+    signal?: AbortSignal,
+    requestId?: PluginInstallRequestId,
+  ): Promise<{ order: string[]; graph: Map<string, string[]>; manifests: Map<string, ProfileManifest> }> {
+    const files = await this.readRestoredFiles()
+    const cancelled = (): boolean => signal?.aborted === true
+    try {
+      let closure = this.collectRequirementClosure(root)
+      while (closure.missing.size > 0) {
+        if (cancelled()) throw new InstallCancelledError()
+        await this.installRequirementBatch(closure.missing, result, signal, requestId)
+        if (cancelled()) throw new InstallCancelledError()
+        closure = this.collectRequirementClosure(root)
+      }
+      const cycle = findBundleRequiresCycle(closure.graph, [root])
+      if (cycle !== undefined) {
+        throw new ManagementFailure('bundle-requires', undefined, {
+          diagnostic: `Bundle requirements form a cycle: ${cycle.join(' -> ')}`, requires: cycle,
+        })
+      }
+      const order = orderBundleRequires([root], closure.graph)
+      return { order, graph: closure.graph, manifests: closure.manifests }
+    } catch (error) {
+      await this.restoreFiles(files)
+      throw error
+    }
+  }
+
+  /** Requirement edges of selected bundles, ignoring unreadable or invalid declarations. */
+  private selectedRequiresGraph(names: readonly string[]): Map<string, string[]> {
+    const graph = new Map<string, string[]>()
+    for (const name of names) {
+      try {
+        const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+        const bundle = info?.dsh?.bundle
+        graph.set(name, bundle === undefined ? [] : parseBundleRequires(bundle.requires, name))
+      } catch (_error) {
+        graph.set(name, [])
+      }
+    }
+    return graph
+  }
+
+  /**
+   * Explain why a bundle's requirement closure cannot load, without changing the profile.
+   * @param name - Bundle whose declaration is read.
+   * @param info - Its readable manifest.
+   * @param selected - Currently selected bundle names.
+   * @returns A `bundle-requires` diagnostic for an invalid, missing, disabled, incompatible, or cyclic requirement.
+   */
+  private requirementDiagnostic(name: string, info: ProfileManifest, selected: ReadonlySet<string>): ManagementError | undefined {
+    let rootRequires: string[]
+    try {
+      rootRequires = parseBundleRequires(info.dsh?.bundle?.requires, name)
+    } catch (error) {
+      if (!(error instanceof BundleRequiresError)) throw error
+      return { code: 'bundle-requires', diagnostic: error.message, requires: [name] }
+    }
+    if (rootRequires.length === 0) return undefined
+    const exemptions = readProfileVersionExemptions(this.profile.dir)
+    const memo = new Map<string, string | undefined>()
+    const visiting: string[] = []
+    const diagnose = (bundleName: string, parent: string): string | undefined => {
+      if (memo.has(bundleName)) return memo.get(bundleName)
+      const cycleStart = visiting.indexOf(bundleName)
+      if (cycleStart >= 0) return `Bundle requirements form a cycle: ${[...visiting.slice(cycleStart), bundleName].join(' -> ')}`
+      visiting.push(bundleName)
+      let problem: string | undefined
+      let dependency: ProfileManifest | undefined
+      try {
+        dependency = bundleManifest(bundleName, this.profile.dir, this.profile.installAnchor)
+      } catch (_error) {
+        dependency = undefined
+      }
+      if (dependency?.dsh?.bundle === undefined) {
+        let installed = false
+        try {
+          resolveBundleDir('dsh', bundleName, this.profile.installAnchor, this.profile.dir)
+          installed = true
+        } catch (_error) {
+          // Unresolvable requirements are missing rather than unreadable.
+        }
+        problem = installed
+          ? `Bundle ${parent} requires ${bundleName}, which declares no readable dsh.bundle`
+          : `Bundle ${parent} requires ${bundleName}, which is not installed`
+      } else {
+        const bundle = dependency.dsh.bundle
+        try {
+          assertBundlePlatform(bundle.platforms, process.platform)
+        } catch (error) {
+          problem = `Bundle ${parent} requires ${bundleName}, which does not support ${process.platform}: ${messageOf(error)}`
+        }
+        if (problem === undefined) {
+          const compatibility = evaluatePluginCompatibility(dependency, exemptions)
+          if (compatibility !== undefined && !compatibility.exempted) {
+            const plugin = incompatiblePlugin(compatibility)
+            problem = `Bundle ${parent} requires ${plugin.name}@${plugin.version}, which is incompatible with DSH ${plugin.runtimeVersion}`
+          }
+        }
+        if (problem === undefined && !selected.has(bundleName)) {
+          problem = `Bundle ${parent} requires ${bundleName}, which is not selected`
+        }
+        if (problem === undefined) {
+          let requires: string[]
+          try {
+            requires = parseBundleRequires(bundle.requires, bundleName)
+          } catch (error) {
+            if (!(error instanceof BundleRequiresError)) throw error
+            problem = error.message
+            requires = []
+          }
+          if (problem === undefined) {
+            for (const required of requires) {
+              const child = diagnose(required, bundleName)
+              if (child !== undefined) {
+                problem = child
+                break
+              }
+            }
+          }
+        }
+      }
+      visiting.pop()
+      memo.set(bundleName, problem)
+      return problem
+    }
+    for (const required of rootRequires) {
+      const problem = diagnose(required, name)
+      if (problem !== undefined) return { code: 'bundle-requires', diagnostic: problem, requires: rootRequires }
+    }
+    return undefined
+  }
+
+  /** Enabled bundles that require `target`, directly or through other enabled bundles. */
+  private enabledDependents(target: string): string[] {
+    const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir))
+    const graph = this.selectedRequiresGraph(selected)
+    const found = new Set<string>()
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const name of selected) {
+        if (name === target || found.has(name)) continue
+        const requires = graph.get(name) ?? []
+        if (requires.includes(target) || requires.some(required => found.has(required))) {
+          found.add(name)
+          changed = true
+        }
+      }
+    }
+    return [...found].sort()
+  }
+
+  /** Dependents first, then the dependency, for a cascade disable or removal. */
+  private cascadeOrder(target: string, dependents: readonly string[]): string[] {
+    const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir))
+    const graph = this.selectedRequiresGraph(selected)
+    const nodes = new Set([...dependents, target])
+    const order: string[] = []
+    const visiting = new Set<string>()
+    const done = new Set<string>()
+    const visit = (name: string): void => {
+      if (done.has(name) || visiting.has(name)) return
+      visiting.add(name)
+      for (const candidate of nodes) {
+        if (candidate !== name && (graph.get(candidate) ?? []).includes(name)) visit(candidate)
+      }
+      visiting.delete(name)
+      done.add(name)
+      order.push(name)
+    }
+    for (const name of [...dependents, target]) visit(name)
+    return order
+  }
+
   /** Select or remove a bundle layer while retaining installed dependencies.
    * @param name Bundle package name.
    * @param enabled Whether the bundle contributes its patch layer.
+   * @param options Optional cascade choice when disabling.
    * @returns Persisted and runtime outcomes.
    */
   @Remote
-  setBundleEnabled(name: string, enabled: boolean): Promise<ChangeResult> {
-    return this.change(result => this.configure(async () => {
-      await this.selectBundle(name, enabled)
-      Object.assign(result, enabled ? await this.publishAndReload(this.bundleRows(name).map(row => row.id)) : await this.reload())
-    }), { stage: 'enable', target: name, enabled }, 'bundle')
+  setBundleEnabled(name: string, enabled: boolean, options?: SetBundleEnabledOptions): Promise<ChangeResult> {
+    return this.change(async (result) => {
+      if (enabled) {
+        const closure = await this.resolveAndInstallRequirements(name, result, this.abort.signal)
+        await this.configure(async () => {
+          await this.selectBundle(name, true, { closure: closure.order })
+          Object.assign(result, await this.publishAndReload(closure.order.flatMap(item => this.bundleRows(item).map(row => row.id))))
+        })
+      }
+      else {
+        await this.configure(async () => {
+          const cascaded = await this.selectBundle(name, false, options)
+          if (cascaded.length > 0) result.cascaded = cascaded
+          Object.assign(result, await this.reload())
+        })
+      }
+    }, { stage: 'enable', target: name, enabled }, 'bundle')
   }
 
   /**
@@ -1108,6 +1497,7 @@ export class PluginManager extends TypertRemoteService {
       const files = await this.readRestoredFiles()
       let name: string
       let version: string | undefined
+      let closureOrder: string[] = []
       try {
         result.registries = []
         const parsed = parsedForRegistry(spec)
@@ -1145,19 +1535,7 @@ export class PluginManager extends TypertRemoteService {
         // A self-developed bundle install names the installation's tarball. Copy it into the profile's own
         // `plugin-packages` directory before pnpm runs so the recorded file: dependency survives DSH upgrades
         // and the catalog can remove it without touching the installation artifact set.
-        if (parsed.kind === 'tarball' && parsed.path !== undefined) {
-          const artifacts = readBundledPluginArtifacts(this.profile.installAnchor) ?? []
-          const artifact = artifacts.find(item => item.tarball !== undefined
-            && resolve(item.tarball.path) === resolve(parsed.path as string))
-          if (artifact?.tarball !== undefined) {
-            const source = verifyBundledPluginTarball(artifact.tarball, dirname(artifact.tarball.path))
-            const owned = join(this.profile.dir, BUNDLED_PLUGINS_DIR)
-            mkdirSync(owned, { recursive: true })
-            const destination = join(owned, artifact.tarball.file)
-            if (resolve(source) !== resolve(destination)) copyFileSync(source, destination)
-            installSpec = `file:${destination}`
-          }
-        }
+        installSpec = this.prepareInstallSpec(installSpec)
         // The last run is the result's; the registries asked stay listed whatever the outcome.
         const plan = registryPlan(options?.registry, await this.registries())
         let run: PackageResult | undefined
@@ -1222,6 +1600,7 @@ export class PluginManager extends TypertRemoteService {
         for (const file of bundlePatchPaths(dir, manifest.dsh.bundle)) loadOverlayPatches('dsh', file)
         version = manifest.version
         this.installedFrom.set(name, used)
+        closureOrder = (await this.resolveAndInstallRequirements(name, result, signal, requestId)).order
       } catch (error) {
         // pnpm has exited by now, so the files it rewrote go back as they were.
         await this.restoreFiles(files)
@@ -1237,22 +1616,27 @@ export class PluginManager extends TypertRemoteService {
         // pnpm records an absolute file: spec for a local tarball; keep the profile's own copy
         // as a profile-relative dependency so it survives moving the profile or upgrading DSH.
         const current = readProfileManifest('dsh', this.profile.dir)
-        const saved = current.dependencies?.[name]
-        if (saved !== undefined && saved.startsWith('file:') && saved.endsWith('.tgz')) {
-          const local = resolve(this.profile.dir, saved.slice('file:'.length))
-          const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
-          const normalized = relative(ownedRoot, local)
-          if (normalized !== '' && !normalized.startsWith('..') && !isAbsolute(normalized) && local.startsWith(ownedRoot + sep)) {
-            current.dependencies = { ...current.dependencies, [name]: `file:./${BUNDLED_PLUGINS_DIR}/${normalized.replaceAll('\\', '/')}` }
-            await saveManifest(this.profile.dir, current)
+        let normalizedDependency = false
+        for (const bundleName of closureOrder) {
+          const saved = current.dependencies?.[bundleName]
+          if (saved !== undefined && saved.startsWith('file:') && saved.endsWith('.tgz')) {
+            const local = resolve(this.profile.dir, saved.slice('file:'.length))
+            const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
+            const normalized = relative(ownedRoot, local)
+            if (normalized !== '' && !normalized.startsWith('..') && !isAbsolute(normalized) && local.startsWith(ownedRoot + sep)) {
+              current.dependencies = { ...current.dependencies, [bundleName]: `file:./${BUNDLED_PLUGINS_DIR}/${normalized.replaceAll('\\', '/')}` }
+              normalizedDependency = true
+            }
           }
         }
-        if (options?.enabled !== false) await this.selectBundle(name, true)
+        if (normalizedDependency) await saveManifest(this.profile.dir, current)
+        if (options?.enabled !== false) await this.selectBundle(name, true, { closure: closureOrder })
         // Without HMR the replaced package's plugins keep running until the restart the result already reports.
         if (Object.hasOwn(before, name) && this.ownerContext.get('hmr') === undefined) return
         // A selected bundle's own rows must start.
-        const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir)).includes(name)
-        Object.assign(result, await this.publishAndReload(selected ? this.bundleRows(name).map(row => row.id) : []))
+        const selected = new Set(bundleSelection(readProfileManifest('dsh', this.profile.dir)))
+        const requiredRows = closureOrder.filter(item => selected.has(item)).flatMap(item => this.bundleRows(item).map(row => row.id))
+        Object.assign(result, await this.publishAndReload(requiredRows))
       })
     }, { stage: 'install', target: spec, enabled: options?.enabled !== false }, 'install')
     control.result = result
@@ -1300,40 +1684,71 @@ export class PluginManager extends TypertRemoteService {
       for (const id of cleanupIds) {
         if (!planned.some(item => item.id === id)) throw /* plain-error: invalid cleanup id refusal */ new Error(`plugin-manager: unknown cleanup item ${JSON.stringify(id)}`)
       }
-      const installed = await this.configure(async () => {
+      let order = [name]
+      await this.configure(() => {
         const bundle = this.listing(new Set([name])).find(item => item.name === name)
         if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
-        if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
-          || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
-            .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
-          throw new ManagementFailure('stop-profile')
+        const dependents = this.enabledDependents(name)
+        if (dependents.length === 0) return Promise.resolve()
+        if (options?.cascade !== true) throw new ManagementFailure('required-by-bundle', undefined, { dependents })
+        order = this.cascadeOrder(name, dependents)
+        for (const item of order) {
+          const entry = this.listing(new Set([item])).find(candidate => candidate.name === item)
+          if (entry === undefined || !entry.removable) throw new ManagementFailure('not-removable')
+          if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(item)
+            || (entry.error === undefined && this.bundleRows(item).some(row => [...this.ctx.loader.entries()]
+              .some(live => live.options.id === row.id && live.fiber !== undefined))))) {
+            throw new ManagementFailure('stop-profile')
+          }
         }
-        const contributions = bundle.error === undefined ? this.bundleRows(name) : []
-        if (bundle.enabled) {
-          await this.selectBundle(name, false)
-          Object.assign(result, await this.reload())
-        }
-        if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
-          && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
-          throw new ManagementFailure('bundle-in-use')
-        }
-        return bundle.installed
+        return Promise.resolve()
       })
-      if (!installed) {
-        await this.applyCleanup(planned.filter(item => cleanupIds.has(item.id)))
-        return
+      for (const item of order) {
+        await this.removeBundleOne(
+          item,
+          item === name ? planned.filter(entry => cleanupIds.has(entry.id)) : [],
+          result,
+        )
+        if (item !== name) result.cascaded = [...result.cascaded ?? [], item]
       }
-      // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
-      // installed before this process started is removed with the registry an installation asks first.
-      const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
-      result.packageResult = await this.runPnpm(['remove', name, ...typeof registry === 'string' ? [`--config.registry=${registry}`] : []])
-      if (result.packageResult.exitCode !== 0 || result.packageResult.timedOut === true) {
-        throw new Error(result.packageResult.output)
-      }
-      this.installedFrom.delete(name)
-      Object.assign(result, await this.configure(() => this.publishAndReload()))
-      await this.applyCleanup(planned.filter(item => cleanupIds.has(item.id)))
     }, { stage: 'remove', target: name }, 'remove')
+  }
+
+  /** Remove one bundle after the cascade order and refusal checks have selected the sequence. */
+  private async removeBundleOne(name: string, planned: readonly BundleCleanupItem[], result: ChangeResult): Promise<void> {
+    const installed = await this.configure(async () => {
+      const bundle = this.listing(new Set([name])).find(item => item.name === name)
+      if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+      if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
+        || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
+          .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
+        throw new ManagementFailure('stop-profile')
+      }
+      const contributions = bundle.error === undefined ? this.bundleRows(name) : []
+      if (bundle.enabled) {
+        await this.selectBundle(name, false)
+        Object.assign(result, await this.reload())
+      }
+      if ([...this.ctx.loader.entries()].some(entry => entry.fiber?.uid != null
+        && contributions.some(row => row.id === entry.options.id && row.name === entry.options.name))) {
+        throw new ManagementFailure('bundle-in-use')
+      }
+      return bundle.installed
+    })
+    if (!installed) {
+      await this.applyCleanup(planned)
+      return
+    }
+    // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
+    // installed before this process started is removed with the registry an installation asks first.
+    const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
+    result.packageResult = await this.runPnpm(['remove', name, ...typeof registry === 'string' ? [`--config.registry=${registry}`] : []])
+    if (result.packageResult.exitCode !== 0 || result.packageResult.timedOut === true) {
+      throw new Error(result.packageResult.output)
+    }
+    this.installedFrom.delete(name)
+    Object.assign(result, await this.configure(() => this.publishAndReload()))
+    await this.applyCleanup(planned)
   }
 
   /**
@@ -1348,13 +1763,23 @@ export class PluginManager extends TypertRemoteService {
   bundleUninstallPlan(name: string): BundleUninstallPlan {
     const bundle = this.listing(new Set([name])).find(item => item.name === name)
     if (bundle === undefined) throw new RemoteError('plugin-manager/unknown-bundle', `No such bundle: ${name}`, { name })
+    let dependencies: string[] = []
+    try {
+      const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+      const requires = info?.dsh?.bundle === undefined ? [] : parseBundleRequires(info.dsh.bundle.requires, name)
+      const selected = new Set(bundleSelection(readProfileManifest('dsh', this.profile.dir)))
+      dependencies = requires.filter(required => selected.has(required))
+    } catch (_error) {
+      // An unreadable requirement declaration contributes no dependency list to the plan.
+      dependencies = []
+    }
     return {
       name,
       ...bundle.version === undefined ? {} : { version: bundle.version },
       rows: bundle.rows.map(row => ({ rowId: row.rowId, moduleName: row.moduleName })),
       overrides: bundle.overrides,
-      dependents: [],
-      dependencies: [],
+      dependents: this.enabledDependents(name),
+      dependencies,
       cleanup: this.uninstallCleanupItems(name),
       preserved: ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings'],
     }
@@ -1450,9 +1875,11 @@ export class PluginManager extends TypertRemoteService {
     return { rows, overrides }
   }
 
-  /** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */
+  /** Run one pnpm command in the profile, streaming output as install-log chunks; `expectedPackages` are the exact `add` packages. */
   private async runPnpm(
-    args: readonly string[], signal?: AbortSignal, requestId?: PluginInstallRequestId, expected?: InstallBundleOptions['expected'],
+    args: readonly string[], signal?: AbortSignal, requestId?: PluginInstallRequestId,
+    expected?: InstallBundleOptions['expected'],
+    expectedPackages?: readonly { readonly name: string; readonly version: string }[],
   ): Promise<PackageResult> {
     const jobId = randomUUID()
     const argv = ['pnpm', ...args]
@@ -1463,6 +1890,7 @@ export class PluginManager extends TypertRemoteService {
       signal: signal === undefined ? this.abort.signal : AbortSignal.any([this.abort.signal, signal]),
       outputBytes: this.outputBytes, activateNewBundles: false, idleTimeoutMs: this.idleTimeoutMs,
       lookupTimeoutMs: this.inspectTimeoutMs, ...expected === undefined ? {} : { expected },
+      ...expectedPackages === undefined ? {} : { expectedPackages },
       onOutput: (text, stream) => {
         this.ownerContext.emit('plugin-manager/install-log', { ...identity, jobId, argv, cwd, stream, text })
       },
@@ -1505,27 +1933,66 @@ export class PluginManager extends TypertRemoteService {
     }
   }
 
-  private async selectBundle(name: string, enabled: boolean): Promise<void> {
+  /**
+   * Save one selection change. Enabling selects the resolved closure in dependency-first order;
+   * disabling refuses while enabled dependents need the bundle unless the caller chose the cascade.
+   * @returns The enabled dependents disabled by a cascade, or an empty list.
+   */
+  private async selectBundle(
+    name: string, enabled: boolean, options?: { readonly cascade?: boolean; readonly closure?: readonly string[] },
+  ): Promise<readonly string[]> {
     const manifest = readProfileManifest('dsh', this.profile.dir)
     const previous = bundleSelection(manifest)
-    if (enabled || !previous.includes(name)) {
-      const metadata = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
-      if (metadata === undefined) throw new ManagementFailure('not-bundle')
-      if (enabled) {
+    if (enabled) {
+      const closure = options?.closure ?? [name]
+      if (!closure.includes(name)) throw /* plain-error: caller supplied closure missing root */ new Error(`plugin-manager: requirement closure does not include ${name}`)
+      for (const bundleName of closure) {
+        const metadata = bundleManifest(bundleName, this.profile.dir, this.profile.installAnchor)
+        if (metadata === undefined) throw new ManagementFailure('not-bundle')
         assertBundlePlatform(metadata.dsh?.bundle?.platforms, process.platform)
         const compatibility = evaluatePluginCompatibility(metadata, readProfileVersionExemptions(this.profile.dir))
         if (compatibility !== undefined && !compatibility.exempted) throw new ManagementFailure('incompatible-version', [incompatiblePlugin(compatibility)])
-        this.bundleRows(name)
+        this.bundleRows(bundleName)
+      }
+      const next = [...previous]
+      for (const bundleName of closure) if (!next.includes(bundleName)) next.push(bundleName)
+      const selectedGraph = this.selectedRequiresGraph(next)
+      const cycle = findBundleRequiresCycle(selectedGraph)
+      if (cycle !== undefined) {
+        throw new ManagementFailure('bundle-requires', undefined, {
+          diagnostic: `Bundle requirements form a cycle: ${cycle.join(' -> ')}`, requires: cycle,
+        })
+      }
+      const bundles = orderBundlesWithRequires(next, selectedGraph)
+      if (JSON.stringify(previous) !== JSON.stringify(bundles)) {
+        manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
+        await saveManifest(this.profile.dir, manifest)
+      }
+      for (const bundleName of closure) this.protectsManager(bundleName)
+      return []
+    }
+    if (!previous.includes(name)) {
+      const metadata = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
+      if (metadata === undefined) throw new ManagementFailure('not-bundle')
+      return []
+    }
+    const dependents = this.enabledDependents(name)
+    if (dependents.length > 0 && options?.cascade !== true) {
+      throw new ManagementFailure('required-by-bundle', undefined, { dependents })
+    }
+    const order = dependents.length > 0 ? this.cascadeOrder(name, dependents) : [name]
+    for (const bundleName of order) {
+      if (previous.includes(bundleName) && this.protectsManager(bundleName)) {
+        throw new ManagementFailure('management-required')
       }
     }
-    if (!enabled && previous.includes(name)) {
-      if (this.protectsManager(name)) throw new ManagementFailure('management-required')
+    const remove = new Set(order)
+    const bundles = previous.filter(item => !remove.has(item))
+    if (JSON.stringify(previous) !== JSON.stringify(bundles)) {
+      manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
+      await saveManifest(this.profile.dir, manifest)
     }
-    const bundles = enabled ? [...previous, ...previous.includes(name) ? [] : [name]] : previous.filter(item => item !== name)
-    if (JSON.stringify(previous) === JSON.stringify(bundles)) return
-    manifest.dsh = { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } }
-    await saveManifest(this.profile.dir, manifest)
-    if (enabled) this.protectsManager(name)
+    return dependents
   }
 
   /** The rows one bundle adds: its inserts. An override names a row a later layer supplies, so a layer of them composes over nothing. */

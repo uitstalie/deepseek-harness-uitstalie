@@ -44,7 +44,7 @@ kind: "package-reference"
 <a id="known-limitations-and-deferred-work"></a>
 
 - **当前只有一个默认 bundle** — Web 与 Desktop 默认列表只命名 `@deepseek-ai/dsh-uitstalie-models` bundle；其他自研 bundle 在拆出时加入同一列表。
-- **没有外部 bundle 依赖图** — 未引入 `dsh.bundle.requires`；models bundle 没有自研依赖，并在其 tarball 内携带三个包。
+- **默认安装不展开需求** — 默认安装器只选择 profile 模板命名的 bundle；需求闭包解析和依赖优先选择属于插件管理器，当前 models 默认 bundle 没有 `dsh.bundle.requires` 声明。
 
 <a id="dev-note"></a>
 ### 开发备注

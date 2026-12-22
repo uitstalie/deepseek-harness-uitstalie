@@ -64,6 +64,10 @@ declare module '@deepseek-ai/cordis' {
 
 export { assertBundlePlatform, UnsupportedBundlePlatformError } from './bundle-platform.ts'
 export {
+  BundleRequiresError, findBundleRequiresCycle, orderBundlesWithRequires, orderBundleRequires, parseBundleRequires,
+  type BundleRequiresErrorCode,
+} from './bundle-requires.ts'
+export {
   composeEntries,
   createRuntimeResolution,
   ProfileRuntimeResolution,

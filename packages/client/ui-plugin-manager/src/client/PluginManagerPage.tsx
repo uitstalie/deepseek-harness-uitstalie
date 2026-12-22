@@ -1595,18 +1595,25 @@ function InstallDialog({
   )
 }
 
-/** The confirmation an uninstall waits on, including plugin-owned cleanup items kept by default. */
-function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText }: {
+/** The confirmation an uninstall or cascade disable waits on, including cleanup items kept by default. */
+function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action, dependents }: {
   readonly name: string
   readonly t: Translate
-  readonly onConfirm: (cleanup?: readonly string[]) => void
+  readonly onConfirm: (cleanup?: readonly string[], cascade?: boolean) => void
   readonly onCancel: () => void
   readonly plan?: import('@deepseek-ai/dsh-plugin-manager/types').BundleUninstallPlan
   readonly resolveText: (text: string | { readonly en: string; readonly [locale: string]: string }) => string
+  readonly action: 'uninstall' | 'disable'
+  readonly dependents?: readonly string[]
 }): ReactNode {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const [cascade, setCascade] = useState(false)
   const items = plan?.cleanup ?? []
-  const requestConfirm = useCallback((): void => { onConfirm([...selected]) }, [onConfirm, selected])
+  const blockingDependents = action === 'disable' ? dependents ?? [] : plan?.dependents ?? []
+  const needsCascade = blockingDependents.length > 0
+  const requestConfirm = useCallback((): void => {
+    onConfirm([...selected], needsCascade ? cascade : false)
+  }, [onConfirm, selected, needsCascade, cascade])
   const toggle = (id: string, checked: boolean): void => {
     setSelected((previous) => {
       const next = new Set(previous)
@@ -1619,18 +1626,37 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText }: {
     <Modal
       open
       onClose={onCancel}
-      title={t('confirmUninstallTitle', { name })}
+      title={action === 'disable' ? t('confirmDisableTitle', { name }) : t('confirmUninstallTitle', { name })}
       closeLabel={t('close')}
-      description={t('confirmUninstallDescription')}
+      description={action === 'disable'
+        ? t('confirmDisableDescription', { name, dependents: blockingDependents.join(', ') })
+        : t('confirmUninstallDescription')}
       footer={(
         <>
           <Button variant="outline" onClick={onCancel}>{t('cancel')}</Button>
-          <Button variant="primary" className={css.dangerButton} onClick={requestConfirm}>
-            {t('confirmUninstall')}
+          <Button
+            variant="primary"
+            className={css.dangerButton}
+            disabled={action === 'uninstall' && needsCascade && !cascade}
+            onClick={requestConfirm}
+          >
+            {action === 'disable' ? t('unifiedDisablePlugin') : t('confirmUninstall')}
           </Button>
         </>
       )}
     >
+      {action === 'uninstall' && needsCascade && (
+        <section className={css.cleanupPlan}>
+          <label className={css.cleanupLabel}>
+            <input
+              type="checkbox"
+              checked={cascade}
+              onChange={(event) => { setCascade(event.currentTarget.checked) }}
+            />
+            <span>{t('uninstallDependents', { dependents: blockingDependents.join(', ') })}</span>
+          </label>
+        </section>
+      )}
       {plan !== undefined && items.length > 0 && (
         <section className={css.cleanupPlan} data-uninstall-cleanup>
           <p className={css.cleanupHeading}>{t('uninstallCleanupTitle')}</p>
@@ -2373,12 +2399,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         const plan = state.confirm.plan
         return (
           <ConfirmDialog
+            key={`${state.confirm.action}:${state.confirm.packageName}`}
             name={packageText(
               state.packages.find(pkg => pkg.name === state.confirm?.packageName) ?? { name: state.confirm.packageName },
               resolveText,
             ).title}
             t={t}
             {...plan === undefined ? {} : { plan }}
+            action={state.confirm.action}
+            {...state.confirm.dependents === undefined ? {} : { dependents: state.confirm.dependents }}
             resolveText={resolveText}
             onConfirm={props.confirm}
             onCancel={props.cancelConfirm}
