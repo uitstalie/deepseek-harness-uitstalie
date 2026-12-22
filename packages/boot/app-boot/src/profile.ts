@@ -17,6 +17,7 @@ import {
   APPLICATION_PROFILE_DEFAULTS, INSTALLATION_OWNED_PROFILE_TUPLES, PROFILE_TEMPLATES, RETIRED_BUNDLES,
   type ApplicationProfileDefaults,
 } from '@deepseek-ai/dsh-official-bundles'
+import { ensureDefaultBundledPlugins } from '@deepseek-ai/dsh-bundled-plugins'
 import { migrateCuaBundle } from './migrate-cua.ts'
 import { assertBundlePlatform } from './bundle-platform.ts'
 import { evaluatePluginCompatibility, pluginCompatibilityWarning } from './plugin-compatibility.ts'
@@ -970,6 +971,9 @@ export function loadProfileDirectory(
   installAnchor: string,
   options: { userLayer?: boolean; recordBundleFailures?: boolean } = {},
 ): Profile {
+  // Self-developed built-in plugins arrive as profile dependencies on Web/Desktop profiles.
+  // New profiles install them; existing profiles upgrade the tarball copy to the running DSH version.
+  ensureDefaultBundledPlugins({ profileName: basename(dir), profileDir: dir, installAnchor })
   const manifest = dropRetiredBundles(dir, migrateCuaBundle(dir, readProfileManifest(binName, dir),
     () => resolveBundleDir(binName, '@deepseek-ai/dsh-web-app', installAnchor, dir)))
   const bundles = manifest.dsh?.profile?.bundles ?? []

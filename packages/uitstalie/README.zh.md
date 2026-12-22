@@ -34,6 +34,7 @@ kind: "package-group"
 | [`llm-plus`](llm-plus/README.zh.md) | 自有的多协议 LLM 适配器，带 OAuth 登录流与热更新的路由 | 注册到 `ctx.llm` |
 | [`memory`](memory/README.zh.md) | 只留全局的记忆能力：固定提示词段、`memory_write`/`memory_forget`/`memory_search` 三件工具、`$DSH_HOME/memory/GLOBAL.md` 及其归档，以及旧文件迁移命令 | 注册到 `ctx.dafeiyu` |
 | [`models-dev`](models-dev/README.zh.md) | models.dev 目录服务：启动拉取、磁盘缓存回落、路由默认值与额外请求参数 | `ctx.modelsDev` |
+| [`models`](models/README.zh.md) | FWK models 自研内置插件 bundle：把 `models-dev`、`llm-plus` 与 `ui-models-dev` 组合为一个可移除插件 | `dsh.bundle.patch` 行 |
 | [`personality`](personality/README.zh.md) | 人格能力提供者：全局 `PERSONALITY.md`、`OUTPUT_STYLE.yaml` 与 `WRITING_RULES.yaml`、三个提示词段，以及 analyze/apply 工具 | 注册到 `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.zh.md) | 角色扮演角色卡格式：纯 `persona/v1` 校验/渲染器、安全的 Character Card V2/V3 JSON 导入器，以及带 `/persona` 选择、卡目录 watcher、persona 状态与 depth-0 `/director` 导演注的 per-session provider（不是部署 persona 预设） | 注册到 `ctx.dafeiyu` |
 | [`store-atom`](store-atom/README.zh.md) | `.dsh` 存储原子：`dshStore` 基础接口，含项目根发现、路径围栏、`rules`、`skills` 与 `projects` 命名空间撰写校验、工作区规则发现与带版本守卫的读写 | `ctx.dshStore` |
@@ -44,7 +45,7 @@ kind: "package-group"
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | 能力设置段：列出组织者的 provider、切换其启用门，并链接到每个 provider 的设置页 | 设置页段落 |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 设置段：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | 设置页段落 |
 | [`ui-personality`](ui-personality/README.zh.md) | 输出风格与写作规则设置段，读写经 personality Remote 命名空间 | 设置页段落 |
-| [`ui-models-dev`](ui-models-dev/README.zh.md) | Web 设置页段落：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | 设置页段落 |
+| [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | Web 侧栏按钮：列出并读取工作区的 `.dsh/rules` | 工作区行菜单 |
 | [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、意图卡、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问，含带卡覆盖校验的任务创建与回执对齐门 | 注册到 `ctx.dafeiyu` |
 

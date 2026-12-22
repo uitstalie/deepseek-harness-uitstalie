@@ -4190,10 +4190,17 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: '`cancelled` once the Git check or pnpm exited and the files are restored, `too-late` once the bundle is being applied, `not-running` for any other id.',
       },
       {
-        signature: '@Remote removeBundle(name: string): Promise<ChangeResult>',
+        signature: '@Remote removeBundle(name: string, options?: RemoveBundleOptions): Promise<ChangeResult>',
         description: 'Unload and remove a profile-owned bundle dependency through dsh plugin\'s pnpm path; a selected name no dependency holds is only deselected.',
-        parameters: [{ name: 'name', description: 'Installed dependency or selected bundle name.' }],
+        parameters: [{ name: 'name', description: 'Installed dependency or selected bundle name.' }, { name: 'options', description: 'Optional cleanup item ids from `bundleUninstallPlan()`; omitted keeps settings, data, and the tarball copy.' }],
         returns: 'Removal diagnostics and the remaining profile state.',
+      },
+      {
+        signature: '@Remote bundleUninstallPlan(name: string): BundleUninstallPlan',
+        description: 'Build the uninstall cleanup plan: rows and overrides the bundle contributes, plugin-owned cleanup paths below the Harness home with their sizes, and the profile-owned tarball copy when present. No shared data path is offered for deletion; every item is kept unless selected.',
+        parameters: [{ name: 'name', description: 'Bundle package name.' }],
+        returns: 'The plan shown by the uninstall confirmation.',
+        throws: ['{RemoteError} `plugin-manager/unknown-bundle` when the list does not contain the bundle.'],
       },
     ],
   },
@@ -8611,16 +8618,24 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BuiltInPresetCopyKey = \'presetStandardName\' | \'presetStandardDescription\' | \'presetChatName\' | \'presetChatDescription\' | \'presetPtcName\' | \'presetPtcDescription\' | \'presetMinimalName\' | \'presetMinimalDescription\' | \'presetCordisName\' | \'presetCordisDescription\' | \'presetReviewerName\' | \'presetReviewerDescription\' | \'presetCommanderName\' | \'presetCommanderDescription\' | \'presetActorName\' | \'presetActorDescription\' | \'presetSubagentSlimName\' | \'presetSubagentSlimDescription\' | \'presetAllroundName\' | \'presetAllroundDescription\';',
   },
   {
+    name: 'BundleCleanupItem',
+    declaration: 'export interface BundleCleanupItem {\n    readonly id: string;\n    readonly kind: \'profile-tarball\' | \'owned-data\';\n    readonly targetKind: \'file\' | \'directory\';\n    readonly label: string | {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly path: string;\n    readonly bytes: number;\n    readonly exists: boolean;\n    readonly defaultDelete: false;\n}',
+  },
+  {
     name: 'BundleDetail',
     declaration: 'export type BundleDetail = {\n    readonly status: \'found\';\n    readonly origin: \'locale\' | \'readme\';\n    readonly path: string;\n    readonly markdown: string;\n} | {\n    readonly status: \'none\';\n};',
   },
   {
     name: 'BundleInfo',
-    declaration: 'export interface BundleInfo {\n    name: string;\n    official: boolean;\n    availability: \'installation\' | \'profile\' | \'missing\';\n    installTarget?: {\n        spec: string;\n        version: string;\n    };\n    version?: string;\n    meta?: PluginLocalizedMeta;\n    description?: string;\n    listedByDefault?: boolean;\n    enabled: boolean;\n    installed: boolean;\n    source?: string;\n    optional: boolean;\n    selectedByDefault: boolean;\n    removable: boolean;\n    update?: \'registry\' | \'git\';\n    readOnlyReason?: ReadOnlyReason;\n    error?: ManagementError;\n    rows: BundleRowInfo[];\n    overrides: string[];\n}',
+    declaration: 'export interface BundleInfo {\n    name: string;\n    official: boolean;\n    availability: \'installation\' | \'profile\' | \'missing\';\n    installTarget?: {\n        spec: string;\n        version: string;\n    };\n    version?: string;\n    meta?: PluginLocalizedMeta;\n    description?: string;\n    listedByDefault?: boolean;\n    enabled: boolean;\n    installed: boolean;\n    source?: string;\n    optional: boolean;\n    selectedByDefault: boolean;\n    removable: boolean;\n    bundled?: boolean;\n    update?: \'registry\' | \'git\';\n    readOnlyReason?: ReadOnlyReason;\n    error?: ManagementError;\n    rows: BundleRowInfo[];\n    overrides: string[];\n}',
   },
   {
     name: 'BundleRowInfo',
     declaration: 'export interface BundleRowInfo {\n    rowId: string;\n    moduleName: string;\n    meta?: PluginLocalizedMeta;\n    entryId?: PluginEntryId;\n}',
+  },
+  {
+    name: 'BundleUninstallPlan',
+    declaration: 'export interface BundleUninstallPlan {\n    readonly name: string;\n    readonly version?: string;\n    readonly rows: readonly {\n        readonly rowId: string;\n        readonly moduleName: string;\n    }[];\n    readonly overrides: readonly string[];\n    readonly dependents: readonly string[];\n    readonly dependencies: readonly string[];\n    readonly cleanup: readonly BundleCleanupItem[];\n    readonly preserved: readonly string[];\n}',
   },
   {
     name: 'ButtonProps',
@@ -12489,6 +12504,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'RemoteUplinkWindow',
     declaration: 'export interface RemoteUplinkWindow {\n    readonly maxBytes: number;\n    readonly frameOverheadBytes: number;\n}',
+  },
+  {
+    name: 'RemoveBundleOptions',
+    declaration: 'export interface RemoveBundleOptions {\n    readonly cleanup?: readonly string[];\n}',
   },
   {
     name: 'RemoveShareSessionsRequest',

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-models-dev` adds one section to the Web settings: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their provider details, and writes the result into the `llm-pi-ai` namespace's `providers` dictionary. The catalog itself is fetched and cached by `dsh-models-dev`; this package is the browser surface over it, and the llm-plus extension connects selected providers to the catalog. The page carries no OAuth panel.
+`dsh-client-ui-models-dev` contributes the configuration page of the `@deepseek-ai/dsh-uitstalie-models` bundle through `plugins.bundle.config`: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their provider details, and writes the result into the `llm-pi-ai` namespace's `providers` dictionary. The catalog itself is fetched and cached by `dsh-models-dev`; this package is the browser surface over it, and the llm-plus extension connects selected providers to the catalog. The page carries no OAuth panel and does not register a `settings.section`; Settings leaves self-developed entries to plugin pages.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 
 ### Where it appears
 
-The section registers into the settings surface and shows the catalog as provider cards: each card names the provider, its npm dialect, endpoint, credential variable names, and model count. A search field narrows the list, and a provider with no catalog entry can still be added by hand.
+The page registers into the Plugins page's `plugins.bundle.config` slot keyed by `@deepseek-ai/dsh-uitstalie-models`, so it appears on the FWK models bundle's page while the bundle is enabled. It shows the catalog as provider cards: each card names the provider, its npm dialect, endpoint, credential variable names, and model count. A search field narrows the list, and a provider with no catalog entry can still be added by hand.
 
 ### What you can do
 

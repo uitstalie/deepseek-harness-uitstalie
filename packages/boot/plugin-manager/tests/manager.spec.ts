@@ -1,5 +1,7 @@
 /** Persistent manager behavior through a real profile Include and Loader. */
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -2870,3 +2872,142 @@ it('expands a cited installed bundle into model context before the step', async 
     patchPath: join(dir, 'cordis.patch.yml'),
   })
 })
+
+it('builds an uninstall cleanup plan with plugin-owned paths, profile tarball, sizes, and preserved shared data', async () => {
+  const { manager, dir } = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    const home = dirname(dirname(profileDir))
+    const pkgPath = join(profileDir, 'node_modules/extra/package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dsh: { bundle: Record<string, unknown> } }
+    pkg.dsh.bundle.cleanup = [{ id: 'models-cache', path: 'cache/models-dev.json', kind: 'file', title: 'Models cache' }]
+    writeFileSync(pkgPath, JSON.stringify(pkg))
+    mkdirSync(join(home, 'cache'), { recursive: true })
+    writeFileSync(join(home, 'cache/models-dev.json'), '12345')
+    mkdirSync(join(profileDir, 'plugin-packages'), { recursive: true })
+    writeFileSync(join(profileDir, 'plugin-packages/extra-1.0.0.tgz'), 'tarball')
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dependencies = { ...manifest.dependencies, extra: 'file:./plugin-packages/extra-1.0.0.tgz' }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const plan = manager.bundleUninstallPlan('extra')
+  expect(plan).toMatchObject({
+    name: 'extra', version: '1.0.0', dependents: [], dependencies: [],
+    rows: [{ rowId: 'managed', moduleName: expect.stringContaining('plugin.mjs') as string }],
+    preserved: ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings'],
+  })
+  const cache = plan.cleanup.find(item => item.id === 'models-cache')
+  expect(cache).toMatchObject({
+    kind: 'owned-data', targetKind: 'file', bytes: 5, exists: true, defaultDelete: false,
+    path: join(dirname(dirname(dir)), 'cache', 'models-dev.json'),
+  })
+  expect(plan.cleanup.find(item => item.id === 'profile-tarball')).toMatchObject({
+    kind: 'profile-tarball', targetKind: 'file', bytes: 7, exists: true, defaultDelete: false,
+  })
+})
+
+it('removes only explicitly selected plugin-owned cleanup paths and keeps them by default', async () => {
+  const prepare = (profileDir: string): string => {
+    const home = dirname(dirname(profileDir))
+    const pkgPath = join(profileDir, 'node_modules/extra/package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dsh: { bundle: Record<string, unknown> } }
+    pkg.dsh.bundle.cleanup = [{ id: 'models-cache', path: 'cache/models-dev.json', kind: 'file', title: 'Models cache' }]
+    writeFileSync(pkgPath, JSON.stringify(pkg))
+    mkdirSync(join(home, 'cache'), { recursive: true })
+    writeFileSync(join(home, 'cache/models-dev.json'), '12345')
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dependencies = { extra: '1.0.0' }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+    return join(home, 'cache/models-dev.json')
+  }
+  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
+    exitCode: 0, output: '', truncated: false, logPath: join(tmpdir(), 'pnpm.log'),
+  })
+  onTestFinished(() => { pnpm.mockRestore() })
+  const prepareNotSelected = (profileDir: string): string => {
+    const path = prepare(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+    return path
+  }
+  const kept = await fixture('startup', false, undefined, {}, undefined, prepareNotSelected)
+  expect(await kept.manager.removeBundle('extra')).toMatchObject({ stage: 'remove' })
+  expect(existsSync(join(dirname(dirname(kept.dir)), 'cache/models-dev.json'))).toBe(true)
+  expect(readProfileManifest('test', kept.dir).dsh?.profile?.bundles ?? []).not.toContain('extra')
+
+  const removed = await fixture('startup', false, undefined, {}, undefined, prepareNotSelected)
+  expect(await removed.manager.removeBundle('extra', { cleanup: ['models-cache'] })).toMatchObject({ stage: 'remove' })
+  expect(existsSync(join(dirname(dirname(removed.dir)), 'cache/models-dev.json'))).toBe(false)
+  const refused = await fixture('startup', false, undefined, {}, undefined, prepareNotSelected)
+  expect(await refused.manager.removeBundle('extra', { cleanup: ['not-declared'] })).toMatchObject({ application: 'failed' })
+  expect(existsSync(join(dirname(dirname(refused.dir)), 'cache/models-dev.json'))).toBe(true)
+})
+
+it('offers the self-developed bundled plugin locally, installs its tarball into the profile, removes it, and reinstalls it', async () => {
+  const name = '@deepseek-ai/dsh-test-bundled-fixture'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    const home = dirname(dirname(profileDir))
+    const packageDir = join(home, 'runtime/node_modules/@deepseek-ai/dsh')
+    const owned = join(packageDir, 'plugin-packages')
+    mkdirSync(owned, { recursive: true })
+    writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '1.0.0' }))
+    const source = join(home, 'bundle-source')
+    mkdirSync(join(source, 'package'), { recursive: true })
+    writeFileSync(join(source, 'package/package.json'), JSON.stringify({
+      name, version: '1.0.0',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }))
+    writeFileSync(join(source, 'package/cordis.patch.yml'), '[]\n')
+    const file = 'dsh-uitstalie-models-1.0.0.tgz'
+    execFileSync('tar', ['-czf', join(owned, file), '-C', source, 'package'])
+    const body = readFileSync(join(owned, file))
+    writeFileSync(join(owned, 'bundled-plugins.json'), JSON.stringify({
+      schemaVersion: 1,
+      plugins: [{
+        name, version: '1.0.0', file,
+        bytes: body.byteLength, integrity: `sha512-${createHash('sha512').update(body).digest('base64')}`,
+        meta: { title: { en: 'FWK models' }, description: { en: 'Catalog' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' },
+      }],
+    }))
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
+      ...readProfileManifest('test', profileDir),
+      dsh: { profile: { bundles: ['core'] } },
+    }))
+    localBundleDependencies(profileDir)
+  })
+  const packageDir = join(dirname(dirname(staged.dir)), 'runtime/node_modules/@deepseek-ai/dsh')
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = join(packageDir, 'package.json')
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const listed = (await staged.manager.listBundles()).find(bundle => bundle.name === name)
+  expect(listed).toMatchObject({
+    bundled: true, availability: 'missing', installed: false, enabled: false,
+    installTarget: { version: '1.0.0' },
+    meta: { title: { en: 'FWK models' } },
+  })
+  expect(listed?.installTarget?.spec).toMatch(/^file:.*dsh-uitstalie-models-1\.0\.0\.tgz$/)
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(installed).toMatchObject({ stage: 'enable', bundle: name, version: '1.0.0' })
+  expect(installed.application).not.toBe('failed')
+  const manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[name]).toBe('file:./plugin-packages/dsh-uitstalie-models-1.0.0.tgz')
+  expect(manifest.dsh?.profile?.bundles).toContain(name)
+  expect(existsSync(join(staged.dir, 'node_modules', ...name.split('/'), 'package.json'))).toBe(true)
+  expect(existsSync(join(staged.dir, 'plugin-packages/dsh-uitstalie-models-1.0.0.tgz'))).toBe(true)
+
+  const plan = staged.manager.bundleUninstallPlan(name)
+  expect(plan.cleanup.find(item => item.id === 'profile-tarball')).toMatchObject({ defaultDelete: false, exists: true })
+  const removed = await staged.manager.removeBundle(name)
+  expect(removed.application).not.toBe('failed')
+  expect(readProfileManifest('test', staged.dir).dependencies?.[name]).toBeUndefined()
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).not.toContain(name)
+  expect(existsSync(join(staged.dir, 'plugin-packages/dsh-uitstalie-models-1.0.0.tgz'))).toBe(true)
+
+  const catalog = (await staged.manager.listBundles({ names: [name] }))[0]
+  expect(catalog).toMatchObject({ bundled: true, availability: 'missing', installed: false })
+  const reinstalled = await staged.manager.installBundle(catalog!.installTarget!.spec)
+  expect(reinstalled.application).not.toBe('failed')
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain(name)
+  const cleaned = await staged.manager.removeBundle(name, { cleanup: ['profile-tarball'] })
+  expect(cleaned.application).not.toBe('failed')
+  expect(existsSync(join(staged.dir, 'plugin-packages/dsh-uitstalie-models-1.0.0.tgz'))).toBe(false)
+}, 30_000)

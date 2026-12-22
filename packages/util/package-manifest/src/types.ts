@@ -75,6 +75,20 @@ export interface DshBundleManifest {
   patch: string | string[]
   /** Show the bundle in GUI lists before the profile enables or installs it; omission means true. */
   listedByDefault?: boolean
+  /** Plugin-owned data paths below the Harness home that removal may offer to delete; default removal keeps them. */
+  cleanup?: DshBundleCleanupEntry[]
+}
+
+/** One plugin-owned file or directory declared for optional removal cleanup. */
+export interface DshBundleCleanupEntry {
+  /** Stable identifier used by cleanup requests. */
+  id: string
+  /** Path relative to the Harness home; absolute paths and traversal are rejected by the Host. */
+  path: string
+  /** Whether the path names one file or a directory tree. */
+  kind: 'file' | 'directory'
+  /** Localized user-facing name. */
+  title: string | { readonly en: string; readonly [locale: string]: string }
 }
 
 /** The bundle composition declared by a profile directory. */

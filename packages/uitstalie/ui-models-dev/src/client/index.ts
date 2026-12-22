@@ -5,7 +5,8 @@
  * - `ctx.remote.$mount(...)` mounts the models-dev Host-for-Client Remote
  *   contribution into this fiber (self-mounted in the package; no changes to the native api/remotes wiring needed);
  * - registers the settings.models-dev copy dictionaries (bilingual);
- * - `ctx.slots.inject('settings.section', …)` waits for the shell declaration, then registers the catalog page
+ * - `ctx.slots.inject('plugins.bundle.config', …)` waits for the Plugins page declaration, then registers the
+ *   catalog page as configuration of the FWK models bundle
  *   (dormant until the declaration arrives, removed on collapse, re-mounted when it reappears);
  * - the page store reaches the component through the inject face; controller.load() fetches the catalog once.
  *
@@ -14,8 +15,8 @@
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-// Type-only: pulls in the shell's SlotMap merge (the 'settings.section' entry)
-import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+// Type-only: pulls in the Plugins page SlotMap merge (the 'plugins.bundle.config' entry)
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 // Type-only: pulls in the locale plugin's Context merge (ctx.locale)
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -119,12 +120,10 @@ export async function apply(
       t,
     })
 
-    scoped.slots.inject('settings.section', () => scoped.slots.register({
-      name: 'settings.section',
-      id: 'models-dev',
-      // 12 sits between models(10) and plugins(15): this page extends the Models settings area
-      order: 12,
-      label: () => t('nav'),
+    scoped.slots.inject('plugins.bundle.config', () => scoped.slots.register({
+      name: 'plugins.bundle.config',
+      key: '@deepseek-ai/dsh-uitstalie-models',
+      locale: NS,
       inject: injected,
     }, ModelsDevSection))
   })

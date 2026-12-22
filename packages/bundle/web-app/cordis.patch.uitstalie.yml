@@ -27,8 +27,6 @@
       name: '@deepseek-ai/dsh-home-backup'
     - id: agent-instructions-plus
       name: '@deepseek-ai/dsh-agent-instructions-plus'
-    - id: ui-models-dev
-      name: '@deepseek-ai/dsh-client-ui-models-dev'
     - id: ui-tool-dsh-store
       name: '@deepseek-ai/dsh-client-ui-tool-dsh-store'
     - id: ui-dafeiyu

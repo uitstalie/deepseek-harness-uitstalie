@@ -158,6 +158,13 @@ async function main(): Promise<void> {
         recursive: true, dereference: true,
         filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
       })
+      // Self-developed plugin tarballs travel in the dsh package but belong beside its runtime,
+      // outside runtime node_modules and outside every dependency closure.
+      const bundledPlugins = join(modules, '@deepseek-ai', 'dsh', 'plugin-packages')
+      if (existsSync(bundledPlugins)) {
+        cpSync(bundledPlugins, join(DSH_OUTPUT_ROOT, 'plugin-packages'), { recursive: true, dereference: true })
+        rmSync(join(DSH_OUTPUT_ROOT, 'node_modules', '@deepseek-ai', 'dsh', 'plugin-packages'), { recursive: true, force: true })
+      }
       if (targetName === 'linux-x64') {
         await downloadRuntimeNpmPackage({
           name: '@janhapke/sharp-electron', version: '0.35.4-electron.1',

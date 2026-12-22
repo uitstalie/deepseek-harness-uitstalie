@@ -11,6 +11,7 @@ import { randomUUID } from '@deepseek-ai/dsh-util-crypto'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {
   BundleInfo,
+  BundleUninstallPlan,
   ChangeResult,
   ManagementError,
   PluginEntryId,
@@ -101,6 +102,8 @@ export interface PackageView {
   readonly name: string
   /** Official catalog identity is independent of installation and selection. */
   readonly official: boolean
+  /** The running installation offers a self-developed built-in local artifact target. */
+  readonly bundled?: boolean
   /** Readable package location, separately from the profile dependency declaration. */
   readonly availability: BundleInfo['availability']
   /** Host-derived exact version offered for installation or an explicit update. */
@@ -329,6 +332,8 @@ export function asksMirror(install: InstallState): boolean {
 export interface ConfirmState {
   readonly action: 'uninstall'
   readonly packageName: string
+  /** Host-computed cleanup plan; absent when the Host could not provide one. */
+  readonly plan?: BundleUninstallPlan
 }
 
 /** One package's version check: in flight, or the Host's answer and when it arrived. */
@@ -502,7 +507,7 @@ export interface PluginManagerFace {
   update: (packageName: string) => void
   /** Ask before removing a package from the profile. */
   uninstall: (packageName: string) => void
-  confirm: () => void
+  confirm: (cleanup?: readonly string[]) => void
   cancelConfirm: () => void
   /** Switch one of a bundle's rows on or off in the profile's user layer. */
   setRowEnabled: (entryId: PluginEntryId, enabled: boolean) => void
@@ -601,6 +606,7 @@ export function packageView(bundle: BundleInfo, plugins: readonly PluginInfo[]):
   return {
     name: bundle.name,
     official: bundle.official,
+    ...bundle.bundled === true ? { bundled: true } : {},
     availability: bundle.availability,
     ...bundle.installTarget === undefined ? {} : { installTarget: bundle.installTarget },
     installed: bundle.installed,
@@ -699,7 +705,7 @@ export class PluginManagerController {
   private disposed = false
   /** A successful managed-profile read remains usable even when it returned no bundles. */
   private hasCachedInventory = false
-  private pendingConfirm: (() => Promise<void>) | undefined
+  private pendingConfirm: ((cleanup?: readonly string[]) => Promise<void>) | undefined
   /** Cancels the check the dialog has in flight. */
   private inspectAbort: AbortController | undefined
   private request: InstallRequest | undefined
@@ -878,13 +884,27 @@ export class PluginManagerController {
         })
       },
       uninstall: (packageName) => {
-        this.pendingConfirm = () => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
-          this.ctx.get('productAnalytics')?.track('confirm_uninstall_plugin', { plugin_name: packageName })
-          this.applied(await this.ctx.remote.pluginManager.removeBundle(packageName), packageName)
-        })
-        this.patch({ confirm: { action: 'uninstall', packageName } })
+        void (async () => {
+          let plan: BundleUninstallPlan | undefined
+          try {
+            const answer = await this.ctx.remote.pluginManager.bundleUninstallPlan(packageName)
+            plan = answer.ok ? answer.value : undefined
+          } catch (_error) {
+            // The confirmation still works without optional cleanup when the plan cannot be read.
+            plan = undefined
+          }
+          if (this.disposed) return
+          this.pendingConfirm = cleanup => this.run(packageName, { packageName, action: 'uninstall' }, async () => {
+            this.ctx.get('productAnalytics')?.track('confirm_uninstall_plugin', { plugin_name: packageName })
+            const removed = cleanup === undefined || cleanup.length === 0
+              ? await this.ctx.remote.pluginManager.removeBundle(packageName)
+              : await this.ctx.remote.pluginManager.removeBundle(packageName, { cleanup })
+            this.applied(removed, packageName)
+          })
+          this.patch({ confirm: { action: 'uninstall', packageName, ...plan === undefined ? {} : { plan } } })
+        })()
       },
-      confirm: () => { void this.confirm() },
+      confirm: (cleanup) => { void this.confirm(cleanup) },
       cancelConfirm: () => { this.pendingConfirm = undefined; this.patch({ confirm: null }) },
       setRowEnabled: (entryId, enabled) => {
         void this.run(rowKey(entryId), { packageName: entryId, action: enabled ? 'rowEnable' : 'rowDisable' }, async () => {
@@ -1212,11 +1232,11 @@ export class PluginManagerController {
     return this.rerun
   }
 
-  private async confirm(): Promise<void> {
+  private async confirm(cleanup?: readonly string[]): Promise<void> {
     const pending = this.pendingConfirm
     this.pendingConfirm = undefined
     this.patch({ confirm: null })
-    if (pending !== undefined) await pending()
+    if (pending !== undefined) await pending(cleanup)
   }
 
   /** Drop the check in flight; its answer is ignored. */

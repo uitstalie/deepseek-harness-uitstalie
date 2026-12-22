@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "FWK models",
+    "description": "既存の pi-ai アダプターで models.dev カタログを閲覧し、プロバイダールートを管理します。"
+  }
+}

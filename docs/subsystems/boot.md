@@ -539,9 +539,20 @@ Manage profile files and apply their declared reload lifecycle.
 /** Unload and remove a profile-owned bundle dependency through dsh plugin's pnpm path; a selected name no
  * dependency holds is only deselected.
  * @param name Installed dependency or selected bundle name.
+ * @param options Optional cleanup item ids from `bundleUninstallPlan()`; omitted keeps settings, data, and the tarball copy.
  * @returns Removal diagnostics and the remaining profile state.
  */
-@Remote removeBundle(name: string): Promise<ChangeResult>
+@Remote removeBundle(name: string, options?: RemoveBundleOptions): Promise<ChangeResult>
+
+/**
+ * Build the uninstall cleanup plan: rows and overrides the bundle contributes, plugin-owned cleanup
+ * paths below the Harness home with their sizes, and the profile-owned tarball copy when present.
+ * No shared data path is offered for deletion; every item is kept unless selected.
+ * @param name - Bundle package name.
+ * @returns The plan shown by the uninstall confirmation.
+ * @throws {RemoteError} `plugin-manager/unknown-bundle` when the list does not contain the bundle.
+ */
+@Remote bundleUninstallPlan(name: string): BundleUninstallPlan
 ```
 
 Source: [`packages/boot/plugin-manager/src/index.ts`](../../packages/boot/plugin-manager/src/index.ts)

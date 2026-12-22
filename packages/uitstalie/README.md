@@ -34,6 +34,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`llm-plus`](llm-plus/README.md) | Self-owned multi-protocol LLM adapter with OAuth flows and live-configured routes | registers on `ctx.llm` |
 | [`memory`](memory/README.md) | Global-only memory capability: fixed prompt section, the `memory_write`/`memory_forget`/`memory_search` tools, `$DSH_HOME/memory/GLOBAL.md` with its archive, and the legacy-file migration command | registers on `ctx.dafeiyu` |
 | [`models-dev`](models-dev/README.md) | models.dev catalog service: startup fetch, disk-cache fallback, route defaults, and extra request params | `ctx.modelsDev` |
+| [`models`](models/README.md) | FWK models self-developed built-in plugin bundle composing `models-dev`, `llm-plus`, and `ui-models-dev` as one removable plugin | `dsh.bundle.patch` rows |
 | [`personality`](personality/README.md) | Personality capability provider: the global `PERSONALITY.md`, `OUTPUT_STYLE.yaml` and `WRITING_RULES.yaml`, three prompt sections, and the analyze/apply tools | registers on `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.md) | Role-play character card format: pure `persona/v1` validator/renderer, safe Character Card V2/V3 JSON importer, and a per-session provider with `/persona` selection, a card-directory watcher, persona state, and a depth-0 `/director` note (not the deployment persona preset) | registers on `ctx.dafeiyu` |
 | [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
@@ -44,7 +45,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | Capabilities settings section that lists the organizer's providers, switches their gate, and links each provider page | settings section |
 | [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
 | [`ui-personality`](ui-personality/README.md) | Output-style and writing-rules settings sections backed by the personality Remote namespace | settings section |
-| [`ui-models-dev`](ui-models-dev/README.md) | Web settings section that browses the catalog and materializes chosen providers as `llm-plus` routes | settings section |
+| [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | Web sidebar button that lists and reads a workspace's `.dsh/rules` | workspace row menu |
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |
 

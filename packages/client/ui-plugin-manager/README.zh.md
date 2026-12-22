@@ -131,6 +131,8 @@ ctx.slots.inject('plugins.detail.section', () => ctx.slots.register({
 
 访问控制：插件入口、页面、刷新提示、Host 变更订阅与 `pluginNavigation` 只在当前 Peer 可以调用 `pluginManager/listBundles` 时存在；之后每次授权都会重读已加载过的列表，撤权期间 `pluginChanges` 不更新。owner 始终有权限。
 
+「已安装」侧栏中的 **FWK 插件** 分区是内置的 `ctx.pluginSections` 分区，包含一个静态自研 bundle 条目（`@deepseek-ai/dsh-uitstalie-models`）。已安装条目通过 `ownedPackages` 认领并打开标准 bundle 详情页（带启用开关与移除）；缺失条目打开共享详情壳，其安装动作以运行中的 Host 提供的本地 `installTarget` 打开现有安装对话框。bundle 启用时，其 `plugins.bundle.config` 页面显示 models.dev 目录表单；Settings 不保留自研 models 分区。卸载确认显示 Host 的清理方案：每个插件自有项都有默认不勾选的复选框（默认保留并显示测量大小），并列出移除永远不会删除的共享数据；确认时只把勾选的清理 id 发送给 `removeBundle`。
+
 -----
 
 <a id="understand-the-implementation"></a>

@@ -2692,6 +2692,9 @@ importers:
       '@deepseek-ai/dsh-atomic-write':
         specifier: workspace:*
         version: link:../../util/atomic-write
+      '@deepseek-ai/dsh-bundled-plugins':
+        specifier: workspace:*
+        version: link:../../util/bundled-plugins
       '@deepseek-ai/dsh-native-command':
         specifier: workspace:*
         version: link:../../util/native-command
@@ -2848,6 +2851,9 @@ importers:
       '@deepseek-ai/dsh-atomic-write':
         specifier: workspace:*
         version: link:../../util/atomic-write
+      '@deepseek-ai/dsh-bundled-plugins':
+        specifier: workspace:*
+        version: link:../../util/bundled-plugins
       '@deepseek-ai/dsh-official-bundles':
         specifier: workspace:*
         version: link:../../util/official-bundles
@@ -3254,18 +3260,12 @@ importers:
       '@deepseek-ai/dsh-llm-pi-ai':
         specifier: workspace:*
         version: link:../../llm/llm-pi-ai
-      '@deepseek-ai/dsh-llm-plus':
-        specifier: workspace:*
-        version: link:../../uitstalie/llm-plus
       '@deepseek-ai/dsh-llm-retry':
         specifier: workspace:*
         version: link:../../llm/llm-retry
       '@deepseek-ai/dsh-mcp-resources':
         specifier: workspace:*
         version: link:../../mcp/mcp-resources
-      '@deepseek-ai/dsh-models-dev':
-        specifier: workspace:*
-        version: link:../../uitstalie/models-dev
       '@deepseek-ai/dsh-otel':
         specifier: workspace:*
         version: link:../../telemetry/otel
@@ -4054,9 +4054,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-model-selection':
         specifier: workspace:*
         version: link:../../client/ui-model-selection
-      '@deepseek-ai/dsh-client-ui-models-dev':
-        specifier: workspace:*
-        version: link:../../uitstalie/ui-models-dev
       '@deepseek-ai/dsh-client-ui-open-in-app':
         specifier: workspace:*
         version: link:../../client/ui-open-in-app
@@ -4288,9 +4285,6 @@ importers:
       '@deepseek-ai/dsh-message-quotes':
         specifier: workspace:*
         version: link:../../session/message-quotes
-      '@deepseek-ai/dsh-models-dev':
-        specifier: workspace:*
-        version: link:../../uitstalie/models-dev
       '@deepseek-ai/dsh-office-kit':
         specifier: workspace:*
         version: link:../../document/office-kit
@@ -24556,6 +24550,18 @@ importers:
         specifier: workspace:*
         version: link:../../jobs/tool-jobs
 
+  packages/uitstalie/models:
+    dependencies:
+      '@deepseek-ai/dsh-client-ui-models-dev':
+        specifier: workspace:*
+        version: link:../ui-models-dev
+      '@deepseek-ai/dsh-llm-plus':
+        specifier: workspace:*
+        version: link:../llm-plus
+      '@deepseek-ai/dsh-models-dev':
+        specifier: workspace:*
+        version: link:../models-dev
+
   packages/uitstalie/models-dev:
     dependencies:
       '@deepseek-ai/cosmokit':
@@ -24953,6 +24959,9 @@ importers:
       '@deepseek-ai/dsh-client-store':
         specifier: workspace:*
         version: link:../../client/store
+      '@deepseek-ai/dsh-client-ui-plugin-manager':
+        specifier: workspace:*
+        version: link:../../client/ui-plugin-manager
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:*
         version: link:../../client/ui-primitives
@@ -25142,6 +25151,19 @@ importers:
         version: link:../error
 
   packages/util/brand:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+
+  packages/util/bundled-plugins:
+    dependencies:
+      '@deepseek-ai/dsh-error':
+        specifier: workspace:*
+        version: link:../error
+      '@deepseek-ai/dsh-package-manifest':
+        specifier: workspace:*
+        version: link:../package-manifest
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -25857,9 +25879,6 @@ importers:
       '@deepseek-ai/dsh-message-feedback':
         specifier: workspace:*
         version: link:../../packages/feedback/message-feedback
-      '@deepseek-ai/dsh-models-dev':
-        specifier: workspace:*
-        version: link:../../packages/uitstalie/models-dev
       '@deepseek-ai/dsh-native-command':
         specifier: workspace:*
         version: link:../../packages/util/native-command

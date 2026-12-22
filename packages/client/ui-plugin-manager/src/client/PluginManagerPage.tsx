@@ -1595,13 +1595,26 @@ function InstallDialog({
   )
 }
 
-/** The confirmation an uninstall waits on. */
-function ConfirmDialog({ name, t, onConfirm, onCancel }: {
+/** The confirmation an uninstall waits on, including plugin-owned cleanup items kept by default. */
+function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText }: {
   readonly name: string
   readonly t: Translate
-  readonly onConfirm: () => void
+  readonly onConfirm: (cleanup?: readonly string[]) => void
   readonly onCancel: () => void
+  readonly plan?: import('@deepseek-ai/dsh-plugin-manager/types').BundleUninstallPlan
+  readonly resolveText: (text: string | { readonly en: string; readonly [locale: string]: string }) => string
 }): ReactNode {
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const items = plan?.cleanup ?? []
+  const requestConfirm = useCallback((): void => { onConfirm([...selected]) }, [onConfirm, selected])
+  const toggle = (id: string, checked: boolean): void => {
+    setSelected((previous) => {
+      const next = new Set(previous)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
   return (
     <Modal
       open
@@ -1612,12 +1625,39 @@ function ConfirmDialog({ name, t, onConfirm, onCancel }: {
       footer={(
         <>
           <Button variant="outline" onClick={onCancel}>{t('cancel')}</Button>
-          <Button variant="primary" className={css.dangerButton} onClick={onConfirm}>
+          <Button variant="primary" className={css.dangerButton} onClick={requestConfirm}>
             {t('confirmUninstall')}
           </Button>
         </>
       )}
-    />
+    >
+      {plan !== undefined && items.length > 0 && (
+        <section className={css.cleanupPlan} data-uninstall-cleanup>
+          <p className={css.cleanupHeading}>{t('uninstallCleanupTitle')}</p>
+          <p className={css.cleanupHint}>{t('uninstallCleanupHint')}</p>
+          <ul className={css.cleanupList}>
+            {items.map(item => (
+              <li key={item.id} className={css.cleanupItem}>
+                <label className={css.cleanupLabel}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.id)}
+                    onChange={(event) => { toggle(item.id, event.currentTarget.checked) }}
+                  />
+                  <span>{typeof item.label === 'object' ? resolveText(item.label) : item.label}</span>
+                </label>
+                <code className={css.cleanupPath}>{item.path}</code>
+                <span className={css.cleanupMeta}>
+                  {t('uninstallKeepDefault')} · {t('cleanupBytes', { bytes: String(item.bytes) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className={css.cleanupHeading}>{t('uninstallPreserved')}</p>
+          <p className={css.cleanupMeta}>{plan.preserved.join(', ')}</p>
+        </section>
+      )}
+    </Modal>
   )
 }
 
@@ -1717,7 +1757,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const listed = useMemo(() => state.packages.filter(pkg => !HIDDEN_BUNDLES.has(pkg.name)
     && (desktop || !DESKTOP_ONLY_BUNDLES.has(pkg.name))
     && (pkg.listedByDefault !== false || pkg.enabled || pkg.installed || rowsRunning(pkg))
-    && (pkg.installed || pkg.official || pkg.error !== undefined)), [state.packages, desktop])
+    && (pkg.installed || pkg.official || (pkg.error !== undefined && pkg.bundled !== true))), [state.packages, desktop])
   const listedByName = useMemo(() => new Map(listed.map(pkg => [pkg.name, pkg])), [listed])
   const ownedBySections = useMemo(
     () => new Set(sections.flatMap(section => section.snapshot.ownedPackages ?? [])),
@@ -2328,17 +2368,23 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         onChangeRegistry={props.changeRegistry}
         onUseGithubMirror={props.useGithubMirror}
       />
-      {state.confirm === null ? null : (
-        <ConfirmDialog
-          name={packageText(
-            state.packages.find(pkg => pkg.name === state.confirm?.packageName) ?? { name: state.confirm.packageName },
-            resolveText,
-          ).title}
-          t={t}
-          onConfirm={props.confirm}
-          onCancel={props.cancelConfirm}
-        />
-      )}
+      {(() => {
+        if (state.confirm === null) return null
+        const plan = state.confirm.plan
+        return (
+          <ConfirmDialog
+            name={packageText(
+              state.packages.find(pkg => pkg.name === state.confirm?.packageName) ?? { name: state.confirm.packageName },
+              resolveText,
+            ).title}
+            t={t}
+            {...plan === undefined ? {} : { plan }}
+            resolveText={resolveText}
+            onConfirm={props.confirm}
+            onCancel={props.cancelConfirm}
+          />
+        )
+      })()}
     </section>
   )
 }

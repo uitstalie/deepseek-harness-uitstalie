@@ -18,9 +18,11 @@ afterEach(() => { vi.restoreAllMocks() })
 interface CapturedContribution {
   spec: {
     name: string
-    id: string
-    order: number
-    label: () => string
+    key?: string
+    id?: string
+    order?: number
+    label?: () => string
+    locale?: string
     inject: () => ModelsDevSectionInjected
   }
   component: typeof ModelsDevSection
@@ -151,11 +153,9 @@ describe('client entry', () => {
 
     const contribution = f.registered.value
     expect(contribution?.component).toBe(ModelsDevSection)
-    expect(contribution?.spec.name).toBe('settings.section')
-    expect(contribution?.spec.id).toBe('models-dev')
-    expect(contribution?.spec.order).toBe(12)
-    expect(contribution?.spec.label()).toBe('t:settings.models-dev:nav')
-    expect(f.injectSlot).toHaveBeenCalledWith('settings.section', expect.any(Function))
+    expect(contribution?.spec.name).toBe('plugins.bundle.config')
+    expect(contribution?.spec.key).toBe('@deepseek-ai/dsh-uitstalie-models')
+    expect(f.injectSlot).toHaveBeenCalledWith('plugins.bundle.config', expect.any(Function))
 
     const spies = storeSpies()
     const cleanup = cleanupOf(f.effects)

@@ -39,6 +39,7 @@ __pycache__/
 python/**/.pytest_cache/
 apps/web/dist/
 apps/cli/docs/
+apps/cli/plugin-packages/
 .artifacts/
 .dsh-build/
 .dsh-report/

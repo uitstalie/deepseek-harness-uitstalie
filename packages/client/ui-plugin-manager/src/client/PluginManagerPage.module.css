@@ -2588,3 +2588,58 @@ button.versionSummary:focus-visible {
   align-self: safe start;
   justify-self: safe start;
 }
+
+.cleanupPlan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-width: 100%;
+}
+
+.cleanupHeading {
+  margin: 0;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.cleanupHint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.cleanupList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cleanupItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  padding: 8px 10px;
+}
+
+.cleanupLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.cleanupPath {
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+  word-break: break-all;
+}
+
+.cleanupMeta {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxs-12);
+}

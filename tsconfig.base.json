@@ -577,6 +577,9 @@
       // BEGIN uitstalie-deepseek-flash, 2026/12/17, personality 设置页 client 包（根 + /client）按包名解析
       "@deepseek-ai/dsh-client-ui-personality": ["./packages/uitstalie/ui-personality/src"],
       // END uitstalie-deepseek-flash
+      // BEGIN uitstalie-deepseek-flash, 2026/12/22, FWK models bundle package alias (name differs from directory)
+      "@deepseek-ai/dsh-uitstalie-models": ["./packages/uitstalie/models/src/index.ts"],
+      // END uitstalie-deepseek-flash
       // END uitstalie-k3
       // BEGIN uitstalie-k3, 2026/10/09, task23, 组合测试运行时按组合清单 import '<pkg>/client'，缺该别名则整组组合规格失败
       "@deepseek-ai/dsh-client-ui-models-dev/client": ["./packages/uitstalie/ui-models-dev/src/client/index.ts"],
@@ -620,6 +623,7 @@
       "@deepseek-ai/dsh-bash-local": ["./packages/shell/bash-local/src"],
       "@deepseek-ai/dsh-bash-sandbox": ["./packages/shell/bash-sandbox/src"],
       "@deepseek-ai/dsh-brand": ["./packages/util/brand/src"],
+      "@deepseek-ai/dsh-bundled-plugins": ["./packages/util/bundled-plugins/src"],
       "@deepseek-ai/dsh-chunked-list": ["./packages/util/chunked-list/src"],
       "@deepseek-ai/dsh-client-ui-read-aloud": ["./packages/experimental/client-ui-read-aloud/src"],
       "@deepseek-ai/dsh-client-ui-slot-inspector": ["./packages/experimental/client-ui-slot-inspector/src"],

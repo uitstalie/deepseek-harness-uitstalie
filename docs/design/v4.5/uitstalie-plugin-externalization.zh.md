@@ -150,3 +150,7 @@
 - 内置边界：`packages/bundle/base/cordis.patch.uitstalie.yml:13-16,25-37,45-53`、`packages/bundle/base/cordis.patch.yml:476-477`、`packages/uitstalie/feature/src/feature.ts`；2026-12-21 检查的分支标记数量：`packages/uitstalie/` 之外 163 个文件。
 - 工作区数据与存储：`packages/uitstalie/workspace-tools/README.md:12,100,102,108,120`。
 - 移除与清理行为：`packages/boot/plugin-manager/README.md:48,70,211,213`、`packages/client/ui-plugin-manager/README.md:14,139`。
+
+## 11. 实施记录
+
+FWK models 阶段已在不改变上述决策的前提下实现。bundle 包为 `packages/uitstalie/models/` 中的 `@deepseek-ai/dsh-uitstalie-models`；它的补丁插入保留的三包 `models-dev`、`llm-plus` 与 `ui-models-dev`，并只把 models.dev 缓存声明为 bundle 自有清理数据。该 bundle 没有自研依赖，因此本阶段不引入 `dsh.bundle.requires`。`scripts/build-plugin-packages.ts` 把三包内置后打包 bundle，并写出带 `name`、`version`、`file`、`bytes`、`integrity` 与内嵌显示元数据的 `apps/cli/plugin-packages/bundled-plugins.json`；`@deepseek-ai/dsh` 包以构建产物携带该目录，Desktop 把它物化到运行时旁边、`node_modules` 之外。`@deepseek-ai/dsh-bundled-plugins` 校验描述符与完整性，解析打包 tarball 或源码工作区链接，并带上升级标记安装 Web 与 Desktop 的默认 profile 依赖；Headless、ACP 与 SDK profile 不默认获得它。Plugins 页在内置 FWK 分区列出该 bundle，已安装条目认领到标准 bundle 页面，缺失条目打开带 Install 的共享详情壳；`ui-models-dev` 把页面注册到以 bundle 名为键的 `plugins.bundle.config`，不再注册 `settings.section`。`bundleUninstallPlan` 与 `removeBundle` 提供可见且默认保留的清理方案，只删除选中的插件自有路径或 profile 自有 tarball 副本。其余 bundle、`dsh.bundle.requires`、工作区存储拆分与 common-view 移除留到后续阶段。

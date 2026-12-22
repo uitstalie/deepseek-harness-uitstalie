@@ -20,6 +20,8 @@
     "lib/types/*.d.ts",
     "lib/types/*.d.ts.map",
     "docs",
+    "plugin-packages/*.tgz",
+    "plugin-packages/bundled-plugins.json",
     "src"
   ],
   "license": "MIT",

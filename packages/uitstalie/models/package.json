@@ -1,0 +1,48 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-models",
+  "description": "FWK models self-developed built-in plugin bundle combining the models.dev catalog service, the llm-plus pi-ai catalog extension, and the models.dev plugin page",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "cleanup": [
+        {
+          "id": "models-cache",
+          "path": "cache/models-dev.json",
+          "kind": "file",
+          "title": {
+            "en": "Downloaded models.dev catalog cache",
+            "zh": "已下载的 models.dev 目录缓存"
+          }
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-models-dev": "workspace:*",
+    "@deepseek-ai/dsh-llm-plus": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-models-dev": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-models-dev",
+    "@deepseek-ai/dsh-llm-plus",
+    "@deepseek-ai/dsh-client-ui-models-dev"
+  ]
+}

@@ -7,6 +7,12 @@ export const INSTALL_PATH_EXAMPLE = '/Users/name/my-plugin'
 
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
+  fwkPluginsSection: 'FWK 插件',
+  uninstallCleanupTitle: '可选清理',
+  uninstallCleanupHint: '默认保留设置与数据；只删除你勾选的项。',
+  uninstallPreserved: '始终保留的共享数据',
+  uninstallKeepDefault: '默认保留',
+  cleanupBytes: '{bytes} 字节',
   panel: '插件',
   settingsEntry: '插件管理',
   clientSyncing: '正在同步本页面的插件…',
@@ -337,6 +343,12 @@ export type PluginManagerLocaleKey = keyof typeof zh
 
 /** English dictionary checked against the Chinese key set. */
 export const en = {
+  fwkPluginsSection: 'FWK plugins',
+  uninstallCleanupTitle: 'Optional cleanup',
+  uninstallCleanupHint: 'Settings and data are kept by default; only selected items are deleted.',
+  uninstallPreserved: 'Shared data always preserved',
+  uninstallKeepDefault: 'Kept by default',
+  cleanupBytes: '{bytes} bytes',
   panel: 'Plugins',
   settingsEntry: 'Plugins',
   clientSyncing: 'Syncing plugins on this page…',
@@ -664,6 +676,12 @@ export const en = {
 
 /** Japanese copy, checked against the English keys. */
 export const ja = {
+  fwkPluginsSection: 'FWK プラグイン',
+  uninstallCleanupTitle: '任意のクリーンアップ',
+  uninstallCleanupHint: '設定とデータは既定で保持され、選択した項目のみ削除されます。',
+  uninstallPreserved: '常に保持される共有データ',
+  uninstallKeepDefault: '既定で保持',
+  cleanupBytes: '{bytes} バイト',
   'reasonUnsupportedPlatform': 'このプラグインは現在の OS に対応していません。',
   'reasonUnsupportedPlatformList': 'このプラグインは {platforms} にのみ対応しています。',
   'platformListSeparator': '、',
@@ -991,6 +1009,12 @@ export const ja = {
 
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
+  fwkPluginsSection: 'Plugins FWK',
+  uninstallCleanupTitle: 'Limpieza opcional',
+  uninstallCleanupHint: 'La configuración y los datos se conservan de forma predeterminada; solo se eliminan los elementos seleccionados.',
+  uninstallPreserved: 'Datos compartidos que siempre se conservan',
+  uninstallKeepDefault: 'Se conserva de forma predeterminada',
+  cleanupBytes: '{bytes} bytes',
   reasonUnsupportedPlatform: 'Este complemento no es compatible con este sistema operativo.',
   reasonUnsupportedPlatformList: 'Este complemento solo es compatible con {platforms}.',
   platformListSeparator: ', ',
@@ -1318,6 +1342,12 @@ export const es = {
 
 /** French dictionary, checked against the English keys. */
 export const fr = {
+  fwkPluginsSection: 'Plugins FWK',
+  uninstallCleanupTitle: 'Nettoyage facultatif',
+  uninstallCleanupHint: 'Les paramètres et les données sont conservés par défaut ; seuls les éléments sélectionnés sont supprimés.',
+  uninstallPreserved: 'Données partagées toujours conservées',
+  uninstallKeepDefault: 'Conservé par défaut',
+  cleanupBytes: '{bytes} octets',
   reasonUnsupportedPlatform: 'Ce plugin n’est pas compatible avec ce système d’exploitation.',
   reasonUnsupportedPlatformList: 'Ce plugin est uniquement compatible avec {platforms}.',
   platformListSeparator: ', ',
@@ -1645,6 +1675,12 @@ export const fr = {
 
 /** German dictionary, checked against the English keys. */
 export const de = {
+  fwkPluginsSection: 'FWK-Plugins',
+  uninstallCleanupTitle: 'Optionale Bereinigung',
+  uninstallCleanupHint: 'Einstellungen und Daten werden standardmäßig behalten; nur ausgewählte Elemente werden gelöscht.',
+  uninstallPreserved: 'Gemeinsame Daten werden immer behalten',
+  uninstallKeepDefault: 'Standardmäßig behalten',
+  cleanupBytes: '{bytes} Bytes',
   reasonUnsupportedPlatform: 'Dieses Plugin unterstützt dieses Betriebssystem nicht.',
   reasonUnsupportedPlatformList: 'Dieses Plugin unterstützt nur {platforms}.',
   platformListSeparator: ', ',
@@ -1972,6 +2008,12 @@ export const de = {
 
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
+  fwkPluginsSection: 'Плагины FWK',
+  uninstallCleanupTitle: 'Необязательная очистка',
+  uninstallCleanupHint: 'Параметры и данные по умолчанию сохраняются; удаляются только выбранные элементы.',
+  uninstallPreserved: 'Общие данные всегда сохраняются',
+  uninstallKeepDefault: 'Сохраняется по умолчанию',
+  cleanupBytes: '{bytes} байт',
   reasonUnsupportedPlatform: 'Этот плагин не поддерживает текущую операционную систему.',
   reasonUnsupportedPlatformList: 'Этот плагин поддерживает только {platforms}.',
   platformListSeparator: ', ',
@@ -2299,6 +2341,12 @@ export const ru = {
 
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
+  fwkPluginsSection: 'Plugins FWK',
+  uninstallCleanupTitle: 'Limpeza opcional',
+  uninstallCleanupHint: 'As configurações e os dados são mantidos por padrão; apenas os itens selecionados são excluídos.',
+  uninstallPreserved: 'Dados compartilhados sempre preservados',
+  uninstallKeepDefault: 'Mantido por padrão',
+  cleanupBytes: '{bytes} bytes',
   reasonUnsupportedPlatform: 'Este plugin não é compatível com este sistema operacional.',
   reasonUnsupportedPlatformList: 'Este plugin é compatível apenas com {platforms}.',
   platformListSeparator: ', ',

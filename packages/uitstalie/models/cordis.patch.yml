@@ -1,0 +1,10 @@
+# FWK models 自研内置插件 bundle：三包组合为一层可拆装插件。
+# 宿主侧目录服务与 pi-ai 目录扩展仅供引用现有 llm-pi-ai 适配器；
+# 浏览器侧页面通过 plugins.bundle.config 挂在本 bundle 的详情页。
+- insert:
+    - id: llm-plus
+      name: '@deepseek-ai/dsh-llm-plus'
+    - id: models-dev
+      name: '@deepseek-ai/dsh-models-dev'
+    - id: ui-models-dev
+      name: '@deepseek-ai/dsh-client-ui-models-dev'

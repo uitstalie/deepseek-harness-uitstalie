@@ -1,8 +1,8 @@
 /** Current-profile plugin and bundle management over shared dsh plugin operations. */
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { Context } from '@deepseek-ai/cordis'
@@ -29,6 +29,10 @@ import {
 import {
   OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PROTECTED_PLUGINS, profileSelectedOptionalBundles,
 } from '@deepseek-ai/dsh-official-bundles'
+import {
+  BUNDLED_PLUGINS_DIR, bundledPluginTarget, defaultBundledPluginsFor, measureCleanupPath,
+  parseBundleCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths, verifyBundledPluginTarball,
+} from '@deepseek-ai/dsh-bundled-plugins'
 import type {} from '@deepseek-ai/dsh-hmr'
 import type { ProfileContext, ProfileManifest, RuntimeResolution } from '@deepseek-ai/dsh-app-boot'
 import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
@@ -46,7 +50,8 @@ import { checkGitConnection, checkGithubConnection, type GithubConnectionFailure
 import { chooseGitTransport, sshGitSpec } from './git-transport.ts'
 import { newerVersions, VERSION_FIELDS, VERSION_LIST_FIELDS, versionFacts } from './versions.ts'
 import type {
-  BundleDetail, BundleInfo, BundleRowInfo, ChangeResult, InspectOptions, InstallBundleOptions, ListBundlesOptions, ListVersionsOptions,
+  BundleCleanupItem, BundleDetail, BundleInfo, BundleRowInfo, BundleUninstallPlan, ChangeResult, InspectOptions,
+  InstallBundleOptions, ListBundlesOptions, ListVersionsOptions, RemoveBundleOptions,
   ManagementError,
   PackageResult, PluginChange, PluginEntryId, PluginInfo, PluginInstallCancellation, PluginInstallProgress, PluginInstallRequestId,
   PluginRegistries, PluginSpecInspection, PluginUpdateResult, PluginUpdateStep, PluginVersion, PluginVersionList, Registry,
@@ -575,7 +580,16 @@ export class PluginManager extends TypertRemoteService {
     const dependencies = Object.keys(recorded)
     const catalog = new Map(OFFICIAL_ON_DEMAND_CATALOG.map(entry => [entry.packageName, entry]))
     const defaulted = new Set(profileSelectedOptionalBundles(this.profile.name))
-    const names = [...new Set([...selected, ...dependencies, ...Object.keys(installation.dependencies ?? {}), ...catalog.keys()])]
+    let bundledArtifacts: ReturnType<typeof readBundledPluginArtifacts>
+    let bundledError: string | undefined
+    try { bundledArtifacts = readBundledPluginArtifacts(this.profile.installAnchor) } catch (error) {
+      bundledArtifacts = []
+      bundledError = messageOf(error)
+    }
+    const bundledNames = new Set(bundledArtifacts?.map(artifact => artifact.name) ?? [])
+    const bundledCatalogNames = [...new Set([...bundledNames, ...defaultBundledPluginsFor(this.profile.name)])]
+    const names = [...new Set([...selected, ...dependencies, ...Object.keys(installation.dependencies ?? {}), ...catalog.keys(),
+      ...bundledArtifacts === undefined ? [] : bundledCatalogNames])]
       .filter(name => only?.has(name) ?? true)
     const bundles: Omit<BundleInfo, 'update'>[] = []
     const runtimeVersion = getDshRuntimeVersion()
@@ -586,20 +600,34 @@ export class PluginManager extends TypertRemoteService {
       const selectedByDefault = defaulted.has(name)
       const shipped = Object.hasOwn(installation.dependencies ?? {}, name)
       const offered = catalog.get(name)
+      const bundledArtifact = bundledArtifacts?.find(artifact => artifact.name === name)
+      const bundled = bundledNames.has(name) || (bundledArtifacts !== undefined && bundledError === undefined
+        && defaultBundledPluginsFor(this.profile.name).includes(name))
       const official = optional || offered !== undefined
       let target: Pick<BundleInfo, 'installTarget'> = {}
       let targetError: ManagementError | undefined
-      if (offered !== undefined) {
+      if (bundled && bundledError !== undefined) {
+        targetError = { code: 'operation-error', diagnostic: bundledError }
+      } else if (offered !== undefined) {
         try { target = { installTarget: officialBundleInstallTarget(name, this.profile.installAnchor, runtimeVersion) } }
         catch (error) { targetError = managementError(error) }
+      } else if (bundled) {
+        try {
+          const resolvedTarget = bundledPluginTarget(this.profile.installAnchor, name)
+          if (resolvedTarget !== undefined) target = { installTarget: { spec: resolvedTarget.spec, version: resolvedTarget.version } }
+        } catch (error) { targetError = managementError(error) }
       }
-      const catalogMeta = offered === undefined ? {} : { meta: offered.meta }
-      if (offered !== undefined && !installed && !shipped) {
+      let catalogMeta: Pick<BundleInfo, 'meta'> = {}
+      if (offered !== undefined) catalogMeta = { meta: offered.meta }
+      else if (bundledArtifact?.meta !== undefined) catalogMeta = { meta: bundledArtifact.meta }
+      if ((offered !== undefined || bundled) && !installed && !shipped) {
         let platformError: ManagementError | undefined
-        try { assertBundlePlatform(offered.platforms, process.platform) }
-        catch (error) { platformError = managementError(error) }
+        if (offered !== undefined) {
+          try { assertBundlePlatform(offered.platforms, process.platform) }
+          catch (error) { platformError = managementError(error) }
+        }
         const error = platformError ?? targetError ?? (enabled ? { code: 'not-bundle' as const } : undefined)
-        bundles.push({ name, official, availability: 'missing', ...catalogMeta, ...target, enabled, installed, optional, selectedByDefault,
+        bundles.push({ name, official, ...(bundled ? { bundled: true } : {}), availability: 'missing', ...catalogMeta, ...target, enabled, installed, optional, selectedByDefault,
           ...platformError?.code === 'unsupported-platform' ? { listedByDefault: false } : {},
           removable: enabled, rows: [], overrides: [],
           ...error === undefined ? {} : { error } })
@@ -618,7 +646,8 @@ export class PluginManager extends TypertRemoteService {
         const info = bundleManifest(name, this.profile.dir, this.profile.installAnchor)
         availability = shipped ? 'installation' : 'profile'
         if (info === undefined) {
-          if (enabled || offered !== undefined) bundles.push({ name, official, availability, ...catalogMeta, ...target,
+          if (enabled || offered !== undefined || bundled) bundles.push({ name, official, ...(bundled ? { bundled: true } : {}),
+            availability, ...catalogMeta, ...target,
             ...sourceOf(), enabled, installed, optional, selectedByDefault, removable: removable && readOnlyReason === undefined,
             ...(readOnlyReason === undefined ? {} : { readOnlyReason }), error: targetError ?? { code: 'not-bundle' }, rows: [], overrides: [] })
           continue
@@ -644,7 +673,8 @@ export class PluginManager extends TypertRemoteService {
         catch (error) { platformError = managementError(error) }
         if (platformError?.code === 'unsupported-platform') listing = { listedByDefault: false }
         const error = platformError ?? targetError
-        bundles.push({ name, official, availability, ...listing, ...target, ...(version === undefined ? {} : { version }),
+        bundles.push({ name, official, ...(bundled ? { bundled: true } : {}), availability, ...listing, ...target,
+          ...(version === undefined ? {} : { version }),
           ...(info.description === undefined || info.description === '' ? {} : { description: info.description }),
           ...meta === undefined ? {} : { meta },
           ...sourceOf(info.name), enabled, installed, optional, selectedByDefault, removable: removable && readOnlyReason === undefined,
@@ -652,8 +682,9 @@ export class PluginManager extends TypertRemoteService {
           ...this.declaredRows(name, info),
           ...error === undefined ? {} : { error } })
       } catch (error) {
-        if (enabled || installed || optional || offered !== undefined) {
-          bundles.push({ name, official, availability, ...listing, ...catalogMeta, ...target, ...(version === undefined ? {} : { version }),
+        if (enabled || installed || optional || offered !== undefined || bundled) {
+          bundles.push({ name, official, ...(bundled ? { bundled: true } : {}), availability, ...listing, ...catalogMeta,
+            ...target, ...(version === undefined ? {} : { version }),
             ...sourceOf(), enabled, installed, optional, selectedByDefault, removable: removable && readOnlyReason === undefined,
             ...(readOnlyReason === undefined ? {} : { readOnlyReason }),
             error: targetError ?? managementError(error), rows: [], overrides: [] })
@@ -1111,6 +1142,22 @@ export class PluginManager extends TypertRemoteService {
         try { installSpec = await transport }
         finally { this.packageOperations.delete(transport) }
         if (stopped()) throw new InstallCancelledError()
+        // A self-developed bundle install names the installation's tarball. Copy it into the profile's own
+        // `plugin-packages` directory before pnpm runs so the recorded file: dependency survives DSH upgrades
+        // and the catalog can remove it without touching the installation artifact set.
+        if (parsed.kind === 'tarball' && parsed.path !== undefined) {
+          const artifacts = readBundledPluginArtifacts(this.profile.installAnchor) ?? []
+          const artifact = artifacts.find(item => item.tarball !== undefined
+            && resolve(item.tarball.path) === resolve(parsed.path as string))
+          if (artifact?.tarball !== undefined) {
+            const source = verifyBundledPluginTarball(artifact.tarball, dirname(artifact.tarball.path))
+            const owned = join(this.profile.dir, BUNDLED_PLUGINS_DIR)
+            mkdirSync(owned, { recursive: true })
+            const destination = join(owned, artifact.tarball.file)
+            if (resolve(source) !== resolve(destination)) copyFileSync(source, destination)
+            installSpec = `file:${destination}`
+          }
+        }
         // The last run is the result's; the registries asked stay listed whatever the outcome.
         const plan = registryPlan(options?.registry, await this.registries())
         let run: PackageResult | undefined
@@ -1187,6 +1234,19 @@ export class PluginManager extends TypertRemoteService {
       result.target = name
       result.stage = 'enable'
       return this.configure(async () => {
+        // pnpm records an absolute file: spec for a local tarball; keep the profile's own copy
+        // as a profile-relative dependency so it survives moving the profile or upgrading DSH.
+        const current = readProfileManifest('dsh', this.profile.dir)
+        const saved = current.dependencies?.[name]
+        if (saved !== undefined && saved.startsWith('file:') && saved.endsWith('.tgz')) {
+          const local = resolve(this.profile.dir, saved.slice('file:'.length))
+          const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
+          const normalized = relative(ownedRoot, local)
+          if (normalized !== '' && !normalized.startsWith('..') && !isAbsolute(normalized) && local.startsWith(ownedRoot + sep)) {
+            current.dependencies = { ...current.dependencies, [name]: `file:./${BUNDLED_PLUGINS_DIR}/${normalized.replaceAll('\\', '/')}` }
+            await saveManifest(this.profile.dir, current)
+          }
+        }
         if (options?.enabled !== false) await this.selectBundle(name, true)
         // Without HMR the replaced package's plugins keep running until the restart the result already reports.
         if (Object.hasOwn(before, name) && this.ownerContext.get('hmr') === undefined) return
@@ -1229,11 +1289,17 @@ export class PluginManager extends TypertRemoteService {
   /** Unload and remove a profile-owned bundle dependency through dsh plugin's pnpm path; a selected name no
    * dependency holds is only deselected.
    * @param name Installed dependency or selected bundle name.
+   * @param options Optional cleanup item ids from `bundleUninstallPlan()`; omitted keeps settings, data, and the tarball copy.
    * @returns Removal diagnostics and the remaining profile state.
    */
   @Remote
-  removeBundle(name: string): Promise<ChangeResult> {
+  removeBundle(name: string, options?: RemoveBundleOptions): Promise<ChangeResult> {
+    const cleanupIds = new Set(options?.cleanup ?? [])
     return this.change(async (result) => {
+      const planned = cleanupIds.size === 0 ? [] : this.uninstallCleanupItems(name)
+      for (const id of cleanupIds) {
+        if (!planned.some(item => item.id === id)) throw /* plain-error: invalid cleanup id refusal */ new Error(`plugin-manager: unknown cleanup item ${JSON.stringify(id)}`)
+      }
       const installed = await this.configure(async () => {
         const bundle = this.listing(new Set([name])).find(item => item.name === name)
         if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
@@ -1253,7 +1319,10 @@ export class PluginManager extends TypertRemoteService {
         }
         return bundle.installed
       })
-      if (!installed) return
+      if (!installed) {
+        await this.applyCleanup(planned.filter(item => cleanupIds.has(item.id)))
+        return
+      }
       // `pnpm remove` takes no `--registry` option; the generic configuration flag sets the same setting. A package
       // installed before this process started is removed with the registry an installation asks first.
       const registry = this.installedFrom.has(name) ? this.installedFrom.get(name) : this.configuredRegistries.registry
@@ -1263,7 +1332,89 @@ export class PluginManager extends TypertRemoteService {
       }
       this.installedFrom.delete(name)
       Object.assign(result, await this.configure(() => this.publishAndReload()))
+      await this.applyCleanup(planned.filter(item => cleanupIds.has(item.id)))
     }, { stage: 'remove', target: name }, 'remove')
+  }
+
+  /**
+   * Build the uninstall cleanup plan: rows and overrides the bundle contributes, plugin-owned cleanup
+   * paths below the Harness home with their sizes, and the profile-owned tarball copy when present.
+   * No shared data path is offered for deletion; every item is kept unless selected.
+   * @param name - Bundle package name.
+   * @returns The plan shown by the uninstall confirmation.
+   * @throws {RemoteError} `plugin-manager/unknown-bundle` when the list does not contain the bundle.
+   */
+  @Remote
+  bundleUninstallPlan(name: string): BundleUninstallPlan {
+    const bundle = this.listing(new Set([name])).find(item => item.name === name)
+    if (bundle === undefined) throw new RemoteError('plugin-manager/unknown-bundle', `No such bundle: ${name}`, { name })
+    return {
+      name,
+      ...bundle.version === undefined ? {} : { version: bundle.version },
+      rows: bundle.rows.map(row => ({ rowId: row.rowId, moduleName: row.moduleName })),
+      overrides: bundle.overrides,
+      dependents: [],
+      dependencies: [],
+      cleanup: this.uninstallCleanupItems(name),
+      preserved: ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings'],
+    }
+  }
+
+  /** Plugin-owned cleanup items of one installed bundle, validated below known roots. */
+  private uninstallCleanupItems(name: string): BundleCleanupItem[] {
+    const items: BundleCleanupItem[] = []
+    let info: ProfileManifest | undefined
+    try { info = bundleManifest(name, this.profile.dir, this.profile.installAnchor) } catch (_error) { info = undefined }
+    if (info === undefined) return items
+    const entries = parseBundleCleanupEntries(info.dsh?.bundle?.cleanup)
+    for (const entry of resolveCleanupPaths(this.profile.home, entries)) {
+      const measured = measureCleanupPath(entry.absolute)
+      items.push({
+        id: entry.id, kind: 'owned-data', targetKind: entry.kind, label: entry.title,
+        path: entry.absolute, bytes: measured.bytes, exists: measured.exists, defaultDelete: false,
+      })
+    }
+    const dependencies = readProfileManifest('dsh', this.profile.dir).dependencies ?? {}
+    const recorded = dependencies[name]
+    if (typeof recorded === 'string' && (recorded.startsWith('file:') || recorded.startsWith('link:'))) {
+      const local = recorded.slice(recorded.indexOf(':') + 1)
+      if (local.endsWith('.tgz')) {
+        const candidate = resolve(this.profile.dir, local)
+        const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
+        const normalized = relative(ownedRoot, candidate)
+        if (normalized !== '' && !normalized.startsWith('..') && !isAbsolute(normalized)
+          && candidate.startsWith(ownedRoot + sep) && existsSync(candidate)) {
+          const measured = measureCleanupPath(candidate)
+          items.push({
+            id: 'profile-tarball', kind: 'profile-tarball', targetKind: 'file',
+            label: `plugin-packages/${normalized.replaceAll('\\', '/')}`,
+            path: candidate, bytes: measured.bytes, exists: measured.exists, defaultDelete: false,
+          })
+        }
+      }
+    }
+    return items
+  }
+
+  /** Delete only the cleanup items the person explicitly selected, after removal succeeded. */
+  private async applyCleanup(items: readonly BundleCleanupItem[]): Promise<void> {
+    for (const item of items) {
+      if (item.kind === 'profile-tarball') {
+        const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
+        const candidate = resolve(item.path)
+        if (resolve(item.path) !== candidate || !candidate.startsWith(ownedRoot + sep) || !candidate.endsWith('.tgz')) {
+          throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the profile tarball directory: ${item.path}`)
+        }
+        await rm(candidate, { force: true })
+      } else {
+        const homeRoot = resolve(this.profile.home)
+        const ownedPath = resolve(item.path)
+        if (ownedPath === homeRoot || !ownedPath.startsWith(homeRoot + sep)) {
+          throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the Harness home: ${item.path}`)
+        }
+        await rm(ownedPath, { recursive: item.targetKind === 'directory', force: true })
+      }
+    }
   }
 
   /** The rows a bundle's patch inserts and the existing rows it changes; an unreadable patch throws. */

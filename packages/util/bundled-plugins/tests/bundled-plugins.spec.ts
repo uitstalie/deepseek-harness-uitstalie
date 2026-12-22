@@ -1,0 +1,204 @@
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
+  parseBundledPluginSet, parseBundleCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
+  verifyBundledPluginTarball, type BundledPluginRecord,
+} from '../src/index.ts'
+
+const roots: string[] = []
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+const tmp = (): string => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-bundled-plugins-'))
+  roots.push(root)
+  return root
+}
+
+const BUNDLE = '@deepseek-ai/dsh-uitstalie-models'
+
+function writeProfile(root: string, profileName: string): string {
+  const dir = join(root, 'profiles', profileName)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'package.json'), `${JSON.stringify({
+    name: `dsh-profile-${profileName}`, private: true, dependencies: {},
+    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'] } },
+  }, undefined, 2)}\n`)
+  return dir
+}
+
+function writeWorkspaceBundle(root: string, version: string): string {
+  const dir = join(root, 'packages', 'uitstalie', 'models')
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-root' }))
+  mkdirSync(join(root, 'apps', 'cli'), { recursive: true })
+  writeFileSync(join(root, 'apps', 'cli', 'package.json'), JSON.stringify({
+    name: '@deepseek-ai/dsh', version: '0.3.0-rc.4', dependencies: { '@deepseek-ai/dsh-app-boot': 'workspace:*' },
+  }))
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: BUNDLE, version, icon: './icon.svg', dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'FWK models', description: 'Models catalog' } }))
+  return join(root, 'apps', 'cli', 'package.json')
+}
+
+function makeTarball(root: string, name: string, version: string): { path: string; record: BundledPluginRecord } {
+  const source = join(root, 'tarball-source')
+  mkdirSync(join(source, 'package'), { recursive: true })
+  writeFileSync(join(source, 'package', 'package.json'), JSON.stringify({
+    name, version, dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }))
+  writeFileSync(join(source, 'package', 'cordis.patch.yml'), '[]\n')
+  const file = 'dsh-uitstalie-models-test.tgz'
+  const path = join(root, file)
+  execFileSync('tar', ['-czf', path, '-C', source, 'package'])
+  const body = readFileSync(path)
+  return {
+    path,
+    record: { name, version, file, bytes: body.byteLength, integrity: `sha512-${createHash('sha512').update(body).digest('base64')}` },
+  }
+}
+
+function writePackagedInstall(root: string, version = '0.3.0-rc.4'): { anchor: string; tarball: ReturnType<typeof makeTarball> } {
+  const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
+  mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version }))
+  const tarball = makeTarball(root, BUNDLE, version)
+  writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
+  writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
+    schemaVersion: 1, plugins: [{ ...tarball.record, meta: { title: { en: 'FWK models' }, description: { en: 'Models catalog' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' } }],
+  })}\n`)
+  return { anchor: join(packageDir, 'package.json'), tarball }
+}
+
+describe('bundled plugin descriptor', () => {
+  it('validates records and rejects duplicate names', () => {
+    const record = { name: BUNDLE, version: '1.0.0', file: 'a.tgz', bytes: 1, integrity: 'sha512-AA==' }
+    expect(parseBundledPluginSet({ schemaVersion: 1, plugins: [record] }).plugins).toEqual([record])
+    expect(() => parseBundledPluginSet({ schemaVersion: 1, plugins: [record, record] })).toThrow(BundledPluginError)
+    expect(() => parseBundledPluginSet({ schemaVersion: 2, plugins: [] })).toThrow(/invalid descriptor/)
+  })
+
+  it('verifies bytes and sha512 integrity and reports a corrupt tarball', () => {
+    const root = tmp()
+    const tarball = makeTarball(root, BUNDLE, '1.0.0')
+    expect(() => verifyBundledPluginTarball(tarball.record, root)).not.toThrow()
+    expect(() => verifyBundledPluginTarball({ ...tarball.record, bytes: 1 }, root)).toThrow(/integrity check failed/)
+    expect(() => verifyBundledPluginTarball({ ...tarball.record, file: 'missing.tgz' }, root)).toThrow(/missing tarball/)
+  })
+})
+
+describe('default Web/Desktop profile installation', () => {
+  it('links source workspace bundles into new Web profiles and respects a later removal', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE])
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(manifest.dsh.profile.bundles).toContain(BUNDLE)
+    expect(manifest.dependencies[BUNDLE]).toMatch(/^link:/)
+    expect(existsSync(join(dir, 'node_modules', ...BUNDLE.split('/'), 'package.json'))).toBe(true)
+    // A second run keeps the installed link and selection unchanged.
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    // Removing the dependency after the marker records it stays removed.
+    manifest.dependencies = Object.fromEntries(Object.entries(manifest.dependencies).filter(([name]) => name !== BUNDLE))
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== BUNDLE)
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, undefined, 2))
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    expect((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies).toEqual({})
+  })
+
+  it('does not default Headless, ACP, or SDK profiles', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    for (const profile of ['headless', 'acp', 'sdk']) {
+      const dir = writeProfile(root, profile)
+      expect(ensureDefaultBundledPlugins({ profileName: profile, profileDir: dir, installAnchor: anchor })).toEqual([])
+      const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+      expect(manifest.dependencies).toEqual({})
+    }
+  })
+
+  it('upgrades an installed default to the new DSH version while keeping a disabled selection off', () => {
+    const root = tmp()
+    let anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'desktop')
+    ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: dir, installAnchor: anchor })
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== BUNDLE)
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, undefined, 2))
+    anchor = writeWorkspaceBundle(root, '0.4.0')
+    expect(ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE])
+    const after = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
+    expect(after.dsh.profile.bundles).not.toContain(BUNDLE)
+    expect((JSON.parse(readFileSync(join(dir, 'node_modules', ...BUNDLE.split('/'), 'package.json'), 'utf8')) as { version: string }).version).toBe('0.4.0')
+  })
+
+  it('installs a packaged tarball into the profile, verifies integrity, and fails loudly when absent', () => {
+    const root = tmp()
+    const { anchor, tarball } = writePackagedInstall(root)
+    expect(readBundledPluginArtifacts(anchor)?.[0]?.tarball?.bytes).toBe(tarball.record.bytes)
+    expect(bundledPluginTarget(anchor, BUNDLE)).toMatchObject({ version: '0.3.0-rc.4', kind: 'tarball' })
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE])
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+    expect(manifest.dependencies[BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-models-test.tgz')
+    expect(existsSync(join(dir, 'plugin-packages', 'dsh-uitstalie-models-test.tgz'))).toBe(true)
+    expect((JSON.parse(readFileSync(join(dir, 'node_modules', ...BUNDLE.split('/'), 'package.json'), 'utf8')) as { version: string }).version).toBe('0.3.0-rc.4')
+
+    // Corrupting the packaged tarball fails explicitly instead of leaving a selected bundle without code.
+    writeFileSync(join(dirname(anchor), 'plugin-packages', 'dsh-uitstalie-models-test.tgz'), 'broken')
+    const other = writeProfile(tmp(), 'web')
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: other, installAnchor: anchor })).toThrow(/integrity check failed/)
+    rmSync(join(dirname(anchor), 'plugin-packages', 'bundled-plugins.json'))
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: other, installAnchor: anchor }))
+      .toThrow(/carries no plugin-packages\/bundled-plugins.json/)
+  })
+
+  it('rejects a selected default whose dependency was removed', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'web')
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    manifest.dsh.profile.bundles.push(BUNDLE)
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
+    writeFileSync(join(dir, '.dsh-bundled-plugins.json'), JSON.stringify({ schemaVersion: 1, plugins: { [BUNDLE]: { version: '0.3.0-rc.4' } } }))
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/selects .* but its dependency was removed/)
+  })
+})
+
+describe('cleanup path rules', () => {
+  it('resolves bundle-owned paths below the Harness home and rejects escapes', () => {
+    const root = tmp()
+    const entries = parseBundleCleanupEntries([
+      { id: 'models-cache', path: 'cache/models-dev.json', kind: 'file', title: 'Models cache' },
+    ])
+    expect(resolveCleanupPaths(root, entries)[0]?.absolute).toBe(join(root, 'cache', 'models-dev.json'))
+    for (const path of ['../outside', 'C:/outside', '/outside', 'cache/../../outside', '']) {
+      expect(() => resolveCleanupPaths(root, [{ ...entries[0]!, path }])).toThrow(BundledPluginError)
+    }
+  })
+
+  it('measures files and directory trees', () => {
+    const root = tmp()
+    const file = join(root, 'cache', 'models-dev.json')
+    mkdirSync(join(root, 'cache'), { recursive: true })
+    writeFileSync(file, '12345')
+    expect(measureCleanupPath(file)).toEqual({ bytes: 5, files: 1, exists: true })
+    expect(measureCleanupPath(join(root, 'absent'))).toEqual({ bytes: 0, files: 0, exists: false })
+  })
+})

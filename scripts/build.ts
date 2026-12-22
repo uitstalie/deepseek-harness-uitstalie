@@ -186,6 +186,7 @@ export function buildGates(
       gates.push(libraryGate(step, step.id === 'host-src' ? ['native', ...step.needs] : step.needs, env))
     }
     gates.push(pnpmGate('web', 'Web build', ['run', 'build:web'], ['client-bundle'], env))
+    gates.push(pnpmGate('plugin-packages', 'self-developed plugin tarballs', ['exec', 'tsx', 'scripts/build-plugin-packages.ts'], ['host-src', 'client-bundle'], env))
   }
   if (scope === 'typecheck') {
     for (const step of contractSteps(root, compiler, 'all')) gates.push(libraryGate(step, step.needs, env))

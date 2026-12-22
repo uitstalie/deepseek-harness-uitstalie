@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-models-dev` 给 Web 设置页加了一个分区：列出 models.dev 目录里的提供商，让你挑选并编辑它们的 provider 细节，然后把结果写入 `llm-pi-ai` 命名空间的 `providers` 字典。目录本身的拉取与缓存由 `dsh-models-dev` 负责；本包是它之上的浏览器界面，llm-plus 扩展把选中的提供商接到目录上。页面不包含 OAuth 面板。
+`dsh-client-ui-models-dev` 通过 `plugins.bundle.config` 提供 `@deepseek-ai/dsh-uitstalie-models` bundle 的配置页面：列出 models.dev 目录里的提供商，让你挑选并编辑它们的 provider 细节，然后把结果写入 `llm-pi-ai` 命名空间的 `providers` 字典。目录本身的拉取与缓存由 `dsh-models-dev` 负责；本包是它之上的浏览器界面，llm-plus 扩展把选中的提供商接到目录上。页面不包含 OAuth 面板，也不再注册 `settings.section`；Settings 把自研入口留给插件页面。
 
 ## 目录
 
@@ -25,7 +25,7 @@ kind: "package-reference"
 
 ### 出现在哪里
 
-该分区注册进设置界面，以提供商卡片的形式展示目录：每张卡给出提供商名、npm 方言、端点、凭据变量名与模型数量。搜索框可以缩小列表；目录里没有的提供商也可以手工添加。
+该页面注册到 Plugins 页的 `plugins.bundle.config` 插槽（键为 `@deepseek-ai/dsh-uitstalie-models`），因此只在 bundle 启用时显示在 FWK models bundle 的详情页。它以提供商卡片的形式展示目录：每张卡给出提供商名、npm 方言、端点、凭据变量名与模型数量。搜索框可以缩小列表；目录里没有的提供商也可以手工添加。
 
 ### 你能做什么
 

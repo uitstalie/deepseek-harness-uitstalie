@@ -1,0 +1,57 @@
+---
+description: "Source-build tarball artifacts for self-developed built-in plugin bundles: descriptor validation, local install targets, default Web/Desktop profile installation, and bundle-owned cleanup paths."
+kind: "package-reference"
+---
+
+# @deepseek-ai/dsh-bundled-plugins
+
+English | [中文](README.zh.md)
+
+## Summary
+
+`@deepseek-ai/dsh-bundled-plugins` reads the self-developed built-in plugin tarball set that the DSH source build stages in `plugin-packages/`. It validates the `name`, `version`, `file`, `bytes`, and `integrity` descriptor, resolves the local `file:` tarball or source-checkout `link:` target used by the Plugins catalog, installs the Web and Desktop default bundle as a profile dependency, upgrades the profile copy with the running DSH version, and validates bundle-declared cleanup paths below the Harness home. The tarballs stay outside the DSH dependency closure and runtime `node_modules` package set; the plugin manager, app-boot, and Desktop packaging read this package for that shared mechanism.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Understand the implementation](#understand-the-implementation)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+`readBundledPluginArtifacts(installAnchor)` returns the tarball artifacts a packaged DSH installation carries, or workspace link targets for a source checkout. `bundledPluginTarget(installAnchor, name)` verifies the tarball bytes and integrity and returns the local install spec. `ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` installs the Web/Desktop default bundle on first use, records it in `.dsh-bundled-plugins.json`, upgrades an installed dependency to the running DSH version, and leaves an explicit user removal untouched. A selected bundle without its dependency fails with a `BundledPluginError`.
+
+`parseBundleCleanupEntries`, `resolveCleanupPaths`, and `measureCleanupPath` implement the bounded cleanup metadata shared with the plugin-manager uninstall plan. Paths are relative to the Harness home; absolute paths, `..` segments, and paths outside the home are rejected.
+
+<a id="understand-the-implementation"></a>
+## Understand the implementation
+
+<details>
+<summary>Implementation internals — click to expand</summary>
+
+Packaged installations are recognized by the `node_modules/@deepseek-ai/dsh` layout. The descriptor is read from `plugin-packages/bundled-plugins.json` beside the runtime or inside the DSH package. A source checkout is recognized by the real `apps/cli/package.json` anchor and the `@deepseek-ai/dsh-root` workspace manifest; default bundles resolve to `link:<workspace package directory>` there. Tarball materialization extracts a verified tarball under `profile/node_modules/<name>` and copies the tarball into `profile/plugin-packages/`; the profile manifest records a `file:` dependency.
+
+</details>
+
+-----
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **One default bundle today** — the Web and Desktop default list names the `@deepseek-ai/dsh-uitstalie-models` bundle; other self-developed bundles join the same list as they are split out.
+- **No dependency graph for external bundles** — `dsh.bundle.requires` is not introduced; the models bundle has no self-developed dependency and bundles its three packages inside its tarball.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

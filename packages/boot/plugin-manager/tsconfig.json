@@ -24,6 +24,9 @@
       "path": "../app-boot"
     },
     {
+      "path": "../../util/bundled-plugins"
+    },
+    {
       "path": "../../util/official-bundles"
     },
     {

@@ -30,6 +30,9 @@
       "path": "../../util/official-bundles"
     },
     {
+      "path": "../../util/bundled-plugins"
+    },
+    {
       "path": "../../util/package-manifest"
     },
     {

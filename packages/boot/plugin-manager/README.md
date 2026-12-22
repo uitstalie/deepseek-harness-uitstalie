@@ -115,6 +115,8 @@ Detail documents and their images look up only the named bundle. An installed bu
 
 Failures: `plugin-manager/unknown-bundle` for a bundle `listBundles()` does not list or whose directory cannot be resolved, `plugin-manager/invalid-language`, and `plugin-manager/detail-unavailable` with `reason` `too-large`, `network`, or `invalid` for a malformed locale file or `meta.detail`, or a named file that does not exist. The image route answers them with 404, 413, 502, and 400.
 
+Self-developed built-in plugin bundles are offered from the source-build tarball descriptor in `plugin-packages/` through [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.md). `listBundles` marks such a bundle `bundled: true`, embeds its offline display metadata, and carries its local `installTarget`: an absolute `file:` tarball for a packaged installation or a `link:` workspace directory for a source checkout. Installing that local tarball copies it into the profile-owned `plugin-packages/` directory and records a profile-relative `file:` dependency; Web and Desktop profiles install and select the models bundle by default on load, upgrade it with the running DSH version, and fail loudly when its packaged artifact is missing or corrupt. `bundleUninstallPlan(name)` returns the bundle rows, overrides, dependents, plugin-declared cleanup paths below the Harness home with measured sizes, the profile-owned tarball copy, and shared data that is always preserved; every cleanup item defaults to kept. `removeBundle(name, { cleanup })` removes the selection and profile dependency, then deletes only the selected cleanup ids and never shared data.
+
 -----
 
 <a id="understand-the-implementation"></a>

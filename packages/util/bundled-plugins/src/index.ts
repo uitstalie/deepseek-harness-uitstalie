@@ -1,0 +1,595 @@
+/**
+ * Build-produced tarball artifacts for self-developed built-in plugin bundles.
+ *
+ * A packaged DSH installation carries its self-developed plugin tarballs and a descriptor
+ * (`name`, `version`, `file`, `bytes`, `integrity`) beside its runtime, outside the dependency
+ * closure. A source checkout resolves the same bundle to a workspace directory link. This
+ * package reads both forms, verifies tarball integrity, resolves the local install target used
+ * by the Plugins catalog, and installs Web/Desktop defaults as profile dependencies.
+ *
+ * @module @deepseek-ai/dsh-bundled-plugins
+ */
+
+import { createHash } from 'node:crypto'
+import {
+  existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
+  symlinkSync, writeFileSync,
+} from 'node:fs'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import type { DshBundleCleanupEntry } from '@deepseek-ai/dsh-package-manifest'
+import { HarnessError } from '@deepseek-ai/dsh-error'
+
+/** Directory beside the running DSH package that carries bundled plugin tarballs. */
+export const BUNDLED_PLUGINS_DIR = 'plugin-packages'
+
+/** Descriptor file naming every self-developed built-in plugin tarball. */
+export const BUNDLED_PLUGINS_DESCRIPTOR = 'bundled-plugins.json'
+
+/** Marker recording the self-developed default plugins a profile already received. */
+export const PROFILE_BUNDLED_PLUGINS_FILE = '.dsh-bundled-plugins.json'
+
+/** Self-developed bundle installed and selected by default in these shipped profile names. */
+export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>> = {
+  web: ['@deepseek-ai/dsh-uitstalie-models'],
+  desktop: ['@deepseek-ai/dsh-uitstalie-models'],
+}
+
+/** One tarball in the self-developed built-in plugin artifact set. */
+export interface BundledPluginRecord {
+  readonly name: string
+  readonly version: string
+  readonly file: string
+  readonly bytes: number
+  readonly integrity: string
+  /** Embedded offline display metadata copied from the bundle package at build time. */
+  readonly meta?: {
+    readonly title: { readonly en: string; readonly [locale: string]: string }
+    readonly description: { readonly en: string; readonly [locale: string]: string }
+    readonly icon: string
+  }
+}
+
+/** Descriptor placed beside the tarballs in `plugin-packages`. */
+export interface BundledPluginSet {
+  readonly schemaVersion: 1
+  readonly plugins: readonly BundledPluginRecord[]
+}
+
+/** One bundle the running installation offers from its source build or a source checkout. */
+export interface BundledPluginArtifact {
+  readonly name: string
+  readonly version: string
+  readonly meta?: BundledPluginRecord['meta']
+  /** Packaged tarball form; absent for a source checkout link target. */
+  readonly tarball?: BundledPluginRecord & { readonly path: string }
+  /** Absolute workspace package directory used by source Web and development Desktop. */
+  readonly directory?: string
+}
+
+/** Resolved local install target for one bundled plugin. */
+export interface BundledPluginTarget {
+  readonly name: string
+  readonly version: string
+  /** Package-manager spec: an absolute `file:` tarball or a source `link:` directory. */
+  readonly spec: string
+  readonly kind: 'tarball' | 'link'
+}
+
+/** One cleanup entry a bundle declares for its own data below `$DSH_HOME`. */
+export type BundleCleanupEntry = DshBundleCleanupEntry
+
+/** Failure reading or installing a self-developed bundled plugin artifact. */
+export class BundledPluginError extends HarnessError {
+  /**
+   * @param message - Explicit user-facing diagnostic.
+   * @param code - Stable error code for callers and tests.
+   */
+  constructor(message: string, override readonly code: 'missing-descriptor' | 'invalid-descriptor' | 'missing-tarball' | 'integrity' | 'materialize' | 'selected-without-code' | 'invalid-cleanup') {
+    super(message, code)
+    this.name = 'BundledPluginError'
+  }
+}
+
+const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/[a-z0-9][a-z0-9._~-]*|[a-z0-9][a-z0-9._~-]*)$/u
+const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+_-]*$/u
+const FILE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*\.tgz$/u
+const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/u
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readJson(path: string): unknown {
+  const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  return value
+}
+
+/**
+ * Validate a `bundled-plugins.json` descriptor.
+ * @param value - Parsed descriptor JSON.
+ * @returns The normalized descriptor in name order.
+ * @throws {BundledPluginError} For a malformed descriptor or duplicate name/file.
+ */
+export function parseBundledPluginSet(value: unknown): BundledPluginSet {
+  if (!isRecord(value) || value.schemaVersion !== 1 || !Array.isArray(value.plugins)) {
+    throw new BundledPluginError('bundled-plugins: invalid descriptor', 'invalid-descriptor')
+  }
+  const plugins = value.plugins.map((entry): BundledPluginRecord => {
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !PACKAGE_NAME.test(entry.name)
+      || typeof entry.version !== 'string' || !VERSION.test(entry.version)
+      || typeof entry.file !== 'string' || !FILE.test(entry.file)
+      || typeof entry.bytes !== 'number' || !Number.isSafeInteger(entry.bytes) || entry.bytes < 0
+      || typeof entry.integrity !== 'string' || !INTEGRITY.test(entry.integrity)) {
+      throw new BundledPluginError('bundled-plugins: invalid plugin record', 'invalid-descriptor')
+    }
+    let meta: BundledPluginRecord['meta']
+    if (entry.meta !== undefined) {
+      if (!isRecord(entry.meta) || !isRecord(entry.meta.title) || !isRecord(entry.meta.description)
+        || typeof entry.meta.title.en !== 'string' || typeof entry.meta.description.en !== 'string'
+        || typeof entry.meta.icon !== 'string' || !entry.meta.icon.startsWith('data:image/')) {
+        throw new BundledPluginError('bundled-plugins: invalid plugin metadata', 'invalid-descriptor')
+      }
+      meta = {
+        title: entry.meta.title as Record<string, string> & { en: string },
+        description: entry.meta.description as Record<string, string> & { en: string },
+        icon: entry.meta.icon,
+      }
+    }
+    return { name: entry.name, version: entry.version, file: entry.file, bytes: entry.bytes, integrity: entry.integrity,
+      ...meta === undefined ? {} : { meta } }
+  })
+  const names = new Set(plugins.map(entry => entry.name))
+  const files = new Set(plugins.map(entry => entry.file))
+  if (names.size !== plugins.length || files.size !== plugins.length) {
+    throw new BundledPluginError('bundled-plugins: duplicate package name or filename', 'invalid-descriptor')
+  }
+  return { schemaVersion: 1, plugins: [...plugins].sort((left, right) => left.name.localeCompare(right.name)) }
+}
+
+/** Resolve the installation as a source checkout root, when its anchor is `<root>/apps/cli/package.json`. */
+function sourceCheckoutRoot(installAnchor: string): string | undefined {
+  let anchor: string
+  try { anchor = realpathSync(installAnchor) } catch (_error) { return undefined }
+  const root = resolve(dirname(anchor), '..', '..')
+  if (anchor !== join(root, 'apps', 'cli', 'package.json')) return undefined
+  try {
+    const rootIsh = readJson(join(root, 'package.json'))
+    const cli = readJson(anchor)
+    if (!isRecord(rootIsh) || rootIsh.name !== '@deepseek-ai/dsh-root') return undefined
+    if (!isRecord(cli) || cli.name !== '@deepseek-ai/dsh' || !isRecord(cli.dependencies)
+      || !Object.values(cli.dependencies).some(value => typeof value === 'string' && value.startsWith('workspace:'))) return undefined
+    return root
+  } catch (_error) { return undefined }
+}
+
+/** Whether the anchor uses the installed `node_modules/@deepseek-ai/dsh` layout of a packaged DSH. */
+function packagedInstallation(installAnchor: string): boolean {
+  const parts = installAnchor.replaceAll('\\', '/').split('/')
+  return parts.at(-1) === 'package.json' && parts.at(-2) === 'dsh' && parts.at(-3) === '@deepseek-ai' && parts.at(-4) === 'node_modules'
+}
+
+/** Candidate directories that may hold the bundled-plugin descriptor, in lookup order. */
+function descriptorDirectories(installAnchor: string): string[] {
+  const packageDir = dirname(installAnchor)
+  const runtimeRoot = resolve(packageDir, '..', '..', '..')
+  return [...new Set([join(runtimeRoot, BUNDLED_PLUGINS_DIR), join(packageDir, BUNDLED_PLUGINS_DIR)])]
+}
+
+/**
+ * Locate the self-developed plugin artifact set the running installation offers.
+ * Source checkouts resolve workspace directories; packaged installations read their tarball descriptor.
+ * @param installAnchor - Absolute package.json path of the running `@deepseek-ai/dsh`.
+ * @returns The artifacts offered by this installation, or undefined for a test installation that carries neither form.
+ */
+export function readBundledPluginArtifacts(installAnchor: string): readonly BundledPluginArtifact[] | undefined {
+  const root = sourceCheckoutRoot(installAnchor)
+  if (root !== undefined) {
+    const defaults = new Set(Object.values(DEFAULT_BUNDLED_PLUGINS).flat())
+    const artifacts: BundledPluginArtifact[] = []
+    for (const name of defaults) {
+      const matches = globSync('packages/*/*/package.json', { cwd: root })
+        .map(file => ({ file: join(root, file), manifest: readJson(join(root, file)) }))
+        .filter(entry => isRecord(entry.manifest) && entry.manifest.name === name)
+      const selected = matches[0]
+      if (matches.length !== 1 || selected === undefined || !isRecord(selected.manifest)) continue
+      if (typeof selected.manifest.version !== 'string' || !isRecord(selected.manifest.dsh)
+        || !isRecord(selected.manifest.dsh.bundle) || selected.manifest.dsh.bundle.patch === undefined) continue
+      const directory = realpathSync(dirname(selected.file))
+      const meta = readWorkspaceBundleMeta(directory, selected.manifest)
+      artifacts.push({ name, version: selected.manifest.version, directory, ...meta === undefined ? {} : { meta } })
+    }
+    return artifacts
+  }
+  for (const directory of descriptorDirectories(installAnchor)) {
+    const descriptor = join(directory, BUNDLED_PLUGINS_DESCRIPTOR)
+    if (!existsSync(descriptor)) continue
+    let set: BundledPluginSet
+    try { set = parseBundledPluginSet(readJson(descriptor)) } catch (error) {
+      if (error instanceof BundledPluginError) throw error
+      throw new BundledPluginError(`bundled-plugins: cannot read ${descriptor}: ${String(error)}`, 'invalid-descriptor')
+    }
+    return set.plugins.map(record => ({
+      name: record.name, version: record.version, ...record.meta === undefined ? {} : { meta: record.meta },
+      tarball: { ...record, path: join(directory, record.file) },
+    }))
+  }
+  return undefined
+}
+
+/** Read offline display metadata from a source workspace bundle directory. */
+function readWorkspaceBundleMeta(directory: string, manifest: Record<string, unknown>): BundledPluginRecord['meta'] {
+  if (typeof manifest.icon !== 'string') return undefined
+  const iconPath = resolve(directory, manifest.icon)
+  if (!existsSync(iconPath)) return undefined
+  const extension = iconPath.slice(iconPath.lastIndexOf('.') + 1).toLowerCase()
+  let mime = 'jpeg'
+  if (extension === 'svg') mime = 'svg+xml'
+  else if (extension === 'png') mime = 'png'
+  else if (extension === 'webp') mime = 'webp'
+  const icon = `data:image/${mime};base64,${readFileSync(iconPath).toString('base64')}`
+  const title: Record<string, string> = {}
+  const description: Record<string, string> = {}
+  const localeDir = join(directory, 'locale')
+  if (!existsSync(localeDir)) return undefined
+  for (const entry of readdirSync(localeDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+    const language = entry.name.slice(0, -'.json'.length)
+    let locale: unknown
+    try { locale = readJson(join(localeDir, entry.name)) } catch (_error) {
+      // An unreadable locale file contributes no metadata; English still decides whether metadata exists.
+      continue
+    }
+    if (!isRecord(locale) || !isRecord(locale.meta)) continue
+    if (typeof locale.meta.title === 'string') title[language] = locale.meta.title
+    if (typeof locale.meta.description === 'string') description[language] = locale.meta.description
+  }
+  if (title.en === undefined || description.en === undefined) return undefined
+  return {
+    title: title as Record<string, string> & { en: string },
+    description: description as Record<string, string> & { en: string },
+    icon,
+  }
+}
+
+/**
+ * Verify bytes and sha512 integrity of one packaged bundled-plugin tarball.
+ * @param record - Descriptor record naming the file.
+ * @param directory - Directory containing the tarball.
+ * @returns The tarball's absolute path.
+ * @throws {BundledPluginError} When the file is absent, not regular, or its bytes/integrity differ.
+ */
+export function verifyBundledPluginTarball(record: BundledPluginRecord, directory: string): string {
+  const path = join(directory, record.file)
+  let stat
+  try { stat = lstatSync(path) } catch (_error) {
+    throw new BundledPluginError(`bundled-plugins: missing tarball ${record.file} for ${record.name}@${record.version}`, 'missing-tarball')
+  }
+  if (!stat.isFile()) throw new BundledPluginError(`bundled-plugins: ${record.file} is not a regular file`, 'missing-tarball')
+  const body = readFileSync(path)
+  const integrity = `sha512-${createHash('sha512').update(body).digest('base64')}`
+  if (body.byteLength !== record.bytes || integrity !== record.integrity) {
+    throw new BundledPluginError(`bundled-plugins: integrity check failed for ${record.file} (${record.name}@${record.version})`, 'integrity')
+  }
+  return path
+}
+
+/**
+ * Resolve the local install spec of one self-developed bundled plugin.
+ * @param installAnchor - Absolute package.json path of the running `@deepseek-ai/dsh`.
+ * @param name - Bundle package name.
+ * @returns The target spec and exact version, or undefined when this installation does not offer the bundle.
+ * @throws {BundledPluginError} When the packaged tarball fails validation.
+ */
+export function bundledPluginTarget(installAnchor: string, name: string): BundledPluginTarget | undefined {
+  const artifacts = readBundledPluginArtifacts(installAnchor)
+  const artifact = artifacts?.find(item => item.name === name)
+  if (artifact === undefined) return undefined
+  if (artifact.directory !== undefined) {
+    return { name, version: artifact.version, spec: `link:${artifact.directory}`, kind: 'link' }
+  }
+  if (artifact.tarball === undefined) return undefined
+  const directory = dirname(artifact.tarball.path)
+  const path = verifyBundledPluginTarball(artifact.tarball, directory)
+  return { name, version: artifact.version, spec: `file:${path}`, kind: 'tarball' }
+}
+
+/**
+ * Default bundled plugin package names for one shipped profile name.
+ * @param profileName - Shipped profile directory name, such as `web` or `desktop`.
+ * @returns Bundle package names the profile installs by default; empty for other profiles.
+ */
+export function defaultBundledPluginsFor(profileName: string): readonly string[] {
+  return DEFAULT_BUNDLED_PLUGINS[profileName] ?? []
+}
+
+interface ProfileManifestShape {
+  name?: string
+  private?: boolean
+  dependencies?: Record<string, string>
+  dsh?: { profile?: { bundles?: string[] }; [key: string]: unknown }
+  [key: string]: unknown
+}
+
+function writeJsonAtomic(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true })
+  const temporary = `${path}.${process.pid}.${Date.now()}.tmp`
+  writeFileSync(temporary, `${JSON.stringify(value, undefined, 2)}\n`, { mode: 0o600 })
+  renameSync(temporary, path)
+}
+
+interface ProfileMarker {
+  schemaVersion?: 1
+  plugins?: Record<string, { version?: string; spec?: string; kind?: string }>
+}
+
+function readMarker(path: string): ProfileMarker {
+  if (!existsSync(path)) return {}
+  try {
+    const value = readJson(path)
+    if (!isRecord(value)) return {}
+    return value
+  } catch (error) {
+    throw new BundledPluginError(`bundled-plugins: profile marker ${path} is unreadable: ${String(error)}`, 'invalid-descriptor')
+  }
+}
+
+/** Extract the bundled tarball beneath `node_modules/<name>` as the npm package directory. */
+function materializeTarball(tarball: string, profileDir: string, record: BundledPluginRecord): void {
+  const destination = join(profileDir, 'node_modules', ...record.name.split('/'))
+  const staging = join(profileDir, `.bundled-plugins-staging-${process.pid}-${Date.now()}`)
+  rmSync(staging, { recursive: true, force: true })
+  mkdirSync(staging, { recursive: true })
+  try {
+    const result = spawnSync('tar', ['-xzf', tarball, '-C', staging], { encoding: 'utf8' })
+    if (result.status !== 0) {
+      const detail = result.stderr.trim() !== '' ? result.stderr.trim() : String(result.error ?? '')
+      throw new BundledPluginError(`bundled-plugins: cannot extract ${record.file}: ${detail}`, 'materialize')
+    }
+    const extracted = join(staging, 'package')
+    let manifest: unknown
+    try { manifest = readJson(join(extracted, 'package.json')) } catch (error) {
+      throw new BundledPluginError(`bundled-plugins: extracted ${record.file} has no readable package.json: ${String(error)}`, 'materialize')
+    }
+    if (!isRecord(manifest) || manifest.name !== record.name || manifest.version !== record.version) {
+      throw new BundledPluginError(`bundled-plugins: extracted ${record.file} is not ${record.name}@${record.version}`, 'materialize')
+    }
+    mkdirSync(dirname(destination), { recursive: true })
+    const backup = `${destination}.old-${process.pid}-${Date.now()}`
+    const hadDestination = existsSync(destination)
+    if (hadDestination) renameSync(destination, backup)
+    try {
+      renameSync(extracted, destination)
+    } catch (error) {
+      if (hadDestination) renameSync(backup, destination)
+      throw new BundledPluginError(`bundled-plugins: cannot place ${record.name} in the profile: ${String(error)}`, 'materialize')
+    }
+    if (hadDestination) rmSync(backup, { recursive: true, force: true })
+  } finally {
+    rmSync(staging, { recursive: true, force: true })
+  }
+}
+
+/** Link a source workspace bundle directory as the profile package. */
+function materializeLink(directory: string, profileDir: string, name: string, version: string): void {
+  const destination = join(profileDir, 'node_modules', ...name.split('/'))
+  mkdirSync(dirname(destination), { recursive: true })
+  if (existsSync(destination)) {
+    const manifest = join(destination, 'package.json')
+    let current: unknown
+    try { current = readJson(manifest) } catch (_error) {
+      // An unreadable existing link is replaced below.
+      current = undefined
+    }
+    if (isRecord(current) && current.name === name && current.version === version) return
+    rmSync(destination, { recursive: true, force: true })
+  }
+  symlinkSync(directory, destination, process.platform === 'win32' ? 'junction' : 'dir')
+}
+
+function copyTarball(source: string, profileDir: string, file: string): string {
+  const directory = join(profileDir, BUNDLED_PLUGINS_DIR)
+  mkdirSync(directory, { recursive: true })
+  const destination = join(directory, file)
+  if (existsSync(destination)) {
+    const sourceBody = readFileSync(source)
+    const currentBody = readFileSync(destination)
+    if (sourceBody.equals(currentBody)) return destination
+  }
+  const temporary = `${destination}.${process.pid}.${Date.now()}.tmp`
+  writeFileSync(temporary, readFileSync(source))
+  renameSync(temporary, destination)
+  return destination
+}
+
+/**
+ * Install or migrate the self-developed default plugins of a Web or Desktop profile.
+ *
+ * A new profile receives the bundle as a profile dependency, its local target materialized under
+ * `node_modules`, and its name appended to `dsh.profile.bundles`. A profile that already recorded
+ * the default keeps a user's removal. An installed dependency follows the running DSH version:
+ * the tarball copy and package directory are replaced and the recorded `file:` dependency updated.
+ * A selected bundle whose dependency or package files are missing fails explicitly.
+ * @param options - Profile name, profile directory, and the running installation anchor.
+ * @returns Names of plugins installed or upgraded by this call.
+ * @throws {BundledPluginError} When a packaged artifact is missing or invalid, or an installed default cannot be materialized.
+ */
+export function ensureDefaultBundledPlugins(options: {
+  readonly profileName: string
+  readonly profileDir: string
+  readonly installAnchor: string
+}): readonly string[] {
+  const wanted = defaultBundledPluginsFor(options.profileName)
+  if (wanted.length === 0) return []
+  const manifestPath = join(options.profileDir, 'package.json')
+  if (!existsSync(manifestPath)) return []
+  const markerPath = join(options.profileDir, PROFILE_BUNDLED_PLUGINS_FILE)
+  const marker = readMarker(markerPath)
+  const artifacts = readBundledPluginArtifacts(options.installAnchor)
+  const installedLayout = packagedInstallation(options.installAnchor)
+  const source = sourceCheckoutRoot(options.installAnchor) !== undefined
+  if (artifacts === undefined) {
+    if (installedLayout) {
+      throw new BundledPluginError(`bundled-plugins: packaged DSH installation at ${options.installAnchor} carries no ${BUNDLED_PLUGINS_DIR}/${BUNDLED_PLUGINS_DESCRIPTOR}`, 'missing-descriptor')
+    }
+    return []
+  }
+  if ((installedLayout || source) && artifacts.length === 0) {
+    throw new BundledPluginError('bundled-plugins: the installation offers no self-developed plugin artifacts', 'missing-descriptor')
+  }
+  let manifest: ProfileManifestShape
+  try {
+    const parsed = readJson(manifestPath)
+    if (!isRecord(parsed)) throw /* plain-error: wrapped as invalid-descriptor below */ new Error('manifest is not an object')
+    manifest = parsed
+  } catch (error) {
+    throw new BundledPluginError(`bundled-plugins: cannot read profile manifest ${manifestPath}: ${String(error)}`, 'invalid-descriptor')
+  }
+  manifest.dependencies ??= {}
+  manifest.dsh ??= {}
+  manifest.dsh.profile ??= {}
+  manifest.dsh.profile.bundles ??= []
+  const bundles = manifest.dsh.profile.bundles
+  const plugins = marker.plugins ?? {}
+  const changed: string[] = []
+  let manifestChanged = false
+  let markerChanged = false
+  for (const name of wanted) {
+    const artifact = artifacts.find(item => item.name === name)
+    if (artifact === undefined) {
+      if (marker.plugins?.[name] !== undefined && manifest.dependencies[name] !== undefined) {
+        throw new BundledPluginError(`bundled-plugins: bundled plugin ${name} is missing from this DSH installation`, 'missing-tarball')
+      }
+      continue
+    }
+    const dependency = manifest.dependencies[name]
+    const hadDependency = dependency !== undefined
+    const selected = bundles.includes(name)
+    const recorded = plugins[name]
+    if (recorded === undefined && dependency === undefined) {
+      // First installation: materialize the target, then record the file:/link: dependency and selection.
+    } else if (recorded !== undefined && dependency === undefined) {
+      if (selected) {
+        throw new BundledPluginError(`bundled-plugins: profile ${options.profileName} selects ${name} but its dependency was removed; reinstall it from the Plugins catalog or deselect it`, 'selected-without-code')
+      }
+      continue
+    }
+    let spec: string
+    let kind: 'tarball' | 'link'
+    if (artifact.directory !== undefined) {
+      spec = `link:${artifact.directory}`
+      kind = 'link'
+      materializeLink(artifact.directory, options.profileDir, name, artifact.version)
+    } else if (artifact.tarball !== undefined) {
+      const directory = dirname(artifact.tarball.path)
+      const tarball = verifyBundledPluginTarball(artifact.tarball, directory)
+      const copied = copyTarball(tarball, options.profileDir, artifact.tarball.file)
+      materializeTarball(copied, options.profileDir, artifact.tarball)
+      spec = `file:./${BUNDLED_PLUGINS_DIR}/${artifact.tarball.file}`
+      kind = 'tarball'
+    } else {
+      throw new BundledPluginError(`bundled-plugins: ${name} has no installable artifact`, 'missing-tarball')
+    }
+    if (dependency !== spec) {
+      manifest.dependencies[name] = spec
+      manifestChanged = true
+    }
+    const upgrading = recorded !== undefined && (recorded.version !== artifact.version || recorded.spec !== spec)
+    if (recorded === undefined || upgrading) {
+      if (recorded === undefined && !hadDependency && !selected) {
+        bundles.push(name)
+        manifestChanged = true
+      }
+      plugins[name] = { version: artifact.version, spec, kind }
+      markerChanged = true
+      changed.push(name)
+    } else if (!existsSync(join(options.profileDir, 'node_modules', ...name.split('/'), 'package.json'))) {
+      throw new BundledPluginError(`bundled-plugins: profile ${options.profileName} records ${name}@${artifact.version} but its package files are missing; reinstall it from the Plugins catalog`, 'selected-without-code')
+    }
+  }
+  if (manifestChanged) writeJsonAtomic(manifestPath, manifest)
+  if (markerChanged || !existsSync(markerPath)) {
+    writeJsonAtomic(markerPath, { schemaVersion: 1, plugins })
+  }
+  return changed
+}
+
+/**
+ * Convert declared cleanup paths into safe absolute paths below the Harness home.
+ * @param home - Harness home root.
+ * @param entries - Cleanup entries declared by a bundle.
+ * @returns Absolute paths with validated containment.
+ * @throws {BundledPluginError} For an absolute path, traversal, or a path outside the Harness home.
+ */
+export function resolveCleanupPaths(
+  home: string,
+  entries: readonly BundleCleanupEntry[],
+): readonly (BundleCleanupEntry & { readonly absolute: string })[] {
+  const root = resolve(home)
+  const ids = new Set<string>()
+  return entries.map((entry) => {
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u.test(entry.id) || ids.has(entry.id)) {
+      throw new BundledPluginError(`bundled-plugins: invalid or duplicate cleanup id ${JSON.stringify(entry.id)}`, 'invalid-cleanup')
+    }
+    ids.add(entry.id)
+    if (entry.path === '' || isAbsolute(entry.path) || entry.path.includes('\\') || entry.path.includes(':')) {
+      throw new BundledPluginError(`bundled-plugins: cleanup path ${JSON.stringify(entry.path)} must be relative to the Harness home`, 'invalid-cleanup')
+    }
+    const parts = entry.path.split('/')
+    if (parts.some(part => part === '' || part === '.' || part === '..')) {
+      throw new BundledPluginError(`bundled-plugins: cleanup path ${JSON.stringify(entry.path)} escapes the Harness home`, 'invalid-cleanup')
+    }
+    const absolute = resolve(root, ...parts)
+    const normalized = relative(root, absolute)
+    if (normalized === '' || normalized.startsWith('..') || isAbsolute(normalized) || !absolute.startsWith(root + sep)) {
+      throw new BundledPluginError(`bundled-plugins: cleanup path ${JSON.stringify(entry.path)} is outside the Harness home`, 'invalid-cleanup')
+    }
+    return { ...entry, absolute }
+  })
+}
+
+/**
+ * Measure a regular file or directory tree without following links outside it.
+ * @param path - Absolute path to measure.
+ * @returns Total bytes and file count; zero when absent.
+ */
+export function measureCleanupPath(path: string): { bytes: number; files: number; exists: boolean } {
+  let stat
+  try { stat = lstatSync(path) } catch (_error) { return { bytes: 0, files: 0, exists: false } }
+  if (stat.isFile()) return { bytes: stat.size, files: 1, exists: true }
+  if (!stat.isDirectory()) return { bytes: 0, files: 0, exists: true }
+  let bytes = 0
+  let files = 0
+  const visit = (directory: string): void => {
+    const entries = readdirSync(directory, { withFileTypes: true })
+    for (const entry of entries) {
+      const child = join(directory, entry.name)
+      let childStat
+      try { childStat = lstatSync(child) } catch (_error) { continue }
+      if (childStat.isSymbolicLink()) continue
+      if (childStat.isDirectory()) visit(child)
+      else if (childStat.isFile()) { bytes += childStat.size; files += 1 }
+    }
+  }
+  visit(path)
+  return { bytes, files, exists: true }
+}
+
+/**
+ * Validate bundle cleanup metadata from a bundle's `package.json` `dsh.bundle.cleanup` declaration.
+ * @param value - Raw declaration value.
+ * @returns Validated entries; empty when absent.
+ * @throws {BundledPluginError} For a malformed declaration.
+ */
+export function parseBundleCleanupEntries(value: unknown): readonly BundleCleanupEntry[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) throw new BundledPluginError('bundled-plugins: dsh.bundle.cleanup must be an array', 'invalid-cleanup')
+  return value.map((entry) => {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || typeof entry.path !== 'string'
+      || (entry.kind !== 'file' && entry.kind !== 'directory')
+      || (typeof entry.title !== 'string' && !(isRecord(entry.title) && typeof entry.title.en === 'string'))) {
+      throw new BundledPluginError('bundled-plugins: invalid dsh.bundle.cleanup entry', 'invalid-cleanup')
+    }
+    return { id: entry.id, path: entry.path, kind: entry.kind, title: entry.title as BundleCleanupEntry['title'] }
+  })
+}

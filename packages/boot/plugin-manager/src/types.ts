@@ -111,6 +111,8 @@ export interface BundleInfo {
    */
   selectedByDefault: boolean
   removable: boolean
+  /** Whether the running DSH installation offers this bundle as a self-developed built-in local artifact target. */
+  bundled?: boolean
   /**
    * How `updateBundle` replaces the bundle, absent when it cannot: `registry` for a third-party profile dependency saved
    * as a registry spec under its own name, whose newer versions `listVersions` reads; `git` for one saved as a Git spec
@@ -124,6 +126,50 @@ export interface BundleInfo {
   rows: BundleRowInfo[]
   /** Ids of rows the bundle's patch changes without declaring them: the built-in rows it configures or disables. */
   overrides: string[]
+}
+
+/** One optional deletion shown by the removal cleanup plan. */
+export interface BundleCleanupItem {
+  /** Identifier passed back in `RemoveBundleOptions.cleanup`. */
+  readonly id: string
+  /** Source of the cleanup entry: profile-owned tarball or plugin-declared data path. */
+  readonly kind: 'profile-tarball' | 'owned-data'
+  /** Filesystem entry kind to remove when selected. */
+  readonly targetKind: 'file' | 'directory'
+  /** User-facing label; plugin-declared titles may be localized objects. */
+  readonly label: string | { readonly en: string; readonly [locale: string]: string }
+  /** Absolute path below a verified known root. */
+  readonly path: string
+  /** Measured bytes occupied now; zero when absent. */
+  readonly bytes: number
+  /** Whether the path exists now. */
+  readonly exists: boolean
+  /** Always false: removal keeps this item unless the person explicitly selects it. */
+  readonly defaultDelete: false
+}
+
+/** What an uninstall removes and what optional cleanup it offers; shared data is never offered for deletion. */
+export interface BundleUninstallPlan {
+  readonly name: string
+  readonly version?: string
+  /** Declared rows the bundle inserts. */
+  readonly rows: readonly { readonly rowId: string; readonly moduleName: string }[]
+  /** Existing rows the bundle's patch changes or disables. */
+  readonly overrides: readonly string[]
+  /** Enabled bundles that require this bundle; empty while no self-developed plugin declares `requires`. */
+  readonly dependents: readonly string[]
+  /** Enabled bundles this bundle requires; empty while no self-developed plugin declares `requires`. */
+  readonly dependencies: readonly string[]
+  /** Optional plugin-owned items the person may select for deletion; all are kept by default. */
+  readonly cleanup: readonly BundleCleanupItem[]
+  /** Shared data identifiers that removal never deletes. */
+  readonly preserved: readonly string[]
+}
+
+/** Optional cleanup chosen in the uninstall confirmation. */
+export interface RemoveBundleOptions {
+  /** Cleanup item ids from `bundleUninstallPlan()`; omitted keeps settings, data, and the tarball copy. */
+  readonly cleanup?: readonly string[]
 }
 
 /** A registry to install from: an http(s) URL, or null for the one pnpm's own configuration names. */

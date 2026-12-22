@@ -37,6 +37,9 @@ import { PluginsSettingsLink, type PluginsSettingsLinkInjected } from './Plugins
 import { configLedgerSource } from './config-ledger.ts'
 import { tabLedgerSource } from './tab-ledger.ts'
 import { createSectionLedger, type PluginSectionRegistry } from './section-ledger.ts'
+import {
+  BUNDLED_PLUGIN_SECTION, BundledPluginCatalogDetail, createBundledPluginSectionSource, type BundledPluginDetailFace,
+} from './bundled-plugin-catalog.tsx'
 import { PluginManagerController } from './manager-store.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type PluginManagerLocaleKey } from './locales.ts'
 import { createNavigationStore, MINE_SIDEBAR_WIDTH_STORAGE_KEY } from './navigation-store.ts'
@@ -138,6 +141,17 @@ export function apply(ctx: ClientContext): void {
   // page declares here, so the page never names a configurable plugin.
   const configLedger = configLedgerSource(ctx)
   const face = controller.inject(configLedger, tabLedgerSource(ctx), text => ctx.locale.resolveText(text))
+  const bundledSection = createBundledPluginSectionSource({
+    t, hook: face.hooks.pluginManager, resolveText: text => ctx.locale.resolveText(text),
+  })
+  ctx.effect(() => sectionLedger.registry.register({
+    id: BUNDLED_PLUGIN_SECTION, order: -10, source: bundledSection,
+  }), 'ui-plugin-manager: FWK models catalog section')
+  const bundledFace: BundledPluginDetailFace = {
+    hooks: { pluginManager: face.hooks.pluginManager },
+    ensure: () => { void controller.load() },
+    resolveText: text => ctx.locale.resolveText(text),
+  }
   ctx.remoteAccess.whenAccess('pluginManager/listBundles', function* () {
     // The Host says when what is installed, enabled, or composed changed — from
     // this page, the CLI, or another browser — and streams install output.
@@ -200,6 +214,10 @@ export function apply(ctx: ClientContext): void {
           'plugins.detail.section': { kind: 'list', scope: 'root' },
         },
       }, PluginManagerPage)
+      yield ctx.slots.inject('plugins.section.detail', () => ctx.slots.register({
+        name: 'plugins.section.detail', key: BUNDLED_PLUGIN_SECTION, locale: NS,
+        inject: () => bundledFace,
+      }, BundledPluginCatalogDetail))
       yield ctx.layout.panelInfo.subscribe(() => {
         if (ctx.layout.panelInfo.getSnapshot().activePanelId !== PANEL_ID && instance.getSnapshot().view.kind === 'tabPage') {
           instance.actions.setView({ kind: 'list' })
