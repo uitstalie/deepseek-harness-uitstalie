@@ -9,7 +9,7 @@
  * writes CRLF on Windows, so exact text assertions normalize line endings.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -209,6 +209,7 @@ describe('spawn construction (pure, every platform)', () => {
     specs: SubprocessSpawnSpec[] = []
     done: Promise<SubprocessOutcome> = Promise.resolve({ exitCode: 0, signal: null })
     stderrText = ''
+    terminations = 0
     override async resolveExecutable(command: string): Promise<string> { return command }
     override spawnTerminal(): Promise<never> { throw new Error('pwsh spawns pipes, never terminals') }
     private readonly stdoutReader: SubprocessOutputReader = {
@@ -230,7 +231,7 @@ describe('spawn construction (pure, every platform)', () => {
         stderr: undefined,
         collected: { stdout: this.stdoutReader, stderr: this.stderrReader },
         done: this.done,
-        terminate: () => {},
+        terminate: () => { this.terminations += 1 },
         waitForExit: async () => true,
       }
     }
@@ -248,6 +249,14 @@ describe('spawn construction (pure, every platform)', () => {
     expect(argv[5]).toBe(`${ENCODING_PREAMBLE}Write-Output 你好`)
     expect(ENCODING_PREAMBLE).toContain('[Console]::OutputEncoding')
     expect(ENCODING_PREAMBLE).toContain('$OutputEncoding')
+  })
+
+  it('requests managed-range termination when the direct command settles', async () => {
+    const ctx = createContext()
+    const subprocess = new CapturingSubprocessRuntime(ctx)
+    await ctx.plugin(PwshLocalExecutor)
+    await run(ctx.shell, ctx.shell.resolve({ command: 'Write-Output ok' }))
+    expect(subprocess.terminations).toBe(1)
   })
 
   it('reports both unread stderr and an asynchronous provider rejection exactly once', async () => {
@@ -683,6 +692,24 @@ describe.skipIf(!hasPwsh)('PwshLocalExecutor.start (background process handles)'
     await proc.done
     expect(proc.status).toBe('completed')
     expect(proc.kill()).toBe(false)
+  })
+
+  it.skipIf(process.platform !== 'win32')('terminates a detached descendant when the direct command settles', async () => {
+    const { bash } = await setup({ graceMs: 300 })
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-pwsh-reap-'))
+    tempDirs.push(dir)
+    const script = join(dir, 'sleeper.js')
+    writeFileSync(script, 'setInterval(() => {}, 1000)\n')
+    const pidFile = join(dir, 'sleeper.pid')
+    const command = `$p = Start-Process -FilePath 'node' -ArgumentList '${script}' -WindowStyle Hidden -PassThru; Set-Content -LiteralPath '${pidFile}' -Value $p.Id; Write-Output "started $($p.Id)"`
+    const proc = (await start(bash, bash.resolve({ command })))
+    await proc.done
+    expect(proc.status).toBe('completed')
+    const pid = Number(readFileSync(pidFile, 'utf8').trim())
+    expect(Number.isInteger(pid) && pid > 0).toBe(true)
+    await expect.poll(() => {
+      try { process.kill(pid, 0); return true } catch { return false }
+    }, { timeout: 5_000 }).toBe(false)
   })
 
   it('a spec.signal abort settles the handle as killed, not completed', async () => {

@@ -346,6 +346,10 @@ export class PwshLocalExecutor extends ShellExecutor {
       signal: null,
       observed: { stdout: collected.stdout, stderr: observedStderr },
       done: spawned.then((outcome) => {
+        // The command has ended: terminate any descendants it left inside the
+        // managed range so a daemon started as a side effect cannot keep the
+        // range, its Windows Job runner, and its memory alive indefinitely.
+        running?.terminate()
         // Any signal termination is killed, including a command signaling itself.
         if (proc.status === 'running') {
           proc.status = spawnSignal?.aborted === true || outcome.signal !== null ? 'killed' : 'completed'

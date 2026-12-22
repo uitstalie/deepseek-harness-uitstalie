@@ -45,6 +45,7 @@ export function createExecution(
 class NodeExecution {
   private readonly owners = new WeakMap<object, ProgramWorker>()
   private readonly workers = new Set<ProgramWorker>()
+  private readonly idleTimers = new Map<ProgramWorker, ReturnType<typeof setTimeout>>()
 
   /**
    * Own process instances and optional owner lookup for one provider.
@@ -61,6 +62,7 @@ class NodeExecution {
 
   /** Stop every owned process, retaining failed cleanup for a later retry. */
   async dispose(): Promise<void> {
+    for (const worker of this.workers) this.clearIdleTimer(worker)
     const results = await Promise.allSettled([...this.workers].map(async (worker) => {
       await worker.dispose()
       this.workers.delete(worker)
@@ -115,8 +117,15 @@ class NodeExecution {
       this.workers.add(worker)
       if (owner !== undefined) this.owners.set(owner, worker)
     }
-    try { return await worker.run(spec, bindings) } finally {
-      if (worker.cleanupComplete) this.workers.delete(worker)
+    try {
+      this.clearIdleTimer(worker)
+      return await worker.run(spec, bindings)
+    } finally {
+      if (worker.cleanupComplete) {
+        this.workers.delete(worker)
+      } else if (owner !== undefined && !worker.closed) {
+        this.scheduleIdleRelease(owner, worker)
+      }
     }
   }
 
@@ -128,7 +137,40 @@ class NodeExecution {
   async release(owner: object): Promise<void> {
     const worker = this.owners.get(owner)
     if (!worker) return
+    this.clearIdleTimer(worker)
     await worker.dispose()
+    if (this.owners.get(owner) === worker) this.owners.delete(owner)
+    this.workers.delete(worker)
+  }
+
+  /** Cancel a pending idle release for one worker. */
+  private clearIdleTimer(worker: ProgramWorker): void {
+    const timer = this.idleTimers.get(worker)
+    if (timer === undefined) return
+    clearTimeout(timer)
+    this.idleTimers.delete(worker)
+  }
+
+  /** Release one owner's retained environment after its configured idle bound. */
+  private scheduleIdleRelease(owner: object, worker: ProgramWorker): void {
+    this.clearIdleTimer(worker)
+    const timer = setTimeout(() => {
+      this.idleTimers.delete(worker)
+      if (this.owners.get(owner) !== worker || worker.closed) return
+      void this.disposeIdleOwner(owner, worker)
+    }, this.config.idleTimeoutMs)
+    timer.unref()
+    this.idleTimers.set(worker, timer)
+  }
+
+  /** Dispose an idle worker and detach it from its owner and provider when cleanup succeeds. */
+  private async disposeIdleOwner(owner: object, worker: ProgramWorker): Promise<void> {
+    try {
+      await worker.dispose()
+    } catch (error: unknown) {
+      this.ctx.logger.warn(`ptc-runtime-node: idle retained environment cleanup failed: ${error instanceof Error ? error.message : String(error)}`)
+      return
+    }
     if (this.owners.get(owner) === worker) this.owners.delete(owner)
     this.workers.delete(worker)
   }

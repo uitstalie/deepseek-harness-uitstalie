@@ -4432,6 +4432,8 @@ export interface Config {
   stopGraceMs?: number
   /** Managed process termination and output-drain grace in milliseconds. */
   graceMs?: number
+  /** Release a retained state owner's environment after this many milliseconds without a run; the next run starts fresh. */
+  idleTimeoutMs?: number
 }
 
 /** Deployment-owned worker invocation in the subprocess execution world. */

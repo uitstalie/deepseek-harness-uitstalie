@@ -152,6 +152,32 @@ it.each(modes)('rejects admission when $executionMode with scoped REPL $replScop
 describe.each(repls)('retained REPL with scoped REPL $replScoped', (repl) => {
   const setup = (config: Config = {}) => mount({ ...repl, ...config })
 
+  it('releases an idle retained environment after the configured timeout and reports state loss', async () => {
+    const h = await setup({ idleTimeoutMs: 60 })
+    const lost = vi.fn()
+    h.ctx.on('ptc-runtime/state-lost', ({ owner }) => { lost(owner) })
+    h.onBoot(() => { h.complete({}) })
+    const result = await h.start()
+    expect(result.error).toBeUndefined()
+    expect(h.terminate).not.toHaveBeenCalled()
+    await vi.waitFor(() => { expect(h.terminate).toHaveBeenCalledOnce() })
+    await vi.waitFor(() => { expect(lost).toHaveBeenCalledExactlyOnceWith(request.stateOwner) })
+  })
+
+  it('restarts the idle timeout on each retained run without respawning', async () => {
+    const h = await setup({ idleTimeoutMs: 1_200 })
+    h.onBoot(() => { h.complete({}) })
+    expect((await h.start()).error).toBeUndefined()
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(h.spawn).toHaveBeenCalledOnce()
+    expect(h.terminate).not.toHaveBeenCalled()
+    expect((await h.start(request, NO_INITIAL_FRAME)).error).toBeUndefined()
+    await new Promise(resolve => setTimeout(resolve, 900))
+    expect(h.spawn).toHaveBeenCalledOnce()
+    expect(h.terminate).not.toHaveBeenCalled()
+    await vi.waitFor(() => { expect(h.terminate).toHaveBeenCalledOnce() }, { timeout: 5_000 })
+  })
+
   it('requires Host acceptance before a newly initialized environment can succeed', async () => {
     const h = await setup()
     onTestFinished(h.runtime.registerEnvironmentInitializer(''))

@@ -510,6 +510,7 @@ describe('cancellation against a hanging backend', () => {
   /** A subprocess service whose process runs until the test settles it and ignores the spawn signal. */
   class HangingSubprocessRuntime extends SubprocessRuntime {
     settle: (outcome: { exitCode: number | null; signal: NodeJS.Signals | null }) => void = () => {}
+    terminations = 0
     override async terminalEnvironment(): Promise<never> { throw new Error('fixture does not open terminals') }
     override async resolveExecutable(command: string): Promise<string> { return command }
     override spawnTerminal(): Promise<never> { throw new Error('bash spawns pipes, never terminals') }
@@ -524,7 +525,7 @@ describe('cancellation against a hanging backend', () => {
         control: undefined,
         collected: { stdout: this.reader, stderr: this.reader },
         done: new Promise((resolve) => { this.settle = resolve }),
-        terminate: () => {},
+        terminate: () => { this.terminations += 1 },
         waitForExit: async () => true,
       }
     }
@@ -544,6 +545,16 @@ describe('cancellation against a hanging backend', () => {
     const result = await ex.result()
     expect(result.aborted).toBe(true)
     expect(result.timedOut).toBe(false)
+  })
+
+  it('requests managed-range termination when the direct command settles', async () => {
+    const ctx = new Context()
+    const subprocess = new HangingSubprocessRuntime(ctx)
+    await ctx.plugin(LocalBashExecutor)
+    const ex = await ctx.shell.execute(ctx.shell.resolve({ command: 'true' }))
+    subprocess.settle({ exitCode: 0, signal: null })
+    await expect(ex.result()).resolves.toMatchObject({ exitCode: 0, timedOut: false, aborted: false })
+    expect(subprocess.terminations).toBe(1)
   })
 })
 

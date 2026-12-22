@@ -45,6 +45,8 @@ describe('Node runtime host failures', () => {
     [{ maxTimeoutMs: MAX_TIMER_DELAY_MS + 1 }, 'maxTimeoutMs'],
     [{ graceMs: MAX_TIMER_DELAY_MS + 1 }, 'graceMs'],
     [{ stopGraceMs: MAX_TIMER_DELAY_MS + 1 }, 'stopGraceMs'],
+    [{ idleTimeoutMs: 0 }, 'idleTimeoutMs'],
+    [{ idleTimeoutMs: MAX_TIMER_DELAY_MS + 1 }, 'idleTimeoutMs'],
     [{ maxOutputBytes: 3 }, 'maxOutputBytes'],
     [{ maxOutputBytes: 4.5 }, 'maxOutputBytes'],
     [{ maxMessageBytes: 1.5 }, 'maxMessageBytes'],

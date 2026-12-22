@@ -114,7 +114,7 @@ export class NodePtcRuntime extends PtcRuntime {
    * Run a resolved program under the configured execution mode.
    * Session mode changes cancel admitted calls before process launch as well as active programs.
    * @param spec - Inputs returned by resolve for the configured mode.
-   * @returns Logs, JSON completion or failure; retained processes remain until release or invalidation.
+   * @returns Logs, JSON completion or failure; retained processes remain until release, invalidation, or the configured idle timeout.
    */
   async run(spec: PtcRunSpec): Promise<PtcRunResult> {
     if (this.disposed) throw new PtcRuntimeError('ptc-runtime-node: run after disposal', 'PTC_RUNTIME_UNAVAILABLE')
