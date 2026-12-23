@@ -2,7 +2,7 @@
 
 [English](plugin-atomic-action-review.md) | 中文
 
-状态：待审查｜2026-12-23｜来源：用户给 v4.5 新增的事项。
+状态：已完成｜2026-12-24｜来源：用户给 v4.5 新增的事项。审查报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)。
 
 ## 规则原文
 
@@ -15,7 +15,7 @@
 
 ## 审查对象
 
-审查对象是 v4.5 拆出及新增的全部自研插件包：目前 models、fwk-core、token-calculator 已落地，home-backup 正在实施，后续还有 workspace、memory、personality、writing-lint 等；以仓库实际落地为准。审查对象不是全部内部包，也不是官方插件。
+审查对象是 v4.5 拆出及新增的全部自研插件包：models、fwk-core、token-calculator、home-backup、memory、personality、writing-lint 与 workspace，共八个；以仓库实际落地为准。审查对象不是全部内部包，也不是官方插件。
 
 ## 审查方法
 
@@ -30,4 +30,4 @@
 
 ## 当前状态
 
-当前只登记为待审查工作项：未开始审查，未改代码，未改冻结的外置决策，未排期。
+审查已完成（2026-12-24）：报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)。本轮只读审查并写报告：未改任何产品代码、配置、依赖、profile、安装版或运行中进程，未改冻结的外置决策；审查发现不视为已批准或已修复。

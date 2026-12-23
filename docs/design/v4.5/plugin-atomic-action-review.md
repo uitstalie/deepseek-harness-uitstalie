@@ -2,7 +2,7 @@
 
 English | [中文](plugin-atomic-action-review.zh.md)
 
-Status: pending review | 2026-12-23 | Source: an item the user newly added to v4.5.
+Status: completed | 2026-12-24 | Source: an item the user newly added to v4.5. The audit report is [Plugin atomic-action audit](plugin-atomic-action-audit.md).
 
 ## Rule statements (verbatim)
 
@@ -15,7 +15,7 @@ The quotations keep the user's original wording, including「单保留」in rule
 
 ## Review scope
 
-The review subject is all self-developed plugin packages split out and newly added in v4.5. Currently models, fwk-core, and token-calculator have landed, home-backup is being implemented, and workspace, memory, personality, writing-lint, and others follow; the packages actually landed in the repository are authoritative. The review does not cover all internal packages or official plugins.
+The review subject is all self-developed plugin packages split out and newly added in v4.5: models, fwk-core, token-calculator, home-backup, memory, personality, writing-lint, and workspace — eight bundles; the packages actually landed in the repository are authoritative. The review does not cover all internal packages or official plugins.
 
 ## Review method
 
@@ -30,4 +30,4 @@ List results by plugin package and action: current state, satisfied / not satisf
 
 ## Current state
 
-Only registered as a pending-review work item: the review has not started, no code is changed, no frozen externalization decision is changed, and no schedule is set.
+The review is complete (2026-12-24): see [Plugin atomic-action audit](plugin-atomic-action-audit.md). This round read code and wrote the report only: no product code, configuration, dependency, profile, installed build, or running process was changed, and no frozen externalization decision was changed; findings are not approved or fixed by being recorded.

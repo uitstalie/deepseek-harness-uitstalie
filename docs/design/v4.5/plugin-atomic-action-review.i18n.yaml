@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/plugin-atomic-action-review.md
 /plugin-atomic-action-review:
-  en: 9aa73fe10b93342d
-  zh: 8b0980d927003879
+  en: 04677c4febc04f57
+  zh: deed631c30faba3f
 /plugin-atomic-action-review/rule-statements-verbatim:
   en: de1ceef281e8ea3e
   zh: b908ad363b851bb8
 /plugin-atomic-action-review/review-scope:
-  en: 82279e88370fc8fc
-  zh: 8c1696c93ea93d2a
+  en: b96b9ed81a12c4d3
+  zh: 234fb2540e4911d3
 /plugin-atomic-action-review/review-method:
   en: e85f302f10d62d61
   zh: 2f5972301ed2a107
@@ -18,5 +18,5 @@
   en: 0263e96fbfa66a4d
   zh: 26e0641fc1b6d696
 /plugin-atomic-action-review/current-state:
-  en: 0535d179e226b908
-  zh: 8b7a48517b42728d
+  en: e4671b05ab4b5b83
+  zh: 0f8a662681aa8d54

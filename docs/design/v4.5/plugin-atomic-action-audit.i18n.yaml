@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for plugin-atomic-action-audit.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/plugin-atomic-action-audit.md
+/plugin-atomic-action-audit:
+  en: edb5c1fde0ba3c77
+  zh: 406954413fe032e3
+/plugin-atomic-action-audit/executive-summary:
+  en: 3c23edefe4c60f56
+  zh: d0fd5de7b2bcd603
+/plugin-atomic-action-audit/review-criteria-and-limits:
+  en: c8252fa6b519c8a2
+  zh: f1d7fc8d7b4ed3b2
+/plugin-atomic-action-audit/cross-bundle-overview:
+  en: d52b73282fde2844
+  zh: 37fdca7d3c5fa58f
+/plugin-atomic-action-audit/review-by-plugin-package:
+  en: 32a4c27141515496
+  zh: e3160858a996884a
+/plugin-atomic-action-audit/review-by-plugin-package/models:
+  en: 8ede18403e8b02a8
+  zh: 5e1df5f5503e01cd
+/plugin-atomic-action-audit/review-by-plugin-package/fwk-core:
+  en: e2d81fc0f3f1022b
+  zh: dc7028dfe11dbf38
+/plugin-atomic-action-audit/review-by-plugin-package/token-calculator:
+  en: 7713d274459b3605
+  zh: c610a54a996254bf
+/plugin-atomic-action-audit/review-by-plugin-package/home-backup:
+  en: f69b65712b123ac5
+  zh: 92beacd96c9aafc2
+/plugin-atomic-action-audit/review-by-plugin-package/memory:
+  en: 035f8f1035ebb149
+  zh: 74624941cf13c308
+/plugin-atomic-action-audit/review-by-plugin-package/personality:
+  en: 3d3be278ee935ccb
+  zh: c568103975f54a24
+/plugin-atomic-action-audit/review-by-plugin-package/writing-lint:
+  en: 2debffae5cca7ad1
+  zh: fd77713e72a36e9d
+/plugin-atomic-action-audit/review-by-plugin-package/workspace:
+  en: 6a4477b531973d79
+  zh: 0897031bed070810
+/plugin-atomic-action-audit/cross-bundle-common-issues:
+  en: c062898d9a222b74
+  zh: bbe2582123ed28a5
+/plugin-atomic-action-audit/improvement-directions-ordered-by-priority:
+  en: 510883a192504011
+  zh: a113701709c1b146
+/plugin-atomic-action-audit/items-requiring-verification-and-product-decisions:
+  en: 2aa22168585bd87e
+  zh: a89208059716fd36
