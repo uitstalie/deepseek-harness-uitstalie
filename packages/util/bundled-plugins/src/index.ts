@@ -38,6 +38,7 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',
     '@deepseek-ai/dsh-uitstalie-personality',
+    '@deepseek-ai/dsh-uitstalie-writing-lint',
   ],
   desktop: [
     '@deepseek-ai/dsh-uitstalie-models',
@@ -46,6 +47,7 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',
     '@deepseek-ai/dsh-uitstalie-personality',
+    '@deepseek-ai/dsh-uitstalie-writing-lint',
   ],
 }
 

@@ -37,12 +37,14 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-error": "workspace:*",
-    "@deepseek-ai/dsh-personality": "workspace:*",
+    "@deepseek-ai/dsh-home-paths": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*",
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.2",
+    "yaml": "^2.4.2"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
     "@deepseek-ai/dsh-tools": "workspace:*"
   }
 }

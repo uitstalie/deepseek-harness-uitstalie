@@ -15,8 +15,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
-import { readWritingRulesFromHome, splitWritingRules, writingRulesPath } from '@deepseek-ai/dsh-personality/writing-rules'
 import { documentInput, extractDocumentText, isExtractable, SUPPORTED_FORMAT_LIST, type DocumentInput } from './extract.ts'
+import { readWritingRulesFromHome, splitWritingRules, writingRulesPath } from './writing-rules.ts'
 
 const run = promisify(execFile)
 
@@ -70,8 +70,9 @@ export interface LintToolReport extends LintReport {
 /**
  * Read the user's `WRITING_RULES.yaml` into the report's on-demand block.
  *
- * The file location and parsing belong to the personality reader. Absence is
- * the empty document; a present but unreadable file is reported explicitly
+ * The bundled reader owns the file location, parsing, ordering, and resident
+ * limit, so the tool does not require the personality plugin. Absence is the
+ * empty document; a present but unreadable file is reported explicitly
  * instead of being silently ignored or replaced with defaults.
  * @param signal - cancellation for the file read.
  * @returns the on-demand rule block; never rejects for a file failure.

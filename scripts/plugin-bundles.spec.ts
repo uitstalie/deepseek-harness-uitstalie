@@ -16,6 +16,8 @@ const PERSONALITY_BUNDLE = '@deepseek-ai/dsh-uitstalie-personality'
 const INTERNAL_PERSONALITY = '@deepseek-ai/dsh-personality'
 const INTERNAL_UI_PERSONALITY = '@deepseek-ai/dsh-client-ui-personality'
 const INTERNAL_PERSONA_CARD = '@deepseek-ai/dsh-persona-card'
+const WRITING_LINT_BUNDLE = '@deepseek-ai/dsh-uitstalie-writing-lint'
+const INTERNAL_WRITING_LINT = '@deepseek-ai/dsh-tool-writing-lint'
 
 interface Manifest {
   readonly name?: string
@@ -62,6 +64,12 @@ describe('self-developed plugin bundles', () => {
       dir: 'packages/uitstalie/personality-bundle',
       name: PERSONALITY_BUNDLE,
       dependencies: [INTERNAL_PERSONALITY, INTERNAL_UI_PERSONALITY, INTERNAL_PERSONA_CARD],
+    })
+    const writingLint = PLUGIN_BUNDLES.find(bundle => bundle.name === WRITING_LINT_BUNDLE)
+    expect(writingLint).toEqual({
+      dir: 'packages/uitstalie/writing-lint-bundle',
+      name: WRITING_LINT_BUNDLE,
+      dependencies: [INTERNAL_WRITING_LINT],
     })
     for (const bundle of PLUGIN_BUNDLES) {
       const manifest = readJson(`${bundle.dir}/package.json`)
@@ -142,6 +150,8 @@ describe('self-developed plugin bundles', () => {
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_PERSONALITY)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_UI_PERSONALITY)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_PERSONA_CARD)
+      expect(Object.keys(dependencies)).not.toContain(WRITING_LINT_BUNDLE)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_WRITING_LINT)
     }
     for (const path of [
       'packages/bundle/base/cordis.patch.uitstalie.yml',
@@ -162,6 +172,8 @@ describe('self-developed plugin bundles', () => {
       expect(patch).not.toContain('id: personality')
       expect(patch).not.toContain('id: ui-personality')
       expect(patch).not.toContain('id: persona-card')
+      expect(patch).not.toContain(`'${INTERNAL_WRITING_LINT}'`)
+      expect(patch).not.toContain('id: tool-writing-lint')
     }
     const cli = readJson('apps/cli/package.json')
     expect(cli.files).toContain('plugin-packages/*.tgz')
@@ -303,6 +315,65 @@ describe('self-developed plugin bundles', () => {
     expect(existsSync(join(ROOT, 'packages/uitstalie/personality-bundle/icon.svg'))).toBe(true)
     for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
       const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/personality-bundle/locale/${language}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      expect(locale.meta?.title).toEqual(expect.any(String))
+      expect(locale.meta?.description).toEqual(expect.any(String))
+    }
+  })
+
+  it('packages writing-lint as an independent bundle with its own rule reader and no cleanup paths', () => {
+    const manifest = readJson('packages/uitstalie/writing-lint-bundle/package.json')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
+    expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
+    expect(manifest.dependencies).toEqual({ [INTERNAL_WRITING_LINT]: 'workspace:*' })
+    expect(manifest.bundledDependencies).toEqual([INTERNAL_WRITING_LINT])
+
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/writing-lint-bundle/cordis.patch.yml'), 'utf8')
+    expect(patch).toContain("- id: tool-writing-lint\n      name: '@deepseek-ai/dsh-tool-writing-lint'")
+    expect(patch.match(/id: tool-writing-lint/gu)).toHaveLength(1)
+    expect(patch).not.toContain('requires:')
+    expect(patch).not.toContain('dsh-personality')
+    expect(patch).not.toContain('dsh-uitstalie-fwk-core')
+
+    const internal = readJson('packages/uitstalie/tool-writing-lint/package.json')
+    expect(internal.name).toBe(INTERNAL_WRITING_LINT)
+    expect(internal.version).toBe(manifest.version)
+    expect(internal.dependencies?.['@deepseek-ai/dsh-personality']).toBeUndefined()
+    expect(internal.dependencies?.['@deepseek-ai/dsh-home-paths']).toBe('workspace:*')
+    expect(internal.dependencies?.['yaml']).toBeDefined()
+    expect(internal.files).toEqual(expect.arrayContaining(['assets', 'lib/index.js', 'src']))
+    const lint = readFileSync(join(ROOT, 'packages/uitstalie/tool-writing-lint/src/lint.ts'), 'utf8')
+    expect(lint).toContain("from './writing-rules.ts'")
+    expect(lint).not.toContain('@deepseek-ai/dsh-personality')
+    const reader = readFileSync(join(ROOT, 'packages/uitstalie/tool-writing-lint/src/writing-rules.ts'), 'utf8')
+    expect(reader).toContain("from '@deepseek-ai/dsh-home-paths'")
+    expect(reader).not.toContain('@deepseek-ai/dsh-personality')
+    expect(reader).not.toContain('@deepseek-ai/dsh-uitstalie-')
+
+    const base = readJson('packages/bundle/base/package.json')
+    expect(base.dependencies?.['@deepseek-ai/dsh-tool-writing-lint']).toBeUndefined()
+    const basePatch = readFileSync(join(ROOT, 'packages/bundle/base/cordis.patch.yml'), 'utf8')
+    expect(basePatch).not.toContain('tool-writing-lint')
+    const webApp = readJson('packages/bundle/web-app/package.json')
+    expect(webApp.dependencies?.['@deepseek-ai/dsh-tool-writing-lint']).toBeUndefined()
+    const webPatch = readFileSync(join(ROOT, 'packages/bundle/web-app/cordis.patch.uitstalie.yml'), 'utf8')
+    expect(webPatch).not.toContain('tool-writing-lint')
+    for (const asset of ['assets/rules.yaml', 'assets/lint-text.mjs']) {
+      expect(existsSync(join(ROOT, 'packages/uitstalie/tool-writing-lint', asset))).toBe(true)
+    }
+  })
+
+  it('carries the display metadata and icon the tarball descriptor embeds for writing-lint', () => {
+    const manifest = readJson('packages/uitstalie/writing-lint-bundle/package.json') as Manifest & {
+      readonly icon?: string
+    }
+    expect(manifest.icon).toBe('./icon.svg')
+    expect(existsSync(join(ROOT, 'packages/uitstalie/writing-lint-bundle/icon.svg'))).toBe(true)
+    for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+      const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/writing-lint-bundle/locale/${language}.json`), 'utf8')) as {
         meta?: { title?: string; description?: string }
       }
       expect(locale.meta?.title).toEqual(expect.any(String))

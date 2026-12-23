@@ -15,6 +15,7 @@ const workspaceSurface = 'Desktop composes the workspace dispatch tools and thei
 const memoryPersonality = 'Desktop exposes the deployment memory and personality stores through model tools and prompt sections; an SDK embedder supplies neither.'
 const intentContract = 'Desktop composes the intent contract that turns a stated request into a tracked intent; the SDK has no workspace dispatch.'
 const sessionQueryTools = 'Desktop exposes the session-query tools so an agent can read and trace prior Sessions; the SDK connection carries one Session.'
+const writingLint = 'Desktop installs the writing-lint default bundle; SDK profiles do not install it by default.'
 
 /** Desktop model tools with no SDK counterpart. */
 function desktopTools(reason: string, names: readonly string[]): ParityException[] {
@@ -103,6 +104,7 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'section', key: 'tool:session-query', side: 'desktop', reason: sessionQueryTools },
   { kind: 'tool', key: 'count_tokens', side: 'desktop',
     reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
+  { kind: 'tool', key: 'writing_lint', side: 'desktop', reason: writingLint },
   { kind: 'tool', key: 'manage_rules', side: 'desktop',
     reason: 'Desktop exposes the workspace .dsh rules; the SDK has no workspace root to carry them.' },
   { kind: 'tool', key: 'manage_skills', side: 'desktop',
@@ -128,6 +130,7 @@ const localPresetTools: readonly ParityException[] = [
   ...desktopTools(workspaceSurface, workspaceTools),
   ...desktopTools(memoryPersonality, personalizationTools),
   ...desktopTools(sessionQueryTools, sessionQueryToolNames),
+  { kind: 'tool', key: 'writing_lint', side: 'desktop', reason: writingLint },
   { kind: 'tool', key: 'count_tokens', side: 'desktop',
     reason: 'Desktop counts DeepSeek V4 tokens for a budget the SDK exposes no surface for.' },
   { kind: 'tool', key: 'manage_rules', side: 'desktop',
@@ -170,24 +173,27 @@ const presetSkills: readonly ParityException[] = [
  */
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
   standard: [...graphicalContext, ...localPresetSections, ...localPresetTools, ...presetSkills],
-  chat: desktopTools(workspaceSurface, ['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
+  chat: [
+    ...desktopTools(workspaceSurface, ['workspace_message_send']),
+    ...desktopTools(writingLint, ['writing_lint']),
+  ],
   ptc: [
     ...graphicalContext, ...localPresetSections, ...presetSkills,
     { kind: 'section', key: 'tools:sdk', reason: 'Desktop includes its branch-local Host tools in the programmatic tool catalog; the SDK catalog carries only the upstream composition.' },
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
-    ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send']),
+    ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint']),
   ],
   cordis: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
+  reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
-    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records']),
+    ...presetTools(['session_event_read', 'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'workspace_message_status', 'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get', 'workspace_sessions_run', 'workspace_sessions_prompt', 'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'workspace_records', 'writing_lint']),
   ],
   allround: [...graphicalContext, ...localPresetSections, ...localPresetTools],
-  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
-  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send'])],
+  actor: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_context', 'workspace_judgment', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
+  'subagent-slim': [...graphicalContext, ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
 }
 
 const browserTransport = 'Desktop serves a browser client over its Web server; the row carries that transport, the client module roster, or the client runtime. The SDK serves JSON-RPC over stdio.'
@@ -229,7 +235,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     'The Desktop 全能档 composes branch-local Host rows that the SDK preset bundle keeps out of its upstream composition.',
     [
       'agent-instructions-plus', 'dafeiyu', 'home-backup', 'store-atom', 'system-environment',
-      'token-calculator', 'ui-common-view', 'persona-card',
+      'llm-plus', 'models-dev', 'token-calculator', 'tool-writing-lint', 'ui-common-view', 'persona-card',
     ],
   ),
   ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),

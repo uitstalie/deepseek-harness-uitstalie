@@ -7464,6 +7464,7 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-uitstalie-models` | — | [`packages/uitstalie/models/src/index.ts`](../packages/uitstalie/models/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-personality` | — | [`packages/uitstalie/personality-bundle/src/index.ts`](../packages/uitstalie/personality-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-token-calculator` | — | [`packages/uitstalie/token-calculator-bundle/src/index.ts`](../packages/uitstalie/token-calculator-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-uitstalie-writing-lint` | — | [`packages/uitstalie/writing-lint-bundle/src/index.ts`](../packages/uitstalie/writing-lint-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-util-bwrap` | — | [`packages/util/bwrap/src/index.ts`](../packages/util/bwrap/src/index.ts) |
 | `@deepseek-ai/dsh-util-code-language` | — | [`packages/util/code-language/src/index.ts`](../packages/util/code-language/src/index.ts) |
 | `@deepseek-ai/dsh-util-crypto` | — | [`packages/util/crypto/src/index.ts`](../packages/util/crypto/src/index.ts) |

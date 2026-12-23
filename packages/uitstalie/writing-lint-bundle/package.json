@@ -1,0 +1,33 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-writing-lint",
+  "description": "FWK writing lint self-developed built-in plugin bundle: the writing_lint tool and its bundled rules reader, with no self-developed dependency",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-tool-writing-lint": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-tool-writing-lint"
+  ]
+}

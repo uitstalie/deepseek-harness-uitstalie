@@ -99,6 +99,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/uitstalie/home-backup-bundle': { kind: 'none', reason: 'The bundle only composes the home-backup package; scheduled snapshots copy host paths and never construct or alter a model request.' },
   'packages/uitstalie/memory-bundle': { kind: 'indirect', reason: 'The bundle composes the memory provider and ui-memory settings page; the provider owns the fixed prompt section and the global memory tool schemas and results.' },
   'packages/uitstalie/personality-bundle': { kind: 'indirect', reason: 'The bundle composes the personality provider, ui-personality plugin page, and persona-card provider; those packages own the prompt sections and the personality/persona_state tool schemas and results.' },
+  'packages/uitstalie/writing-lint-bundle': { kind: 'indirect', reason: 'The bundle composes the tool-writing-lint package; that package owns the writing_lint tool schema, rendered report, bundled checker, and rule reader.' },
   'packages/client/ui-plugin-recommendations': { kind: 'indirect', reason: 'The plugin card body enables through the Host plugin kind; the Host card service owns the logged tool, decisions and status notice.' },
   'packages/experimental/voice-input-bundle': { kind: 'none', reason: 'Composes dictation and preparation plugins without adding any model-facing contribution.' },
   'packages/telemetry/otel': { kind: 'none', reason: 'The service delivers caller-selected records without changing model context.' },

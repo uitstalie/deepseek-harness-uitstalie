@@ -1,0 +1,5 @@
+# FWK writing lint 自研内置插件 bundle：把保留的 tool-writing-lint 包及其随包规则读取器作为独立可拆装插件插入。
+# 它不依赖 FWK core、personality 或任何其他自研 bundle，因此不声明 dsh.bundle.requires。
+- insert:
+    - id: tool-writing-lint
+      name: '@deepseek-ai/dsh-tool-writing-lint'

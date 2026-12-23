@@ -46,13 +46,14 @@ kind: "package-group"
 | [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器内部包：内置 byte-level BPE 分词器、受能力门控制的 `count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.zh.md) | FWK token calculator 自研内置插件 bundle：组合 `token-calculator` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的 `.dsh` 领域工具（`manage_rules`、`manage_skills` 与 `workspace_index`），以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
-| [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器 | 注册到 `ctx.tools` |
+| [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器，并通过自带读取器读取用户写作规则 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK core bundle 页：能力列表、组织者开关与提供方插件页链接 | `plugins.bundle.config` |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 插件页：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.zh.md) | 由 personality Remote 命名空间与配置表单支撑的 personality bundle 页，含输出风格、写作规则与角色卡标签页 | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
 | [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、意图卡、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问，含带卡覆盖校验的任务创建与回执对齐门 | 注册到 `ctx.dafeiyu` |
+| [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint`，不声明依赖边 | `dsh.bundle.patch` 行 |
 
 -----
 

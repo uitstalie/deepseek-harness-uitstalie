@@ -349,15 +349,6 @@ interface ToolArgsMap {
     /** Required with sandbox_permissions: one sentence for the user explaining why this exact file operation needs the wider access. Use the language of the user’s current request. */
     justification?: string;
   } & Record<string, JsonValue>;
-  /** Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt core from the user's WRITING_RULES.yaml for self-check. A report with errors still returns normally. Dialogue replies are not linted. */
-  writing_lint: {
-    /** Files to check, as paths the process can read. */
-    files: string[];
-    /** Optional rules.yaml path; defaults to the rule set bundled with the tool. */
-    rules?: string;
-    /** Drop info-severity hits from the report; default false. */
-    noInfo?: boolean;
-  } & Record<string, JsonValue>;
 }
 
 interface ToolOutputMap {
@@ -622,33 +613,6 @@ interface ToolOutputMap {
     operation: "create" | "update";
     before: string | null;
     after: string;
-  };
-  writing_lint: {
-    totalErrors: number;
-    results: {
-      file: string;
-      type: string;
-      counts: {
-        error: number;
-        warn: number;
-        info: number;
-      };
-      hits: {
-        line: number;
-        severity: string;
-        check: string;
-        message: string;
-      }[];
-    }[];
-    writingRules: {
-      status: string;
-      residentCount: number;
-      onDemand: {
-        id: string;
-        text: string;
-      }[];
-      error?: string;
-    };
   };
 }
 

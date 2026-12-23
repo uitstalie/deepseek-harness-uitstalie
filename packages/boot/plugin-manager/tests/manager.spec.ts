@@ -4014,3 +4014,106 @@ it('offers the self-developed bundled plugin locally, installs its tarball into 
   expect(cleaned.application).not.toBe('failed')
   expect(existsSync(join(staged.dir, 'plugin-packages/dsh-uitstalie-models-1.0.0.tgz'))).toBe(false)
 }, 30_000)
+
+it('installs writing-lint without core or personality, keeps its tarball and shared data by default, and removes or reinstalls it without affecting other bundles', async () => {
+  const writing = '@deepseek-ai/dsh-uitstalie-writing-lint-test'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: writing, version: '1.0.0' },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+
+  const beforeCore = readProfileManifest('test', staged.dir).dependencies?.core
+  expect(beforeCore).toBeDefined()
+  const listed = (await staged.manager.listBundles({ names: [writing] }))[0]
+  expect(listed).toMatchObject({ bundled: true, availability: 'missing', installed: false, enabled: false })
+  expect(listed?.installTarget?.spec).toMatch(/^file:.*writing-lint-test.*\.tgz$/)
+
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(['applied', 'restart-required'], JSON.stringify(installed)).toContain(installed.application)
+  expect(installed).toMatchObject({ bundle: writing, version: '1.0.0' })
+  const manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[writing]).toMatch(/^file:\.\/plugin-packages\/.*writing-lint-test.*\.tgz$/)
+  expect(manifest.dependencies?.core).toBe(beforeCore)
+  expect(manifest.dependencies?.['@deepseek-ai/dsh-uitstalie-fwk-core']).toBeUndefined()
+  expect(manifest.dependencies?.['@deepseek-ai/dsh-uitstalie-personality']).toBeUndefined()
+  expect((manifest.dsh?.profile?.bundles ?? []).filter(name => name === writing)).toHaveLength(1)
+  expect(manifest.dsh?.profile?.bundles).toContain('core')
+  const tarball = join(staged.dir, 'plugin-packages', (manifest.dependencies?.[writing] as string).slice('file:./plugin-packages/'.length))
+  expect(existsSync(tarball)).toBe(true)
+
+  const home = dirname(dirname(staged.dir))
+  mkdirSync(join(home, 'personality'), { recursive: true })
+  writeFileSync(join(home, 'personality', 'WRITING_RULES.yaml'), 'version: 1\nrules: []\n')
+  writeFileSync(join(home, 'personality', 'PERSONALITY.md'), 'profile')
+  mkdirSync(join(home, 'sessions'), { recursive: true })
+  writeFileSync(join(home, 'sessions', 'session.jsonl'), 'session')
+  mkdirSync(join(home, 'workspaces'), { recursive: true })
+  writeFileSync(join(home, 'workspaces', 'index.json'), '{}')
+  mkdirSync(join(home, 'storages'), { recursive: true })
+  writeFileSync(join(home, 'storages', 'value.json'), '{}')
+  mkdirSync(join(home, '.dsh', 'rules'), { recursive: true })
+  writeFileSync(join(home, '.dsh', 'rules', 'api.md'), 'rule')
+  mkdirSync(join(home, 'memory'), { recursive: true })
+  writeFileSync(join(home, 'memory', 'GLOBAL.md'), 'memory')
+  mkdirSync(join(home, 'projects'), { recursive: true })
+  writeFileSync(join(home, 'projects', 'README.md'), 'doc')
+  writeFileSync(join(home, 'user-file.txt'), 'user')
+
+  const plan = staged.manager.bundleUninstallPlan(writing)
+  expect(plan).toMatchObject({ dependents: [], dependencies: [] })
+  expect(plan.cleanup.map(item => item.id)).toEqual(['profile-tarball'])
+  expect(plan.cleanup[0]).toMatchObject({ kind: 'profile-tarball', targetKind: 'file', path: tarball, exists: true, defaultDelete: false })
+  for (const shared of ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings']) {
+    expect(plan.preserved).toContain(shared)
+  }
+  for (const item of plan.cleanup) {
+    expect(item.path).not.toContain(join(home, 'personality'))
+    expect(item.path).not.toContain(join(home, 'sessions'))
+    expect(item.path).not.toContain(join(home, 'workspaces'))
+    expect(item.path).not.toContain(join(home, 'storages'))
+    expect(item.path).not.toContain(join(home, '.dsh'))
+    expect(item.path).not.toContain(join(home, 'memory'))
+    expect(item.path).not.toContain(join(home, 'projects'))
+  }
+
+  const disabled = await staged.manager.setBundleEnabled(writing, false)
+  expect(['applied', 'restart-required'], JSON.stringify(disabled)).toContain(disabled.application)
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).not.toContain(writing)
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain('core')
+  expect(readProfileManifest('test', staged.dir).dependencies?.core).toBe(beforeCore)
+  const reenabled = await staged.manager.setBundleEnabled(writing, true)
+  expect(['applied', 'restart-required'], JSON.stringify(reenabled)).toContain(reenabled.application)
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain(writing)
+
+  const removed = await staged.manager.removeBundle(writing)
+  expect(removed.application).not.toBe('failed')
+  const afterKeep = readProfileManifest('test', staged.dir)
+  expect(afterKeep.dependencies?.[writing]).toBeUndefined()
+  expect(afterKeep.dependencies?.core).toBe(beforeCore)
+  expect(afterKeep.dsh?.profile?.bundles).toContain('core')
+  expect(afterKeep.dsh?.profile?.bundles).not.toContain(writing)
+  expect(existsSync(tarball)).toBe(true)
+  expect(readFileSync(join(home, 'personality', 'WRITING_RULES.yaml'), 'utf8')).toBe('version: 1\nrules: []\n')
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readFileSync(join(home, 'memory', 'GLOBAL.md'), 'utf8')).toBe('memory')
+  expect(readFileSync(join(home, 'user-file.txt'), 'utf8')).toBe('user')
+
+  const again = (await staged.manager.listBundles({ names: [writing] }))[0]
+  expect(await staged.manager.installBundle(again!.installTarget!.spec)).toMatchObject({ bundle: writing, version: '1.0.0' })
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain(writing)
+  const cleaned = await staged.manager.removeBundle(writing, { cleanup: ['profile-tarball'] })
+  expect(cleaned.application).not.toBe('failed')
+  expect(existsSync(tarball)).toBe(false)
+  expect(existsSync(join(home, 'personality', 'WRITING_RULES.yaml'))).toBe(true)
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readProfileManifest('test', staged.dir).dependencies?.core).toBe(beforeCore)
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain('core')
+}, 60_000)

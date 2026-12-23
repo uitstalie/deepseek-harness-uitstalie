@@ -257,8 +257,7 @@
             "job_list",
             "job_output",
             "snapshot_double",
-            "subagent",
-            "writing_lint"
+            "subagent"
           ]
         },
         "reason": "initial"
@@ -351,8 +350,7 @@
             "job_list",
             "job_output",
             "snapshot_double",
-            "subagent",
-            "writing_lint"
+            "subagent"
           ]
         },
         "reason": "series"
@@ -1579,8 +1577,7 @@
                 "job_list",
                 "job_output",
                 "snapshot_double",
-                "subagent",
-                "writing_lint"
+                "subagent"
               ]
             },
             "reason": "initial"
@@ -1703,8 +1700,7 @@
                 "job_list",
                 "job_output",
                 "snapshot_double",
-                "subagent",
-                "writing_lint"
+                "subagent"
               ]
             },
             "reason": "series"
@@ -2842,8 +2838,7 @@
                 "job_kill",
                 "job_list",
                 "job_output",
-                "snapshot_double",
-                "writing_lint"
+                "snapshot_double"
               ]
             },
             "reason": "initial"

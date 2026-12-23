@@ -23,7 +23,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-把插件挂在工具注册表旁边；它注入 `tools`，为当前作用域注册一个工具。
+把插件挂在工具注册表旁边；它注入 `tools`，为当前作用域注册一个工具。`@deepseek-ai/dsh-uitstalie-writing-lint` bundle 为 Web 与 Desktop profile 插入该行；本包也仍可直接加载到自定义组合中。
 
 ```yaml
 - name: '@deepseek-ai/dsh-tool-writing-lint'
@@ -33,13 +33,13 @@ kind: "package-reference"
 
 支持的输入：Markdown（`.md`、`.markdown`）、HTML（`.html`、`.htm`；只检查可见文字，排除 `script`、`style` 与注释，HTML 结构与作用域检查仍然生效）、纯文本（`.txt`）、Word（`.docx`）、PowerPoint（`.pptx`）、Excel（`.xlsx`）。OOXML 文字分别抽取 Word 的主文档、页眉、页脚、脚注与尾注，PowerPoint 的幻灯片，以及 Excel 实际使用的单元格文字，再按纯文本检查（不走 HTML 或 Markdown 结构规则）。OOXML 报告里的行号指抽取后的文字，`type` 表示检查模式（`html`、`md` 或 `text`）。
 
-不支持的扩展名（包括旧版 Word `.doc`、PDF 及其他未列格式）会以 `ToolArgsError` 拒绝，消息里有文件名与支持列表；不会因为扩展名未知就把文件当文本读。损坏、缺必需部件或抽不出文字的 OOXML 文件会以 `WRITING_LINT_EXTRACTION_FAILED` 拒绝。工具说明把交付规则带给所有 agent；工具由 base 挂载，带 allow 的档位由 `ALWAYS_VISIBLE` 档位面保证可见。
+不支持的扩展名（包括旧版 Word `.doc`、PDF 及其他未列格式）会以 `ToolArgsError` 拒绝，消息里有文件名与支持列表；不会因为扩展名未知就把文件当文本读。损坏、缺必需部件或抽不出文字的 OOXML 文件会以 `WRITING_LINT_EXTRACTION_FAILED` 拒绝。工具说明把交付规则带给所有 agent；`@deepseek-ai/dsh-uitstalie-writing-lint` bundle 挂载该工具，带 allow 的档位由 `ALWAYS_VISIBLE` 档位面保证可见。
 
-每次调用都通过 personality 包的读取器读取当前用户的 `DSH_HOME/personality/WRITING_RULES.yaml`，因此文件位置、解析、排序与常驻上限由 personality 包统一维护。文件缺失视为无额外规则；存在但格式错误或超限时显式报告 `writingRules.status = "unavailable"` 与 `error`，摘要打印 `writing_rules unavailable: ...`。超出常驻核心的已启用规则以 id 与文本列在 `writingRules.onDemand` 中，供模型修改时自检；禁用规则绝不出现。这些规则是自由文本提示，不是检查项：不臆造到检查器规则的映射，原有 lint 命中保持不变。
+每次调用都通过本包自带的规则读取器读取当前用户的 `DSH_HOME/personality/WRITING_RULES.yaml`，因此文件位置、解析、排序与常驻上限不要求 personality 插件或服务。文件缺失视为无额外规则；存在但格式错误或超限时显式报告 `writingRules.status = "unavailable"` 与 `error`，摘要打印 `writing_rules unavailable: ...`。超出常驻核心的已启用规则以 id 与文本列在 `writingRules.onDemand` 中，供模型修改时自检；禁用规则绝不出现。这些规则是自由文本提示，不是检查项：不臆造到检查器规则的映射，原有 lint 命中保持不变。
 
 内置规则还会检查面向读者文本里的不明记号：未解释的全大写缩写与长常量（`shorthand.abbrev`）、阶段代号（`shorthand.stage`）、箭头与数学符号（`shorthand.symbol`）、行首方案编号与连续两个缩写（`shorthand.code_line`），以及单句出现多段路径（`shorthand.path_flood`）。代码片段与围栏、HTML 注释/style/script、Markdown 表格、以及括号里给出解释的缩写不查；缩写、阶段代号与电报式行是 warning，符号与路径是 info。另有两项 `prompt_only` 规则：先写英文成稿再翻译、代号第一次出现必须解释。
 
-检查器以 `assets/lint-text.mjs` 与 `assets/rules.yaml` 随包发布；`src/extract.ts` 负责 OOXML 文字抽取；工具用当前 Node 二进制执行检查器并解析 `--json` 输出。本包不含规则。
+检查器以 `assets/lint-text.mjs` 与 `assets/rules.yaml` 随包发布；`src/extract.ts` 负责 OOXML 文字抽取；工具用当前 Node 二进制执行检查器并解析 `--json` 输出。规则文本只存在于随包的 `assets/rules.yaml`。
 
 <a id="model-experience"></a>
 ## 模型体验

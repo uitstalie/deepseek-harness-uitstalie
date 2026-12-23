@@ -1327,6 +1327,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../packages/util/brand
+      '@deepseek-ai/dsh-bundled-plugins':
+        specifier: workspace:*
+        version: link:../../packages/util/bundled-plugins
       '@deepseek-ai/dsh-client-modules':
         specifier: workspace:*
         version: link:../../packages/client/modules
@@ -3425,9 +3428,6 @@ importers:
       '@deepseek-ai/dsh-tool-web':
         specifier: workspace:*
         version: link:../../web/tool-web
-      '@deepseek-ai/dsh-tool-writing-lint':
-        specifier: workspace:*
-        version: link:../../uitstalie/tool-writing-lint
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
@@ -24871,19 +24871,25 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
-      '@deepseek-ai/dsh-personality':
+      '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
-        version: link:../personality
+        version: link:../../util/home-paths
       '@deepseek-ai/dsh-tools':
         specifier: workspace:*
         version: link:../../core/tools
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
+      yaml:
+        specifier: ^2.4.2
+        version: 2.9.0
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-agent-loop-testkit':
+        specifier: workspace:*
+        version: link:../../test-support/agent-loop-testkit
 
   packages/uitstalie/ui-dafeiyu:
     devDependencies:
@@ -25167,6 +25173,12 @@ importers:
       '@deepseek-ai/dsh-sandbox-policy':
         specifier: workspace:*
         version: link:../../sandbox/sandbox-policy
+
+  packages/uitstalie/writing-lint-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-tool-writing-lint':
+        specifier: workspace:*
+        version: link:../tool-writing-lint
 
   packages/util/ask-user-schema:
     devDependencies:

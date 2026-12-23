@@ -18,7 +18,7 @@
       "path": "../../util/error"
     },
     {
-      "path": "../personality"
+      "path": "../../util/home-paths"
     }
   ]
 }

@@ -46,13 +46,14 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator internal package: bundled byte-level BPE tokenizer, the gated `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.md) | FWK token calculator self-developed built-in plugin bundle composing `token-calculator` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules`, `manage_skills`, and `workspace_index`) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
-| [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
+| [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker and reads user writing rules through its own bundled reader | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK core bundle page carrying the capability list, organizer switches, and provider plugin-page links | `plugins.bundle.config` |
 | [`ui-memory`](ui-memory/README.md) | Memory plugin page that edits the provider's volatile window, retention, budget and summary-model fields | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.md) | Personality bundle page with output-style, writing-rules, and persona-card tabs backed by the personality Remote namespace and configuration form | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |
+| [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` without a requirement edge | `dsh.bundle.patch` rows |
 
 -----
 

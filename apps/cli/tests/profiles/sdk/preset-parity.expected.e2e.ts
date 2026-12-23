@@ -64,6 +64,6 @@ it('mounts the standard preset without a launch patch and detects a one-sided Ho
   expect(names(minimal)).not.toContain('parity_probe')
   expect(minimal.requestTexts.join('\n')).toContain('Current working directory:')
   const chat = await collect('sdk', [select('chat'), hostTool], { profile: 'sdk-preset' })
-  expect(names(chat)).toEqual(['web_fetch', 'web_search', 'writing_lint'])
+  expect(names(chat)).toEqual(['web_fetch', 'web_search'])
   expect(chat.requestTexts.join('\n')).not.toContain('Current working directory:')
 })

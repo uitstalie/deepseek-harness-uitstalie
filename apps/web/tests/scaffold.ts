@@ -89,6 +89,7 @@ import { provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { startPrefixProxy, type PrefixProxy } from './prefix-proxy.ts'
 import { expandProgramCalls, REPO_ROOT, requireBuilt, requireDist } from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import { ensureDefaultBundledPlugins } from '@deepseek-ai/dsh-bundled-plugins'
 
 type AppBoot = typeof import('@deepseek-ai/dsh-app-boot')
 let builtAppBoot: AppBoot | undefined
@@ -852,6 +853,8 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       const manifest = readProfileManifest('dsh', profileDir)
       manifest.dependencies = dependencies
       await writeFile(join(profileDir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+      // The scaffold runs the shipped Web defaults; its directory name is not a shipped profile name.
+      ensureDefaultBundledPlugins({ profileName: 'web', profileDir, installAnchor: INSTALL_ANCHOR })
       profileContext = {
         name: 'scaffold', dir: profileDir, patchPath: profile.patchPath, installAnchor: INSTALL_ANCHOR,
         ...options.profile?.packageManager === undefined ? {} : { packageManager: options.profile.packageManager },

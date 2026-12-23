@@ -5,8 +5,11 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
 import { DocumentExtractionError, extractDocumentText } from '../src/extract.ts'
+import * as WritingLintPlugin from '../src/index.ts'
 import { DEFAULT_RULES_PATH, LINT_SCRIPT_PATH, lintFiles } from '../src/lint.ts'
 import { WRITING_LINT_TOOL_NAME, writingLintTool } from '../src/tool.ts'
 
@@ -67,6 +70,24 @@ describe('writing_lint tool', () => {
     expect(tool.description).toContain('Word .docx, PowerPoint .pptx, Excel .xlsx')
     expect(tool.description).toContain('Legacy .doc, PDF, and other unsupported formats fail explicitly')
     expect(tool.description).toContain('Dialogue replies are not linted')
+  })
+
+  it('registers and withdraws writing_lint with its plugin row without the personality plugin', async () => {
+    const ctx = new Context()
+    try {
+      await mountAgentLoopTestDependencies(ctx)
+      const fiber = await ctx.plugin(WritingLintPlugin)
+      expect(ctx.tools.getAll().map(tool => tool.name)).toContain('writing_lint')
+
+      await fiber.dispose()
+      expect(ctx.tools.getAll().map(tool => tool.name)).not.toContain('writing_lint')
+
+      const restored = await ctx.plugin(WritingLintPlugin)
+      expect(ctx.tools.getAll().map(tool => tool.name)).toContain('writing_lint')
+      await restored.dispose()
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 
   it('reports a cliche hit with structured counts', async () => {

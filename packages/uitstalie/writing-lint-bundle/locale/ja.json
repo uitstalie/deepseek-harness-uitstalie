@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "文章リント",
+    "description": "writing_lint ツールと同梱のルール読み取り器。rules.yaml で語句・文・構成を検査します。"
+  }
+}

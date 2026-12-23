@@ -82,6 +82,13 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-persona-card',
     ],
   },
+  {
+    dir: 'packages/uitstalie/writing-lint-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-writing-lint',
+    dependencies: [
+      '@deepseek-ai/dsh-tool-writing-lint',
+    ],
+  },
 ]
 
 interface BundleManifest {

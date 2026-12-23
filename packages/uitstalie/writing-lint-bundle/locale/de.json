@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Schreib-Lint",
+    "description": "Das writing_lint-Werkzeug und sein mitgelieferter Regel-Leser: prüft Wörter, Sätze und Struktur mit rules.yaml."
+  }
+}

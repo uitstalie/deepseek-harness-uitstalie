@@ -184,6 +184,11 @@ it('maps the memory capability section to the memory bundle page', () => {
   expect(providerBundleForSection('memory')).toBe('@deepseek-ai/dsh-uitstalie-memory')
 })
 
+it('maps writing-lint section ids to the writing lint bundle page', () => {
+  expect(providerBundleForSection('writing-lint')).toBe('@deepseek-ai/dsh-uitstalie-writing-lint')
+  expect(providerBundleForSection('tool-writing-lint')).toBe('@deepseek-ai/dsh-uitstalie-writing-lint')
+})
+
 it('lists every capability with its state and description', async () => {
   mountPage(new CapabilityStore(wire().remote, gate().gate))
 

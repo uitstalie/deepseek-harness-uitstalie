@@ -23,7 +23,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount the plugin next to the tool registry; it injects `tools` and registers one tool for the selecting scope.
+Mount the plugin next to the tool registry; it injects `tools` and registers one tool for the selecting scope. The `@deepseek-ai/dsh-uitstalie-writing-lint` bundle inserts this row for Web and Desktop profiles; the package also remains loadable directly for a custom composition.
 
 ```yaml
 - name: '@deepseek-ai/dsh-tool-writing-lint'
@@ -33,13 +33,13 @@ Call `writing_lint` with `files` (required array of paths), optional `rules` (a 
 
 Supported inputs are Markdown (`.md`, `.markdown`), HTML (`.html`, `.htm`; visible text only, so `script`, `style`, and comments are excluded while the HTML structure and scope checks remain active), plain text (`.txt`), Word (`.docx`), PowerPoint (`.pptx`), and Excel (`.xlsx`). OOXML text is extracted from the main document part, headers, footers, footnotes, and endnotes for Word; slide text for PowerPoint; and used cell text for Excel, then checked as plain text without HTML or Markdown structural rules. Line numbers in a report for an OOXML file refer to the extracted text, and `type` names the checker mode (`html`, `md`, or `text`).
 
-Unsupported extensions, including legacy Word `.doc`, PDF, and any other format not listed above, reject with `ToolArgsError` naming the file and the supported formats; no input is ever read as text merely because its extension is unknown. A corrupt, incomplete, or textless OOXML file rejects with `WRITING_LINT_EXTRACTION_FAILED`. The tool's description carries the delivery rule for every agent; base mounts the tool and the `ALWAYS_VISIBLE` preset face keeps it visible under allow-list presets.
+Unsupported extensions, including legacy Word `.doc`, PDF, and any other format not listed above, reject with `ToolArgsError` naming the file and the supported formats; no input is ever read as text merely because its extension is unknown. A corrupt, incomplete, or textless OOXML file rejects with `WRITING_LINT_EXTRACTION_FAILED`. The tool's description carries the delivery rule for every agent; the `@deepseek-ai/dsh-uitstalie-writing-lint` bundle mounts the tool and the `ALWAYS_VISIBLE` preset face keeps it visible under allow-list presets.
 
-Every call reads the current user's `DSH_HOME/personality/WRITING_RULES.yaml` through the personality package's reader, so file location, parsing, ordering, and the resident limit have one owner. A missing file means no extra rules; a present but malformed or oversized file is reported explicitly with `writingRules.status = "unavailable"` and an `error` message, and the summary prints `writing_rules unavailable: ...`. Enabled rules beyond the resident core are listed in `writingRules.onDemand` with id and text so the model can self-check while revising; disabled rules never appear. These rules are free-text hints, not lint checks: no mapping to checker rules is invented, and existing lint hits are unchanged.
+Every call reads the current user's `DSH_HOME/personality/WRITING_RULES.yaml` through the rule reader bundled in this package, so file location, parsing, ordering, and the resident limit require no personality plugin or service. A missing file means no extra rules; a present but malformed or oversized file is reported explicitly with `writingRules.status = "unavailable"` and an `error` message, and the summary prints `writing_rules unavailable: ...`. Enabled rules beyond the resident core are listed in `writingRules.onDemand` with id and text so the model can self-check while revising; disabled rules never appear. These rules are free-text hints, not lint checks: no mapping to checker rules is invented, and existing lint hits are unchanged.
 
 The bundled rule set also checks opaque shorthand in reader-facing prose: unexplained all-caps abbreviations and long constants (`shorthand.abbrev`), stage labels (`shorthand.stage`), arrow and math symbols (`shorthand.symbol`), line-leading scheme numbers and consecutive abbreviations (`shorthand.code_line`), and sentences carrying several paths (`shorthand.path_flood`). Code spans and fences, HTML comments/style/script, Markdown tables, and acronyms explained in parentheses are exempt; abbreviation, stage, and compressed-row findings are warnings, while symbol and path findings are informational. Two prompt-only rules cover drafting in English before translating and explaining an abbreviation on first use.
 
-The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; `src/extract.ts` owns OOXML text extraction, and the tool spawns the checker with the current Node binary and parses its `--json` output. This package contains no rules.
+The checker ships as `assets/lint-text.mjs` with `assets/rules.yaml`; `src/extract.ts` owns OOXML text extraction, and the tool spawns the checker with the current Node binary and parses its `--json` output. Rule text lives only in the bundled `assets/rules.yaml`.
 
 ## Model Experience
 

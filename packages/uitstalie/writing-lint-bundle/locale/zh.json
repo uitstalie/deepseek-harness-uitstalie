@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "写作检查",
+    "description": "writing_lint 工具及其随包规则读取器：用 rules.yaml 做词、句与结构检查。"
+  }
+}
