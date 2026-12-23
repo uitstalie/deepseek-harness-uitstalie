@@ -73,26 +73,34 @@ describe('bundled plugin FWK section', () => {
     ])
   })
 
-  it('lists memory in the Dafeiyu section and keeps every bundle owned by exactly one section', () => {
+  it('lists memory and personality in the Dafeiyu section and keeps every bundle owned by exactly one section', () => {
     expect(DAFEIYU_BUNDLED_PLUGIN_CATALOG).toEqual([
       { id: 'memory', packageName: '@deepseek-ai/dsh-uitstalie-memory' },
+      { id: 'personality', packageName: '@deepseek-ai/dsh-uitstalie-personality' },
     ])
     const fwk: readonly string[] = BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName)
     const dafeiyu: readonly string[] = DAFEIYU_BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName)
-    expect(dafeiyu).toEqual(['@deepseek-ai/dsh-uitstalie-memory'])
+    expect(dafeiyu).toEqual(['@deepseek-ai/dsh-uitstalie-memory', '@deepseek-ai/dsh-uitstalie-personality'])
     expect(fwk.filter(name => dafeiyu.includes(name))).toEqual([])
     expect(new Set([...fwk, ...dafeiyu]).size).toBe(fwk.length + dafeiyu.length)
     const source = createBundledPluginSectionSource({
       t: key => key === 'dafeiyuPluginsSection' ? 'Dafeiyu plugins' : key,
       resolveText: text => typeof text === 'string' ? text : text.en,
-      hook: storeOf([pkg('@deepseek-ai/dsh-uitstalie-memory', 'Memory')]),
+      hook: storeOf([
+        pkg('@deepseek-ai/dsh-uitstalie-memory', 'Memory'),
+        pkg('@deepseek-ai/dsh-uitstalie-personality', 'Personality', { enabled: true }),
+      ]),
       catalog: DAFEIYU_BUNDLED_PLUGIN_CATALOG,
       labelKey: 'dafeiyuPluginsSection',
     })
     expect(source.getSnapshot()).toMatchObject({
       label: 'Dafeiyu plugins',
-      ownedPackages: ['@deepseek-ai/dsh-uitstalie-memory'],
-      entries: [{ id: 'memory', label: 'Memory', packageName: '@deepseek-ai/dsh-uitstalie-memory', enabled: false }],
+      ownedPackages: ['@deepseek-ai/dsh-uitstalie-memory', '@deepseek-ai/dsh-uitstalie-personality'],
+      entries: [
+        { id: 'memory', label: 'Memory', packageName: '@deepseek-ai/dsh-uitstalie-memory', enabled: false },
+        { id: 'personality', label: 'Personality', packageName: '@deepseek-ai/dsh-uitstalie-personality', enabled: true },
+      ],
     })
+    expect(source.getSnapshot().entries.map(entry => entry.id)).not.toContain('persona-card')
   })
 })

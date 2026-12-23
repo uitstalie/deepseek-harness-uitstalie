@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes the sections its seat selects: the profile and linked output style for a dialogue seat, the seat brief for a task seat, and the working discipline and enabled writing rules for both. `personality_analyze` returns evidence-backed candidates without writing; `personality_apply` owns both global files and writes only after `confirm: true`. Output-style and writing-rules settings pages live in ui-personality. No workspace overlay, turn-end learning, or history file.
+`dsh-personality` gives every agent a stable, user-owned profile in the harness home. It reads four global files — `PERSONALITY.md`, `OUTPUT_STYLE.yaml`, `SUPERAGENT_OUTPUT_STYLE.yaml`, `WRITING_RULES.yaml` — and contributes the sections its seat selects: the profile and linked output style for a dialogue seat, the seat brief for a task seat, and the working discipline and enabled writing rules for both. `personality_analyze` returns evidence-backed candidates without writing; `personality_apply` owns both global files and writes only after `confirm: true`. The `@deepseek-ai/dsh-uitstalie-personality` bundle mounts this provider with `ui-personality` and `persona-card` and requires FWK core; its `ui-personality` plugin page hosts output style, writing rules, and persona-card configuration. No workspace overlay, turn-end learning, or history file.
 
 ## Table of Contents
 
@@ -21,7 +21,7 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-Mount the provider in the same web profile patch layer that mounts the organizer, after the `dafeiyu` row:
+Mount the provider through the `@deepseek-ai/dsh-uitstalie-personality` bundle, whose patch inserts `persona-card`, `personality`, and `ui-personality` after the required `@deepseek-ai/dsh-uitstalie-fwk-core` bundle supplies the organizer and `.dsh` global store. The bundle manifest declares `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`; the provider row itself is:
 
 ```yaml
 - id: personality
@@ -168,7 +168,7 @@ Prefix-stable while the definition and both files are unchanged. A successful pr
 - **External edits reach only new agents** — there is no watcher. A hand edit to any of the four files is visible to an agent created afterwards, not to a live conversation; one `personality_apply` write refreshes only the calling agent, and other active agents pick it up when they are reassembled.
 - **No history and no revert** — the runtime never reads, writes, or reuses `PERSONALITY.history.jsonl`. The old file stays in place as historical evidence, but there is no diff or revert command.
 - **Analysis is heuristic and bounded** — a one-off task can look like a preference, so weak evidence is reported as `medium` and the user must confirm before applying. A `recent` scan reads at most 20 sessions.
-- **No proposal queue** — the old proposal UI is gone; `PERSONALITY.md` entries are edited on disk or through `personality_apply`. Output-style and writing-rules have settings pages in `ui-personality`; a corrupt file is shown as an error there and refused for writing until repaired.
+- **No proposal queue** — the old proposal UI is gone; `PERSONALITY.md` entries are edited on disk or through `personality_apply`. Output-style and writing-rules have panels on the personality bundle page in `ui-personality`; a corrupt file is shown as an error there and refused for writing until repaired.
 - **A malformed file reports its section as unavailable** — a parse failure or an oversized hand-edited body logs an error and renders an explicit unavailable statement in that section until the file is repaired or removed; it does not fall back to defaults.
 
 ### Dev Note

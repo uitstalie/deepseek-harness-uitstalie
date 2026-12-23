@@ -37,7 +37,7 @@
 
 ### 自研插件外置为可安装 bundle
 
-- 状态：方案冻结｜2026-12-23｜实施已开始：models、合并后的 FWK core、token-calculator、home-backup 与 memory bundle 已实现，其余阶段仍待完成；设计记录不改动已安装 profile。2026-12-23 增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle/插件页层合并，内部包仍各自保留；最后决策仍移除 `common-view`，并把 `persona-card` 先并入 personality 插件。
+- 状态：方案冻结｜2026-12-23｜实施已开始：models、合并后的 FWK core、token-calculator、home-backup、memory 与 personality bundle 已实现，其余阶段仍待完成；设计记录不改动已安装 profile。2026-12-23 增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle/插件页层合并，内部包仍各自保留；最后决策仍移除 `common-view`，并把 `persona-card` 先并入 personality 插件。
 - 方向：2026-12-21 用户决定，自研 uitstalie 插件（personality、memory、dafeiyu、workspace-tools 等）从内置 bundle 拆出，成为普通可安装、可卸载插件，设置随插件页；官方内置插件保持不变。
 - 决策：2026-12-21 用户决定包括连接器式目录安装；默认开启并允许插件依赖；拆成 FWK 与大肥鱼两部分；保留内置的功能开关与需修改源码的部分；所有设置放到插件页面；卸载时显示清理方案；workspace-tools 移除保护看情况；版本跟随 DSH 源码、不单独发布；`tool-writing-lint` 独立插件。2026-12-22 最终确认：按主题重组插件（models 合并 `llm-plus` 与 `models-dev`；`.dsh`、memory、personality、workspace 与 super agent 相关分别放一起；审查 common-view 与可删除项），跟 DSH 源码一起打包，清理默认保留并提供可见的可选删除，接受 `dsh.bundle.requires` 与依赖感知的安装、启用、停用、移除，默认启用仅限 Web 与 Desktop profile。2026-12-22 的最后 2 项决策移除 `common-view`，并把 `persona-card` 先并入 personality 插件。2026-12-23 增补：原 `uitstalie-fwk-core`（dafeiyu、ui-dafeiyu、system-environment）与原 `uitstalie-dsh`（store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus）合并为一个 FWK bundle，工作名沿用 `uitstalie-fwk-core`；合并只在 bundle 与插件页层，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
 - 文档：[自研插件外置为可安装 bundle](uitstalie-plugin-externalization.zh.md)。文档记录最终分组、common-view 与删除证据、DSH 源码打包及安装/卸载解析、依赖约定、清理、风险与阶段计划。

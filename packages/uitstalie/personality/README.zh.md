@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。输出风格与写作规则设置页在 ui-personality。没有工作区覆盖、turn-end 自动学习或历史文件。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。`@deepseek-ai/dsh-uitstalie-personality` bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载并依赖 FWK core；其 `ui-personality` 插件页承载输出风格、写作规则与角色卡配置。没有工作区覆盖、turn-end 自动学习或历史文件。
 
 ## 目录
 
@@ -23,7 +23,7 @@ kind: "package-reference"
 
 ## 使用本包
 
-在挂载组织者的同一个 web profile patch 层里、`dafeiyu` 行之后挂载提供者：
+通过 `@deepseek-ai/dsh-uitstalie-personality` bundle 挂载提供者；它的补丁在必需的 `@deepseek-ai/dsh-uitstalie-fwk-core` bundle 提供组织者与 `.dsh` 全局存储之后插入 `persona-card`、`personality` 与 `ui-personality`。bundle manifest 声明 `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`；提供者行本身为：
 
 ```yaml
 - id: personality
@@ -176,7 +176,7 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 - **外部编辑只到达新 agent**：没有 watcher。手改四个文件中的任何一个，只对之后创建的 agent 可见，不影响运行中的对话；一次 `personality_apply` 写入只刷新调用方，其他活跃 agent 在重新装配时生效。
 - **没有历史，也没有 revert**：运行时从不读取、写入或复用 `PERSONALITY.history.jsonl`。旧文件作为历史证据留在原处，但没有 diff 或 revert 命令。
 - **分析是启发式且有上限的**：一次性任务可能看起来像偏好，所以弱证据报告为 `medium`，用户必须在应用前确认。`recent` 扫描最多读取 20 个会话。
-- **没有 proposal 队列**：旧的 proposal 界面已移除；`PERSONALITY.md` 条目在磁盘上或经 `personality_apply` 编辑。输出风格与写作规则由 `ui-personality` 提供设置页；损坏文件在那里显示错误，并在修好前拒绝写入。
+- **没有 proposal 队列**：旧的 proposal 界面已移除；`PERSONALITY.md` 条目在磁盘上或经 `personality_apply` 编辑。输出风格与写作规则在 `ui-personality` 的 personality bundle 页提供面板；损坏文件在那里显示错误，并在修好前拒绝写入。
 - **损坏文件报为 unavailable**：解析失败或手改后超出上限的正文会记录 error 级日志，并在对应段渲染显式 unavailable 文案，在修好或移除文件前不贡献提示词文本；不回退默认值。
 
 <a id="dev-note"></a>

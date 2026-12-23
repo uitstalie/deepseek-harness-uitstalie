@@ -45,7 +45,7 @@ import { classifyInstallFailure } from './install-failure.ts'
 import { officialBundleInstallTarget } from './official-install-target.ts'
 import { dependencySpec, InvalidInstallSpecError, parseInstallSpec, pinnedGitOrigin, type ParsedInstallSpec } from './install-spec.ts'
 import { attributeFailure, normalizeRegistry, NPMMIRROR_REGISTRY, registryPlan } from './registry.ts'
-import { flatten, writePluginEnabled } from './patch.ts'
+import { flatten, profileOverrideIds, removeProfileOverrides, writePluginEnabled } from './patch.ts'
 import { removeExternalCleanup, resolveExternalCleanupDestination, scanExternalCleanup } from './external-cleanup.ts'
 import { incompatiblePlugin, ManagementFailure } from './failure.ts'
 import { PluginManagerError, readProfileState } from './error.ts'
@@ -156,6 +156,8 @@ interface RequirementClosure {
 /** Cleanup item with the external declaration retained for deletion after the bundle package is removed. */
 interface PlannedCleanupItem extends BundleCleanupItem {
   readonly external?: BundleExternalCleanupEntry
+  /** Bundle rows whose profile overrides this cleanup item removes when selected. */
+  readonly profileOverrides?: { readonly rows: ReadonlyMap<string, string> }
 }
 
 /** The caller stopped an installation; its files are restored before this is thrown. */
@@ -1876,6 +1878,24 @@ export class PluginManager extends TypertRemoteService {
         }
       }
     }
+    const rows = new Map(this.declaredRows(name, info).rows.map(row => [row.rowId, row.moduleName]))
+    if (rows.size > 0) {
+      const overrideIds = profileOverrideIds(this.profile.patchPath, rows)
+      if (overrideIds.length > 0) {
+        const patchPath = resolve(this.profile.patchPath)
+        const profileRoot = resolve(this.profile.dir)
+        if (patchPath === profileRoot || !patchPath.startsWith(profileRoot + sep)) {
+          throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the profile directory: ${this.profile.patchPath}`)
+        }
+        const measured = measureCleanupPath(patchPath)
+        items.push({
+          id: 'profile-overrides', kind: 'profile-overrides', targetKind: 'file',
+          label: `cordis.patch.yml overrides for bundle rows (${overrideIds.join(', ')})`,
+          path: patchPath, bytes: measured.bytes, exists: measured.exists, defaultDelete: false,
+          profileOverrides: { rows },
+        })
+      }
+    }
     for (const item of this.externalCleanupItems(name, info)) {
       if (items.some(existing => existing.id === item.id)) {
         throw /* plain-error: invalid cleanup declaration refusal */ new Error(`plugin-manager: duplicate cleanup item id ${JSON.stringify(item.id)}`)
@@ -1895,6 +1915,16 @@ export class PluginManager extends TypertRemoteService {
           throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the profile tarball directory: ${item.path}`)
         }
         await rm(candidate, { force: true })
+      } else if (item.kind === 'profile-overrides') {
+        /* v8 ignore next 2 -- planned profile overrides always carry their matching rows */
+        if (item.profileOverrides === undefined) {
+          throw /* plain-error: unplanned profile override refusal */ new Error(`plugin-manager: profile override cleanup ${JSON.stringify(item.id)} has no verified declaration`)
+        }
+        const patchPath = resolve(item.path)
+        if (patchPath !== resolve(this.profile.patchPath) || !patchPath.startsWith(resolve(this.profile.dir) + sep)) {
+          throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the profile patch: ${item.path}`)
+        }
+        await removeProfileOverrides(this.profile, item.profileOverrides.rows)
       } else if (item.kind === 'external-destination') {
         /* v8 ignore next 2 -- planned external destinations always carry their verified declaration */
         if (item.external === undefined) {

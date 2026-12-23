@@ -80,6 +80,27 @@ export const enWritingRules = {
 /** Writing-rules page key union. */
 export type WritingRulesKey = keyof typeof enWritingRules
 
+/** Persona-card block strings (English is the key-set source). */
+export const enPersonaCard = {
+  nav: 'Persona card',
+  title: 'Persona card',
+  intro: 'The role-play card injected as a stable prompt section. The capability stays off by default; choose an active card or select one per session with /persona.',
+  fieldActive: 'Active card id',
+  placeholderActive: 'empty disables the card section',
+  fieldMaxBytes: 'Injection budget (bytes)',
+  placeholderMaxBytes: '4096',
+  save: 'Save',
+  saving: 'Saving…',
+  discard: 'Discard',
+  saveFailed: 'The settings were not saved.',
+  unavailable: 'The settings service is not composed here; this row cannot be edited.',
+  invalidField: 'Enter a positive whole number.',
+  staleNote: 'Cards are *.md files in the persona directory under the Harness home.',
+}
+
+/** Persona-card page key union. */
+export type PersonaCardKey = keyof typeof enPersonaCard
+
 /** Chinese copy for the output-style page. */
 export const zhOutputStyle: { [Key in OutputStyleKey]: string } = {
   nav: '输出风格',
@@ -554,4 +575,130 @@ export const ptWritingRules: { [Key in WritingRulesKey]: string } = {
   actionFailed: 'A ação falhou.',
   loadFailed: 'Não foi possível carregar as regras de escrita.',
   invalidOrder: 'A ordem deve ser um número inteiro.',
+}
+
+/** Chinese copy for the persona-card block. */
+export const zhPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: '角色卡',
+  title: '角色卡',
+  intro: '作为稳定提示词段注入的角色扮演角色卡。该能力默认关闭；填写启用角色卡或在会话中用 /persona 选择。',
+  fieldActive: '启用角色卡 id',
+  placeholderActive: '留空停用角色卡段',
+  fieldMaxBytes: '注入预算（字节）',
+  placeholderMaxBytes: '4096',
+  save: '保存',
+  saving: '保存中…',
+  discard: '放弃修改',
+  saveFailed: '设置未保存。',
+  unavailable: '当前组合未挂载设置服务，无法编辑这一行。',
+  invalidField: '请输入正整数。',
+  staleNote: '角色卡是 Harness 主目录下 persona 目录中的 *.md 文件。',
+}
+
+/** Japanese copy for the persona-card block. */
+export const jaPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'ペルソナカード',
+  title: 'ペルソナカード',
+  intro: '安定したプロンプトセクションとして注入されるロールプレイ用カードです。この機能は既定で無効です。有効なカードを指定するか、セッションで /persona を使って選択します。',
+  fieldActive: '有効なカード ID',
+  placeholderActive: '空にするとカードセクションを無効にします',
+  fieldMaxBytes: '注入予算（バイト）',
+  placeholderMaxBytes: '4096',
+  save: '保存',
+  saving: '保存中…',
+  discard: '破棄',
+  saveFailed: '設定は保存されませんでした。',
+  unavailable: 'この構成には設定サービスが含まれていないため、この行は編集できません。',
+  invalidField: '正の整数を入力してください。',
+  staleNote: 'カードは Harness ホームの persona ディレクトリにある *.md ファイルです。',
+}
+
+/** Spanish copy for the persona-card block. */
+export const esPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'Tarjeta de personaje',
+  title: 'Tarjeta de personaje',
+  intro: 'La tarjeta de rol que se inyecta como sección de prompt estable. La capacidad permanece desactivada de forma predeterminada; elige una tarjeta activa o selecciona una por sesión con /persona.',
+  fieldActive: 'Id de la tarjeta activa',
+  placeholderActive: 'vacío desactiva la sección de tarjeta',
+  fieldMaxBytes: 'Presupuesto de inyección (bytes)',
+  placeholderMaxBytes: '4096',
+  save: 'Guardar',
+  saving: 'Guardando…',
+  discard: 'Descartar',
+  saveFailed: 'No se guardaron los ajustes.',
+  unavailable: 'El servicio de ajustes no está compuesto aquí; esta fila no se puede editar.',
+  invalidField: 'Introduce un número entero positivo.',
+  staleNote: 'Las tarjetas son archivos *.md en el directorio persona bajo el home de Harness.',
+}
+
+/** French copy for the persona-card block. */
+export const frPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'Carte de personnage',
+  title: 'Carte de personnage',
+  intro: 'La carte de jeu de rôle injectée comme section de prompt stable. La capacité reste désactivée par défaut ; choisissez une carte active ou sélectionnez-en une par session avec /persona.',
+  fieldActive: 'Id de la carte active',
+  placeholderActive: 'vide désactive la section de carte',
+  fieldMaxBytes: 'Budget d’injection (octets)',
+  placeholderMaxBytes: '4096',
+  save: 'Enregistrer',
+  saving: 'Enregistrement…',
+  discard: 'Abandonner',
+  saveFailed: 'Les paramètres n’ont pas été enregistrés.',
+  unavailable: 'Le service de paramètres n’est pas composé ici ; cette ligne ne peut pas être modifiée.',
+  invalidField: 'Saisissez un nombre entier positif.',
+  staleNote: 'Les cartes sont des fichiers *.md dans le répertoire persona sous le home de Harness.',
+}
+
+/** German copy for the persona-card block. */
+export const dePersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'Persona-Karte',
+  title: 'Persona-Karte',
+  intro: 'Die Rollenspielkarte, die als stabiler Prompt-Abschnitt injiziert wird. Die Fähigkeit bleibt standardmäßig deaktiviert; wählen Sie eine aktive Karte oder je Sitzung eine mit /persona.',
+  fieldActive: 'ID der aktiven Karte',
+  placeholderActive: 'leer deaktiviert den Kartenabschnitt',
+  fieldMaxBytes: 'Injektionsbudget (Bytes)',
+  placeholderMaxBytes: '4096',
+  save: 'Speichern',
+  saving: 'Speichert…',
+  discard: 'Verwerfen',
+  saveFailed: 'Die Einstellungen wurden nicht gespeichert.',
+  unavailable: 'Der Einstellungsdienst ist hier nicht komponiert; diese Zeile kann nicht bearbeitet werden.',
+  invalidField: 'Geben Sie eine positive ganze Zahl ein.',
+  staleNote: 'Karten sind *.md-Dateien im Verzeichnis persona unter dem Harness-Home.',
+}
+
+/** Russian copy for the persona-card block. */
+export const ruPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'Карта персонажа',
+  title: 'Карта персонажа',
+  intro: 'Карта для ролевой игры, внедряемая как стабильный раздел промпта. Возможность по умолчанию отключена; задайте активную карту или выберите её в сессии через /persona.',
+  fieldActive: 'ID активной карты',
+  placeholderActive: 'пустое значение отключает раздел карты',
+  fieldMaxBytes: 'Бюджет внедрения (байт)',
+  placeholderMaxBytes: '4096',
+  save: 'Сохранить',
+  saving: 'Сохранение…',
+  discard: 'Отменить изменения',
+  saveFailed: 'Настройки не сохранены.',
+  unavailable: 'Служба настроек здесь не скомпонована; эту строку нельзя изменить.',
+  invalidField: 'Введите положительное целое число.',
+  staleNote: 'Карты — это файлы *.md в каталоге persona в домашнем каталоге Harness.',
+}
+
+/** Portuguese copy for the persona-card block. */
+export const ptPersonaCard: { [Key in PersonaCardKey]: string } = {
+  nav: 'Cartão de persona',
+  title: 'Cartão de persona',
+  intro: 'O cartão de RPG injetado como uma seção estável do prompt. O recurso permanece desativado por padrão; escolha um cartão ativo ou selecione um por sessão com /persona.',
+  fieldActive: 'ID do cartão ativo',
+  placeholderActive: 'vazio desativa a seção do cartão',
+  fieldMaxBytes: 'Orçamento de injeção (bytes)',
+  placeholderMaxBytes: '4096',
+  save: 'Salvar',
+  saving: 'Salvando…',
+  discard: 'Descartar',
+  saveFailed: 'As configurações não foram salvas.',
+  unavailable: 'O serviço de configurações não está composto aqui; esta linha não pode ser editada.',
+  invalidField: 'Insira um número inteiro positivo.',
+  staleNote: 'Os cartões são arquivos *.md no diretório persona sob o home do Harness.',
 }

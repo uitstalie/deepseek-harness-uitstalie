@@ -161,7 +161,7 @@ The note sits at depth 0, so the stable prefix is untouched. A set or clear chan
 ## Known Limitations and Deferred Work
 
 - The session selection is process-local: it is not persisted, so a restart falls back to the row's `active` card.
-- No settings page or card-management UI; `/persona` is the only selection entry.
+- The `persona-card` row is part of the `@deepseek-ai/dsh-uitstalie-personality` bundle and has no separate plugin page or uninstall entry. Its volatile `active` and `maxBytes` fields are edited on the personality bundle page; there is no card-management UI, and `/persona` remains the only per-session selection entry. Its card files under `$DSH_HOME/persona/` are bundle-owned cleanup data, kept by default and deleted only when explicitly selected.
 - Cards are re-read by the watcher or on the next agent creation; a watcher event can trail an edit by the filesystem's latency.
 - State is process-local and keeps the last 20 revisions; there is no durable state file and no rollback triggered by deleting a message (revert is an explicit `persona_state` call).
 - The director note is process-local, single per session, and limited to 800 bytes; a cleared note keeps its one-line placeholder until the next set replaces it.

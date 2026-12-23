@@ -54,7 +54,7 @@ if (imported.ok) {
 
 该 row 是 dafeiyu 能力（`enabledByDefault: false`），是否挂载由组织者的能力门决定。
 
-会话可以不碰 row 自己选卡：`/persona list` 列出已安装的卡，`/persona use <id>` 为当前会话选一张，`/persona off` 关闭该会话的段。选择只活在本进程——重启后退回 row 的 `active` 卡。provider 监听 `$DSH_HOME/persona`，目录变化后重读，因此新卡或改卡在下一次组装生效，不必 reload；目录尚不存在（或后端不支持 watch）时，退化为创建新 agent 时重读。
+会话可以不碰 row 自己选卡：`/persona list` 列出已安装的卡，`/persona use <id>` 为当前会话选一张，`/persona off` 关闭该会话的段。选择只活在本进程，重启后退回 row 的 `active` 卡。provider 监听 `$DSH_HOME/persona`，目录变化后重读，因此新卡或改卡在下一次组装生效，不必 reload；目录尚不存在（或后端不支持 watch）时，退化为创建新 agent 时重读。
 
 卡可以声明 `state_schema`（下文所述 JSON Schema 子集）。声明后能力还会注册 `persona_state` 工具：`patch` 合并 `values` 并按 schema 校验合并结果，`show` 读取，`revert` 恢复某个 revision，`clear` 删除。每次接受的变化写一条 depth-0 的 `persona-state` user 消息并替换上一条，因此模型在历史末尾看到最新状态。状态只活在本进程（不持久化）；没有 `state_schema` 的卡会拒绝该工具。
 
@@ -94,7 +94,7 @@ metadata:
 ## 开发备注
 
 <details>
-<summary>维护者上下文——点击展开</summary>
+<summary>维护者上下文：点击展开</summary>
 
 测试覆盖解析、预算、state-schema 拒绝、V2/V3 导入映射、隔离与未知字段保留。格式设计见 [goal/persona.md](../../../goal/persona.md)；更广的酒馆调研见 [goal/roleplay-research.md](../../../goal/roleplay-research.md)。
 
@@ -162,7 +162,7 @@ You are playing the following character for this conversation. Stay in this role
 ## Known Limitations and Deferred Work
 
 - 会话选择只活在本进程：不持久化，重启后退回 row 的 `active` 卡。
-- 没有设置页或卡管理界面；`/persona` 是唯一的选择入口。
+- `persona-card` 行属于 `@deepseek-ai/dsh-uitstalie-personality` bundle，没有独立插件页或卸载入口。volatile 字段 `active` 与 `maxBytes` 在 personality bundle 页编辑；没有卡管理界面，`/persona` 仍是唯一按会话选择的入口。`$DSH_HOME/persona/` 下的角色卡文件是 bundle 自有清理数据，默认保留，只有显式勾选才删除。
 - 卡由 watcher 或下一次创建 agent 时重读；watcher 事件可能滞后于文件系统延迟。
 - 状态只活在本进程，保留最近 20 个 revision；没有持久化状态文件，也不会因为删除消息自动回滚（回滚是显式 `persona_state` 调用）。
 - 导演注只活在本进程、每会话一条、上限 800 字节；clear 后的占位会保留到下一次 set 替换它。

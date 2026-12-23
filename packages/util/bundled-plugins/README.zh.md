@@ -43,7 +43,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **当前有五个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core、token-calculator、home-backup 与 memory bundle；其他自研 bundle 在拆出时加入同一列表。
+- **当前有六个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core、token-calculator、home-backup、memory 与 personality bundle；其他自研 bundle 在拆出时加入同一列表。
 - **默认安装按声明需求排序** — 默认安装器从随附产物读取 `dsh.bundle.requires`，先安装被依赖的默认 bundle，复用已有依赖且不重复，并在新默认 bundle 需要安装未提供的产物时显式失败。目录安装、启用、停用、移除与需求闭包安装失败回滚属于插件管理器，它解析同一组依赖边。
 
 <a id="dev-note"></a>

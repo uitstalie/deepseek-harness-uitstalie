@@ -40,7 +40,7 @@ bundle 本身没有影响：它组合既有内部包，不改变请求内容。
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **依赖方 bundle 是后续阶段** — token-calculator 已声明对 bundle 的 `dsh.bundle.requires` 边；memory、workspace 与 personality 仍在 Web 组合中，拆出时再声明它们的边。
+- **依赖方 bundle 是后续阶段** — token-calculator、memory 与 personality 已声明对 bundle 的 `dsh.bundle.requires` 边；workspace 仍在 Web 组合中，拆出时再声明它的边。
 - **工作区存储拆分不属于本 bundle** — 内置工作区存储路由与镜像仍留在安装中。
 - **后续 bundle 的提供方页面** — 目标 bundle 尚未落地时，能力提供方会在该 bundle 存在后打开对应插件页。
 

@@ -1,6 +1,6 @@
 /**
  * The host entry beside the browser half: an empty plugin body and the
- * settings-section identities shared by both halves.
+ * personality bundle page identity shared by both halves.
  */
 import { expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -14,9 +14,7 @@ test('the host entry is a loadable, inert plugin body', async () => {
   await ctx.fiber.dispose()
 })
 
-test('publishes the settings section identities the browser half registers', () => {
-  expect(section.OUTPUT_STYLE_SETTINGS_SECTION).toBe('output-style')
-  expect(section.OUTPUT_STYLE_SETTINGS_ORDER).toBe(200)
-  expect(section.WRITING_RULES_SETTINGS_SECTION).toBe('writing-rules')
-  expect(section.WRITING_RULES_SETTINGS_ORDER).toBe(210)
+test('publishes the personality bundle package and tab identities the browser half registers', () => {
+  expect(section.PERSONALITY_BUNDLE_PACKAGE).toBe('@deepseek-ai/dsh-uitstalie-personality')
+  expect(section.PERSONALITY_PAGE_TABS).toEqual(['output-style', 'writing-rules', 'persona-card'])
 })

@@ -608,7 +608,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The FWK core bundle page's capabilities section: lists every dafeiyu provider with its state, enable switch, and a link to the provider's own plugin page |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's plugin configuration page: edits the volatile window, budget and summary-model fields of the memory row |
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
-| `@deepseek-ai/dsh-client-ui-personality` | no | Personality settings pages: output-style slots and writing rules backed by the personality Remote namespace |
+| `@deepseek-ai/dsh-client-ui-personality` | no | Personality plugin page: output-style slots, writing rules, and persona-card configuration on the personality bundle page |
 | `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | .dsh settings and rules browser on the FWK core bundle page plus the Web sidebar rules button for a workspace's .dsh rules |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side capability organizer: registry, enable gate, per-agent wiring, turn-end dispatch, failure isolation, and the read-only capability status list for capability providers |
 | `@deepseek-ai/dsh-feature` | yes | The branch feature switches: feature.ts names each addition with its build-time and runtime layers, and ctx.feature answers isEnabled()/isDisabled() for consumers that gate on it |

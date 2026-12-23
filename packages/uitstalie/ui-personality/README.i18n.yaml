@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-personality/README.md
 /:
-  en: 950f6bc6687eb0e7
-  zh: dea2911476c84035
+  en: 6ee1255bb8d9ddf5
+  zh: b92b30636e36b49a
 /deepseek-ai-dsh-client-ui-personality:
   en: 1be70276a8399699
   zh: d08a9874730250a7
 /deepseek-ai-dsh-client-ui-personality/summary:
-  en: 62496f4205ea9aab
-  zh: 35b74de7e982f669
+  en: 2ce7393863c161ab
+  zh: 4256c9c3cc8a839c
 /deepseek-ai-dsh-client-ui-personality/table-of-contents:
   en: 122f0d41696980b1
   zh: f366d2759fbb78b1
 /deepseek-ai-dsh-client-ui-personality/use-this-package:
-  en: 401e0f134ffede20
-  zh: 4d72d9924fa2e226
+  en: ecd6f06c93853783
+  zh: 4ba740178605e9a0
 /deepseek-ai-dsh-client-ui-personality/understand-the-implementation:
-  en: bdc9903b18e0e326
-  zh: c4d196e1c14532bb
+  en: f51c8ada503e12a9
+  zh: 68ec154295107f63
 /deepseek-ai-dsh-client-ui-personality/model-experience:
   en: d27a84efa840a562
   zh: bc4e2145d5bc8d81
@@ -27,8 +27,8 @@
   en: ca75c51c89c2c9b0
   zh: e70a30896cd6f2fc
 /deepseek-ai-dsh-client-ui-personality/known-limitations-and-deferred-work:
-  en: dc3e00ce05281be8
-  zh: 7a6864f78304f3f7
+  en: 7b4d6fa0ee25016a
+  zh: 27a169dd0ca47f3b
 /deepseek-ai-dsh-client-ui-personality/known-limitations-and-deferred-work/dev-note:
   en: 0a1253c6f7b5e8b9
   zh: 9f56528562c7c914

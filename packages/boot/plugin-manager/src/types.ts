@@ -138,9 +138,10 @@ export interface BundleCleanupItem {
   readonly id: string
   /**
    * Source of the cleanup entry: profile-owned tarball, plugin-declared data path below the Harness home,
-   * or the separately confirmed external backup destination.
+   * profile cordis.patch.yml overrides targeting the bundle's own rows, or the separately confirmed
+   * external backup destination.
    */
-  readonly kind: 'profile-tarball' | 'owned-data' | 'external-destination'
+  readonly kind: 'profile-tarball' | 'owned-data' | 'profile-overrides' | 'external-destination'
   /** Filesystem entry kind to remove when selected. */
   readonly targetKind: 'file' | 'directory'
   /** User-facing label; plugin-declared titles may be localized objects. */

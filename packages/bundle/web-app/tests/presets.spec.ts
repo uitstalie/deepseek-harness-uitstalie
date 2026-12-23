@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_SCHEMA, load, Type } from 'js-yaml'
 import { describe, expect, it } from 'vitest'
-import { SEAT_BRIEF_TEXT, SEAT_PROFILES } from '@deepseek-ai/dsh-personality/src/seat.ts'
+import { SEAT_BRIEF_TEXT, SEAT_PROFILES } from '../../../uitstalie/personality/src/seat.ts'
 
 interface PresetRow {
   readonly id?: string

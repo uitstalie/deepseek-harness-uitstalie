@@ -40,6 +40,7 @@ kind: "package-group"
 | [`models`](models/README.zh.md) | FWK models 自研内置插件 bundle：把 `models-dev`、`llm-plus` 与 `ui-models-dev` 组合为一个可移除插件 | `dsh.bundle.patch` 行 |
 | [`personality`](personality/README.zh.md) | 人格能力提供者：全局 `PERSONALITY.md`、`OUTPUT_STYLE.yaml` 与 `WRITING_RULES.yaml`、三个提示词段，以及 analyze/apply 工具 | 注册到 `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.zh.md) | 角色扮演角色卡格式：纯 `persona/v1` 校验/渲染器、安全的 Character Card V2/V3 JSON 导入器，以及带 `/persona` 选择、卡目录 watcher、persona 状态与 depth-0 `/director` 导演注的 per-session provider（不是部署 persona 预设） | 注册到 `ctx.dafeiyu` |
+| [`personality-bundle`](personality-bundle/README.zh.md) | 大肥鱼 personality 自研内置插件 bundle：组合 `personality`、`ui-personality` 与 `persona-card`，依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`store-atom`](store-atom/README.zh.md) | `.dsh` 存储原子：`dshStore` 基础接口，含项目根发现、路径围栏、`rules`、`skills` 与 `projects` 命名空间撰写校验、工作区规则发现与带版本守卫的读写 | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.zh.md) | 宿主环境原子：平台事实、路径拼写与比较、环境变量查找，以及用户 home 与 Harness home | `ctx.systemEnvironment` |
 | [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器内部包：内置 byte-level BPE 分词器、受能力门控制的 `count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
@@ -48,7 +49,7 @@ kind: "package-group"
 | [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK core bundle 页：能力列表、组织者开关与提供方插件页链接 | `plugins.bundle.config` |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 插件页：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | `plugins.bundle.config` |
-| [`ui-personality`](ui-personality/README.zh.md) | 输出风格与写作规则设置段，读写经 personality Remote 命名空间 | 设置页段落 |
+| [`ui-personality`](ui-personality/README.zh.md) | 由 personality Remote 命名空间与配置表单支撑的 personality bundle 页，含输出风格、写作规则与角色卡标签页 | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
 | [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、意图卡、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问，含带卡覆盖校验的任务创建与回执对齐门 | 注册到 `ctx.dafeiyu` |

@@ -1,16 +1,13 @@
 /**
- * Settings-section identities shared by the host entry and the browser half.
+ * Identity of the self-developed personality bundle page shared by the host entry and the browser half.
  * @module @deepseek-ai/dsh-client-ui-personality/section
  */
 
-/** Settings section id of the output-style page. */
-export const OUTPUT_STYLE_SETTINGS_SECTION = 'output-style'
+/** Self-developed personality bundle package that owns the Plugins configuration page. */
+export const PERSONALITY_BUNDLE_PACKAGE = '@deepseek-ai/dsh-uitstalie-personality'
 
-/** Sort order of the output-style page in settings navigation. */
-export const OUTPUT_STYLE_SETTINGS_ORDER = 200
+/** Tabs of the personality bundle page, in display order. */
+export const PERSONALITY_PAGE_TABS = ['output-style', 'writing-rules', 'persona-card'] as const
 
-/** Settings section id of the writing-rules page. */
-export const WRITING_RULES_SETTINGS_SECTION = 'writing-rules'
-
-/** Sort order of the writing-rules page in settings navigation. */
-export const WRITING_RULES_SETTINGS_ORDER = 210
+/** One tab of the personality bundle page. */
+export type PersonalityPageTab = (typeof PERSONALITY_PAGE_TABS)[number]

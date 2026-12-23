@@ -1,8 +1,8 @@
 /* oxlint-disable sonarjs/no-identical-functions -- each test defines its own snapshot hook over a mock controller. */
 // @vitest-environment jsdom
 /**
- * Browser-half tests: the plugin registers both settings sections and mounts
- * the Remote namespace, both dictionaries keep the same keys across languages,
+ * Browser-half tests: the plugin registers the bundle configuration page and mounts
+ * the Remote namespace, all dictionaries keep the same keys across languages,
  * and the pages render and dispatch edits/saves/actions through their
  * controllers.
  */
@@ -19,9 +19,10 @@ import { apply, inject } from '../src/client/index.ts'
 import { OutputStyleSection } from '../src/client/OutputStyleSection.tsx'
 import { WritingRulesSection } from '../src/client/WritingRulesSection.tsx'
 import {
-  deOutputStyle, deWritingRules, enOutputStyle, enWritingRules, esOutputStyle, esWritingRules,
-  frOutputStyle, frWritingRules, jaOutputStyle, jaWritingRules, ptOutputStyle, ptWritingRules,
-  ruOutputStyle, ruWritingRules, zhOutputStyle, zhWritingRules,
+  deOutputStyle, dePersonaCard, deWritingRules, enOutputStyle, enPersonaCard, enWritingRules,
+  esOutputStyle, esPersonaCard, esWritingRules, frOutputStyle, frPersonaCard, frWritingRules,
+  jaOutputStyle, jaPersonaCard, jaWritingRules, ptOutputStyle, ptPersonaCard, ptWritingRules,
+  ruOutputStyle, ruPersonaCard, ruWritingRules, zhOutputStyle, zhPersonaCard, zhWritingRules,
 } from '../src/client/locales.ts'
 import {
   OutputStyleController,
@@ -29,10 +30,7 @@ import {
   type OutputStyleWire,
   type WritingRulesWire,
 } from '../src/client/store.ts'
-import {
-  OUTPUT_STYLE_SETTINGS_ORDER, OUTPUT_STYLE_SETTINGS_SECTION,
-  WRITING_RULES_SETTINGS_ORDER, WRITING_RULES_SETTINGS_SECTION,
-} from '../src/section.ts'
+import { PERSONALITY_BUNDLE_PACKAGE } from '../src/section.ts'
 
 const CHOICES: PersonalityOutputStyleChoices = {
   tone: ['direct', 'dry', 'warm', 'neutral'],
@@ -74,8 +72,8 @@ function rulesView(): PersonalityWritingRulesView {
 afterEach(cleanup)
 
 describe('plugin entry', () => {
-  it('mounts the Remote namespace, registers both dictionaries, and contributes both settings sections', async () => {
-    const registered: { spec: { id: string; order: number; label: () => string }; component: unknown }[] = []
+  it('mounts the Remote namespace, registers three dictionaries, and contributes one bundle page instead of Settings sections', async () => {
+    const registered: { spec: { name: string; key: string }; component: unknown }[] = []
     const localeRegister = vi.fn((_namespace: string, _dictionary: unknown): (() => void) => () => {})
     const mount = vi.fn(async () => vi.fn(async (): Promise<void> => {}))
     const personality = {
@@ -84,9 +82,11 @@ describe('plugin entry', () => {
     }
     const scoped = {
       remote: { personality },
+      get: (): undefined => undefined,
+      effect: (callback: () => unknown): unknown => callback(),
       slots: {
         inject: (_name: string, setup: () => unknown) => setup(),
-        register: (spec: { id: string; order: number; label: () => string }, component: unknown) => {
+        register: (spec: { name: string; key: string }, component: unknown) => {
           registered.push({ spec, component })
           return (): void => {}
         },
@@ -104,13 +104,11 @@ describe('plugin entry', () => {
     }
     await apply(ctx as never)
     expect(mount).toHaveBeenCalledTimes(1)
-    expect(localeRegister.mock.calls.map(call => call[0])).toEqual(['settings.output-style', 'settings.writing-rules'])
-    expect(registered.map(entry => entry.spec.id)).toEqual([OUTPUT_STYLE_SETTINGS_SECTION, WRITING_RULES_SETTINGS_SECTION])
-    expect(registered.map(entry => entry.spec.order)).toEqual([OUTPUT_STYLE_SETTINGS_ORDER, WRITING_RULES_SETTINGS_ORDER])
-    expect(registered.map(entry => entry.spec.label())).toEqual([
-      'settings.output-style:nav',
-      'settings.writing-rules:nav',
+    expect(localeRegister.mock.calls.map(call => call[0])).toEqual([
+      'settings.output-style', 'settings.writing-rules', 'settings.persona-card',
     ])
+    expect(registered).toHaveLength(1)
+    expect(registered[0]?.spec).toMatchObject({ name: 'plugins.bundle.config', key: PERSONALITY_BUNDLE_PACKAGE })
     expect(inject).toContain('remote')
   })
 
@@ -118,6 +116,7 @@ describe('plugin entry', () => {
     const pairs = [
       [enOutputStyle, zhOutputStyle, jaOutputStyle, esOutputStyle, frOutputStyle, deOutputStyle, ruOutputStyle, ptOutputStyle],
       [enWritingRules, zhWritingRules, jaWritingRules, esWritingRules, frWritingRules, deWritingRules, ruWritingRules, ptWritingRules],
+      [enPersonaCard, zhPersonaCard, jaPersonaCard, esPersonaCard, frPersonaCard, dePersonaCard, ruPersonaCard, ptPersonaCard],
     ]
     for (const dictionaries of pairs) {
       const keys = Object.keys(dictionaries[0] as Record<string, string>).sort()

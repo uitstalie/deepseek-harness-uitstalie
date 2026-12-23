@@ -30,6 +30,9 @@
       "path": "../../client/ui-renderer"
     },
     {
+      "path": "../../client/ui-plugin-manager/tsconfig.client.json"
+    },
+    {
       "path": "../../client/ui-settings/tsconfig.client.json"
     },
     {

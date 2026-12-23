@@ -36,6 +36,7 @@ export const BUNDLED_PLUGIN_CATALOG = [
 /** Self-developed built-in bundles exposed by the Dafeiyu catalog section, in display order. */
 export const DAFEIYU_BUNDLED_PLUGIN_CATALOG = [
   { id: 'memory', packageName: '@deepseek-ai/dsh-uitstalie-memory' },
+  { id: 'personality', packageName: '@deepseek-ai/dsh-uitstalie-personality' },
 ] as const satisfies readonly BundledPluginCatalogEntry[]
 
 /** Every catalog entry across the self-developed family sections. */

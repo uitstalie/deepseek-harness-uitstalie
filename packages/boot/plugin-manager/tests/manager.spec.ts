@@ -3609,6 +3609,281 @@ it('restores profile files when the required FWK core tarball is corrupt while i
   expect(manifest.dsh?.profile?.bundles).toEqual(['core'])
 }, 45_000)
 
+it('installs personality with FWK core, keeps and optionally cleans its own data, profile overrides, and tarball, and restores reinstall state', async () => {
+  const core = '@deepseek-ai/dsh-test-personality-fwk-core'
+  const personality = '@deepseek-ai/dsh-uitstalie-personality-test'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const cleanup = [
+    {
+      id: 'personality-data', path: 'personality', kind: 'directory',
+      title: {
+        en: 'Global personality profile, output-style slots, writing rules, and legacy backup',
+        zh: '全局人格档案、输出风格槽位、写作规则与旧版备份',
+      },
+    },
+    {
+      id: 'persona-cards', path: 'persona', kind: 'directory',
+      title: { en: 'Role-play persona card files', zh: '角色扮演角色卡文件' },
+    },
+  ]
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: personality, version: '1.0.0', requires: [core], cleanup },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const listed = (await staged.manager.listBundles({ names: [personality] }))[0]
+  expect(listed).toMatchObject({ bundled: true, availability: 'missing', installed: false, enabled: false })
+  expect(listed?.installTarget?.spec).toMatch(/^file:.*dsh-uitstalie-personality-test.*\.tgz$/)
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(['applied', 'restart-required'], JSON.stringify(installed)).toContain(installed.application)
+  expect(installed).toMatchObject({ bundle: personality, version: '1.0.0' })
+  let manifest = readProfileManifest('test', staged.dir)
+  const coreSpec = manifest.dependencies?.[core]
+  const personalitySpec = manifest.dependencies?.[personality]
+  expect(coreSpec).toMatch(/^file:\.\/plugin-packages\/.*fwk-core.*\.tgz$/)
+  expect(personalitySpec).toMatch(/^file:\.\/plugin-packages\/.*personality.*\.tgz$/)
+  let bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.filter(name => name === core)).toHaveLength(1)
+  expect(bundles.filter(name => name === personality)).toHaveLength(1)
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(personality))
+  for (const name of [core, personality]) {
+    expect(existsSync(join(staged.dir, 'node_modules', ...name.split('/'), 'package.json'))).toBe(true)
+  }
+  const personalityTarball = join(staged.dir, 'plugin-packages', (personalitySpec as string).slice('file:./plugin-packages/'.length))
+  expect(existsSync(personalityTarball)).toBe(true)
+
+  // Declare the bundle rows the package owns so the Host can match profile overrides for its own rows.
+  const installedDir = join(staged.dir, 'node_modules', ...personality.split('/'))
+  const declareRows = (): void => {
+    writeFileSync(join(installedDir, 'cordis.patch.yml'), [
+      '- insert:',
+      '    - id: persona-card',
+      "      name: '@deepseek-ai/dsh-test-persona-card'",
+      '    - id: personality',
+      "      name: '@deepseek-ai/dsh-test-personality'",
+      '    - id: ui-personality',
+      "      name: '@deepseek-ai/dsh-test-ui-personality'",
+      '',
+    ].join('\n'))
+  }
+  const clearRows = (): void => { writeFileSync(join(installedDir, 'cordis.patch.yml'), '[]\n') }
+  const home = dirname(dirname(staged.dir))
+  mkdirSync(join(home, 'personality', 'legacy'), { recursive: true })
+  writeFileSync(join(home, 'personality', 'PERSONALITY.md'), 'profile')
+  writeFileSync(join(home, 'personality', 'OUTPUT_STYLE.yaml'), 'version: 1\n')
+  writeFileSync(join(home, 'personality', 'SUPERAGENT_OUTPUT_STYLE.yaml'), 'version: 1\n')
+  writeFileSync(join(home, 'personality', 'WRITING_RULES.yaml'), 'version: 1\nrules: []\n')
+  writeFileSync(join(home, 'personality', 'legacy', 'PERSONALITY.20260101T000000Z.md'), 'old')
+  mkdirSync(join(home, 'persona'), { recursive: true })
+  writeFileSync(join(home, 'persona', 'xiaojingyu.md'), '---\nschema: persona/v1\nname: 小鲸鱼\n---\n')
+  mkdirSync(join(home, 'sessions'), { recursive: true })
+  writeFileSync(join(home, 'sessions', 'session.jsonl'), 'session')
+  mkdirSync(join(home, 'workspaces'), { recursive: true })
+  writeFileSync(join(home, 'workspaces', 'index.json'), '{}')
+  mkdirSync(join(home, 'storages'), { recursive: true })
+  writeFileSync(join(home, 'storages', 'value.json'), '{}')
+  mkdirSync(join(home, '.dsh', 'rules'), { recursive: true })
+  writeFileSync(join(home, '.dsh', 'rules', 'api.md'), 'rule')
+  mkdirSync(join(home, 'projects'), { recursive: true })
+  writeFileSync(join(home, 'projects', 'README.md'), 'doc')
+  mkdirSync(join(home, 'memory'), { recursive: true })
+  writeFileSync(join(home, 'memory', 'GLOBAL.md'), 'memory')
+  writeFileSync(join(home, 'user-file.txt'), 'user')
+  writeFileSync(join(home, 'deployment-persona.md'), 'preset')
+
+  const patchPath = join(staged.dir, 'cordis.patch.yml')
+  writeFileSync(patchPath, [
+    '- id: persona-card',
+    '  config:',
+    '    active: xiaojingyu',
+    '    maxBytes: 2048',
+    '- id: personality',
+    '  disabled: false',
+    '- id: managed',
+    '  config:',
+    '    service: unrelated',
+    '',
+  ].join('\n'))
+
+  declareRows()
+  const plan = staged.manager.bundleUninstallPlan(personality)
+  expect(plan).toMatchObject({ dependents: [], dependencies: [core] })
+  expect(plan.rows.map(row => row.rowId)).toEqual(['persona-card', 'personality', 'ui-personality'])
+  expect(plan.cleanup.map(item => item.id).sort()).toEqual(['persona-cards', 'personality-data', 'profile-overrides', 'profile-tarball'])
+  expect(plan.cleanup.find(item => item.id === 'personality-data')).toMatchObject({
+    kind: 'owned-data', targetKind: 'directory', path: join(home, 'personality'), exists: true, defaultDelete: false,
+    label: {
+      en: 'Global personality profile, output-style slots, writing rules, and legacy backup',
+      zh: '全局人格档案、输出风格槽位、写作规则与旧版备份',
+    },
+  })
+  expect(plan.cleanup.find(item => item.id === 'persona-cards')).toMatchObject({
+    kind: 'owned-data', targetKind: 'directory', path: join(home, 'persona'), exists: true, defaultDelete: false,
+    label: { en: 'Role-play persona card files', zh: '角色扮演角色卡文件' },
+  })
+  expect(plan.cleanup.find(item => item.id === 'profile-overrides')).toMatchObject({
+    kind: 'profile-overrides', targetKind: 'file', path: patchPath, exists: true, defaultDelete: false,
+  })
+  expect(plan.cleanup.find(item => item.id === 'profile-overrides')?.label).toContain('persona-card')
+  expect(plan.cleanup.find(item => item.id === 'profile-tarball')).toMatchObject({
+    kind: 'profile-tarball', targetKind: 'file', path: personalityTarball, exists: true, defaultDelete: false,
+  })
+  for (const shared of ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings']) {
+    expect(plan.preserved).toContain(shared)
+  }
+  for (const item of plan.cleanup) {
+    expect(item.path).not.toContain(join(home, 'sessions'))
+    expect(item.path).not.toContain(join(home, 'workspaces'))
+    expect(item.path).not.toContain(join(home, 'storages'))
+    expect(item.path).not.toContain(join(home, '.dsh'))
+    expect(item.path).not.toContain(join(home, 'projects'))
+    expect(item.path).not.toContain(join(home, 'memory'))
+  }
+  // Restore an empty patch while exercising enablement reloads; the rows are undeclared test modules.
+  clearRows()
+  expect(staged.manager.bundleUninstallPlan(core)).toMatchObject({ dependents: [personality], dependencies: [] })
+  expect(await staged.manager.setBundleEnabled(core, false)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [personality] },
+  })
+  expect(await staged.manager.removeBundle(core)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [personality] },
+  })
+  const cascaded = await staged.manager.setBundleEnabled(core, false, { cascade: true })
+  expect(['applied', 'restart-required'], JSON.stringify(cascaded)).toContain(cascaded.application)
+  expect(cascaded).toMatchObject({ cascaded: [personality] })
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+  const reenabled = await staged.manager.setBundleEnabled(personality, true)
+  expect(['applied', 'restart-required'], JSON.stringify(reenabled)).toContain(reenabled.application)
+  bundles = readProfileManifest('test', staged.dir).dsh?.profile?.bundles ?? []
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(personality))
+  // Declare the bundle rows again before removal so the plan can list them against the profile overrides.
+  declareRows()
+
+  // Removing without selecting cleanup keeps the personality data, persona cards, profile overrides, tarball, and shared data.
+  const kept = await staged.manager.removeBundle(personality)
+  expect(kept.application).not.toBe('failed')
+  const afterKeep = readProfileManifest('test', staged.dir)
+  expect(afterKeep.dependencies?.[personality]).toBeUndefined()
+  expect(afterKeep.dependencies?.[core]).toBe(coreSpec)
+  expect(afterKeep.dsh?.profile?.bundles).toEqual(['core', core])
+  expect(readFileSync(join(home, 'personality', 'PERSONALITY.md'), 'utf8')).toBe('profile')
+  expect(readFileSync(join(home, 'personality', 'WRITING_RULES.yaml'), 'utf8')).toBe('version: 1\nrules: []\n')
+  expect(readFileSync(join(home, 'personality', 'legacy', 'PERSONALITY.20260101T000000Z.md'), 'utf8')).toBe('old')
+  expect(readFileSync(join(home, 'persona', 'xiaojingyu.md'), 'utf8')).toContain('小鲸鱼')
+  expect(readFileSync(patchPath, 'utf8')).toContain('persona-card')
+  expect(existsSync(personalityTarball)).toBe(true)
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readFileSync(join(home, 'memory', 'GLOBAL.md'), 'utf8')).toBe('memory')
+  expect(readFileSync(join(home, 'projects', 'README.md'), 'utf8')).toBe('doc')
+  expect(readFileSync(join(home, 'user-file.txt'), 'utf8')).toBe('user')
+  expect(readFileSync(join(home, 'deployment-persona.md'), 'utf8')).toBe('preset')
+
+  // Reinstalling reuses the installed core and the retained personality data.
+  const again = (await staged.manager.listBundles({ names: [personality] }))[0]
+  const reinstalledKept = await staged.manager.installBundle(again!.installTarget!.spec)
+  expect(reinstalledKept.application).not.toBe('failed')
+  expect(readFileSync(join(home, 'personality', 'PERSONALITY.md'), 'utf8')).toBe('profile')
+  manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[core]).toBe(coreSpec)
+  expect((manifest.dsh?.profile?.bundles ?? []).filter(name => name === core)).toHaveLength(1)
+
+  // A cleanup path escaping the Harness home is rejected and leaves the data in place.
+  declareRows()
+  const installedManifest = join(installedDir, 'package.json')
+  const installedPackage = JSON.parse(readFileSync(installedManifest, 'utf8')) as {
+    dsh: { bundle: { cleanup: { path: string }[] } }
+  }
+  installedPackage.dsh.bundle.cleanup[0]!.path = '../outside-personality'
+  writeFileSync(installedManifest, JSON.stringify(installedPackage))
+  expect(() => staged.manager.bundleUninstallPlan(personality)).toThrow(/must be relative|escapes|outside/)
+  expect(await staged.manager.removeBundle(personality, { cleanup: ['personality-data'] })).toMatchObject({ application: 'failed' })
+  expect(existsSync(join(home, 'personality', 'PERSONALITY.md'))).toBe(true)
+  installedPackage.dsh.bundle.cleanup[0]!.path = 'personality'
+  writeFileSync(installedManifest, JSON.stringify(installedPackage))
+
+  // Selecting the owned data removes only the personality directory and persona cards; overrides, tarball, shared data, and core remain.
+  const cleanedData = await staged.manager.removeBundle(personality, { cleanup: ['personality-data', 'persona-cards'] })
+  expect(cleanedData.application).not.toBe('failed')
+  expect(existsSync(join(home, 'personality'))).toBe(false)
+  expect(existsSync(join(home, 'persona'))).toBe(false)
+  expect(existsSync(personalityTarball)).toBe(true)
+  expect(readFileSync(patchPath, 'utf8')).toContain('persona-card')
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readFileSync(join(home, 'storages', 'value.json'), 'utf8')).toBe('{}')
+  expect(readFileSync(join(home, '.dsh', 'rules', 'api.md'), 'utf8')).toBe('rule')
+  expect(readFileSync(join(home, 'memory', 'GLOBAL.md'), 'utf8')).toBe('memory')
+  expect(readFileSync(join(home, 'projects', 'README.md'), 'utf8')).toBe('doc')
+  expect(readFileSync(join(home, 'user-file.txt'), 'utf8')).toBe('user')
+  expect(readFileSync(join(home, 'deployment-persona.md'), 'utf8')).toBe('preset')
+  let afterClean = readProfileManifest('test', staged.dir)
+  expect(afterClean.dependencies?.[core]).toBe(coreSpec)
+  expect(afterClean.dependencies?.[personality]).toBeUndefined()
+
+  // Reinstalling after cleanup starts from a clean state with no personality data directory.
+  const fresh = (await staged.manager.listBundles({ names: [personality] }))[0]
+  const reinstalledClean = await staged.manager.installBundle(fresh!.installTarget!.spec)
+  expect(reinstalledClean.application).not.toBe('failed')
+  expect(existsSync(join(home, 'personality'))).toBe(false)
+  expect(existsSync(join(home, 'persona'))).toBe(false)
+  expect((readProfileManifest('test', staged.dir).dsh?.profile?.bundles ?? []).filter(name => name === core)).toHaveLength(1)
+
+  // Selecting the profile overrides removes only the entries for the bundle's own rows and keeps the unrelated user override.
+  declareRows()
+  const cleanedOverrides = await staged.manager.removeBundle(personality, { cleanup: ['profile-overrides', 'profile-tarball'] })
+  expect(cleanedOverrides.application).not.toBe('failed')
+  expect(existsSync(personalityTarball)).toBe(false)
+  const overrides = parse(readFileSync(patchPath, 'utf8')) as { id: string }[]
+  expect(overrides.map(entry => entry.id)).toEqual(['managed'])
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  afterClean = readProfileManifest('test', staged.dir)
+  expect(afterClean.dependencies?.[core]).toBe(coreSpec)
+  expect(afterClean.dependencies?.[personality]).toBeUndefined()
+  expect((afterClean.dsh?.profile?.bundles ?? []).filter(name => name === core)).toHaveLength(1)
+}, 90_000)
+
+it('restores profile files when the required FWK core tarball is corrupt while installing personality', async () => {
+  const core = '@deepseek-ai/dsh-test-personality-fwk-core'
+  const personality = '@deepseek-ai/dsh-uitstalie-personality-test'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: personality, version: '1.0.0', requires: [core] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const before = readFileSync(join(staged.dir, 'package.json'), 'utf8')
+  const lockPath = join(staged.dir, 'pnpm-lock.yaml')
+  const lockBefore = existsSync(lockPath) ? readFileSync(lockPath, 'utf8') : undefined
+  const coreTarball = join(dirname(anchor), 'plugin-packages', `${core.replace('@', '').replaceAll('/', '-')}-1.0.0.tgz`)
+  expect(existsSync(coreTarball)).toBe(true)
+  writeFileSync(coreTarball, 'corrupt fwk core tarball')
+  const listed = (await staged.manager.listBundles({ names: [personality] }))[0]
+  expect(listed?.installTarget?.spec).toMatch(/dsh-uitstalie-personality-test.*\.tgz$/)
+  const result = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(result).toMatchObject({ changed: false, application: 'failed', stage: 'install' })
+  expect(readFileSync(join(staged.dir, 'package.json'), 'utf8')).toBe(before)
+  if (lockBefore === undefined) expect(existsSync(lockPath)).toBe(false)
+  else expect(readFileSync(lockPath, 'utf8')).toBe(lockBefore)
+  const after = (await staged.manager.listBundles({ names: [personality] }))[0]
+  expect(after).toMatchObject({ installed: false, enabled: false })
+  const manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[personality]).toBeUndefined()
+  expect(manifest.dsh?.profile?.bundles).toEqual(['core'])
+}, 45_000)
+
 it('installs a missing link requirement when enabling, and refuses or cascades disable and remove', async () => {
   const official = '@deepseek-ai/dsh-test-link-requirement'
   Array.prototype.push.call(OFFICIAL_ON_DEMAND_CATALOG, { ...OFFICIAL_ON_DEMAND_CATALOG[0]!, packageName: official })

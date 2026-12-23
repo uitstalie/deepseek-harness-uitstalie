@@ -1,0 +1,60 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-personality",
+  "description": "Dafeiyu personality self-developed built-in plugin bundle: the global personality provider, its output-style, writing-rules, and persona-card plugin page, requiring FWK core",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ],
+      "cleanup": [
+        {
+          "id": "personality-data",
+          "path": "personality",
+          "kind": "directory",
+          "title": {
+            "en": "Global personality profile, output-style slots, writing rules, and legacy backup",
+            "zh": "全局人格档案、输出风格槽位、写作规则与旧版备份"
+          }
+        },
+        {
+          "id": "persona-cards",
+          "path": "persona",
+          "kind": "directory",
+          "title": {
+            "en": "Role-play persona card files",
+            "zh": "角色扮演角色卡文件"
+          }
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-personality": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-personality": "workspace:*",
+    "@deepseek-ai/dsh-persona-card": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-personality",
+    "@deepseek-ai/dsh-client-ui-personality",
+    "@deepseek-ai/dsh-persona-card"
+  ]
+}

@@ -73,6 +73,15 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-client-ui-memory',
     ],
   },
+  {
+    dir: 'packages/uitstalie/personality-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-personality',
+    dependencies: [
+      '@deepseek-ai/dsh-personality',
+      '@deepseek-ai/dsh-client-ui-personality',
+      '@deepseek-ai/dsh-persona-card',
+    ],
+  },
 ]
 
 interface BundleManifest {

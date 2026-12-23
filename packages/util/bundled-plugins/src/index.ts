@@ -37,6 +37,7 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',
+    '@deepseek-ai/dsh-uitstalie-personality',
   ],
   desktop: [
     '@deepseek-ai/dsh-uitstalie-models',
@@ -44,6 +45,7 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',
+    '@deepseek-ai/dsh-uitstalie-personality',
   ],
 }
 

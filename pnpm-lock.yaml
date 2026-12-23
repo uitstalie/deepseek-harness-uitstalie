@@ -4051,9 +4051,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-permission-presets':
         specifier: workspace:*
         version: link:../../client/ui-permission-presets
-      '@deepseek-ai/dsh-client-ui-personality':
-        specifier: workspace:*
-        version: link:../../uitstalie/ui-personality
       '@deepseek-ai/dsh-client-ui-plan':
         specifier: workspace:*
         version: link:../../client/ui-plan
@@ -4270,12 +4267,6 @@ importers:
       '@deepseek-ai/dsh-persona':
         specifier: workspace:*
         version: link:../../preset/persona
-      '@deepseek-ai/dsh-persona-card':
-        specifier: workspace:*
-        version: link:../../uitstalie/persona-card
-      '@deepseek-ai/dsh-personality':
-        specifier: workspace:*
-        version: link:../../uitstalie/personality
       '@deepseek-ai/dsh-plan-mode':
         specifier: workspace:*
         version: link:../../plan/plan-mode
@@ -24694,6 +24685,18 @@ importers:
         specifier: workspace:*
         version: link:../../core/system-prompt
 
+  packages/uitstalie/personality-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-client-ui-personality':
+        specifier: workspace:*
+        version: link:../ui-personality
+      '@deepseek-ai/dsh-persona-card':
+        specifier: workspace:*
+        version: link:../persona-card
+      '@deepseek-ai/dsh-personality':
+        specifier: workspace:*
+        version: link:../personality
+
   packages/uitstalie/store-atom:
     dependencies:
       '@deepseek-ai/dsh-agent-instructions':
@@ -25025,6 +25028,9 @@ importers:
       '@deepseek-ai/dsh-client-test-runtime':
         specifier: workspace:*
         version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-plugin-manager':
+        specifier: workspace:*
+        version: link:../../client/ui-plugin-manager
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:*
         version: link:../../client/ui-primitives

@@ -12,6 +12,10 @@ const INTERNAL_HOME = '@deepseek-ai/dsh-home-backup'
 const MEMORY_BUNDLE = '@deepseek-ai/dsh-uitstalie-memory'
 const INTERNAL_MEMORY = '@deepseek-ai/dsh-memory'
 const INTERNAL_UI_MEMORY = '@deepseek-ai/dsh-client-ui-memory'
+const PERSONALITY_BUNDLE = '@deepseek-ai/dsh-uitstalie-personality'
+const INTERNAL_PERSONALITY = '@deepseek-ai/dsh-personality'
+const INTERNAL_UI_PERSONALITY = '@deepseek-ai/dsh-client-ui-personality'
+const INTERNAL_PERSONA_CARD = '@deepseek-ai/dsh-persona-card'
 
 interface Manifest {
   readonly name?: string
@@ -52,6 +56,12 @@ describe('self-developed plugin bundles', () => {
       dir: 'packages/uitstalie/memory-bundle',
       name: MEMORY_BUNDLE,
       dependencies: [INTERNAL_MEMORY, INTERNAL_UI_MEMORY],
+    })
+    const personality = PLUGIN_BUNDLES.find(bundle => bundle.name === PERSONALITY_BUNDLE)
+    expect(personality).toEqual({
+      dir: 'packages/uitstalie/personality-bundle',
+      name: PERSONALITY_BUNDLE,
+      dependencies: [INTERNAL_PERSONALITY, INTERNAL_UI_PERSONALITY, INTERNAL_PERSONA_CARD],
     })
     for (const bundle of PLUGIN_BUNDLES) {
       const manifest = readJson(`${bundle.dir}/package.json`)
@@ -128,6 +138,10 @@ describe('self-developed plugin bundles', () => {
       expect(Object.keys(dependencies)).not.toContain(MEMORY_BUNDLE)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_MEMORY)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_UI_MEMORY)
+      expect(Object.keys(dependencies)).not.toContain(PERSONALITY_BUNDLE)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_PERSONALITY)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_UI_PERSONALITY)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_PERSONA_CARD)
     }
     for (const path of [
       'packages/bundle/base/cordis.patch.uitstalie.yml',
@@ -142,6 +156,12 @@ describe('self-developed plugin bundles', () => {
       expect(patch).not.toContain(`'${INTERNAL_UI_MEMORY}'`)
       expect(patch).not.toContain('id: memory')
       expect(patch).not.toContain('id: ui-memory')
+      expect(patch).not.toContain(`'${INTERNAL_PERSONALITY}'`)
+      expect(patch).not.toContain(`'${INTERNAL_UI_PERSONALITY}'`)
+      expect(patch).not.toContain(`'${INTERNAL_PERSONA_CARD}'`)
+      expect(patch).not.toContain('id: personality')
+      expect(patch).not.toContain('id: ui-personality')
+      expect(patch).not.toContain('id: persona-card')
     }
     const cli = readJson('apps/cli/package.json')
     expect(cli.files).toContain('plugin-packages/*.tgz')
@@ -208,6 +228,81 @@ describe('self-developed plugin bundles', () => {
     expect(existsSync(join(ROOT, 'packages/uitstalie/memory-bundle/icon.svg'))).toBe(true)
     for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
       const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/memory-bundle/locale/${language}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      expect(locale.meta?.title).toEqual(expect.any(String))
+      expect(locale.meta?.description).toEqual(expect.any(String))
+    }
+  })
+
+  it('packages personality with its FWK core requirement, retained internal packages, and plugin-owned personality directories', () => {
+    const manifest = readJson('packages/uitstalie/personality-bundle/package.json')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
+    expect(manifest.dsh?.bundle?.cleanup).toEqual([
+      {
+        id: 'personality-data',
+        path: 'personality',
+        kind: 'directory',
+        title: {
+          en: 'Global personality profile, output-style slots, writing rules, and legacy backup',
+          zh: '全局人格档案、输出风格槽位、写作规则与旧版备份',
+        },
+      },
+      {
+        id: 'persona-cards',
+        path: 'persona',
+        kind: 'directory',
+        title: {
+          en: 'Role-play persona card files',
+          zh: '角色扮演角色卡文件',
+        },
+      },
+    ])
+    expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
+    expect(manifest.dependencies).toEqual({
+      [INTERNAL_PERSONALITY]: 'workspace:*',
+      [INTERNAL_UI_PERSONALITY]: 'workspace:*',
+      [INTERNAL_PERSONA_CARD]: 'workspace:*',
+    })
+    expect(manifest.bundledDependencies).toEqual([
+      INTERNAL_PERSONALITY, INTERNAL_UI_PERSONALITY, INTERNAL_PERSONA_CARD,
+    ])
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/personality-bundle/cordis.patch.yml'), 'utf8')
+    expect(patch).toContain("- id: persona-card\n      name: '@deepseek-ai/dsh-persona-card'")
+    expect(patch).toContain("- id: personality\n      name: '@deepseek-ai/dsh-personality'")
+    expect(patch).toContain("- id: ui-personality\n      name: '@deepseek-ai/dsh-client-ui-personality'")
+    expect(patch.match(/id: persona-card/gu)).toHaveLength(1)
+    expect(patch.match(/id: personality/gu)).toHaveLength(1)
+    expect(patch.match(/id: ui-personality/gu)).toHaveLength(1)
+    const internalPersonality = readJson('packages/uitstalie/personality/package.json')
+    expect(internalPersonality.name).toBe(INTERNAL_PERSONALITY)
+    expect(internalPersonality.version).toBe(manifest.version)
+    expect(internalPersonality.files).toContain('lib/index.js')
+    const internalUi = readJson('packages/uitstalie/ui-personality/package.json')
+    expect(internalUi.name).toBe(INTERNAL_UI_PERSONALITY)
+    expect(internalUi.version).toBe(manifest.version)
+    expect(internalUi.files).toContain('lib/client.js')
+    const internalPersona = readJson('packages/uitstalie/persona-card/package.json')
+    expect(internalPersona.name).toBe(INTERNAL_PERSONA_CARD)
+    expect(internalPersona.version).toBe(manifest.version)
+    expect(internalPersona.files).toContain('lib/index.js')
+    const uiIndex = readFileSync(join(ROOT, 'packages/uitstalie/ui-personality/src/client/index.ts'), 'utf8')
+    expect(uiIndex).toContain("'plugins.bundle.config'")
+    expect(uiIndex).toContain('PERSONALITY_BUNDLE_PACKAGE')
+    expect(uiIndex).not.toContain("'settings.section'")
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/ui-personality/src/section.ts'), 'utf8'))
+      .toContain(`PERSONALITY_BUNDLE_PACKAGE = '${PERSONALITY_BUNDLE}'`)
+  })
+
+  it('carries the display metadata and icon the tarball descriptor embeds for personality', () => {
+    const manifest = readJson('packages/uitstalie/personality-bundle/package.json') as Manifest & {
+      readonly icon?: string
+    }
+    expect(manifest.icon).toBe('./icon.svg')
+    expect(existsSync(join(ROOT, 'packages/uitstalie/personality-bundle/icon.svg'))).toBe(true)
+    for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+      const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/personality-bundle/locale/${language}.json`), 'utf8')) as {
         meta?: { title?: string; description?: string }
       }
       expect(locale.meta?.title).toEqual(expect.any(String))

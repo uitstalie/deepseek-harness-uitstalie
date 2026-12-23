@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/personality-bundle/README.md
+/:
+  en: d28c10b3a494c226
+  zh: c131159db7eedf6e
+/deepseek-ai-dsh-uitstalie-personality:
+  en: 9ff7513e82812a60
+  zh: 2af330a80e0bf22c
+/deepseek-ai-dsh-uitstalie-personality/summary:
+  en: 46d72eb3af1caa12
+  zh: fb21156dff268224
+/deepseek-ai-dsh-uitstalie-personality/table-of-contents:
+  en: 4e53164159b5ce41
+  zh: bd61ce1bef78579b
+/deepseek-ai-dsh-uitstalie-personality/use-this-package:
+  en: fa2ce7319ee451e2
+  zh: db8f55ca7faf4131
+/deepseek-ai-dsh-uitstalie-personality/model-experience:
+  en: 06eab9e9cfaffe1d
+  zh: 2c9e8a7114df5ed3
+/deepseek-ai-dsh-uitstalie-personality/model-experience/kv-cache-effect:
+  en: 93bc5b5ecf51351d
+  zh: 059ce58a517cc5c6
+/deepseek-ai-dsh-uitstalie-personality/known-limitations-and-deferred-work:
+  en: ff9e4b994672458e
+  zh: 6dd2b394eacab5e2
+/deepseek-ai-dsh-uitstalie-personality/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6
