@@ -7210,7 +7210,6 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-api-remotes` | `typertGateway` | [`packages/api/remotes/src/index.ts`](../packages/api/remotes/src/index.ts) |
 | `@deepseek-ai/dsh-authorization` | `credentials` | [`packages/credentials/authorization/src/index.ts`](../packages/credentials/authorization/src/index.ts) |
 | `@deepseek-ai/dsh-browser-use` | — | [`packages/browser-use/browser-use/src/index.ts`](../packages/browser-use/browser-use/src/index.ts) |
-| `@deepseek-ai/dsh-client-common-view` | — | [`packages/uitstalie/common-view/src/index.ts`](../packages/uitstalie/common-view/src/index.ts) |
 | `@deepseek-ai/dsh-client-config` | — | [`packages/client/config/src/index.ts`](../packages/client/config/src/index.ts) |
 | `@deepseek-ai/dsh-client-file-upload` | `agents` · `attachments` · `commands` · `connection` | [`packages/client/file-upload/src/index.ts`](../packages/client/file-upload/src/index.ts) |
 | `@deepseek-ai/dsh-client-locale` | — | [`packages/client/locale/src/index.ts`](../packages/client/locale/src/index.ts) |
@@ -7352,6 +7351,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-typert-registry` | — | [`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
+| `@deepseek-ai/dsh-workspace-storage` | `storage` | [`packages/uitstalie/workspace-storage/src/index.ts`](../packages/uitstalie/workspace-storage/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam packages (not directly loadable)
@@ -7462,6 +7462,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@deepseek-ai/dsh-uitstalie-models` | — | [`packages/uitstalie/models/src/index.ts`](../packages/uitstalie/models/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-personality` | — | [`packages/uitstalie/personality-bundle/src/index.ts`](../packages/uitstalie/personality-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-token-calculator` | — | [`packages/uitstalie/token-calculator-bundle/src/index.ts`](../packages/uitstalie/token-calculator-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-uitstalie-workspace` | — | [`packages/uitstalie/workspace-bundle/src/index.ts`](../packages/uitstalie/workspace-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-writing-lint` | — | [`packages/uitstalie/writing-lint-bundle/src/index.ts`](../packages/uitstalie/writing-lint-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-util-bwrap` | — | [`packages/util/bwrap/src/index.ts`](../packages/util/bwrap/src/index.ts) |
 | `@deepseek-ai/dsh-util-code-language` | — | [`packages/util/code-language/src/index.ts`](../packages/util/code-language/src/index.ts) |

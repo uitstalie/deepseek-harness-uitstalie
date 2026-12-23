@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the common-view overlay framework, the models.dev settings section, and a sidebar rules panel. Each package README owns its contract; the design records live under [goal/](../../goal/).
+`uitstalie` is the branch-owned package group: capabilities and plugins this branch adds to the upstream harness, not upstream product packages. The host side contributes an always-on instruction source, the `.dsh` store service and its model tools, a self-owned multi-protocol LLM adapter with the models.dev catalog, and an organizer that wires memory and personality onto root agents. The client side adds the models.dev settings section and a sidebar rules panel. Each package README owns its contract; the design records live under [goal/](../../goal/).
 
 ## Table of Contents
 
@@ -27,7 +27,6 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | Package | Role | ctx key or surface |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
-| [`common-view`](common-view/README.md) | Overlay framework that adopts one native Web view and contributes slots, theme tokens, and element-local custom properties | client slots and theme tokens |
 | [`dafeiyu`](dafeiyu/README.md) | Capability organizer: registry, enable gate, per-agent wiring, turn dispatch, and failure isolation | `ctx.dafeiyu` |
 | [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: capabilities page plus `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
 | [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |

@@ -235,7 +235,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     'The Desktop 全能档 composes branch-local Host rows that the SDK preset bundle keeps out of its upstream composition.',
     [
       'agent-instructions-plus', 'dafeiyu', 'home-backup', 'store-atom', 'system-environment',
-      'llm-plus', 'models-dev', 'token-calculator', 'tool-writing-lint', 'ui-common-view', 'persona-card',
+      'llm-plus', 'models-dev', 'token-calculator', 'tool-writing-lint', 'persona-card',
     ],
   ),
   ...desktopOnlyRows(memoryPersonality, ['memory', 'personality']),

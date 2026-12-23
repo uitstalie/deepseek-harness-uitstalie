@@ -403,6 +403,15 @@ Manage profile files and apply their declared reload lifecycle.
 
 ```ts cordis-catalog
 /**
+ * Register a synchronous probe that reports active work blocking removal of one bundle.
+ * The caller owns the returned disposer; the manager treats a probe failure as a blocker.
+ * @param bundle - Bundle package name whose removal the probe guards.
+ * @param probe - Returns human-readable active-work descriptions; empty allows removal.
+ * @returns Disposer that removes this probe.
+ */
+registerRemovalGuard(bundle: string, probe: () => readonly string[]): () => void
+
+/**
  * Read a bundle's long description: the Markdown file its locale `meta.detail` names in `language`, otherwise its
  * README. An installed bundle is read from its directory without network access; an official bundle the installation
  * offers before it is installed is read from the npm file CDNs at its offered version. Nothing is cached.

@@ -325,7 +325,6 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/im-connector-qq': { kind: 'none', reason: 'The platform plugin runs adapters and bot binding; message content reaches models through the IM host.' },
   'packages/experimental/im-session-commands': { kind: 'indirect', reason: 'Built-in commands answer in chat without calling a model; passthrough commands (default /compact) delegate through ctx.commands to the owning plugin.' },
   'packages/experimental/im-telegram-store': { kind: 'none', reason: 'The store keeps chat platform session state that no model request reads.' },
-  'packages/uitstalie/common-view': { kind: 'none', reason: 'The overlay framework registers browser-side view contributions, theme tokens, and element-local properties; it adds no tool, prompt section, or context content.' },
   'packages/uitstalie/home-backup': { kind: 'none', reason: 'Scheduled snapshots copy sessions, storages, and profile configuration between host paths; they never construct or alter a model request.' },
   'packages/uitstalie/llm-plus': { kind: 'indirect', reason: 'The extension contributes model entries to the pi-ai catalog seam; dsh-llm-pi-ai owns request assembly and every model-visible wire detail.' },
   'packages/uitstalie/models-dev': { kind: 'indirect', reason: 'The catalog resolves model routes, harness-shaped defaults, and extra request parameters for LLM consumers, which own the assembled request.' },

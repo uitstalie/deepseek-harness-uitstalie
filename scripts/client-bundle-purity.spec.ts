@@ -717,7 +717,6 @@ describe('client bundle externals gate', () => {
 
     expect(guarded.size).toBeGreaterThan(50)
     for (const branch of [
-      '@deepseek-ai/dsh-client-common-view/client',
       '@deepseek-ai/dsh-client-ui-models-dev/client',
       '@deepseek-ai/dsh-client-ui-tool-dsh-store/client',
     ]) {

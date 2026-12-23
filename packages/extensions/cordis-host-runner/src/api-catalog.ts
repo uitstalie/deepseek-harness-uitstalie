@@ -4103,6 +4103,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Manage profile files and apply their declared reload lifecycle.',
     methods: [
       {
+        signature: 'registerRemovalGuard(bundle: string, probe: () => readonly string[]): () => void',
+        description: 'Register a synchronous probe that reports active work blocking removal of one bundle. The caller owns the returned disposer; the manager treats a probe failure as a blocker.',
+        parameters: [{ name: 'bundle', description: 'Bundle package name whose removal the probe guards.' }, { name: 'probe', description: 'Returns human-readable active-work descriptions; empty allows removal.' }],
+        returns: 'Disposer that removes this probe.',
+      },
+      {
         signature: '@Remote async readBundleDetail(name: string, language: string, options?: { npmFileSources?: NpmFileSource[] }): Promise<BundleDetail>',
         description: 'Read a bundle\'s long description: the Markdown file its locale `meta.detail` names in `language`, otherwise its README. An installed bundle is read from its directory without network access; an official bundle the installation offers before it is installed is read from the npm file CDNs at its offered version. Nothing is cached.',
         parameters: [{ name: 'name', description: 'the bundle\'s package name, as `listBundles()` lists it.' }, { name: 'language', description: 'the display language, such as `zh-CN`; documents fall back through its prefixes to English.' }, { name: 'options', description: '`npmFileSources` names npm file CDNs to ask first for an offered bundle, in order, such as the one a Client measured as fastest; configured CDNs it omits follow, and CDNs that are not configured are not asked.' }],
@@ -8619,7 +8625,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'BundleCleanupItem',
-    declaration: 'export interface BundleCleanupItem {\n    readonly id: string;\n    readonly kind: \'profile-tarball\' | \'owned-data\' | \'external-destination\';\n    readonly targetKind: \'file\' | \'directory\';\n    readonly label: string | {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly path: string;\n    readonly bytes: number;\n    readonly exists: boolean;\n    readonly defaultDelete: false;\n}',
+    declaration: 'export interface BundleCleanupItem {\n    readonly id: string;\n    readonly kind: \'profile-tarball\' | \'owned-data\' | \'profile-overrides\' | \'external-destination\';\n    readonly targetKind: \'file\' | \'directory\';\n    readonly label: string | {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly path: string;\n    readonly bytes: number;\n    readonly exists: boolean;\n    readonly defaultDelete: false;\n}',
   },
   {
     name: 'BundleDetail',
@@ -8635,7 +8641,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'BundleUninstallPlan',
-    declaration: 'export interface BundleUninstallPlan {\n    readonly name: string;\n    readonly version?: string;\n    readonly rows: readonly {\n        readonly rowId: string;\n        readonly moduleName: string;\n    }[];\n    readonly overrides: readonly string[];\n    readonly dependents: readonly string[];\n    readonly dependencies: readonly string[];\n    readonly cleanup: readonly BundleCleanupItem[];\n    readonly preserved: readonly string[];\n}',
+    declaration: 'export interface BundleUninstallPlan {\n    readonly name: string;\n    readonly version?: string;\n    readonly rows: readonly {\n        readonly rowId: string;\n        readonly moduleName: string;\n    }[];\n    readonly overrides: readonly string[];\n    readonly dependents: readonly string[];\n    readonly dependencies: readonly string[];\n    readonly cleanup: readonly BundleCleanupItem[];\n    readonly preserved: readonly string[];\n    readonly blockers: readonly string[];\n}',
   },
   {
     name: 'ButtonProps',

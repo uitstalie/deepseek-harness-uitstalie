@@ -198,8 +198,6 @@
     // END uitstalie-k3
     // uitstalie-k3, 2026/09/30, task14, 注册侧边栏 rules 按钮 client 包进 Client 聚合程序
     { "path": "./packages/uitstalie/ui-tool-dsh-store" },
-    // uitstalie-k3, 2026/10/09, task24, 注册 common-view overlay 包进 Client 聚合程序
-    { "path": "./packages/uitstalie/common-view" },
     // BEGIN uitstalie-deepseek-flash, 2026/10/26, DH-12, 注册能力总代设置段进 Client 聚合程序
     { "path": "./packages/uitstalie/ui-dafeiyu/tsconfig.client.json" },
     // END uitstalie-deepseek-flash

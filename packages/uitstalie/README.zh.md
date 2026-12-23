@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## 概述
 
-`uitstalie` 是本分支自有的包组：本分支在上游 harness 之上新增的能力与插件，而不是上游产品包。宿主侧提供常驻指令来源、`.dsh` 存储服务及其模型工具、自有的多协议 LLM 适配器与 models.dev 目录，以及把 memory 与 personality 接到 root agent（智能体）上的组织者。浏览器侧新增 common-view overlay 框架、models.dev 设置页与侧栏 rules 面板。每个包 README 负责各自的包级约定；设计记录放在 [goal/](../../goal/)。
+`uitstalie` 是本分支自有的包组：本分支在上游 harness 之上新增的能力与插件，而不是上游产品包。宿主侧提供常驻指令来源、`.dsh` 存储服务及其模型工具、自有的多协议 LLM 适配器与 models.dev 目录，以及把 memory 与 personality 接到 root agent（智能体）上的组织者。浏览器侧新增 models.dev 设置页与侧栏 rules 面板。每个包 README 负责各自的包级约定；设计记录放在 [goal/](../../goal/)。
 
 ## 目录
 
@@ -27,7 +27,6 @@ kind: "package-group"
 | 包 | 职责 | ctx 键或挂载面 |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.zh.md) | 把注册的常驻上下文来源（首先是 `.dsh/rules`）追加到原生指令基线 | `ctx.agentContextSources` |
-| [`common-view`](common-view/README.zh.md) | overlay 框架：一次接管一个原生 Web 视图，贡献 slot、主题 token 与元素级自定义属性 | 客户端 slot 与主题 token |
 | [`dafeiyu`](dafeiyu/README.zh.md) | 能力组织者：注册表、启用门、按 agent（智能体）接线、轮次分发与失败隔离 | `ctx.dafeiyu` |
 | [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：能力页与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
 | [`feature`](feature/README.zh.md) | 分支功能开关：单一定义点承载每项新增的构建期层与运行期层 | `ctx.feature` |
