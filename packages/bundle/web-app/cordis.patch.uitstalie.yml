@@ -12,8 +12,6 @@
       name: '@deepseek-ai/dsh-persona-card'
     - id: personality
       name: '@deepseek-ai/dsh-personality'
-    - id: token-calculator
-      name: '@deepseek-ai/dsh-token-calculator'
     - id: home-backup
       name: '@deepseek-ai/dsh-home-backup'
     - id: ui-memory

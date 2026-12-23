@@ -3144,6 +3144,116 @@ it('restores package.json and lockfile and leaves selection unchanged when closu
   expect(run).toHaveBeenCalledTimes(3)
 })
 
+it('installs token-calculator with its FWK core requirement, reuses core, refuses core without cascade, and keeps core when removing token-calculator', async () => {
+  const core = '@deepseek-ai/dsh-test-fwk-core-requirement'
+  const token = '@deepseek-ai/dsh-test-token-calculator-bundle'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: token, version: '1.0.0', requires: [core] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const listed = (await staged.manager.listBundles({ names: [token] }))[0]
+  expect(listed).toMatchObject({ bundled: true, availability: 'missing', installed: false, enabled: false })
+  expect(listed?.installTarget?.spec).toMatch(/^file:/)
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(['applied', 'restart-required'], JSON.stringify(installed)).toContain(installed.application)
+  expect(installed).toMatchObject({ bundle: token, version: '1.0.0' })
+  let manifest = readProfileManifest('test', staged.dir)
+  const coreSpec = manifest.dependencies?.[core]
+  const tokenSpec = manifest.dependencies?.[token]
+  expect(coreSpec).toMatch(/^file:\.\/plugin-packages\/.*fwk-core.*\.tgz$/)
+  expect(tokenSpec).toMatch(/^file:\.\/plugin-packages\/.*token-calculator.*\.tgz$/)
+  let bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.filter(name => name === core)).toHaveLength(1)
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(token))
+  for (const name of [core, token]) {
+    expect(existsSync(join(staged.dir, 'node_modules', ...name.split('/'), 'package.json'))).toBe(true)
+  }
+  expect(existsSync(join(staged.dir, 'plugin-packages', (tokenSpec as string).slice('file:./plugin-packages/'.length)))).toBe(true)
+
+  const plan = staged.manager.bundleUninstallPlan(token)
+  expect(plan).toMatchObject({ dependents: [], dependencies: [core] })
+  expect(plan.cleanup.map(item => item.id)).toEqual(['profile-tarball'])
+  expect(plan.cleanup[0]).toMatchObject({ kind: 'profile-tarball', defaultDelete: false, exists: true })
+  for (const shared of ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings']) {
+    expect(plan.preserved).toContain(shared)
+  }
+  expect(staged.manager.bundleUninstallPlan(core)).toMatchObject({ dependents: [token], dependencies: [] })
+
+  expect(await staged.manager.setBundleEnabled(core, false)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [token] },
+  })
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(bundles)
+  const cascaded = await staged.manager.setBundleEnabled(core, false, { cascade: true })
+  expect(['applied', 'restart-required'], JSON.stringify(cascaded)).toContain(cascaded.application)
+  expect(cascaded).toMatchObject({ cascaded: [token] })
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+
+  const reenabled = await staged.manager.setBundleEnabled(token, true)
+  expect(['applied', 'restart-required'], JSON.stringify(reenabled)).toContain(reenabled.application)
+  manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[core]).toBe(coreSpec)
+  expect(manifest.dependencies?.[token]).toBe(tokenSpec)
+  bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.filter(name => name === core)).toHaveLength(1)
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(token))
+
+  expect(await staged.manager.removeBundle(core)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [token] },
+  })
+  const removedToken = await staged.manager.removeBundle(token)
+  expect(removedToken.application).not.toBe('failed')
+  const after = readProfileManifest('test', staged.dir)
+  expect(after.dependencies?.[token]).toBeUndefined()
+  expect(after.dependencies?.[core]).toBe(coreSpec)
+  expect(after.dsh?.profile?.bundles).toEqual(['core', core])
+  // The profile-owned token-calculator tarball stays until the person selects its cleanup item.
+  expect(existsSync(join(staged.dir, 'plugin-packages', (tokenSpec as string).slice('file:./plugin-packages/'.length)))).toBe(true)
+}, 45_000)
+
+it('restores profile files when the required FWK core tarball is corrupt while installing token-calculator', async () => {
+  const core = '@deepseek-ai/dsh-test-fwk-core-requirement'
+  const token = '@deepseek-ai/dsh-test-token-calculator-bundle'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: token, version: '1.0.0', requires: [core] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const before = readFileSync(join(staged.dir, 'package.json'), 'utf8')
+  const lockPath = join(staged.dir, 'pnpm-lock.yaml')
+  const lockBefore = existsSync(lockPath) ? readFileSync(lockPath, 'utf8') : undefined
+  const coreTarball = join(dirname(anchor), 'plugin-packages', `${core.replace('@', '').replaceAll('/', '-')}-1.0.0.tgz`)
+  expect(existsSync(coreTarball)).toBe(true)
+  writeFileSync(coreTarball, 'corrupt fwk core tarball')
+  const listed = (await staged.manager.listBundles({ names: [token] }))[0]
+  expect(listed?.installTarget?.spec).toMatch(/token-calculator.*\.tgz$/)
+  const result = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(result).toMatchObject({ changed: false, application: 'failed', stage: 'install' })
+  expect(readFileSync(join(staged.dir, 'package.json'), 'utf8')).toBe(before)
+  if (lockBefore === undefined) expect(existsSync(lockPath)).toBe(false)
+  else expect(readFileSync(lockPath, 'utf8')).toBe(lockBefore)
+  const after = (await staged.manager.listBundles({ names: [token] }))[0]
+  expect(after).toMatchObject({ installed: false, enabled: false })
+  expect(readProfileManifest('test', staged.dir).dependencies?.[token]).toBeUndefined()
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+}, 45_000)
+
 it('installs a missing link requirement when enabling, and refuses or cascades disable and remove', async () => {
   const official = '@deepseek-ai/dsh-test-link-requirement'
   Array.prototype.push.call(OFFICIAL_ON_DEMAND_CATALOG, { ...OFFICIAL_ON_DEMAND_CATALOG[0]!, packageName: official })

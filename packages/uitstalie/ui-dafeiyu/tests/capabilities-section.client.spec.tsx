@@ -24,6 +24,7 @@ import {
 } from '../src/client/CapabilitiesSection.tsx'
 import { CoreBundlePage } from '../src/client/CoreBundlePage.tsx'
 import { apply, inject } from '../src/client/index.ts'
+import { providerBundleForSection } from '../src/client/provider-navigation.ts'
 import { CapabilityStore, type CapabilityGate, type CapabilityWire } from '../src/client/store.ts'
 
 afterEach(cleanup)
@@ -168,9 +169,15 @@ it('registers the merged FWK core plugin page with its .dsh child slot and withd
   expect(injected.hooks.snapshot.getSnapshot().status).toBe('idle')
   injected.openProvider('memory')
   expect(navigation.openBundle).toHaveBeenCalledWith('@deepseek-ai/dsh-uitstalie-memory')
+  injected.openProvider('token-calculator')
+  expect(navigation.openBundle).toHaveBeenCalledWith('@deepseek-ai/dsh-uitstalie-token-calculator')
 
   await fiber.dispose()
   expect(slots.entries('plugins.bundle.config')).toEqual([])
+})
+
+it('maps the token-calculator capability section to the token calculator bundle page', () => {
+  expect(providerBundleForSection('token-calculator')).toBe('@deepseek-ai/dsh-uitstalie-token-calculator')
 })
 
 it('lists every capability with its state and description', async () => {

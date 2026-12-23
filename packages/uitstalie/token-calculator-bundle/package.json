@@ -1,0 +1,36 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-token-calculator",
+  "description": "FWK token calculator self-developed built-in plugin bundle: the offline DeepSeek V4 tokenizer, count_tokens tool, and /tokens command, requiring FWK core",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-token-calculator": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-token-calculator"
+  ]
+}

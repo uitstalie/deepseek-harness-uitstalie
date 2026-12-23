@@ -7,13 +7,11 @@ import { expect, it } from 'vitest'
  * The branch layer inserts these packages, so the packaged runtime tree only ships
  * what the web-app dependency closure installs. Declaring one only in the patch
  * leaves it out of the app and the row fails with ERR_MODULE_NOT_FOUND at load
- * (observed for token-calculator), which the host reports as a warning rather
- * than a startup failure.
+ * which the host reports as a warning rather than a startup failure.
  */
 const BRANCH_CAPABILITIES = [
   '@deepseek-ai/dsh-memory',
   '@deepseek-ai/dsh-persona-card',
-  '@deepseek-ai/dsh-token-calculator',
 ] as const
 
 interface Resolution {

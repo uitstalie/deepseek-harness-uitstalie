@@ -41,6 +41,8 @@ agent 会看到一个工具，人也可以不经过模型直接计数：
 
 该 row 是 dafeiyu 能力（`enabledByDefault: true`，能力 id `tokens`），因此 `capabilities.tokens.enabled=false` 会把工具从所有 agent 上移除，而 `/tokens` 作为人工面仍然可用。计数是纯的、离线的：不写文件，也不调用模型。
 
+Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bundle 安装本包；该 bundle 声明对 `@deepseek-ai/dsh-uitstalie-fwk-core` 的 `dsh.bundle.requires`，启用时会先安装或复用 FWK core 再选中它。能力的 `settings.sectionId` 是 `token-calculator`，因此能力列表会打开该 bundle 的 Plugins 页面。本包没有设置表单，也没有 bundle 自有清理路径；移除 bundle 只提供 profile 自有 tarball 副本。
+
 ## Understand the implementation
 
 - `src/tokenizer.ts` 懒加载 `assets/deepseek-v4.tokenizer.json.gz`（压缩约 1.9 MiB，解析后 6.4 MiB），并在进程内缓存。该文件是 DeepSeek V4 随附的 HuggingFace `LlamaTokenizerFast` tokenizer；不依赖网络、Python 或原生绑定。

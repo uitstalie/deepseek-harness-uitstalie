@@ -4336,9 +4336,6 @@ importers:
       '@deepseek-ai/dsh-time-context':
         specifier: workspace:*
         version: link:../../context/time-context
-      '@deepseek-ai/dsh-token-calculator':
-        specifier: workspace:*
-        version: link:../../uitstalie/token-calculator
       '@deepseek-ai/dsh-tool-ask-user':
         specifier: workspace:*
         version: link:../../interaction/tool-ask-user
@@ -24783,6 +24780,12 @@ importers:
       '@deepseek-ai/dsh-system-prompt':
         specifier: workspace:*
         version: link:../../core/system-prompt
+
+  packages/uitstalie/token-calculator-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-token-calculator':
+        specifier: workspace:*
+        version: link:../token-calculator
 
   packages/uitstalie/tool-dsh-store:
     dependencies:

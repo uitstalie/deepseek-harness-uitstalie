@@ -40,7 +40,7 @@ None from the bundle itself: it composes existing internal packages and changes 
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Dependent bundles are later stages** — memory, workspace, token-calculator, and personality still live in the Web composition and will declare their `dsh.bundle.requires` edge to this bundle when they are split out.
+- **Dependent bundles are later stages** — token-calculator now declares its `dsh.bundle.requires` edge to this bundle; memory, workspace, and personality still live in the Web composition and will declare their edge when they are split out.
 - **Workspace storage split is not part of this bundle** — the built-in workspace storage route and mirror remain inside the installation.
 - **Provider pages for later bundles** — a capability provider whose target bundle has not landed yet opens the corresponding bundle page once that bundle exists.
 

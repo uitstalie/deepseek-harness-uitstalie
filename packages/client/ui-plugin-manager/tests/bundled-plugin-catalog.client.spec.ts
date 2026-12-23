@@ -23,10 +23,11 @@ function storeOf(packages: readonly PackageView[]): SnapshotStore<PluginManagerS
 }
 
 describe('bundled plugin FWK section', () => {
-  it('lists models and fwk-core as owned catalog entries with offline metadata', () => {
+  it('lists models, fwk-core, and token-calculator as owned catalog entries with offline metadata', () => {
     expect(BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName)).toEqual([
       '@deepseek-ai/dsh-uitstalie-models',
       '@deepseek-ai/dsh-uitstalie-fwk-core',
+      '@deepseek-ai/dsh-uitstalie-token-calculator',
     ])
     const source = createBundledPluginSectionSource({
       t: key => key === 'fwkPluginsSection' ? 'FWK plugins' : key,
@@ -34,14 +35,20 @@ describe('bundled plugin FWK section', () => {
       hook: storeOf([
         pkg('@deepseek-ai/dsh-uitstalie-models', 'FWK models'),
         pkg('@deepseek-ai/dsh-uitstalie-fwk-core', 'FWK core', { installed: true, enabled: true, availability: 'profile' }),
+        pkg('@deepseek-ai/dsh-uitstalie-token-calculator', 'Token calculator'),
       ]),
     })
     expect(source.getSnapshot()).toMatchObject({
       label: 'FWK plugins',
-      ownedPackages: ['@deepseek-ai/dsh-uitstalie-models', '@deepseek-ai/dsh-uitstalie-fwk-core'],
+      ownedPackages: [
+        '@deepseek-ai/dsh-uitstalie-models',
+        '@deepseek-ai/dsh-uitstalie-fwk-core',
+        '@deepseek-ai/dsh-uitstalie-token-calculator',
+      ],
       entries: [
         { id: 'models', label: 'FWK models', packageName: '@deepseek-ai/dsh-uitstalie-models', enabled: false },
         { id: 'fwk-core', label: 'FWK core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core', enabled: true },
+        { id: 'token-calculator', label: 'Token calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator', enabled: false },
       ],
     })
   })
@@ -55,6 +62,7 @@ describe('bundled plugin FWK section', () => {
     expect(source.getSnapshot().entries.map(entry => entry.label)).toEqual([
       '@deepseek-ai/dsh-uitstalie-models',
       '@deepseek-ai/dsh-uitstalie-fwk-core',
+      '@deepseek-ai/dsh-uitstalie-token-calculator',
     ])
   })
 })

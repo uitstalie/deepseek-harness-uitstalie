@@ -43,8 +43,8 @@ Packaged installations are recognized by the `node_modules/@deepseek-ai/dsh` lay
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **One default bundle today** — the Web and Desktop default list names the `@deepseek-ai/dsh-uitstalie-models` bundle; other self-developed bundles join the same list as they are split out.
-- **Defaults do not expand requirements** — the default installer selects only the bundles named by the profile template; requirement closure resolution and dependency-first selection belong to the plugin manager, and the current models default has no `dsh.bundle.requires` declaration.
+- **Three default bundles today** — the Web and Desktop default lists name the models, FWK core, and token-calculator bundles; other self-developed bundles join the same list as they are split out.
+- **Defaults order by their declared requirements** — the default installer reads `dsh.bundle.requires` from the offered artifacts, installs required defaults first, reuses an existing requirement without duplicating it, and fails explicitly when a new default requires an artifact the installation does not offer. Catalog installs, enable, disable, removal, and rollback of a failed requirement closure belong to the plugin manager, which resolves the same edges.
 
 <a id="dev-note"></a>
 ### Dev Note

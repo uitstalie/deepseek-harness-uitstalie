@@ -31,8 +31,16 @@ export const PROFILE_BUNDLED_PLUGINS_FILE = '.dsh-bundled-plugins.json'
 
 /** Self-developed bundle installed and selected by default in these shipped profile names. */
 export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>> = {
-  web: ['@deepseek-ai/dsh-uitstalie-models', '@deepseek-ai/dsh-uitstalie-fwk-core'],
-  desktop: ['@deepseek-ai/dsh-uitstalie-models', '@deepseek-ai/dsh-uitstalie-fwk-core'],
+  web: [
+    '@deepseek-ai/dsh-uitstalie-models',
+    '@deepseek-ai/dsh-uitstalie-fwk-core',
+    '@deepseek-ai/dsh-uitstalie-token-calculator',
+  ],
+  desktop: [
+    '@deepseek-ai/dsh-uitstalie-models',
+    '@deepseek-ai/dsh-uitstalie-fwk-core',
+    '@deepseek-ai/dsh-uitstalie-token-calculator',
+  ],
 }
 
 /** One tarball in the self-developed built-in plugin artifact set. */
@@ -85,7 +93,7 @@ export class BundledPluginError extends HarnessError {
    * @param message - Explicit user-facing diagnostic.
    * @param code - Stable error code for callers and tests.
    */
-  constructor(message: string, override readonly code: 'missing-descriptor' | 'invalid-descriptor' | 'missing-tarball' | 'integrity' | 'materialize' | 'selected-without-code' | 'invalid-cleanup') {
+  constructor(message: string, override readonly code: 'missing-descriptor' | 'invalid-descriptor' | 'missing-tarball' | 'missing-requirement' | 'integrity' | 'materialize' | 'selected-without-code' | 'invalid-cleanup') {
     super(message, code)
     this.name = 'BundledPluginError'
   }
@@ -414,6 +422,73 @@ function copyTarball(source: string, profileDir: string, file: string): string {
  * @returns Names of plugins installed or upgraded by this call.
  * @throws {BundledPluginError} When a packaged artifact is missing or invalid, or an installed default cannot be materialized.
  */
+/** Read the bundle requirement names declared inside one offered source or tarball artifact. */
+function readBundleArtifactRequires(artifact: BundledPluginArtifact): readonly string[] {
+  let manifest: unknown
+  if (artifact.directory !== undefined) {
+    try {
+      manifest = readJson(join(artifact.directory, 'package.json'))
+    } catch (error) {
+      throw new BundledPluginError(`bundled-plugins: cannot read package.json for ${artifact.name}: ${String(error)}`, 'invalid-descriptor')
+    }
+  } else if (artifact.tarball !== undefined) {
+    const tarball = verifyBundledPluginTarball(artifact.tarball, dirname(artifact.tarball.path))
+    const result = spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' })
+    if (result.status !== 0) {
+      const detail = result.stderr.trim() !== '' ? result.stderr.trim() : String(result.error ?? '')
+      throw new BundledPluginError(`bundled-plugins: cannot read package.json from ${artifact.tarball.file}: ${detail}`, 'materialize')
+    }
+    try {
+      manifest = JSON.parse(result.stdout)
+    } catch (error) {
+      throw new BundledPluginError(`bundled-plugins: package.json inside ${artifact.tarball.file} is unreadable: ${String(error)}`, 'materialize')
+    }
+  } else {
+    return []
+  }
+  if (!isRecord(manifest) || !isRecord(manifest.dsh) || !isRecord(manifest.dsh.bundle)) return []
+  const requires = manifest.dsh.bundle.requires
+  if (requires === undefined) return []
+  if (!Array.isArray(requires) || requires.some(item => typeof item !== 'string' || item === '')) {
+    throw new BundledPluginError(`bundled-plugins: ${artifact.name} declares malformed dsh.bundle.requires`, 'invalid-descriptor')
+  }
+  return requires as readonly string[]
+}
+
+/** Required bundles of one bundle, dependencies first and excluding the bundle itself. */
+function bundleRequirementClosure(name: string, requiresByBundle: ReadonlyMap<string, readonly string[]>): string[] {
+  const order: string[] = []
+  const visiting = new Set<string>()
+  const done = new Set<string>()
+  const visit = (current: string): void => {
+    if (done.has(current) || visiting.has(current)) return
+    visiting.add(current)
+    for (const required of requiresByBundle.get(current) ?? []) visit(required)
+    visiting.delete(current)
+    done.add(current)
+    order.push(current)
+  }
+  visit(name)
+  return order.filter(item => item !== name)
+}
+
+/** Order default bundles so every required bundle precedes the defaults that require it. */
+function orderDefaultBundles(wanted: readonly string[], requiresByBundle: ReadonlyMap<string, readonly string[]>): string[] {
+  const order: string[] = []
+  const visiting = new Set<string>()
+  const done = new Set<string>()
+  const visit = (name: string): void => {
+    if (!wanted.includes(name) || done.has(name) || visiting.has(name)) return
+    visiting.add(name)
+    for (const required of requiresByBundle.get(name) ?? []) visit(required)
+    visiting.delete(name)
+    done.add(name)
+    order.push(name)
+  }
+  for (const name of wanted) visit(name)
+  return order
+}
+
 export function ensureDefaultBundledPlugins(options: {
   readonly profileName: string
   readonly profileDir: string
@@ -451,10 +526,34 @@ export function ensureDefaultBundledPlugins(options: {
   manifest.dsh.profile.bundles ??= []
   const bundles = manifest.dsh.profile.bundles
   const plugins = marker.plugins ?? {}
+  const pendingWork = wanted.some((name) => {
+    const artifact = artifacts.find(item => item.name === name)
+    if (artifact === undefined) return false
+    const recorded = plugins[name]
+    return recorded === undefined
+      ? manifest.dependencies?.[name] === undefined
+      : recorded.version !== artifact.version
+  })
+  const requiresByBundle = new Map<string, readonly string[]>()
+  if (pendingWork) {
+    for (const name of wanted) {
+      const artifact = artifacts.find(item => item.name === name)
+      if (artifact === undefined) continue
+      const requires = readBundleArtifactRequires(artifact)
+      if (requires.length > 0) requiresByBundle.set(name, requires)
+    }
+    for (const [name, requires] of requiresByBundle) {
+      for (const required of requires) {
+        if (!artifacts.some(item => item.name === required) && manifest.dependencies[required] === undefined) {
+          throw new BundledPluginError(`bundled-plugins: ${name} requires ${required}, which this installation does not offer and the profile does not provide`, 'missing-requirement')
+        }
+      }
+    }
+  }
   const changed: string[] = []
   let manifestChanged = false
   let markerChanged = false
-  for (const name of wanted) {
+  for (const name of orderDefaultBundles(wanted, requiresByBundle)) {
     const artifact = artifacts.find(item => item.name === name)
     if (artifact === undefined) {
       if (marker.plugins?.[name] !== undefined && manifest.dependencies[name] !== undefined) {
@@ -468,6 +567,16 @@ export function ensureDefaultBundledPlugins(options: {
     const recorded = plugins[name]
     if (recorded === undefined && dependency === undefined) {
       // First installation: materialize the target, then record the file:/link: dependency and selection.
+      const requirements = bundleRequirementClosure(name, requiresByBundle)
+      // A required default the user explicitly removed stays removed; leave the dependent uninstalled until it returns.
+      if (requirements.some(required => manifest.dependencies?.[required] === undefined)) continue
+      // An installed but deselected required default is selected again before the dependent that defaults to on.
+      for (const required of requirements) {
+        if (manifest.dependencies[required] !== undefined && !bundles.includes(required)) {
+          bundles.push(required)
+          manifestChanged = true
+        }
+      }
     } else if (recorded !== undefined && dependency === undefined) {
       if (selected) {
         throw new BundledPluginError(`bundled-plugins: profile ${options.profileName} selects ${name} but its dependency was removed; reinstall it from the Plugins catalog or deselect it`, 'selected-without-code')

@@ -20,6 +20,7 @@ export const BUNDLED_PLUGIN_SECTION = 'fwk-plugins'
 export const BUNDLED_PLUGIN_CATALOG = [
   { id: 'models', packageName: '@deepseek-ai/dsh-uitstalie-models' },
   { id: 'fwk-core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core' },
+  { id: 'token-calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator' },
 ] as const
 
 /** Minimal face the section detail needs from the page controller. */

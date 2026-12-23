@@ -26,16 +26,20 @@ afterEach(async () => {
 })
 
 /** Mount the capability, organizer, command registry, and one root agent. */
-async function mount(enabled = true): Promise<{ ctx: Context; agent: Agent }> {
+async function mount(enabled = true): Promise<{
+  ctx: Context
+  agent: Agent
+  fiber: Awaited<ReturnType<Context['plugin']>>
+}> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(CommandRuntime)
-  await ctx.plugin(Dafeiyu, { capabilities: { tokens: { enabled } } })
-  await ctx.plugin(TokenCalculator as never, {} as never)
+  await ctx.plugin(Dafeiyu, enabled ? {} : { capabilities: { tokens: { enabled: false } } })
+  const fiber = await ctx.plugin(TokenCalculator as never, {} as never)
   const harness = await mountAgentLoopTestHarness(ctx)
   const agent = await harness.create(SessionId('token-calculator'))
-  return { ctx, agent }
+  return { ctx, agent, fiber }
 }
 
 let callCounter = 0
@@ -128,4 +132,22 @@ test('/tokens reports usage for empty input and refuses over-cap input', async (
   const long = await runCommand(ctx, agent, `/tokens ${'x'.repeat(TokenCalculator.TOKEN_TEXT_MAX_BYTES + 1)}`)
   expect(long.kind).toBe('error')
   expect(long.text).toContain('at most')
+})
+
+test('the capability links to the token calculator bundle page and disappears with its plugin row', async () => {
+  const { ctx, fiber } = await mount()
+  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({
+    id: 'tokens',
+    settings: { sectionId: 'token-calculator', order: 220 },
+  }))
+
+  await fiber.dispose()
+  expect(ctx.dafeiyu.status().some(entry => entry.id === 'tokens')).toBe(false)
+
+  const restored = await ctx.plugin(TokenCalculator as never, {} as never)
+  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({
+    id: 'tokens',
+    settings: { sectionId: 'token-calculator', order: 220 },
+  }))
+  await restored.dispose()
 })

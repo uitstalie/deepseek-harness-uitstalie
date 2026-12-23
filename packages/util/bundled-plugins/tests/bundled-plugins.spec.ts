@@ -22,6 +22,7 @@ const tmp = (): string => {
 
 const BUNDLE = '@deepseek-ai/dsh-uitstalie-models'
 const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
+const TOKEN_BUNDLE = '@deepseek-ai/dsh-uitstalie-token-calculator'
 
 function writeProfile(root: string, profileName: string): string {
   const dir = join(root, 'profiles', profileName)
@@ -61,14 +62,32 @@ function writeCoreWorkspaceBundle(root: string, version: string): void {
   writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'FWK core', description: 'FWK core bundle' } }))
 }
 
-function makeTarball(root: string, name: string, version: string): { path: string; record: BundledPluginRecord } {
-  const source = join(root, 'tarball-source')
+function writeTokenWorkspaceBundle(root: string, version: string): void {
+  const dir = join(root, 'packages', 'uitstalie', 'token-calculator-bundle')
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: TOKEN_BUNDLE, version, icon: './icon.svg',
+    dsh: { bundle: { patch: './cordis.patch.yml', requires: [CORE_BUNDLE] } },
+  }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'Token calculator', description: 'Token calculator bundle' } }))
+}
+
+function makeTarball(
+  root: string,
+  name: string,
+  version: string,
+  options: { readonly file?: string; readonly requires?: readonly string[] } = {},
+): { path: string; record: BundledPluginRecord } {
+  const source = join(root, `tarball-source-${name.replaceAll('/', '_').replace('@', '')}`)
   mkdirSync(join(source, 'package'), { recursive: true })
   writeFileSync(join(source, 'package', 'package.json'), JSON.stringify({
-    name, version, dsh: { bundle: { patch: './cordis.patch.yml' } },
+    name, version,
+    dsh: { bundle: { patch: './cordis.patch.yml', ...options.requires === undefined ? {} : { requires: [...options.requires] } } },
   }))
   writeFileSync(join(source, 'package', 'cordis.patch.yml'), '[]\n')
-  const file = 'dsh-uitstalie-models-test.tgz'
+  const file = options.file ?? 'dsh-uitstalie-models-test.tgz'
   const path = join(root, file)
   execFileSync('tar', ['-czf', path, '-C', source, 'package'])
   const body = readFileSync(path)
@@ -108,22 +127,27 @@ describe('bundled plugin descriptor', () => {
 })
 
 describe('default Web/Desktop profile installation', () => {
-  it('installs both Web/Desktop default bundles and leaves an existing models installation untouched during migration', () => {
+  it('installs all three Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
     writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
+    writeTokenWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE, CORE_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
     expect(manifest.dsh.profile.bundles.filter(name => name === BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.filter(name => name === CORE_BUNDLE)).toHaveLength(1)
+    expect(manifest.dsh.profile.bundles.filter(name => name === TOKEN_BUNDLE)).toHaveLength(1)
+    expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
     expect(manifest.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
+    expect(manifest.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
     expect(existsSync(join(dir, 'node_modules', ...CORE_BUNDLE.split('/'), 'package.json'))).toBe(true)
+    expect(existsSync(join(dir, 'node_modules', ...TOKEN_BUNDLE.split('/'), 'package.json'))).toBe(true)
 
-    // A profile installed by the models stage keeps its models dependency and gains only the core bundle.
+    // A profile installed by the models stage keeps its models dependency and gains core and token-calculator in that order.
     const older = writeProfile(root, 'web-old')
     const modelsSpec = `link:${readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === BUNDLE)?.directory ?? ''}`
     mkdirSync(join(older, 'node_modules', ...BUNDLE.split('/')), { recursive: true })
@@ -140,14 +164,43 @@ describe('default Web/Desktop profile installation', () => {
       dependencies: { [BUNDLE]: modelsSpec },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor })).toEqual([CORE_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor })).toEqual([CORE_BUNDLE, TOKEN_BUNDLE])
     const migrated = JSON.parse(readFileSync(join(older, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE])
+    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
     expect(migrated.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(migrated.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
+
+    // A profile from the core stage gains only token-calculator and keeps the models/core rows and selections.
+    const coreStage = writeProfile(root, 'web-core')
+    const coreSpec = `link:${readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === CORE_BUNDLE)?.directory ?? ''}`
+    for (const name of [BUNDLE, CORE_BUNDLE]) {
+      mkdirSync(join(coreStage, 'node_modules', ...name.split('/')), { recursive: true })
+      writeFileSync(join(coreStage, 'node_modules', ...name.split('/'), 'package.json'), JSON.stringify({ name, version: '0.3.0-rc.4' }))
+    }
+    writeFileSync(join(coreStage, '.dsh-bundled-plugins.json'), JSON.stringify({
+      schemaVersion: 1,
+      plugins: {
+        [BUNDLE]: { version: '0.3.0-rc.4', spec: modelsSpec, kind: 'link' },
+        [CORE_BUNDLE]: { version: '0.3.0-rc.4', spec: coreSpec, kind: 'link' },
+      },
+    }))
+    writeFileSync(join(coreStage, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-web-core', private: true,
+      dependencies: { [BUNDLE]: modelsSpec, [CORE_BUNDLE]: coreSpec },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE] } },
+    }))
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: coreStage, installAnchor: anchor })).toEqual([TOKEN_BUNDLE])
+    const fromCore = JSON.parse(readFileSync(join(coreStage, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(fromCore.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+    expect(fromCore.dependencies[BUNDLE]).toBe(modelsSpec)
+    expect(fromCore.dependencies[CORE_BUNDLE]).toBe(coreSpec)
+    expect(fromCore.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
   })
 
   it('links source workspace bundles into new Web profiles and respects a later removal', () => {
@@ -217,6 +270,61 @@ describe('default Web/Desktop profile installation', () => {
     rmSync(join(dirname(anchor), 'plugin-packages', 'bundled-plugins.json'))
     expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: other, installAnchor: anchor }))
       .toThrow(/carries no plugin-packages\/bundled-plugins.json/)
+  })
+
+  it('installs the three packaged default tarballs into the profile in requirement order', () => {
+    const root = tmp()
+    const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
+    mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
+    writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.3.0-rc.4' }))
+    const tarballs = [
+      makeTarball(root, BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-models-0.3.0-rc.4.tgz' }),
+      makeTarball(root, CORE_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-fwk-core-0.3.0-rc.4.tgz' }),
+      makeTarball(root, TOKEN_BUNDLE, '0.3.0-rc.4', {
+        file: 'dsh-uitstalie-token-calculator-0.3.0-rc.4.tgz',
+        requires: [CORE_BUNDLE],
+      }),
+    ]
+    for (const tarball of tarballs) writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
+    writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
+      schemaVersion: 1,
+      plugins: tarballs.map(tarball => ({
+        ...tarball.record,
+        meta: {
+          title: { en: tarball.record.name }, description: { en: 'Bundled plugin' },
+          icon: 'data:image/svg+xml;base64,PHN2Zy8+',
+        },
+      })),
+    })}\n`)
+    const anchor = join(packageDir, 'package.json')
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(manifest.dependencies[TOKEN_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-token-calculator-0.3.0-rc.4.tgz')
+    expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
+    for (const tarball of tarballs) {
+      expect(existsSync(join(dir, 'plugin-packages', tarball.record.file))).toBe(true)
+      expect(existsSync(join(dir, 'node_modules', ...tarball.record.name.split('/'), 'package.json'))).toBe(true)
+    }
+  })
+
+  it('fails explicitly when a new default requires an unoffered core artifact', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeTokenWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'web')
+    const before = readFileSync(join(dir, 'package.json'), 'utf8')
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/requires @deepseek-ai\/dsh-uitstalie-fwk-core/)
+    expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
+
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
   })
 
   it('rejects a selected default whose dependency was removed', () => {

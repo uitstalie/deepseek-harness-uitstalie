@@ -95,6 +95,7 @@ const SENTENCE_MODEL_EXPERIENCE: Readonly<Record<string, SentenceContract>> = {
   'packages/experimental/client-ui-connectors': { kind: 'indirect', reason: 'The tab installs connector bundles through the Plugins page and saves custom MCP servers; each installed connector and the MCP manager own their model-facing contributions.' },
   'packages/uitstalie/models': { kind: 'indirect', reason: 'The bundle only composes models-dev, llm-plus, and the models.dev browser page; the pi-ai adapter owns request assembly and the model-visible wire format.' },
   'packages/uitstalie/fwk-core': { kind: 'indirect', reason: 'The bundle composes the capability organizer and .dsh store packages; those packages own their model-facing tools and prompt sections.' },
+  'packages/uitstalie/token-calculator-bundle': { kind: 'indirect', reason: 'The bundle only composes the token-calculator package and declares its FWK core requirement; that package owns the count_tokens tool schema, results, and tokenizer.' },
   'packages/client/ui-plugin-recommendations': { kind: 'indirect', reason: 'The plugin card body enables through the Host plugin kind; the Host card service owns the logged tool, decisions and status notice.' },
   'packages/experimental/voice-input-bundle': { kind: 'none', reason: 'Composes dictation and preparation plugins without adding any model-facing contribution.' },
   'packages/telemetry/otel': { kind: 'none', reason: 'The service delivers caller-selected records without changing model context.' },

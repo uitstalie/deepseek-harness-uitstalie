@@ -51,6 +51,13 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-agent-instructions-plus',
     ],
   },
+  {
+    dir: 'packages/uitstalie/token-calculator-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-token-calculator',
+    dependencies: [
+      '@deepseek-ai/dsh-token-calculator',
+    ],
+  },
 ]
 
 interface BundleManifest {

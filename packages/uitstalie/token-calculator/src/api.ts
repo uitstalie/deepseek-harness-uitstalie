@@ -27,6 +27,12 @@ export const TOKEN_CAPABILITY_LABEL = 'Token calculator'
 /** One sentence the capability list renders. */
 export const TOKEN_CAPABILITY_DESCRIPTION = 'Counts DeepSeek V4 tokens in a prompt or text offline'
 
+/** Legacy settings section id mapped to the token calculator bundle page by the capability list. */
+export const TOKEN_SETTINGS_SECTION = 'token-calculator'
+
+/** Capability settings order after the official and other self-developed provider entries. */
+export const TOKEN_SETTINGS_ORDER = 220
+
 export { TOKENS_COMMAND_NAME, TOKENS_COMMAND_USAGE, registerTokensCommand, tokensCommand } from './commands.ts'
 export { TOKEN_TEXT_MAX_BYTES, TOKEN_TOOL_NAME, countTokensTool } from './tool.ts'
 export { countTokens, encodeTokens, loadTokenizer } from './tokenizer.ts'
@@ -44,6 +50,7 @@ export function apply(ctx: Context): void {
     description: TOKEN_CAPABILITY_DESCRIPTION,
     config: {},
     enabledByDefault: true,
+    settings: { sectionId: TOKEN_SETTINGS_SECTION, order: TOKEN_SETTINGS_ORDER },
     create: (): CapabilityContribution => ({
       tools: () => [countTokensTool()],
     }),

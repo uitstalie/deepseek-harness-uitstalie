@@ -41,6 +41,8 @@ An agent then sees one tool, and a human can count without the model:
 
 The row is a dafeiyu capability (`enabledByDefault: true`, capability id `tokens`), so `capabilities.tokens.enabled=false` removes the tool from every agent while `/tokens` stays available as a human surface. Counting is pure and offline: nothing is written and no model call is made.
 
+Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uitstalie-token-calculator` bundle, which declares `dsh.bundle.requires` on `@deepseek-ai/dsh-uitstalie-fwk-core`; enabling the bundle installs or reuses FWK core before selecting it. The capability's `settings.sectionId` is `token-calculator`, so the capability list opens that bundle's Plugins page. The package owns no settings form and no bundle cleanup path; removing the bundle only offers the profile-owned tarball copy.
+
 ## Understand the implementation
 
 - `src/tokenizer.ts` loads `assets/deepseek-v4.tokenizer.json.gz` lazily (about 1.9 MiB compressed, 6.4 MiB parsed) and caches it for the process. The file is the HuggingFace `LlamaTokenizerFast` tokenizer shipped with DeepSeek V4; no network, Python, or native binding is involved.

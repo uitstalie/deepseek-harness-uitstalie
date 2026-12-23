@@ -1,0 +1,5 @@
+# FWK token calculator 自研内置插件 bundle：离线 DeepSeek V4 分词器、count_tokens 工具与 /tokens 命令组成一层可拆装插件。
+# 该 bundle 依赖 FWK core bundle 提供的 dafeiyu 组织者；内部 token-calculator 包各自保留。
+- insert:
+    - id: token-calculator
+      name: '@deepseek-ai/dsh-token-calculator'
