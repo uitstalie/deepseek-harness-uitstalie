@@ -95,7 +95,9 @@ export async function mountCuaPermissions(ctx: Context, contribution: TypertRemo
       setAnimationsBlocked: (blocked: boolean) => inputForm.set('blockAnimations', blocked),
     }
     ctx.effect(() => () => controller.dispose())
-    ctx.on('connection/reset', () => { if (inputForm.getSnapshot().value?.enabled) face.refresh() })
+    // Startup and reconnect refresh only native-free policy state. The settings page or its
+    // explicit refresh asks for systemStatus/icons, so viewing the app does not start the helper.
+    ctx.on('connection/reset', () => { if (inputForm.getSnapshot().value?.enabled) controller.refreshPolicy() })
     const control = {
       ...settings,
       setEnabled: async (enabled: boolean) => {

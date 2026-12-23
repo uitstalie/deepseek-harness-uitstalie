@@ -246,12 +246,18 @@ it.each(['plugin', 'root'])('keeps the Remote mounted until an accepted revoke c
   }
 })
 
-it('refreshes application storage on reconnect', async () => {
+it('refreshes native-free policy on reconnect without starting the native helper', async () => {
   const f = await fixture()
   try {
     await f.ctx.plugin({ inject: [...inject], apply: ctx => mountCuaPermissions(ctx, contribution) })
     f.ctx.emit('connection/reset')
     await vi.waitFor(() => { expect(f.status).toHaveBeenCalledOnce() })
+    expect(f.systemStatus).not.toHaveBeenCalled()
+    expect(f.applicationIcons).not.toHaveBeenCalled()
+    const actions = f.ctx.slots.entries('plugins.item')[0]!.inject!()
+    actionsOf(actions)
+    actions.refresh()
+    await vi.waitFor(() => { expect(f.systemStatus).toHaveBeenCalledOnce() })
   } finally { await f.ctx.fiber.dispose() }
 })
 

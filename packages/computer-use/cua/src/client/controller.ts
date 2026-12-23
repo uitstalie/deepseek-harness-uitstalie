@@ -84,6 +84,10 @@ export class PermissionController {
       dismissToast: () => { if (!this.closed) this.state.update((state) => { state.toast = null }) },
     }
   }
+  /** Refresh native-free policy state after a reconnect without starting the native helper. */
+  refreshPolicy(): void {
+    this.enqueue(undefined, undefined, false)
+  }
   /**
    * Pause permission reads during a profile switch.
    * @param changing Whether the write is pending.
@@ -102,7 +106,7 @@ export class PermissionController {
   }
   /** Prevent publication after UI withdrawal and join the accepted Remote work. */
   async dispose(): Promise<void> { this.closed = true; await this.tail; await this.reads }
-  private enqueue(action?: () => Promise<RemoteResult<unknown>>, kind?: 'requested' | 'opened' | 'revoked' | 'retryAllowed'): void {
+  private enqueue(action?: () => Promise<RemoteResult<unknown>>, kind?: 'requested' | 'opened' | 'revoked' | 'retryAllowed', includeNative = true): void {
     if (this.closed || this.state.getSnapshot().changing) return
     const epoch = this.epoch
     const current = () => !this.closed && epoch === this.epoch
@@ -110,7 +114,10 @@ export class PermissionController {
     this.state.update((state) => {
       state.busy = true
       state.windowsProvider.busy = false
-      for (const key of ['systemInput', 'previewAvailable', 'animationsAvailable', 'system', 'applications', 'icons'] as const) state[key].busy = true
+      for (const key of ['systemInput', 'previewAvailable', 'animationsAvailable', 'system', 'applications', 'icons'] as const) {
+        if (!includeNative && (key === 'system' || key === 'icons')) continue
+        state[key].busy = true
+      }
     })
     this.tail = this.tail.then(async () => {
       if (!current()) return
@@ -131,15 +138,15 @@ export class PermissionController {
         this.read('systemInput', this.remote.systemInputConfiguration, latest),
         this.read('previewAvailable', this.remote.previewAvailable, latest),
         this.read('animationsAvailable', this.remote.animationsAvailable, latest),
-        this.read('system', this.remote.systemStatus, latest).then(async () => {
+        ...includeNative ? [this.read('system', this.remote.systemStatus, latest).then(async () => {
           // Identify an enabled Windows provider when native setup fails before reporting its platform.
           if (latest() && this.state.getSnapshot().system.value === null) {
             this.state.update((state) => { state.windowsProvider.busy = true })
             await this.read('windowsProvider', this.windowsProvider, latest)
           }
-        }),
+        })] : [],
         this.read('applications', this.remote.applications, latest),
-        this.read('icons', this.remote.applicationIcons, latest),
+        ...includeNative ? [this.read('icons', this.remote.applicationIcons, latest)] : [],
       ]).then(() => {
         if (latest()) this.state.update((state) => { state.busy = false })
       })
