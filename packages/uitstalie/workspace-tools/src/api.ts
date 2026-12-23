@@ -23,18 +23,14 @@ import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-store-atom'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { createWorkspaceTasksService } from './service.ts'
-// uitstalie-deepseek-flash, 2026/12/05, P30, dual-write mirror mount
 import {
   DECISION_POLICY_SERVICE,
   DEFAULT_DECISION_POINTER_TTL_DAYS,
   DEFAULT_RESIDENT_CLOSED_DECISIONS,
 } from './decision-policy.ts'
 import type { DecisionPolicy } from './decision-policy.ts'
-import { mountWorkspaceStorageMirror } from './workspace-storage-mirror.ts'
 import { provideDispatchRelations } from './dispatch-relations.ts'
 import { provideWorkspaceDecisions } from './decision-service.ts'
-import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
-import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import {
   LEASE_IDLE_MS,
   LEASE_MAX_MS,
@@ -156,11 +152,6 @@ export function apply(ctx: Context, config: Config = {}): void {
   provideDispatchRelations(ctx)
   // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行
   provideWorkspaceDecisions(ctx)
-  // uitstalie-deepseek-flash, 2026/12/05, P30, mirror the workspace registry into the unified layout
-  mountWorkspaceStorageMirror(ctx, {
-    home: resolveDshHome(),
-    mode: resolveWorkspaceStorageMode(process.env),
-  })
   mountWorkspaceLease(ctx, {
     home: defaultLeaseHome(),
     mode: config.mode ?? 'enforce',

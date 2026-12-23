@@ -25,13 +25,14 @@ function storeOf(packages: readonly PackageView[]): SnapshotStore<PluginManagerS
 }
 
 describe('bundled plugin FWK section', () => {
-  it('lists models, fwk-core, token-calculator, home-backup, and writing-lint as owned catalog entries with offline metadata', () => {
+  it('lists models, fwk-core, token-calculator, home-backup, writing-lint, and workspace as owned catalog entries with offline metadata', () => {
     expect(BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName)).toEqual([
       '@deepseek-ai/dsh-uitstalie-models',
       '@deepseek-ai/dsh-uitstalie-fwk-core',
       '@deepseek-ai/dsh-uitstalie-token-calculator',
       '@deepseek-ai/dsh-uitstalie-home-backup',
       '@deepseek-ai/dsh-uitstalie-writing-lint',
+      '@deepseek-ai/dsh-uitstalie-workspace',
     ])
     const source = createBundledPluginSectionSource({
       t: key => key === 'fwkPluginsSection' ? 'FWK plugins' : key,
@@ -42,6 +43,7 @@ describe('bundled plugin FWK section', () => {
         pkg('@deepseek-ai/dsh-uitstalie-token-calculator', 'Token calculator'),
         pkg('@deepseek-ai/dsh-uitstalie-home-backup', 'Home backup', { installed: true, enabled: true, availability: 'profile' }),
         pkg('@deepseek-ai/dsh-uitstalie-writing-lint', 'Writing lint', { installed: true, enabled: true, availability: 'profile' }),
+        pkg('@deepseek-ai/dsh-uitstalie-workspace', 'Workspace'),
       ]),
     })
     expect(source.getSnapshot()).toMatchObject({
@@ -52,6 +54,7 @@ describe('bundled plugin FWK section', () => {
         '@deepseek-ai/dsh-uitstalie-token-calculator',
         '@deepseek-ai/dsh-uitstalie-home-backup',
         '@deepseek-ai/dsh-uitstalie-writing-lint',
+        '@deepseek-ai/dsh-uitstalie-workspace',
       ],
       entries: [
         { id: 'models', label: 'FWK models', packageName: '@deepseek-ai/dsh-uitstalie-models', enabled: false },
@@ -59,6 +62,7 @@ describe('bundled plugin FWK section', () => {
         { id: 'token-calculator', label: 'Token calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator', enabled: false },
         { id: 'home-backup', label: 'Home backup', packageName: '@deepseek-ai/dsh-uitstalie-home-backup', enabled: true },
         { id: 'writing-lint', label: 'Writing lint', packageName: '@deepseek-ai/dsh-uitstalie-writing-lint', enabled: true },
+        { id: 'workspace', label: 'Workspace', packageName: '@deepseek-ai/dsh-uitstalie-workspace', enabled: false },
       ],
     })
   })
@@ -75,6 +79,7 @@ describe('bundled plugin FWK section', () => {
       '@deepseek-ai/dsh-uitstalie-token-calculator',
       '@deepseek-ai/dsh-uitstalie-home-backup',
       '@deepseek-ai/dsh-uitstalie-writing-lint',
+      '@deepseek-ai/dsh-uitstalie-workspace',
     ])
   })
 

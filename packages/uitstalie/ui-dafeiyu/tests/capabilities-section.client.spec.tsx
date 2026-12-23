@@ -189,6 +189,11 @@ it('maps writing-lint section ids to the writing lint bundle page', () => {
   expect(providerBundleForSection('tool-writing-lint')).toBe('@deepseek-ai/dsh-uitstalie-writing-lint')
 })
 
+it('maps legacy workspace provider section ids to the workspace bundle page', () => {
+  expect(providerBundleForSection('workspace')).toBe('@deepseek-ai/dsh-uitstalie-workspace')
+  expect(providerBundleForSection('workspace-tools')).toBe('@deepseek-ai/dsh-uitstalie-workspace')
+})
+
 it('lists every capability with its state and description', async () => {
   mountPage(new CapabilityStore(wire().remote, gate().gate))
 

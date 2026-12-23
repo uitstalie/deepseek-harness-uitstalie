@@ -19,22 +19,22 @@ import * as StorageDomainPlugin from '@deepseek-ai/dsh-storage-domain'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain } from '@deepseek-ai/dsh-storage-domain'
 import { WorkspaceId, workspaceDomainSpec } from '@deepseek-ai/dsh-workspace'
-import { LEGACY_REGISTRY_PATH } from '../src/workspace-storage.ts'
+import { LEGACY_REGISTRY_PATH } from '@deepseek-ai/dsh-workspace-storage'
 import {
   WORKSPACE_STORAGE_MODE_ENV,
   adoptWorkspaceStorageIndexes,
   readWorkspaceIndexes,
   storageUnitLocation,
   verifyWorkspaceStorage,
-} from '../src/workspace-storage-dual.ts'
-import { mountWorkspaceStorageMirror } from '../src/workspace-storage-mirror.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
+import { mountWorkspaceStorageMirror } from '@deepseek-ai/dsh-workspace-storage'
 import {
   WORKSPACE_STORAGE_ROUTE_BACKEND,
   WorkspaceStorageRouteBackend,
   mountWorkspaceStorageRoute,
   seedUnifiedUnit,
-} from '../src/workspace-storage-route.ts'
-import type { WorkspaceStorageMode } from '../src/workspace-storage-dual.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
+import type { WorkspaceStorageMode } from '@deepseek-ai/dsh-workspace-storage'
 
 const homes: string[] = []
 const contexts: Context[] = []

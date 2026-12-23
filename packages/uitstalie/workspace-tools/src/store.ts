@@ -30,8 +30,7 @@ import type {
 } from './records.ts'
 import { MESSAGE_DELIVERY_STATUSES } from './records.ts'
 import { WorkspaceRecordError } from './errors.ts'
-import { LEGACY_RECORDS_ROOT, WORKSPACE_RECORDS_ROOT } from './workspace-storage.ts'
-import { resolveWorkspaceStorageMode } from './workspace-storage-dual.ts'
+import { LEGACY_RECORDS_ROOT, WORKSPACE_RECORDS_ROOT, resolveWorkspaceStorageMode } from '@deepseek-ai/dsh-workspace-storage'
 
 /**
  * Root the toolset's records live under, for the workspace storage mode in force.

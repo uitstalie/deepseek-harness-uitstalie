@@ -12,11 +12,11 @@
  * first; an absent index falls back to the v2 unit; two representations that
  * disagree throw `WORKSPACE_STORAGE_DIVERGED` instead of picking one.
  *
- * @module @deepseek-ai/dsh-workspace-tools/workspace-storage-dual
+ * @module @deepseek-ai/dsh-workspace-storage/workspace-storage-dual
  */
 
 import { stat } from 'node:fs/promises'
-import { WorkspaceStorageError } from './errors.ts'
+import { WorkspaceStorageError } from './error.ts'
 import {
   ARCHIVE_INDEX_PATH,
   DUAL_WRITE_COUNTER_PATH,

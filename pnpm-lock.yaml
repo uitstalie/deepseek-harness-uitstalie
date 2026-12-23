@@ -3464,9 +3464,9 @@ importers:
       '@deepseek-ai/dsh-working-directory-context':
         specifier: workspace:*
         version: link:../../context/working-directory-context
-      '@deepseek-ai/dsh-workspace-tools':
+      '@deepseek-ai/dsh-workspace-storage':
         specifier: workspace:*
-        version: link:../../uitstalie/workspace-tools
+        version: link:../../uitstalie/workspace-storage
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -4396,9 +4396,6 @@ importers:
       '@deepseek-ai/dsh-workspace-changes':
         specifier: workspace:*
         version: link:../../deliverables/workspace-changes
-      '@deepseek-ai/dsh-workspace-tools':
-        specifier: workspace:*
-        version: link:../../uitstalie/workspace-tools
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -25113,6 +25110,43 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
 
+  packages/uitstalie/workspace-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-workspace-tools':
+        specifier: workspace:*
+        version: link:../workspace-tools
+
+  packages/uitstalie/workspace-storage:
+    dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:*
+        version: link:../../core/agent
+      '@deepseek-ai/dsh-error':
+        specifier: workspace:*
+        version: link:../../util/error
+      '@deepseek-ai/dsh-home-paths':
+        specifier: workspace:*
+        version: link:../../util/home-paths
+      '@deepseek-ai/dsh-storage':
+        specifier: workspace:*
+        version: link:../../storage/storage
+      '@deepseek-ai/dsh-storage-domain':
+        specifier: workspace:*
+        version: link:../../storage/storage-domain
+      '@deepseek-ai/dsh-storage-json':
+        specifier: workspace:*
+        version: link:../../storage/storage-json
+      '@deepseek-ai/dsh-workspace':
+        specifier: workspace:*
+        version: link:../../workspace/workspace
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-plugin-manager':
+        specifier: workspace:*
+        version: link:../../boot/plugin-manager
+
   packages/uitstalie/workspace-tools:
     dependencies:
       '@deepseek-ai/dsh-agent':
@@ -25157,6 +25191,9 @@ importers:
       '@deepseek-ai/dsh-workspace':
         specifier: workspace:*
         version: link:../../workspace/workspace
+      '@deepseek-ai/dsh-workspace-storage':
+        specifier: workspace:*
+        version: link:../workspace-storage
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~

@@ -172,6 +172,8 @@ export interface BundleUninstallPlan {
   readonly cleanup: readonly BundleCleanupItem[]
   /** Shared data identifiers that removal never deletes. */
   readonly preserved: readonly string[]
+  /** Active work that blocks removal; derived from registered bundle removal guards. */
+  readonly blockers: readonly string[]
 }
 
 /** Optional cleanup chosen in the uninstall confirmation. */

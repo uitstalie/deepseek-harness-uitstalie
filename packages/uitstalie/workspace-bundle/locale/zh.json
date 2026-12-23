@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "工作区",
+    "description": "工作区会话、派发任务、意图卡、消息、产物与项目记录，供普通 agent 与 super agent 共用。"
+  }
+}

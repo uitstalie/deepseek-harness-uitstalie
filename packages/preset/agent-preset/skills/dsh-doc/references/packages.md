@@ -623,6 +623,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |
 | `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
+| `@deepseek-ai/dsh-workspace-storage` | no | Built-in workspace storage component: the workspace-route backend, dual-write mirror, migration helpers, and active-work removal guard used by the base composition |
 | `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, intent cards, messages, and artifact references scoped to one registered workspace |
 
 ## web

@@ -15,14 +15,14 @@
  * rollback only stops writing the new files and restores the archive set in
  * the legacy unit. Records are copied, not moved, for the same reason.
  *
- * @module @deepseek-ai/dsh-workspace-tools/workspace-storage
+ * @module @deepseek-ai/dsh-workspace-storage/workspace-storage
  */
 
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
-import { WorkspaceStorageError } from './errors.ts'
+import { WorkspaceStorageError } from './error.ts'
 import type { WorkspaceStorageMode } from './workspace-storage-dual.ts'
 
 /** Root directory, under `$DSH_HOME`, that owns every workspace's durable state. */

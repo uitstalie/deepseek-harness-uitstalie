@@ -3058,6 +3058,58 @@ it('removes only explicitly selected plugin-owned cleanup paths and keeps them b
   expect(existsSync(join(dirname(dirname(refused.dir)), 'cache/models-dev.json'))).toBe(true)
 })
 
+it('blocks removal while a registered guard reports active work and allows it after the work ends', async () => {
+  const staged = await fixture('live', false, undefined, {}, undefined, (profileDir) => {
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dependencies = {}
+    manifest.dsh = { profile: { bundles: ['core', 'extra'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  let active = true
+  const dispose = staged.manager.registerRemovalGuard('extra', () => active
+    ? ['workspace session s-1 in "Alpha" is running', 'dispatch task task-1 in workspace ws-a is in_progress']
+    : [])
+  try {
+    expect(staged.manager.bundleUninstallPlan('extra').blockers).toEqual([
+      'workspace session s-1 in "Alpha" is running',
+      'dispatch task task-1 in workspace ws-a is in_progress',
+    ])
+    const before = readFileSync(join(staged.dir, 'package.json'), 'utf8')
+    expect(await staged.manager.removeBundle('extra')).toMatchObject({
+      application: 'failed', error: { code: 'bundle-in-use', diagnostic: expect.stringContaining('workspace session s-1') as string },
+    })
+    expect(readFileSync(join(staged.dir, 'package.json'), 'utf8')).toBe(before)
+    expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core', 'extra'])
+    active = false
+    expect(staged.manager.bundleUninstallPlan('extra').blockers).toEqual([])
+    const removed = await staged.manager.removeBundle('extra')
+    expect(removed).toMatchObject({ stage: 'remove', application: 'applied' })
+    expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+  } finally {
+    dispose()
+  }
+})
+
+it('treats a failing removal guard as an explicit blocker instead of allowing removal', async () => {
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dependencies = {}
+    manifest.dsh = { profile: { bundles: ['core', 'extra'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const dispose = staged.manager.registerRemovalGuard('extra', () => { throw new Error('task records unreadable') })
+  try {
+    expect(staged.manager.bundleUninstallPlan('extra').blockers)
+      .toEqual(['Unable to verify active work for extra: task records unreadable'])
+    expect(await staged.manager.removeBundle('extra')).toMatchObject({
+      application: 'failed', error: { code: 'bundle-in-use', diagnostic: expect.stringContaining('task records unreadable') as string },
+    })
+    expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toContain('extra')
+  } finally {
+    dispose()
+  }
+})
+
 it('plans a home-backup destination separately, keeps its snapshots by default, and deletes only verified entries when selected', async () => {
   const externalRoot = mkdtempSync(join(tmpdir(), 'plugin-manager-external-cleanup-'))
   onTestFinished(() => { rmSync(externalRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })

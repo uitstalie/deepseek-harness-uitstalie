@@ -8,8 +8,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { KvUnitDescriptor } from '@deepseek-ai/dsh-storage'
-import { WorkspaceStorageRouteBackend } from '../src/workspace-storage-route.ts'
-import { WORKSPACE_STORAGE_MODE_ENV } from '../src/workspace-storage-dual.ts'
+import { WorkspaceStorageRouteBackend } from '@deepseek-ai/dsh-workspace-storage'
+import { WORKSPACE_STORAGE_MODE_ENV } from '@deepseek-ai/dsh-workspace-storage'
 
 const homes: string[] = []
 

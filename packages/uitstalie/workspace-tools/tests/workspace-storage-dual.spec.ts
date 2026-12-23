@@ -30,7 +30,7 @@ import {
   parseArchiveIndex,
   parseLegacyRegistry,
   parseRegistryIndex,
-} from '../src/workspace-storage.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
 import {
   DUAL_WRITE_COUNTER_PATH,
   WORKSPACE_STORAGE_MODE_ENV,
@@ -42,13 +42,13 @@ import {
   updateDualWriteCounters,
   verifyWorkspaceStorage,
   windowMaturity,
-} from '../src/workspace-storage-dual.ts'
-import type { DualWriteCounters } from '../src/workspace-storage-dual.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
+import type { DualWriteCounters } from '@deepseek-ai/dsh-workspace-storage'
 import {
   createWorkspaceStorageMirror,
   domainRegistry,
   mountWorkspaceStorageMirror,
-} from '../src/workspace-storage-mirror.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
 
 const homes: string[] = []
 

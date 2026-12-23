@@ -3215,7 +3215,7 @@ describe('PluginManagerPage', () => {
 
   it('shows dependent bundles before an uninstall cascade and requires the cascade choice', () => {
     const plan = {
-      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [],
+      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [], blockers: [],
     }
     const { actions, set } = renderTab({
       packages: [pkg()],
@@ -3237,9 +3237,30 @@ describe('PluginManagerPage', () => {
     expect(actions.confirm).toHaveBeenCalledWith([], false)
   })
 
+  it('shows active work blockers and disables removal until that work ends', () => {
+    const plan = {
+      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: [], dependencies: [], cleanup: [], preserved: ['sessions'],
+      blockers: ['workspace session s-1 in "Alpha" is running', 'dispatch task task-1 in workspace ws-a is in_progress'],
+    }
+    const { actions } = renderTab({
+      packages: [pkg()],
+      confirm: { action: 'uninstall', packageName: 'dsh-better-sidebar', plan },
+    })
+    const blocked = document.querySelector('[data-uninstall-blockers]') as HTMLElement
+    expect(blocked).toBeTruthy()
+    expect(within(blocked).getByText(en.uninstallBlockedTitle)).toBeTruthy()
+    expect(within(blocked).getByText(en.uninstallBlockedHint)).toBeTruthy()
+    expect(within(blocked).getByText(plan.blockers[0]!)).toBeTruthy()
+    expect(within(blocked).getByText(plan.blockers[1]!)).toBeTruthy()
+    const uninstall = screen.getByRole('button', { name: en.confirmUninstall }) as HTMLButtonElement
+    expect(uninstall.disabled).toBe(true)
+    fireEvent.click(uninstall)
+    expect(actions.confirm).not.toHaveBeenCalled()
+  })
+
   it('shows the external backup destination in its own unchecked cleanup section and sends only that selected id', () => {
     const plan = {
-      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: [], dependencies: [], preserved: ['sessions'],
+      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: [], dependencies: [], preserved: ['sessions'], blockers: [],
       cleanup: [
         {
           id: 'profile-tarball', kind: 'profile-tarball' as const, targetKind: 'file' as const, label: 'plugin-packages/x.tgz',

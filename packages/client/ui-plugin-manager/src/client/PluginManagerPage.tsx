@@ -1613,6 +1613,8 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
   const externalItems = items.filter(item => item.kind === 'external-destination')
   const blockingDependents = action === 'disable' ? dependents ?? [] : plan?.dependents ?? []
   const needsCascade = blockingDependents.length > 0
+  const blockers = action === 'uninstall' ? plan?.blockers ?? [] : []
+  const blocked = blockers.length > 0
   const requestConfirm = useCallback((): void => {
     onConfirm([...selected], needsCascade ? cascade : false)
   }, [onConfirm, selected, needsCascade, cascade])
@@ -1639,7 +1641,7 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
           <Button
             variant="primary"
             className={css.dangerButton}
-            disabled={action === 'uninstall' && needsCascade && !cascade}
+            disabled={(action === 'uninstall' && needsCascade && !cascade) || blocked}
             onClick={requestConfirm}
           >
             {action === 'disable' ? t('unifiedDisablePlugin') : t('confirmUninstall')}
@@ -1647,6 +1649,15 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
         </>
       )}
     >
+      {blocked && (
+        <section className={css.cleanupPlan} data-uninstall-blockers role="alert">
+          <p className={css.cleanupHeading}>{t('uninstallBlockedTitle')}</p>
+          <p className={css.cleanupHint}>{t('uninstallBlockedHint')}</p>
+          <ul className={css.cleanupList}>
+            {blockers.map(blocker => <li key={blocker} className={css.cleanupItem}>{blocker}</li>)}
+          </ul>
+        </section>
+      )}
       {action === 'uninstall' && needsCascade && (
         <section className={css.cleanupPlan}>
           <label className={css.cleanupLabel}>

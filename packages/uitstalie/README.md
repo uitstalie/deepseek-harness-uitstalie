@@ -53,6 +53,8 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, intent cards, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace, including task creation with card coverage and the receipt alignment gate | registers on `ctx.dafeiyu` |
+| [`workspace-bundle`](workspace-bundle/README.md) | FWK workspace self-developed built-in plugin bundle composing `workspace-tools` and requiring FWK core | `dsh.bundle.patch` rows |
+| [`workspace-storage`](workspace-storage/README.md) | Built-in workspace storage component carrying the `workspace-route` backend, dual-write mirror, migration helpers, and active-work removal guard | `dsh-base` row; `storage` backend |
 | [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` without a requirement edge | `dsh.bundle.patch` rows |
 
 -----

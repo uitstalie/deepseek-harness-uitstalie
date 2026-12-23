@@ -1,11 +1,10 @@
 # uitstalie 分支组合层（DH-1 / DH-5）：挂在 dsh-web-app 的 dsh.bundle.patch 列表末尾。
 #
 # 能力组织者/页面与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置由 FWK core
-# 自研内置插件 bundle 安装；人格、输出风格、写作规则与角色卡（能力默认关）由
-# personality 自研内置插件 bundle 安装；其他尚未拆出的行仍在此组合层。
+# 自研内置插件 bundle 安装；workspace 工具集由 workspace bundle 安装；人格、输出
+# 风格、写作规则与角色卡（能力默认关）由 personality 自研内置插件 bundle 安装；
+# 其他尚未拆出的行仍在此组合层。
 - insert:
-    - id: workspace-tools
-      name: '@deepseek-ai/dsh-workspace-tools'
     - id: ui-common-view
       name: '@deepseek-ai/dsh-client-common-view'
 

@@ -32,6 +32,7 @@ export const BUNDLED_PLUGIN_CATALOG = [
   { id: 'token-calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator' },
   { id: 'home-backup', packageName: '@deepseek-ai/dsh-uitstalie-home-backup' },
   { id: 'writing-lint', packageName: '@deepseek-ai/dsh-uitstalie-writing-lint' },
+  { id: 'workspace', packageName: '@deepseek-ai/dsh-uitstalie-workspace' },
 ] as const satisfies readonly BundledPluginCatalogEntry[]
 
 /** Self-developed built-in bundles exposed by the Dafeiyu catalog section, in display order. */

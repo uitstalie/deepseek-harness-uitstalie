@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/workspace-storage/README.md
+/:
+  en: c755cb76139c2f7b
+  zh: f7ab70c7a0f86068
+/deepseek-ai-dsh-workspace-storage:
+  en: df975417865ca0f4
+  zh: 68c6f91ed4fc849a
+/deepseek-ai-dsh-workspace-storage/summary:
+  en: 6d8fbc348f1f83fd
+  zh: d2ca7e291bffd93a
+/deepseek-ai-dsh-workspace-storage/table-of-contents:
+  en: adf9a038054ac61b
+  zh: 660065a99ec60f1f
+/deepseek-ai-dsh-workspace-storage/use-this-package:
+  en: ce31a3bc35b2c3c8
+  zh: 5c858ac04c777146
+/deepseek-ai-dsh-workspace-storage/storage-and-removal-guard:
+  en: a1e2ca132f066178
+  zh: 96fde1ab2c65b014
+/deepseek-ai-dsh-workspace-storage/model-experience:
+  en: 65775c2d832a4459
+  zh: ff394420181ddf7c
+/deepseek-ai-dsh-workspace-storage/model-experience/kv-cache-effect:
+  en: 51aca5cc1ccd8704
+  zh: 4701ede5e8652407
+/deepseek-ai-dsh-workspace-storage/known-limitations-and-deferred-work:
+  en: b96cf46c410952fe
+  zh: 959f1dfdd85441b2
+/deepseek-ai-dsh-workspace-storage/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

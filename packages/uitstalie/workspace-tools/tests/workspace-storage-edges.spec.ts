@@ -19,7 +19,7 @@ import {
   migrateWorkspaceStorage,
   parseArchiveIndex,
   planWorkspaceMigration,
-} from '../src/workspace-storage.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
 
 const homes: string[] = []
 

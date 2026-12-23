@@ -388,6 +388,8 @@ export class PluginManager extends TypertRemoteService {
   })
   /** Management bundles remain protected if their files become unreadable. */
   private readonly managementBundles = new Set<string>()
+  /** Synchronous active-work probes registered by built-in components for one bundle. */
+  private readonly removalGuards = new Map<string, Set<() => readonly string[]>>()
   /**
    * The registry each package was last installed from by this manager in this process. pnpm verifies lockfile tarball
    * URLs against its default registry unless they belong to a named registry, so a later removal names it again.
@@ -461,6 +463,41 @@ export class PluginManager extends TypertRemoteService {
         path: DETAIL_FILE_PATH, methods: ['GET'], requestBody: 'buffered', fetch: request => this.serveDetailFile(request),
       }), `plugin-manager: ${DETAIL_FILE_PATH}`)
     })
+  }
+
+  /**
+   * Register a synchronous probe that reports active work blocking removal of one bundle.
+   * The caller owns the returned disposer; the manager treats a probe failure as a blocker.
+   * @param bundle - Bundle package name whose removal the probe guards.
+   * @param probe - Returns human-readable active-work descriptions; empty allows removal.
+   * @returns Disposer that removes this probe.
+   */
+  registerRemovalGuard(bundle: string, probe: () => readonly string[]): () => void {
+    let guards = this.removalGuards.get(bundle)
+    if (guards === undefined) {
+      guards = new Set()
+      this.removalGuards.set(bundle, guards)
+    }
+    guards.add(probe)
+    return () => {
+      guards.delete(probe)
+      if (guards.size === 0) this.removalGuards.delete(bundle)
+    }
+  }
+
+  /** Active-work blockers reported for one bundle; a probe failure blocks removal instead of being hidden. */
+  private removalBlockers(bundle: string): string[] {
+    const blockers: string[] = []
+    for (const probe of this.removalGuards.get(bundle) ?? []) {
+      try {
+        for (const blocker of probe()) {
+          if (blocker !== '') blockers.push(blocker)
+        }
+      } catch (error) {
+        blockers.push(`Unable to verify active work for ${bundle}: ${messageOf(error)}`)
+      }
+    }
+    return [...new Set(blockers)]
   }
 
   /**
@@ -1699,6 +1736,12 @@ export class PluginManager extends TypertRemoteService {
       await this.configure(() => {
         const bundle = this.listing(new Set([name])).find(item => item.name === name)
         if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+        const blockers = this.removalBlockers(name)
+        if (blockers.length > 0) {
+          throw new ManagementFailure('bundle-in-use', undefined, {
+            diagnostic: `Active work blocks removing ${name}: ${blockers.join('; ')}`,
+          })
+        }
         const dependents = this.enabledDependents(name)
         if (dependents.length === 0) return Promise.resolve()
         if (options?.cascade !== true) throw new ManagementFailure('required-by-bundle', undefined, { dependents })
@@ -1730,6 +1773,12 @@ export class PluginManager extends TypertRemoteService {
     const installed = await this.configure(async () => {
       const bundle = this.listing(new Set([name])).find(item => item.name === name)
       if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
+      const blockers = this.removalBlockers(name)
+      if (blockers.length > 0) {
+        throw new ManagementFailure('bundle-in-use', undefined, {
+          diagnostic: `Active work blocks removing ${name}: ${blockers.join('; ')}`,
+        })
+      }
       if (this.ownerContext.get('hmr') === undefined && (this.profile.startedBundles.includes(name)
         || (bundle.error === undefined && this.bundleRows(name).some(row => [...this.ctx.loader.entries()]
           .some(entry => entry.options.id === row.id && entry.fiber !== undefined))))) {
@@ -1793,6 +1842,7 @@ export class PluginManager extends TypertRemoteService {
       dependencies,
       cleanup: this.uninstallCleanupItems(name).map(({ external: _external, ...item }) => item),
       preserved: ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings'],
+      blockers: this.removalBlockers(name),
     }
   }
 

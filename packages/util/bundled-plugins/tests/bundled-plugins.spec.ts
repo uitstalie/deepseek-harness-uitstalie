@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -27,6 +27,7 @@ const HOME_BUNDLE = '@deepseek-ai/dsh-uitstalie-home-backup'
 const MEMORY_BUNDLE = '@deepseek-ai/dsh-uitstalie-memory'
 const PERSONALITY_BUNDLE = '@deepseek-ai/dsh-uitstalie-personality'
 const WRITING_BUNDLE = '@deepseek-ai/dsh-uitstalie-writing-lint'
+const WORKSPACE_BUNDLE = '@deepseek-ai/dsh-uitstalie-workspace'
 
 function writeProfile(root: string, profileName: string): string {
   const dir = join(root, 'profiles', profileName)
@@ -149,6 +150,18 @@ function writeWritingWorkspaceBundle(root: string, version: string): void {
   writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'Writing lint', description: 'Writing lint bundle' } }))
 }
 
+function writeWorkspaceWorkspaceBundle(root: string, version: string): void {
+  const dir = join(root, 'packages', 'uitstalie', 'workspace-bundle')
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: WORKSPACE_BUNDLE, version, icon: './icon.svg',
+    dsh: { bundle: { patch: './cordis.patch.yml', requires: [CORE_BUNDLE] } },
+  }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'Workspace', description: 'Workspace bundle' } }))
+}
+
 function makeTarball(
   root: string,
   name: string,
@@ -202,7 +215,7 @@ describe('bundled plugin descriptor', () => {
 })
 
 describe('default Web/Desktop profile installation', () => {
-  it('installs all seven Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
+  it('installs all eight Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
     writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
@@ -211,9 +224,10 @@ describe('default Web/Desktop profile installation', () => {
     writeMemoryWorkspaceBundle(root, '0.3.0-rc.4')
     writePersonalityWorkspaceBundle(root, '0.3.0-rc.4')
     writeWritingWorkspaceBundle(root, '0.3.0-rc.4')
+    writeWorkspaceWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -225,6 +239,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(manifest.dsh.profile.bundles.filter(name => name === MEMORY_BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.filter(name => name === PERSONALITY_BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.filter(name => name === WRITING_BUNDLE)).toHaveLength(1)
+    expect(manifest.dsh.profile.bundles.filter(name => name === WORKSPACE_BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(HOME_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(MEMORY_BUNDLE))
@@ -232,18 +247,24 @@ describe('default Web/Desktop profile installation', () => {
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(MEMORY_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(WRITING_BUNDLE))
+    expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(WORKSPACE_BUNDLE))
     expect(manifest.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[HOME_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[MEMORY_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[PERSONALITY_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
+    expect(manifest.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
     expect(existsSync(join(dir, 'node_modules', ...CORE_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...TOKEN_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...HOME_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...MEMORY_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...PERSONALITY_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...WRITING_BUNDLE.split('/'), 'package.json'))).toBe(true)
+    expect(existsSync(join(dir, 'node_modules', ...WORKSPACE_BUNDLE.split('/'), 'package.json'))).toBe(true)
+    const desktop = writeProfile(root, 'desktop')
+    expect(ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: desktop, installAnchor: anchor }))
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
 
     // A profile installed by the models stage keeps its models dependency and gains core and token-calculator in that order.
     const older = writeProfile(root, 'web-old')
@@ -263,12 +284,12 @@ describe('default Web/Desktop profile installation', () => {
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE] } },
     }))
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor }))
-      .toEqual([CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+      .toEqual([CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const migrated = JSON.parse(readFileSync(join(older, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(migrated.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(migrated.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
 
@@ -292,12 +313,12 @@ describe('default Web/Desktop profile installation', () => {
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE] } },
     }))
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: coreStage, installAnchor: anchor }))
-      .toEqual([TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+      .toEqual([TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const fromCore = JSON.parse(readFileSync(join(coreStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromCore.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(fromCore.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(fromCore.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromCore.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromCore.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
@@ -322,12 +343,12 @@ describe('default Web/Desktop profile installation', () => {
       dependencies: { [BUNDLE]: modelsSpec, [CORE_BUNDLE]: coreSpec, [TOKEN_BUNDLE]: tokenSpec },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: tokenStage, installAnchor: anchor })).toEqual([HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: tokenStage, installAnchor: anchor })).toEqual([HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const fromToken = JSON.parse(readFileSync(join(tokenStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromToken.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(fromToken.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(fromToken.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromToken.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromToken.dependencies[TOKEN_BUNDLE]).toBe(tokenSpec)
@@ -335,6 +356,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(fromToken.dependencies[MEMORY_BUNDLE]).toMatch(/^link:/)
     expect(fromToken.dependencies[PERSONALITY_BUNDLE]).toMatch(/^link:/)
     expect(fromToken.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
+    expect(fromToken.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
 
     // A profile from the home-backup stage gains only memory; existing rows and dependencies stay single.
     const homeStage = writeProfile(root, 'web-home')
@@ -357,12 +379,12 @@ describe('default Web/Desktop profile installation', () => {
       dependencies: { [BUNDLE]: modelsSpec, [CORE_BUNDLE]: coreSpec, [TOKEN_BUNDLE]: tokenSpec, [HOME_BUNDLE]: homeSpec },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: homeStage, installAnchor: anchor })).toEqual([MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: homeStage, installAnchor: anchor })).toEqual([MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const fromHome = JSON.parse(readFileSync(join(homeStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromHome.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(fromHome.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(fromHome.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromHome.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromHome.dependencies[TOKEN_BUNDLE]).toBe(tokenSpec)
@@ -370,6 +392,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(fromHome.dependencies[MEMORY_BUNDLE]).toMatch(/^link:/)
     expect(fromHome.dependencies[PERSONALITY_BUNDLE]).toMatch(/^link:/)
     expect(fromHome.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
+    expect(fromHome.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
 
     // A profile from the memory stage gains only personality; existing rows and dependencies stay single.
     const memoryStage = writeProfile(root, 'web-memory')
@@ -396,12 +419,12 @@ describe('default Web/Desktop profile installation', () => {
       },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: memoryStage, installAnchor: anchor })).toEqual([PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: memoryStage, installAnchor: anchor })).toEqual([PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const fromMemory = JSON.parse(readFileSync(join(memoryStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromMemory.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(fromMemory.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(fromMemory.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromMemory.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromMemory.dependencies[TOKEN_BUNDLE]).toBe(tokenSpec)
@@ -409,6 +432,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(fromMemory.dependencies[MEMORY_BUNDLE]).toBe(memorySpec)
     expect(fromMemory.dependencies[PERSONALITY_BUNDLE]).toMatch(/^link:/)
     expect(fromMemory.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
+    expect(fromMemory.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
 
     // A profile from the personality stage gains only writing-lint; existing rows and dependencies stay single.
     const personalityStage = writeProfile(root, 'web-personality')
@@ -436,12 +460,40 @@ describe('default Web/Desktop profile installation', () => {
       },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: personalityStage, installAnchor: anchor })).toEqual([WRITING_BUNDLE])
+    const writingStage = writeProfile(root, 'web-writing')
+    cpSync(personalityStage, writingStage, { recursive: true })
+    const writingManifest = JSON.parse(readFileSync(join(writingStage, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    const writingSpec = `link:${readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === WRITING_BUNDLE)?.directory ?? ''}`
+    mkdirSync(join(writingStage, 'node_modules', ...WRITING_BUNDLE.split('/')), { recursive: true })
+    writeFileSync(join(writingStage, 'node_modules', ...WRITING_BUNDLE.split('/'), 'package.json'), JSON.stringify({ name: WRITING_BUNDLE, version: '0.3.0-rc.4' }))
+    writingManifest.dependencies[WRITING_BUNDLE] = writingSpec
+    writingManifest.dsh.profile.bundles.push(WRITING_BUNDLE)
+    writeFileSync(join(writingStage, 'package.json'), JSON.stringify(writingManifest, undefined, 2))
+    const writingMarker = JSON.parse(readFileSync(join(writingStage, '.dsh-bundled-plugins.json'), 'utf8')) as {
+      schemaVersion: number
+      plugins: Record<string, { version: string; spec: string; kind: string }>
+    }
+    writingMarker.plugins[WRITING_BUNDLE] = { version: '0.3.0-rc.4', spec: writingSpec, kind: 'link' }
+    writeFileSync(join(writingStage, '.dsh-bundled-plugins.json'), JSON.stringify(writingMarker, undefined, 2))
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: writingStage, installAnchor: anchor })).toEqual([WORKSPACE_BUNDLE])
+    const fromWriting = JSON.parse(readFileSync(join(writingStage, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(fromWriting.dependencies[WRITING_BUNDLE]).toBe(writingSpec)
+    expect(fromWriting.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
+    expect(fromWriting.dsh.profile.bundles.filter(name => name === WRITING_BUNDLE)).toHaveLength(1)
+    expect(fromWriting.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
+
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: personalityStage, installAnchor: anchor })).toEqual([WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const fromPersonality = JSON.parse(readFileSync(join(personalityStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromPersonality.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+    expect(fromPersonality.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     expect(fromPersonality.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromPersonality.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromPersonality.dependencies[TOKEN_BUNDLE]).toBe(tokenSpec)
@@ -449,6 +501,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(fromPersonality.dependencies[MEMORY_BUNDLE]).toBe(memorySpec)
     expect(fromPersonality.dependencies[PERSONALITY_BUNDLE]).toBe(personalitySpec)
     expect(fromPersonality.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
+    expect(fromPersonality.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
   })
 
   it('installs writing-lint as an independent Web default without core or personality artifacts', () => {
@@ -495,6 +548,7 @@ describe('default Web/Desktop profile installation', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
     writeWritingWorkspaceBundle(root, '0.3.0-rc.4')
+    writeWorkspaceWorkspaceBundle(root, '0.3.0-rc.4')
     for (const profile of ['headless', 'acp', 'sdk']) {
       const dir = writeProfile(root, profile)
       expect(ensureDefaultBundledPlugins({ profileName: profile, profileDir: dir, installAnchor: anchor })).toEqual([])
@@ -539,7 +593,7 @@ describe('default Web/Desktop profile installation', () => {
       .toThrow(/carries no plugin-packages\/bundled-plugins.json/)
   })
 
-  it('installs the seven packaged default tarballs into the profile in requirement order', () => {
+  it('installs the eight packaged default tarballs into the profile in requirement order', () => {
     const root = tmp()
     const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
     mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
@@ -561,6 +615,10 @@ describe('default Web/Desktop profile installation', () => {
         requires: [CORE_BUNDLE],
       }),
       makeTarball(root, WRITING_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-writing-lint-0.3.0-rc.4.tgz' }),
+      makeTarball(root, WORKSPACE_BUNDLE, '0.3.0-rc.4', {
+        file: 'dsh-uitstalie-workspace-0.3.0-rc.4.tgz',
+        requires: [CORE_BUNDLE],
+      }),
     ]
     for (const tarball of tarballs) writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
     writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
@@ -576,7 +634,7 @@ describe('default Web/Desktop profile installation', () => {
     const anchor = join(packageDir, 'package.json')
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE])
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -586,6 +644,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(manifest.dependencies[MEMORY_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-memory-0.3.0-rc.4.tgz')
     expect(manifest.dependencies[PERSONALITY_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-personality-0.3.0-rc.4.tgz')
     expect(manifest.dependencies[WRITING_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-writing-lint-0.3.0-rc.4.tgz')
+    expect(manifest.dependencies[WORKSPACE_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-workspace-0.3.0-rc.4.tgz')
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(HOME_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(MEMORY_BUNDLE))
@@ -593,6 +652,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(MEMORY_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE))
     expect(manifest.dsh.profile.bundles.indexOf(PERSONALITY_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(WRITING_BUNDLE))
+    expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(WORKSPACE_BUNDLE))
     for (const tarball of tarballs) {
       expect(existsSync(join(dir, 'plugin-packages', tarball.record.file))).toBe(true)
       expect(existsSync(join(dir, 'node_modules', ...tarball.record.name.split('/'), 'package.json'))).toBe(true)
@@ -629,6 +689,17 @@ describe('default Web/Desktop profile installation', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
     writePersonalityWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'web')
+    const before = readFileSync(join(dir, 'package.json'), 'utf8')
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/requires @deepseek-ai\/dsh-uitstalie-fwk-core/)
+    expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
+  })
+
+  it('fails explicitly when workspace requires an unoffered core artifact and keeps the profile manifest unchanged', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeWorkspaceWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     const before = readFileSync(join(dir, 'package.json'), 'utf8')
     expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))

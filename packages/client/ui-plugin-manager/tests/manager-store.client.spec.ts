@@ -608,7 +608,7 @@ describe('PluginManagerController', () => {
 
   it('asks before cascading an uninstall to dependent bundles and passes the chosen cleanup and cascade', async () => {
     const plan = {
-      name: BUNDLE.name, rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [],
+      name: BUNDLE.name, rows: [], overrides: [], dependents: ['dsh-dependent'], dependencies: [], cleanup: [], preserved: [], blockers: [],
     }
     const { plugins, face, state, controller } = bench({
       bundleUninstallPlan: vi.fn(() => Promise.resolve(ok(plan))),

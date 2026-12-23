@@ -20,14 +20,14 @@
  * whole dual-write window, and a mirror failure is a projection failure, not a
  * write failure.
  *
- * @module @deepseek-ai/dsh-workspace-tools/workspace-storage-mirror
+ * @module @deepseek-ai/dsh-workspace-storage/workspace-storage-mirror
  */
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Domain, DomainMirror } from '@deepseek-ai/dsh-storage-domain'
 import { workspaceDomainSpec } from '@deepseek-ai/dsh-workspace'
 import type { WorkspaceDomainState, WorkspaceRecord } from '@deepseek-ai/dsh-workspace'
-import { WorkspaceStorageError } from './errors.ts'
+import { WorkspaceStorageError } from './error.ts'
 import {
   adoptWorkspaceStorageIndexes,
   projectIndexes,
@@ -153,8 +153,8 @@ export function mountWorkspaceStorageMirror(ctx: Context, options: WorkspaceStor
   // The first mirrored write awaits `adoption` and reports its failure; this
   // handler only keeps a mount-time rejection from going unhandled.
   adoption.catch((error: unknown) => {
-    ctx.logger.error(`workspace-tools: workspace storage adoption failed: ${String(error)}`)
+    ctx.logger.error(`workspace-storage: workspace storage adoption failed: ${String(error)}`)
   })
   const mirror = createWorkspaceStorageMirror(options, adoption)
-  ctx.effect(() => facility.registerMirror(workspaceDomainSpec, mirror), 'workspace-tools.workspaceStorageMirror')
+  ctx.effect(() => facility.registerMirror(workspaceDomainSpec, mirror), 'workspace-storage.workspaceStorageMirror')
 }

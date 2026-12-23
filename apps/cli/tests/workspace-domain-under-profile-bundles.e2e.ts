@@ -1,14 +1,11 @@
 /**
  * The workspace service chain mounts under the shipped profile bundles.
  *
- * The route that serves the workspace domain is published by its own plugin
- * (`@deepseek-ai/dsh-workspace-tools/startup`) precisely because the toolset
- * injects `workspaceRegistry`: publishing it from the toolset closes a cycle
- * (registry -> storage domain -> route -> toolset -> registry) and leaves
- * `workspaceController` unavailable, which fails every workspace operation at
- * the gateway. This case boots the shipped Web bundle list through the real
- * Loader and asserts the chain is mounted, so a routing change cannot ship
- * behind green unit tests again.
+ * The route and mirror that serve the workspace domain are published by the
+ * built-in workspace storage component, which injects only `storage`; the
+ * external workspace bundle is installed as a Web default. This case boots the
+ * shipped Web profile through the real Loader and asserts the storage chain and
+ * the workspace toolset are mounted.
  *
  * Driver-only e2e; run with
  * `pnpm exec vitest run --config vitest.e2e.config.ts apps/cli/tests/workspace-domain-under-profile-bundles.e2e.ts`.
@@ -107,5 +104,6 @@ describe.skipIf(!existsSync(join(root, 'apps/cli/lib/bin.js')))('The workspace d
     expect(ctx.get('storageDomain'), 'storage domain facility').toBeDefined()
     expect(ctx.get('workspaceRegistry'), 'workspace registry').toBeDefined()
     expect(ctx.get('workspaceController'), 'workspace controller behind the gateway').toBeDefined()
+    expect(ctx.get('workspaceTasks'), 'workspace toolset service').toBeDefined()
   }, 120_000)
 })

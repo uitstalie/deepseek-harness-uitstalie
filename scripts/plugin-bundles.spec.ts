@@ -18,6 +18,9 @@ const INTERNAL_UI_PERSONALITY = '@deepseek-ai/dsh-client-ui-personality'
 const INTERNAL_PERSONA_CARD = '@deepseek-ai/dsh-persona-card'
 const WRITING_LINT_BUNDLE = '@deepseek-ai/dsh-uitstalie-writing-lint'
 const INTERNAL_WRITING_LINT = '@deepseek-ai/dsh-tool-writing-lint'
+const WORKSPACE_BUNDLE = '@deepseek-ai/dsh-uitstalie-workspace'
+const INTERNAL_WORKSPACE_TOOLS = '@deepseek-ai/dsh-workspace-tools'
+const INTERNAL_WORKSPACE_STORAGE = '@deepseek-ai/dsh-workspace-storage'
 
 interface Manifest {
   readonly name?: string
@@ -70,6 +73,12 @@ describe('self-developed plugin bundles', () => {
       dir: 'packages/uitstalie/writing-lint-bundle',
       name: WRITING_LINT_BUNDLE,
       dependencies: [INTERNAL_WRITING_LINT],
+    })
+    const workspace = PLUGIN_BUNDLES.find(bundle => bundle.name === WORKSPACE_BUNDLE)
+    expect(workspace).toEqual({
+      dir: 'packages/uitstalie/workspace-bundle',
+      name: WORKSPACE_BUNDLE,
+      dependencies: [INTERNAL_WORKSPACE_TOOLS],
     })
     for (const bundle of PLUGIN_BUNDLES) {
       const manifest = readJson(`${bundle.dir}/package.json`)
@@ -152,6 +161,8 @@ describe('self-developed plugin bundles', () => {
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_PERSONA_CARD)
       expect(Object.keys(dependencies)).not.toContain(WRITING_LINT_BUNDLE)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_WRITING_LINT)
+      expect(Object.keys(dependencies)).not.toContain(WORKSPACE_BUNDLE)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_WORKSPACE_TOOLS)
     }
     for (const path of [
       'packages/bundle/base/cordis.patch.uitstalie.yml',
@@ -174,10 +185,34 @@ describe('self-developed plugin bundles', () => {
       expect(patch).not.toContain('id: persona-card')
       expect(patch).not.toContain(`'${INTERNAL_WRITING_LINT}'`)
       expect(patch).not.toContain('id: tool-writing-lint')
+      expect(patch).not.toContain(`'${INTERNAL_WORKSPACE_TOOLS}'`)
+      expect(patch).not.toContain('id: workspace-tools')
     }
     const cli = readJson('apps/cli/package.json')
     expect(cli.files).toContain('plugin-packages/*.tgz')
     expect(cli.files).toContain('plugin-packages/bundled-plugins.json')
+  })
+
+  it('keeps the built-in workspace storage component in dsh-base and packages workspace-tools only in its bundle', () => {
+    const base = readJson('packages/bundle/base/package.json')
+    expect(base.dependencies?.[INTERNAL_WORKSPACE_STORAGE]).toBe('workspace:*')
+    expect(base.dependencies?.[INTERNAL_WORKSPACE_TOOLS]).toBeUndefined()
+    const basePatch = readFileSync(join(ROOT, 'packages/bundle/base/cordis.patch.uitstalie.yml'), 'utf8')
+    expect(basePatch).toContain("name: '@deepseek-ai/dsh-workspace-storage'")
+    expect(basePatch).not.toContain(INTERNAL_WORKSPACE_TOOLS)
+    const web = readJson('packages/bundle/web-app/package.json')
+    expect(web.dependencies?.[INTERNAL_WORKSPACE_TOOLS]).toBeUndefined()
+    const webPatch = readFileSync(join(ROOT, 'packages/bundle/web-app/cordis.patch.uitstalie.yml'), 'utf8')
+    expect(webPatch).not.toContain('workspace-tools')
+    const storage = readJson('packages/uitstalie/workspace-storage/package.json')
+    expect(storage.name).toBe(INTERNAL_WORKSPACE_STORAGE)
+    expect(storage.dependencies?.[INTERNAL_WORKSPACE_TOOLS]).toBeUndefined()
+    const tools = readJson('packages/uitstalie/workspace-tools/package.json')
+    expect(tools.dependencies?.[INTERNAL_WORKSPACE_STORAGE]).toBe('workspace:*')
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/startup.ts'), 'utf8'))
+      .toContain(`from '${INTERNAL_WORKSPACE_STORAGE}'`)
+    expect(existsSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/workspace-storage-route.ts'))).toBe(false)
+    expect(existsSync(join(ROOT, 'packages/uitstalie/workspace-storage/src/workspace-storage-route.ts'))).toBe(true)
   })
 
   it('carries the display metadata and icon the tarball descriptor embeds for home-backup', () => {
@@ -374,6 +409,43 @@ describe('self-developed plugin bundles', () => {
     expect(existsSync(join(ROOT, 'packages/uitstalie/writing-lint-bundle/icon.svg'))).toBe(true)
     for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
       const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/writing-lint-bundle/locale/${language}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      expect(locale.meta?.title).toEqual(expect.any(String))
+      expect(locale.meta?.description).toEqual(expect.any(String))
+    }
+  })
+
+  it('packages workspace with its FWK core requirement, retained toolset, and no deletable data paths', () => {
+    const manifest = readJson('packages/uitstalie/workspace-bundle/package.json')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
+    expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
+    expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
+    expect(manifest.dependencies).toEqual({ [INTERNAL_WORKSPACE_TOOLS]: 'workspace:*' })
+    expect(manifest.bundledDependencies).toEqual([INTERNAL_WORKSPACE_TOOLS])
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/workspace-bundle/cordis.patch.yml'), 'utf8')
+    expect(patch).toContain("- id: workspace-tools\n      name: '@deepseek-ai/dsh-workspace-tools'")
+    expect(patch.match(/id: workspace-tools/gu)).toHaveLength(1)
+    const internal = readJson('packages/uitstalie/workspace-tools/package.json')
+    expect(internal.name).toBe(INTERNAL_WORKSPACE_TOOLS)
+    expect(internal.version).toBe(manifest.version)
+    expect(internal.dependencies?.[INTERNAL_WORKSPACE_STORAGE]).toBe('workspace:*')
+    expect(internal.files).toContain('lib/*.js')
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/index.ts'), 'utf8'))
+      .toContain("export { apply, Config, inject, name } from './api.ts'")
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/read-inputs.ts'), 'utf8'))
+      .toContain('read_inputs')
+  })
+
+  it('carries the display metadata and icon the tarball descriptor embeds for workspace', () => {
+    const manifest = readJson('packages/uitstalie/workspace-bundle/package.json') as Manifest & {
+      readonly icon?: string
+    }
+    expect(manifest.icon).toBe('./icon.svg')
+    expect(existsSync(join(ROOT, 'packages/uitstalie/workspace-bundle/icon.svg'))).toBe(true)
+    for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+      const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/workspace-bundle/locale/${language}.json`), 'utf8')) as {
         meta?: { title?: string; description?: string }
       }
       expect(locale.meta?.title).toEqual(expect.any(String))

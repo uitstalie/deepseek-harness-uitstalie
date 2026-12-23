@@ -123,6 +123,9 @@ export function managementText(error: ManagementError & {
   if (error.code === 'bundle-requires') {
     return error.diagnostic === undefined || error.diagnostic === '' ? t('reasonBundleRequires') : error.diagnostic
   }
+  if (error.code === 'bundle-in-use' && error.diagnostic !== undefined && error.diagnostic !== '') {
+    return error.diagnostic
+  }
   if (error.code === 'required-by-bundle') {
     return t('reasonRequiredByBundle', { bundles: (error.dependents ?? []).join(', ') })
   }

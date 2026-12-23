@@ -1,0 +1,4 @@
+# FWK workspace 自研内置插件 bundle：把保留的内部 workspace-tools 包作为一层可拆装插件插入。
+- insert:
+    - id: workspace-tools
+      name: '@deepseek-ai/dsh-workspace-tools'

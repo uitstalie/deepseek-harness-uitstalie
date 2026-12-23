@@ -18,7 +18,7 @@
  * name, version, and schemas, so no reader migration is involved and a rollback
  * is putting the v2 unit back rather than converting anything.
  *
- * @module @deepseek-ai/dsh-workspace-tools/workspace-storage-route
+ * @module @deepseek-ai/dsh-workspace-storage/workspace-storage-route
  */
 
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
@@ -26,7 +26,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { JsonStorageBackend } from '@deepseek-ai/dsh-storage-json'
 import { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import type { KvFacet, KvUnitDescriptor, StorageBackend } from '@deepseek-ai/dsh-storage'
-import { WorkspaceStorageError } from './errors.ts'
+import { WorkspaceStorageError } from './error.ts'
 import { LEGACY_STORAGE_ROOT, UNIFIED_STORAGE_ROOT, homePath } from './workspace-storage.ts'
 import { resolveWorkspaceStorageMode, storageUnitLocation } from './workspace-storage-dual.ts'
 import type { WorkspaceStorageMode } from './workspace-storage-dual.ts'
@@ -189,5 +189,5 @@ export function mountWorkspaceStorageRoute(ctx: Context, home: string): void {
       unregister()
       await route.close()
     }
-  }, 'workspace-tools.workspaceStorageRoute')
+  }, 'workspace-storage.workspaceStorageRoute')
 }

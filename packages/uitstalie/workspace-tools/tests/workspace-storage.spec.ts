@@ -27,7 +27,7 @@ import {
   readJson,
   recordsMigrationState,
   rollbackWorkspaceStorage,
-} from '../src/workspace-storage.ts'
+} from '@deepseek-ai/dsh-workspace-storage'
 
 const homes: string[] = []
 

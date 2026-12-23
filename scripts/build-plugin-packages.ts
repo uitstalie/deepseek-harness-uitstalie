@@ -89,6 +89,13 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-tool-writing-lint',
     ],
   },
+  {
+    dir: 'packages/uitstalie/workspace-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-workspace',
+    dependencies: [
+      '@deepseek-ai/dsh-workspace-tools',
+    ],
+  },
 ]
 
 interface BundleManifest {
