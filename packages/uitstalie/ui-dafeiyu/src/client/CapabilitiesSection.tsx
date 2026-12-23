@@ -13,8 +13,8 @@ import { useCallback, useEffect } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { CapabilityStatus } from '@deepseek-ai/dsh-dafeiyu/types'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { SettingsSectionOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { fill, type CapabilityKey } from './locales.ts'
+import { providerBundleForSection } from './provider-navigation.ts'
 import type { CapabilitiesState } from './store.ts'
 import styles from './CapabilitiesSection.module.css'
 
@@ -27,6 +27,8 @@ export interface CapabilitiesSectionInjected {
   }
   /** Start the first read; a mounted-but-unopened page does not touch the host. */
   activate: () => void
+  /** Open a provider's plugin page through the Plugins navigation. */
+  openProvider: (sectionId: string) => void
   hooks: {
     /** The page snapshot, bound by the renderer as `useSnapshot`. */
     snapshot: SnapshotStore<CapabilitiesState>
@@ -36,9 +38,7 @@ export interface CapabilitiesSectionInjected {
 }
 
 /** The page's props: the inject face plus the shell's section affordances. */
-export type CapabilitiesSectionProps =
-  & Partial<InjectFace<CapabilitiesSectionInjected>>
-  & { readonly openSection?: SettingsSectionOwnerProps['openSection'] }
+export type CapabilitiesSectionProps = Partial<InjectFace<CapabilitiesSectionInjected>>
 
 /** The badge/copy key for one public state. */
 function stateKeyOf(state: CapabilityStatus['state']): CapabilityKey {
@@ -55,10 +55,10 @@ function CapabilityRow(props: {
   readonly entry: CapabilityStatus
   readonly pending: boolean
   readonly t: (key: CapabilityKey) => string
-  readonly openSection: SettingsSectionOwnerProps['openSection']
+  readonly openProvider: ((sectionId: string) => void) | undefined
   readonly setEnabled: (id: string, enabled: boolean) => Promise<void>
 }) {
-  const { entry, pending, t, openSection, setEnabled } = props
+  const { entry, pending, t, openProvider, setEnabled } = props
   const name = entry.label ?? entry.id
   const sectionId = entry.settings?.sectionId
   const toggle = useCallback((enabled: boolean) => { void setEnabled(entry.id, enabled) }, [setEnabled, entry.id])
@@ -86,15 +86,15 @@ function CapabilityRow(props: {
           <span className={styles.track} aria-hidden="true"><span className={styles.knob} /></span>
           <span className={styles.toggleLabel}>{t(entry.enabled ? 'stateActive' : 'stateDisabled')}</span>
         </button>
-        {sectionId === undefined || openSection === undefined
+        {sectionId === undefined || openProvider === undefined || providerBundleForSection(sectionId) === undefined
           ? null
           : (
             <button
               type="button"
               className={styles.action}
-              onClick={() => { openSection(sectionId) }}
+              onClick={() => { openProvider(sectionId) }}
             >
-              {t('openSettings')}
+              {t('openPlugin')}
             </button>
           )}
       </div>
@@ -104,7 +104,7 @@ function CapabilityRow(props: {
 
 /** The capability list settings page. */
 export function CapabilitiesSection(props: CapabilitiesSectionProps) {
-  const { actions, useSnapshot, t, activate, openSection } = props
+  const { actions, useSnapshot, t, activate, openProvider } = props
   useEffect(() => { activate?.() }, [activate])
   // The assembly guarantees actions/useSnapshot/t; partial props are the test path.
   if (actions === undefined || useSnapshot === undefined || t === undefined) return null
@@ -143,7 +143,7 @@ export function CapabilitiesSection(props: CapabilitiesSectionProps) {
             entry={entry}
             pending={state.pending === entry.id}
             t={t}
-            openSection={openSection}
+            openProvider={openProvider}
             setEnabled={actions.setEnabled}
           />
         ))}

@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-tool-dsh-store/README.md
 /:
-  en: 98fb841533fcabc3
-  zh: c77d659f4fd3070e
+  en: 0f85593a24d03bda
+  zh: 518204e19afc2fab
 /deepseek-ai-dsh-client-ui-tool-dsh-store:
   en: d18420022677b01d
   zh: 83f14da73792c0ea
 /deepseek-ai-dsh-client-ui-tool-dsh-store/summary:
-  en: 222951f41ede2aed
-  zh: fb40c85c8f2b2ea4
+  en: 859c33bbafa8e900
+  zh: ba95279228f517ef
 /deepseek-ai-dsh-client-ui-tool-dsh-store/table-of-contents:
   en: 4e53164159b5ce41
   zh: 89582dc0294d0776
@@ -18,8 +18,8 @@
   en: bbff250eba0f1b89
   zh: 0a618f05cc88ee2b
 /deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package/where-the-entry-appears:
-  en: 98090f97137e4118
-  zh: bf56111d9808b57e
+  en: ecfe5c71028d4ff8
+  zh: 9d6c09d929bba087
 /deepseek-ai-dsh-client-ui-tool-dsh-store/use-this-package/what-the-entry-and-dialog-show:
   en: 00605949e4e2a1b9
   zh: cf963bfa2fa3ae98

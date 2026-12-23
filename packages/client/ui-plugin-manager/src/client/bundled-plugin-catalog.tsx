@@ -16,8 +16,11 @@ import type { PluginSectionEntry, PluginSectionSnapshot } from './slot-contract.
 /** The section id registered into `ctx.pluginSections` and `plugins.section.detail`. */
 export const BUNDLED_PLUGIN_SECTION = 'fwk-plugins'
 
-/** The self-developed bundle this first catalog exposes. */
-export const BUNDLED_PLUGIN_PACKAGE = '@deepseek-ai/dsh-uitstalie-models'
+/** Self-developed built-in bundles exposed by the FWK catalog section, in display order. */
+export const BUNDLED_PLUGIN_CATALOG = [
+  { id: 'models', packageName: '@deepseek-ai/dsh-uitstalie-models' },
+  { id: 'fwk-core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core' },
+] as const
 
 /** Minimal face the section detail needs from the page controller. */
 export interface BundledPluginDetailFace {
@@ -48,19 +51,21 @@ export function createBundledPluginSectionSource(options: BundledPluginCatalogOp
   }
   const build = (): PluginSectionSnapshot => {
     const state = options.hook.getSnapshot()
-    const pkg = state.packages.find(item => item.name === BUNDLED_PLUGIN_PACKAGE)
-    const title = pkg?.meta?.title === undefined ? BUNDLED_PLUGIN_PACKAGE : options.resolveText(pkg.meta.title)
-    const entries: PluginSectionEntry[] = [{
-      id: 'models',
-      label: title,
-      packageName: BUNDLED_PLUGIN_PACKAGE,
-      enabled: pkg?.enabled === true,
-      ...pkg?.meta?.icon === undefined ? {} : { iconSrc: pkg.meta.icon },
-    }]
+    const entries: PluginSectionEntry[] = BUNDLED_PLUGIN_CATALOG.map((bundle) => {
+      const pkg = state.packages.find(item => item.name === bundle.packageName)
+      const title = pkg?.meta?.title === undefined ? bundle.packageName : options.resolveText(pkg.meta.title)
+      return {
+        id: bundle.id,
+        label: title,
+        packageName: bundle.packageName,
+        enabled: pkg?.enabled === true,
+        ...pkg?.meta?.icon === undefined ? {} : { iconSrc: pkg.meta.icon },
+      }
+    })
     return {
       label: options.t('fwkPluginsSection'),
       entries,
-      ownedPackages: [BUNDLED_PLUGIN_PACKAGE],
+      ownedPackages: BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName),
     }
   }
   return {
@@ -91,9 +96,10 @@ export type BundledPluginDetailProps = PropsRuntime<'plugins.section.detail'> & 
 export function BundledPluginCatalogDetail(props: BundledPluginDetailProps): ReactNode {
   const { entryId, renderFactorySlot, t, usePluginManager, ensure, resolveText } = props
   const state = usePluginManager(value => value)
-  if (entryId !== 'models') return null
-  const pkg = state.packages.find(item => item.name === BUNDLED_PLUGIN_PACKAGE)
-  const title = pkg?.meta?.title === undefined ? BUNDLED_PLUGIN_PACKAGE : resolveText(pkg.meta.title)
+  const catalogEntry = BUNDLED_PLUGIN_CATALOG.find(bundle => bundle.id === entryId)
+  if (catalogEntry === undefined) return null
+  const pkg = state.packages.find(item => item.name === catalogEntry.packageName)
+  const title = pkg?.meta?.title === undefined ? catalogEntry.packageName : resolveText(pkg.meta.title)
   const description = pkg?.meta?.description === undefined ? undefined : resolveText(pkg.meta.description)
   useEffect(() => { ensure() }, [ensure])
   const target = pkg?.installTarget

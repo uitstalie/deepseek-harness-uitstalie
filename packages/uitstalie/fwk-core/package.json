@@ -1,0 +1,45 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-fwk-core",
+  "description": "FWK core self-developed built-in plugin bundle combining the capability organizer and page with the .dsh store, rules tools, rules sidebar entry, and store configuration",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-dafeiyu": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-dafeiyu": "workspace:*",
+    "@deepseek-ai/dsh-system-environment": "workspace:*",
+    "@deepseek-ai/dsh-store-atom": "workspace:*",
+    "@deepseek-ai/dsh-tool-dsh-store": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-tool-dsh-store": "workspace:*",
+    "@deepseek-ai/dsh-agent-instructions-plus": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-dafeiyu",
+    "@deepseek-ai/dsh-client-ui-dafeiyu",
+    "@deepseek-ai/dsh-system-environment",
+    "@deepseek-ai/dsh-store-atom",
+    "@deepseek-ai/dsh-tool-dsh-store",
+    "@deepseek-ai/dsh-client-ui-tool-dsh-store",
+    "@deepseek-ai/dsh-agent-instructions-plus"
+  ]
+}

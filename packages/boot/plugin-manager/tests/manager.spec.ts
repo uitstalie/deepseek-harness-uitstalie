@@ -3255,6 +3255,9 @@ it('offers the self-developed bundled plugin locally, installs its tarball into 
   expect(existsSync(join(staged.dir, 'plugin-packages/dsh-uitstalie-models-1.0.0.tgz'))).toBe(true)
 
   const plan = staged.manager.bundleUninstallPlan(name)
+  expect(plan.cleanup.map(item => item.id)).toEqual(['profile-tarball'])
+  expect(plan.preserved).toContain('workspace-dsh')
+  expect(plan.preserved).toContain('user-files')
   expect(plan.cleanup.find(item => item.id === 'profile-tarball')).toMatchObject({ defaultDelete: false, exists: true })
   const removed = await staged.manager.removeBundle(name)
   expect(removed.application).not.toBe('failed')

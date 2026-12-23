@@ -1,5 +1,5 @@
 ---
-description: "Web 侧边栏会话菜单中读取工作区 .dsh 规则的入口，以及它打开的对话框。"
+description: "FWK core bundle 页上的 .dsh 存储设置与规则浏览器，以及 Web 侧边栏会话菜单中读取工作区 .dsh 规则的入口。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-tool-dsh-store` 给 Web 侧边栏每个属于工作区的 Session 的行菜单加一个**规则**入口。入口把该工作区的 `.dsh` 规则作为**共用 `Modal`** 里的按钮列出，选中一条则在同一个对话框里读出正文——因此这两个面的行为与 App 里其它行菜单、对话框完全一致。数据来自存储层的 Remote 命名空间（`remote.dshStore`），因此列表就是宿主自己加载的那一组，对话框也无法写入任何东西。
+`dsh-client-ui-tool-dsh-store` 贡献 FWK core bundle 页上的 `.dsh` 分区，并给 Web 侧边栏每个属于工作区的 Session 的行菜单加一个**规则**入口。在插件页上，它经共享配置表单编辑 `store-atom` 的 `ensureRoot` 与 `tool-dsh-store` 的 `indexRoot` 字段，并读取所选工作区的规则；侧栏入口把该工作区的 `.dsh` 规则作为**共用 `Modal`** 里的按钮列出。数据来自存储层的 Remote 命名空间（`remote.dshStore`），因此列表就是宿主自己加载的那一组，两个界面都不写规则文件。
 
 ## 目录
 
@@ -26,6 +26,8 @@ kind: "package-reference"
 ### 入口出现在哪里
 
 插件占用 `sidebar.workspaces.session.menu.item`——Session 行菜单里那个旧的 React list。入口只在 Session 属于某个工作区时渲染：占用方从工作区列表解析出所属工作区，其无障碍名称带上 Session 的显示标题。不属于任何工作区的 Session 没有入口；Session 改属工作区时入口随之移动。
+
+同一个客户端插件还向 `ui-dafeiyu` 为 `@deepseek-ai/dsh-uitstalie-fwk-core` 注册的 `plugins.bundle.config` 页面所拥有的 `fwkCore.dsh` 子 slot 注册 `.dsh` 分区。该分区显示带保存与放弃按钮的 `store-atom` 与 `tool-dsh-store` 设置行，使用 `configForms` 的 revision 栅栏变更；它还列出一个工作区的规则并显示所选规则的正文。关闭 core bundle 时分区与侧边栏入口一并消失，重新开启后恢复。
 
 ### 入口与对话框展示什么
 

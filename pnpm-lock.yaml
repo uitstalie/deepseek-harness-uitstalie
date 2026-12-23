@@ -3886,9 +3886,6 @@ importers:
       '@deepseek-ai/dsh-agent-instructions':
         specifier: workspace:*
         version: link:../../context/agent-instructions
-      '@deepseek-ai/dsh-agent-instructions-plus':
-        specifier: workspace:*
-        version: link:../../uitstalie/agent-instructions-plus
       '@deepseek-ai/dsh-agent-loop':
         specifier: workspace:*
         version: link:../../core/agent-loop
@@ -4006,9 +4003,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-creation-recommendations':
         specifier: workspace:*
         version: link:../../client/ui-creation-recommendations
-      '@deepseek-ai/dsh-client-ui-dafeiyu':
-        specifier: workspace:*
-        version: link:../../uitstalie/ui-dafeiyu
       '@deepseek-ai/dsh-client-ui-deliverables':
         specifier: workspace:*
         version: link:../../client/ui-deliverables
@@ -4165,9 +4159,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-tool':
         specifier: workspace:*
         version: link:../../client/ui-tool
-      '@deepseek-ai/dsh-client-ui-tool-dsh-store':
-        specifier: workspace:*
-        version: link:../../uitstalie/ui-tool-dsh-store
       '@deepseek-ai/dsh-client-ui-trajectory':
         specifier: workspace:*
         version: link:../../client/ui-trajectory
@@ -4210,9 +4201,6 @@ importers:
       '@deepseek-ai/dsh-cua-animations':
         specifier: workspace:*
         version: link:../../computer-use/cua-animations
-      '@deepseek-ai/dsh-dafeiyu':
-        specifier: workspace:*
-        version: link:../../uitstalie/dafeiyu
       '@deepseek-ai/dsh-deepseek-chat-import':
         specifier: workspace:*
         version: link:../../account/deepseek-chat-import
@@ -4336,15 +4324,9 @@ importers:
       '@deepseek-ai/dsh-skill-office':
         specifier: workspace:*
         version: link:../../skill/skill-office
-      '@deepseek-ai/dsh-store-atom':
-        specifier: workspace:*
-        version: link:../../uitstalie/store-atom
       '@deepseek-ai/dsh-subprocess':
         specifier: workspace:*
         version: link:../../subprocess/subprocess
-      '@deepseek-ai/dsh-system-environment':
-        specifier: workspace:*
-        version: link:../../uitstalie/system-environment
       '@deepseek-ai/dsh-terminal':
         specifier: workspace:*
         version: link:../../terminal/terminal
@@ -4372,9 +4354,6 @@ importers:
       '@deepseek-ai/dsh-tool-document':
         specifier: workspace:*
         version: link:../../document/tool-document
-      '@deepseek-ai/dsh-tool-dsh-store':
-        specifier: workspace:*
-        version: link:../../uitstalie/tool-dsh-store
       '@deepseek-ai/dsh-tool-fs':
         specifier: workspace:*
         version: link:../../fs/tool-fs
@@ -24455,6 +24434,30 @@ importers:
         specifier: workspace:~
         version: link:../../../vendor/cordis
 
+  packages/uitstalie/fwk-core:
+    dependencies:
+      '@deepseek-ai/dsh-agent-instructions-plus':
+        specifier: workspace:*
+        version: link:../agent-instructions-plus
+      '@deepseek-ai/dsh-client-ui-dafeiyu':
+        specifier: workspace:*
+        version: link:../ui-dafeiyu
+      '@deepseek-ai/dsh-client-ui-tool-dsh-store':
+        specifier: workspace:*
+        version: link:../ui-tool-dsh-store
+      '@deepseek-ai/dsh-dafeiyu':
+        specifier: workspace:*
+        version: link:../dafeiyu
+      '@deepseek-ai/dsh-store-atom':
+        specifier: workspace:*
+        version: link:../store-atom
+      '@deepseek-ai/dsh-system-environment':
+        specifier: workspace:*
+        version: link:../system-environment
+      '@deepseek-ai/dsh-tool-dsh-store':
+        specifier: workspace:*
+        version: link:../tool-dsh-store
+
   packages/uitstalie/home-backup:
     dependencies:
       '@deepseek-ai/dsh-home-paths':
@@ -24887,6 +24890,9 @@ importers:
       '@deepseek-ai/dsh-client-test-runtime':
         specifier: workspace:*
         version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-plugin-manager':
+        specifier: workspace:*
+        version: link:../../client/ui-plugin-manager
       '@deepseek-ai/dsh-client-ui-renderer':
         specifier: workspace:*
         version: link:../../client/ui-renderer
@@ -25043,12 +25049,24 @@ importers:
       '@deepseek-ai/dsh-client-locale':
         specifier: workspace:*
         version: link:../../client/locale
+      '@deepseek-ai/dsh-client-store':
+        specifier: workspace:*
+        version: link:../../client/store
+      '@deepseek-ai/dsh-client-test-runtime':
+        specifier: workspace:*
+        version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-dafeiyu':
+        specifier: workspace:*
+        version: link:../ui-dafeiyu
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:*
         version: link:../../client/ui-primitives
       '@deepseek-ai/dsh-client-ui-renderer':
         specifier: workspace:*
         version: link:../../client/ui-renderer
+      '@deepseek-ai/dsh-client-ui-settings':
+        specifier: workspace:*
+        version: link:../../client/ui-settings
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: workspace:*
         version: link:../../client/ui-slots

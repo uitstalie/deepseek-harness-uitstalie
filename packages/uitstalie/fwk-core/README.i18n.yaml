@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/fwk-core/README.md
+/:
+  en: 9784cd142777782e
+  zh: 6447c0f3aa130dfd
+/deepseek-ai-dsh-uitstalie-fwk-core:
+  en: 912153b9c4e78340
+  zh: 6529929067f37e2e
+/deepseek-ai-dsh-uitstalie-fwk-core/summary:
+  en: 463982778f8174fb
+  zh: fa8ec2ec20017e0d
+/deepseek-ai-dsh-uitstalie-fwk-core/table-of-contents:
+  en: 4e53164159b5ce41
+  zh: 89582dc0294d0776
+/deepseek-ai-dsh-uitstalie-fwk-core/use-this-package:
+  en: 0d4e6cb6a40ec1a6
+  zh: 761c3c3c694f010f
+/deepseek-ai-dsh-uitstalie-fwk-core/model-experience:
+  en: a0bb0edac7fe224a
+  zh: 8a55d51c71c235bf
+/deepseek-ai-dsh-uitstalie-fwk-core/model-experience/kv-cache-effect:
+  en: 35515d29cced33dc
+  zh: b982e5f3a4c33dcb
+/deepseek-ai-dsh-uitstalie-fwk-core/known-limitations-and-deferred-work:
+  en: 80205955ea71b8bf
+  zh: 726123f1541806c4
+/deepseek-ai-dsh-uitstalie-fwk-core/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

@@ -605,11 +605,11 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-agent-instructions-plus` | yes | Always-on agent-context seam: appends registered sources (workspace rules today) to the native AGENTS.md/CLAUDE.md baseline, with a registry for memory and personality context |
 | `@deepseek-ai/dsh-client-common-view` | no | Common-view overlay plugin: adopts one native view at a time and contributes its overlay through slots, theme tokens, and component-local custom properties |
-| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The capability list's browser surface: a settings section that lists every dafeiyu provider with its state, its enable switch, and a link to the provider's own settings page |
+| `@deepseek-ai/dsh-client-ui-dafeiyu` | no | The FWK core bundle page's capabilities section: lists every dafeiyu provider with its state, enable switch, and a link to the provider's own plugin page |
 | `@deepseek-ai/dsh-client-ui-memory` | no | The memory capability's browser settings section: edits the volatile window, budget and summary-model fields of the memory row |
 | `@deepseek-ai/dsh-client-ui-models-dev` | no | models.dev catalog settings section: browse fetched providers, pick some, customize, and materialize them as llm-pi-ai providers |
 | `@deepseek-ai/dsh-client-ui-personality` | no | Personality settings pages: output-style slots and writing rules backed by the personality Remote namespace |
-| `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | Web sidebar rules button: per-workspace read-only view of the .dsh rules the instruction loader injects |
+| `@deepseek-ai/dsh-client-ui-tool-dsh-store` | no | .dsh settings and rules browser on the FWK core bundle page plus the Web sidebar rules button for a workspace's .dsh rules |
 | `@deepseek-ai/dsh-dafeiyu` | yes | Host-side capability organizer: registry, enable gate, per-agent wiring, turn-end dispatch, failure isolation, and the read-only capability status list for capability providers |
 | `@deepseek-ai/dsh-feature` | yes | The branch feature switches: feature.ts names each addition with its build-time and runtime layers, and ctx.feature answers isEnabled()/isDisabled() for consumers that gate on it |
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |

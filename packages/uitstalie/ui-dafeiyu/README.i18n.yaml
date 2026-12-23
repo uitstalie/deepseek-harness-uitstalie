@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-dafeiyu/README.md
 /:
-  en: f46bef7aedbc8160
-  zh: a6ad6ca412f71fc5
+  en: 46284ace96141cc3
+  zh: cc35cf016401cbb3
 /deepseek-ai-dsh-client-ui-dafeiyu:
   en: 5767b17f9b2bc2b1
   zh: b7ca384ff91d36de
 /deepseek-ai-dsh-client-ui-dafeiyu/summary:
-  en: 7dcae2b8711a4df1
-  zh: f1cc6d059afa1ae0
+  en: 6cacdb06cbeba3a2
+  zh: 81353f48768cf780
 /deepseek-ai-dsh-client-ui-dafeiyu/table-of-contents:
   en: cbfb676bb9a7a2de
   zh: 528864635b577290
 /deepseek-ai-dsh-client-ui-dafeiyu/use-this-package:
-  en: b68ebc67b4f317e2
-  zh: fd968a998db4cac3
+  en: 3c59c3f9197b6793
+  zh: ecc34993c4476534
 /deepseek-ai-dsh-client-ui-dafeiyu/understand-the-implementation:
-  en: 080be671c4f0f985
-  zh: da5b6f5ae708f4bd
+  en: 23bcd3d7ef7f2e2d
+  zh: e128b19f1ff1d5be
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90

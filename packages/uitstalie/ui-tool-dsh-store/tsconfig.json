@@ -18,13 +18,22 @@
       "path": "../../client/locale/tsconfig.client.json"
     },
     {
+      "path": "../../client/store"
+    },
+    {
       "path": "../../client/ui-primitives"
+    },
+    {
+      "path": "../../client/ui-settings/tsconfig.client.json"
     },
     {
       "path": "../../client/ui-slots"
     },
     {
       "path": "../../client/ui-workspace/tsconfig.client.json"
+    },
+    {
+      "path": "../ui-dafeiyu/tsconfig.client.json"
     },
     {
       "path": "../tool-dsh-store"

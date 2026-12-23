@@ -1,7 +1,7 @@
 /**
  * The capability list's browser plugin: mounts the organizer's status
  * namespace, registers the `settings.capabilities` copy dictionary, and
- * contributes the capability page to the settings section seat.
+ * contributes the merged capability and `.dsh` page to the FWK core bundle page.
  *
  * The Remote entry is mounted rather than declared in `inject`: the namespace
  * exists only after this apply's own `$mount`, so a module-level requirement
@@ -14,26 +14,34 @@
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-// Type-only: pulls the shell's SlotMap merge (the 'settings.section' entry).
+// Type-only: pulls the shell's SlotMap merge and configForms service type.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+// Type-only: pulls `plugins.bundle.config` and `pluginNavigation` declarations.
+import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the ctx.remote merge and the ClientRemote method types.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import dafeiyuRemote from '@deepseek-ai/dsh-dafeiyu/remote'
-import { CapabilitiesSection } from './CapabilitiesSection.tsx'
+import { CoreBundlePage } from './CoreBundlePage.tsx'
 import type { CapabilitiesSectionInjected } from './CapabilitiesSection.tsx'
 import { de, en, es, fr, ja, pt, ru, zh, type CapabilityKey } from './locales.ts'
 import { CapabilityStore } from './store.ts'
 import type { CapabilityGateValue } from './store.ts'
-import { CAPABILITIES_SETTINGS_ORDER, CAPABILITIES_SETTINGS_SECTION } from '../section.ts'
+import { providerBundleForSection } from './provider-navigation.ts'
+import { FWK_CORE_BUNDLE } from '../section.ts'
 
 export type { CapabilitiesSectionInjected, CapabilitiesSectionProps } from './CapabilitiesSection.tsx'
+export type { CoreBundlePageInjected, CoreBundlePageProps } from './CoreBundlePage.tsx'
 export type { CapabilityKey } from './locales.ts'
 export type { CapabilitiesState, CapabilityGate, CapabilityGateValue, CapabilityWire } from './store.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+  interface SlotMap {
+    /** The `.dsh` rules and store configuration section inside the FWK core bundle page. */
+    'fwkCore.dsh': { kind: 'single'; scope: 'root'; owner: {} }
+  }
   interface LocaleNamespaceMap {
     /** Capability list copy. */
     'settings.capabilities': CapabilityKey
@@ -50,7 +58,7 @@ export const inject = ['slots', 'locale', 'remote', 'configForms']
 const NS = 'settings.capabilities'
 
 /**
- * Mount the organizer's status namespace, its copy, and the settings section.
+ * Mount the organizer's status namespace, its copy, and the FWK core bundle page.
  * @param ctx - browser plugin context carrying slots, locale, the Remote carrier and config forms.
  */
 export async function apply(ctx: ClientContext): Promise<void> {
@@ -65,11 +73,14 @@ export async function apply(ctx: ClientContext): Promise<void> {
 
   ctx.inject(['slots', 'remote.dafeiyu'], (scoped) => {
     const controller = new CapabilityStore(scoped.remote.dafeiyu, gate)
-    scoped.slots.inject('settings.section', () => scoped.slots.register({
-      name: 'settings.section',
-      id: CAPABILITIES_SETTINGS_SECTION,
-      order: CAPABILITIES_SETTINGS_ORDER,
-      label: () => t('nav'),
+    const openProvider = (sectionId: string): void => {
+      const bundle = providerBundleForSection(sectionId)
+      if (bundle !== undefined) ctx.get('pluginNavigation')?.openBundle(bundle)
+    }
+    scoped.slots.inject('plugins.bundle.config', () => scoped.slots.register({
+      name: 'plugins.bundle.config',
+      key: FWK_CORE_BUNDLE,
+      children: { 'fwkCore.dsh': { kind: 'single', scope: 'root' } },
       locale: NS,
       inject: (): CapabilitiesSectionInjected => ({
         actions: {
@@ -77,10 +88,11 @@ export async function apply(ctx: ClientContext): Promise<void> {
           setEnabled: (id, enabled) => controller.setEnabled(id, enabled),
         },
         activate: () => { void controller.load() },
+        openProvider,
         hooks: { snapshot: controller.store },
         t,
       }),
-    }, CapabilitiesSection))
+    }, CoreBundlePage))
   })
   if (mounted !== undefined) {
     ctx.effect(() => async () => { await mounted() }, 'ui-dafeiyu: remote mount')

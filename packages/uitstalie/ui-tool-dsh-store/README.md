@@ -1,5 +1,5 @@
 ---
-description: "The Web sidebar Session-menu entry for reading a workspace's .dsh rules, and the dialog it opens."
+description: "The .dsh store settings and rules browser on the FWK core bundle page, and the Web sidebar Session-menu entry for reading a workspace's .dsh rules."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-tool-dsh-store` adds one **Rules** entry to the Web sidebar's Session context menu for every Session that belongs to a Workspace. The entry opens that workspace's `.dsh` rules as buttons in the shared `Modal`, and reading one rule renders its text in the same dialog, so the surfaces behave like every other row menu and dialog in the app. It rides the store's Remote namespace (`remote.dshStore`), so the list is the Host's own loaded set and the dialog cannot write anything.
+`dsh-client-ui-tool-dsh-store` contributes the `.dsh` section of the FWK core bundle page and adds one **Rules** entry to the Web sidebar's Session context menu for every Session that belongs to a Workspace. On the plugin page it edits the `store-atom` `ensureRoot` and `tool-dsh-store` `indexRoot` fields through the shared config forms and reads a selected workspace's rules; the sidebar entry opens that workspace's `.dsh` rules as buttons in the shared `Modal`. It rides the store's Remote namespace (`remote.dshStore`), so the list is the Host's own loaded set and neither surface writes rule files.
 
 ## Table of Contents
 
@@ -26,6 +26,8 @@ English | [中文](README.zh.md)
 ### Where the entry appears
 
 The plugin occupies `sidebar.workspaces.session.menu.item`, the legacy React list in the Session row's context menu. The entry renders only when the Session belongs to a Workspace: the occupant resolves that Workspace from the Workspace list, and its accessible name carries the Session's display title. A Session outside every Workspace has no entry; changing which Workspace owns the Session moves the entry with it.
+
+The same client plugin registers a `.dsh` section into the `fwkCore.dsh` child slot owned by `ui-dafeiyu`'s `plugins.bundle.config` page for `@deepseek-ai/dsh-uitstalie-fwk-core`. The section shows the `store-atom` and `tool-dsh-store` settings rows with Save and Discard, using revision-fenced mutations from `configForms`; it also lists one workspace's rules and shows the selected rule's text. Both the section and the sidebar entry disappear when the core bundle is disabled and return when it is enabled again.
 
 ### What the entry and dialog show
 

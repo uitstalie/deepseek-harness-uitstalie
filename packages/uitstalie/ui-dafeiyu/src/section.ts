@@ -1,16 +1,15 @@
 /**
- * The capability list's settings-section identity, shared by the host entry
- * that publishes it and the browser half that registers it.
+ * Identity of the merged FWK core plugin page and its `.dsh` child slot.
  *
- * A v2 provider points at its own page by id through `settings.sectionId`;
- * this section is the list those links live in, so its id and order are a
- * contract, not a preference.
+ * The capability list and the `.dsh` rules/store configuration share the FWK core bundle
+ * page; this slot lets `ui-tool-dsh-store` contribute its `.dsh` section without a runtime
+ * import between feature plugins.
  *
  * @module @deepseek-ai/dsh-client-ui-dafeiyu/section
  */
 
-/** The settings section the capability organizer owns. */
-export const CAPABILITIES_SETTINGS_SECTION = 'capabilities'
+/** Bundle package name whose page hosts the capability list and `.dsh` configuration. */
+export const FWK_CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 
-/** Where the section sorts: after the product pages, before provider pages such as `jira`. */
-export const CAPABILITIES_SETTINGS_ORDER = 150
+/** Child slot inside the FWK core page carrying the `.dsh` rules and store configuration section. */
+export const FWK_CORE_DSH_SLOT = 'fwkCore.dsh'

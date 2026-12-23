@@ -31,8 +31,8 @@ export const PROFILE_BUNDLED_PLUGINS_FILE = '.dsh-bundled-plugins.json'
 
 /** Self-developed bundle installed and selected by default in these shipped profile names. */
 export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>> = {
-  web: ['@deepseek-ai/dsh-uitstalie-models'],
-  desktop: ['@deepseek-ai/dsh-uitstalie-models'],
+  web: ['@deepseek-ai/dsh-uitstalie-models', '@deepseek-ai/dsh-uitstalie-fwk-core'],
+  desktop: ['@deepseek-ai/dsh-uitstalie-models', '@deepseek-ai/dsh-uitstalie-fwk-core'],
 }
 
 /** One tarball in the self-developed built-in plugin artifact set. */

@@ -21,6 +21,7 @@ const tmp = (): string => {
 }
 
 const BUNDLE = '@deepseek-ai/dsh-uitstalie-models'
+const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 
 function writeProfile(root: string, profileName: string): string {
   const dir = join(root, 'profiles', profileName)
@@ -47,6 +48,17 @@ function writeWorkspaceBundle(root: string, version: string): string {
   writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
   writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'FWK models', description: 'Models catalog' } }))
   return join(root, 'apps', 'cli', 'package.json')
+}
+
+function writeCoreWorkspaceBundle(root: string, version: string): void {
+  const dir = join(root, 'packages', 'uitstalie', 'fwk-core')
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: CORE_BUNDLE, version, icon: './icon.svg', dsh: { bundle: { patch: './cordis.patch.yml' } },
+  }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'FWK core', description: 'FWK core bundle' } }))
 }
 
 function makeTarball(root: string, name: string, version: string): { path: string; record: BundledPluginRecord } {
@@ -96,6 +108,48 @@ describe('bundled plugin descriptor', () => {
 })
 
 describe('default Web/Desktop profile installation', () => {
+  it('installs both Web/Desktop default bundles and leaves an existing models installation untouched during migration', () => {
+    const root = tmp()
+    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE, CORE_BUNDLE])
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(manifest.dsh.profile.bundles.filter(name => name === BUNDLE)).toHaveLength(1)
+    expect(manifest.dsh.profile.bundles.filter(name => name === CORE_BUNDLE)).toHaveLength(1)
+    expect(manifest.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
+    expect(existsSync(join(dir, 'node_modules', ...CORE_BUNDLE.split('/'), 'package.json'))).toBe(true)
+
+    // A profile installed by the models stage keeps its models dependency and gains only the core bundle.
+    const older = writeProfile(root, 'web-old')
+    const modelsSpec = `link:${readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === BUNDLE)?.directory ?? ''}`
+    mkdirSync(join(older, 'node_modules', ...BUNDLE.split('/')), { recursive: true })
+    writeFileSync(join(older, 'node_modules', ...BUNDLE.split('/'), 'package.json'), JSON.stringify({
+      name: BUNDLE, version: '0.3.0-rc.4',
+    }))
+    const marker = {
+      schemaVersion: 1,
+      plugins: { [BUNDLE]: { version: '0.3.0-rc.4', spec: modelsSpec, kind: 'link' } },
+    }
+    writeFileSync(join(older, '.dsh-bundled-plugins.json'), JSON.stringify(marker))
+    writeFileSync(join(older, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-web-old', private: true,
+      dependencies: { [BUNDLE]: modelsSpec },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE] } },
+    }))
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor })).toEqual([CORE_BUNDLE])
+    const migrated = JSON.parse(readFileSync(join(older, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE])
+    expect(migrated.dependencies[BUNDLE]).toBe(modelsSpec)
+    expect(migrated.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
+  })
+
   it('links source workspace bundles into new Web profiles and respects a later removal', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')

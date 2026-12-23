@@ -12,7 +12,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { resolveSlotLabel, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import type { CapabilityStatus } from '@deepseek-ai/dsh-dafeiyu/types'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
@@ -22,6 +22,7 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 import {
   CapabilitiesSection, type CapabilitiesSectionInjected,
 } from '../src/client/CapabilitiesSection.tsx'
+import { CoreBundlePage } from '../src/client/CoreBundlePage.tsx'
 import { apply, inject } from '../src/client/index.ts'
 import { CapabilityStore, type CapabilityGate, type CapabilityWire } from '../src/client/store.ts'
 
@@ -47,7 +48,7 @@ const ENTRIES: CapabilityStatus[] = [
     state: 'disabled',
     label: 'Jira',
     description: 'Workspace issue ledger',
-    settings: { sectionId: 'jira', order: 200 },
+    settings: { sectionId: 'memory', order: 200 },
   },
   {
     id: 'ghost',
@@ -110,12 +111,12 @@ function gate(answer: (ops: readonly { op: string; path: readonly string[]; valu
  * Render the page over one controller.
  * @param controller - the page controller to drive.
  * @param copy - the page's copy stub.
- * @param openSection - the shell's section switch, when the case exercises it.
+ * @param openProvider - the plugin-page navigation callback, when the case exercises it.
  */
 function mountPage(
   controller: CapabilityStore,
   copy: (key: string) => string = t,
-  openSection?: (id: string) => void,
+  openProvider?: (id: string) => void,
 ): void {
   function Harness() {
     const subscribe = useMemo(() => (listener: () => void) => controller.store.subscribe(listener), [])
@@ -130,7 +131,7 @@ function mountPage(
         activate={() => { void controller.load() }}
         useSnapshot={useSnapshot}
         t={copy}
-        openSection={openSection}
+        {...openProvider === undefined ? {} : { openProvider }}
       />
     )
   }
@@ -148,26 +149,28 @@ async function mountPlugin(remote: CapabilityWire, form: CapabilityGate) {
   ctx.provide('configForms', { get: () => form } as never)
   new TestRemote(ctx, { dafeiyu: remote })
   const slots = ctx.get('slots') as SlotRegistry
-  slots.register({ name: 'root', children: { 'settings.section': { kind: 'list', scope: 'root' } } } as never, () => null)
-  return { ctx, slots }
+  const navigation = { openBundle: vi.fn(), openItem: vi.fn(), openList: vi.fn(), openSection: vi.fn() }
+  ctx.provide('pluginNavigation', navigation)
+  slots.register({ name: 'root', children: { 'plugins.bundle.config': { kind: 'keyed', scope: 'root' } } } as never, () => null)
+  return { ctx, slots, navigation }
 }
 
-it('registers the capability list section and withdraws it with the fiber', async () => {
-  const { ctx, slots } = await mountPlugin(wire().remote, gate().gate)
+it('registers the merged FWK core plugin page with its .dsh child slot and withdraws it with the fiber', async () => {
+  const { ctx, slots, navigation } = await mountPlugin(wire().remote, gate().gate)
 
   const fiber = await ctx.plugin({ inject: [...inject], apply }).await()
 
-  const [entry] = slots.entries('settings.section')
-  expect(entry?.options.id).toBe('capabilities')
-  expect(entry?.options.order).toBe(150)
-  expect(entry?.component).toBe(CapabilitiesSection)
-  expect(resolveSlotLabel(entry?.options.label)).toBe('能力')
+  const [entry] = slots.entries('plugins.bundle.config')
+  expect(entry?.options.key).toBe('@deepseek-ai/dsh-uitstalie-fwk-core')
+  expect(entry?.component).toBe(CoreBundlePage)
   const injected = injectFaceOf(entry)
   expect(injected.t('title')).toBe('能力')
   expect(injected.hooks.snapshot.getSnapshot().status).toBe('idle')
+  injected.openProvider('memory')
+  expect(navigation.openBundle).toHaveBeenCalledWith('@deepseek-ai/dsh-uitstalie-memory')
 
   await fiber.dispose()
-  expect(slots.entries('settings.section')).toEqual([])
+  expect(slots.entries('plugins.bundle.config')).toEqual([])
 })
 
 it('lists every capability with its state and description', async () => {
@@ -213,12 +216,12 @@ it('writes the organizer gate and shows the state the host reconciled to', async
   await waitFor(() => { expect(screen.getAllByRole('switch')[1]?.getAttribute('aria-checked')).toBe('true') })
 })
 
-it('opens the provider\'s own settings page through the shell', async () => {
-  const openSection = vi.fn()
-  mountPage(new CapabilityStore(wire().remote, gate().gate), t, openSection)
+it('opens the provider\'s plugin page through plugin navigation', async () => {
+  const openProvider = vi.fn()
+  mountPage(new CapabilityStore(wire().remote, gate().gate), t, openProvider)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'openSettings' }))
-  expect(openSection).toHaveBeenCalledWith('jira')
+  fireEvent.click(await screen.findByRole('button', { name: 'openPlugin' }))
+  expect(openProvider).toHaveBeenCalledWith('memory')
 })
 
 it('reports a refused switch and leaves the gate untouched', async () => {

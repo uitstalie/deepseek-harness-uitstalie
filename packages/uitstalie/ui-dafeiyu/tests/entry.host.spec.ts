@@ -16,8 +16,7 @@ test('the host entry is a loadable, inert plugin body', async () => {
   await ctx.fiber.dispose()
 })
 
-test('publishes the section identity the browser half registers', () => {
-  // A v2 provider links to its own page by id; this section is the list those links live in.
-  expect(section.CAPABILITIES_SETTINGS_SECTION).toBe('capabilities')
-  expect(section.CAPABILITIES_SETTINGS_ORDER).toBe(150)
+test('publishes the FWK core page and .dsh child-slot identity the browser half registers', () => {
+  expect(section.FWK_CORE_BUNDLE).toBe('@deepseek-ai/dsh-uitstalie-fwk-core')
+  expect(section.FWK_CORE_DSH_SLOT).toBe('fwkCore.dsh')
 })
