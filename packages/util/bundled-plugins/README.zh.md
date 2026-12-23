@@ -25,7 +25,7 @@ kind: "package-reference"
 
 `readBundledPluginArtifacts(installAnchor)` 返回打包 DSH 安装携带的 tarball 产物，或源码检出的工作区链接目标。`bundledPluginTarget(installAnchor, name)` 校验 tarball 字节与完整性并返回本地安装 spec。`ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` 在首次使用时安装 Web/Desktop 默认 bundle，记录到 `.dsh-bundled-plugins.json`，把已安装依赖升级到当前 DSH 版本，并保留用户显式移除。已选中但缺少依赖的 bundle 以 `BundledPluginError` 显式失败。
 
-`parseBundleCleanupEntries`、`resolveCleanupPaths` 与 `measureCleanupPath` 实现与插件管理器卸载方案共享的受限清理元数据。路径相对 Harness home；绝对路径、`..` 片段以及 home 之外的路径都会被拒绝。
+`parseBundleCleanupEntries`、`resolveCleanupPaths` 与 `measureCleanupPath` 实现与插件管理器卸载方案共享的受限清理元数据。路径相对 Harness home；绝对路径、`..` 片段以及 home 之外的路径都会被拒绝。`parseBundleExternalCleanupEntries` 校验 `dsh.bundle.externalCleanup` 声明，用于位于 Harness home 之外、由配置命名的目录；插件管理器解析声明的行字段，拒绝位于 Harness home 内或高于用户主目录的目标，并只提供经校验的插件条目供单独勾选删除。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现
@@ -43,7 +43,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **当前有三个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core 与 token-calculator bundle；其他自研 bundle 在拆出时加入同一列表。
+- **当前有四个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core、token-calculator 与 home-backup bundle；其他自研 bundle 在拆出时加入同一列表。
 - **默认安装按声明需求排序** — 默认安装器从随附产物读取 `dsh.bundle.requires`，先安装被依赖的默认 bundle，复用已有依赖且不重复，并在新默认 bundle 需要安装未提供的产物时显式失败。目录安装、启用、停用、移除与需求闭包安装失败回滚属于插件管理器，它解析同一组依赖边。
 
 <a id="dev-note"></a>

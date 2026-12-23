@@ -1,0 +1,5 @@
+# FWK home backup 自研内置插件 bundle：把保留的内部 home-backup 包作为一层可拆装插件插入。
+# 它只通过 ctx.get('systemEnvironment') 按存在与否复用环境服务，因此不声明 dsh.bundle.requires。
+- insert:
+    - id: home-backup
+      name: '@deepseek-ai/dsh-home-backup'

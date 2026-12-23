@@ -3237,6 +3237,63 @@ describe('PluginManagerPage', () => {
     expect(actions.confirm).toHaveBeenCalledWith([], false)
   })
 
+  it('shows the external backup destination in its own unchecked cleanup section and sends only that selected id', () => {
+    const plan = {
+      name: 'dsh-better-sidebar', rows: [], overrides: [], dependents: [], dependencies: [], preserved: ['sessions'],
+      cleanup: [
+        {
+          id: 'profile-tarball', kind: 'profile-tarball' as const, targetKind: 'file' as const, label: 'plugin-packages/x.tgz',
+          path: '/profile/plugin-packages/x.tgz', bytes: 7, exists: true, defaultDelete: false as const,
+        },
+        {
+          id: 'backup-snapshots', kind: 'external-destination' as const, targetKind: 'directory' as const,
+          label: { en: 'Home-backup snapshots in the configured destination', zh: '配置目标目录中的 home 备份快照' },
+          path: '/outside/dsh-backups', bytes: 42, exists: true, defaultDelete: false as const,
+        },
+      ],
+    }
+    const { actions, set } = renderTab({
+      packages: [pkg()],
+      confirm: { action: 'uninstall', packageName: 'dsh-better-sidebar', plan },
+    })
+    const external = document.querySelector('[data-uninstall-external-cleanup]') as HTMLElement
+    const regular = document.querySelector('[data-uninstall-cleanup]') as HTMLElement
+    expect(external).toBeTruthy()
+    expect(regular).toBeTruthy()
+    expect(within(external).getByText(en.uninstallExternalCleanupTitle)).toBeTruthy()
+    expect(within(external).getByText(en.uninstallExternalCleanupHint)).toBeTruthy()
+    expect(within(external).getByText('/outside/dsh-backups')).toBeTruthy()
+    expect(within(regular).queryByText('/outside/dsh-backups')).toBeNull()
+    const externalCheckbox = within(external).getByRole('checkbox') as HTMLInputElement
+    const tarballCheckbox = within(regular).getByRole('checkbox') as HTMLInputElement
+    expect(externalCheckbox.checked).toBe(false)
+    expect(tarballCheckbox.checked).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: en.confirmUninstall }))
+    expect(actions.confirm).toHaveBeenLastCalledWith([], false)
+    fireEvent.click(externalCheckbox)
+    fireEvent.click(screen.getByRole('button', { name: en.confirmUninstall }))
+    expect(actions.confirm).toHaveBeenLastCalledWith(['backup-snapshots'], false)
+    const [regularItem, externalItem] = plan.cleanup
+    set({
+      confirm: {
+        action: 'uninstall', packageName: 'dsh-better-sidebar',
+        plan: { ...plan, cleanup: [{ ...externalItem!, label: 'Backup snapshots' }] },
+      },
+    })
+    expect(screen.getByText('Backup snapshots')).toBeTruthy()
+    expect(document.querySelector('[data-uninstall-cleanup]')).toBeNull()
+    expect(document.querySelector('[data-uninstall-external-cleanup]')).toBeTruthy()
+    set({
+      confirm: {
+        action: 'uninstall', packageName: 'dsh-better-sidebar',
+        plan: { ...plan, cleanup: [regularItem!], preserved: [] },
+      },
+    })
+    expect(document.querySelector('[data-uninstall-external-cleanup]')).toBeNull()
+    expect(document.querySelector('[data-uninstall-cleanup]')).toBeTruthy()
+    expect(document.querySelector('[data-uninstall-preserved]')).toBeNull()
+  })
+
   it('words every notice as a toast that dismisses itself', () => {
     vi.useFakeTimers()
     try {

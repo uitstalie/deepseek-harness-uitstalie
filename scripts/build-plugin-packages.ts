@@ -58,6 +58,13 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-token-calculator',
     ],
   },
+  {
+    dir: 'packages/uitstalie/home-backup-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-home-backup',
+    dependencies: [
+      '@deepseek-ai/dsh-home-backup',
+    ],
+  },
 ]
 
 interface BundleManifest {

@@ -8619,7 +8619,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'BundleCleanupItem',
-    declaration: 'export interface BundleCleanupItem {\n    readonly id: string;\n    readonly kind: \'profile-tarball\' | \'owned-data\';\n    readonly targetKind: \'file\' | \'directory\';\n    readonly label: string | {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly path: string;\n    readonly bytes: number;\n    readonly exists: boolean;\n    readonly defaultDelete: false;\n}',
+    declaration: 'export interface BundleCleanupItem {\n    readonly id: string;\n    readonly kind: \'profile-tarball\' | \'owned-data\' | \'external-destination\';\n    readonly targetKind: \'file\' | \'directory\';\n    readonly label: string | {\n        readonly en: string;\n        readonly [locale: string]: string;\n    };\n    readonly path: string;\n    readonly bytes: number;\n    readonly exists: boolean;\n    readonly defaultDelete: false;\n}',
   },
   {
     name: 'BundleDetail',

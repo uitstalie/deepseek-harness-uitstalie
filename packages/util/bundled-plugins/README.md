@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 
 `readBundledPluginArtifacts(installAnchor)` returns the tarball artifacts a packaged DSH installation carries, or workspace link targets for a source checkout. `bundledPluginTarget(installAnchor, name)` verifies the tarball bytes and integrity and returns the local install spec. `ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` installs the Web/Desktop default bundle on first use, records it in `.dsh-bundled-plugins.json`, upgrades an installed dependency to the running DSH version, and leaves an explicit user removal untouched. A selected bundle without its dependency fails with a `BundledPluginError`.
 
-`parseBundleCleanupEntries`, `resolveCleanupPaths`, and `measureCleanupPath` implement the bounded cleanup metadata shared with the plugin-manager uninstall plan. Paths are relative to the Harness home; absolute paths, `..` segments, and paths outside the home are rejected.
+`parseBundleCleanupEntries`, `resolveCleanupPaths`, and `measureCleanupPath` implement the bounded cleanup metadata shared with the plugin-manager uninstall plan. Paths are relative to the Harness home; absolute paths, `..` segments, and paths outside the home are rejected. `parseBundleExternalCleanupEntries` validates `dsh.bundle.externalCleanup` declarations for configuration-named directories outside the Harness home; the plugin manager resolves the declared row field, refuses destinations inside the Harness home or above the user home, and offers only verified plugin entries for separate opt-in deletion.
 
 <a id="understand-the-implementation"></a>
 ## Understand the implementation
@@ -43,7 +43,7 @@ Packaged installations are recognized by the `node_modules/@deepseek-ai/dsh` lay
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Three default bundles today** — the Web and Desktop default lists name the models, FWK core, and token-calculator bundles; other self-developed bundles join the same list as they are split out.
+- **Four default bundles today** — the Web and Desktop default lists name the models, FWK core, token-calculator, and home-backup bundles; other self-developed bundles join the same list as they are split out.
 - **Defaults order by their declared requirements** — the default installer reads `dsh.bundle.requires` from the offered artifacts, installs required defaults first, reuses an existing requirement without duplicating it, and fails explicitly when a new default requires an artifact the installation does not offer. Catalog installs, enable, disable, removal, and rollback of a failed requirement closure belong to the plugin manager, which resolves the same edges.
 
 <a id="dev-note"></a>

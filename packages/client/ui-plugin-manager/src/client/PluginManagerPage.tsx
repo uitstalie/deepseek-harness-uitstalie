@@ -1609,6 +1609,8 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
   const [cascade, setCascade] = useState(false)
   const items = plan?.cleanup ?? []
+  const ownedItems = items.filter(item => item.kind !== 'external-destination')
+  const externalItems = items.filter(item => item.kind === 'external-destination')
   const blockingDependents = action === 'disable' ? dependents ?? [] : plan?.dependents ?? []
   const needsCascade = blockingDependents.length > 0
   const requestConfirm = useCallback((): void => {
@@ -1657,12 +1659,12 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
           </label>
         </section>
       )}
-      {plan !== undefined && items.length > 0 && (
+      {plan !== undefined && ownedItems.length > 0 && (
         <section className={css.cleanupPlan} data-uninstall-cleanup>
           <p className={css.cleanupHeading}>{t('uninstallCleanupTitle')}</p>
           <p className={css.cleanupHint}>{t('uninstallCleanupHint')}</p>
           <ul className={css.cleanupList}>
-            {items.map(item => (
+            {ownedItems.map(item => (
               <li key={item.id} className={css.cleanupItem}>
                 <label className={css.cleanupLabel}>
                   <input
@@ -1679,6 +1681,34 @@ function ConfirmDialog({ name, t, onConfirm, onCancel, plan, resolveText, action
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {plan !== undefined && externalItems.length > 0 && (
+        <section className={css.cleanupPlan} data-uninstall-external-cleanup>
+          <p className={css.cleanupHeading}>{t('uninstallExternalCleanupTitle')}</p>
+          <p className={css.cleanupHint}>{t('uninstallExternalCleanupHint')}</p>
+          <ul className={css.cleanupList}>
+            {externalItems.map(item => (
+              <li key={item.id} className={css.cleanupItem}>
+                <label className={css.cleanupLabel}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.id)}
+                    onChange={(event) => { toggle(item.id, event.currentTarget.checked) }}
+                  />
+                  <span>{typeof item.label === 'object' ? resolveText(item.label) : item.label}</span>
+                </label>
+                <code className={css.cleanupPath}>{item.path}</code>
+                <span className={css.cleanupMeta}>
+                  {t('uninstallKeepDefault')} · {t('cleanupBytes', { bytes: String(item.bytes) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {plan !== undefined && plan.preserved.length > 0 && (
+        <section className={css.cleanupPlan} data-uninstall-preserved>
           <p className={css.cleanupHeading}>{t('uninstallPreserved')}</p>
           <p className={css.cleanupMeta}>{plan.preserved.join(', ')}</p>
         </section>

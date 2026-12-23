@@ -1,0 +1,59 @@
+---
+description: "FWK home backup self-developed built-in plugin bundle: scheduled snapshots of sessions, storages, and profile configuration copied outside the harness home."
+kind: "package-bundle"
+---
+
+# @deepseek-ai/dsh-uitstalie-home-backup
+
+English | [中文](README.zh.md)
+
+## Summary
+
+`@deepseek-ai/dsh-uitstalie-home-backup` is the FWK home backup self-developed built-in plugin bundle. Its patch inserts the retained internal `home-backup` package as one removable bundle, with no `dsh.bundle.requires` declaration: the internal package uses `ctx.get('systemEnvironment')` when that service is mounted and keeps its host-native fallback when it is absent. Web and Desktop profiles install and select the bundle by default after the existing default bundles; Headless, ACP, and SDK profiles do not. The internal package copies the configured harness home entries and each profile's configuration files to a destination outside `$DSH_HOME` on a fixed interval and keeps a bounded number of snapshots.
+
+## Table of Contents
+
+- [Use this package](#use-this-package)
+- [Model Experience](#model-experience)
+- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [Dev Note](#dev-note)
+
+-----
+
+<a id="use-this-package"></a>
+## Use this package
+
+The bundle declares `dsh.bundle.patch` and no `dsh.bundle.requires`. Its internal package is the only bundled dependency. When FWK core is enabled, `home-backup` reads `ctx.systemEnvironment` for the harness home, user home, and default destination; when FWK core or that service is absent, it keeps the host-native `resolveDshHome()` and `os.homedir()` fallback. Removing or disabling FWK core does not require removing this bundle, and disabling or removing this bundle keeps every other bundle unchanged.
+
+The bundle has no settings form and registers no `plugins.bundle.config` or `settings.section` page. Configuration remains YAML-only on the `home-backup` row of the profile's `cordis.patch.yml`; the internal package README documents `destination`, `intervalMs`, `initialDelayMs`, `retain`, `paths`, `profileConfig`, and `credentials`. The bundle's Plugins page is the standard detail page with its switch and Remove. Disabling the bundle unloads the row, stops its timers, and hides its scheduled capability; enabling it again mounts the row and resumes snapshots.
+
+The bundle declares no plugin-owned cleanup paths below `$DSH_HOME`. Its only plugin-owned data is the snapshots written to the configured backup destination outside `$DSH_HOME`; `dsh.bundle.externalCleanup` names the `home-backup` row's `destination` field, the `dsh-backups` default below the user home, and the `snapshot-` entries with a matching `manifest.json`. The Host resolves the destination from the profile's effective configuration and offers it as a separate external cleanup item in the uninstall confirmation, unchecked by default. Only an explicit selection deletes the verified `snapshot-*` directories whose manifest records `format: 1`, the same directory name, and this Harness home; the destination directory itself, other homes' snapshots, staging directories, unrelated files, the user home, sessions, storages, workspace records, `.dsh` data, and profile configuration remain untouched. No UI or caller confirmation means the snapshots are kept. The profile-owned tarball copy under `plugin-packages/` is the other optional cleanup item; removing the bundle itself keeps the copy until selected.
+
+The source build stages the bundle tarball and its entry in `plugin-packages/bundled-plugins.json`; a source checkout resolves the same bundle as a `link:` workspace directory, and a packaged installation installs it from a profile-owned tarball copy. Existing Web/Desktop profiles gain home-backup during migration after the models, FWK core, and token-calculator bundles without duplicating an existing dependency or selection. Reinstalling from the catalog restores the row and schedule while retained snapshots and configuration stay available.
+
+<a id="model-experience"></a>
+## Model Experience
+
+None, as scheduled snapshots copy sessions, storages, and profile configuration between host paths and never construct or alter a model request.
+
+#### KV Cache effect
+
+None: a snapshot changes no model input, so no cached prefix is affected.
+
+## Known Limitations and Deferred Work
+
+<a id="known-limitations-and-deferred-work"></a>
+
+- **No settings form or dedicated configuration page** — every configuration field stays YAML-only on the `home-backup` row; the Plugins page is the standard detail page.
+- **No self-developed requirement** — the bundle works without FWK core and only reuses its `systemEnvironment` service when present.
+- **External backups stay opt-in for deletion** — uninstall keeps the configured backup destination by default and only removes verified snapshots of this Harness home when selected separately.
+
+<a id="dev-note"></a>
+### Dev Note
+
+<details>
+<summary>Working context for maintainers — click to expand</summary>
+
+None.
+
+</details>

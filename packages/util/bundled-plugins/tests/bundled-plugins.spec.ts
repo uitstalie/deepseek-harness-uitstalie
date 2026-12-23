@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
-  parseBundledPluginSet, parseBundleCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
+  parseBundledPluginSet, parseBundleCleanupEntries, parseBundleExternalCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
   verifyBundledPluginTarball, type BundledPluginRecord,
 } from '../src/index.ts'
 
@@ -23,6 +23,7 @@ const tmp = (): string => {
 const BUNDLE = '@deepseek-ai/dsh-uitstalie-models'
 const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 const TOKEN_BUNDLE = '@deepseek-ai/dsh-uitstalie-token-calculator'
+const HOME_BUNDLE = '@deepseek-ai/dsh-uitstalie-home-backup'
 
 function writeProfile(root: string, profileName: string): string {
   const dir = join(root, 'profiles', profileName)
@@ -72,6 +73,26 @@ function writeTokenWorkspaceBundle(root: string, version: string): void {
   writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
   writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'Token calculator', description: 'Token calculator bundle' } }))
+}
+
+function writeHomeWorkspaceBundle(root: string, version: string): void {
+  const dir = join(root, 'packages', 'uitstalie', 'home-backup-bundle')
+  mkdirSync(join(dir, 'locale'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({
+    name: HOME_BUNDLE, version, icon: './icon.svg',
+    dsh: {
+      bundle: {
+        patch: './cordis.patch.yml',
+        externalCleanup: [{
+          id: 'backup-snapshots', rowId: 'home-backup', field: 'destination', defaultDirectory: 'dsh-backups',
+          entryPrefix: 'snapshot-', entryManifest: 'manifest.json', title: { en: 'Home-backup snapshots' },
+        }],
+      },
+    },
+  }))
+  writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'Home backup', description: 'Home backup bundle' } }))
 }
 
 function makeTarball(
@@ -127,13 +148,15 @@ describe('bundled plugin descriptor', () => {
 })
 
 describe('default Web/Desktop profile installation', () => {
-  it('installs all three Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
+  it('installs all four Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
     writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     writeTokenWorkspaceBundle(root, '0.3.0-rc.4')
+    writeHomeWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -141,11 +164,15 @@ describe('default Web/Desktop profile installation', () => {
     expect(manifest.dsh.profile.bundles.filter(name => name === BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.filter(name => name === CORE_BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.filter(name => name === TOKEN_BUNDLE)).toHaveLength(1)
+    expect(manifest.dsh.profile.bundles.filter(name => name === HOME_BUNDLE)).toHaveLength(1)
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
+    expect(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(HOME_BUNDLE))
     expect(manifest.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
+    expect(manifest.dependencies[HOME_BUNDLE]).toMatch(/^link:/)
     expect(existsSync(join(dir, 'node_modules', ...CORE_BUNDLE.split('/'), 'package.json'))).toBe(true)
     expect(existsSync(join(dir, 'node_modules', ...TOKEN_BUNDLE.split('/'), 'package.json'))).toBe(true)
+    expect(existsSync(join(dir, 'node_modules', ...HOME_BUNDLE.split('/'), 'package.json'))).toBe(true)
 
     // A profile installed by the models stage keeps its models dependency and gains core and token-calculator in that order.
     const older = writeProfile(root, 'web-old')
@@ -164,12 +191,13 @@ describe('default Web/Desktop profile installation', () => {
       dependencies: { [BUNDLE]: modelsSpec },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor })).toEqual([CORE_BUNDLE, TOKEN_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: older, installAnchor: anchor }))
+      .toEqual([CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
     const migrated = JSON.parse(readFileSync(join(older, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+    expect(migrated.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
     expect(migrated.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(migrated.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
 
@@ -192,15 +220,47 @@ describe('default Web/Desktop profile installation', () => {
       dependencies: { [BUNDLE]: modelsSpec, [CORE_BUNDLE]: coreSpec },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE] } },
     }))
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: coreStage, installAnchor: anchor })).toEqual([TOKEN_BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: coreStage, installAnchor: anchor }))
+      .toEqual([TOKEN_BUNDLE, HOME_BUNDLE])
     const fromCore = JSON.parse(readFileSync(join(coreStage, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
-    expect(fromCore.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+    expect(fromCore.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
     expect(fromCore.dependencies[BUNDLE]).toBe(modelsSpec)
     expect(fromCore.dependencies[CORE_BUNDLE]).toBe(coreSpec)
     expect(fromCore.dependencies[TOKEN_BUNDLE]).toMatch(/^link:/)
+
+    // A profile from the token-calculator stage gains only home-backup; existing rows and dependencies stay single.
+    const tokenStage = writeProfile(root, 'web-token')
+    const tokenSpec = `link:${readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === TOKEN_BUNDLE)?.directory ?? ''}`
+    for (const name of [BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE]) {
+      mkdirSync(join(tokenStage, 'node_modules', ...name.split('/')), { recursive: true })
+      writeFileSync(join(tokenStage, 'node_modules', ...name.split('/'), 'package.json'), JSON.stringify({ name, version: '0.3.0-rc.4' }))
+    }
+    writeFileSync(join(tokenStage, '.dsh-bundled-plugins.json'), JSON.stringify({
+      schemaVersion: 1,
+      plugins: {
+        [BUNDLE]: { version: '0.3.0-rc.4', spec: modelsSpec, kind: 'link' },
+        [CORE_BUNDLE]: { version: '0.3.0-rc.4', spec: coreSpec, kind: 'link' },
+        [TOKEN_BUNDLE]: { version: '0.3.0-rc.4', spec: tokenSpec, kind: 'link' },
+      },
+    }))
+    writeFileSync(join(tokenStage, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-web-token', private: true,
+      dependencies: { [BUNDLE]: modelsSpec, [CORE_BUNDLE]: coreSpec, [TOKEN_BUNDLE]: tokenSpec },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE] } },
+    }))
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: tokenStage, installAnchor: anchor })).toEqual([HOME_BUNDLE])
+    const fromToken = JSON.parse(readFileSync(join(tokenStage, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(fromToken.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
+    expect(fromToken.dependencies[BUNDLE]).toBe(modelsSpec)
+    expect(fromToken.dependencies[CORE_BUNDLE]).toBe(coreSpec)
+    expect(fromToken.dependencies[TOKEN_BUNDLE]).toBe(tokenSpec)
+    expect(fromToken.dependencies[HOME_BUNDLE]).toMatch(/^link:/)
   })
 
   it('links source workspace bundles into new Web profiles and respects a later removal', () => {
@@ -272,7 +332,7 @@ describe('default Web/Desktop profile installation', () => {
       .toThrow(/carries no plugin-packages\/bundled-plugins.json/)
   })
 
-  it('installs the three packaged default tarballs into the profile in requirement order', () => {
+  it('installs the four packaged default tarballs into the profile in requirement order', () => {
     const root = tmp()
     const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
     mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
@@ -284,6 +344,7 @@ describe('default Web/Desktop profile installation', () => {
         file: 'dsh-uitstalie-token-calculator-0.3.0-rc.4.tgz',
         requires: [CORE_BUNDLE],
       }),
+      makeTarball(root, HOME_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-home-backup-0.3.0-rc.4.tgz' }),
     ]
     for (const tarball of tarballs) writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
     writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
@@ -299,13 +360,15 @@ describe('default Web/Desktop profile installation', () => {
     const anchor = join(packageDir, 'package.json')
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
     expect(manifest.dependencies[TOKEN_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-token-calculator-0.3.0-rc.4.tgz')
+    expect(manifest.dependencies[HOME_BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-home-backup-0.3.0-rc.4.tgz')
     expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
+    expect(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(HOME_BUNDLE))
     for (const tarball of tarballs) {
       expect(existsSync(join(dir, 'plugin-packages', tarball.record.file))).toBe(true)
       expect(existsSync(join(dir, 'node_modules', ...tarball.record.name.split('/'), 'package.json'))).toBe(true)
@@ -362,5 +425,45 @@ describe('cleanup path rules', () => {
     writeFileSync(file, '12345')
     expect(measureCleanupPath(file)).toEqual({ bytes: 5, files: 1, exists: true })
     expect(measureCleanupPath(join(root, 'absent'))).toEqual({ bytes: 0, files: 0, exists: false })
+  })
+
+  it('validates configuration-named external cleanup declarations and rejects unsupported shapes', () => {
+    const entry = {
+      id: 'backup-snapshots', rowId: 'home-backup', field: 'destination', defaultDirectory: 'dsh-backups',
+      entryPrefix: 'snapshot-', entryManifest: 'manifest.json',
+      title: { en: 'Home-backup snapshots', zh: 'home 备份快照' },
+    }
+    expect(parseBundleExternalCleanupEntries(undefined)).toEqual([])
+    expect(parseBundleExternalCleanupEntries([entry])).toEqual([entry])
+    expect(parseBundleExternalCleanupEntries([{ ...entry, title: 'Snapshots' }])[0]?.title).toBe('Snapshots')
+    for (const invalid of [
+      [entry, entry],
+      [null],
+      [{ ...entry, id: 1 }],
+      [{ ...entry, id: '../escape' }],
+      [{ ...entry, rowId: 1 }],
+      [{ ...entry, rowId: '' }],
+      [{ ...entry, field: 1 }],
+      [{ ...entry, field: 'nested.field' }],
+      [{ ...entry, defaultDirectory: 1 }],
+      [{ ...entry, field: undefined }],
+      [{ ...entry, defaultDirectory: '..' }],
+      [{ ...entry, defaultDirectory: '' }],
+      [{ ...entry, defaultDirectory: '/outside' }],
+      [{ ...entry, defaultDirectory: 'a\\b' }],
+      [{ ...entry, defaultDirectory: 'a:b' }],
+      [{ ...entry, defaultDirectory: '../outside' }],
+      [{ ...entry, defaultDirectory: 'a/./b' }],
+      [{ ...entry, entryPrefix: 1 }],
+      [{ ...entry, entryPrefix: '.hidden' }],
+      [{ ...entry, entryManifest: 1 }],
+      [{ ...entry, entryManifest: '../manifest.json' }],
+      [{ ...entry, title: 1 }],
+      [{ ...entry, title: { en: 1 } }],
+      [{ ...entry, title: { zh: '缺少英文' } }],
+      'not-an-array',
+    ]) {
+      expect(() => parseBundleExternalCleanupEntries(invalid)).toThrow(BundledPluginError)
+    }
   })
 })

@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
@@ -32,8 +33,10 @@ import {
 } from '@deepseek-ai/dsh-official-bundles'
 import {
   BUNDLED_PLUGINS_DIR, bundledPluginTarget, defaultBundledPluginsFor, measureCleanupPath,
-  parseBundleCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths, verifyBundledPluginTarball,
+  parseBundleCleanupEntries, parseBundleExternalCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
+  verifyBundledPluginTarball,
 } from '@deepseek-ai/dsh-bundled-plugins'
+import type { BundleExternalCleanupEntry } from '@deepseek-ai/dsh-bundled-plugins'
 import type {} from '@deepseek-ai/dsh-hmr'
 import type { ProfileContext, ProfileManifest, RuntimeResolution } from '@deepseek-ai/dsh-app-boot'
 import type { PluginLocalizedMeta } from '@deepseek-ai/dsh-package-manifest'
@@ -43,6 +46,7 @@ import { officialBundleInstallTarget } from './official-install-target.ts'
 import { dependencySpec, InvalidInstallSpecError, parseInstallSpec, pinnedGitOrigin, type ParsedInstallSpec } from './install-spec.ts'
 import { attributeFailure, normalizeRegistry, NPMMIRROR_REGISTRY, registryPlan } from './registry.ts'
 import { flatten, writePluginEnabled } from './patch.ts'
+import { removeExternalCleanup, resolveExternalCleanupDestination, scanExternalCleanup } from './external-cleanup.ts'
 import { incompatiblePlugin, ManagementFailure } from './failure.ts'
 import { PluginManagerError, readProfileState } from './error.ts'
 import { installPluginReference } from './plugin-reference.ts'
@@ -147,6 +151,11 @@ interface RequirementClosure {
   readonly graph: Map<string, string[]>
   readonly manifests: Map<string, ProfileManifest>
   readonly missing: Map<string, RequirementTarget>
+}
+
+/** Cleanup item with the external declaration retained for deletion after the bundle package is removed. */
+interface PlannedCleanupItem extends BundleCleanupItem {
+  readonly external?: BundleExternalCleanupEntry
 }
 
 /** The caller stopped an installation; its files are restored before this is thrown. */
@@ -1715,7 +1724,7 @@ export class PluginManager extends TypertRemoteService {
   }
 
   /** Remove one bundle after the cascade order and refusal checks have selected the sequence. */
-  private async removeBundleOne(name: string, planned: readonly BundleCleanupItem[], result: ChangeResult): Promise<void> {
+  private async removeBundleOne(name: string, planned: readonly PlannedCleanupItem[], result: ChangeResult): Promise<void> {
     const installed = await this.configure(async () => {
       const bundle = this.listing(new Set([name])).find(item => item.name === name)
       if (bundle === undefined || !bundle.removable) throw new ManagementFailure('not-removable')
@@ -1780,14 +1789,63 @@ export class PluginManager extends TypertRemoteService {
       overrides: bundle.overrides,
       dependents: this.enabledDependents(name),
       dependencies,
-      cleanup: this.uninstallCleanupItems(name),
+      cleanup: this.uninstallCleanupItems(name).map(({ external: _external, ...item }) => item),
       preserved: ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings'],
     }
   }
 
+  /** Effective Harness home, user home, and path resolvers used by external cleanup planning and deletion. */
+  private externalCleanupEnvironment(): {
+    readonly home: string
+    readonly userHome: string
+    readonly resolvePath: (value: string) => string
+    readonly joinUserHome: (...parts: string[]) => string
+  } {
+    const environment = this.ctx.get('systemEnvironment') as {
+      dshHome(): string
+      homeDir(): string
+      path: { resolve(...parts: string[]): string }
+    } | undefined
+    const userHome = environment?.homeDir() ?? homedir()
+    return {
+      home: environment?.dshHome() ?? this.profile.home,
+      userHome,
+      resolvePath: value => environment?.path.resolve(value) ?? resolve(value),
+      joinUserHome: (...parts) => join(userHome, ...parts),
+    }
+  }
+
+  /** Resolve external cleanup declarations against the profile's effective row config and scan only verified entries. */
+  private externalCleanupItems(name: string, info: ProfileManifest): PlannedCleanupItem[] {
+    const entries = parseBundleExternalCleanupEntries(info.dsh?.bundle?.externalCleanup)
+    if (entries.length === 0) return []
+    const environment = this.externalCleanupEnvironment()
+    const warn = (message: string): void => { this.ctx.logger.warn(message) }
+    const profilePatches = readProfilePatches('dsh', this.profile, undefined, warn)
+    const selected = bundleSelection(readProfileManifest('dsh', this.profile.dir)).includes(name)
+    const bundlePatches = selected || info.dsh?.bundle === undefined
+      ? []
+      : bundlePatchPaths(resolveBundleDir('dsh', name, this.profile.installAnchor, this.profile.dir), info.dsh.bundle)
+        .flatMap(file => loadOverlayPatches('dsh', file))
+    const rows = flatten(composeEntries([[...bundlePatches, ...profilePatches]], warn))
+    const items: PlannedCleanupItem[] = []
+    for (const entry of entries) {
+      const row = rows.findLast(candidate => candidate.id === entry.rowId)
+      const destination = resolveExternalCleanupDestination(entry, row?.config, environment)
+      if (destination === undefined) continue
+      const scan = scanExternalCleanup(entry, destination, environment.home)
+      items.push({
+        id: entry.id, kind: 'external-destination', targetKind: 'directory', label: entry.title,
+        path: destination, bytes: scan.bytes, exists: scan.exists, defaultDelete: false,
+        external: entry,
+      })
+    }
+    return items
+  }
+
   /** Plugin-owned cleanup items of one installed bundle, validated below known roots. */
-  private uninstallCleanupItems(name: string): BundleCleanupItem[] {
-    const items: BundleCleanupItem[] = []
+  private uninstallCleanupItems(name: string): PlannedCleanupItem[] {
+    const items: PlannedCleanupItem[] = []
     let info: ProfileManifest | undefined
     try { info = bundleManifest(name, this.profile.dir, this.profile.installAnchor) } catch (_error) { info = undefined }
     if (info === undefined) return items
@@ -1818,11 +1876,17 @@ export class PluginManager extends TypertRemoteService {
         }
       }
     }
+    for (const item of this.externalCleanupItems(name, info)) {
+      if (items.some(existing => existing.id === item.id)) {
+        throw /* plain-error: invalid cleanup declaration refusal */ new Error(`plugin-manager: duplicate cleanup item id ${JSON.stringify(item.id)}`)
+      }
+      items.push(item)
+    }
     return items
   }
 
   /** Delete only the cleanup items the person explicitly selected, after removal succeeded. */
-  private async applyCleanup(items: readonly BundleCleanupItem[]): Promise<void> {
+  private async applyCleanup(items: readonly PlannedCleanupItem[]): Promise<void> {
     for (const item of items) {
       if (item.kind === 'profile-tarball') {
         const ownedRoot = resolve(this.profile.dir, BUNDLED_PLUGINS_DIR)
@@ -1831,6 +1895,13 @@ export class PluginManager extends TypertRemoteService {
           throw /* plain-error: cleanup path failed containment check */ new Error(`plugin-manager: refusing cleanup outside the profile tarball directory: ${item.path}`)
         }
         await rm(candidate, { force: true })
+      } else if (item.kind === 'external-destination') {
+        /* v8 ignore next 2 -- planned external destinations always carry their verified declaration */
+        if (item.external === undefined) {
+          throw /* plain-error: unplanned external cleanup refusal */ new Error(`plugin-manager: external cleanup ${JSON.stringify(item.id)} has no verified declaration`)
+        }
+        const environment = this.externalCleanupEnvironment()
+        await removeExternalCleanup(item.external, item.path, environment.home, environment.userHome)
       } else {
         const homeRoot = resolve(this.profile.home)
         const ownedPath = resolve(item.path)

@@ -136,13 +136,16 @@ export interface BundleInfo {
 export interface BundleCleanupItem {
   /** Identifier passed back in `RemoveBundleOptions.cleanup`. */
   readonly id: string
-  /** Source of the cleanup entry: profile-owned tarball or plugin-declared data path. */
-  readonly kind: 'profile-tarball' | 'owned-data'
+  /**
+   * Source of the cleanup entry: profile-owned tarball, plugin-declared data path below the Harness home,
+   * or the separately confirmed external backup destination.
+   */
+  readonly kind: 'profile-tarball' | 'owned-data' | 'external-destination'
   /** Filesystem entry kind to remove when selected. */
   readonly targetKind: 'file' | 'directory'
   /** User-facing label; plugin-declared titles may be localized objects. */
   readonly label: string | { readonly en: string; readonly [locale: string]: string }
-  /** Absolute path below a verified known root. */
+  /** Absolute path below a verified known root, or the configured destination outside the Harness home for an external item. */
   readonly path: string
   /** Measured bytes occupied now; zero when absent. */
   readonly bytes: number

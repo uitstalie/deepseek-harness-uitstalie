@@ -4222,9 +4222,6 @@ importers:
       '@deepseek-ai/dsh-harness-dev-context':
         specifier: workspace:*
         version: link:../../context/harness-dev-context
-      '@deepseek-ai/dsh-home-backup':
-        specifier: workspace:*
-        version: link:../../uitstalie/home-backup
       '@deepseek-ai/dsh-host-authentication-token':
         specifier: workspace:*
         version: link:../../host/authentication-token
@@ -24470,6 +24467,12 @@ importers:
       '@deepseek-ai/dsh-system-environment':
         specifier: workspace:*
         version: link:../system-environment
+
+  packages/uitstalie/home-backup-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-home-backup':
+        specifier: workspace:*
+        version: link:../home-backup
 
   packages/uitstalie/llm-plus:
     devDependencies:

@@ -17,7 +17,7 @@ import {
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { DshBundleCleanupEntry } from '@deepseek-ai/dsh-package-manifest'
+import type { DshBundleCleanupEntry, DshBundleExternalCleanupEntry } from '@deepseek-ai/dsh-package-manifest'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 
 /** Directory beside the running DSH package that carries bundled plugin tarballs. */
@@ -35,11 +35,13 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-fwk-core',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
+    '@deepseek-ai/dsh-uitstalie-home-backup',
   ],
   desktop: [
     '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-fwk-core',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
+    '@deepseek-ai/dsh-uitstalie-home-backup',
   ],
 }
 
@@ -86,6 +88,9 @@ export interface BundledPluginTarget {
 
 /** One cleanup entry a bundle declares for its own data below `$DSH_HOME`. */
 export type BundleCleanupEntry = DshBundleCleanupEntry
+
+/** One configuration-named directory outside `$DSH_HOME` whose verified plugin entries removal may offer separately. */
+export type BundleExternalCleanupEntry = DshBundleExternalCleanupEntry
 
 /** Failure reading or installing a self-developed bundled plugin artifact. */
 export class BundledPluginError extends HarnessError {
@@ -700,5 +705,52 @@ export function parseBundleCleanupEntries(value: unknown): readonly BundleCleanu
       throw new BundledPluginError('bundled-plugins: invalid dsh.bundle.cleanup entry', 'invalid-cleanup')
     }
     return { id: entry.id, path: entry.path, kind: entry.kind, title: entry.title as BundleCleanupEntry['title'] }
+  })
+}
+
+const CLEANUP_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/u
+const CLEANUP_CONFIG_FIELD = /^[A-Za-z_$][A-Za-z0-9_$]*$/u
+const CLEANUP_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
+
+/**
+ * Validate bundle external cleanup metadata from a bundle's `package.json` `dsh.bundle.externalCleanup` declaration.
+ * Entries name a profile row and config field whose resolved directory lies outside the Harness home; removal keeps it
+ * unless the person selects the item, and even then only verified plugin-written entries inside it are removed.
+ * @param value - Raw declaration value.
+ * @returns Validated entries; empty when absent.
+ * @throws {BundledPluginError} For a malformed declaration.
+ */
+export function parseBundleExternalCleanupEntries(value: unknown): readonly BundleExternalCleanupEntry[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) {
+    throw new BundledPluginError('bundled-plugins: dsh.bundle.externalCleanup must be an array', 'invalid-cleanup')
+  }
+  const ids = new Set<string>()
+  return value.map((entry): BundleExternalCleanupEntry => {
+    if (!isRecord(entry)
+      || typeof entry.id !== 'string' || !CLEANUP_ID.test(entry.id) || ids.has(entry.id)
+      || typeof entry.rowId !== 'string' || entry.rowId === ''
+      || typeof entry.field !== 'string' || !CLEANUP_CONFIG_FIELD.test(entry.field)
+      || typeof entry.defaultDirectory !== 'string'
+      || typeof entry.entryPrefix !== 'string' || !CLEANUP_SEGMENT.test(entry.entryPrefix)
+      || typeof entry.entryManifest !== 'string' || !CLEANUP_SEGMENT.test(entry.entryManifest)
+      || (typeof entry.title !== 'string' && !(isRecord(entry.title) && typeof entry.title.en === 'string'))) {
+      throw new BundledPluginError('bundled-plugins: invalid dsh.bundle.externalCleanup entry', 'invalid-cleanup')
+    }
+    const parts = entry.defaultDirectory.split('/')
+    if (entry.defaultDirectory === '' || isAbsolute(entry.defaultDirectory) || entry.defaultDirectory.includes('\\')
+      || entry.defaultDirectory.includes(':') || parts.some(part => !CLEANUP_SEGMENT.test(part))) {
+      throw new BundledPluginError('bundled-plugins: externalCleanup defaultDirectory must stay below the user home', 'invalid-cleanup')
+    }
+    ids.add(entry.id)
+    return {
+      id: entry.id,
+      title: entry.title as BundleExternalCleanupEntry['title'],
+      rowId: entry.rowId,
+      field: entry.field,
+      defaultDirectory: entry.defaultDirectory,
+      entryPrefix: entry.entryPrefix,
+      entryManifest: entry.entryManifest,
+    }
   })
 }

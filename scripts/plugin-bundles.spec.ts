@@ -7,6 +7,8 @@ const ROOT = resolve(import.meta.dirname, '..')
 const TOKEN_BUNDLE = '@deepseek-ai/dsh-uitstalie-token-calculator'
 const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 const INTERNAL_TOKEN = '@deepseek-ai/dsh-token-calculator'
+const HOME_BUNDLE = '@deepseek-ai/dsh-uitstalie-home-backup'
+const INTERNAL_HOME = '@deepseek-ai/dsh-home-backup'
 
 interface Manifest {
   readonly name?: string
@@ -14,7 +16,14 @@ interface Manifest {
   readonly files?: string[]
   readonly dependencies?: Record<string, string>
   readonly bundledDependencies?: string[]
-  readonly dsh?: { readonly bundle?: { readonly patch?: string; readonly requires?: string[] } }
+  readonly dsh?: {
+    readonly bundle?: {
+      readonly patch?: string
+      readonly requires?: string[]
+      readonly cleanup?: unknown[]
+      readonly externalCleanup?: unknown[]
+    }
+  }
 }
 
 function readJson(path: string): Manifest {
@@ -28,6 +37,12 @@ describe('self-developed plugin bundles', () => {
       dir: 'packages/uitstalie/token-calculator-bundle',
       name: TOKEN_BUNDLE,
       dependencies: [INTERNAL_TOKEN],
+    })
+    const home = PLUGIN_BUNDLES.find(bundle => bundle.name === HOME_BUNDLE)
+    expect(home).toEqual({
+      dir: 'packages/uitstalie/home-backup-bundle',
+      name: HOME_BUNDLE,
+      dependencies: [INTERNAL_HOME],
     })
     for (const bundle of PLUGIN_BUNDLES) {
       const manifest = readJson(`${bundle.dir}/package.json`)
@@ -58,6 +73,35 @@ describe('self-developed plugin bundles', () => {
       const bundle = readJson(path)
       expect(bundle.dsh?.bundle?.requires).toBeUndefined()
     }
+    const homeBundle = readJson('packages/uitstalie/home-backup-bundle/package.json')
+    expect(homeBundle.dsh?.bundle?.requires).toBeUndefined()
+  })
+
+  it('packages home-backup without a requirement and declares only its verified external destination for cleanup', () => {
+    const manifest = readJson('packages/uitstalie/home-backup-bundle/package.json')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
+    expect(manifest.dsh?.bundle?.externalCleanup).toEqual([{
+      id: 'backup-snapshots',
+      rowId: 'home-backup',
+      field: 'destination',
+      defaultDirectory: 'dsh-backups',
+      entryPrefix: 'snapshot-',
+      entryManifest: 'manifest.json',
+      title: {
+        en: 'Home-backup snapshots in the configured destination',
+        zh: '配置目标目录中的 home 备份快照',
+      },
+    }])
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/home-backup-bundle/cordis.patch.yml'), 'utf8')
+    expect(patch).toContain("- id: home-backup\n      name: '@deepseek-ai/dsh-home-backup'")
+    const internal = readJson('packages/uitstalie/home-backup/package.json')
+    expect(internal.name).toBe(INTERNAL_HOME)
+    expect(internal.version).toBe(manifest.version)
+    expect(internal.files).toContain('lib/index.js')
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/home-backup/src/api.ts'), 'utf8'))
+      .toContain("ctx.get('systemEnvironment')")
   })
 
   it('keeps the token-calculator bundle and internal package outside the DSH, Desktop Host, base, and web-app runtime dependencies', () => {
@@ -70,6 +114,8 @@ describe('self-developed plugin bundles', () => {
       const dependencies = readJson(path).dependencies ?? {}
       expect(Object.keys(dependencies)).not.toContain(TOKEN_BUNDLE)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_TOKEN)
+      expect(Object.keys(dependencies)).not.toContain(HOME_BUNDLE)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_HOME)
     }
     for (const path of [
       'packages/bundle/base/cordis.patch.uitstalie.yml',
@@ -78,9 +124,26 @@ describe('self-developed plugin bundles', () => {
       const patch = readFileSync(join(ROOT, path), 'utf8')
       expect(patch).not.toContain(`'${INTERNAL_TOKEN}'`)
       expect(patch).not.toContain('id: token-calculator')
+      expect(patch).not.toContain(`'${INTERNAL_HOME}'`)
+      expect(patch).not.toContain('id: home-backup')
     }
     const cli = readJson('apps/cli/package.json')
     expect(cli.files).toContain('plugin-packages/*.tgz')
     expect(cli.files).toContain('plugin-packages/bundled-plugins.json')
+  })
+
+  it('carries the display metadata and icon the tarball descriptor embeds for home-backup', () => {
+    const manifest = readJson('packages/uitstalie/home-backup-bundle/package.json') as Manifest & {
+      readonly icon?: string
+    }
+    expect(manifest.icon).toBe('./icon.svg')
+    expect(existsSync(join(ROOT, 'packages/uitstalie/home-backup-bundle/icon.svg'))).toBe(true)
+    for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+      const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/home-backup-bundle/locale/${language}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      expect(locale.meta?.title).toEqual(expect.any(String))
+      expect(locale.meta?.description).toEqual(expect.any(String))
+    }
   })
 })

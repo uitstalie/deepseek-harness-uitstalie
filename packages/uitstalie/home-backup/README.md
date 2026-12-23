@@ -44,6 +44,10 @@ Each run writes its snapshot into a sibling staging directory and renames it int
 
 The home directory and the default destination are resolved at mount: `ctx.systemEnvironment.dshHome()` / `homeDir()` when that atom is mounted, otherwise the host-native `resolveDshHome()` / `os.homedir()`. A pinned environment atom therefore pins both paths in a test, and a bare mount keeps working without the branch layer.
 
+This package is retained as the internal package of the `@deepseek-ai/dsh-uitstalie-home-backup` self-developed built-in plugin bundle. Web and Desktop profiles install and select that bundle by default; Headless, ACP, and SDK profiles do not. The package has no settings form, so configuration stays YAML-only on the `home-backup` row in the profile's `cordis.patch.yml`; the bundle's Plugins page is the standard bundle detail page with its switch and Remove. The bundle declares no `dsh.bundle.requires` edge: it reuses `systemEnvironment` when FWK core provides it and keeps the fallback above when the service is absent. Disabling or removing the bundle unloads the row and clears its timers; enabling or reinstalling it restores scheduled snapshots.
+
+Uninstall cleanup keeps the backup destination by default. The bundle's `dsh.bundle.externalCleanup` declaration resolves the `destination` field on the `home-backup` row and offers verified snapshots as a separate external cleanup item; only an explicit selection deletes `snapshot-*` directories whose `manifest.json` records `format: 1`, that directory name, and this Harness home. The destination directory itself, other homes' snapshots, staging directories, unrelated files, the user home, sessions, storages, workspace records, `.dsh` data, and profile configuration are never deleted. The profile-owned tarball copy under `plugin-packages/` is the other optional cleanup item.
+
 ### Restoring
 
 Stop every `dsh` process, then copy a snapshot's `sessions` and `storages` directories back over the new home; `manifest.json` states which home and entries the snapshot came from. Restoring a profile's configuration means copying the `profiles/<name>` files back beside the profile's dependencies, which the profile manager reinstalls.
@@ -72,7 +76,7 @@ None: a snapshot changes no model input, so no cached prefix is affected.
 - **Not a consistency point** — a file being written while it is copied, such as the active session log, is captured as read. A snapshot is recovery material, not a transaction log.
 - **No manual trigger** — scheduling is the only entry point; an ad-hoc copy or restore runs through the filesystem.
 - **Snapshots run only while a host process runs** — the timers belong to the serving process, so a machine that never starts `dsh` never snapshots; an OS-level scheduler is the alternative when backups must continue without it.
-- **Overlapping runs are not coalesced** — a snapshot slower than the interval lets the next scheduled run start; each run writes its own directory and retention keeps the newest.
+- **Overlapping runs are skipped** — a snapshot still in flight makes the next scheduled tick return without starting another; a later tick runs after it finishes.
 
 <a id="dev-note"></a>
 ### Dev Note

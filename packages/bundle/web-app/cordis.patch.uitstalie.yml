@@ -12,8 +12,6 @@
       name: '@deepseek-ai/dsh-persona-card'
     - id: personality
       name: '@deepseek-ai/dsh-personality'
-    - id: home-backup
-      name: '@deepseek-ai/dsh-home-backup'
     - id: ui-memory
       name: '@deepseek-ai/dsh-client-ui-memory'
     - id: ui-personality

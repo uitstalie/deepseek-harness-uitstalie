@@ -21,6 +21,7 @@ export const BUNDLED_PLUGIN_CATALOG = [
   { id: 'models', packageName: '@deepseek-ai/dsh-uitstalie-models' },
   { id: 'fwk-core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core' },
   { id: 'token-calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator' },
+  { id: 'home-backup', packageName: '@deepseek-ai/dsh-uitstalie-home-backup' },
 ] as const
 
 /** Minimal face the section detail needs from the page controller. */

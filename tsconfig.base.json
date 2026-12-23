@@ -581,6 +581,7 @@
       "@deepseek-ai/dsh-uitstalie-models": ["./packages/uitstalie/models/src/index.ts"],
       "@deepseek-ai/dsh-uitstalie-fwk-core": ["./packages/uitstalie/fwk-core/src/index.ts"],
       "@deepseek-ai/dsh-uitstalie-token-calculator": ["./packages/uitstalie/token-calculator-bundle/src/index.ts"],
+      "@deepseek-ai/dsh-uitstalie-home-backup": ["./packages/uitstalie/home-backup-bundle/src/index.ts"],
       // END uitstalie-deepseek-flash
       // END uitstalie-k3
       // BEGIN uitstalie-k3, 2026/10/09, task23, 组合测试运行时按组合清单 import '<pkg>/client'，缺该别名则整组组合规格失败

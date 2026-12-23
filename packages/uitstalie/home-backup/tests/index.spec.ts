@@ -95,6 +95,18 @@ describe('home-backup plugin', () => {
     await new Promise(resolve => setTimeout(resolve, 200))
     expect(info.mock.calls.length).toBe(callsAfterDispose)
     expect(snapshotCount(destination)).toBe(1)
+
+    // Re-enabling the owning bundle mounts the row again and resumes scheduled snapshots.
+    const restored = await mount(ctx, {
+      destination,
+      initialDelayMs: 20,
+      intervalMs: 60,
+      paths: ['sessions'],
+      retain: 1,
+    })
+    await waitFor(() => info.mock.calls.length > callsAfterDispose, 'the snapshot after remount')
+    expect(snapshotCount(destination)).toBe(1)
+    await restored.dispose()
   })
 
   it('falls back to the default destination, interval, delay, and retention', async () => {
@@ -191,9 +203,10 @@ describe('home-backup plugin', () => {
     await fiber.dispose()
   })
 
-  it('leaves the branch composition without a platform-specific destination', () => {
-    const layer = readFileSync(new URL('../../../bundle/web-app/cordis.patch.uitstalie.yml', import.meta.url), 'utf8')
+  it('is inserted by the home-backup bundle without a platform-specific destination', () => {
+    const layer = readFileSync(new URL('../../home-backup-bundle/cordis.patch.yml', import.meta.url), 'utf8')
     const row = layer.split('- id: home-backup')[1]?.split('\n    - id:')[0] ?? ''
+    expect(row).toContain("'@deepseek-ai/dsh-home-backup'")
     expect(row).not.toContain('destination:')
   })
 })

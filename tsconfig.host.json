@@ -475,6 +475,7 @@
     { "path": "./packages/uitstalie/models" },
     { "path": "./packages/uitstalie/fwk-core" },
     { "path": "./packages/uitstalie/token-calculator-bundle" },
+    { "path": "./packages/uitstalie/home-backup-bundle" },
     // END uitstalie-k3
     // uitstalie-k3, 2026/09/30, task16, 注册 plus loader 进 Host 聚合程序
     { "path": "./packages/uitstalie/agent-instructions-plus" },

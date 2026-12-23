@@ -77,6 +77,11 @@ export interface DshBundleManifest {
   listedByDefault?: boolean
   /** Plugin-owned data paths below the Harness home that removal may offer to delete; default removal keeps them. */
   cleanup?: DshBundleCleanupEntry[]
+  /**
+   * Configuration-named directories outside the Harness home whose verified plugin entries removal may offer
+   * separately; default removal keeps them.
+   */
+  externalCleanup?: DshBundleExternalCleanupEntry[]
   /** Bundle package names this bundle needs to work; the launcher and plugin manager resolve, install, and select them first. */
   requires?: string[]
 }
@@ -91,6 +96,24 @@ export interface DshBundleCleanupEntry {
   kind: 'file' | 'directory'
   /** Localized user-facing name. */
   title: string | { readonly en: string; readonly [locale: string]: string }
+}
+
+/** One configuration-named directory outside the Harness home offered for separate optional cleanup. */
+export interface DshBundleExternalCleanupEntry {
+  /** Stable identifier used by cleanup requests. */
+  id: string
+  /** Localized user-facing name of the entries this declaration owns. */
+  title: LocalizedText
+  /** Composition row id whose effective config names the directory. */
+  rowId: string
+  /** Config field holding the directory; absent or empty selects {@link defaultDirectory}. */
+  field: string
+  /** Directory below the current user home used when the config field is unset. */
+  defaultDirectory: string
+  /** Prefix of the direct child directories this plugin owns inside the destination. */
+  entryPrefix: string
+  /** Manifest file inside each owned entry; its `format: 1`, `name`, and `home` must match the entry and Harness home. */
+  entryManifest: string
 }
 
 /** The bundle composition declared by a profile directory. */

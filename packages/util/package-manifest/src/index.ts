@@ -17,6 +17,7 @@ export type {
 export type {
   DshBundleManifest,
   DshBundleCleanupEntry,
+  DshBundleExternalCleanupEntry,
   DshClientManifest,
   DshEnginesManifest,
   DshManifest,

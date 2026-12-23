@@ -190,6 +190,54 @@ function stageBundledPluginRuntime(
   return join(packageDir, 'package.json')
 }
 
+/** Give the `extra` bundle a home-backup-shaped external destination and seed owned and unrelated entries. */
+function prepareHomeBackupCleanup(profileDir: string, destination?: string, options: { readonly selected?: boolean } = {}) {
+  const home = dirname(dirname(profileDir))
+  const pkgPath = join(profileDir, 'node_modules/extra/package.json')
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dsh: { bundle: Record<string, unknown> } }
+  pkg.dsh.bundle.externalCleanup = [{
+    id: 'backup-snapshots', rowId: 'managed', field: 'destination', defaultDirectory: 'dsh-backups',
+    entryPrefix: 'snapshot-', entryManifest: 'manifest.json', title: { en: 'Backup snapshots', zh: '备份快照' },
+  }]
+  writeFileSync(pkgPath, JSON.stringify(pkg))
+  let snapshot = ''
+  let foreign = ''
+  let noManifest = ''
+  let staging = ''
+  let notes = ''
+  let snapshotBytes = 0
+  if (destination === undefined) {
+    writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
+  } else {
+    mkdirSync(destination, { recursive: true })
+    const snapshotName = 'snapshot-2026-12-23T00-00-00-000Z'
+    snapshot = join(destination, snapshotName)
+    mkdirSync(snapshot, { recursive: true })
+    const snapshotManifest = JSON.stringify({ format: 1, name: snapshotName, home })
+    writeFileSync(join(snapshot, 'manifest.json'), snapshotManifest)
+    writeFileSync(join(snapshot, 'data.txt'), 'x'.repeat(64))
+    const foreignName = 'snapshot-2026-12-23T00-00-01-000Z'
+    foreign = join(destination, foreignName)
+    mkdirSync(foreign, { recursive: true })
+    writeFileSync(join(foreign, 'manifest.json'), JSON.stringify({ format: 1, name: foreignName, home: join(home, 'another-home') }))
+    writeFileSync(join(foreign, 'data.txt'), 'other-home')
+    noManifest = join(destination, 'snapshot-user-notes')
+    mkdirSync(noManifest, { recursive: true })
+    writeFileSync(join(noManifest, 'notes.txt'), 'user')
+    staging = join(destination, '.snapshot-2026-12-23T00-00-00-000Z.staging')
+    mkdirSync(staging, { recursive: true })
+    writeFileSync(join(staging, 'partial'), 'partial')
+    notes = join(destination, 'notes.txt')
+    writeFileSync(notes, 'user notes')
+    writeFileSync(join(profileDir, 'cordis.patch.yml'), `${JSON.stringify([{ id: 'managed', config: { destination } }])}\n`)
+    snapshotBytes = Buffer.byteLength(snapshotManifest) + 64
+  }
+  const manifest = readProfileManifest('test', profileDir)
+  manifest.dsh = { profile: { bundles: options.selected === true ? ['core', 'extra'] : ['core'] } }
+  writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  return { home, snapshot, foreign, noManifest, staging, notes, snapshotBytes }
+}
+
 it.each(['live', 'startup'] as const)('refuses an unsupported bundle before saving or applying it with %s reload', async (reload) => {
   const { manager, dir, ctx } = await fixture(reload, false, undefined, {}, undefined, (dir) => {
     const path = join(dir, 'node_modules/extra/package.json')
@@ -2996,6 +3044,122 @@ it('removes only explicitly selected plugin-owned cleanup paths and keeps them b
   const refused = await fixture('startup', false, undefined, {}, undefined, prepareNotSelected)
   expect(await refused.manager.removeBundle('extra', { cleanup: ['not-declared'] })).toMatchObject({ application: 'failed' })
   expect(existsSync(join(dirname(dirname(refused.dir)), 'cache/models-dev.json'))).toBe(true)
+})
+
+it('plans a home-backup destination separately, keeps its snapshots by default, and deletes only verified entries when selected', async () => {
+  const externalRoot = mkdtempSync(join(tmpdir(), 'plugin-manager-external-cleanup-'))
+  onTestFinished(() => { rmSync(externalRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+  const destination = join(externalRoot, 'dsh-backups')
+  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
+    exitCode: 0, output: '', truncated: false, logPath: join(tmpdir(), 'pnpm.log'),
+  })
+  onTestFinished(() => { pnpm.mockRestore() })
+  let prepared: ReturnType<typeof prepareHomeBackupCleanup> | undefined
+  const kept = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    prepared = prepareHomeBackupCleanup(profileDir, destination)
+  })
+  const seed = prepared!
+  const plan = kept.manager.bundleUninstallPlan('extra')
+  const external = plan.cleanup.find(item => item.id === 'backup-snapshots')
+  expect(external).toMatchObject({
+    id: 'backup-snapshots', kind: 'external-destination', targetKind: 'directory', path: destination,
+    bytes: seed.snapshotBytes, exists: true, defaultDelete: false,
+  })
+  expect(plan.preserved).toContain('sessions')
+  expect(plan.preserved).toContain('user-files')
+  // Every item, including the external destination, is kept unless the caller names it.
+  expect(await kept.manager.removeBundle('extra')).toMatchObject({ stage: 'remove' })
+  expect(existsSync(seed.snapshot)).toBe(true)
+  expect(existsSync(seed.foreign)).toBe(true)
+  expect(existsSync(seed.noManifest)).toBe(true)
+  expect(existsSync(seed.staging)).toBe(true)
+  expect(existsSync(seed.notes)).toBe(true)
+  expect(readProfileManifest('test', kept.dir).dsh?.profile?.bundles).toContain('core')
+
+  // A separate fixture selects the external item explicitly.
+  prepared = undefined
+  const removed = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    prepared = prepareHomeBackupCleanup(profileDir, destination)
+  })
+  const selectedSeed = prepared!
+  const refused = await removed.manager.removeBundle('extra', { cleanup: ['foreign-snapshot'] })
+  expect(refused).toMatchObject({ application: 'failed', stage: 'remove' })
+  expect(existsSync(selectedSeed.snapshot)).toBe(true)
+  const cleaned = await removed.manager.removeBundle('extra', { cleanup: ['backup-snapshots'] })
+  expect(cleaned.application).not.toBe('failed')
+  expect(existsSync(selectedSeed.snapshot)).toBe(false)
+  expect(existsSync(selectedSeed.foreign)).toBe(true)
+  expect(existsSync(selectedSeed.noManifest)).toBe(true)
+  expect(existsSync(selectedSeed.staging)).toBe(true)
+  expect(existsSync(selectedSeed.notes)).toBe(true)
+  expect(existsSync(destination)).toBe(true)
+  expect(readProfileManifest('test', removed.dir).dsh?.profile?.bundles).toContain('core')
+})
+
+it('withholds an external cleanup item whose destination is inside the Harness home', async () => {
+  const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
+    exitCode: 0, output: '', truncated: false, logPath: join(tmpdir(), 'pnpm.log'),
+  })
+  onTestFinished(() => { pnpm.mockRestore() })
+  let prepared: ReturnType<typeof prepareHomeBackupCleanup> | undefined
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    prepared = prepareHomeBackupCleanup(profileDir, join(dirname(dirname(profileDir)), 'internal-backups'))
+  })
+  expect(staged.manager.bundleUninstallPlan('extra').cleanup.some(item => item.id === 'backup-snapshots')).toBe(false)
+  expect(await staged.manager.removeBundle('extra', { cleanup: ['backup-snapshots'] }))
+    .toMatchObject({ application: 'failed', stage: 'remove' })
+  expect(existsSync(prepared!.snapshot)).toBe(true)
+})
+
+it('resolves a selected home-backup destination from systemEnvironment with its default and configured paths', async () => {
+  const externalRoot = mkdtempSync(join(tmpdir(), 'plugin-manager-external-env-'))
+  onTestFinished(() => { rmSync(externalRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+  const userHome = join(externalRoot, 'user')
+  mkdirSync(userHome, { recursive: true })
+  await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    prepareHomeBackupCleanup(profileDir, undefined, { selected: true })
+  }).then((staged) => {
+    const home = dirname(dirname(staged.dir))
+    staged.ctx.provide('systemEnvironment', {
+      dshHome: () => home,
+      homeDir: () => userHome,
+      join: (...parts: string[]) => join(...parts),
+      path: { resolve: (value: string) => resolve(value) },
+    })
+    const defaultDestination = join(userHome, 'dsh-backups')
+    mkdirSync(defaultDestination, { recursive: true })
+    const snapshotName = 'snapshot-2026-12-23T00-00-00-000Z'
+    mkdirSync(join(defaultDestination, snapshotName), { recursive: true })
+    const snapshotManifest = JSON.stringify({ format: 1, name: snapshotName, home })
+    writeFileSync(join(defaultDestination, snapshotName, 'manifest.json'), snapshotManifest)
+    writeFileSync(join(defaultDestination, snapshotName, 'data.txt'), 'abc')
+    expect(staged.manager.bundleUninstallPlan('extra').cleanup.find(item => item.id === 'backup-snapshots')).toMatchObject({
+      kind: 'external-destination', path: defaultDestination, exists: true,
+      bytes: Buffer.byteLength(snapshotManifest) + 3, defaultDelete: false,
+    })
+    const configured = join(externalRoot, 'configured')
+    mkdirSync(configured, { recursive: true })
+    writeFileSync(join(staged.dir, 'cordis.patch.yml'), `${JSON.stringify([
+      { id: 'managed', config: { destination: configured } },
+      { id: 'missing-row', disabled: true },
+    ])}\n`)
+    expect(staged.manager.bundleUninstallPlan('extra').cleanup.find(item => item.id === 'backup-snapshots')).toMatchObject({
+      kind: 'external-destination', path: configured, exists: false, bytes: 0,
+    })
+  })
+})
+
+it('rejects a cleanup declaration that reuses an internal cleanup id', async () => {
+  const externalRoot = mkdtempSync(join(tmpdir(), 'plugin-manager-external-duplicate-'))
+  onTestFinished(() => { rmSync(externalRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    prepareHomeBackupCleanup(profileDir, join(externalRoot, 'dsh-backups'))
+    const pkgPath = join(profileDir, 'node_modules/extra/package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as { dsh: { bundle: { cleanup?: unknown[] } } }
+    pkg.dsh.bundle.cleanup = [{ id: 'backup-snapshots', path: 'cache/duplicate', kind: 'file', title: 'Duplicate' }]
+    writeFileSync(pkgPath, JSON.stringify(pkg))
+  })
+  expect(() => staged.manager.bundleUninstallPlan('extra')).toThrow(/duplicate cleanup item id/)
 })
 
 it('validates dsh.bundle.requires declarations and cycles in listings and selection', async () => {

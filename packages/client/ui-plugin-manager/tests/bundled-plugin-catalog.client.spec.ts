@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The built-in FWK catalog section lists both self-developed bundles, claims installed packages
+ * The built-in FWK catalog section lists every self-developed bundle, claims installed packages
  * for the standard bundle page, and resolves each missing entry's offline metadata.
  */
 
@@ -23,11 +23,12 @@ function storeOf(packages: readonly PackageView[]): SnapshotStore<PluginManagerS
 }
 
 describe('bundled plugin FWK section', () => {
-  it('lists models, fwk-core, and token-calculator as owned catalog entries with offline metadata', () => {
+  it('lists models, fwk-core, token-calculator, and home-backup as owned catalog entries with offline metadata', () => {
     expect(BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName)).toEqual([
       '@deepseek-ai/dsh-uitstalie-models',
       '@deepseek-ai/dsh-uitstalie-fwk-core',
       '@deepseek-ai/dsh-uitstalie-token-calculator',
+      '@deepseek-ai/dsh-uitstalie-home-backup',
     ])
     const source = createBundledPluginSectionSource({
       t: key => key === 'fwkPluginsSection' ? 'FWK plugins' : key,
@@ -36,6 +37,7 @@ describe('bundled plugin FWK section', () => {
         pkg('@deepseek-ai/dsh-uitstalie-models', 'FWK models'),
         pkg('@deepseek-ai/dsh-uitstalie-fwk-core', 'FWK core', { installed: true, enabled: true, availability: 'profile' }),
         pkg('@deepseek-ai/dsh-uitstalie-token-calculator', 'Token calculator'),
+        pkg('@deepseek-ai/dsh-uitstalie-home-backup', 'Home backup', { installed: true, enabled: true, availability: 'profile' }),
       ]),
     })
     expect(source.getSnapshot()).toMatchObject({
@@ -44,11 +46,13 @@ describe('bundled plugin FWK section', () => {
         '@deepseek-ai/dsh-uitstalie-models',
         '@deepseek-ai/dsh-uitstalie-fwk-core',
         '@deepseek-ai/dsh-uitstalie-token-calculator',
+        '@deepseek-ai/dsh-uitstalie-home-backup',
       ],
       entries: [
         { id: 'models', label: 'FWK models', packageName: '@deepseek-ai/dsh-uitstalie-models', enabled: false },
         { id: 'fwk-core', label: 'FWK core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core', enabled: true },
         { id: 'token-calculator', label: 'Token calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator', enabled: false },
+        { id: 'home-backup', label: 'Home backup', packageName: '@deepseek-ai/dsh-uitstalie-home-backup', enabled: true },
       ],
     })
   })
@@ -63,6 +67,7 @@ describe('bundled plugin FWK section', () => {
       '@deepseek-ai/dsh-uitstalie-models',
       '@deepseek-ai/dsh-uitstalie-fwk-core',
       '@deepseek-ai/dsh-uitstalie-token-calculator',
+      '@deepseek-ai/dsh-uitstalie-home-backup',
     ])
   })
 })

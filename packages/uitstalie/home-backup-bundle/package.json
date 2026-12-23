@@ -1,0 +1,47 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-home-backup",
+  "description": "FWK home backup self-developed built-in plugin bundle: scheduled snapshots of sessions, storages, and profile configuration copied outside the harness home",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "externalCleanup": [
+        {
+          "id": "backup-snapshots",
+          "rowId": "home-backup",
+          "field": "destination",
+          "defaultDirectory": "dsh-backups",
+          "entryPrefix": "snapshot-",
+          "entryManifest": "manifest.json",
+          "title": {
+            "en": "Home-backup snapshots in the configured destination",
+            "zh": "配置目标目录中的 home 备份快照"
+          }
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-home-backup": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-home-backup"
+  ]
+}
