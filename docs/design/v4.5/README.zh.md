@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-> 状态：待设计｜2026-12-19｜渐进披露（progressive disclosure）、保留到 v4.5 的旧会话首开卸载策略、意图检查工具的必要性，以及写作规范与检索的独立 lint 插件，由 v4 卸载实测（原文随 01 于 2026-12-20 删除，保留在 git 历史）与 v4 差距决定引出；具体设计未定，均不在 v4 本轮实现。2026-12-20 用户指示：v4.5 作为下一个大迭代目标。2026-12-21：自研插件外置设计已在设计评估中定稿。2026-12-22：最终 5 项确认与最后 2 项归属决策已记录，外置方案冻结，没有开放的设计问题。2026-12-23 分组合并增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle 与插件页层合并，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
+> 状态：待设计｜2026-12-19｜渐进披露（progressive disclosure）、保留到 v4.5 的旧会话首开卸载策略、意图检查工具的必要性，以及写作规范与检索的独立 lint 插件，由 v4 卸载实测（原文随 01 于 2026-12-20 删除，保留在 git 历史）与 v4 差距决定引出；具体设计未定，均不在 v4 本轮实现。2026-12-20 用户指示：v4.5 作为下一个大迭代目标。2026-12-21：自研插件外置设计已在设计评估中定稿。2026-12-22：最终 5 项确认与最后 2 项归属决策已记录，外置方案冻结，没有开放的设计问题。2026-12-23 分组合并增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle 与插件页层合并，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。2026-12-23：用户给 v4.5 新增待审查事项「新插件包的原子动作审查」。
 
 ## 优化项
 
@@ -41,3 +41,12 @@
 - 方向：2026-12-21 用户决定，自研 uitstalie 插件（personality、memory、dafeiyu、workspace-tools 等）从内置 bundle 拆出，成为普通可安装、可卸载插件，设置随插件页；官方内置插件保持不变。
 - 决策：2026-12-21 用户决定包括连接器式目录安装；默认开启并允许插件依赖；拆成 FWK 与大肥鱼两部分；保留内置的功能开关与需修改源码的部分；所有设置放到插件页面；卸载时显示清理方案；workspace-tools 移除保护看情况；版本跟随 DSH 源码、不单独发布；`tool-writing-lint` 独立插件。2026-12-22 最终确认：按主题重组插件（models 合并 `llm-plus` 与 `models-dev`；`.dsh`、memory、personality、workspace 与 super agent 相关分别放一起；审查 common-view 与可删除项），跟 DSH 源码一起打包，清理默认保留并提供可见的可选删除，接受 `dsh.bundle.requires` 与依赖感知的安装、启用、停用、移除，默认启用仅限 Web 与 Desktop profile。2026-12-22 的最后 2 项决策移除 `common-view`，并把 `persona-card` 先并入 personality 插件。2026-12-23 增补：原 `uitstalie-fwk-core`（dafeiyu、ui-dafeiyu、system-environment）与原 `uitstalie-dsh`（store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus）合并为一个 FWK bundle，工作名沿用 `uitstalie-fwk-core`；合并只在 bundle 与插件页层，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
 - 文档：[自研插件外置为可安装 bundle](uitstalie-plugin-externalization.zh.md)。文档记录最终分组、common-view 与删除证据、DSH 源码打包及安装/卸载解析、依赖约定、清理、风险与阶段计划。
+
+## 审查项
+
+用户给 v4.5 新增的待审查事项。在此登记不开始审查，也不改变当前代码、配置或冻结的外置决策。
+
+### 新插件包的原子动作审查
+
+- 状态：待审查｜2026-12-23｜来源：用户给 v4.5 新增的事项。
+- 文档：[插件原子动作审查](plugin-atomic-action-review.zh.md)。该文档记录审查对象、规则、方法与预期产出；当前只登记为待审查工作项，未开始审查。
