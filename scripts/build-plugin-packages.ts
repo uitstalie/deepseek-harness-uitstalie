@@ -65,6 +65,14 @@ export const PLUGIN_BUNDLES: readonly BundleSpec[] = [
       '@deepseek-ai/dsh-home-backup',
     ],
   },
+  {
+    dir: 'packages/uitstalie/memory-bundle',
+    name: '@deepseek-ai/dsh-uitstalie-memory',
+    dependencies: [
+      '@deepseek-ai/dsh-memory',
+      '@deepseek-ai/dsh-client-ui-memory',
+    ],
+  },
 ]
 
 interface BundleManifest {

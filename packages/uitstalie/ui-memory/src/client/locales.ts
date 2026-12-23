@@ -1,5 +1,5 @@
 /**
- * The memory settings section's copy (English is the key-set source of truth; every shipped
+ * The memory settings page's copy (English is the key-set source of truth; every shipped
  * language carries the same keys, and the locale service enforces that at registration).
  *
  * @module @deepseek-ai/dsh-client-ui-memory/locales

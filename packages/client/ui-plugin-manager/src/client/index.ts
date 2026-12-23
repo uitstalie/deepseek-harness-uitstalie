@@ -38,7 +38,8 @@ import { configLedgerSource } from './config-ledger.ts'
 import { tabLedgerSource } from './tab-ledger.ts'
 import { createSectionLedger, type PluginSectionRegistry } from './section-ledger.ts'
 import {
-  BUNDLED_PLUGIN_SECTION, BundledPluginCatalogDetail, createBundledPluginSectionSource, type BundledPluginDetailFace,
+  BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_CATALOG,
+  BundledPluginCatalogDetail, createBundledPluginSectionSource, type BundledPluginDetailFace,
 } from './bundled-plugin-catalog.tsx'
 import { PluginManagerController } from './manager-store.ts'
 import { en, ja, es, fr, de, ru, pt, zh, type PluginManagerLocaleKey } from './locales.ts'
@@ -144,9 +145,16 @@ export function apply(ctx: ClientContext): void {
   const bundledSection = createBundledPluginSectionSource({
     t, hook: face.hooks.pluginManager, resolveText: text => ctx.locale.resolveText(text),
   })
+  const dafeiyuBundledSection = createBundledPluginSectionSource({
+    t, hook: face.hooks.pluginManager, resolveText: text => ctx.locale.resolveText(text),
+    catalog: DAFEIYU_BUNDLED_PLUGIN_CATALOG, labelKey: 'dafeiyuPluginsSection',
+  })
   ctx.effect(() => sectionLedger.registry.register({
     id: BUNDLED_PLUGIN_SECTION, order: -10, source: bundledSection,
-  }), 'ui-plugin-manager: FWK models catalog section')
+  }), 'ui-plugin-manager: FWK plugin catalog section')
+  ctx.effect(() => sectionLedger.registry.register({
+    id: DAFEIYU_BUNDLED_PLUGIN_SECTION, order: -9, source: dafeiyuBundledSection,
+  }), 'ui-plugin-manager: Dafeiyu plugin catalog section')
   const bundledFace: BundledPluginDetailFace = {
     hooks: { pluginManager: face.hooks.pluginManager },
     ensure: () => { void controller.load() },
@@ -214,10 +222,12 @@ export function apply(ctx: ClientContext): void {
           'plugins.detail.section': { kind: 'list', scope: 'root' },
         },
       }, PluginManagerPage)
-      yield ctx.slots.inject('plugins.section.detail', () => ctx.slots.register({
-        name: 'plugins.section.detail', key: BUNDLED_PLUGIN_SECTION, locale: NS,
-        inject: () => bundledFace,
-      }, BundledPluginCatalogDetail))
+      for (const sectionId of [BUNDLED_PLUGIN_SECTION, DAFEIYU_BUNDLED_PLUGIN_SECTION]) {
+        yield ctx.slots.inject('plugins.section.detail', () => ctx.slots.register({
+          name: 'plugins.section.detail', key: sectionId, locale: NS,
+          inject: () => bundledFace,
+        }, BundledPluginCatalogDetail))
+      }
       yield ctx.layout.panelInfo.subscribe(() => {
         if (ctx.layout.panelInfo.getSnapshot().activePanelId !== PANEL_ID && instance.getSnapshot().view.kind === 'tabPage') {
           instance.actions.setView({ kind: 'list' })

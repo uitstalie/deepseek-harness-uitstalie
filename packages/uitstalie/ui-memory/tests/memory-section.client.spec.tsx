@@ -82,4 +82,16 @@ describe('MemorySection', () => {
     expect(screen.getByText(en.unavailable)).toBeTruthy()
     controller.dispose()
   })
+
+  it('discards unsaved staged edits when the page is left', () => {
+    const { form } = formOf()
+    const controller = new MemorySettingsController(form)
+    controllerForHook = controller
+    const view = render(<MemorySection actions={{ edit: (field: Parameters<MemorySettingsController['edit']>[0], value: string) => { controller.edit(field, value) }, save: () => controller.save(), discard: () => { controller.discard() } }} useSnapshot={useSnapshot} t={key => en[key]} />)
+    fireEvent.change(screen.getByDisplayValue('10'), { target: { value: '3' } })
+    expect(controller.store.getSnapshot()).toMatchObject({ dirty: true, values: { sessions: '3' } })
+    view.unmount()
+    expect(controller.store.getSnapshot()).toMatchObject({ dirty: false, values: { sessions: '10' } })
+    controller.dispose()
+  })
 })

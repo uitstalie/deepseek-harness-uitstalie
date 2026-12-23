@@ -10,7 +10,6 @@ import { expect, it } from 'vitest'
  * which the host reports as a warning rather than a startup failure.
  */
 const BRANCH_CAPABILITIES = [
-  '@deepseek-ai/dsh-memory',
   '@deepseek-ai/dsh-persona-card',
 ] as const
 

@@ -164,7 +164,13 @@ function setBundleRequires(dir: string, name: string, requires: unknown): void {
 /** Stage a packaged runtime with self-developed plugin tarballs and return its install anchor. */
 function stageBundledPluginRuntime(
   home: string,
-  specs: readonly { name: string; version: string; packageVersion?: string; requires?: readonly string[] }[],
+  specs: readonly {
+    name: string
+    version: string
+    packageVersion?: string
+    requires?: readonly string[]
+    cleanup?: readonly Record<string, unknown>[]
+  }[],
 ): string {
   const packageDir = join(home, 'runtime/node_modules/@deepseek-ai/dsh')
   const owned = join(packageDir, 'plugin-packages')
@@ -175,7 +181,13 @@ function stageBundledPluginRuntime(
     mkdirSync(join(source, 'package'), { recursive: true })
     writeFileSync(join(source, 'package/package.json'), JSON.stringify({
       name: spec.name, version: spec.packageVersion ?? spec.version,
-      dsh: { bundle: { patch: './cordis.patch.yml', ...spec.requires === undefined || spec.requires.length === 0 ? {} : { requires: [...spec.requires] } } },
+      dsh: {
+        bundle: {
+          patch: './cordis.patch.yml',
+          ...spec.requires === undefined || spec.requires.length === 0 ? {} : { requires: [...spec.requires] },
+          ...spec.cleanup === undefined ? {} : { cleanup: [...spec.cleanup] },
+        },
+      },
     }))
     writeFileSync(join(source, 'package/cordis.patch.yml'), '[]\n')
     const file = `${spec.name.replace('@', '').replaceAll('/', '-')}-${spec.version}.tgz`
@@ -3416,6 +3428,185 @@ it('restores profile files when the required FWK core tarball is corrupt while i
   expect(after).toMatchObject({ installed: false, enabled: false })
   expect(readProfileManifest('test', staged.dir).dependencies?.[token]).toBeUndefined()
   expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+}, 45_000)
+
+it('installs memory with FWK core, keeps its data by default, cleans only selected memory data, and restores a clean reinstall', async () => {
+  const core = '@deepseek-ai/dsh-test-memory-fwk-core'
+  const memory = '@deepseek-ai/dsh-uitstalie-memory-test'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const cleanup = [{
+    id: 'memory-data', path: 'memory', kind: 'directory',
+    title: { en: 'Global memory store, archive, and migration records', zh: '全局记忆存储、归档与迁移记录' },
+  }]
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: memory, version: '1.0.0', requires: [core], cleanup },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const listed = (await staged.manager.listBundles({ names: [memory] }))[0]
+  expect(listed).toMatchObject({ bundled: true, availability: 'missing', installed: false, enabled: false })
+  expect(listed?.installTarget?.spec).toMatch(/^file:.*dsh-uitstalie-memory-test.*\.tgz$/)
+  const installed = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(['applied', 'restart-required'], JSON.stringify(installed)).toContain(installed.application)
+  expect(installed).toMatchObject({ bundle: memory, version: '1.0.0' })
+  let manifest = readProfileManifest('test', staged.dir)
+  const coreSpec = manifest.dependencies?.[core]
+  const memorySpec = manifest.dependencies?.[memory]
+  expect(coreSpec).toMatch(/^file:\.\/plugin-packages\/.*fwk-core.*\.tgz$/)
+  expect(memorySpec).toMatch(/^file:\.\/plugin-packages\/.*memory.*\.tgz$/)
+  let bundles = manifest.dsh?.profile?.bundles ?? []
+  expect(bundles.filter(name => name === core)).toHaveLength(1)
+  expect(bundles.filter(name => name === memory)).toHaveLength(1)
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(memory))
+  for (const name of [core, memory]) {
+    expect(existsSync(join(staged.dir, 'node_modules', ...name.split('/'), 'package.json'))).toBe(true)
+  }
+  const memoryTarball = join(staged.dir, 'plugin-packages', (memorySpec as string).slice('file:./plugin-packages/'.length))
+  expect(existsSync(memoryTarball)).toBe(true)
+
+  const home = dirname(dirname(staged.dir))
+  mkdirSync(join(home, 'memory', 'migration'), { recursive: true })
+  writeFileSync(join(home, 'memory', 'GLOBAL.md'), 'keep me')
+  writeFileSync(join(home, 'memory', 'GLOBAL.archive.md'), 'archived')
+  writeFileSync(join(home, 'memory', 'migration', 'journal.json'), '{}')
+  mkdirSync(join(home, 'sessions'), { recursive: true })
+  writeFileSync(join(home, 'sessions', 'session.jsonl'), 'session')
+  mkdirSync(join(home, 'workspaces'), { recursive: true })
+  writeFileSync(join(home, 'workspaces', 'index.json'), '{}')
+  mkdirSync(join(home, 'storages'), { recursive: true })
+  writeFileSync(join(home, 'storages', 'value.json'), '{}')
+  mkdirSync(join(home, '.dsh', 'rules'), { recursive: true })
+  writeFileSync(join(home, '.dsh', 'rules', 'api.md'), 'rule')
+
+  const plan = staged.manager.bundleUninstallPlan(memory)
+  expect(plan).toMatchObject({ dependents: [], dependencies: [core] })
+  expect(plan.cleanup.map(item => item.id).sort()).toEqual(['memory-data', 'profile-tarball'])
+  expect(plan.cleanup.find(item => item.id === 'memory-data')).toMatchObject({
+    kind: 'owned-data', targetKind: 'directory', path: join(home, 'memory'), exists: true, defaultDelete: false,
+    label: { en: 'Global memory store, archive, and migration records', zh: '全局记忆存储、归档与迁移记录' },
+  })
+  expect(plan.cleanup.find(item => item.id === 'profile-tarball')).toMatchObject({
+    kind: 'profile-tarball', targetKind: 'file', path: memoryTarball, exists: true, defaultDelete: false,
+  })
+  for (const shared of ['sessions', 'storages', 'workspace-records', 'workspace-dsh', 'user-files', 'llm-pi-ai-settings']) {
+    expect(plan.preserved).toContain(shared)
+  }
+  for (const item of plan.cleanup) {
+    expect(item.path).not.toContain(join(home, 'sessions'))
+    expect(item.path).not.toContain(join(home, 'workspaces'))
+    expect(item.path).not.toContain(join(home, 'storages'))
+    expect(item.path).not.toContain(join(home, '.dsh'))
+  }
+  expect(staged.manager.bundleUninstallPlan(core)).toMatchObject({ dependents: [memory], dependencies: [] })
+  expect(await staged.manager.setBundleEnabled(core, false)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [memory] },
+  })
+  expect(await staged.manager.removeBundle(core)).toMatchObject({
+    changed: false, application: 'failed', error: { code: 'required-by-bundle', dependents: [memory] },
+  })
+  const cascaded = await staged.manager.setBundleEnabled(core, false, { cascade: true })
+  expect(['applied', 'restart-required'], JSON.stringify(cascaded)).toContain(cascaded.application)
+  expect(cascaded).toMatchObject({ cascaded: [memory] })
+  expect(readProfileManifest('test', staged.dir).dsh?.profile?.bundles).toEqual(['core'])
+  const reenabled = await staged.manager.setBundleEnabled(memory, true)
+  expect(['applied', 'restart-required'], JSON.stringify(reenabled)).toContain(reenabled.application)
+  bundles = readProfileManifest('test', staged.dir).dsh?.profile?.bundles ?? []
+  expect(bundles.indexOf(core)).toBeLessThan(bundles.indexOf(memory))
+
+  // Removing without selecting cleanup keeps the memory data, the shared data, and the tarball copy.
+  const kept = await staged.manager.removeBundle(memory)
+  expect(kept.application).not.toBe('failed')
+  const afterKeep = readProfileManifest('test', staged.dir)
+  expect(afterKeep.dependencies?.[memory]).toBeUndefined()
+  expect(afterKeep.dependencies?.[core]).toBe(coreSpec)
+  expect(afterKeep.dsh?.profile?.bundles).toEqual(['core', core])
+  expect(readFileSync(join(home, 'memory', 'GLOBAL.md'), 'utf8')).toBe('keep me')
+  expect(readFileSync(join(home, 'memory', 'migration', 'journal.json'), 'utf8')).toBe('{}')
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readFileSync(join(home, 'workspaces', 'index.json'), 'utf8')).toBe('{}')
+  expect(readFileSync(join(home, '.dsh', 'rules', 'api.md'), 'utf8')).toBe('rule')
+  expect(existsSync(memoryTarball)).toBe(true)
+
+  // Reinstalling reuses the installed core and the retained memory data.
+  const again = (await staged.manager.listBundles({ names: [memory] }))[0]
+  const reinstalledKept = await staged.manager.installBundle(again!.installTarget!.spec)
+  expect(reinstalledKept.application).not.toBe('failed')
+  expect(readFileSync(join(home, 'memory', 'GLOBAL.md'), 'utf8')).toBe('keep me')
+  manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[core]).toBe(coreSpec)
+  expect((manifest.dsh?.profile?.bundles ?? []).filter(name => name === core)).toHaveLength(1)
+
+  // A cleanup path escaping the Harness home is rejected and leaves the data in place.
+  const installedManifest = join(staged.dir, 'node_modules', ...memory.split('/'), 'package.json')
+  const installedPackage = JSON.parse(readFileSync(installedManifest, 'utf8')) as { dsh: { bundle: { cleanup: { path: string }[] } } }
+  installedPackage.dsh.bundle.cleanup[0]!.path = '../outside-memory'
+  writeFileSync(installedManifest, JSON.stringify(installedPackage))
+  expect(() => staged.manager.bundleUninstallPlan(memory)).toThrow(/must be relative|escapes|outside/)
+  expect(await staged.manager.removeBundle(memory, { cleanup: ['memory-data'] })).toMatchObject({ application: 'failed' })
+  expect(existsSync(join(home, 'memory', 'GLOBAL.md'))).toBe(true)
+  installedPackage.dsh.bundle.cleanup[0]!.path = 'memory'
+  writeFileSync(installedManifest, JSON.stringify(installedPackage))
+
+  // Selecting the owned data and tarball removes only those items; reinstall starts from a clean state.
+  const cleaned = await staged.manager.removeBundle(memory, { cleanup: ['memory-data', 'profile-tarball'] })
+  expect(cleaned.application).not.toBe('failed')
+  expect(existsSync(join(home, 'memory'))).toBe(false)
+  expect(existsSync(memoryTarball)).toBe(false)
+  expect(readFileSync(join(home, 'sessions', 'session.jsonl'), 'utf8')).toBe('session')
+  expect(readFileSync(join(home, 'workspaces', 'index.json'), 'utf8')).toBe('{}')
+  expect(readFileSync(join(home, 'storages', 'value.json'), 'utf8')).toBe('{}')
+  expect(readFileSync(join(home, '.dsh', 'rules', 'api.md'), 'utf8')).toBe('rule')
+  const afterClean = readProfileManifest('test', staged.dir)
+  expect(afterClean.dependencies?.[core]).toBe(coreSpec)
+  expect(afterClean.dependencies?.[memory]).toBeUndefined()
+  const fresh = (await staged.manager.listBundles({ names: [memory] }))[0]
+  const reinstalledClean = await staged.manager.installBundle(fresh!.installTarget!.spec)
+  expect(reinstalledClean.application).not.toBe('failed')
+  expect(existsSync(join(home, 'memory'))).toBe(false)
+  expect((readProfileManifest('test', staged.dir).dsh?.profile?.bundles ?? []).filter(name => name === core)).toHaveLength(1)
+}, 90_000)
+
+it('restores profile files when the required FWK core tarball is corrupt while installing memory', async () => {
+  const core = '@deepseek-ai/dsh-test-memory-fwk-core'
+  const memory = '@deepseek-ai/dsh-uitstalie-memory-test'
+  const staged = await fixture('startup', false, undefined, {}, undefined, (profileDir) => {
+    localBundleDependencies(profileDir)
+    const manifest = readProfileManifest('test', profileDir)
+    manifest.dsh = { profile: { bundles: ['core'] } }
+    writeFileSync(join(profileDir, 'package.json'), JSON.stringify(manifest))
+  })
+  const anchor = stageBundledPluginRuntime(dirname(dirname(staged.dir)), [
+    { name: core, version: '1.0.0' },
+    { name: memory, version: '1.0.0', requires: [core] },
+  ])
+  const previous = staged.profile.installAnchor
+  ;(staged.profile as { installAnchor: string }).installAnchor = anchor
+  onTestFinished(() => { (staged.profile as { installAnchor: string }).installAnchor = previous })
+  const before = readFileSync(join(staged.dir, 'package.json'), 'utf8')
+  const lockPath = join(staged.dir, 'pnpm-lock.yaml')
+  const lockBefore = existsSync(lockPath) ? readFileSync(lockPath, 'utf8') : undefined
+  const coreTarball = join(dirname(anchor), 'plugin-packages', `${core.replace('@', '').replaceAll('/', '-')}-1.0.0.tgz`)
+  expect(existsSync(coreTarball)).toBe(true)
+  writeFileSync(coreTarball, 'corrupt fwk core tarball')
+  const listed = (await staged.manager.listBundles({ names: [memory] }))[0]
+  expect(listed?.installTarget?.spec).toMatch(/dsh-uitstalie-memory-test.*\.tgz$/)
+  const result = await staged.manager.installBundle(listed!.installTarget!.spec)
+  expect(result).toMatchObject({ changed: false, application: 'failed', stage: 'install' })
+  expect(readFileSync(join(staged.dir, 'package.json'), 'utf8')).toBe(before)
+  if (lockBefore === undefined) expect(existsSync(lockPath)).toBe(false)
+  else expect(readFileSync(lockPath, 'utf8')).toBe(lockBefore)
+  const after = (await staged.manager.listBundles({ names: [memory] }))[0]
+  expect(after).toMatchObject({ installed: false, enabled: false })
+  const manifest = readProfileManifest('test', staged.dir)
+  expect(manifest.dependencies?.[memory]).toBeUndefined()
+  expect(manifest.dsh?.profile?.bundles).toEqual(['core'])
 }, 45_000)
 
 it('installs a missing link requirement when enabling, and refuses or cascades disable and remove', async () => {

@@ -69,11 +69,11 @@ HTTP(S) Git URL 指向 pnpm 没有 HTTPS 到 SSH 回退的主机（即 `hosted-g
 
 可在浏览器使用的 `@deepseek-ai/dsh-plugin-manager/registry` 入口导出 `OFFICIAL_NPM_REGISTRY` 和 `NPMMIRROR_REGISTRY`，供消费方识别这两个公共注册表。
 
-`installBundle` 接受调用方生成的 `requestId`，`plugin-manager/install-log` 在其下流式转发每次 pnpm 运行的输出，`plugin-manager/install-state` 通告 `installing`、`cancelling` 与 `applying`；未打印任何输出就失败的 pnpm 运行转发其日志中的诊断，详情面板因而不会为空。每问一个注册表通告一次 `installing`，`attempt` 带上这次的注册表、序号和计划长度。安装沿用查询的计划，从 `options.registry` 开始，以 `--registry` 运行 `pnpm add`，两次尝试之间恢复 profile 文件；换一个注册表能改变的失败才转问下一个，其他失败即停，错误行点名 git 或 tarball spec 自身拉取主机的失败也停，因为没有注册表能替代那台主机；`failedAt` 说明最后一次失败的运行连不上的是二者中的哪一个。`cancelInstall(requestId)` 停止运行，只在 Git 检查或 pnpm 退出且文件恢复后答复 `cancelled`，组合包已在应用时答复 `too-late`，其他 id 答复 `not-running`；安装调用随后报告 `application: 'cancelled'`。失败、被取消或装入了没有组合包 patch 的包的运行，会把 `package.json` 与 `pnpm-lock.yaml` 恢复原样；`packageResult.kind` 按退出方式与输出对最后一次运行分类，`registries` 列出问过的每个注册表，`bundle` 给出完成的运行新增的包，`version` 给出它的清单版本，它可能与 `inspect` 读到的版本不同，例如 pnpm 的 `minimumReleaseAge` 暂缓了最近的发布。`options.expected` 指定该 spec 必须安装的包与清单版本：使该包缺失或处于其他版本、或新增或改动了其他直接依赖的运行，会像兼容性拒绝一样被撤销，在任何组合包加载前恢复 `package.json`、`pnpm-lock.yaml` 与 `node_modules`，并以 `unexpected-package` 失败；所安装的包未声明组合包的运行以同样方式被撤销，并以 `not-bundle` 失败，组合包 patch 无法加载的运行则以操作错误失败。`packageResult.unmet` 给出该错误码，输出给出该运行安装的内容。`listBundles` 携带每个组合包的一句话简介（包的 `description`）、其 patch 声明的行及其存活条目，以及它覆盖的内置行；它列出 profile 自己的组合包、安装提供的组合包，以及被选中却没有组合包 patch 的名字（作为 `not-bundle` 问题），未选中的普通依赖不列出。完整列表会同步读取每个已安装或由安装提供的组合包的清单与 patch，以及该组合包及其各行的 locale 文件与图标。profile 未持有的目录条目不读取自己的包文件，但在源码检出中，每个按需目录条目都会 glob 并解析每个 `packages/*/*/package.json` 来找到它的链接目标。`listBundles({ names })` 只列出指定的组合包：每条记录与完整列表中的记录相同，不读取其他组合包的文件，完整列表不会列出的名字也不列出。Client 侧调用要传参数，完整列表用 `listBundles({})`，因为 Client 网关要求参数个数与声明一致；进程内调用可以省略。启动器的 `OPTIONAL_BUNDLES` 点名的组合包是 `optional`：随安装提供、默认关闭、由用户开启，永不可卸载；`selectedByDefault` 区分出随附模板默认选中的那些，它们仍是可选、仍可关闭（[理由](../../../.agents/notes/archived/process/2026-09-15-shipped-optional-bundles.md)）。每个完成的操作都会发出 `plugin-manager/changed`；在管理器之外应用的一代 patch（HMR 监视到 CLI 或手工编辑后）不发通知，页面要到下一次读取才知道。
+`installBundle` 接受调用方生成的 `requestId`，`plugin-manager/install-log` 在其下流式转发每次 pnpm 运行的输出，`plugin-manager/install-state` 通告 `installing`、`cancelling` 与 `applying`；未打印任何输出就失败的 pnpm 运行转发其日志中的诊断，详情面板因而不会为空。每问一个注册表通告一次 `installing`，`attempt` 带上这次的注册表、序号和计划长度。安装沿用查询的计划，从 `options.registry` 开始，以 `--registry` 运行 `pnpm add`，两次尝试之间恢复 profile 文件；换一个注册表能改变的失败才转问下一个，其他失败即停，错误行点名 git 或 tarball spec 自身拉取主机的失败也停，因为没有注册表能替代那台主机；`failedAt` 说明最后一次失败的运行连不上的是二者中的哪一个。`cancelInstall(requestId)` 停止运行，只在 Git 检查或 pnpm 退出且文件恢复后答复 `cancelled`，组合包已在应用时答复 `too-late`，其他 id 答复 `not-running`；安装调用随后报告 `application: 'cancelled'`。失败、被取消或装入了没有组合包 patch 的包的运行，会把 `package.json` 与 `pnpm-lock.yaml` 恢复原样；`packageResult.kind` 按退出方式与输出对最后一次运行分类，`registries` 列出问过的每个注册表，`bundle` 给出完成的运行新增的包，`version` 给出它的清单版本，它可能与 `inspect` 读到的版本不同，例如 pnpm 的 `minimumReleaseAge` 暂缓了最近的发布。`options.expected` 指定该 spec 必须安装的包与清单版本：使该包缺失或处于其他版本、或新增或改动了其他直接依赖的运行，会像兼容性拒绝一样被撤销，在任何组合包加载前恢复 `package.json`、`pnpm-lock.yaml` 与 `node_modules`，并以 `unexpected-package` 失败；所安装的包未声明组合包的运行以同样方式被撤销，并以 `not-bundle` 失败，组合包 patch 无法加载的运行则以操作错误失败。`packageResult.unmet` 给出该错误码，输出给出该运行安装的内容。`listBundles` 携带每个组合包的简短简介（包的 `description`）、其 patch 声明的行及其存活条目，以及它覆盖的内置行；它列出 profile 自己的组合包、安装提供的组合包，以及被选中却没有组合包 patch 的名字（作为 `not-bundle` 问题），未选中的普通依赖不列出。完整列表会同步读取每个已安装或由安装提供的组合包的清单与 patch，以及该组合包及其各行的 locale 文件与图标。profile 未持有的目录条目不读取自己的包文件，但在源码检出中，每个按需目录条目都会 glob 并解析每个 `packages/*/*/package.json` 来找到它的链接目标。`listBundles({ names })` 只列出指定的组合包：每条记录与完整列表中的记录相同，不读取其他组合包的文件，完整列表不会列出的名字也不列出。Client 侧调用要传参数，完整列表用 `listBundles({})`，因为 Client 网关要求参数个数与声明一致；进程内调用可以省略。启动器的 `OPTIONAL_BUNDLES` 点名的组合包是 `optional`：随安装提供、默认关闭、由用户开启，永不可卸载；`selectedByDefault` 区分出随附模板默认选中的那些，它们仍是可选、仍可关闭（[理由](../../../.agents/notes/archived/process/2026-09-15-shipped-optional-bundles.md)）。每个完成的操作都会发出 `plugin-manager/changed`；在管理器之外应用的一代 patch（HMR 监视到 CLI 或手工编辑后）不发通知，页面要到下一次读取才知道。
 
 `waitForInstall(requestId)` 让客户端在响应丢失后等待活动安装的结果，包括不可取消的应用阶段。它返回与原调用相同的结果，请求不在活动中时返回 `null`。已完成的结果不保留；`null` 不表示成功或已取消。
 
-pnpm 11 拦下依赖脚本时，失败的安装在 `pendingBuilds` 里报告 profile 中所有待决定的 `allowBuilds` 键，包括先前尝试留下的键、本次运行报告为已忽略的包名，以及 pnpm 为其拒绝准备的 git 托管包建议的键。git URL 携带凭据（密码，或 HTTP(S) 上的用户名）的键不会被记录，因此该安装只提供手动批准。pnpm 只在能够交互提示时才把这些条目写入 `pnpm-workspace.yaml`，因此由管理器自行记录本次运行报告的包名；失败的运行会恢复 `package.json` 与 `pnpm-lock.yaml`，但有意不恢复 `pnpm-workspace.yaml`。Web 插件页提供**允许这些脚本并重试**；工具可以在用户于对话中批准这些脚本后，通过 `install_bundle` 的 `approvedBuilds` 代为授权。服务只校验待决定的名字，不核实对话中的批准。授权按记录的键保存在当前 profile，该键会把 git 托管包固定到其提交，允许以宿主用户的权限执行命令，并在再次安装失败后保留。只能批准当前未决定的名字；已有的拒绝与通配规则不能通过此操作覆盖。`allowBuilds` 里出现 YAML 锚点或别名时拒绝授权。重试保留原来的启用选择。
+pnpm 11 拦下依赖脚本时，失败的安装在 `pendingBuilds` 里报告 profile 中所有待决定的 `allowBuilds` 键，包括先前尝试留下的键、本次运行报告为已忽略的包名，以及 pnpm 为其拒绝准备的 git 托管包所提示的键。git URL 携带凭据（密码，或 HTTP(S) 上的用户名）的键不会被记录，因此该安装只提供手动批准。pnpm 只在能够交互提示时才把这些条目写入 `pnpm-workspace.yaml`，因此由管理器自行记录本次运行报告的包名；失败的运行会恢复 `package.json` 与 `pnpm-lock.yaml`，但有意不恢复 `pnpm-workspace.yaml`。Web 插件页提供**允许这些脚本并重试**；工具可以在用户于对话中批准这些脚本后，通过 `install_bundle` 的 `approvedBuilds` 代为授权。服务只校验待决定的名字，不核实对话中的批准。授权按记录的键保存在当前 profile，该键会把 git 托管包固定到其提交，允许以宿主用户的权限执行命令，并在再次安装失败后保留。只能批准当前未决定的名字；已有的拒绝与通配规则不能通过此操作覆盖。`allowBuilds` 里出现 YAML 锚点或别名时拒绝授权。重试保留原来的启用选择。
 
 <a id="version-compatibility-and-exemptions"></a>
 ### 版本兼容性与豁免
@@ -117,7 +117,7 @@ CLI 提供 `dsh plugin --profile <profile> version-exemptions`、`allow-version 
 
 失败：`listBundles()` 未列出或无法解析其目录的组合包为 `plugin-manager/unknown-bundle`；无效语言为 `plugin-manager/invalid-language`；`plugin-manager/detail-unavailable` 携带 `reason`，取值为 `too-large`、`network`，或在 locale 文件或 `meta.detail` 格式错误、指定的文件不存在时为 `invalid`。图片路由对这些失败依次返回 404、413、502 和 400。
 
-自研内置插件 bundle 通过 [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.zh.md) 读取 `plugin-packages/` 中的源码构建 tarball 描述符来提供。`listBundles` 把这类 bundle 标记为 `bundled: true`，内嵌离线显示元数据并携带本地 `installTarget`：打包安装是绝对 `file:` tarball，源码检出是 `link:` 工作区目录。安装该本地 tarball 会复制到 profile 自有的 `plugin-packages/` 目录并记录相对 profile 的 `file:` 依赖；Web 与 Desktop profile 在加载时按需求顺序默认安装并选中 models、FWK core、token-calculator 与 home-backup bundle，随当前 DSH 版本升级，复用已安装的依赖且不重复，并在打包产物缺失或损坏时显式失败。`bundleUninstallPlan(name)` 返回 bundle 行、覆盖项、依赖方、依赖、Harness home 下带大小测量的插件声明清理路径、`dsh.bundle.externalCleanup` 声明的独立外部目录项（从 profile 有效行配置解析，只限经校验的插件条目）、profile 自有 tarball 副本，以及始终保留的共享数据；每个清理项默认保留。home-backup 的外部项默认保留配置的备份目标，只有选中时才删除本 Harness 主目录的经校验 `snapshot-*` 条目；目标目录本身、其他主目录的快照、暂存目录与无关文件都会保留。`removeBundle(name, { cleanup })` 取消选择并移除 profile 依赖后，只删除选中的清理 id，从不删除共享数据。
+自研内置插件 bundle 通过 [`@deepseek-ai/dsh-bundled-plugins`](../../util/bundled-plugins/README.zh.md) 读取 `plugin-packages/` 中的源码构建 tarball 描述符来提供。`listBundles` 把这类 bundle 标记为 `bundled: true`，内嵌离线显示元数据并携带本地 `installTarget`：打包安装是绝对 `file:` tarball，源码检出是 `link:` 工作区目录。安装该本地 tarball 会复制到 profile 自有的 `plugin-packages/` 目录并记录相对 profile 的 `file:` 依赖；Web 与 Desktop profile 在加载时按需求顺序默认安装并选中 models、FWK core、token-calculator、home-backup 与 memory bundle，随当前 DSH 版本升级，复用已安装的依赖且不重复，并在打包产物缺失或损坏时显式失败。`bundleUninstallPlan(name)` 返回 bundle 行、覆盖项、依赖方、依赖、Harness home 下带大小测量的插件声明清理路径、`dsh.bundle.externalCleanup` 声明的独立外部目录项（从 profile 有效行配置解析，只限经校验的插件条目）、profile 自有 tarball 副本，以及始终保留的共享数据；每个清理项默认保留。home-backup 的外部项默认保留配置的备份目标，只有选中时才删除本 Harness 主目录的经校验 `snapshot-*` 条目；目标目录本身、其他主目录的快照、暂存目录与无关文件都会保留。`removeBundle(name, { cleanup })` 取消选择并移除 profile 依赖后，只删除选中的清理 id，从不删除共享数据。
 
 -----
 
@@ -125,7 +125,7 @@ CLI 提供 `dsh plugin --profile <profile> version-exemptions`、`allow-version 
 ## 理解实现
 
 <details>
-<summary>实现细节——点击展开</summary>
+<summary>实现细节：点击展开</summary>
 
 服务与 `dsh plugin` 共用 [operations.ts](src/operations.ts) 中的包管理操作。启动器提供当前 profile；[DSH HMR](../hmr/README.zh.md) 串行执行模块重载、文件监听和管理写入。每次配置刷新重新读取组合包选择与 patch 层，更新原有根 Include，并等待已移除插件释放资源及剩余 Loader 树稳定。CLI 与 service 操作共用 profile manifest 写锁，防止并发包操作和 manifest 写入。HMR 不获取该锁。pnpm 在 HMR 队列之外执行；安装在 pnpm 成功后选入组合包，删除则在执行 pnpm 前取消选入并完成卸载。
 
@@ -146,9 +146,9 @@ service 运行若在 `idleTimeoutMs` 内没有任何捕获输出即被终止，�
 <a id="further-exploration"></a>
 ## 进一步探索
 
-- [App boot](../app-boot/README.zh.md)——profile 配置层与启动策略。
-- [Plugin inventory](../../host/plugin-inventory/README.zh.md)——当前 Loader 和预设状态。
-- [插件管理页](../../client/ui-plugin-manager/README.zh.md)——基于本服务的 Web 侧边栏页面。
+- [App boot](../app-boot/README.zh.md)：profile 配置层与启动策略。
+- [Plugin inventory](../../host/plugin-inventory/README.zh.md)：当前 Loader 和预设状态。
+- [插件管理页](../../client/ui-plugin-manager/README.zh.md)：基于本服务的 Web 侧边栏页面。
 
 <a id="model-experience"></a>
 ## 模型体验
@@ -220,7 +220,7 @@ pnpm 执行和组合包校验成功即完成安装，后续发布或启用失败
 ### 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 无。
 

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory` 是只留全局的记忆能力提供者。它向 `dafeiyu` 注册一个能力，由组织器把固定系统提示词段和三件工具——`memory_write`、`memory_forget`、`memory_search`——接到根 agent 上。条目存在 `$DSH_HOME/memory/GLOBAL.md`，每个封闭的全局主题最多一条活动条目，被移除的条目存在 `GLOBAL.archive.md`。业务、派发或 persona 写入会被拒绝，并指向真正拥有它的工具。记忆不会按轮注入，回合结束也不写记忆条目。一次性命令通过 dry-run 报告、报告哈希、备份与回滚来迁移旧的按工作区 `.dsh/memory/sessions/MEMORY.md` 文件。
+`dsh-memory` 是只留全局的记忆能力提供者。它向 `dafeiyu` 注册一个能力，由组织器把固定系统提示词段和三件工具（`memory_write`、`memory_forget`、`memory_search`）接到根 agent 上。条目存在 `$DSH_HOME/memory/GLOBAL.md`，每个封闭的全局主题最多一条活动条目，被移除的条目存在 `GLOBAL.archive.md`。业务、派发或 persona 写入会被拒绝，并指向拥有它的工具。记忆不会按轮注入，回合结束也不写记忆条目。一次性命令通过 dry-run 报告、报告哈希、备份与回滚来迁移旧的按工作区 `.dsh/memory/sessions/MEMORY.md` 文件。
 
 ## 目录
 
@@ -23,14 +23,14 @@ kind: "package-reference"
 
 ## Use this package
 
-把提供者挂到挂载组织器的同一个 Web profile patch 层里，放在 `dafeiyu` 行之后：
+自研 memory bundle 的补丁把提供者插在 FWK core 提供的 `dafeiyu` 行之后：
 
 ```yaml
 - id: memory
   name: '@deepseek-ai/dsh-memory'
 ```
 
-旧配置字段（`detail`、`brief`、`forget`、`sessions`、`maxBytes`、`maxEntries`、`openTtlDays`、`filesTtlDays`、`supersessionMinSharedTags`、`summarizationProvider`、`summarizationModel`、`summarizeEveryTurns`）仍在加载时校验，使既有行大声失败而不是被忽略，但没有任何活路径读取它们。全局文件整文件上限固定为 8 KiB。
+旧配置字段（`detail`、`brief`、`forget`、`sessions`、`maxBytes`、`maxEntries`、`openTtlDays`、`filesTtlDays`、`supersessionMinSharedTags`、`summarizationProvider`、`summarizationModel`、`summarizeEveryTurns`）仍在加载时校验，使既有行大声失败而不是被忽略，但没有任何活路径读取它们。全局文件整文件上限固定为 8 KiB。provider 的 `ui-memory` 设置页注册在 memory bundle 页面上；bundle 的 `dsh.bundle.cleanup` 把 bundle 自有的 `$DSH_HOME/memory` 目录列为可选且默认保留的清理项，其中包含 `GLOBAL.md`、`GLOBAL.archive.md` 与迁移记录。工作区 `.dsh/memory` 文件是共享项目数据，从不提供删除。
 
 迁移是人工命令；它不会在插件加载时运行，也不会自行碰真实 home：
 
@@ -112,16 +112,16 @@ Memory is global-only: it holds cross-workspace facts and conventions, such as a
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **按设计不注入**——快照、`memory-state` 段、更新通知、跨会话索引与每轮 checkpoint 路径都已删除。模型看到记忆的唯一方式就是工具结果。已确认的全局条目也不注入；这是能力表里 `Delete` 的结果。
-- **迁移从不自动运行**——它是人工命令，工作区目录必须显式给出，apply 需要当前报告哈希。报告的候选清单就是人给出的确认；误迁的事实可以重新加回，错误运行可从备份还原。
-- **旧外壳仍在**——按工作区读取器、清理、窗口、checkpoint、notice 模块与 `memory` 设置行是旧文件与迁移的兼容代码。它们没有活的写入或注入路径；等迁移在部署数据上跑过再删除。它们的设置会被校验但不生效。
-- **每个主题只有一条活动条目**——同主题的写入会归档上一条。没有同一主题的多条活动历史，也没有 tag 或 kind 维度。
-- **活动文件在 8 KiB 处失败**——不会逐出旧事实来腾空间。对旧主题执行 `memory_forget` 是显式腾空间的方式。
-- **归档是追加式且不设上限**——`GLOBAL.archive.md` 随每次被取代或被忘记的条目增长。它永不注入，只有 `includeArchived` 时才读。
-- **没有 turn 的旧条目会被丢弃**——迁移把它们归为 `unclassified`，绝不猜测；评审想要的话需手工重新加回。
-- **重写后的旧文件不再有条目**——apply 把每条已处理条目从活动工作区文件移除，并先追加归档记录。文件仍以版本 1 解析，回滚能还原完全相同的原始字节。
-- **JIRA 的提示词仍写着旧的 `memory_write` 参数**——那些提示词随 JIRA 退役处理，不随本包。全局工具会用工具参数错误拒绝旧的 `kind` 参数，并列出有效主题。
-- **迁移报告会截断已丢弃正文**——候选保留完整正文供评审；已丢弃条目显示 200 字符正文，并给出字节数与类别。
+- **按设计不注入**：快照、`memory-state` 段、更新通知、跨会话索引与每轮 checkpoint 路径都已删除。模型看到记忆的唯一方式就是工具结果。已确认的全局条目也不注入；这是能力表里 `Delete` 的结果。
+- **迁移从不自动运行**：它是人工命令，工作区目录必须显式给出，apply 需要当前报告哈希。报告的候选清单就是人给出的确认；误迁的事实可以重新加回，错误运行可从备份还原。
+- **旧外壳仍在**：按工作区读取器、清理、窗口、checkpoint、notice 模块与 `memory` 设置行是旧文件与迁移的兼容代码。它们没有活的写入或注入路径；等迁移在部署数据上跑过再删除。它们的设置会被校验但不生效。
+- **每个主题只有一条活动条目**：同主题的写入会归档上一条。没有同一主题的多条活动历史，也没有 tag 或 kind 维度。
+- **活动文件在 8 KiB 处失败**：不会逐出旧事实来腾空间。对旧主题执行 `memory_forget` 是显式腾空间的方式。
+- **归档是追加式且不设上限**：`GLOBAL.archive.md` 随每次被取代或被忘记的条目增长。它永不注入，只有 `includeArchived` 时才读。
+- **没有 turn 的旧条目会被丢弃**：迁移把它们归为 `unclassified`，绝不猜测；评审想要的话需手工重新加回。
+- **重写后的旧文件不再有条目**：apply 把每条已处理条目从活动工作区文件移除，并先追加归档记录。文件仍以版本 1 解析，回滚能还原完全相同的原始字节。
+- **JIRA 的提示词仍写着旧的 `memory_write` 参数**：那些提示词随 JIRA 退役处理，不随本包。全局工具会用工具参数错误拒绝旧的 `kind` 参数，并列出有效主题。
+- **迁移报告会截断已丢弃正文**：候选保留完整正文供评审；已丢弃条目显示 200 字符正文，并给出字节数与类别。
 
 <a id="dev-note"></a>
 
@@ -132,7 +132,7 @@ Memory is global-only: it holds cross-workspace facts and conventions, such as a
 
 本 Dev Note 是非权威工作上下文：未决的问题与方向。已交付行为与已接受的取舍以上面各节和包代码为准。
 
-- **何时删除旧外壳**——迁移在部署数据上跑过之后，读取器、清理、窗口、checkpoint、notice 模块、旧配置字段与 `ui-memory` 设置页可以在一次改动中删除。在那之前它们是回滚读取器。
-- **候选启发式覆盖**——全局主题信号刻意保守；评审可以否掉列出的候选，被否掉的候选可以手工加回。放宽信号是评审决定，不是代码默认。
+- **何时删除旧外壳**：迁移在部署数据上跑过之后，读取器、清理、窗口、checkpoint、notice 模块、旧配置字段与 `ui-memory` 设置页可以在一次改动中删除。在那之前它们是回滚读取器。
+- **候选启发式覆盖**：全局主题信号刻意保守；评审可以否掉列出的候选，被否掉的候选可以手工加回。放宽信号是评审决定，不是代码默认。
 
 </details>

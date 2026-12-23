@@ -4,7 +4,7 @@
 #   pnpm run verify-translation-pairing --write packages/uitstalie/README.md
 /:
   en: 9fc62397da80731a
-  zh: 7fd9673bdacff8bc
+  zh: c6d3a9e29e26733b
 /uitstalie-branch-owned-capability-family:
   en: d79aa217d046e484
   zh: d74ace0e32f68114
@@ -15,11 +15,11 @@
   en: 1eb35b015a6c423f
   zh: a8a3dceee2c9e943
 /uitstalie-branch-owned-capability-family/packages:
-  en: 44ec7cecd859c039
-  zh: d572ff926445ab58
+  en: d827831a991c1f0e
+  zh: 54006d4f2d3cd6aa
 /uitstalie-branch-owned-capability-family/related-documentation:
   en: d270e4072e741c9e
-  zh: 0b58113150a7ab1a
+  zh: b32733b34bccc977
 /uitstalie-branch-owned-capability-family/dev-note:
   en: 60b4326f055bad4a
-  zh: 457fa3ba4dfb98be
+  zh: a0e1728c266081c0

@@ -36,12 +36,14 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-fwk-core',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
+    '@deepseek-ai/dsh-uitstalie-memory',
   ],
   desktop: [
     '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-fwk-core',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
+    '@deepseek-ai/dsh-uitstalie-memory',
   ],
 }
 

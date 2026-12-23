@@ -180,6 +180,10 @@ it('maps the token-calculator capability section to the token calculator bundle 
   expect(providerBundleForSection('token-calculator')).toBe('@deepseek-ai/dsh-uitstalie-token-calculator')
 })
 
+it('maps the memory capability section to the memory bundle page', () => {
+  expect(providerBundleForSection('memory')).toBe('@deepseek-ai/dsh-uitstalie-memory')
+})
+
 it('lists every capability with its state and description', async () => {
   mountPage(new CapabilityStore(wire().remote, gate().gate))
 

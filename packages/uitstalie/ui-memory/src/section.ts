@@ -1,10 +1,7 @@
 /**
- * The settings section the memory capability owns; `dafeiyu` links to it by this id.
+ * The bundle package name whose Plugins page hosts the memory form.
  * @module @deepseek-ai/dsh-client-ui-memory/section
  */
 
-/** The settings section the memory capability owns; the descriptor uses the same id. */
-export const MEMORY_SETTINGS_SECTION = 'memory'
-
-/** Sort order of that section inside the settings navigation (before jira and personality). */
-export const MEMORY_SETTINGS_ORDER = 190
+/** Self-developed memory bundle package that owns the Plugins configuration page. */
+export const MEMORY_BUNDLE_PACKAGE = '@deepseek-ai/dsh-uitstalie-memory'

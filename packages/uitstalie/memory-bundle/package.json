@@ -1,0 +1,49 @@
+{
+  "name": "@deepseek-ai/dsh-uitstalie-memory",
+  "description": "Dafeiyu memory self-developed built-in plugin bundle: the global memory capability provider and its memory settings plugin page, requiring FWK core",
+  "version": "0.3.0-rc.4",
+  "icon": "./icon.svg",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon.svg": "./icon.svg"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale/*.json",
+    "src"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ],
+      "cleanup": [
+        {
+          "id": "memory-data",
+          "path": "memory",
+          "kind": "directory",
+          "title": {
+            "en": "Global memory store, archive, and migration records",
+            "zh": "全局记忆存储、归档与迁移记录"
+          }
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-memory": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-memory": "workspace:*"
+  },
+  "bundledDependencies": [
+    "@deepseek-ai/dsh-memory",
+    "@deepseek-ai/dsh-client-ui-memory"
+  ]
+}

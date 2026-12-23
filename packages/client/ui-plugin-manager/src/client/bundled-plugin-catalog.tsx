@@ -1,5 +1,5 @@
 /**
- * Built-in catalog section for self-developed FWK plugin bundles on the Plugins page.
+ * Built-in catalog sections for self-developed FWK and Dafeiyu plugin bundles on the Plugins page.
  *
  * The section uses the same `ctx.pluginSections` workspace mechanism as the official connectors:
  * installed entries are claimed through `ownedPackages` and open the standard bundle detail page
@@ -16,13 +16,33 @@ import type { PluginSectionEntry, PluginSectionSnapshot } from './slot-contract.
 /** The section id registered into `ctx.pluginSections` and `plugins.section.detail`. */
 export const BUNDLED_PLUGIN_SECTION = 'fwk-plugins'
 
+/** The section id registered for the Dafeiyu family's self-developed bundles. */
+export const DAFEIYU_BUNDLED_PLUGIN_SECTION = 'dafeiyu-plugins'
+
+/** One static catalog entry naming a self-developed bundle. */
+export interface BundledPluginCatalogEntry {
+  readonly id: string
+  readonly packageName: string
+}
+
 /** Self-developed built-in bundles exposed by the FWK catalog section, in display order. */
 export const BUNDLED_PLUGIN_CATALOG = [
   { id: 'models', packageName: '@deepseek-ai/dsh-uitstalie-models' },
   { id: 'fwk-core', packageName: '@deepseek-ai/dsh-uitstalie-fwk-core' },
   { id: 'token-calculator', packageName: '@deepseek-ai/dsh-uitstalie-token-calculator' },
   { id: 'home-backup', packageName: '@deepseek-ai/dsh-uitstalie-home-backup' },
-] as const
+] as const satisfies readonly BundledPluginCatalogEntry[]
+
+/** Self-developed built-in bundles exposed by the Dafeiyu catalog section, in display order. */
+export const DAFEIYU_BUNDLED_PLUGIN_CATALOG = [
+  { id: 'memory', packageName: '@deepseek-ai/dsh-uitstalie-memory' },
+] as const satisfies readonly BundledPluginCatalogEntry[]
+
+/** Every catalog entry across the self-developed family sections. */
+export const ALL_BUNDLED_PLUGIN_CATALOG: readonly BundledPluginCatalogEntry[] = [
+  ...BUNDLED_PLUGIN_CATALOG,
+  ...DAFEIYU_BUNDLED_PLUGIN_CATALOG,
+]
 
 /** Minimal face the section detail needs from the page controller. */
 export interface BundledPluginDetailFace {
@@ -36,14 +56,19 @@ export interface BundledPluginCatalogOptions {
   readonly t: (key: PluginManagerLocaleKey) => string
   readonly resolveText: (text: string | { readonly en: string; readonly [locale: string]: string }) => string
   readonly hook: SnapshotStore<PluginManagerState>
+  /** Entries rendered by this section; defaults to the FWK catalog. */
+  readonly catalog?: readonly BundledPluginCatalogEntry[]
+  /** Locale key naming this section; defaults to `fwkPluginsSection`. */
+  readonly labelKey?: PluginManagerLocaleKey
 }
 
 /**
- * Build the FWK section observable from the page controller's bundle snapshot.
+ * Build a catalog section observable from the page controller's bundle snapshot.
  * @param options - translator, localized-text resolver, and the shared bundle snapshot store.
  * @returns Section snapshot source for `ctx.pluginSections.register`.
  */
 export function createBundledPluginSectionSource(options: BundledPluginCatalogOptions): HostObservable<PluginSectionSnapshot> {
+  const catalog = options.catalog ?? BUNDLED_PLUGIN_CATALOG
   let cached: PluginSectionSnapshot | undefined
   let dirty = true
   const listeners = new Set<() => void>()
@@ -53,7 +78,7 @@ export function createBundledPluginSectionSource(options: BundledPluginCatalogOp
   }
   const build = (): PluginSectionSnapshot => {
     const state = options.hook.getSnapshot()
-    const entries: PluginSectionEntry[] = BUNDLED_PLUGIN_CATALOG.map((bundle) => {
+    const entries: PluginSectionEntry[] = catalog.map((bundle) => {
       const pkg = state.packages.find(item => item.name === bundle.packageName)
       const title = pkg?.meta?.title === undefined ? bundle.packageName : options.resolveText(pkg.meta.title)
       return {
@@ -65,9 +90,9 @@ export function createBundledPluginSectionSource(options: BundledPluginCatalogOp
       }
     })
     return {
-      label: options.t('fwkPluginsSection'),
+      label: options.t(options.labelKey ?? 'fwkPluginsSection'),
       entries,
-      ownedPackages: BUNDLED_PLUGIN_CATALOG.map(bundle => bundle.packageName),
+      ownedPackages: catalog.map(bundle => bundle.packageName),
     }
   }
   return {
@@ -98,7 +123,7 @@ export type BundledPluginDetailProps = PropsRuntime<'plugins.section.detail'> & 
 export function BundledPluginCatalogDetail(props: BundledPluginDetailProps): ReactNode {
   const { entryId, renderFactorySlot, t, usePluginManager, ensure, resolveText } = props
   const state = usePluginManager(value => value)
-  const catalogEntry = BUNDLED_PLUGIN_CATALOG.find(bundle => bundle.id === entryId)
+  const catalogEntry = ALL_BUNDLED_PLUGIN_CATALOG.find(bundle => bundle.id === entryId)
   if (catalogEntry === undefined) return null
   const pkg = state.packages.find(item => item.name === catalogEntry.packageName)
   const title = pkg?.meta?.title === undefined ? catalogEntry.packageName : resolveText(pkg.meta.title)

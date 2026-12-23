@@ -1,5 +1,5 @@
 ---
-description: "uitstalie 包组：分支自有的能力与插件——指令来源、.dsh 存储、多协议 LLM 适配器与目录、memory、personality，以及它们的 Web 挂载面——供浏览本组的读者阅读。"
+description: "uitstalie 包组：分支自有的能力与插件：指令来源、.dsh 存储、多协议 LLM 适配器与目录、memory、personality，以及它们的 Web 挂载面，供浏览本组的读者阅读。"
 kind: "package-group"
 ---
 
@@ -35,6 +35,7 @@ kind: "package-group"
 | [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup`，不声明依赖边 | `dsh.bundle.patch` 行 |
 | [`llm-plus`](llm-plus/README.zh.md) | 自有的多协议 LLM 适配器，带 OAuth 登录流与热更新的路由 | 注册到 `ctx.llm` |
 | [`memory`](memory/README.zh.md) | 只留全局的记忆能力：固定提示词段、`memory_write`/`memory_forget`/`memory_search` 三件工具、`$DSH_HOME/memory/GLOBAL.md` 及其归档，以及旧文件迁移命令 | 注册到 `ctx.dafeiyu` |
+| [`memory-bundle`](memory-bundle/README.zh.md) | 大肥鱼 memory 自研内置插件 bundle：组合 `memory` 与 `ui-memory` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`models-dev`](models-dev/README.zh.md) | models.dev 目录服务：启动拉取、磁盘缓存回落、路由默认值与额外请求参数 | `ctx.modelsDev` |
 | [`models`](models/README.zh.md) | FWK models 自研内置插件 bundle：把 `models-dev`、`llm-plus` 与 `ui-models-dev` 组合为一个可移除插件 | `dsh.bundle.patch` 行 |
 | [`personality`](personality/README.zh.md) | 人格能力提供者：全局 `PERSONALITY.md`、`OUTPUT_STYLE.yaml` 与 `WRITING_RULES.yaml`、三个提示词段，以及 analyze/apply 工具 | 注册到 `ctx.dafeiyu` |
@@ -46,7 +47,7 @@ kind: "package-group"
 | [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的 `.dsh` 领域工具（`manage_rules`、`manage_skills` 与 `workspace_index`），以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
 | [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器 | 注册到 `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK core bundle 页：能力列表、组织者开关与提供方插件页链接 | `plugins.bundle.config` |
-| [`ui-memory`](ui-memory/README.zh.md) | memory 设置段：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | 设置页段落 |
+| [`ui-memory`](ui-memory/README.zh.md) | memory 插件页：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.zh.md) | 输出风格与写作规则设置段，读写经 personality Remote 命名空间 | 设置页段落 |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
@@ -57,14 +58,14 @@ kind: "package-group"
 <a id="related-documentation"></a>
 ## 相关文档
 
-- [记忆层设计](../../goal/memory.md)——`dsh-memory` 背后的遗忘窗口、`.dsh/memory` 存储、摘要分层与工具面。
-- [角色扮演 persona 卡设计](../../goal/persona.md)——助手侧卡格式、CCv2/V3 安全导入与部署 persona 的边界。
-- [人格层重写设计](../../docs/design/dafeiyu-personality-plugin.zh.md)——`dsh-personality` 背后的全局档案、输出风格、写作规则与 analyze/apply 工具。
-- [能力组织者设计](../../goal/dafeiyu.md)——`dafeiyu` 为其 provider 定义的注册表、启用门与接线约定。
-- [规则与指令来源](../../goal/rules.md)——`.dsh/rules` 如何经指令 seam 进入模型。
-- [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)——`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与领域工具。
-- [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)——`llm-plus` 实现的、`models-dev` 为其解析路由的消息、请求与流式分片约定。
-- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)——`agent-instructions-plus`、`memory` 与 `personality` 贡献的段与来源装配。
+- [记忆层设计](../../goal/memory.md)：`dsh-memory` 背后的遗忘窗口、`.dsh/memory` 存储、摘要分层与工具面。
+- [角色扮演 persona 卡设计](../../goal/persona.md)：助手侧卡格式、CCv2/V3 安全导入与部署 persona 的边界。
+- [人格层重写设计](../../docs/design/dafeiyu-personality-plugin.zh.md)：`dsh-personality` 背后的全局档案、输出风格、写作规则与 analyze/apply 工具。
+- [能力组织者设计](../../goal/dafeiyu.md)：`dafeiyu` 为其 provider 定义的注册表、启用门与接线约定。
+- [规则与指令来源](../../goal/rules.md)：`.dsh/rules` 如何经指令 seam 进入模型。
+- [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)：`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与领域工具。
+- [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)：`llm-plus` 实现的、`models-dev` 为其解析路由的消息、请求与流式分片约定。
+- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)：`agent-instructions-plus`、`memory` 与 `personality` 贡献的段与来源装配。
 
 -----
 
@@ -72,7 +73,7 @@ kind: "package-group"
 ## 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 本组只由分支补丁层挂载（`packages/bundle/base/cordis.patch.uitstalie.yml` 与 `packages/bundle/web-app/cordis.patch.uitstalie.yml`）。这些包不发布，因此其 API 不承诺上游兼容性。
 

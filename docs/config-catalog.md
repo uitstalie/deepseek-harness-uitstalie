@@ -7458,6 +7458,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@deepseek-ai/dsh-typert-protocol` | — | [`packages/typert/protocol/src/index.ts`](../packages/typert/protocol/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-fwk-core` | — | [`packages/uitstalie/fwk-core/src/index.ts`](../packages/uitstalie/fwk-core/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-home-backup` | — | [`packages/uitstalie/home-backup-bundle/src/index.ts`](../packages/uitstalie/home-backup-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-uitstalie-memory` | — | [`packages/uitstalie/memory-bundle/src/index.ts`](../packages/uitstalie/memory-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-models` | — | [`packages/uitstalie/models/src/index.ts`](../packages/uitstalie/models/src/index.ts) |
 | `@deepseek-ai/dsh-uitstalie-token-calculator` | — | [`packages/uitstalie/token-calculator-bundle/src/index.ts`](../packages/uitstalie/token-calculator-bundle/src/index.ts) |
 | `@deepseek-ai/dsh-util-bwrap` | — | [`packages/util/bwrap/src/index.ts`](../packages/util/bwrap/src/index.ts) |

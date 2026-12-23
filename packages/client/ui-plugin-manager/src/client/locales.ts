@@ -8,6 +8,7 @@ export const INSTALL_PATH_EXAMPLE = '/Users/name/my-plugin'
 /** Simplified Chinese dictionary and key source of truth. */
 export const zh = {
   fwkPluginsSection: 'FWK 插件',
+  dafeiyuPluginsSection: '大肥鱼插件',
   uninstallCleanupTitle: '可选清理',
   uninstallCleanupHint: '默认保留设置与数据；只删除你勾选的项。',
   uninstallExternalCleanupTitle: '外部备份目标（$DSH_HOME 之外）',
@@ -351,6 +352,7 @@ export type PluginManagerLocaleKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en = {
   fwkPluginsSection: 'FWK plugins',
+  dafeiyuPluginsSection: 'Dafeiyu plugins',
   uninstallCleanupTitle: 'Optional cleanup',
   uninstallCleanupHint: 'Settings and data are kept by default; only selected items are deleted.',
   uninstallExternalCleanupTitle: 'External backup destination (outside $DSH_HOME)',
@@ -691,6 +693,7 @@ export const en = {
 /** Japanese copy, checked against the English keys. */
 export const ja = {
   fwkPluginsSection: 'FWK プラグイン',
+  dafeiyuPluginsSection: 'Dafeiyu プラグイン',
   uninstallCleanupTitle: '任意のクリーンアップ',
   uninstallCleanupHint: '設定とデータは既定で保持され、選択した項目のみ削除されます。',
   uninstallExternalCleanupTitle: '外部バックアップ先（$DSH_HOME 外）',
@@ -1031,6 +1034,7 @@ export const ja = {
 /** Spanish dictionary, checked against the English keys. */
 export const es = {
   fwkPluginsSection: 'Plugins FWK',
+  dafeiyuPluginsSection: 'Plugins Dafeiyu',
   uninstallCleanupTitle: 'Limpieza opcional',
   uninstallCleanupHint: 'La configuración y los datos se conservan de forma predeterminada; solo se eliminan los elementos seleccionados.',
   uninstallExternalCleanupTitle: 'Destino de copia externo (fuera de $DSH_HOME)',
@@ -1371,6 +1375,7 @@ export const es = {
 /** French dictionary, checked against the English keys. */
 export const fr = {
   fwkPluginsSection: 'Plugins FWK',
+  dafeiyuPluginsSection: 'Plugins Dafeiyu',
   uninstallCleanupTitle: 'Nettoyage facultatif',
   uninstallCleanupHint: 'Les paramètres et les données sont conservés par défaut ; seuls les éléments sélectionnés sont supprimés.',
   uninstallExternalCleanupTitle: 'Destination de sauvegarde externe (hors $DSH_HOME)',
@@ -1711,6 +1716,7 @@ export const fr = {
 /** German dictionary, checked against the English keys. */
 export const de = {
   fwkPluginsSection: 'FWK-Plugins',
+  dafeiyuPluginsSection: 'Dafeiyu-Plugins',
   uninstallCleanupTitle: 'Optionale Bereinigung',
   uninstallCleanupHint: 'Einstellungen und Daten werden standardmäßig behalten; nur ausgewählte Elemente werden gelöscht.',
   uninstallExternalCleanupTitle: 'Externes Sicherungsziel (außerhalb von $DSH_HOME)',
@@ -2051,6 +2057,7 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   fwkPluginsSection: 'Плагины FWK',
+  dafeiyuPluginsSection: 'Плагины Dafeiyu',
   uninstallCleanupTitle: 'Необязательная очистка',
   uninstallCleanupHint: 'Параметры и данные по умолчанию сохраняются; удаляются только выбранные элементы.',
   uninstallExternalCleanupTitle: 'Внешнее место резервного копирования (вне $DSH_HOME)',
@@ -2391,6 +2398,7 @@ export const ru = {
 /** Portuguese dictionary, checked against the English keys. */
 export const pt = {
   fwkPluginsSection: 'Plugins FWK',
+  dafeiyuPluginsSection: 'Plugins Dafeiyu',
   uninstallCleanupTitle: 'Limpeza opcional',
   uninstallCleanupHint: 'As configurações e os dados são mantidos por padrão; apenas os itens selecionados são excluídos.',
   uninstallExternalCleanupTitle: 'Destino de backup externo (fora de $DSH_HOME)',

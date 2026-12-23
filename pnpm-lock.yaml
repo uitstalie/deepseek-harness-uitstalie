@@ -4039,9 +4039,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-layout':
         specifier: workspace:*
         version: link:../../client/ui-layout
-      '@deepseek-ai/dsh-client-ui-memory':
-        specifier: workspace:*
-        version: link:../../uitstalie/ui-memory
       '@deepseek-ai/dsh-client-ui-message-feedback':
         specifier: workspace:*
         version: link:../../client/ui-message-feedback
@@ -4261,9 +4258,6 @@ importers:
       '@deepseek-ai/dsh-mcp-manager':
         specifier: workspace:*
         version: link:../../mcp/mcp-manager
-      '@deepseek-ai/dsh-memory':
-        specifier: workspace:*
-        version: link:../../uitstalie/memory
       '@deepseek-ai/dsh-message-feedback':
         specifier: workspace:*
         version: link:../../feedback/message-feedback
@@ -24553,6 +24547,15 @@ importers:
         specifier: workspace:*
         version: link:../../jobs/tool-jobs
 
+  packages/uitstalie/memory-bundle:
+    dependencies:
+      '@deepseek-ai/dsh-client-ui-memory':
+        specifier: workspace:*
+        version: link:../ui-memory
+      '@deepseek-ai/dsh-memory':
+        specifier: workspace:*
+        version: link:../memory
+
   packages/uitstalie/models:
     dependencies:
       '@deepseek-ai/dsh-client-ui-models-dev':
@@ -24938,6 +24941,9 @@ importers:
       '@deepseek-ai/dsh-client-test-runtime':
         specifier: workspace:*
         version: link:../../test-support/client-runtime
+      '@deepseek-ai/dsh-client-ui-plugin-manager':
+        specifier: workspace:*
+        version: link:../../client/ui-plugin-manager
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:*
         version: link:../../client/ui-primitives

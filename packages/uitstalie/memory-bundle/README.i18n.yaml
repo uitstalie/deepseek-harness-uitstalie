@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/memory-bundle/README.md
+/:
+  en: e2a7a0a3c91e25a8
+  zh: e63107882b221566
+/deepseek-ai-dsh-uitstalie-memory:
+  en: 67bbc51823afe244
+  zh: 0f003f0f1c8ce63c
+/deepseek-ai-dsh-uitstalie-memory/summary:
+  en: f69e995cf2411297
+  zh: 5942f2d4649255fc
+/deepseek-ai-dsh-uitstalie-memory/table-of-contents:
+  en: 4e53164159b5ce41
+  zh: b3e6d297c728dca9
+/deepseek-ai-dsh-uitstalie-memory/use-this-package:
+  en: 5296c496f450337f
+  zh: b7858acdc3656cb1
+/deepseek-ai-dsh-uitstalie-memory/model-experience:
+  en: 263866829b6929c5
+  zh: 064ce31fc6ad6fc5
+/deepseek-ai-dsh-uitstalie-memory/model-experience/kv-cache-effect:
+  en: a0855fc3fded7ff8
+  zh: 17d8beb3abcf41ed
+/deepseek-ai-dsh-uitstalie-memory/known-limitations-and-deferred-work:
+  en: ceae2039e3f554b3
+  zh: 46a696f31a630865
+/deepseek-ai-dsh-uitstalie-memory/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

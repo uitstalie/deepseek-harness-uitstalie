@@ -7,7 +7,7 @@
  * @module @deepseek-ai/dsh-client-ui-memory/MemorySection
  */
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -74,6 +74,10 @@ function MemorySectionBody({ actions, useSnapshot, t }: {
   const state = useSnapshot(snapshot => snapshot)
   const save = useCallback((): void => { void actions.save() }, [actions])
   const discard = useCallback((): void => { actions.discard() }, [actions])
+  const discardOnLeave = useRef(actions.discard)
+  discardOnLeave.current = actions.discard
+  // The Plugins page drops staged edits when its configuration page is left; unmount is that leave.
+  useEffect(() => () => { discardOnLeave.current() }, [])
 
   if (!state.available) return <p className={styles.notice}>{t('unavailable')}</p>
   return (

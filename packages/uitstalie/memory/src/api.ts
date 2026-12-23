@@ -32,10 +32,10 @@ export const inject = ['dafeiyu', 'dshStore']
 /** Stable capability id this provider registers with the organizer. */
 export const MEMORY_CAPABILITY_ID = 'memory'
 
-/** The settings section this provider owns; `ui-memory` registers the page. */
+/** Legacy settings section id the capability list maps to the memory bundle page. */
 export const MEMORY_SETTINGS_SECTION = 'memory'
 
-/** Sort order of that section inside the settings navigation. */
+/** Sort order carried by the legacy capability metadata. */
 export const MEMORY_SETTINGS_ORDER = 190
 
 /** Contract version the provider implements: contribution plus capability-list metadata. */

@@ -16,10 +16,10 @@
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package:
   en: 2866da93297173ef
-  zh: fcad3995d2b5427a
+  zh: 611d65d253be7594
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package/installing-a-bundle:
   en: 1fc6c5c2a54d8db4
-  zh: 9e53f5164e2b7161
+  zh: f2fa93f6ef5f4676
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package/updating-a-bundle:
   en: 49301556753cf744
   zh: 66f6bb92c1675853
@@ -31,28 +31,28 @@
   zh: ee3861ebf41edf97
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package/configuration-pages:
   en: 501cc3aaee34ea6c
-  zh: 36599c3a716fb4f2
+  zh: d4879ac76e8fe09a
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package/detail-page-extension-points:
   en: 16dbfb0ab558c951
-  zh: adf098c0751a7144
+  zh: 5029974939f1c13e
 /deepseek-ai-dsh-client-ui-plugin-manager/use-this-package/page-tabs:
-  en: cf6bb3795712c2ac
-  zh: 387179d7bd4b1b2f
+  en: 53f7cdfbe8f34046
+  zh: f5f971ab8196f4fc
 /deepseek-ai-dsh-client-ui-plugin-manager/understand-the-implementation:
   en: 203168fc87e939bd
-  zh: 72d0ccd2c54f3f44
+  zh: 5264f029ce0d1209
 /deepseek-ai-dsh-client-ui-plugin-manager/understand-the-implementation/registration:
   en: 31d620d11f7f20bb
-  zh: 1d8b7d42377fb2c7
+  zh: ab6c9de0c871921f
 /deepseek-ai-dsh-client-ui-plugin-manager/understand-the-implementation/the-store:
   en: ef7ab41b4119c7b9
   zh: 3166661bf84415e5
 /deepseek-ai-dsh-client-ui-plugin-manager/understand-the-implementation/configuration-slots:
   en: 90c65cdeb6e272c4
-  zh: 6a6c5a4cff1ab1cc
+  zh: c38c4a7b0730a13e
 /deepseek-ai-dsh-client-ui-plugin-manager/further-exploration:
   en: f9a42dfed0360d6a
-  zh: 455a70bcb6c69624
+  zh: 5abfb235943888b1
 /deepseek-ai-dsh-client-ui-plugin-manager/model-experience:
   en: 8dcc6c6fbfb567d2
   zh: 43690ae350f1d6a7
@@ -61,7 +61,7 @@
   zh: 2064958b0754647e
 /deepseek-ai-dsh-client-ui-plugin-manager/known-limitations-and-deferred-work:
   en: 59bdd1e0bab0001a
-  zh: e3c96402be2e0687
+  zh: 4ee618249a00f2ec
 /deepseek-ai-dsh-client-ui-plugin-manager/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
-  zh: 3bb0c20c93f16f98
+  zh: 3d4d9e943a69d422

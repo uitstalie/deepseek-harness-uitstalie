@@ -9,6 +9,9 @@ const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 const INTERNAL_TOKEN = '@deepseek-ai/dsh-token-calculator'
 const HOME_BUNDLE = '@deepseek-ai/dsh-uitstalie-home-backup'
 const INTERNAL_HOME = '@deepseek-ai/dsh-home-backup'
+const MEMORY_BUNDLE = '@deepseek-ai/dsh-uitstalie-memory'
+const INTERNAL_MEMORY = '@deepseek-ai/dsh-memory'
+const INTERNAL_UI_MEMORY = '@deepseek-ai/dsh-client-ui-memory'
 
 interface Manifest {
   readonly name?: string
@@ -43,6 +46,12 @@ describe('self-developed plugin bundles', () => {
       dir: 'packages/uitstalie/home-backup-bundle',
       name: HOME_BUNDLE,
       dependencies: [INTERNAL_HOME],
+    })
+    const memory = PLUGIN_BUNDLES.find(bundle => bundle.name === MEMORY_BUNDLE)
+    expect(memory).toEqual({
+      dir: 'packages/uitstalie/memory-bundle',
+      name: MEMORY_BUNDLE,
+      dependencies: [INTERNAL_MEMORY, INTERNAL_UI_MEMORY],
     })
     for (const bundle of PLUGIN_BUNDLES) {
       const manifest = readJson(`${bundle.dir}/package.json`)
@@ -116,6 +125,9 @@ describe('self-developed plugin bundles', () => {
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_TOKEN)
       expect(Object.keys(dependencies)).not.toContain(HOME_BUNDLE)
       expect(Object.keys(dependencies)).not.toContain(INTERNAL_HOME)
+      expect(Object.keys(dependencies)).not.toContain(MEMORY_BUNDLE)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_MEMORY)
+      expect(Object.keys(dependencies)).not.toContain(INTERNAL_UI_MEMORY)
     }
     for (const path of [
       'packages/bundle/base/cordis.patch.uitstalie.yml',
@@ -126,6 +138,10 @@ describe('self-developed plugin bundles', () => {
       expect(patch).not.toContain('id: token-calculator')
       expect(patch).not.toContain(`'${INTERNAL_HOME}'`)
       expect(patch).not.toContain('id: home-backup')
+      expect(patch).not.toContain(`'${INTERNAL_MEMORY}'`)
+      expect(patch).not.toContain(`'${INTERNAL_UI_MEMORY}'`)
+      expect(patch).not.toContain('id: memory')
+      expect(patch).not.toContain('id: ui-memory')
     }
     const cli = readJson('apps/cli/package.json')
     expect(cli.files).toContain('plugin-packages/*.tgz')
@@ -140,6 +156,58 @@ describe('self-developed plugin bundles', () => {
     expect(existsSync(join(ROOT, 'packages/uitstalie/home-backup-bundle/icon.svg'))).toBe(true)
     for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
       const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/home-backup-bundle/locale/${language}.json`), 'utf8')) as {
+        meta?: { title?: string; description?: string }
+      }
+      expect(locale.meta?.title).toEqual(expect.any(String))
+      expect(locale.meta?.description).toEqual(expect.any(String))
+    }
+  })
+
+  it('packages memory with its FWK core requirement, retained internal packages, and plugin-owned memory directory', () => {
+    const manifest = readJson('packages/uitstalie/memory-bundle/package.json')
+    expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
+    expect(manifest.dsh?.bundle?.cleanup).toEqual([{
+      id: 'memory-data',
+      path: 'memory',
+      kind: 'directory',
+      title: {
+        en: 'Global memory store, archive, and migration records',
+        zh: '全局记忆存储、归档与迁移记录',
+      },
+    }])
+    expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
+    expect(manifest.dependencies).toEqual({ [INTERNAL_MEMORY]: 'workspace:*', [INTERNAL_UI_MEMORY]: 'workspace:*' })
+    expect(manifest.bundledDependencies).toEqual([INTERNAL_MEMORY, INTERNAL_UI_MEMORY])
+    const patch = readFileSync(join(ROOT, 'packages/uitstalie/memory-bundle/cordis.patch.yml'), 'utf8')
+    expect(patch).toContain("- id: memory\n      name: '@deepseek-ai/dsh-memory'")
+    expect(patch).toContain("- id: ui-memory\n      name: '@deepseek-ai/dsh-client-ui-memory'")
+    expect(patch.match(/id: memory/gu)).toHaveLength(1)
+    expect(patch.match(/id: ui-memory/gu)).toHaveLength(1)
+    const internalMemory = readJson('packages/uitstalie/memory/package.json')
+    expect(internalMemory.name).toBe(INTERNAL_MEMORY)
+    expect(internalMemory.version).toBe(manifest.version)
+    expect(internalMemory.files).toContain('lib/index.js')
+    const internalUi = readJson('packages/uitstalie/ui-memory/package.json')
+    expect(internalUi.name).toBe(INTERNAL_UI_MEMORY)
+    expect(internalUi.version).toBe(manifest.version)
+    expect(internalUi.files).toContain('lib/client.js')
+    const uiIndex = readFileSync(join(ROOT, 'packages/uitstalie/ui-memory/src/client/index.ts'), 'utf8')
+    expect(uiIndex).toContain("'plugins.bundle.config'")
+    expect(uiIndex).toContain('MEMORY_BUNDLE_PACKAGE')
+    expect(uiIndex).not.toContain("'settings.section'")
+    expect(readFileSync(join(ROOT, 'packages/uitstalie/ui-memory/src/section.ts'), 'utf8'))
+      .toContain(`MEMORY_BUNDLE_PACKAGE = '${MEMORY_BUNDLE}'`)
+  })
+
+  it('carries the display metadata and icon the tarball descriptor embeds for memory', () => {
+    const manifest = readJson('packages/uitstalie/memory-bundle/package.json') as Manifest & {
+      readonly icon?: string
+    }
+    expect(manifest.icon).toBe('./icon.svg')
+    expect(existsSync(join(ROOT, 'packages/uitstalie/memory-bundle/icon.svg'))).toBe(true)
+    for (const language of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+      const locale = JSON.parse(readFileSync(join(ROOT, `packages/uitstalie/memory-bundle/locale/${language}.json`), 'utf8')) as {
         meta?: { title?: string; description?: string }
       }
       expect(locale.meta?.title).toEqual(expect.any(String))

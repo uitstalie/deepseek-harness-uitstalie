@@ -1,0 +1,6 @@
+# 大肥鱼 memory 自研内置插件 bundle：把保留的内部 memory 与 ui-memory 包作为一层可拆装插件插入。
+- insert:
+    - id: memory
+      name: '@deepseek-ai/dsh-memory'
+    - id: ui-memory
+      name: '@deepseek-ai/dsh-client-ui-memory'

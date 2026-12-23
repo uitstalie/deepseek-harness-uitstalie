@@ -35,6 +35,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` without a requirement edge | `dsh.bundle.patch` rows |
 | [`llm-plus`](llm-plus/README.md) | Self-owned multi-protocol LLM adapter with OAuth flows and live-configured routes | registers on `ctx.llm` |
 | [`memory`](memory/README.md) | Global-only memory capability: fixed prompt section, the `memory_write`/`memory_forget`/`memory_search` tools, `$DSH_HOME/memory/GLOBAL.md` with its archive, and the legacy-file migration command | registers on `ctx.dafeiyu` |
+| [`memory-bundle`](memory-bundle/README.md) | Dafeiyu memory self-developed built-in plugin bundle composing `memory` and `ui-memory` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`models-dev`](models-dev/README.md) | models.dev catalog service: startup fetch, disk-cache fallback, route defaults, and extra request params | `ctx.modelsDev` |
 | [`models`](models/README.md) | FWK models self-developed built-in plugin bundle composing `models-dev`, `llm-plus`, and `ui-models-dev` as one removable plugin | `dsh.bundle.patch` rows |
 | [`personality`](personality/README.md) | Personality capability provider: the global `PERSONALITY.md`, `OUTPUT_STYLE.yaml` and `WRITING_RULES.yaml`, three prompt sections, and the analyze/apply tools | registers on `ctx.dafeiyu` |
@@ -46,7 +47,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules`, `manage_skills`, and `workspace_index`) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker over named files | registers on `ctx.tools` |
 | [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK core bundle page carrying the capability list, organizer switches, and provider plugin-page links | `plugins.bundle.config` |
-| [`ui-memory`](ui-memory/README.md) | Memory settings section that edits the provider's volatile window, retention, budget and summary-model fields | settings section |
+| [`ui-memory`](ui-memory/README.md) | Memory plugin page that edits the provider's volatile window, retention, budget and summary-model fields | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.md) | Output-style and writing-rules settings sections backed by the personality Remote namespace | settings section |
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |

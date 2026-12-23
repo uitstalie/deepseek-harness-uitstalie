@@ -23,14 +23,14 @@ English | [中文](README.zh.md)
 
 ## Use this package
 
-Mount the provider in the same web profile patch layer that mounts the organizer, after the `dafeiyu` row:
+The self-developed memory bundle patch inserts the provider after the `dafeiyu` row provisioned by FWK core:
 
 ```yaml
 - id: memory
   name: '@deepseek-ai/dsh-memory'
 ```
 
-The legacy configuration fields (`detail`, `brief`, `forget`, `sessions`, `maxBytes`, `maxEntries`, `openTtlDays`, `filesTtlDays`, `supersessionMinSharedTags`, `summarizationProvider`, `summarizationModel`, `summarizeEveryTurns`) are still validated on load so an existing row fails loudly instead of being ignored, but no live path reads them. The global file's whole-file limit is fixed at 8 KiB.
+The legacy configuration fields (`detail`, `brief`, `forget`, `sessions`, `maxBytes`, `maxEntries`, `openTtlDays`, `filesTtlDays`, `supersessionMinSharedTags`, `summarizationProvider`, `summarizationModel`, `summarizeEveryTurns`) are still validated on load so an existing row fails loudly instead of being ignored, but no live path reads them. The global file's whole-file limit is fixed at 8 KiB. The provider's `ui-memory` settings page is registered on the memory bundle page; the bundle's `dsh.bundle.cleanup` offers the bundle-owned `$DSH_HOME/memory` directory as an optional, default-kept cleanup item containing `GLOBAL.md`, `GLOBAL.archive.md`, and migration records. Workspace `.dsh/memory` files are shared project data and are never offered for deletion.
 
 The migration is a human command; it never runs on plugin load and never touches a real home on its own:
 

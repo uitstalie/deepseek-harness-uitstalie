@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-memory/README.md
 /:
-  en: 26a1b50f42c59a7c
-  zh: 8ee5ca65f7cd800e
+  en: f57da075a4ecf77a
+  zh: 9bae69ebfd79c584
 /deepseek-ai-dsh-client-ui-memory:
   en: 86a25aa60ecf3c93
   zh: c0f25f3e3be30c0c
 /deepseek-ai-dsh-client-ui-memory/summary:
-  en: 41c5346609186b37
-  zh: 5a7bb254aa2e6e7f
+  en: f63603b55070d616
+  zh: 95c4b44821fc6dd9
 /deepseek-ai-dsh-client-ui-memory/table-of-contents:
   en: 122f0d41696980b1
   zh: 528864635b577290
 /deepseek-ai-dsh-client-ui-memory/use-this-package:
-  en: d34a48df88b96650
-  zh: fe46991bffe04205
+  en: 88f3e325d691152e
+  zh: 6f514d90d54059c1
 /deepseek-ai-dsh-client-ui-memory/understand-the-implementation:
-  en: 02690f87404d98cd
-  zh: 1432846d359e3a53
+  en: d7fe3413db7cca48
+  zh: 5126b773a8efa2ee
 /deepseek-ai-dsh-client-ui-memory/model-experience:
   en: 35d8da6bce59c009
   zh: d4d4126abad45627
@@ -27,8 +27,8 @@
   en: ca75c51c89c2c9b0
   zh: 2064958b0754647e
 /deepseek-ai-dsh-client-ui-memory/known-limitations-and-deferred-work:
-  en: 043451987b940c2a
-  zh: 07b7764661ed84d5
+  en: c7780dde47c1986c
+  zh: bc9fd4e7034c3700
 /deepseek-ai-dsh-client-ui-memory/known-limitations-and-deferred-work/dev-note:
   en: 0a1253c6f7b5e8b9
   zh: 9f56528562c7c914
