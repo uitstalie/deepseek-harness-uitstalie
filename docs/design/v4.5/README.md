@@ -6,6 +6,8 @@ English | [中文](README.zh.md)
 
 > 2026-12-24: the user decided and the implementation shipped the generic contribution organizer and read-only doctor diagnostic: the capability list and generic capability gate are deleted, `dafeiyu` provides only the generic contribution interface, each feature's main switch lives in its owning plugin's own logic or settings, and doctor exposes the `doctor` tool and `/doctor` command over one read-only core. Audit report P1 item 1 is withdrawn, and later recommendations about the capability gate or its switches no longer apply. Design: [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md).
 
+> 2026-12-24: the user decided to add knowledge refresh and global memory refresh to V4.5 FWK: `refresh` would retire superseded knowledge only in the caller's own workspace and `refresh_global` only in global memory, each with read-only scan, propose of pending candidates, and explicit apply. This is design only and no implementation is authorized. Design draft: [Knowledge refresh and global memory refresh](knowledge-refresh-and-refresh-global.md).
+
 ## Optimization items
 
 Items deferred to v4.5 for evaluation. Recording an item here neither changes the v4 conclusions nor changes the current tool face.
@@ -49,6 +51,12 @@ Items deferred to v4.5 for evaluation. Recording an item here neither changes th
 - Status: implemented | 2026-12-24 | User decision: delete the capability list and generic capability gate, move each feature's main switch to its owning plugin, and add the two shared-core read-only doctor entries.
 - Decisions: `fwk/dafeiyu` accepts and wires only generic contributions (prompt sections, tools, agent and turn hooks, disposal, scope) and has no feature gate, feature configuration, display metadata, or concrete feature rule; the Plugins page plugin row is the only main enable entry; the persona default-off behavior is owned by the `persona-card` row's own `enabled` configuration and settings page while `director` keeps its default behavior; the FWK core page keeps only `.dsh` settings and rules browsing; the doctor core is assembled by FWK core and the `doctor` tool and `/doctor` command share one read-only structured report; legacy `dafeiyu.capabilities` configuration neither blocks startup nor takes effect, and the startup log and doctor report name the stale keys.
 - Document: [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md). Audit report P1 item 1 is marked withdrawn; other audit findings stay pending.
+
+### Knowledge refresh and global memory refresh
+
+- Status: design draft pending user review | 2026-12-24 | Design only; no implementation is authorized.
+- Decisions: V4.5 FWK adds `refresh` beside the read-only doctor for the caller's own workspace and a separate `refresh_global` for `$DSH_HOME/memory`; cleanup first lists candidates and evidence read-only and writes only on explicit apply of selected candidates; no automatic cleanup or confirmation-card system is added. Provenance checks and conditional domain writes are designed for rules, skills, terms, and active global memory entries; archive-first retirement keeps manual recovery.
+- Document: [Knowledge refresh and global memory refresh](knowledge-refresh-and-refresh-global.md). The draft records the proposed scope, evidence strength, tool protocol, open points for user confirmation, and the future implementation verification plan.
 
 ## Review items
 

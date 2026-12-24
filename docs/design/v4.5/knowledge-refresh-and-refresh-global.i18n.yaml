@@ -1,0 +1,85 @@
+# Bilingual-pair consistency record for knowledge-refresh-and-refresh-global.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/knowledge-refresh-and-refresh-global.md
+/knowledge-refresh-and-global-memory-refresh:
+  en: 2e54e677e6620f4c
+  zh: 906841dd11a97fc4
+/knowledge-refresh-and-global-memory-refresh/user-decisions:
+  en: 23879e0ce0b4c24e
+  zh: 76a0b39aa7c8e22c
+/knowledge-refresh-and-global-memory-refresh/status-and-non-goals:
+  en: 0baf2c85f7935475
+  zh: 76553b4297123a09
+/knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals:
+  en: 202e60da9fadcecc
+  zh: 927a0ced9cc2180f
+/knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals/what-refresh-may-retire:
+  en: 24e60f4b4f207b92
+  zh: 393b6080fa4c3a3d
+/knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals/content-outside-refresh:
+  en: 35e087ff8dfd4d5c
+  zh: 335e82a55a8cd5b0
+/knowledge-refresh-and-global-memory-refresh/division-of-responsibility:
+  en: 5ade81f065401aa5
+  zh: 5879ec0110119d5b
+/knowledge-refresh-and-global-memory-refresh/evidence-and-judgment-strength:
+  en: 05bbb8b4e3bac058
+  zh: 8fecc83d2f5be2e0
+/knowledge-refresh-and-global-memory-refresh/evidence-and-judgment-strength/accepted-evidence:
+  en: dc98422d7aab7353
+  zh: 10ee8bc50eaea765
+/knowledge-refresh-and-global-memory-refresh/evidence-and-judgment-strength/when-retirement-is-allowed:
+  en: 8855ad4a7db28834
+  zh: a8c2af58888b0eee
+/knowledge-refresh-and-global-memory-refresh/tool-protocol:
+  en: 6385a74c96f06b81
+  zh: 136b51d929fca625
+/knowledge-refresh-and-global-memory-refresh/tool-protocol/shared-operations:
+  en: 2763dbaeeee17e6d
+  zh: 55601d41b3c86c6b
+/knowledge-refresh-and-global-memory-refresh/tool-protocol/candidate-record-and-lifetime:
+  en: 3f76d79a8f2aff5c
+  zh: 9071f381fba34387
+/knowledge-refresh-and-global-memory-refresh/tool-protocol/refresh:
+  en: ae1621727672151c
+  zh: f8d0537c84479f0a
+/knowledge-refresh-and-global-memory-refresh/tool-protocol/refresh-global:
+  en: 25446f17390400d8
+  zh: aa2c298ae6cb87eb
+/knowledge-refresh-and-global-memory-refresh/ownership-and-availability:
+  en: 65552dae6ce6c642
+  zh: e785d579fcda3f24
+/knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery:
+  en: 5157be5c98025c03
+  zh: ddfb9d15f57ba10f
+/knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/local-workspace-entries:
+  en: 5575fe50c2fee4a2
+  zh: 6c674da49913f605
+/knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/global-memory-entries:
+  en: 193a0cda779a1a96
+  zh: 017a56636a5e4a95
+/knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/per-item-results:
+  en: ef3f1e2ba237f747
+  zh: 521254fbbad6449b
+/knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/audit-and-manual-restore:
+  en: ddf2a0f905619411
+  zh: 92dd2d58cbd90fa2
+/knowledge-refresh-and-global-memory-refresh/safety-and-concurrency:
+  en: 5c079959d9455e32
+  zh: 924938ca9dc1b51b
+/knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives:
+  en: 7f68d4a4023ba839
+  zh: 3808221a821ffc42
+/knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/existing-primitives-reused:
+  en: 199aef9d8b5b6425
+  zh: 205a57b5208e09a7
+/knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/primitives-still-missing:
+  en: 2b93c7cc4dadc52a
+  zh: f45ef8fe05ef3f5a
+/knowledge-refresh-and-global-memory-refresh/open-points-for-user-confirmation:
+  en: bb0f8773dabea74e
+  zh: 5d9817d71383cd7c
+/knowledge-refresh-and-global-memory-refresh/verification-plan-for-implementation:
+  en: 0a253507deab148d
+  zh: 0a758917f971bd35

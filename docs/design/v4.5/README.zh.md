@@ -6,6 +6,8 @@
 
 > 2026-12-24：用户决定并已实施通用贡献组织者与只读 doctor 诊断：删除能力列表与通用能力门，`dafeiyu` 只提供通用贡献接口，各功能主开关走所属插件自己的逻辑或设置，doctor 提供 `doctor` 工具与 `/doctor` 命令两个同源只读入口；审计报告 P1 第一条随之撤回，涉及能力门或开关的后续改进方向不再适用。设计见 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。
 
+> 2026-12-24：用户决定为 V4.5 FWK 新增知识 refresh 与全局记忆 refresh：`refresh` 只让调用者所在工作区的过期知识退场，`refresh_global` 只处理全局记忆，两者都先只读 scan、提出待审候选，再显式 apply。本文只是设计，不授权实现。设计草案见 [知识 refresh 与全局记忆 refresh_global](knowledge-refresh-and-refresh-global.zh.md)。
+
 ## 优化项
 
 暂缓到 v4.5 评估的事项。在此登记既不改 v4 结论，也不改当前工具面。
@@ -49,6 +51,12 @@
 - 状态：已实施｜2026-12-24｜用户决定删除能力列表与通用能力门，改由各插件自管开关，并新增同源只读 doctor 双入口。
 - 决定：`fwk/dafeiyu` 只接收与装配通用贡献（提示词段、工具、agent/turn 钩子、释放、作用域），不持有功能门、功能配置、显示元数据或具体功能规则；Plugins 页插件行是唯一主启用入口，persona 默认关闭语义由 `persona-card` 行自己的 `enabled` 配置与设置页控制，director 保持默认行为；FWK core 页只保留 `.dsh` 设置与规则浏览；doctor 核心由 FWK core 装配，`doctor` 工具与 `/doctor` 命令共用同一份只读结构化报告；旧 `dafeiyu.capabilities` 配置不阻断启动、不再生效，并由启动日志与 doctor 报告陈旧键名。
 - 文档：[通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。审计报告 P1 第一条已标注撤回，其他审计发现保持待处理。
+
+### 知识 refresh 与全局记忆 refresh_global
+
+- 状态：设计草案，待用户审阅｜2026-12-24｜只做设计，不授权实现。
+- 决定：V4.5 FWK 在只读 doctor 之外为调用者所在工作区新增 `refresh`，并为 `$DSH_HOME/memory` 新增单独的 `refresh_global`；清理先只读列出候选与证据，只有显式 apply 选中的候选才写入；不新增自动清理或确认卡片系统。规则、技能、术语与活动全局记忆条目的来源校验和条件领域写入已设计；先归档后退场保留人工恢复能力。
+- 文档：[知识 refresh 与全局记忆 refresh_global](knowledge-refresh-and-refresh-global.zh.md)。草案记录拟议范围、证据强度、工具协议、待用户确认的开放点与未来实施的验证计划。
 
 ## 审查项
 
