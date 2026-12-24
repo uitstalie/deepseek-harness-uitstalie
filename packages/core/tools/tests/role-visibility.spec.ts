@@ -24,7 +24,6 @@ const MATRIX: Readonly<Record<string, AgentRole>> = {
   memory_write: 'agent',
   memory_forget: 'agent',
   workspace_sessions: 'subagent',
-  workspace_intents: 'subagent',
   workspace_tasks: 'subagent',
   workspace_message: 'subagent',
   workspace_artifacts: 'subagent',
@@ -87,9 +86,9 @@ test('the registry exposes the approved full matrix for subagent, agent, and sup
   expect(names('super')).toEqual(expected('super'))
   // This spec snapshots the approved matrix, not any one capability's wiring. The JIRA product
   // is retired; `read_inputs` is the remaining super-only tool.
-  expect(names('subagent')).toHaveLength(19)
-  expect(names('agent')).toHaveLength(33)
-  expect(names('super')).toHaveLength(34)
+  expect(names('subagent')).toHaveLength(18)
+  expect(names('agent')).toHaveLength(32)
+  expect(names('super')).toHaveLength(33)
   expect(names('agent').filter(name => !names('subagent').includes(name))).toEqual([
     'manage_rules', 'manage_skills', 'memory_forget', 'memory_write', 'personality_apply', 'plugin_manager', 'schedule_create', 'schedule_edit',
     'schedule_list', 'schedule_view', 'subagent', 'subagent_fork',

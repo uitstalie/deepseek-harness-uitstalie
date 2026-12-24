@@ -615,7 +615,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-home-backup` | yes | Scheduled snapshots of the harness home: sessions, storages, and profile configuration copied outside $DSH_HOME with a retention window |
 | `@deepseek-ai/dsh-llm-plus` | yes | models.dev catalog extension for the pi-ai adapter: contributes models.dev provider models through the piAiCatalogs seam |
 | `@deepseek-ai/dsh-memory` | yes | Global memory capability provider: the cross-workspace GLOBAL.md store, the memory_write/memory_forget/memory_search tools, and the one-time migration of legacy per-workspace memory files |
-| `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog service: startup fetch with disk-cache TTL fallback, harness-shaped model defaults, and a user-facing write location for extra request params |
+| `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog and host route service: cached catalog lookup, provider defaults, draft validation, materialization, conditional route/credential batch commit, and the models_route agent tool |
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |
 | `@deepseek-ai/dsh-personality` | yes | Personality capability provider: the global PERSONALITY.md profile, output-style and writing-rules configuration, three stable system-prompt sections, and the read-only personality_analyze plus root-only personality_apply tool owning both global personality files |
 | `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
@@ -624,7 +624,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-tool-dsh-store` | yes | The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service |
 | `@deepseek-ai/dsh-tool-writing-lint` | no | Model-facing writing_lint tool: word, sentence, and structure checks from a bundled rules.yaml |
 | `@deepseek-ai/dsh-workspace-storage` | no | Built-in workspace storage component: the workspace-route backend, dual-write mirror, migration helpers, and active-work removal guard used by the base composition |
-| `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, intent cards, messages, and artifact references scoped to one registered workspace |
+| `@deepseek-ai/dsh-workspace-tools` | yes | Workspace information toolset: sessions, dispatch tasks, messages, and artifact references scoped to one registered workspace |
 
 ## web
 

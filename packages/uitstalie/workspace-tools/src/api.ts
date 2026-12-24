@@ -3,12 +3,11 @@
  *
  * The provider registers one contribution with the dafeiyu organizer, which wires
  * its tools onto every agent, and provides the `ctx.workspaceTasks` service so
- * a trusted in-process caller records the same task, validated against its
- * intent card when the task references one, instead of a
- * second list. `ctx.workspaceDecisions` records a dispatch another package makes
+ * a trusted in-process caller records the same task instead of a second list.
+ * `ctx.workspaceDecisions` records a dispatch another package makes
  * itself, and `ctx.workspaceDispatchRelations` answers whether one Session
  * dispatched into another. It owns no records of its
- * own beyond the task, message, intent, and artifact state under
+ * own beyond the task, message, and artifact state under
  * `$DSH_HOME/workspaces/`; sessions come from the session store, workspaces
  * from the workspace registry, and artifact content from the workspace
  * directory.

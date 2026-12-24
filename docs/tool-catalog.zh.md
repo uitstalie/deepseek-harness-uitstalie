@@ -57,7 +57,7 @@
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
@@ -3477,669 +3477,6 @@ Read or write the state card of one dispatch task. `read` returns the card and i
 Source: [`packages/uitstalie/workspace-tools/src/context.ts`](../packages/uitstalie/workspace-tools/src/context.ts)
 
 
-### `workspace_intents`
-
-创建、读取、确认与更正经由工作区 intent 卡片：一张记录用户请求的卡片，其中每个 goal、acceptance、boundary 与 output-form 条目都标注为用户原话、指名的文档或推断。`create` 由这些标注推出状态：全部可追溯为 `active`，含推断则为 `proposed` 并附带一次合并的确认请求。`confirm` 记录该确认；`correct` 追加新版本并取代上一版。`history` 列出版本，`metrics` 汇总派发对齐情况。读取对所有 agent 开放；`create`、`confirm`、`correct` 向卡片所在工作区的 agent 开放，跨工作区写入需要 super agent。调用者的工作区是默认作用域。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "action": {
-      "type": "string",
-      "description": "Action to run.",
-      "enum": [
-        "create",
-        "get",
-        "confirm",
-        "correct",
-        "history",
-        "metrics"
-      ]
-    },
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-    },
-    "version": {
-      "type": "integer",
-      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-    },
-    "requestId": {
-      "type": "string",
-      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-    },
-    "rawUserText": {
-      "type": "string",
-      "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
-    },
-    "items": {
-      "type": "object",
-      "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
-      "additionalProperties": false,
-      "properties": {
-        "goal": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string",
-                "description": "Item text; verbatim for `user-verbatim`."
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "description": "Workspace-relative document path."
-                  },
-                  "heading": {
-                    "type": "string",
-                    "description": "Heading inside that document."
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string",
-                "description": "Why an `inference` item was inferred."
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "acceptance": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "boundaries": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "outputForm": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        }
-      }
-    },
-    "sourceSessionId": {
-      "type": "string",
-      "description": "Session where the user stated the request; defaults to the calling session."
-    },
-    "sourceTurn": {
-      "type": "integer",
-      "description": "Turn where the user stated the request; defaults to the calling session's current turn."
-    },
-    "decision": {
-      "type": "string",
-      "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
-      "enum": [
-        "confirm",
-        "reject"
-      ]
-    },
-    "note": {
-      "type": "string",
-      "description": "Optional note recorded with a confirmation or rejection."
-    },
-    "reason": {
-      "type": "string",
-      "description": "Why the correction was made; required by `correct`."
-    },
-    "correctionText": {
-      "type": "string",
-      "description": "The user's correcting words, verbatim, when the correction came from the user."
-    },
-    "taskId": {
-      "type": "string",
-      "description": "Task the correction is attributed to; its task type feeds the metrics."
-    },
-    "taskType": {
-      "type": "string",
-      "description": "Six-category task type to attribute the correction to, when no task is named.",
-      "enum": [
-        "analysis-diagnosis",
-        "fix",
-        "test-verification",
-        "migration-deployment",
-        "design-document",
-        "other"
-      ]
-    },
-    "cursor": {
-      "type": "string",
-      "description": "Cursor a previous page returned; omit for the first page."
-    },
-    "limit": {
-      "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
-    }
-  },
-  "required": [
-    "action"
-  ]
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_confirm`
-
-确认或拒绝 intent 卡片中处于 proposed 的部分。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-    },
-    "version": {
-      "type": "integer",
-      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-    },
-    "decision": {
-      "type": "string",
-      "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
-      "enum": [
-        "confirm",
-        "reject"
-      ]
-    },
-    "note": {
-      "type": "string",
-      "description": "Optional note recorded with a confirmation or rejection."
-    },
-    "requestId": {
-      "type": "string",
-      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_correct`
-
-追加一版更正后的 intent 卡片。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-    },
-    "version": {
-      "type": "integer",
-      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-    },
-    "correctionText": {
-      "type": "string",
-      "description": "The user's correcting words, verbatim, when the correction came from the user."
-    },
-    "reason": {
-      "type": "string",
-      "description": "Why the correction was made; required by `correct`."
-    },
-    "taskId": {
-      "type": "string",
-      "description": "Task the correction is attributed to; its task type feeds the metrics."
-    },
-    "taskType": {
-      "type": "string",
-      "description": "Six-category task type to attribute the correction to, when no task is named.",
-      "enum": [
-        "analysis-diagnosis",
-        "fix",
-        "test-verification",
-        "migration-deployment",
-        "design-document",
-        "other"
-      ]
-    },
-    "requestId": {
-      "type": "string",
-      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_create`
-
-把用户的请求记录为一张 intent 卡片。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "rawUserText": {
-      "type": "string",
-      "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
-    },
-    "items": {
-      "type": "object",
-      "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
-      "additionalProperties": false,
-      "properties": {
-        "goal": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string",
-                "description": "Item text; verbatim for `user-verbatim`."
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "description": "Workspace-relative document path."
-                  },
-                  "heading": {
-                    "type": "string",
-                    "description": "Heading inside that document."
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string",
-                "description": "Why an `inference` item was inferred."
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "acceptance": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "boundaries": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        },
-        "outputForm": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "user-verbatim",
-                  "user-anchor",
-                  "inference"
-                ]
-              },
-              "anchor": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "path": {
-                    "type": "string"
-                  },
-                  "heading": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "path"
-                ]
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "text",
-              "source"
-            ]
-          }
-        }
-      }
-    },
-    "sourceSessionId": {
-      "type": "string",
-      "description": "Session where the user stated the request; defaults to the calling session."
-    },
-    "sourceTurn": {
-      "type": "integer",
-      "description": "Turn where the user stated the request; defaults to the calling session's current turn."
-    },
-    "requestId": {
-      "type": "string",
-      "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_get`
-
-读取某个 intent 卡片版本。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-    },
-    "version": {
-      "type": "integer",
-      "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_history`
-
-列出已记录的 intent 卡片版本。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-    },
-    "cursor": {
-      "type": "string",
-      "description": "Cursor a previous page returned; omit for the first page."
-    },
-    "limit": {
-      "type": "integer",
-      "description": "Page size, 1 to 100; defaults to 20."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
-### `workspace_intents_metrics`
-
-汇总派发相对 intent 卡片的对齐情况。
-
-```json
-{
-  "type": "object",
-  "properties": {
-    "workspace": {
-      "type": "string",
-      "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-    }
-  }
-}
-```
-
-Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitstalie/workspace-tools/src/intents.ts)
-
 ### `workspace_judgment`
 
 记录你没有派发而自行作出的判断：你自己开始工作而没有委派，或你决定不派发。只为一个会改变后来读者理解的决策写行：决策台账不是流水账，每个转瞬即逝的念头都记一行会埋没重要的行。写明你当时回答的问题、你最终的结论，以及理由。该行可通过 `workspace_tasks` 的 `action: "decisions"` 按工作区、Session 与轮次重新找到；被拒绝的写入会显式失败，绝不静默。
@@ -4577,7 +3914,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`run` 与 `start` 接受结构化 `handover` 对象（`oldSessionId`、`whatToCheck`、`completed`、`state`、`keyPaths`、`nextStep`），由它生成新 Session 的首条任务；两者都回 `scope: { requested, resolved, defaulted }`，带 `taskId` 的派发必须覆盖该任务的验收点。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session（不涉及 intent 卡片）；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
+列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`run` 与 `start` 接受结构化 `handover` 对象（`oldSessionId`、`whatToCheck`、`completed`、`state`、`keyPaths`、`nextStep`），由它生成新 Session 的首条任务；两者都回 `scope: { requested, resolved, defaulted }`，带 `taskId` 的派发必须覆盖该任务的验收点。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
 
 ```json
 {
@@ -5309,7 +4646,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_tasks`
 
-创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选：`taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查，并且是通往 `done` 的唯一路径。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
+创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选：`taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。任务 brief 直接记录。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 追加执行方报告，是通往 `done` 的唯一路径。`create` 会同时写出该任务的状态卡；`done` 回执引用它依据的 `stateVersion`（由 `workspace_context` 读取），状态卡已前进时标记 `stale`，但不阻断。状态卡上线前创建的任务改引 `task.updatedAt`（参数 `taskUpdatedAt`），并由该回执生成第 1 版。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
 
 ```json
 {
@@ -5381,7 +4718,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "acceptance": {
       "type": "array",
-      "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+      "description": "Checkable acceptance points; optional, defaults to none.",
       "items": {
         "type": "string"
       }
@@ -5395,159 +4732,9 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "outputForm": {
       "type": "array",
-      "description": "Expected deliverable items the card's output form requires.",
+      "description": "Expected deliverable items of the task brief.",
       "items": {
         "type": "string"
-      }
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
-    },
-    "intentVersion": {
-      "type": "integer",
-      "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
-    },
-    "coverage": {
-      "type": "array",
-      "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "point": {
-            "type": "string",
-            "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
-          },
-          "brief": {
-            "type": "string",
-            "description": "Exact text of the task-brief item that covers the point."
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "point",
-          "brief"
-        ]
-      }
-    },
-    "nonCoverage": {
-      "type": "array",
-      "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "point": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "point",
-          "reason"
-        ]
-      }
-    },
-    "alignment": {
-      "type": "object",
-      "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
-      "additionalProperties": false,
-      "properties": {
-        "intentId": {
-          "type": "string",
-          "description": "Card the checklist checks; defaults to the task's card and must match it."
-        },
-        "intentVersion": {
-          "type": "integer",
-          "description": "Card version the checklist checks; defaults to the task's version and must match it."
-        },
-        "acceptance": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "satisfied",
-                  "not_satisfied",
-                  "out_of_scope"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        },
-        "boundaries": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "respected",
-                  "violated"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        },
-        "outputForm": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "matched",
-                  "not_matched"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        }
       }
     },
     "taskType": {
@@ -5589,7 +4776,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     },
     "taskUpdatedAt": {
       "type": "string",
-      "description": "`receipt`: a cardless task's `task.updatedAt`; required on `done`."
+      "description": "`receipt`: a task without a state card's `task.updatedAt`; required on `done` for such a task."
     },
     "requestId": {
       "type": "string",
@@ -5614,7 +4801,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 
 ### `workspace_tasks_create`
 
-创建一个派发任务，可选地挂到生效的 intent 卡片上。
+根据任务 brief 创建一个派发任务。
 
 ```json
 {
@@ -5654,7 +4841,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
     },
     "acceptance": {
       "type": "array",
-      "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+      "description": "Checkable acceptance points; optional, defaults to none.",
       "items": {
         "type": "string"
       }
@@ -5668,62 +4855,9 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
     },
     "outputForm": {
       "type": "array",
-      "description": "Expected deliverable items the card's output form requires.",
+      "description": "Expected deliverable items of the task brief.",
       "items": {
         "type": "string"
-      }
-    },
-    "intentId": {
-      "type": "string",
-      "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
-    },
-    "intentVersion": {
-      "type": "integer",
-      "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
-    },
-    "coverage": {
-      "type": "array",
-      "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "point": {
-            "type": "string",
-            "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
-          },
-          "brief": {
-            "type": "string",
-            "description": "Exact text of the task-brief item that covers the point."
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "point",
-          "brief"
-        ]
-      }
-    },
-    "nonCoverage": {
-      "type": "array",
-      "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "point": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "point",
-          "reason"
-        ]
       }
     },
     "taskType": {
@@ -5780,7 +4914,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 
 ### `workspace_tasks_list`
 
-列出某工作区的派发任务。
+列出一个工作区的派发任务。
 
 ```json
 {
@@ -5822,7 +4956,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 
 ### `workspace_tasks_receipt`
 
-追加按 intent 卡片核对任务的执行方回执。
+追加执行方回执；`done` 回执须引用它依据的 `stateVersion` 或 `taskUpdatedAt`。
 
 ```json
 {
@@ -5848,106 +4982,30 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
         "cancelled"
       ]
     },
-    "alignment": {
-      "type": "object",
-      "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
-      "additionalProperties": false,
-      "properties": {
-        "intentId": {
-          "type": "string",
-          "description": "Card the checklist checks; defaults to the task's card and must match it."
-        },
-        "intentVersion": {
-          "type": "integer",
-          "description": "Card version the checklist checks; defaults to the task's version and must match it."
-        },
-        "acceptance": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "satisfied",
-                  "not_satisfied",
-                  "out_of_scope"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        },
-        "boundaries": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "respected",
-                  "violated"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        },
-        "outputForm": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "point": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "matched",
-                  "not_matched"
-                ]
-              },
-              "evidence": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "point",
-              "status",
-              "evidence"
-            ]
-          }
-        }
-      }
-    },
     "note": {
       "type": "string",
       "description": "Optional one-line note."
+    },
+    "stateVersion": {
+      "type": "object",
+      "description": "`receipt`: the state-card version the executor worked from. The receipt records it and marks itself `stale` when the card has moved on; the marker never blocks the receipt.",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "hash": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "hash"
+      ]
+    },
+    "taskUpdatedAt": {
+      "type": "string",
+      "description": "`receipt`: a task without a state card's `task.updatedAt`; required on `done` for such a task."
     },
     "requestId": {
       "type": "string",
@@ -5961,7 +5019,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 
 ### `workspace_tasks_update`
 
-把一个派发任务迁移到其他状态或负责人。
+把派发任务迁到另一个状态或 assignee。
 
 ```json
 {
@@ -5994,6 +5052,10 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
     "note": {
       "type": "string",
       "description": "Optional one-line note."
+    },
+    "requestId": {
+      "type": "string",
+      "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
     }
   }
 }
@@ -6001,7 +5063,7 @@ Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstali
 
 Source: [`packages/uitstalie/workspace-tools/src/tasks.ts`](../packages/uitstalie/workspace-tools/src/tasks.ts)
 
-The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.
+super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。
 
 <a id="deepseek-aidsh-token-calculator"></a>
 
@@ -6117,7 +5179,7 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 
 ### `memory_write`
 
-把一条跨工作区的事实或约定记入全局 memory 存储（`$DSH_HOME/memory/GLOBAL.md`），以便每个工作区的 session 都能取回。topic 相同的新条目会归档旧条目。仅用于处处适用的事实：共享服务器、harness 默认模型、共享账号或工具事实、共享约定。业务事实、派发或 session 状态、persona/风格说明会被拒绝，并指向拥有它们的工具：`workspace_tasks_get`、`workspace_intents_get`、`workspace_sessions_get`、`workspace_message_send`、`workspace_artifacts`、`session_search`、`session_event_read`、`read` 或 `personality_apply`。不要用文件工具编辑 `.dsh/memory`。
+把一条跨工作区的事实或约定记入全局 memory 存储（`$DSH_HOME/memory/GLOBAL.md`），以便每个工作区的 session 都能取回。topic 相同的新条目会归档旧条目。仅用于处处适用的事实：共享服务器、harness 默认模型、共享账号或工具事实、共享约定。业务事实、派发或 session 状态、persona/风格说明会被拒绝，并指向拥有它们的工具：`workspace_tasks_get`、`workspace_sessions_get`、`workspace_message_send`、`workspace_artifacts`、`session_search`、`session_event_read`、`read` 或 `personality_apply`。不要用文件工具编辑 `.dsh/memory`。
 
 ```json
 {
@@ -6213,7 +5275,7 @@ Three global-only memory tools: write, search, and forget. The organizer gates t
     },
     "rules": {
       "type": "string",
-      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool. Prompt-only rules are read from the same active file."
     },
     "noInfo": {
       "type": "boolean",

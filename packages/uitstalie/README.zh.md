@@ -52,7 +52,7 @@ kind: "package-group"
 | [`ui-personality`](ui-personality/README.zh.md) | 由 personality Remote 命名空间与配置表单支撑的 personality bundle 页，含输出风格、写作规则与角色卡标签页 | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
-| [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、意图卡、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问，含带卡覆盖校验的任务创建与回执对齐门 | 注册到 `ctx.dafeiyu` |
+| [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问 | 注册到 `ctx.dafeiyu` |
 | [`workspace-bundle`](workspace-bundle/README.zh.md) | FWK workspace 自研内置插件 bundle：组合 `workspace-tools` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`workspace-storage`](workspace-storage/README.zh.md) | 内置工作区存储组件：承载 `workspace-route` 后端、双写镜像、迁移辅助与活动工作移除保护 | `dsh-base` 行；`storage` 后端 |
 | [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint`，不声明依赖边 | `dsh.bundle.patch` 行 |

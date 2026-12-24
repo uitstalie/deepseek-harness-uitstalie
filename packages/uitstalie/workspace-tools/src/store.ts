@@ -97,17 +97,12 @@ const taskSchema = z.strictObject({
   assignee: z.string().optional(),
   targetSessionId: z.string().optional(),
   dispatcherSessionId: z.string().optional(),
-  intentId: z.string().optional(),
-  intentVersion: z.number().int().positive().optional(),
-  coverage: z.array(z.strictObject({
-    point: z.string().min(1),
-    brief: z.string().min(1),
-    note: z.string().optional(),
-  })).optional(),
-  nonCoverage: z.array(z.strictObject({
-    point: z.string().min(1),
-    reason: z.string().min(1),
-  })).optional(),
+  // Retired intent-card fields stay tolerated as inert historical storage:
+  // older tasks keep their JSON readable without exposing or acting on them.
+  intentId: z.unknown().optional(),
+  intentVersion: z.unknown().optional(),
+  coverage: z.unknown().optional(),
+  nonCoverage: z.unknown().optional(),
   taskType: z.enum([
     'analysis-diagnosis', 'fix', 'test-verification', 'migration-deployment', 'design-document', 'other',
   ]).optional(),
@@ -122,25 +117,8 @@ const taskSchema = z.strictObject({
     status: z.enum(['pending', 'in_progress', 'waiting_review', 'done', 'blocked', 'cancelled']),
     note: z.string().optional(),
     requestId: z.string().optional(),
-    alignment: z.strictObject({
-      intentId: z.string().min(1),
-      intentVersion: z.number().int().positive(),
-      acceptance: z.array(z.strictObject({
-        point: z.string().min(1),
-        status: z.enum(['satisfied', 'not_satisfied', 'out_of_scope']),
-        evidence: z.string().min(1),
-      })),
-      boundaries: z.array(z.strictObject({
-        point: z.string().min(1),
-        status: z.enum(['respected', 'violated']),
-        evidence: z.string().min(1),
-      })),
-      outputForm: z.array(z.strictObject({
-        point: z.string().min(1),
-        status: z.enum(['matched', 'not_matched']),
-        evidence: z.string().min(1),
-      })),
-    }).optional(),
+    // Retired receipt alignment stays readable as inert historical storage.
+    alignment: z.unknown().optional(),
     stateVersion: stateVersionSchema.optional(),
     taskUpdatedAt: z.string().optional(),
     stale: z.boolean().optional(),

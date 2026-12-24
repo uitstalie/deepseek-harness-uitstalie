@@ -50,21 +50,20 @@ test('registers one tool per composite action beside the composites', () => {
     'workspace_tasks_receipt',
     'workspace_message_send', 'workspace_message_read', 'workspace_message_status', 'workspace_message_retry',
     'workspace_message_edit', 'workspace_message_retract',
-    'workspace_intents_create', 'workspace_intents_get', 'workspace_intents_confirm', 'workspace_intents_correct',
-    'workspace_intents_history', 'workspace_intents_metrics',
   ]) {
     expect(names).toContain(name)
   }
-  for (const alias of ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'workspace_intents',
+  for (const alias of ['workspace_sessions', 'workspace_tasks', 'workspace_message',
     'workspace_artifacts', 'ask_user_question_plus']) {
     expect(names).toContain(alias)
   }
   expect(new Set(names).size).toBe(names.length)
+  expect(names.filter(name => name.startsWith('workspace_intents'))).toEqual([])
 })
 
 test('keeps the composites descriptive beside the projections', () => {
   const declared = workspaceTools(mounted.ctx)
-  for (const name of ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'workspace_intents']) {
+  for (const name of ['workspace_sessions', 'workspace_tasks', 'workspace_message']) {
     expect(declared.find(tool => tool.name === name)?.description).not.toContain('Deprecated alias')
   }
 })
@@ -84,8 +83,20 @@ test('fixes the action and narrows the parameters of a projection', () => {
     .toEqual(['workspace', 'status', 'cursor', 'limit'])
   expect(list?.minRole).toBe('subagent')
   expect(declared.find(tool => tool.name === 'workspace_sessions_delete')?.minRole).toBe('agent')
-  for (const name of ['workspace_tasks_receipt', 'workspace_message_retry', 'workspace_intents_confirm']) {
+  for (const name of ['workspace_tasks_receipt', 'workspace_message_retry', 'workspace_tasks_create']) {
     expect(declared.find(tool => tool.name === name)?.deferLoading).toBe(true)
+  }
+})
+
+test('the retired intent-card composites and projections are not callable', async () => {
+  await registerWorkspace(mounted.registry, project, 'split-ws-retired')
+  const agent = await createRoot(mounted, 'session-split-retired', project)
+  for (const name of [
+    'workspace_intents', 'workspace_intents_create', 'workspace_intents_get', 'workspace_intents_confirm',
+    'workspace_intents_correct', 'workspace_intents_history', 'workspace_intents_metrics',
+  ]) {
+    const result = await callTool(mounted.ctx, agent, name, { action: 'get', intentId: 'intent-any' })
+    expect(result.isError, name).toBe(true)
   }
 })
 

@@ -6,7 +6,6 @@ import { expect, test } from 'vitest'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 import {
   WorkspaceArtifactError,
-  WorkspaceIntentError,
   WorkspaceMessageError,
   WorkspaceQuestionError,
   WorkspaceRecordError,
@@ -31,11 +30,6 @@ const refusals = [
     create: () => new WorkspaceArtifactError('actionable explanation', 'ARTIFACT_TOO_LARGE'),
     code: 'ARTIFACT_TOO_LARGE',
     name: 'WorkspaceArtifactError',
-  },
-  {
-    create: () => new WorkspaceIntentError('actionable explanation', 'INTENT_ALIGNMENT_UNSATISFIED'),
-    code: 'INTENT_ALIGNMENT_UNSATISFIED',
-    name: 'WorkspaceIntentError',
   },
   {
     create: () => new WorkspaceMessageError('actionable explanation', 'WORKSPACE_MESSAGE_FORBIDDEN'),

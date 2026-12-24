@@ -4107,6 +4107,67 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'personaCardAdmin',
+    summary: 'Host service owning persona card proposals and guarded install/delete operations.',
+    description: 'Host service owning persona card proposals and guarded install/delete operations.',
+    methods: [
+      {
+        signature: 'async listCards(): Promise<PersonaCardListingView>',
+        description: 'List valid cards from disk, annotating whether the live provider cache has each loaded.',
+        parameters: [],
+        returns: 'the listing with invalid and symlinked entries reported.',
+      },
+      {
+        signature: 'async reload(): Promise<PersonaCardReloadView>',
+        description: 'Reload the provider cache and report the actual files and availability.',
+        parameters: [],
+        returns: 'the reload report mapped to the wire view.',
+      },
+      {
+        signature: 'async previewImport( request: PersonaCardImportRequest, actor?: { readonly sessionId?: string }, ): Promise<PersonaCardProposalView>',
+        description: 'Validate and preview a Character Card V2/V3 import. No files are written.',
+        parameters: [{ name: 'request', description: 'raw JSON text, optional desired card id, and replace flag.' }, { name: 'actor', description: 'creating agent session; absent for the settings UI.' }],
+        returns: 'the pending proposal view with warnings, quarantine names, summary, and digest.',
+      },
+      {
+        signature: 'async previewDelete( request: PersonaCardDeleteRequest, actor?: { readonly sessionId?: string }, ): Promise<PersonaCardProposalView>',
+        description: 'Preview deleting one existing valid card. No files are changed.',
+        parameters: [{ name: 'request', description: 'card id to delete.' }, { name: 'actor', description: 'creating agent session; absent for the settings UI.' }],
+        returns: 'the pending delete proposal with observed version and digest.',
+      },
+      {
+        signature: 'listProposals(filter?: { readonly sessionId?: string }): readonly PersonaCardProposalView[]',
+        description: 'List proposals newest first. No payload is exposed beyond the bounded summary and names.',
+        parameters: [{ name: 'filter', description: 'optional owning session filter; UI callers omit it.' }],
+        returns: 'proposal views after lazy expiry.',
+      },
+      {
+        signature: 'getProposal(proposalId: string, actor?: { readonly sessionId?: string }): PersonaCardProposalView',
+        description: 'Read one proposal; a session-bound actor may only read its own or an unowned UI proposal.',
+        parameters: [{ name: 'proposalId', description: 'proposal id.' }, { name: 'actor', description: 'optional owning session.' }],
+        returns: 'proposal view after lazy expiry.',
+      },
+      {
+        signature: 'approve(proposalId: string, input: { readonly channel: \'settings-ui\' | \'slash-command\'; readonly sessionId?: string }): PersonaCardProposalView',
+        description: 'Record a real user approval. Only UI or the user\'s slash command call this.',
+        parameters: [{ name: 'proposalId', description: 'pending proposal id.' }, { name: 'input', description: 'approval channel and, for a slash command, the invoking session.' }],
+        returns: 'approved proposal view.',
+      },
+      {
+        signature: 'reject(proposalId: string, input: { readonly channel: \'settings-ui\' | \'slash-command\'; readonly sessionId?: string; readonly cancel?: boolean }): PersonaCardProposalView',
+        description: 'Record a user rejection or cancellation without writing files.',
+        parameters: [{ name: 'proposalId', description: 'proposal id.' }, { name: 'input', description: 'channel, optional session, and whether this is a cancel.' }],
+        returns: 'decided proposal view.',
+      },
+      {
+        signature: 'async install(proposalId: string, actor?: { readonly sessionId?: string }): Promise<PersonaCardProposalView>',
+        description: 'Install an approved import or execute an approved delete exactly once. The approval is consumed before the first await; a replay, changed digest, wrong session, or expired proposal is refused. A write or reload failure reports the actual file state and availability.',
+        parameters: [{ name: 'proposalId', description: 'approved proposal id.' }, { name: 'actor', description: 'optional agent session performing the install after user approval.' }],
+        returns: 'final proposal view with its receipt.',
+      },
+    ],
+  },
+  {
     key: 'piAiCatalogs',
     summary: 'Service through which extension plugins contribute external model catalogs to the pi-ai adapter.',
     description: 'Service through which extension plugins contribute external model catalogs to the pi-ai adapter.',
@@ -7201,10 +7262,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>',
-        description: 'Create the task record for one dispatch, against an active card version.',
-        parameters: [{ name: 'input', description: 'the workspace, card reference, brief, coverage, and idempotency key.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
+        description: 'Create the task record for one dispatch.',
+        parameters: [{ name: 'input', description: 'the workspace, brief, and idempotency key.' }, { name: 'signal', description: 'cancellation for the store reads and writes.' }, { name: 'session', description: 'calling session, whose sandbox mode gates the record write.' }],
         returns: 'the created or replayed task identity.',
-        throws: ['WorkspaceIntentError when the card, coverage, or required fields refuse.'],
+        throws: ['WorkspaceTaskError when a required field is missing.'],
       },
       {
         signature: 'cancelDispatchTask(input: CancelDispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<boolean>',
@@ -11958,6 +12019,50 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'PermissionSelection',
     declaration: 'export interface PermissionSelection {\n    currentValue: string;\n    sandboxMode?: string;\n    approvalPolicy?: string;\n    needsRepair: boolean;\n}',
+  },
+  {
+    name: 'PersonaCardApprovalRecord',
+    declaration: 'export interface PersonaCardApprovalRecord {\n    readonly channel: \'settings-ui\' | \'slash-command\';\n    readonly userId: string;\n    readonly sessionId: string | null;\n    readonly approvedAt: string;\n    readonly proposalId: string;\n    readonly digest: string;\n    readonly version: 1;\n}',
+  },
+  {
+    name: 'PersonaCardDeleteRequest',
+    declaration: 'export interface PersonaCardDeleteRequest {\n    readonly cardId: string;\n}',
+  },
+  {
+    name: 'PersonaCardImportRequest',
+    declaration: 'export interface PersonaCardImportRequest {\n    readonly json: string;\n    readonly cardId?: string;\n    readonly replaceExisting?: boolean;\n}',
+  },
+  {
+    name: 'PersonaCardInstallReceipt',
+    declaration: 'export interface PersonaCardInstallReceipt {\n    readonly outcome: \'installed\' | \'installed-not-reloaded\' | \'deleted\' | \'deleted-not-reloaded\' | \'failed\';\n    readonly ok: boolean;\n    readonly fileWritten: boolean;\n    readonly fileDeleted: boolean;\n    readonly available: boolean;\n    readonly cardId: string;\n    readonly path?: string;\n    readonly version?: string;\n    readonly digest?: string;\n    readonly error?: string;\n    readonly code?: string;\n    readonly reloaded: boolean;\n    readonly reloadError?: string;\n    readonly currentCardRemoved?: boolean;\n    readonly selectedSessions?: readonly string[];\n    readonly fileState: \'written\' | \'deleted\' | \'unchanged\' | \'unknown\';\n}',
+  },
+  {
+    name: 'PersonaCardInvalidView',
+    declaration: 'export interface PersonaCardInvalidView {\n    readonly id: string;\n    readonly path: string;\n    readonly error: string;\n}',
+  },
+  {
+    name: 'PersonaCardListingView',
+    declaration: 'export interface PersonaCardListingView {\n    readonly directory: string;\n    readonly cards: readonly PersonaCardSummaryView[];\n    readonly invalid: readonly PersonaCardInvalidView[];\n    readonly warnings: readonly string[];\n}',
+  },
+  {
+    name: 'PersonaCardProposalKind',
+    declaration: 'export type PersonaCardProposalKind = \'import\' | \'delete\';',
+  },
+  {
+    name: 'PersonaCardProposalState',
+    declaration: 'export type PersonaCardProposalState = \'pending\' | \'approved\' | \'applying\' | \'rejected\' | \'cancelled\' | \'expired\' | \'installed\' | \'deleted\' | \'failed\';',
+  },
+  {
+    name: 'PersonaCardProposalView',
+    declaration: 'export interface PersonaCardProposalView {\n    readonly proposalId: string;\n    readonly kind: PersonaCardProposalKind;\n    readonly state: PersonaCardProposalState;\n    readonly origin: \'agent\' | \'ui\';\n    readonly sessionId: string | null;\n    readonly createdAt: string;\n    readonly expiresAt: string;\n    readonly digest: string;\n    readonly version: 1;\n    readonly cardId: string;\n    readonly cardName: string;\n    readonly warnings: readonly string[];\n    readonly quarantined: readonly string[];\n    readonly contentDigest: string;\n    readonly contentSummary: string;\n    readonly target: {\n        readonly exists: boolean;\n        readonly replace: boolean;\n        readonly expectedVersion?: string;\n        readonly expectedDigest?: string;\n    };\n    readonly approval?: PersonaCardApprovalRecord;\n    readonly receipt?: PersonaCardInstallReceipt;\n    readonly confirmWith: string;\n}',
+  },
+  {
+    name: 'PersonaCardReloadView',
+    declaration: 'export interface PersonaCardReloadView {\n    readonly ok: boolean;\n    readonly cards: readonly string[];\n    readonly warnings: readonly string[];\n    readonly invalid: readonly PersonaCardInvalidView[];\n    readonly error?: string;\n}',
+  },
+  {
+    name: 'PersonaCardSummaryView',
+    declaration: 'export interface PersonaCardSummaryView {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n    readonly version: string;\n    readonly digest: string;\n    readonly origin: \'manual\' | \'import\';\n    readonly available: boolean;\n}',
   },
   {
     name: 'PiAiCatalogProvider',

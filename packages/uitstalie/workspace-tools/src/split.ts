@@ -152,18 +152,18 @@ export const WORKSPACE_TASKS_SPLITS: readonly ActionSplit[] = [
   {
     action: 'create', suffix: 'create', minRole: 'agent',
     fields: ['workspace', 'taskId', 'status', 'assignee', 'title', 'goal', 'acceptance', 'boundaries', 'outputForm',
-      'intentId', 'intentVersion', 'coverage', 'nonCoverage', 'taskType', 'targetSessionId', 'note', 'requestId'],
-    description: 'Create a dispatch task, optionally against an active intent card.',
+      'taskType', 'targetSessionId', 'note', 'requestId'],
+    description: 'Create a dispatch task from its brief.',
   },
   {
     action: 'update', suffix: 'update', minRole: 'agent',
-    fields: ['workspace', 'taskId', 'status', 'assignee', 'note'],
+    fields: ['workspace', 'taskId', 'status', 'assignee', 'note', 'requestId'],
     description: 'Move a dispatch task to another state or assignee.',
   },
   {
     action: 'receipt', suffix: 'receipt', minRole: 'agent',
-    fields: ['workspace', 'taskId', 'status', 'alignment', 'note', 'requestId'],
-    description: 'Append the executor receipt that checks a task against its intent card.',
+    fields: ['workspace', 'taskId', 'status', 'note', 'stateVersion', 'taskUpdatedAt', 'requestId'],
+    description: 'Append the executor receipt; cite the stateVersion or taskUpdatedAt a done receipt worked from.',
   },
 ]
 
@@ -196,37 +196,5 @@ export const WORKSPACE_MESSAGE_SPLITS: readonly ActionSplit[] = [
   {
     action: 'retract', suffix: 'retract', minRole: 'agent', fields: ['workspace', 'messageId'],
     description: 'Withdraw your own still-pending next-turn queued message and mark its ledger record retracted.',
-  },
-]
-
-/** Fine-grained projections of `workspace_intents`. */
-export const WORKSPACE_INTENTS_SPLITS: readonly ActionSplit[] = [
-  {
-    action: 'create', suffix: 'create', minRole: 'agent',
-    fields: ['workspace', 'rawUserText', 'items', 'sourceSessionId', 'sourceTurn', 'requestId'],
-    description: 'Record what the user asked for as an intent card.',
-  },
-  {
-    action: 'get', suffix: 'get', minRole: 'subagent', fields: ['workspace', 'intentId', 'version'],
-    description: 'Read one intent card version.',
-  },
-  {
-    action: 'confirm', suffix: 'confirm', minRole: 'agent',
-    fields: ['workspace', 'intentId', 'version', 'decision', 'note', 'requestId'],
-    description: 'Confirm or reject the proposed parts of an intent card.',
-  },
-  {
-    action: 'correct', suffix: 'correct', minRole: 'agent',
-    fields: ['workspace', 'intentId', 'version', 'correctionText', 'reason', 'taskId', 'taskType', 'requestId'],
-    description: 'Append a corrected intent card version.',
-  },
-  {
-    action: 'history', suffix: 'history', minRole: 'subagent',
-    fields: ['workspace', 'intentId', 'cursor', 'limit'],
-    description: 'List the recorded intent card versions.',
-  },
-  {
-    action: 'metrics', suffix: 'metrics', minRole: 'subagent', fields: ['workspace'],
-    description: 'Summarize dispatch alignment against intent cards.',
   },
 ]

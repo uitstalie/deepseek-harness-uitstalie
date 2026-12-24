@@ -4,8 +4,8 @@
  * Every tool is scoped to the calling session's workspace and is visible to
  * every agent in it, so an ordinary workspace session and the super agent use
  * the same read contract. Mutating actions check the caller's role inside the
- * tool: dispatching and card changes require the super agent, while the target
- * session may report on its own task.
+ * tool: dispatching and cross-workspace mutations require the super agent,
+ * while the target session may report on its own task.
  * @module @deepseek-ai/dsh-workspace-tools/tools
  */
 
@@ -15,7 +15,6 @@ import { workspaceArtifactsTool } from './artifacts.ts'
 import { askUserQuestionPlusTool } from './ask.ts'
 import { workspaceContextTool } from './context.ts'
 import { workspaceJudgmentTool } from './judgment.ts'
-import { workspaceIntentsTool } from './intents.ts'
 import { MessageQueueCoordinator, workspaceMessageTool } from './messages.ts'
 import { readInputsTool } from './read-inputs.ts'
 import { workspaceRecordsTool } from './projects.ts'
@@ -26,7 +25,6 @@ import { DEFAULT_BOUND_WORK_WINDOW_MS } from './defaults.ts'
 import type { WorkspaceToolOptions } from './defaults.ts'
 import {
   actionTools,
-  WORKSPACE_INTENTS_SPLITS,
   WORKSPACE_MESSAGE_SPLITS,
   WORKSPACE_SESSIONS_SPLITS,
   WORKSPACE_TASKS_SPLITS,
@@ -51,18 +49,15 @@ export function workspaceTools(
   const sessions = workspaceSessionsTool(ctx, { ...options, boundWork })
   const tasks = workspaceTasksTool(ctx)
   const message = workspaceMessageTool(ctx, options, queue)
-  const intents = workspaceIntentsTool(ctx)
   const composite = (tool: ToolDefinition): ToolDefinition => ({ ...tool, minRole: 'subagent' })
   return [
     ...actionTools(sessions, WORKSPACE_SESSIONS_SPLITS),
     ...actionTools(tasks, WORKSPACE_TASKS_SPLITS),
     ...actionTools(message, WORKSPACE_MESSAGE_SPLITS),
-    ...actionTools(intents, WORKSPACE_INTENTS_SPLITS),
     composite(sessions),
     composite(tasks),
     composite(message),
     { ...workspaceArtifactsTool(ctx), minRole: 'subagent' },
-    composite(intents),
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
     { ...workspaceRecordsTool(ctx), minRole: 'subagent' },

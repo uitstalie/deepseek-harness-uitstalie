@@ -1,13 +1,10 @@
 /**
- * `workspace_tasks`: dispatch tasks, the optional intent card a task may
- * reference, and the alignment checklist its receipt may carry.
+ * `workspace_tasks`: dispatch tasks and their receipts.
  *
- * A task belongs to exactly one workspace. `create` records the brief directly,
- * or, when the caller supplies an active card version in the task's workspace,
- * validates it and requires a coverage mapping for every card point (or an
- * explicit non-coverage reason). `receipt` appends the post-execution alignment
- * when the task references a card, and the state machine refuses `done` while
- * any acceptance point is `not_satisfied` or any boundary is `violated`.
+ * A task belongs to exactly one workspace. `create` records the brief directly
+ * (`goal`, `acceptance`, `boundaries`, `outputForm`) and the state machine
+ * accepts `done` only through a receipt citing the state-card version or the
+ * task record it worked from.
  * @module @deepseek-ai/dsh-workspace-tools/tasks
  */
 
@@ -21,34 +18,19 @@ import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
-import { WorkspaceIntentError, WorkspaceRecordError, WorkspaceTaskError } from './errors.ts'
+import { WorkspaceRecordError, WorkspaceTaskError } from './errors.ts'
 import { artifactRecordSchema, artifactView } from './artifacts.ts'
 import type { ArtifactView } from './artifacts.ts'
-import {
-  checkAlignment,
-  checkCoverage,
-  confirmationRequest,
-} from './intent-rules.ts'
-import type { AlignmentCheck } from './intent-rules.ts'
-import { readIntentIndex, readIntentVersion } from './intent-store.ts'
 import { pageOf } from './paging.ts'
 import type { Page } from './paging.ts'
 import type {
-  AcceptanceAlignmentStatus,
   ArtifactRecord,
-  BoundaryAlignmentStatus,
-  IntentIndex,
-  IntentVersionRecord,
-  OutputFormAlignmentStatus,
-  TaskAlignment,
-  TaskCoverage,
-  TaskNonCoverage,
   TaskRecord,
   TaskStatus,
   TaskType,
 } from './records.ts'
 import { TASK_STATUSES, TASK_TYPES } from './records.ts'
-import { resolveWorkspace, workspaceDirectory } from './scope.ts'
+import { resolveWorkspace } from './scope.ts'
 import { archivedDecisions, residentDecisions } from './decision-residency.ts'
 import { recordDecisionFrom } from './ledger.ts'
 import type { DecisionView } from './decision-residency.ts'
@@ -68,8 +50,6 @@ export interface TaskReceiptView {
   readonly note?: string
   /** Idempotency key of the receipt call. */
   readonly requestId?: string
-  /** Post-execution alignment recorded with the receipt. */
-  readonly alignment?: TaskAlignment
   /** State-card version the executor reported it worked from. */
   readonly stateVersion?: { readonly version: number; readonly hash: string }
   /** Task-record `updatedAt` a task without a state card reported it worked from. */
@@ -88,7 +68,7 @@ export interface TaskView {
   readonly title: string
   /** What the task must achieve. */
   readonly goal: string
-  /** Acceptance points the receipt is checked against. */
+  /** Checkable acceptance points of the task brief. */
   readonly acceptance: string[]
   /** Boundaries the executor must respect. */
   readonly boundaries: string[]
@@ -102,14 +82,6 @@ export interface TaskView {
   readonly targetSessionId?: string
   /** Session that started the task; a task-bound cross-workspace return targets it. */
   readonly dispatcherSessionId?: string
-  /** Intent card this task was dispatched against. */
-  readonly intentId?: string
-  /** Intent card version this task was dispatched against. */
-  readonly intentVersion?: number
-  /** Card points mapped to task-brief items at dispatch time. */
-  readonly coverage?: { readonly point: string; readonly brief: string; readonly note?: string }[]
-  /** Card points explicitly left uncovered. */
-  readonly nonCoverage?: { readonly point: string; readonly reason: string }[]
   /** Six-category task type. */
   readonly taskType?: TaskType
   /** ISO-8601 creation instant. */
@@ -172,8 +144,6 @@ export interface WorkspaceTasksValue {
   readonly receipt?: TaskReceiptView
   /** State-card version the task records after the call, including one this receipt minted. */
   readonly stateVersion?: { readonly version: number; readonly hash: string }
-  /** Card points whose alignment blocked `done`. */
-  readonly deviations?: string[]
   /** Whether an idempotent retry replayed an earlier result. */
   readonly replayed?: boolean
   /** Target session title, when the task names one. */
@@ -207,13 +177,9 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       'Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; '
       + '`acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an '
       + 'omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry '
-      + 'idempotent). When the caller supplies an active intent card version in the task\'s workspace, `create` also '
-      + 'requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, '
-      + 'proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. '
-      + '`update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; '
-      + '`receipt` appends the executor\'s alignment against the referenced card version, when the task has one, and '
-      + 'is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot '
-      + 'move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the '
+      + 'idempotent). The task brief is recorded directly. `update` moves the task to `in_progress`, '
+      + '`waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor\'s report '
+      + 'and is the only path to `done`. `create` also writes the '
       + 'task\'s state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked '
       + '`stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` '
       + 'instead and mints version 1. '
@@ -274,7 +240,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       acceptance: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.',
+        description: 'Checkable acceptance points; optional, defaults to none.',
       },
       boundaries: {
         type: 'array',
@@ -284,61 +250,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       outputForm: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Expected deliverable items the card\'s output form requires.',
-      },
-      intentId: {
-        type: 'string',
-        description: 'Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both.',
-      },
-      intentVersion: {
-        type: 'integer',
-        description: 'Card version the task is optionally dispatched against; required when `intentId` is supplied.',
-      },
-      coverage: {
-        type: 'array',
-        description: 'When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            point: { type: 'string', required: true, description: 'Card point from `workspace_intents.get`, such as `acceptance[0]`.' },
-            brief: { type: 'string', required: true, description: 'Exact text of the task-brief item that covers the point.' },
-            note: { type: 'string' },
-          },
-        },
-      },
-      nonCoverage: {
-        type: 'array',
-        description: 'Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.',
-        items: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            point: { type: 'string', required: true },
-            reason: { type: 'string', required: true },
-          },
-        },
-      },
-      alignment: {
-        type: 'object',
-        additionalProperties: false,
-        description: 'Post-execution checklist for `receipt`: one status and one piece of evidence per card point.',
-        properties: {
-          intentId: { type: 'string', description: 'Card the checklist checks; defaults to the task\'s card and must match it.' },
-          intentVersion: { type: 'integer', description: 'Card version the checklist checks; defaults to the task\'s version and must match it.' },
-          acceptance: {
-            type: 'array',
-            items: acceptanceAlignmentItemSchema,
-          },
-          boundaries: {
-            type: 'array',
-            items: boundaryAlignmentItemSchema,
-          },
-          outputForm: {
-            type: 'array',
-            items: outputFormAlignmentItemSchema,
-          },
-        },
+        description: 'Expected deliverable items of the task brief.',
       },
       taskType: {
         type: 'string',
@@ -365,7 +277,7 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       },
       taskUpdatedAt: {
         type: 'string',
-        description: '`receipt`: a cardless task\'s `task.updatedAt`; required on `done`.',
+        description: '`receipt`: a task without a state card\'s `task.updatedAt`; required on `done` for such a task.',
       },
       requestId: {
         type: 'string',
@@ -418,10 +330,6 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
               assignee: { type: 'string' },
               targetSessionId: { type: 'string' },
               dispatcherSessionId: { type: 'string' },
-              intentId: { type: 'string' },
-              intentVersion: { type: 'integer' },
-              coverage: { type: 'array', items: coverageSchema },
-              nonCoverage: { type: 'array', items: nonCoverageSchema },
               taskType: { type: 'string', enum: [...TASK_TYPES] },
               createdAt: { type: 'string', required: true },
               updatedAt: { type: 'string', required: true },
@@ -440,7 +348,6 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
           createdAt: { type: 'string' },
           receipt: receiptSchema,
           stateVersion: stateVersionSchema,
-          deviations: { type: 'array', items: { type: 'string' } },
           replayed: { type: 'boolean' },
           targetSession: {
             type: 'object',
@@ -472,6 +379,14 @@ export function workspaceTasksTool(ctx: Context): ToolDefinition {
       render: (_args, value) => [{ type: 'text', text: renderTasks(value) }],
     },
     async execute(args, exec) {
+      const retired = ['intentId', 'intentVersion', 'coverage', 'nonCoverage', 'alignment']
+        .filter(field => Object.hasOwn(args, field))
+      if (retired.length > 0) {
+        throw new ToolArgsError([
+          `workspace_tasks does not accept retired intent-card field${retired.length > 1 ? 's' : ''}: ${retired.join(', ')}. `
+          + 'Record the task brief in goal, acceptance, boundaries, and outputForm instead.',
+        ])
+      }
       const session = requireCallerSession(exec.agent?.session, 'workspace_tasks')
       const scope = await resolveWorkspace(ctx, session, `tasks.${args.action}`, args.workspace)
       switch (args.action) {
@@ -535,85 +450,6 @@ const decisionViewSchema = {
   },
 } as const satisfies ObjectValueSchemaSpec
 
-/** Output schema of one coverage entry. */
-const coverageSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    point: { type: 'string', required: true },
-    brief: { type: 'string', required: true },
-    note: { type: 'string' },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
-/** Output schema of one non-coverage entry. */
-const nonCoverageSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    point: { type: 'string', required: true },
-    reason: { type: 'string', required: true },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
-/** One acceptance alignment point: card point, status, and evidence. */
-const acceptanceAlignmentItemSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    point: { type: 'string', required: true },
-    status: { type: 'string', required: true, enum: ['satisfied', 'not_satisfied', 'out_of_scope'] },
-    evidence: { type: 'string', required: true },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
-/** One boundary alignment point: card point, status, and evidence. */
-const boundaryAlignmentItemSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    point: { type: 'string', required: true },
-    status: { type: 'string', required: true, enum: ['respected', 'violated'] },
-    evidence: { type: 'string', required: true },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
-/** One output-form alignment point: deliverable item, status, and evidence. */
-const outputFormAlignmentItemSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    point: { type: 'string', required: true },
-    status: { type: 'string', required: true, enum: ['matched', 'not_matched'] },
-    evidence: { type: 'string', required: true },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
-/** Output schema of one alignment. */
-const alignmentSchema = {
-  type: 'object',
-  additionalProperties: false,
-  properties: {
-    intentId: { type: 'string', required: true },
-    intentVersion: { type: 'integer', required: true },
-    acceptance: {
-      type: 'array',
-      required: true,
-      items: acceptanceAlignmentItemSchema,
-    },
-    boundaries: {
-      type: 'array',
-      required: true,
-      items: boundaryAlignmentItemSchema,
-    },
-    outputForm: {
-      type: 'array',
-      required: true,
-      items: outputFormAlignmentItemSchema,
-    },
-  },
-} as const satisfies ObjectValueSchemaSpec
-
 /** Output schema of one receipt. */
 /** Output schema of one state-card version. */
 const stateVersionSchema = {
@@ -634,23 +470,11 @@ const receiptSchema = {
     status: { type: 'string', required: true, enum: [...TASK_STATUSES] },
     note: { type: 'string' },
     requestId: { type: 'string' },
-    alignment: alignmentSchema,
     stateVersion: stateVersionSchema,
     taskUpdatedAt: { type: 'string' },
     stale: { type: 'boolean' },
   },
 } as const satisfies ObjectValueSchemaSpec
-
-
-
-/** Caller-supplied alignment after schema validation. */
-interface AlignmentInput {
-  readonly intentId?: string
-  readonly intentVersion?: number
-  readonly acceptance?: readonly { readonly point: string; readonly status: AcceptanceAlignmentStatus; readonly evidence: string }[]
-  readonly boundaries?: readonly { readonly point: string; readonly status: BoundaryAlignmentStatus; readonly evidence: string }[]
-  readonly outputForm?: readonly { readonly point: string; readonly status: OutputFormAlignmentStatus; readonly evidence: string }[]
-}
 
 /** Create fields shared by the tool input and the programmatic dispatch input. */
 interface CreateTaskFields {
@@ -662,16 +486,8 @@ interface CreateTaskFields {
   readonly acceptance?: readonly string[]
   /** Boundaries the executor must respect; optional, defaults to none. */
   readonly boundaries?: readonly string[]
-  /** Expected deliverable items the card's output form requires. */
+  /** Expected deliverable items of the task brief. */
   readonly outputForm?: readonly string[]
-  /** Active card the task is optionally dispatched against; supply it with `intentVersion` or omit both. */
-  readonly intentId?: string
-  /** Card version the task is optionally dispatched against; required when `intentId` is supplied. */
-  readonly intentVersion?: number
-  /** One mapping per card point; required when the task references a card, unless `nonCoverage` waives it. */
-  readonly coverage?: readonly TaskCoverage[]
-  /** Explicit non-coverage for a card point, with the reason. */
-  readonly nonCoverage?: readonly TaskNonCoverage[]
   /** Six-category task type; optional, defaults to `other`. */
   readonly taskType?: TaskType
   /** Session expected to execute the task. */
@@ -689,14 +505,14 @@ interface CreateTaskInput extends CreateTaskFields {
 }
 
 /**
- * One dispatch task to create, optionally against a workspace's active intent card.
+ * One dispatch task to create from its brief.
  *
  * This is the programmatic half of `workspace_tasks.create`: the tool supplies
  * the same fields, and a trusted in-process caller creates the task through the
- * service instead of re-implementing the card, coverage, and idempotency rules.
+ * service instead of re-implementing the brief and idempotency rules.
  */
 export interface DispatchTaskInput extends CreateTaskFields {
-  /** Workspace that owns both the task and the card. */
+  /** Workspace that owns the task. */
   readonly workspaceId: string
 }
 
@@ -728,15 +544,14 @@ interface ReceiptInput {
   readonly taskId?: string
   readonly status?: TaskStatus
   readonly note?: string
-  readonly alignment?: AlignmentInput
   readonly stateVersion?: { readonly version: number; readonly hash: string }
-  /** Task-record `updatedAt` a cardless task cites instead of a state-card version. */
+  /** Task-record `updatedAt` a task without a state card cites instead of a state-card version. */
   readonly taskUpdatedAt?: string
   readonly requestId?: string
 }
 
 /**
- * Create one task; the active card version and coverage map are optional.
+ * Create one task from its brief.
  * @param ctx - context carrying the store and registry.
  * @param workspace - workspace that owns the task.
  * @param args - create arguments.
@@ -759,10 +574,6 @@ async function createTask(
     ...args.acceptance === undefined ? {} : { acceptance: args.acceptance },
     ...args.boundaries === undefined ? {} : { boundaries: args.boundaries },
     ...args.outputForm === undefined ? {} : { outputForm: args.outputForm },
-    ...args.intentId === undefined ? {} : { intentId: args.intentId },
-    ...args.intentVersion === undefined ? {} : { intentVersion: args.intentVersion },
-    ...args.coverage === undefined ? {} : { coverage: args.coverage },
-    ...args.nonCoverage === undefined ? {} : { nonCoverage: args.nonCoverage },
     ...args.taskType === undefined ? {} : { taskType: args.taskType },
     ...args.targetSessionId === undefined ? {} : { targetSessionId: args.targetSessionId },
     ...args.note === undefined ? {} : { note: args.note },
@@ -776,22 +587,18 @@ async function createTask(
 }
 
 /**
- * Create one dispatch task through the same optional-card, coverage, and
- * idempotency rules the `workspace_tasks.create` tool applies.
- *
- * A task may reference an active card version, in which case the card and the
- * coverage map are validated exactly as before; without one, the brief is
- * recorded as supplied and the card-specific checks are skipped.
+ * Create one dispatch task through the same brief and idempotency rules the
+ * `workspace_tasks.create` tool applies.
  *
  * Authorization is a parameter rather than an Agent verdict: the tool computes
  * it from the caller's workspace and role, and a trusted in-process caller
  * passes `authorized: true`.
  * @param ctx - context carrying the store and registry.
- * @param input - complete create input; missing required fields refuse with `INTENT_INCOMPLETE`.
+ * @param input - complete create input; missing required fields refuse with `ToolArgsError`.
  * @param options - the authorization verdict, whether the caller named a workspace, the calling Session, and cancellation.
  * @returns the created or replayed task identity.
  * @throws WorkspaceTaskError `WORKSPACE_TASK_FORBIDDEN` when the caller may not write the task.
- * @throws WorkspaceIntentError the card, coverage, or field refusal.
+ * @throws ToolArgsError when a required field is missing.
  */
 export async function createDispatchTask(
   ctx: Context,
@@ -814,27 +621,9 @@ export async function createDispatchTask(
     input.goal === undefined ? 'goal' : undefined,
   ].filter((field): field is string => field !== undefined)
   if (missing.length > 0) {
-    throw new WorkspaceIntentError(
-      `workspace_tasks.create requires ${missing.join(', ')}`,
-      'INTENT_INCOMPLETE',
-    )
-  }
-  const carded = input.intentId !== undefined || input.intentVersion !== undefined
-  if (carded && (input.intentId === undefined || input.intentVersion === undefined)) {
-    throw new WorkspaceIntentError(
-      'workspace_tasks.create needs intentId and intentVersion together, or neither',
-      'INTENT_INCOMPLETE',
-    )
-  }
-  if (!carded && (input.coverage !== undefined || input.nonCoverage !== undefined)) {
-    throw new WorkspaceIntentError(
-      'workspace_tasks.create accepts coverage only when the task references an intent card',
-      'INTENT_INCOMPLETE',
-    )
+    throw new ToolArgsError([`workspace_tasks.create requires ${missing.join(', ')}`])
   }
   const workspaceId = input.workspaceId
-  const intentId = carded ? input.intentId as string : undefined
-  const intentVersion = carded ? input.intentVersion as number : undefined
   const requestId = input.requestId?.trim() || randomUUID()
   const taskId = taskIdFor(workspaceId, requestId)
   const existing = await readTask(ctx, workspaceId, taskId, options.signal)
@@ -850,26 +639,6 @@ export async function createDispatchTask(
   const acceptance = [...input.acceptance ?? []]
   const boundaries = [...input.boundaries ?? []]
   const outputForm = [...input.outputForm ?? []]
-  const brief = [input.goal as string, ...acceptance, ...boundaries, ...outputForm]
-  const coverage = input.coverage === undefined ? undefined : [...input.coverage]
-  const nonCoverage = input.nonCoverage === undefined ? undefined : [...input.nonCoverage]
-  if (carded) {
-    const card = await dispatchCard(ctx, workspaceId, intentId as string, intentVersion as number, options.signal)
-    const checked = checkCoverage(card.record.items, brief, coverage, nonCoverage)
-    if (checked.unknown.length > 0) {
-      throw new WorkspaceIntentError(
-        `coverage names card point${checked.unknown.length > 1 ? 's' : ''} ${checked.unknown.map(point => JSON.stringify(point)).join(', ')} that ${intentId} v${String(intentVersion)} does not have`,
-        'INTENT_INVALID',
-      )
-    }
-    if (checked.missing.length > 0) {
-      throw new WorkspaceIntentError(
-        `dispatch does not cover card point${checked.missing.length > 1 ? 's' : ''}: ${checked.missing.map(entry =>
-          `${entry.point} (${entry.reason})`).join('; ')}. Add the point to the task brief or an explicit non-coverage reason; there is no default pass.`,
-        'INTENT_COVERAGE_MISSING',
-      )
-    }
-  }
   // A create that names the Session expected to execute the task hands work to
   // that Session, so it records a decision row before the task exists; a create
   // without a target Session plans work nobody holds yet and dispatches nothing.
@@ -896,10 +665,6 @@ export async function createDispatchTask(
     status: 'pending',
     ...input.targetSessionId === undefined ? {} : { targetSessionId: input.targetSessionId },
     ...options.session === undefined ? {} : { dispatcherSessionId: String(options.session.id) },
-    ...intentId === undefined ? {} : { intentId },
-    ...intentVersion === undefined ? {} : { intentVersion },
-    ...coverage === undefined ? {} : { coverage },
-    ...nonCoverage === undefined ? {} : { nonCoverage },
     taskType: input.taskType ?? 'other',
     createdAt: now,
     updatedAt: now,
@@ -910,8 +675,7 @@ export async function createDispatchTask(
     artifactIds: [],
   }
   const written = await writeTask(ctx, workspaceId, task, options.session === undefined ? {} : { session: options.session })
-  // uitstalie-deepseek-flash, 2026/12/06, P34, 建任务即建卡：收工要引用卡版本的前提是卡从任务存在起就在。
-  // 记录先落盘，卡随后建：卡写失败留下的是一张没有任务卡的可读任务，而不是一张指向不存在任务的卡。
+  // 记录先落盘，状态卡随后写：状态卡写失败时留下可读任务，收工改引任务记录本身。
   const stateVersion = await writeCaseState(ctx, workspaceId, {
     taskId,
     request: task.goal,
@@ -965,122 +729,6 @@ export async function cancelDispatchTask(
     ...session === undefined ? {} : { session },
   })
   return true
-}
-
-/**
- * Resolve the card version a dispatch references.
- *
- * A card outside the task's workspace is distinguished from a missing one, so
- * the caller sees `INTENT_SCOPE_MISMATCH` rather than a misleading
- * `INTENT_INCOMPLETE`.
- * @param ctx - context carrying the store and registry.
- * @param workspaceId - workspace that owns the task.
- * @param intentId - card identity.
- * @param intentVersion - card version.
- * @param signal - cancellation for the store reads.
- * @returns the card index, summary, and version record.
- */
-async function dispatchCard(
-  ctx: Context,
-  workspaceId: string,
-  intentId: string,
-  intentVersion: number,
-  signal: AbortSignal | undefined,
-): Promise<{ readonly index: IntentIndex; readonly record: IntentVersionRecord }> {
-  const stored = await readIntentIndex(ctx, workspaceId, intentId, signal)
-  if (stored === undefined) {
-    const owner = await findCardOwner(ctx, intentId, workspaceId, signal)
-    if (owner !== undefined) {
-      throw new WorkspaceIntentError(
-        `intent card ${JSON.stringify(intentId)} belongs to workspace ${owner}, not ${workspaceId}; a task must reference the card in its own workspace`,
-        'INTENT_SCOPE_MISMATCH',
-      )
-    }
-    throw new WorkspaceIntentError(
-      `workspace ${workspaceId} holds no intent card ${JSON.stringify(intentId)}; create the card before dispatching`,
-      'INTENT_INCOMPLETE',
-    )
-  }
-  const summary = stored.index.versions.find(candidate => candidate.version === intentVersion)
-  if (summary === undefined) {
-    throw new WorkspaceIntentError(
-      `intent card ${intentId} has no version ${String(intentVersion)}`,
-      'INTENT_INCOMPLETE',
-    )
-  }
-  if (summary.status === 'proposed') {
-    const proposed = await readCardRecord(ctx, workspaceId, intentId, intentVersion, signal)
-    const confirmation = confirmationRequest(intentId, intentVersion, proposed.items)
-    throw new WorkspaceIntentError(
-      `intent card ${intentId} v${String(intentVersion)} is proposed and not confirmed; dispatch is blocked until the user confirms it once`
-      + (confirmation === undefined ? '' : ` (confirmation request ${confirmation.requestId})`),
-      'INTENT_UNCONFIRMED',
-    )
-  }
-  if (summary.status === 'superseded' || stored.index.latestActiveVersion !== intentVersion) {
-    throw new WorkspaceIntentError(
-      `intent card ${intentId} v${String(intentVersion)} is stale; the latest active version is ${String(stored.index.latestActiveVersion ?? 'none')}, so re-read the card and dispatch against the active version`,
-      'INTENT_STALE',
-    )
-  }
-  const record = await readCardRecord(ctx, workspaceId, intentId, intentVersion, signal)
-  return { index: stored.index, record }
-}
-
-/**
- * Read one card version record, failing when the index points at a missing file.
- * @param ctx - context carrying the store.
- * @param workspaceId - workspace that owns the card.
- * @param intentId - card identity.
- * @param version - version number.
- * @param signal - cancellation for the store read.
- * @returns the version record.
- */
-async function readCardRecord(
-  ctx: Context,
-  workspaceId: string,
-  intentId: string,
-  version: number,
-  signal: AbortSignal | undefined,
-): Promise<IntentVersionRecord> {
-  const stored = await readIntentVersion(ctx, workspaceId, intentId, version, signal)
-  if (stored === undefined) {
-    throw new WorkspaceRecordError(
-      `intent card ${intentId} v${String(version)} has no stored version in workspace ${workspaceId}`,
-      'WORKSPACE_RECORD_CORRUPT',
-    )
-  }
-  return stored.record
-}
-
-/**
- * Find which workspace owns one card id, for the scope-mismatch refusal.
- * @param ctx - context carrying the store and registry.
- * @param intentId - card identity.
- * @param ownWorkspaceId - workspace that owns the task.
- * @param signal - cancellation for the store reads.
- * @returns the owning workspace id, or undefined when no workspace has the card.
- */
-async function findCardOwner(
-  ctx: Context,
-  intentId: string,
-  ownWorkspaceId: string,
-  signal: AbortSignal | undefined,
-): Promise<string | undefined> {
-  for (const candidate of workspaceDirectory(ctx).list()) {
-    if (String(candidate.id) === ownWorkspaceId) continue
-    const stored = await readIntentIndex(ctx, candidate.id, intentId, signal)
-    if (stored !== undefined) {
-      ctx.logger.info(
-        'workspace-tools: task in workspace %s referenced intent card %s owned by workspace %s',
-        ownWorkspaceId,
-        intentId,
-        String(candidate.id),
-      )
-      return String(candidate.id)
-    }
-  }
-  return undefined
 }
 
 /**
@@ -1164,13 +812,13 @@ async function updateTask(
 }
 
 /**
- * Append one receipt and apply the state machine, including the `done` gate.
+ * Append one receipt and apply the state machine.
  * @param ctx - context carrying the store.
  * @param workspace - workspace that owns the task.
  * @param args - receipt arguments.
  * @param agent - calling agent, when the call has one.
  * @param signal - cancellation for the store reads and writes.
- * @returns the appended receipt and the task's effective state.
+ * @returns the appended receipt and the task's state.
  */
 async function appendReceipt(
   ctx: Context,
@@ -1205,27 +853,8 @@ async function appendReceipt(
       replayed: true,
     }
   }
-  const alignment = args.alignment === undefined
-    ? undefined
-    : normalizeAlignment(args.alignment, stored.task)
-  let effective = status
-  let deviations: string[] | undefined
-  if (status === 'done') {
-    const gate = await doneGate(ctx, workspace, stored.task, alignment, signal)
-    if (!gate.ok) {
-      if (gate.code === 'INTENT_ALIGNMENT_UNSATISFIED') {
-        effective = gate.effectiveStatus
-        deviations = gate.deviations
-      } else {
-        throw gate.error
-      }
-    }
-  }
-  if (effective !== status) {
-    assertTransition(stored.task.status, effective)
-  } else {
-    assertTransition(stored.task.status, status)
-  }
+  const effective = status
+  assertTransition(stored.task.status, status)
   const now = new Date().toISOString()
   if (args.stateVersion !== undefined && (!Number.isInteger(args.stateVersion.version) || args.stateVersion.version < 1)) {
     throw new ToolArgsError(['stateVersion.version must be a positive integer'])
@@ -1256,7 +885,6 @@ async function appendReceipt(
     status: effective,
     ...args.note === undefined ? {} : { note: args.note },
     requestId,
-    ...alignment === undefined ? {} : { alignment },
     ...args.stateVersion === undefined ? {} : { stateVersion: args.stateVersion },
     ...args.taskUpdatedAt === undefined ? {} : { taskUpdatedAt: args.taskUpdatedAt },
     ...!stale ? {} : { stale: true },
@@ -1287,152 +915,14 @@ async function appendReceipt(
     ...next.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: next.dispatcherSessionId },
     receipt: receiptView(receipt),
     stateVersion,
-    ...deviations === undefined ? {} : { deviations },
   }
-}
-
-/** Refusal from the `done` gate, with the state a deviation moves the task to. */
-type DoneGateRefusal =
-  | {
-    readonly ok: false
-    readonly code: 'INTENT_ALIGNMENT_MISSING' | 'INTENT_ALIGNMENT_INCOMPLETE' | 'INTENT_INVALID' | 'INTENT_INCOMPLETE'
-    readonly error: WorkspaceIntentError | WorkspaceTaskError
-  }
-  | {
-    readonly ok: false
-    readonly code: 'INTENT_ALIGNMENT_UNSATISFIED'
-    readonly error: WorkspaceIntentError | WorkspaceTaskError
-    readonly effectiveStatus: 'waiting_review' | 'blocked'
-    readonly deviations: string[]
-  }
-
-/** Outcome of the `done` gate. */
-type DoneGate = { readonly ok: true } | DoneGateRefusal
-
-/**
- * Evaluate the `done` gate against the card version the task committed to.
- * @param ctx - context carrying the store.
- * @param workspace - workspace that owns the task.
- * @param task - task about to move to `done`.
- * @param alignment - alignment supplied by this call, when it supplied one.
- * @param signal - cancellation for the store reads.
- * @returns the gate outcome.
- */
-async function doneGate(
-  ctx: Context,
-  workspace: Workspace,
-  task: TaskRecord,
-  alignment: TaskAlignment | undefined,
-  signal: AbortSignal | undefined,
-): Promise<DoneGate> {
-  if (task.intentId === undefined || task.intentVersion === undefined) return { ok: true }
-  const effective = alignment ?? latestAlignment(task)
-  if (effective === undefined) {
-    return {
-      ok: false,
-      code: 'INTENT_ALIGNMENT_MISSING',
-      error: new WorkspaceIntentError(
-        `task ${task.taskId} cannot move to done without an alignment checklist for ${task.intentId} v${String(task.intentVersion)}`,
-        'INTENT_ALIGNMENT_MISSING',
-      ),
-    }
-  }
-  if (effective.intentId !== task.intentId || effective.intentVersion !== task.intentVersion) {
-    return {
-      ok: false,
-      code: 'INTENT_INVALID',
-      error: new WorkspaceIntentError(
-        `alignment checks ${effective.intentId} v${String(effective.intentVersion)}, but task ${task.taskId} references ${task.intentId} v${String(task.intentVersion)}`,
-        'INTENT_INVALID',
-      ),
-    }
-  }
-  const record = await readCardRecord(ctx, String(workspace.id), task.intentId, task.intentVersion, signal)
-  const checked: AlignmentCheck = checkAlignment(record.items, effective, task.intentId, task.intentVersion)
-  if (checked.unknown.length > 0) {
-    return {
-      ok: false,
-      code: 'INTENT_INVALID',
-      error: new WorkspaceIntentError(
-        `alignment names card point${checked.unknown.length > 1 ? 's' : ''} ${checked.unknown.map(point => JSON.stringify(point)).join(', ')} that ${task.intentId} v${String(task.intentVersion)} does not have (or repeats one)`,
-        'INTENT_INVALID',
-      ),
-    }
-  }
-  if (checked.missing.length > 0) {
-    return {
-      ok: false,
-      code: 'INTENT_ALIGNMENT_INCOMPLETE',
-      error: new WorkspaceIntentError(
-        `alignment leaves card point${checked.missing.length > 1 ? 's' : ''} ${checked.missing.join(', ')} unchecked; a done receipt must check every card point`,
-        'INTENT_ALIGNMENT_INCOMPLETE',
-      ),
-    }
-  }
-  const deviations = [
-    ...checked.unsatisfied.map(point => `acceptance ${point}: not_satisfied`),
-    ...checked.violated.map(point => `boundary ${point}: violated`),
-  ]
-  if (checked.notMatched.length > 0) {
-    deviations.push(...checked.notMatched.map(point => `output form ${point}: not_matched`))
-  }
-  if (checked.unsatisfied.length > 0 || checked.violated.length > 0) {
-    return {
-      ok: false,
-      code: 'INTENT_ALIGNMENT_UNSATISFIED',
-      error: new WorkspaceIntentError(
-        `task ${task.taskId} cannot move to done: ${deviations.join('; ')}`,
-        'INTENT_ALIGNMENT_UNSATISFIED',
-      ),
-      effectiveStatus: checked.violated.length > 0 ? 'blocked' : 'waiting_review',
-      deviations,
-    }
-  }
-  return { ok: true }
-}
-
-/**
- * Fill one alignment's optional card identity from the task and validate its shape.
- * @param input - caller-supplied alignment.
- * @param task - task the alignment belongs to.
- * @returns the complete alignment.
- */
-function normalizeAlignment(input: AlignmentInput, task: TaskRecord): TaskAlignment {
-  const intentId = input.intentId ?? task.intentId
-  const intentVersion = input.intentVersion ?? task.intentVersion
-  if (intentId === undefined || intentVersion === undefined) {
-    throw new WorkspaceIntentError(
-      `task ${task.taskId} has no intent card, so an alignment cannot be checked against one`,
-      'INTENT_ALIGNMENT_MISSING',
-    )
-  }
-  return {
-    intentId,
-    intentVersion,
-    acceptance: (input.acceptance ?? []).map(entry => ({ point: entry.point, status: entry.status, evidence: entry.evidence })),
-    boundaries: (input.boundaries ?? []).map(entry => ({ point: entry.point, status: entry.status, evidence: entry.evidence })),
-    outputForm: (input.outputForm ?? []).map(entry => ({ point: entry.point, status: entry.status, evidence: entry.evidence })),
-  }
-}
-
-/**
- * Latest alignment recorded on a task.
- * @param task - task whose receipts are read newest first.
- * @returns the latest alignment, when a receipt carries one.
- */
-function latestAlignment(task: TaskRecord): TaskAlignment | undefined {
-  for (let index = task.receipts.length - 1; index >= 0; index -= 1) {
-    const alignment = task.receipts[index]?.alignment
-    if (alignment !== undefined) return alignment
-  }
-  return undefined
 }
 
 /**
  * Whether one task state may move to another.
  *
  * Any state may return to `in_progress`; completed states are terminal except
- * for that return. A `done` transition still has to pass the alignment gate.
+ * for that return.
  * @param from - current state.
  * @param to - requested state.
  * @throws WorkspaceTaskError `WORKSPACE_TASK_TRANSITION` for a disallowed move.
@@ -1577,14 +1067,6 @@ function taskView(task: TaskRecord): TaskView {
     ...task.assignee === undefined ? {} : { assignee: task.assignee },
     ...task.targetSessionId === undefined ? {} : { targetSessionId: task.targetSessionId },
     ...task.dispatcherSessionId === undefined ? {} : { dispatcherSessionId: task.dispatcherSessionId },
-    ...task.intentId === undefined ? {} : { intentId: task.intentId },
-    ...task.intentVersion === undefined ? {} : { intentVersion: task.intentVersion },
-    ...task.coverage === undefined ? {} : { coverage: task.coverage.map(entry => ({
-      point: entry.point,
-      brief: entry.brief,
-      ...entry.note === undefined ? {} : { note: entry.note },
-    })) },
-    ...task.nonCoverage === undefined ? {} : { nonCoverage: task.nonCoverage.map(entry => ({ point: entry.point, reason: entry.reason })) },
     ...task.taskType === undefined ? {} : { taskType: task.taskType },
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
@@ -1609,7 +1091,6 @@ function receiptView(receipt: {
   readonly status: TaskStatus
   readonly note?: string | undefined
   readonly requestId?: string | undefined
-  readonly alignment?: TaskAlignment | undefined
   readonly stateVersion?: { readonly version: number; readonly hash: string } | undefined
   readonly taskUpdatedAt?: string | undefined
   readonly stale?: boolean | undefined
@@ -1620,7 +1101,6 @@ function receiptView(receipt: {
     status: receipt.status,
     ...receipt.note === undefined ? {} : { note: receipt.note },
     ...receipt.requestId === undefined ? {} : { requestId: receipt.requestId },
-    ...receipt.alignment === undefined ? {} : { alignment: receipt.alignment },
     ...receipt.stateVersion === undefined ? {} : { stateVersion: receipt.stateVersion },
     ...receipt.taskUpdatedAt === undefined ? {} : { taskUpdatedAt: receipt.taskUpdatedAt },
     ...receipt.stale === undefined ? {} : { stale: receipt.stale },
@@ -1785,8 +1265,7 @@ function renderTasks(value: WorkspaceTasksValue): string {
     const lines = [
       `${task.taskId} · ${task.title} · ${task.status}`
       + (task.assignee === undefined ? '' : ` · assignee ${task.assignee}`)
-      + (task.targetSessionId === undefined ? '' : ` · session ${task.targetSessionId}`)
-      + (task.intentId === undefined ? '' : ` · intent ${task.intentId} v${String(task.intentVersion)}`),
+      + (task.targetSessionId === undefined ? '' : ` · session ${task.targetSessionId}`),
       `Goal: ${oneLine(task.goal, 300)}`,
       `Acceptance: ${task.acceptance.length === 0 ? 'none recorded' : task.acceptance.map(point => oneLine(point, 160)).join('; ')}`,
       `Boundaries: ${task.boundaries.length === 0 ? 'none recorded' : task.boundaries.map(point => oneLine(point, 160)).join('; ')}`,
@@ -1800,8 +1279,6 @@ function renderTasks(value: WorkspaceTasksValue): string {
     const receipt = value.receipt
     const lines = [
       `${value.taskId ?? ''} · ${receipt.status} · receipt ${receipt.receiptId}`,
-      ...receipt.alignment === undefined ? [] : [`Alignment: ${renderAlignment(receipt.alignment)}`],
-      ...value.deviations === undefined ? [] : [`Deviations: ${value.deviations.join('; ')}`],
     ]
     return lines.join('\n')
   }
@@ -1820,28 +1297,12 @@ function renderTasks(value: WorkspaceTasksValue): string {
 }
 
 /**
- * Render one receipt with its note and alignment size.
+ * Render one receipt with its note and stale marker.
  * @param receipt - recorded receipt.
  * @returns the one-line receipt text.
  */
 function renderTaskReceipt(receipt: TaskReceiptView): string {
   const note = receipt.note === undefined ? '' : ` (${oneLine(receipt.note, 120)})`
-  const alignment = receipt.alignment === undefined
-    ? ''
-    : ` [alignment ${String(receipt.alignment.acceptance.length + receipt.alignment.boundaries.length + receipt.alignment.outputForm.length)} points]`
   const stale = receipt.stale === true ? ' [stale state card]' : ''
-  return `${receipt.at} ${receipt.status}${note}${alignment}${stale}`
-}
-
-/**
- * Render one alignment checklist on a single line.
- * @param alignment - recorded alignment.
- * @returns the checklist text.
- */
-function renderAlignment(alignment: TaskAlignment): string {
-  return [
-    ...alignment.acceptance.map(entry => `acceptance ${entry.point} ${entry.status} (${oneLine(entry.evidence, 100)})`),
-    ...alignment.boundaries.map(entry => `boundary ${entry.point} ${entry.status} (${oneLine(entry.evidence, 100)})`),
-    ...alignment.outputForm.map(entry => `output form ${entry.point} ${entry.status} (${oneLine(entry.evidence, 100)})`),
-  ].join('; ')
+  return `${receipt.at} ${receipt.status}${note}${stale}`
 }

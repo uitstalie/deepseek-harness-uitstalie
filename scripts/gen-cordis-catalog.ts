@@ -161,6 +161,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   modelsDev: 'branch-capabilities.md',
   systemEnvironment: 'branch-capabilities.md',
   workspaceTasks: 'branch-capabilities.md',
+  personaCardAdmin: 'branch-capabilities.md',
   toolPolicy: 'sandbox.md',
   spillStore: 'spill.md',
   storage: 'storage.md',
@@ -216,6 +217,7 @@ export const SERVICE_PAGE: Record<string, string> = {
  * subsystems page nor the model-visible runtime catalog publishes it.
  */
 export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
+  personalityProposals: 'in-process proposal store owned by packages/uitstalie/personality/README.md',
   // uitstalie-deepseek-flash, local Host Remote for the personality settings page
   personalityRemote: 'local settings-page Remote mounted inside the personality plugin — packages/uitstalie/personality/README.md owns its surface',
   cuaEnabled: 'profile activation for native providers and preview services — packages/computer-use/cua/README.md',
@@ -1342,6 +1344,11 @@ export const FOUNDATION_TYPE_NAMES: ReadonlySet<string> = new Set([
 
 /** Project types deliberately documented outside the subsystems catalog. */
 export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
+  PersonaCardListingView: 'persona-card management view owned by packages/uitstalie/persona-card/README.md',
+  PersonaCardReloadView: 'persona-card reload report owned by packages/uitstalie/persona-card/README.md',
+  PersonaCardImportRequest: 'persona-card import preview input owned by packages/uitstalie/persona-card/README.md',
+  PersonaCardProposalView: 'persona-card proposal view owned by packages/uitstalie/persona-card/README.md',
+  PersonaCardDeleteRequest: 'persona-card delete preview input owned by packages/uitstalie/persona-card/README.md',
   BundleUninstallPlan: 'packages/boot/plugin-manager/README.md',
   BundleCleanupItem: 'packages/boot/plugin-manager/README.md',
   RemoveBundleOptions: 'packages/boot/plugin-manager/README.md',

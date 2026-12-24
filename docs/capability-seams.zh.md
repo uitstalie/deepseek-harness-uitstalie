@@ -395,8 +395,8 @@ flowchart LR
   svc_dafeiyu["ctx.dafeiyu<br/>Capability organizer and enable gate"]
   pkg_memory["memory"]
   pkg_personality["personality"]
-  svc_dafeiyuRemote["ctx.dafeiyuRemote<br/>Capability status Remote"]
-  pkg_client_ui_dafeiyu["client-ui-dafeiyu"]
+  pkg_persona_card["persona-card"]
+  svc_personaCardAdmin["ctx.personaCardAdmin<br/>Persona card admin"]
   pkg_store_atom["store-atom"]
   svc_dshStore["ctx.dshStore<br/>.dsh store base interface"]
   pkg_workspace_tools["workspace-tools"]
@@ -404,7 +404,7 @@ flowchart LR
   pkg_system_environment["system-environment"]
   svc_systemEnvironment["ctx.systemEnvironment<br/>Host environment facts"]
   svc_agentInstructionsApi["ctx.agentInstructionsApi<br/>Instruction baseline API"]
-  svc_workspaceTasks["ctx.workspaceTasks<br/>Card-validated dispatch tasks"]
+  svc_workspaceTasks["ctx.workspaceTasks<br/>Dispatch task records"]
   pkg_models_dev["models-dev"]
   svc_modelsDev["ctx.modelsDev<br/>models.dev catalog service"]
   pkg_experimental_liveshare["experimental-liveshare"]
@@ -471,7 +471,6 @@ flowchart LR
   pkg_cua_animations --> svc_appCastOverlays
   pkg_cua_macos --> svc_cuaCompanionLauncher
   pkg_dafeiyu --> svc_dafeiyu
-  pkg_dafeiyu --> svc_dafeiyuRemote
   pkg_deepseek_account --> svc_deepseekAccount
   pkg_deepseek_auth --> svc_deepseekAuth
   pkg_deepseek_chat_import --> svc_deepseekChatImport
@@ -540,6 +539,7 @@ flowchart LR
   pkg_office_kit --> svc_officeKit
   pkg_otel --> svc_otel
   pkg_permission_presets --> svc_permissionPresets
+  pkg_persona_card --> svc_personaCardAdmin
   pkg_plan_mode --> svc_planMode
   pkg_plugin_manager --> svc_pluginManager
   pkg_plugin_market --> svc_pluginMarket
@@ -666,7 +666,6 @@ flowchart LR
   svc_cuaPrograms --> pkg_cua_mcp
   svc_dafeiyu --> pkg_memory
   svc_dafeiyu --> pkg_personality
-  svc_dafeiyuRemote --> pkg_client_ui_dafeiyu
   svc_deepseekAccount --> pkg_deepseek_auth
   svc_deepseekAccount --> pkg_llm_deepseek_account
   svc_deepseekAuth --> pkg_llm_deepseek_account
@@ -719,6 +718,7 @@ flowchart LR
   svc_officeKit --> pkg_tool_document
   svc_otel --> pkg_host_product_telemetry_otel
   svc_otel --> pkg_session_telemetry_otel
+  svc_personaCardAdmin --> pkg_personality
   svc_pluginManager --> pkg_plugin_manager
   svc_pluginMarket --> pkg_client_ui_plugin_market
   svc_pluginMarket --> pkg_plugin_market
@@ -988,11 +988,11 @@ flowchart LR
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | 注册 Host inspect 提供方、镜像 Client 提供方 manifest，并通过动态 Cordis 传输路由 Client 查询。 |
 | `ctx.agentContextSources` | `service` | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | - | - | 收集渲染文本会并入原生指令基线的来源；注册顺序与各来源摘要就是约定。 |
 | `ctx.dafeiyu` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality) | - | 注册能力提供方、对其 create() 调用设门，并按 agent 分派工具、提示词段与回合结束钩子。 |
-| `ctx.dafeiyuRemote` | `service` | [`dafeiyu`](../packages/uitstalie/dafeiyu) | - | [`client-ui-dafeiyu`](../packages/uitstalie/ui-dafeiyu) | - | 发布只读的 remote.dafeiyu 状态快照；不能注册、启用或停用能力。 |
+| `ctx.personaCardAdmin` | `service` | [`persona-card`](../packages/uitstalie/persona-card) | - | [`personality`](../packages/uitstalie/personality) | - | 负责面向 personality Remote 的角色卡提案与受守卫的安装/删除操作。 |
 | `ctx.dshStore` | `service` | [`store-atom`](../packages/uitstalie/store-atom) | - | [`memory`](../packages/uitstalie/memory), [`personality`](../packages/uitstalie/personality), [`workspace-tools`](../packages/uitstalie/workspace-tools), [`tool-dsh-store`](../packages/uitstalie/tool-dsh-store) | - | 负责限定路径的 .dsh 存储操作与按会话的策略门；领域工具、工作区记录与侧栏 Remote 消费它。 |
 | `ctx.systemEnvironment` | `service` | [`system-environment`](../packages/uitstalie/system-environment) | - | - | - | 负责平台事实、路径拼写与比较、环境查找，以及用户与 Harness 主目录；分支插件注入它，而不是第二次自行判断平台问题。 |
 | `ctx.agentInstructionsApi` | `service` | [`agent-instructions`](../packages/context/agent-instructions) | - | [`agent-instructions-plus`](../packages/uitstalie/agent-instructions-plus) | - | 向分支指令来源暴露原生指令基线状态、项目根发现与配置解析。 |
-| `ctx.workspaceTasks` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | 按当前意图卡、覆盖与幂等规则创建和取消派发任务记录；面向模型的工具与派发方共用它。 |
+| `ctx.workspaceTasks` | `service` | [`workspace-tools`](../packages/uitstalie/workspace-tools) | - | - | - | 按任务 brief 与幂等规则创建和取消派发任务记录；面向模型的工具与派发方共用它。 |
 | `ctx.modelsDev` | `service` | [`models-dev`](../packages/uitstalie/models-dev) | - | - | - | 提供 models.dev 提供方与模型目录、路由解析，以及 harness 形态的模型默认值与额外参数。 |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
 

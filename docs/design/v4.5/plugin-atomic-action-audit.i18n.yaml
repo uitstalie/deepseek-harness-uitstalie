@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/plugin-atomic-action-audit.md
 /plugin-atomic-action-audit:
-  en: f25338a3fab4776c
-  zh: 72f720bfa6764941
+  en: 0fa650aef33d0cf7
+  zh: 88a61631aaecc215
 /plugin-atomic-action-audit/executive-summary:
   en: 09673ca4fefb8cae
   zh: 2708a3036fd5ba12
@@ -12,8 +12,8 @@
   en: c8252fa6b519c8a2
   zh: f1d7fc8d7b4ed3b2
 /plugin-atomic-action-audit/cross-bundle-overview:
-  en: db97f1018c0f150e
-  zh: 24d7a29926ba808b
+  en: 2f7fad6f635e9892
+  zh: 70963bddf41bb465
 /plugin-atomic-action-audit/review-by-plugin-package:
   en: 32a4c27141515496
   zh: e3160858a996884a
@@ -45,8 +45,8 @@
   en: 46ac4414675092c6
   zh: e9408e2e8d0c22a8
 /plugin-atomic-action-audit/improvement-directions-ordered-by-priority:
-  en: 7356a27f15b7d2e6
-  zh: 0dee7f5a513a2180
+  en: 1b3be8aaaef24e4e
+  zh: 8140f692c024cc45
 /plugin-atomic-action-audit/items-requiring-verification-and-product-decisions:
   en: b2df839ec5f70c0a
   zh: 2d7d8cfb30e031f5

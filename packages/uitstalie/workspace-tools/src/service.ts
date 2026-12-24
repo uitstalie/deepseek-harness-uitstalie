@@ -3,10 +3,9 @@
  *
  * The model-facing `workspace_tasks` tool is the surface an agent calls, and a
  * trusted in-process caller may use this service to record the same task,
- * validated against its intent card when the task references one. Exposing the
- * creation and cancellation rules as a service keeps one implementation of the
- * card, coverage, and idempotency checks instead of a second copy in another
- * caller.
+ * with its brief and idempotency key. Exposing the creation and cancellation
+ * rules as a service keeps one implementation of the brief and idempotency
+ * checks instead of a second copy in another caller.
  *
  * The service is not a model surface and carries no role check of its own: the
  * `workspace_tasks.create` tool computes caller authorization, and this service
@@ -32,12 +31,12 @@ export interface CancelDispatchTaskInput {
 /** The task-record path provided as `ctx.workspaceTasks`. */
 export interface WorkspaceTasksService {
   /**
-   * Create the task record for one dispatch, against an active card version.
-   * @param input - the workspace, card reference, brief, coverage, and idempotency key.
+   * Create the task record for one dispatch.
+   * @param input - the workspace, brief, and idempotency key.
    * @param signal - cancellation for the store reads and writes.
    * @param session - calling session, whose sandbox mode gates the record write.
    * @returns the created or replayed task identity.
-   * @throws WorkspaceIntentError when the card, coverage, or required fields refuse.
+   * @throws WorkspaceTaskError when a required field is missing.
    */
   createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>
   /**

@@ -1,5 +1,5 @@
 ---
-description: "FWK workspace self-developed built-in plugin bundle: workspace sessions, dispatch tasks, intent cards, messages, artifacts, project records, and the super-agent read_inputs advisor, requiring FWK core."
+description: "FWK workspace self-developed built-in plugin bundle: workspace sessions, dispatch tasks, messages, artifacts, project records, and the super-agent read_inputs advisor, requiring FWK core."
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`@deepseek-ai/dsh-uitstalie-workspace` is the FWK workspace self-developed built-in plugin bundle. Its patch inserts the retained internal `workspace-tools` package once and declares `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`. The toolset keeps tasks, dispatch, messages, intent cards, artifacts, records, and the super-agent `read_inputs` tool and permissions. Web and Desktop profiles install and select the bundle by default; Headless, ACP, and SDK profiles do not.
+`@deepseek-ai/dsh-uitstalie-workspace` is the FWK workspace self-developed built-in plugin bundle. Its patch inserts the retained internal `workspace-tools` package once and declares `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`. The toolset keeps tasks, dispatch, messages, artifacts, records, and the super-agent `read_inputs` tool and permissions. Web and Desktop profiles install and select the bundle by default; Headless, ACP, and SDK profiles do not.
 
 ## Table of Contents
 

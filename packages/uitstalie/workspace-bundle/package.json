@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-workspace",
-  "description": "FWK workspace self-developed built-in plugin bundle: workspace sessions, dispatch tasks, intent cards, messages, artifacts, project records, and the super-agent read_inputs advisor, requiring FWK core",
+  "description": "FWK workspace self-developed built-in plugin bundle: workspace sessions, dispatch tasks, messages, artifacts, project records, and the super-agent read_inputs advisor, requiring FWK core",
   "version": "0.3.0-rc.4",
   "icon": "./icon.svg",
   "private": true,

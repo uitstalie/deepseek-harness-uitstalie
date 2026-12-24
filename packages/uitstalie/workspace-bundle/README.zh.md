@@ -1,5 +1,5 @@
 ---
-description: "FWK workspace 自研内置插件 bundle：工作区会话、派发任务、意图卡、消息、产物、项目记录与 super agent 的 read_inputs 顾问，依赖 FWK core。"
+description: "FWK workspace 自研内置插件 bundle：工作区会话、派发任务、消息、产物、项目记录与 super agent 的 read_inputs 顾问，依赖 FWK core。"
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-`@deepseek-ai/dsh-uitstalie-workspace` 是 FWK workspace 自研内置插件 bundle。它的补丁只插入保留的内部 `workspace-tools` 包一次，并声明 `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`。工具集保留任务、派发、消息、意图卡、产物、记录与 super agent 的 `read_inputs` 工具及权限边界。Web 与 Desktop profile 默认安装并选中该 bundle；Headless、ACP 与 SDK profile 不默认安装。
+`@deepseek-ai/dsh-uitstalie-workspace` 是 FWK workspace 自研内置插件 bundle。它的补丁只插入保留的内部 `workspace-tools` 包一次，并声明 `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`。工具集保留任务、派发、消息、产物、记录与 super agent 的 `read_inputs` 工具及权限边界。Web 与 Desktop profile 默认安装并选中该 bundle；Headless、ACP 与 SDK profile 不默认安装。
 
 ## 目录
 

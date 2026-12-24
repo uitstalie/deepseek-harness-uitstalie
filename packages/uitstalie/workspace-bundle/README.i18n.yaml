@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/workspace-bundle/README.md
 /:
-  en: 6f4717b48516b14e
-  zh: bf8bf6aaaafb31f1
+  en: 3f22380575bad96d
+  zh: df618bd19c32b279
 /deepseek-ai-dsh-uitstalie-workspace:
   en: 4981497df66dd208
   zh: 2981da66fc66fc0f
 /deepseek-ai-dsh-uitstalie-workspace/summary:
-  en: cf6373608c814352
-  zh: 72add9e1afe1a5d3
+  en: 5e2a1e54a70c8b74
+  zh: 0a4186dce339d0a2
 /deepseek-ai-dsh-uitstalie-workspace/table-of-contents:
   en: dda010c94e7a5da4
   zh: f31546294fb1fcf0

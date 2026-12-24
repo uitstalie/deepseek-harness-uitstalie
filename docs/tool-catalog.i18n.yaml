@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: be35093112210f86
-  zh: 7aa0448d4326667a
+  en: c5468e49be3ca66c
+  zh: 2de67162a92784f8
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -410,27 +410,6 @@
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-context:
   en: 3eda11776f4c642e
   zh: 3fa00bf08f9c3e46
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents:
-  en: 4e73dd3acdf4039c
-  zh: 55c31c1a552dfd5c
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-confirm:
-  en: 91e4162c230b5eca
-  zh: 1811f108e8e3dbb1
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-correct:
-  en: a17561e9c6c28500
-  zh: a23539fd1ea78e16
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-create:
-  en: 31f887f92852cab4
-  zh: f6d5aa1ad12e0dbe
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-get:
-  en: 9d386ca1e5b93b25
-  zh: b59b7821335f9064
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-history:
-  en: c048cfa787b44e50
-  zh: efd1bbbd83be1a87
-/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents-metrics:
-  en: caec833379880373
-  zh: b6ff39f72c0dc0e4
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-judgment:
   en: 95f00048141d43f3
   zh: beea689479d97aa0
@@ -459,8 +438,8 @@
   en: 467395eb65be3b06
   zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 276721e0bdda3367
-  zh: 96e451fefc89847b
+  en: 9b8c99599ac5df9f
+  zh: f41d6ee4867e43b6
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
   zh: b6e9ce9b867e7eae
@@ -507,23 +486,23 @@
   en: c7189e06cc35dee1
   zh: 4b391228283b77e2
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks:
-  en: 4be6f7069b3efab3
-  zh: 992edec3bacba9c5
+  en: 2b4c5ebd345b643c
+  zh: 4ce6a087ce4e5373
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-create:
-  en: 8ef35bec990d9c90
-  zh: bc189607f9c848ea
+  en: 2ff6feb20658e5a8
+  zh: d7e53f3428a910af
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-get:
   en: 742cec8438bde06f
   zh: a4aed50146b3829f
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-list:
   en: 1ec359475b0a1fb7
-  zh: f2c29e78d957074d
+  zh: 8f1b0bcefb0037ee
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-receipt:
-  en: 6431aab7766691fd
-  zh: 51cd7c69d613788d
+  en: 49eedf9622d5bdc5
+  zh: d700e2d7e1735416
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-update:
-  en: a7bf62a488cf7aa3
-  zh: ac7e81f75c05252a
+  en: 6592f66871dcb378
+  zh: 70c426bc329571bb
 /tool-schema-catalog/deepseek-ai-dsh-token-calculator:
   en: a7e93da59644dd6c
   zh: a7e93da59644dd6c
@@ -546,8 +525,8 @@
   en: 3478d7d422f525cd
   zh: 419e49f995a61d32
 /tool-schema-catalog/deepseek-ai-dsh-memory/memory-write:
-  en: 4ab8c5fa8aa74161
-  zh: 5743dfafc93788fe
+  en: 4bbb8777d2e27342
+  zh: 349e244841f72d71
 /tool-schema-catalog/deepseek-ai-dsh-models-dev:
   en: c8229071081c83bc
   zh: c8229071081c83bc
@@ -558,7 +537,7 @@
   en: cac59dd95735ea28
   zh: cac59dd95735ea28
 /tool-schema-catalog/deepseek-ai-dsh-tool-writing-lint/writing-lint:
-  en: 66e92a6f3466cc92
+  en: 9b8dff0673f166dd
   zh: 0b0e6c83274350cb
 /tool-schema-catalog/deepseek-ai-dsh-agent-loop:
   en: c767a13988e16e7f

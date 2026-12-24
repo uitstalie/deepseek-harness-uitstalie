@@ -182,5 +182,4 @@
                 - schedule_view
                 - count_tokens
                 - load_workspace_dependencies
-                - workspace_intents
                 - ask_user_question_plus

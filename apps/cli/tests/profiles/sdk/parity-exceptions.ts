@@ -13,7 +13,7 @@ const sdkTransport = 'The SDK serves JSON-RPC over stdio instead of a Web server
 
 const workspaceSurface = 'Desktop composes the workspace dispatch tools and their directory and routing sections; the SDK protocol has no workspace surface.'
 const memoryPersonality = 'Desktop exposes the deployment memory and personality stores through model tools and prompt sections; an SDK embedder supplies neither.'
-const intentContract = 'Desktop composes the intent contract that turns a stated request into a tracked intent; the SDK has no workspace dispatch.'
+const intentContract = 'Desktop composes the agent-loop intent contract (intent_check, intent_heuristic) for stated requests; the SDK composes its agent rows directly.'
 const sessionQueryTools = 'Desktop exposes the session-query tools so an agent can read and trace prior Sessions; the SDK connection carries one Session.'
 const writingLint = 'Desktop installs the writing-lint default bundle; SDK profiles do not install it by default.'
 
@@ -29,8 +29,6 @@ function desktopSections(reason: string, names: readonly string[]): ParityExcept
 
 const workspaceTools = [
   'workspace_artifacts', 'workspace_context', 'workspace_judgment',
-  'workspace_intents', 'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_create',
-  'workspace_intents_get', 'workspace_intents_history', 'workspace_intents_metrics',
   'workspace_message', 'workspace_message_edit', 'workspace_message_read', 'workspace_message_retract',
   'workspace_message_retry', 'workspace_message_send', 'workspace_message_status',
   'workspace_sessions', 'workspace_sessions_abort', 'workspace_sessions_append', 'workspace_sessions_archive',
@@ -89,7 +87,7 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'skill', key: 'personalized-pages', side: 'sdk',
     reason: 'The Desktop 全能档 disables the recommendation cards, so their skills leave its catalog; the SDK keeps the upstream defaults.' },
   { kind: 'config', key: 'intent-contract', side: 'desktop',
-    reason: 'The Desktop deployment composes the workspace intent card; the SDK has no workspace dispatch surface.' },
+    reason: intentContract },
   { kind: 'section', key: 'deployment:persona-prefix',
     reason: 'Desktop names its deployment persona; an SDK embedder supplies no persona prefix.' },
   { kind: 'config', key: 'persona:/config/prefix',

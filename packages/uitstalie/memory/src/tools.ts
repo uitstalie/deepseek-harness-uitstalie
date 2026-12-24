@@ -56,7 +56,7 @@ function defineMemoryWriteTool(ctx: Context): ToolDefinition {
       + 'Use this only for a fact that applies everywhere: a shared server, the harness default model, a shared '
       + 'account or tooling fact, or a shared convention. Business facts, dispatch or session state, and '
       + 'persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks_get`, '
-      + '`workspace_intents_get`, `workspace_sessions_get`, `workspace_message_send`, `workspace_artifacts`, `session_search`, '
+      + '`workspace_sessions_get`, `workspace_message_send`, `workspace_artifacts`, `session_search`, '
       + '`session_event_read`, `read`, or `personality_apply`. Do not edit `.dsh/memory` with file tools.',
     parameters: {
       topic: {

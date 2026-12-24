@@ -665,7 +665,7 @@
     },
     {
       "name": "memory_write",
-      "description": "Record one cross-workspace fact or convention in the global memory store (`$DSH_HOME/memory/GLOBAL.md`) so every workspace session can recover it. A newer entry with the same topic archives the older one. Use this only for a fact that applies everywhere: a shared server, the harness default model, a shared account or tooling fact, or a shared convention. Business facts, dispatch or session state, and persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks_get`, `workspace_intents_get`, `workspace_sessions_get`, `workspace_message_send`, `workspace_artifacts`, `session_search`, `session_event_read`, `read`, or `personality_apply`. Do not edit `.dsh/memory` with file tools.",
+      "description": "Record one cross-workspace fact or convention in the global memory store (`$DSH_HOME/memory/GLOBAL.md`) so every workspace session can recover it. A newer entry with the same topic archives the older one. Use this only for a fact that applies everywhere: a shared server, the harness default model, a shared account or tooling fact, or a shared convention. Business facts, dispatch or session state, and persona/style notes are refused with a pointer to the tool that owns them: `workspace_tasks_get`, `workspace_sessions_get`, `workspace_message_send`, `workspace_artifacts`, `session_search`, `session_event_read`, `read`, or `personality_apply`. Do not edit `.dsh/memory` with file tools.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1565,640 +1565,6 @@
       }
     },
     {
-      "name": "workspace_intents",
-      "description": "Create, read, confirm, and correct a workspace intent card: one record of what the user asked for, with each goal, acceptance, boundary, and output-form item annotated as the user's words, a named workspace document, or an inference. `create` computes the state from those annotations: all traceable means `active`, any inference means `proposed` with one consolidated confirmation request. `confirm` records that confirmation; `correct` appends a version and supersedes the previous one. `history` lists versions and `metrics` summarizes dispatch alignment. Reads are open to every agent. `create`, `confirm`, and `correct` are open to an agent in the card's workspace, and a cross-workspace write requires the super agent. The caller's workspace is the default scope.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "action": {
-            "type": "string",
-            "description": "Action to run.",
-            "enum": [
-              "create",
-              "get",
-              "confirm",
-              "correct",
-              "history",
-              "metrics"
-            ]
-          },
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-          },
-          "version": {
-            "type": "integer",
-            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-          },
-          "requestId": {
-            "type": "string",
-            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-          },
-          "rawUserText": {
-            "type": "string",
-            "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
-          },
-          "items": {
-            "type": "object",
-            "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
-            "additionalProperties": false,
-            "properties": {
-              "goal": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "description": "Item text; verbatim for `user-verbatim`."
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string",
-                          "description": "Workspace-relative document path."
-                        },
-                        "heading": {
-                          "type": "string",
-                          "description": "Heading inside that document."
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string",
-                      "description": "Why an `inference` item was inferred."
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "acceptance": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "boundaries": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "outputForm": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              }
-            }
-          },
-          "sourceSessionId": {
-            "type": "string",
-            "description": "Session where the user stated the request; defaults to the calling session."
-          },
-          "sourceTurn": {
-            "type": "integer",
-            "description": "Turn where the user stated the request; defaults to the calling session's current turn."
-          },
-          "decision": {
-            "type": "string",
-            "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
-            "enum": [
-              "confirm",
-              "reject"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "description": "Optional note recorded with a confirmation or rejection."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why the correction was made; required by `correct`."
-          },
-          "correctionText": {
-            "type": "string",
-            "description": "The user's correcting words, verbatim, when the correction came from the user."
-          },
-          "taskId": {
-            "type": "string",
-            "description": "Task the correction is attributed to; its task type feeds the metrics."
-          },
-          "taskType": {
-            "type": "string",
-            "description": "Six-category task type to attribute the correction to, when no task is named.",
-            "enum": [
-              "analysis-diagnosis",
-              "fix",
-              "test-verification",
-              "migration-deployment",
-              "design-document",
-              "other"
-            ]
-          },
-          "cursor": {
-            "type": "string",
-            "description": "Cursor a previous page returned; omit for the first page."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Page size, 1 to 100; defaults to 20."
-          }
-        },
-        "required": [
-          "action"
-        ]
-      }
-    },
-    {
-      "name": "workspace_intents_confirm",
-      "description": "Confirm or reject the proposed parts of an intent card.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-          },
-          "version": {
-            "type": "integer",
-            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-          },
-          "decision": {
-            "type": "string",
-            "description": "`confirm` activates a proposed version; `reject` leaves it proposed and dispatch stays blocked.",
-            "enum": [
-              "confirm",
-              "reject"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "description": "Optional note recorded with a confirmation or rejection."
-          },
-          "requestId": {
-            "type": "string",
-            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
-      "name": "workspace_intents_correct",
-      "description": "Append a corrected intent card version.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-          },
-          "version": {
-            "type": "integer",
-            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-          },
-          "correctionText": {
-            "type": "string",
-            "description": "The user's correcting words, verbatim, when the correction came from the user."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why the correction was made; required by `correct`."
-          },
-          "taskId": {
-            "type": "string",
-            "description": "Task the correction is attributed to; its task type feeds the metrics."
-          },
-          "taskType": {
-            "type": "string",
-            "description": "Six-category task type to attribute the correction to, when no task is named.",
-            "enum": [
-              "analysis-diagnosis",
-              "fix",
-              "test-verification",
-              "migration-deployment",
-              "design-document",
-              "other"
-            ]
-          },
-          "requestId": {
-            "type": "string",
-            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
-      "name": "workspace_intents_create",
-      "description": "Record what the user asked for as an intent card.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "rawUserText": {
-            "type": "string",
-            "description": "The user's original request, verbatim. Required by `create` and stored unchanged; never paraphrase it."
-          },
-          "items": {
-            "type": "object",
-            "description": "Card items grouped by part; required by `create` and `correct`. Quote the user's words for traceable items.",
-            "additionalProperties": false,
-            "properties": {
-              "goal": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string",
-                      "description": "Item text; verbatim for `user-verbatim`."
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string",
-                          "description": "Workspace-relative document path."
-                        },
-                        "heading": {
-                          "type": "string",
-                          "description": "Heading inside that document."
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string",
-                      "description": "Why an `inference` item was inferred."
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "acceptance": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "boundaries": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              },
-              "outputForm": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "text": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "user-verbatim",
-                        "user-anchor",
-                        "inference"
-                      ]
-                    },
-                    "anchor": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "path": {
-                          "type": "string"
-                        },
-                        "heading": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "path"
-                      ]
-                    },
-                    "reason": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "source"
-                  ]
-                }
-              }
-            }
-          },
-          "sourceSessionId": {
-            "type": "string",
-            "description": "Session where the user stated the request; defaults to the calling session."
-          },
-          "sourceTurn": {
-            "type": "integer",
-            "description": "Turn where the user stated the request; defaults to the calling session's current turn."
-          },
-          "requestId": {
-            "type": "string",
-            "description": "Idempotency key; optional. Omit to perform a new operation, supply it so a retry returns the first result."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
-      "name": "workspace_intents_get",
-      "description": "Read one intent card version.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-          },
-          "version": {
-            "type": "integer",
-            "description": "Version to read for `get`, to confirm for `confirm`, or to correct for `correct`; defaults to the latest."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
-      "name": "workspace_intents_history",
-      "description": "List the recorded intent card versions.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Card id returned by `create`; required by `get`, `confirm`, `correct`, and `history`."
-          },
-          "cursor": {
-            "type": "string",
-            "description": "Cursor a previous page returned; omit for the first page."
-          },
-          "limit": {
-            "type": "integer",
-            "description": "Page size, 1 to 100; defaults to 20."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
-      "name": "workspace_intents_metrics",
-      "description": "Summarize dispatch alignment against intent cards.",
-      "parameters": {
-        "type": "object",
-        "properties": {
-          "workspace": {
-            "type": "string",
-            "description": "Registered workspace id; defaults to the caller's workspace. Reading another workspace is recorded."
-          }
-        }
-      },
-      "deferLoading": true
-    },
-    {
       "name": "workspace_judgment",
       "description": "Record a judgment you made without dispatching: you started on your own without delegating, or you decided not to dispatch. Write one only for a decision that would change what a later reader understands — the ledger is not a transcript, and a row per passing thought buries the ones that mattered. Give the question you were answering, what you settled, and why. The row is found again by workspace, Session, and turn through `workspace_tasks` with `action: \"decisions\"`; a refused write fails loudly, never silently.",
       "parameters": {
@@ -2596,7 +1962,7 @@
     },
     {
       "name": "workspace_sessions",
-      "description": "List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
+      "description": "List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3260,7 +2626,7 @@
     },
     {
       "name": "workspace_tasks",
-      "description": "Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). When the caller supplies an active intent card version in the task's workspace, `create` also requires a coverage mapping for every card point (or an explicit non-coverage reason) and refuses a missing, proposed, or stale card. The card is optional: omit `intentId`/`intentVersion` to create a task without one. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's alignment against the referenced card version, when the task has one, and is the only path to `done`. A receipt with an unsatisfied acceptance point or a violated boundary cannot move the task to `done`; it becomes `waiting_review` or `blocked` with the checklist. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.",
+      "description": "Create, read, and update dispatch tasks and their receipts. `create` needs only `workspace` and `goal`; `acceptance`, `boundaries`, `taskType`, and `requestId` are optional — `taskType` defaults to `other`, an omitted `requestId` is generated (so omit it to create a new task per call, supply it to make a retry idempotent). The task brief is recorded directly. `update` moves the task to `in_progress`, `waiting_review`, `blocked`, or `cancelled`, never to `done`; `receipt` appends the executor's report and is the only path to `done`. `create` also writes the task's state card; a `done` receipt cites its `stateVersion` (`workspace_context` reads it), marked `stale` when the card moved on without blocking. A pre-card task cites `task.updatedAt` as `taskUpdatedAt` instead and mints version 1. Reads are open to every agent. Mutations are open to an agent in the task's workspace; a cross-workspace mutation requires the super agent. `create` records the calling session as `dispatcherSessionId`, and a task-bound cross-workspace return from the target session to that dispatcher is the only cross-workspace message a task authorizes.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3330,7 +2696,7 @@
           },
           "acceptance": {
             "type": "array",
-            "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+            "description": "Checkable acceptance points; optional, defaults to none.",
             "items": {
               "type": "string"
             }
@@ -3344,159 +2710,9 @@
           },
           "outputForm": {
             "type": "array",
-            "description": "Expected deliverable items the card's output form requires.",
+            "description": "Expected deliverable items of the task brief.",
             "items": {
               "type": "string"
-            }
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
-          },
-          "intentVersion": {
-            "type": "integer",
-            "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
-          },
-          "coverage": {
-            "type": "array",
-            "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "point": {
-                  "type": "string",
-                  "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
-                },
-                "brief": {
-                  "type": "string",
-                  "description": "Exact text of the task-brief item that covers the point."
-                },
-                "note": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "point",
-                "brief"
-              ]
-            }
-          },
-          "nonCoverage": {
-            "type": "array",
-            "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "point": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "point",
-                "reason"
-              ]
-            }
-          },
-          "alignment": {
-            "type": "object",
-            "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
-            "additionalProperties": false,
-            "properties": {
-              "intentId": {
-                "type": "string",
-                "description": "Card the checklist checks; defaults to the task's card and must match it."
-              },
-              "intentVersion": {
-                "type": "integer",
-                "description": "Card version the checklist checks; defaults to the task's version and must match it."
-              },
-              "acceptance": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "satisfied",
-                        "not_satisfied",
-                        "out_of_scope"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              },
-              "boundaries": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "respected",
-                        "violated"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              },
-              "outputForm": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "matched",
-                        "not_matched"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              }
             }
           },
           "taskType": {
@@ -3538,7 +2754,7 @@
           },
           "taskUpdatedAt": {
             "type": "string",
-            "description": "`receipt`: a cardless task's `task.updatedAt`; required on `done`."
+            "description": "`receipt`: a task without a state card's `task.updatedAt`; required on `done` for such a task."
           },
           "requestId": {
             "type": "string",
@@ -3560,7 +2776,7 @@
     },
     {
       "name": "workspace_tasks_create",
-      "description": "Create a dispatch task, optionally against an active intent card.",
+      "description": "Create a dispatch task from its brief.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3598,7 +2814,7 @@
           },
           "acceptance": {
             "type": "array",
-            "description": "Checkable acceptance points; optional, defaults to none. Mirrored by the coverage list when a card is used.",
+            "description": "Checkable acceptance points; optional, defaults to none.",
             "items": {
               "type": "string"
             }
@@ -3612,62 +2828,9 @@
           },
           "outputForm": {
             "type": "array",
-            "description": "Expected deliverable items the card's output form requires.",
+            "description": "Expected deliverable items of the task brief.",
             "items": {
               "type": "string"
-            }
-          },
-          "intentId": {
-            "type": "string",
-            "description": "Active card the task is optionally dispatched against; supply it together with `intentVersion`, or omit both."
-          },
-          "intentVersion": {
-            "type": "integer",
-            "description": "Card version the task is optionally dispatched against; required when `intentId` is supplied."
-          },
-          "coverage": {
-            "type": "array",
-            "description": "When the task references a card, one mapping per card point: the point and the task-brief item that covers it. Required for every card point unless `nonCoverage` waives it.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "point": {
-                  "type": "string",
-                  "description": "Card point from `workspace_intents.get`, such as `acceptance[0]`."
-                },
-                "brief": {
-                  "type": "string",
-                  "description": "Exact text of the task-brief item that covers the point."
-                },
-                "note": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "point",
-                "brief"
-              ]
-            }
-          },
-          "nonCoverage": {
-            "type": "array",
-            "description": "Explicit non-coverage for a card point; the super agent confirms dispatch with this reason. There is no default pass.",
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "point": {
-                  "type": "string"
-                },
-                "reason": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "point",
-                "reason"
-              ]
             }
           },
           "taskType": {
@@ -3756,7 +2919,7 @@
     },
     {
       "name": "workspace_tasks_receipt",
-      "description": "Append the executor receipt that checks a task against its intent card.",
+      "description": "Append the executor receipt; cite the stateVersion or taskUpdatedAt a done receipt worked from.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -3780,106 +2943,30 @@
               "cancelled"
             ]
           },
-          "alignment": {
-            "type": "object",
-            "description": "Post-execution checklist for `receipt`: one status and one piece of evidence per card point.",
-            "additionalProperties": false,
-            "properties": {
-              "intentId": {
-                "type": "string",
-                "description": "Card the checklist checks; defaults to the task's card and must match it."
-              },
-              "intentVersion": {
-                "type": "integer",
-                "description": "Card version the checklist checks; defaults to the task's version and must match it."
-              },
-              "acceptance": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "satisfied",
-                        "not_satisfied",
-                        "out_of_scope"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              },
-              "boundaries": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "respected",
-                        "violated"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              },
-              "outputForm": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "point": {
-                      "type": "string"
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "matched",
-                        "not_matched"
-                      ]
-                    },
-                    "evidence": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "point",
-                    "status",
-                    "evidence"
-                  ]
-                }
-              }
-            }
-          },
           "note": {
             "type": "string",
             "description": "Optional one-line note."
+          },
+          "stateVersion": {
+            "type": "object",
+            "description": "`receipt`: the state-card version the executor worked from. The receipt records it and marks itself `stale` when the card has moved on; the marker never blocks the receipt.",
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "type": "integer"
+              },
+              "hash": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "version",
+              "hash"
+            ]
+          },
+          "taskUpdatedAt": {
+            "type": "string",
+            "description": "`receipt`: a task without a state card's `task.updatedAt`; required on `done` for such a task."
           },
           "requestId": {
             "type": "string",
@@ -3922,6 +3009,10 @@
           "note": {
             "type": "string",
             "description": "Optional one-line note."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Idempotency key; optional for `create`, `update`, and `receipt` (a generated one makes each call a new operation). A repeated key returns the first result."
           }
         }
       },

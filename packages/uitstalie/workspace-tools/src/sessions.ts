@@ -708,7 +708,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       + 'workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds '
       + 'the task\'s state version behind the card reports `stale`. '
       + '`start` forces a new Session with a first '
-      + '`task` and an optional `title` (no intent card is involved); `append` continues `sessionId`, or the latest '
+      + '`task` and an optional `title`; `append` continues `sessionId`, or the latest '
       + 'Session when omitted; `prompt` sends text to an explicit sessionId; `stop` '
       + 'cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as '
       + '`boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels '

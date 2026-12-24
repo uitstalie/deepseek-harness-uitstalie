@@ -58,31 +58,6 @@ export class WorkspaceArtifactError extends HarnessError {
   }
 }
 
-/** Code of an intent-card refusal. */
-export type WorkspaceIntentCode =
-  | 'INTENT_INCOMPLETE'
-  | 'INTENT_UNCONFIRMED'
-  | 'INTENT_STALE'
-  | 'INTENT_SCOPE_MISMATCH'
-  | 'INTENT_COVERAGE_MISSING'
-  | 'INTENT_ALIGNMENT_MISSING'
-  | 'INTENT_ALIGNMENT_INCOMPLETE'
-  | 'INTENT_ALIGNMENT_UNSATISFIED'
-  | 'INTENT_PERMISSION_DENIED'
-  | 'INTENT_INVALID'
-
-/** An intent card rule refused the call: a missing field, a stale version, or a failed check. */
-export class WorkspaceIntentError extends HarnessError {
-  /**
-   * @param message - the card, version, or point that failed.
-   * @param code - which intent rule refused the call.
-   */
-  constructor(message: string, code: WorkspaceIntentCode) {
-    super(message, code)
-    this.name = 'WorkspaceIntentError'
-  }
-}
-
 /** Code of a message refusal that is not a missing record. */
 export type WorkspaceMessageCode =
   | 'WORKSPACE_MESSAGE_FORBIDDEN'

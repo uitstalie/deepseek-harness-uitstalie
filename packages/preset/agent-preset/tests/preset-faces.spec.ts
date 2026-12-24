@@ -104,8 +104,11 @@ describe('shipped preset tool faces', () => {
       expect(face.has('workspace_message_send'), file).toBe(true)
       expect(face.has('workspace_message_edit'), file).toBe(true)
       expect(face.has('workspace_message_retract'), file).toBe(true)
-      for (const composite of ['workspace_sessions', 'workspace_tasks', 'workspace_message', 'workspace_intents']) {
+      for (const composite of ['workspace_sessions', 'workspace_tasks', 'workspace_message']) {
         expect(face.has(composite), `${file} keeps ${composite}`).toBe(false)
+      }
+      for (const name of face) {
+        expect(name.startsWith('workspace_intents'), `${file} does not keep the retired ${name}`).toBe(false)
       }
     }
   })

@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/workspace-tools/README.md
 /:
-  en: 86211dc9efadbecd
-  zh: a2623484e2e5d99e
+  en: 788ab7130642fda8
+  zh: b46aef70f8e9173f
 /deepseek-ai-dsh-workspace-tools:
   en: e5b11f3366821795
   zh: e6b25929cb77fe77
 /deepseek-ai-dsh-workspace-tools/summary:
-  en: 7c401f3b1683257d
-  zh: 58d8ea9125f036c8
+  en: 79f374f611553532
+  zh: d77ce4e064766463
 /deepseek-ai-dsh-workspace-tools/table-of-contents:
   en: 1189b9ecb56a56fd
   zh: 6a11e0a7a20b7a47
@@ -18,20 +18,20 @@
   en: 2a6eae4cc3a11805
   zh: 9709178f8dfcde63
 /deepseek-ai-dsh-workspace-tools/tools:
-  en: b6f7e532a10a4b70
-  zh: 1f2bf5557377e931
+  en: 13d3453be6c68118
+  zh: 2166848743ba277b
 /deepseek-ai-dsh-workspace-tools/write-lease:
   en: 612c148e78bf9712
   zh: b83f4082a45b705e
 /deepseek-ai-dsh-workspace-tools/scope:
-  en: 1ede5d18f825373f
-  zh: c012d4db623b9935
+  en: 7e90da70fd4f6746
+  zh: bdc0f8a7749321f7
 /deepseek-ai-dsh-workspace-tools/storage:
-  en: aa0e186c0fcd1988
-  zh: 8c87e53593a253b6
+  en: fc3db7eb11c0c716
+  zh: fa4853140583c9bb
 /deepseek-ai-dsh-workspace-tools/storage/workspace-registry-dual-write:
-  en: c27560e0f9dee1e8
-  zh: 2846ba76c18e8a55
+  en: 2fcf61a72dece842
+  zh: f53b2024fedac783
 /deepseek-ai-dsh-workspace-tools/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -39,17 +39,17 @@
   en: 760826e4b97b24a0
   zh: 238c89535cdba88a
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/what-the-model-sees:
-  en: 551f4010903bcea3
-  zh: 1ac69ef9cf635884
+  en: 9409633f7604da80
+  zh: d9c98a8a37fb340c
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/token-effect:
-  en: dfa789d035c046ed
-  zh: 2673670c20ab5602
+  en: b07b485d7b76a4f9
+  zh: 055f69a14dce4a0d
 /deepseek-ai-dsh-workspace-tools/model-experience/the-workspace-toolset/kv-cache-effect:
   en: d939f14b34513625
   zh: 3799bbd3b7a63966
 /deepseek-ai-dsh-workspace-tools/known-limitations-and-deferred-work:
-  en: dfad36c13b378a11
-  zh: 9565a8dc77538fe6
+  en: 81a812b6c0d83567
+  zh: b99c8ca7468055b4
 /deepseek-ai-dsh-workspace-tools/known-limitations-and-deferred-work/dev-note:
-  en: a1611daaecbd3dab
-  zh: cddb2bab93f7f667
+  en: df03420a1f1155c5
+  zh: 08f5491e280ee063

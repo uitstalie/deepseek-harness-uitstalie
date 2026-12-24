@@ -1235,12 +1235,12 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Registers capability providers, gates their create() calls, and dispatches tools, prompt sections, and turn-end hooks per agent.',
   },
   {
-    key: 'dafeiyuRemote',
-    pkg: 'dafeiyu',
-    title: 'Capability status Remote',
+    key: 'personaCardAdmin',
+    pkg: 'persona-card',
+    title: 'Persona card admin',
     mode: 'service',
-    consumers: ['client-ui-dafeiyu'],
-    note: 'Publishes the read-only remote.dafeiyu status snapshot; it cannot register, enable, or disable a capability.',
+    consumers: ['personality'],
+    note: 'Owns persona card proposals and guarded install/delete operations for the personality Remote.',
   },
   {
     key: 'dshStore',
@@ -1268,9 +1268,9 @@ const SERVICE_ROLES: ServiceRole[] = [
   {
     key: 'workspaceTasks',
     pkg: 'workspace-tools',
-    title: 'Card-validated dispatch tasks',
+    title: 'Dispatch task records',
     mode: 'service',
-    note: 'Creates and cancels dispatch task records through the active intent card, coverage, and idempotency rules; the model-facing tool and the dispatcher share it.',
+    note: 'Creates and cancels dispatch task records through the task brief and idempotency rules; the model-facing tool and the dispatcher share it.',
   },
   {
     key: 'modelsDev',

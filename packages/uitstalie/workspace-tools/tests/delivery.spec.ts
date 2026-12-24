@@ -282,7 +282,7 @@ test('a cross-workspace send needs a task, the super role, or a recorded deliver
   await a.attachSession(bystander.session.id)
   await b.attachSession(dispatcher.session.id)
 
-  // The dispatcher records the card and task in the executor's workspace; create
+  // The dispatcher records the task in the executor's workspace; create
   // records the calling session as the task's dispatcher.
   const unboundOrdinary = await callTool(mounted.ctx, executor, 'workspace_message', {
     action: 'send',
@@ -308,35 +308,15 @@ test('a cross-workspace send needs a task, the super role, or a recorded deliver
   expect(await readDispatchRelation(mounted.ctx, a.id, String(dispatcher.session.id), String(executor.session.id)))
     .toMatchObject({ lastAction: 'send', sourceRole: 'super', deliveries: 1 })
 
-  const cardResult = await callTool(mounted.ctx, dispatcher, 'workspace_intents', {
-    action: 'create',
-    workspace: String(a.id),
-    requestId: 'binding-card',
-    rawUserText: 'Run the suite; the suite passes; do not touch docs.',
-    items: {
-      goal: [{ text: 'Run the suite', source: 'user-verbatim' }],
-      acceptance: [{ text: 'the suite passes', source: 'user-verbatim' }],
-      boundaries: [{ text: 'do not touch docs', source: 'user-verbatim' }],
-    },
-  })
-  expect(cardResult.isError).toBe(false)
-  const card = (valueOf(cardResult) as { intent: { intentId: string; version: number } }).intent
   const taskResult = await callTool(mounted.ctx, dispatcher, 'workspace_tasks', {
     action: 'create',
     workspace: String(a.id),
     requestId: 'binding-task',
-    intentId: card.intentId,
-    intentVersion: card.version,
     taskType: 'test-verification',
     targetSessionId: String(executor.session.id),
     goal: 'Run the suite',
     acceptance: ['the suite passes'],
     boundaries: ['do not touch docs'],
-    coverage: [
-      { point: 'goal[0]', brief: 'Run the suite' },
-      { point: 'acceptance[0]', brief: 'the suite passes' },
-      { point: 'boundaries[0]', brief: 'do not touch docs' },
-    ],
   })
   expect(taskResult.isError).toBe(false)
   const taskId = (valueOf(taskResult) as { taskId: string }).taskId

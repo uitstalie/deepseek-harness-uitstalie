@@ -1,8 +1,7 @@
 /**
  * Edge cases of `workspace_tasks`: the refusals a create, an update, and a
- * receipt answer, the card and coverage checks a dispatch runs, the `done`
- * gate, cross-workspace authorization, the projections `get` and `list`
- * return, and the ledger read.
+ * receipt answer, the `done` citation guard, cross-workspace authorization,
+ * the projections `get` and `list` return, and the ledger read.
  *
  * The composition specs cover the ordinary lifecycle; these cases pin the
  * branches a refusal, a replayed request, a seeded record, or a projection
@@ -15,8 +14,6 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { TaskRecord } from '../src/records.ts'
-import { intentIndexPath, intentVersionPath } from '../src/intent-store.ts'
-import { readCaseCard } from '../src/state.ts'
 import { cancelDispatchTask } from '../src/tasks.ts'
 import {
   callTool,
@@ -31,44 +28,6 @@ import {
 import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
 
 const AT = '2026-12-14T00:00:00.000Z'
-
-const RAW = 'Add a small helper. Keep the build green. Do not touch the README. Return a patch.'
-
-/** A traceable card: every point is copied from the user's words. */
-const ITEMS = {
-  goal: [{ text: 'Add a small helper', source: 'user-verbatim' as const }],
-  acceptance: [{ text: 'Keep the build green', source: 'user-verbatim' as const }],
-  boundaries: [{ text: 'Do not touch the README', source: 'user-verbatim' as const }],
-  outputForm: [{ text: 'Return a patch', source: 'user-verbatim' as const }],
-}
-
-/** The card an inference alone proposes. */
-const INFERRED = {
-  goal: [{ text: 'Add a small helper', source: 'inference' as const, reason: 'the change is a helper' }],
-}
-
-/** Task brief covering every point of {@link ITEMS}. */
-const BRIEF = {
-  goal: 'Add a small helper',
-  acceptance: ['Keep the build green'],
-  boundaries: ['Do not touch the README'],
-  outputForm: ['Return a patch'],
-}
-
-/** One coverage mapping per point of {@link ITEMS}. */
-const COVERAGE = [
-  { point: 'goal[0]', brief: 'Add a small helper' },
-  { point: 'acceptance[0]', brief: 'Keep the build green' },
-  { point: 'boundaries[0]', brief: 'Do not touch the README' },
-  { point: 'outputForm[0]', brief: 'Return a patch' },
-]
-
-/** An alignment that satisfies every non-goal point of {@link ITEMS}. */
-const ALIGNED = {
-  acceptance: [{ point: 'acceptance[0]', status: 'satisfied', evidence: 'the suite is green' }],
-  boundaries: [{ point: 'boundaries[0]', status: 'respected', evidence: 'the README is untouched' }],
-  outputForm: [{ point: 'outputForm[0]', status: 'matched', evidence: 'the patch is attached' }],
-}
 
 let contexts: Context[]
 let mounted: WorkspaceToolsHarness
@@ -116,55 +75,6 @@ async function tasks(agent: Agent, args: Record<string, unknown>) {
 }
 
 /**
- * Call the intents tool as one agent.
- * @param agent - calling agent.
- * @param args - tool arguments.
- * @returns the tool result.
- */
-async function intents(agent: Agent, args: Record<string, unknown>) {
-  return await callTool(mounted.ctx, agent, 'workspace_intents', args)
-}
-
-/**
- * Create one card through the tool and return its identity.
- * @param requestId - idempotency key.
- * @param rawUserText - the user's words; the card id derives from this text, so a second card needs different words.
- * @param items - card items; defaults to {@link ITEMS}.
- * @returns the new card id.
- */
-async function createCard(
-  requestId: string,
-  rawUserText: string = RAW,
-  items: Record<string, unknown> = ITEMS,
-): Promise<string> {
-  const result = await intents(caller, { action: 'create', requestId, rawUserText, items })
-  expect(result.isError, textOf(result)).toBe(false)
-  return objectValue<{ intent: { intentId: string } }>(valueOf(result)).intent.intentId
-}
-
-/**
- * Create one task against an active card, covering every point.
- * @param intentId - card identity.
- * @param requestId - idempotency key.
- * @param extra - additional create arguments.
- * @returns the new task id.
- */
-async function cardedTask(intentId: string, requestId: string, extra: Record<string, unknown> = {}): Promise<string> {
-  const result = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId,
-    intentId,
-    intentVersion: 1,
-    ...BRIEF,
-    coverage: COVERAGE,
-    ...extra,
-  })
-  expect(result.isError, textOf(result)).toBe(false)
-  return objectValue<{ taskId: string }>(valueOf(result)).taskId
-}
-
-/**
  * Build one durable task record.
  * @param taskId - task identity.
  * @param overrides - fields the case varies.
@@ -198,28 +108,6 @@ async function seedTask(taskId: string, overrides: Partial<TaskRecord> = {}): Pr
   const record = taskRecord(taskId, overrides)
   await seedRecord(mounted, `workspaces/${String(workspace.id)}/tasks/${taskId}.json`, record)
   return record
-}
-
-/**
- * Move one carded task into `in_progress`, the state a `done` receipt leaves.
- * @param taskId - task identity.
- */
-async function start(taskId: string): Promise<void> {
-  const started = await tasks(caller, {
-    action: 'update', workspace: String(workspace.id), taskId, status: 'in_progress',
-  })
-  expect(started.isError, textOf(started)).toBe(false)
-}
-
-/**
- * Cite the task's current state card.
- * @param taskId - task identity.
- * @returns the version and hash a `done` receipt must carry.
- */
-async function stateOf(taskId: string): Promise<{ version: number; hash: string }> {
-  const card = await readCaseCard(mounted.ctx, String(workspace.id), taskId)
-  if (card === undefined) throw new Error(`task ${taskId} has no state card`)
-  return { version: card.parsed.version, hash: card.parsed.bodyHash }
 }
 
 test('create names the field it lacks, records a note, and replays a repeated request', async () => {
@@ -275,72 +163,6 @@ test('a cross-workspace create is refused without the super agent', async () => 
   expect(valueOf(allowed)).toMatchObject({ workspace: String(elsewhere.id) })
 })
 
-test('coverage names points the card does not hold, or leaves a point uncovered', async () => {
-  const card = await createCard('card-coverage-unknown')
-
-  const oneUnknown = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-one-unknown',
-    intentId: card,
-    intentVersion: 1,
-    ...BRIEF,
-    coverage: [{ point: 'goal[9]', brief: 'Add a small helper' }],
-  })
-  expect(oneUnknown.isError).toBe(true)
-  expect(textOf(oneUnknown)).toContain('coverage names card point "goal[9]" that')
-
-  const twoUnknown = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-two-unknown',
-    intentId: card,
-    intentVersion: 1,
-    ...BRIEF,
-    coverage: [{ point: 'goal[9]', brief: 'Add a small helper' }, { point: 'acceptance[9]', brief: 'Keep the build green' }],
-  })
-  expect(twoUnknown.isError).toBe(true)
-  expect(textOf(twoUnknown)).toContain('coverage names card points "goal[9]", "acceptance[9]" that')
-
-  // A single uncovered point names it in the singular.
-  const narrow = await createCard(
-    'card-coverage-missing',
-    'Keep the build green. Do not touch the README.',
-    {
-      acceptance: ITEMS.acceptance,
-      boundaries: ITEMS.boundaries,
-    },
-  )
-  const missing = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-one-missing',
-    intentId: narrow,
-    intentVersion: 1,
-    goal: 'Cover only the acceptance point',
-    acceptance: ['Keep the build green'],
-    boundaries: ['Do not touch the README'],
-    coverage: [{ point: 'acceptance[0]', brief: 'Keep the build green' }],
-  })
-  expect(missing.isError).toBe(true)
-  expect(textOf(missing)).toContain('does not cover card point: boundaries[0]')
-
-  // Two uncovered points are named in the plural.
-  const uncovered = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-two-missing',
-    intentId: narrow,
-    intentVersion: 1,
-    goal: 'Cover nothing of the card',
-    acceptance: ['Keep the build green'],
-    boundaries: ['Do not touch the README'],
-    coverage: [],
-  })
-  expect(uncovered.isError).toBe(true)
-  expect(textOf(uncovered)).toContain('does not cover card points:')
-})
-
 test('create and cancel write a readable task without a state-card version claim', async () => {
   const created = await tasks(caller, {
     action: 'create', workspace: String(workspace.id), requestId: 'cancel-me', goal: 'A task nobody starts',
@@ -358,99 +180,6 @@ test('create and cancel write a readable task without a state-card version claim
   const read = await tasks(caller, { action: 'get', workspace: String(workspace.id), taskId })
   expect(objectValue<{ task: { status: string; note?: string } }>(valueOf(read)).task)
     .toMatchObject({ status: 'cancelled', note: 'dispatch did not start: no runner claimed it' })
-})
-
-test('dispatch refuses a missing card version, a stale card, an unconfirmed card, and a corrupt index', async () => {
-  const card = await createCard('card-dispatch')
-
-  const noVersion = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-no-version',
-    intentId: card,
-    intentVersion: 99,
-    ...BRIEF,
-    coverage: COVERAGE,
-  })
-  expect(noVersion.isError).toBe(true)
-  expect(textOf(noVersion)).toContain('has no version 99')
-
-  // A correction proposed from an inference clears the active version, so v1 is stale with no successor to name.
-  const corrected = await intents(caller, {
-    action: 'correct', intentId: card, requestId: 'correct-proposed', reason: 'reword as an inference', items: INFERRED,
-  })
-  expect(corrected.isError, textOf(corrected)).toBe(false)
-  const stale = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-stale',
-    intentId: card,
-    intentVersion: 1,
-    ...BRIEF,
-    coverage: COVERAGE,
-  })
-  expect(stale.isError).toBe(true)
-  expect(textOf(stale)).toContain('is stale; the latest active version is none')
-
-  // A proposed version stored without an inference item carries no confirmation request to name.
-  const seededId = 'intent-seeded-proposed'
-  await seedRecord(mounted, intentIndexPath(String(workspace.id), seededId), {
-    intentId: seededId,
-    workspaceId: String(workspace.id),
-    createdAt: AT,
-    latestVersion: 1,
-    versions: [{ version: 1, status: 'proposed', createdAt: AT, author: 'user', requestId: 'r1' }],
-  })
-  await seedRecord(mounted, intentVersionPath(String(workspace.id), seededId, 1), {
-    intentId: seededId,
-    workspaceId: String(workspace.id),
-    version: 1,
-    status: 'proposed',
-    rawUserText: 'Add a small helper',
-    items: {
-      goal: [{ text: 'Add a small helper', source: 'user-verbatim' }],
-      acceptance: [],
-      boundaries: [],
-      outputForm: [],
-    },
-    createdAt: AT,
-    author: 'user',
-    requestId: 'r1',
-  })
-  const unconfirmed = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-unconfirmed',
-    intentId: seededId,
-    intentVersion: 1,
-    goal: 'Add a small helper',
-    coverage: [{ point: 'goal[0]', brief: 'Add a small helper' }],
-  })
-  expect(unconfirmed.isError).toBe(true)
-  expect(textOf(unconfirmed)).toContain('is proposed and not confirmed')
-  expect(textOf(unconfirmed)).not.toContain('confirmation request')
-
-  // An index whose version file is gone is corrupt, not absent.
-  const corruptId = 'intent-seeded-corrupt'
-  await seedRecord(mounted, intentIndexPath(String(workspace.id), corruptId), {
-    intentId: corruptId,
-    workspaceId: String(workspace.id),
-    createdAt: AT,
-    latestVersion: 1,
-    latestActiveVersion: 1,
-    versions: [{ version: 1, status: 'active', createdAt: AT, author: 'user', requestId: 'r1' }],
-  })
-  const corrupt = await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-corrupt',
-    intentId: corruptId,
-    intentVersion: 1,
-    goal: 'Add a small helper',
-    coverage: [{ point: 'goal[0]', brief: 'Add a small helper' }],
-  })
-  expect(corrupt.isError).toBe(true)
-  expect(textOf(corrupt)).toContain('has no stored version')
 })
 
 test('update refuses an empty change or a forbidden transition and replays a request', async () => {
@@ -554,152 +283,6 @@ test('receipt requires a status and a task, and replays a repeated request', asy
   expect(objectValue<{ dispatcherSessionId?: string }>(valueOf(seededReplay)).dispatcherSessionId).toBeUndefined()
 })
 
-test('a done receipt refuses an alignment for another card or for points the card does not hold', async () => {
-  const card = await createCard('card-gate')
-  const taskId = await cardedTask(card, 'task-gate')
-  await start(taskId)
-
-  const otherCard = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId,
-    status: 'done',
-    alignment: { intentId: 'intent-other', intentVersion: 1, ...ALIGNED },
-  })
-  expect(otherCard.isError).toBe(true)
-  expect(textOf(otherCard)).toContain('alignment checks intent-other v1, but task')
-
-  const oneUnknown = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId,
-    status: 'done',
-    alignment: {
-      acceptance: [{ point: 'goal[0]', status: 'satisfied', evidence: 'counted as acceptance' }],
-      boundaries: ALIGNED.boundaries,
-      outputForm: ALIGNED.outputForm,
-    },
-  })
-  expect(oneUnknown.isError).toBe(true)
-  expect(textOf(oneUnknown)).toContain('alignment names card point "goal[0]" that')
-
-  const twoUnknown = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId,
-    status: 'done',
-    alignment: {
-      acceptance: [
-        { point: 'goal[0]', status: 'satisfied', evidence: 'counted as acceptance' },
-        { point: 'goal[1]', status: 'satisfied', evidence: 'also counted as acceptance' },
-      ],
-      boundaries: ALIGNED.boundaries,
-      outputForm: ALIGNED.outputForm,
-    },
-  })
-  expect(twoUnknown.isError).toBe(true)
-  expect(textOf(twoUnknown)).toContain('alignment names card points "goal[0]", "goal[1]" that')
-
-  // One unchecked point is named in the singular.
-  const twoPoint = await createCard(
-    'card-gate-two-points',
-    'Keep the build green. Do not touch the README.',
-    {
-      acceptance: ITEMS.acceptance,
-      boundaries: ITEMS.boundaries,
-    },
-  )
-  const twoPointTask = objectValue<{ taskId: string }>(valueOf(await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-gate-two-points',
-    intentId: twoPoint,
-    intentVersion: 1,
-    goal: 'Keep the build green',
-    acceptance: ['Keep the build green'],
-    boundaries: ['Do not touch the README'],
-    coverage: [
-      { point: 'acceptance[0]', brief: 'Keep the build green' },
-      { point: 'boundaries[0]', brief: 'Do not touch the README' },
-    ],
-  }))).taskId
-  await start(twoPointTask)
-  const incomplete = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId: twoPointTask,
-    status: 'done',
-    alignment: { acceptance: ALIGNED.acceptance },
-  })
-  expect(incomplete.isError).toBe(true)
-  expect(textOf(incomplete)).toContain('alignment leaves card point boundaries[0] unchecked')
-
-  // Two or more unchecked points are named in the plural.
-  const bare = await tasks(caller, {
-    action: 'receipt', workspace: String(workspace.id), taskId, status: 'done', alignment: {},
-  })
-  expect(bare.isError).toBe(true)
-  expect(textOf(bare)).toContain('alignment leaves card points acceptance[0], boundaries[0], outputForm[0] unchecked')
-})
-
-test('an alignment on a task with no card is refused', async () => {
-  await seedTask('task-cardless', { status: 'in_progress' })
-  const refused = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId: 'task-cardless',
-    status: 'done',
-    alignment: ALIGNED,
-  })
-  expect(refused.isError).toBe(true)
-  expect(textOf(refused)).toContain('has no intent card, so an alignment cannot be checked')
-})
-
-test('an unmatched output form is recorded without blocking done', async () => {
-  const card = await createCard('card-output-form')
-  const taskId = await cardedTask(card, 'task-output-form')
-  await start(taskId)
-
-  const closed = await tasks(caller, {
-    action: 'receipt',
-    workspace: String(workspace.id),
-    taskId,
-    status: 'done',
-    stateVersion: await stateOf(taskId),
-    alignment: {
-      ...ALIGNED,
-      outputForm: [{ point: 'outputForm[0]', status: 'not_matched', evidence: 'the patch is still a draft' }],
-    },
-  })
-  expect(closed.isError, textOf(closed)).toBe(false)
-  const value = objectValue<{
-    status: string
-    receipt: { alignment: { outputForm: { point: string; status: string }[] } }
-  }>(valueOf(closed))
-  expect(value.status).toBe('done')
-  expect(value.receipt.alignment.outputForm).toEqual([
-    { point: 'outputForm[0]', status: 'not_matched', evidence: 'the patch is still a draft' },
-  ])
-  // The rendered receipt names the recorded output-form status.
-  expect(textOf(closed)).toContain('output form outputForm[0] not_matched')
-})
-
-test('a done receipt without its own alignment reuses the latest recorded one', async () => {
-  const card = await createCard('card-latest-alignment')
-  const taskId = await cardedTask(card, 'task-latest-alignment')
-
-  const progress = await tasks(caller, {
-    action: 'receipt', workspace: String(workspace.id), taskId, status: 'in_progress', alignment: ALIGNED,
-  })
-  expect(progress.isError, textOf(progress)).toBe(false)
-
-  const closed = await tasks(caller, {
-    action: 'receipt', workspace: String(workspace.id), taskId, status: 'done', stateVersion: await stateOf(taskId),
-  })
-  expect(closed.isError, textOf(closed)).toBe(false)
-  expect(objectValue<{ status: string }>(valueOf(closed)).status).toBe('done')
-})
-
 test('a cross-workspace mutation and a missing task id are refused', async () => {
   const created = await tasks(superAgent, {
     action: 'create', workspace: String(elsewhere.id), goal: 'Another workspace task', requestId: 'cross-mutation',
@@ -762,36 +345,6 @@ test('list applies both filters, projects the optional fields, and pages with a 
   expect(page.items).toHaveLength(1)
   expect(page.nextCursor).toBe('1')
   expect(textOf(firstPage)).toContain('more tasks: pass cursor 1')
-})
-
-test('get projects coverage notes and a non-coverage reason', async () => {
-  const card = await createCard('card-projection')
-  const taskId = objectValue<{ taskId: string }>(valueOf(await tasks(caller, {
-    action: 'create',
-    workspace: String(workspace.id),
-    requestId: 'task-projection',
-    intentId: card,
-    intentVersion: 1,
-    ...BRIEF,
-    coverage: [
-      { point: 'goal[0]', brief: 'Add a small helper', note: 'mapped at dispatch' },
-      { point: 'acceptance[0]', brief: 'Keep the build green' },
-      { point: 'boundaries[0]', brief: 'Do not touch the README' },
-    ],
-    nonCoverage: [{ point: 'outputForm[0]', reason: 'the patch rides with the review' }],
-  }))).taskId
-
-  const read = await tasks(caller, { action: 'get', workspace: String(workspace.id), taskId })
-  expect(read.isError, textOf(read)).toBe(false)
-  const view = objectValue<{
-    task: {
-      coverage: { point: string; brief: string; note?: string }[]
-      nonCoverage: { point: string; reason: string }[]
-    }
-  }>(valueOf(read))
-  expect(view.task.coverage).toHaveLength(3)
-  expect(view.task.coverage[0]).toEqual({ point: 'goal[0]', brief: 'Add a small helper', note: 'mapped at dispatch' })
-  expect(view.task.nonCoverage).toEqual([{ point: 'outputForm[0]', reason: 'the patch rides with the review' }])
 })
 
 test('get resolves the target session title and survives an unreadable one', async () => {

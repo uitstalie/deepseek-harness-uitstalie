@@ -916,13 +916,6 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_message_retract: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_context: 'packages/uitstalie/workspace-tools/src/context.ts',
       workspace_artifacts: 'packages/uitstalie/workspace-tools/src/artifacts.ts',
-      workspace_intents: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_create: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_get: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_confirm: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_correct: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_history: 'packages/uitstalie/workspace-tools/src/intents.ts',
-      workspace_intents_metrics: 'packages/uitstalie/workspace-tools/src/intents.ts',
       workspace_judgment: 'packages/uitstalie/workspace-tools/src/judgment.ts',
       workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',
       read_inputs: 'packages/uitstalie/workspace-tools/src/read-inputs.ts',
@@ -932,7 +925,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       'ctx.tools', 'ctx.dafeiyu', 'ctx.dshStore', 'ctx.sessionQuery', 'ctx.workspaceRegistry', 'ctx.fs',
       'a calling Agent session',
     ],
-    writes: ['tool/call', 'workspace dispatch, roster, task, intent, artifact, and project-record documents', 'tool/result'],
+    writes: ['tool/call', 'workspace dispatch, roster, task, artifact, and project-record documents', 'tool/result'],
     async mount(ctx) {
       // Schema harvest never reads a Workspace or a Session: the registry and the
       // in-memory query engine answer metadata only.
@@ -945,7 +938,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch, card changes, and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.',
+      'The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started.',
   },
   {
     pkg: '@deepseek-ai/dsh-token-calculator',

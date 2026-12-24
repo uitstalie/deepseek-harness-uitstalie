@@ -28,7 +28,7 @@
 
 ## 工作区信息工具集
 
-[`@deepseek-ai/dsh-workspace-tools`](../../packages/uitstalie/workspace-tools/README.zh.md) 提供 `ctx.workspaceTasks`：`$DSH_HOME/workspaces/<workspace-id>/` 下的派发任务及其回执、意图卡与版本、消息与产物引用，以及派发写入前执行的预算、状态版本与隔离校验。
+[`@deepseek-ai/dsh-workspace-tools`](../../packages/uitstalie/workspace-tools/README.zh.md) 提供 `ctx.workspaceTasks`：`$DSH_HOME/workspaces/<workspace-id>/` 下的派发任务及其回执、消息与产物引用，以及派发写入前执行的 brief、幂等、状态版本与隔离校验。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -478,6 +478,85 @@ refresh(): Promise<void>
 
 Source: [`packages/uitstalie/models-dev/src/api.ts`](../../packages/uitstalie/models-dev/src/api.ts)
 
+<a id="ctxpersonacardadmin--personacardadmin"></a>
+
+### `ctx.personaCardAdmin` — `PersonaCardAdmin`
+
+Host service owning persona card proposals and guarded install/delete operations.
+
+```ts cordis-catalog
+/**
+ * List valid cards from disk, annotating whether the live provider cache has each loaded.
+ * @returns the listing with invalid and symlinked entries reported.
+ */
+async listCards(): Promise<PersonaCardListingView>
+
+/**
+ * Reload the provider cache and report the actual files and availability.
+ * @returns the reload report mapped to the wire view.
+ */
+async reload(): Promise<PersonaCardReloadView>
+
+/**
+ * Validate and preview a Character Card V2/V3 import. No files are written.
+ * @param request - raw JSON text, optional desired card id, and replace flag.
+ * @param actor - creating agent session; absent for the settings UI.
+ * @returns the pending proposal view with warnings, quarantine names, summary, and digest.
+ */
+async previewImport( request: PersonaCardImportRequest, actor?: { readonly sessionId?: string }, ): Promise<PersonaCardProposalView>
+
+/**
+ * Preview deleting one existing valid card. No files are changed.
+ * @param request - card id to delete.
+ * @param actor - creating agent session; absent for the settings UI.
+ * @returns the pending delete proposal with observed version and digest.
+ */
+async previewDelete( request: PersonaCardDeleteRequest, actor?: { readonly sessionId?: string }, ): Promise<PersonaCardProposalView>
+
+/**
+ * List proposals newest first. No payload is exposed beyond the bounded summary and names.
+ * @param filter - optional owning session filter; UI callers omit it.
+ * @returns proposal views after lazy expiry.
+ */
+listProposals(filter?: { readonly sessionId?: string }): readonly PersonaCardProposalView[]
+
+/**
+ * Read one proposal; a session-bound actor may only read its own or an unowned UI proposal.
+ * @param proposalId - proposal id.
+ * @param actor - optional owning session.
+ * @returns proposal view after lazy expiry.
+ */
+getProposal(proposalId: string, actor?: { readonly sessionId?: string }): PersonaCardProposalView
+
+/**
+ * Record a real user approval. Only UI or the user's slash command call this.
+ * @param proposalId - pending proposal id.
+ * @param input - approval channel and, for a slash command, the invoking session.
+ * @returns approved proposal view.
+ */
+approve(proposalId: string, input: { readonly channel: 'settings-ui' | 'slash-command'; readonly sessionId?: string }): PersonaCardProposalView
+
+/**
+ * Record a user rejection or cancellation without writing files.
+ * @param proposalId - proposal id.
+ * @param input - channel, optional session, and whether this is a cancel.
+ * @returns decided proposal view.
+ */
+reject(proposalId: string, input: { readonly channel: 'settings-ui' | 'slash-command'; readonly sessionId?: string; readonly cancel?: boolean }): PersonaCardProposalView
+
+/**
+ * Install an approved import or execute an approved delete exactly once. The approval is
+ * consumed before the first await; a replay, changed digest, wrong session, or expired proposal
+ * is refused. A write or reload failure reports the actual file state and availability.
+ * @param proposalId - approved proposal id.
+ * @param actor - optional agent session performing the install after user approval.
+ * @returns final proposal view with its receipt.
+ */
+async install(proposalId: string, actor?: { readonly sessionId?: string }): Promise<PersonaCardProposalView>
+```
+
+Source: [`packages/uitstalie/persona-card/src/admin.ts`](../../packages/uitstalie/persona-card/src/admin.ts)
+
 <a id="ctxsystemenvironment--systemenvironment"></a>
 
 ### `ctx.systemEnvironment` — `SystemEnvironment`
@@ -548,12 +627,12 @@ The task-record path provided as `ctx.workspaceTasks`.
 
 ```ts cordis-catalog
 /**
- * Create the task record for one dispatch, against an active card version.
- * @param input - the workspace, card reference, brief, coverage, and idempotency key.
+ * Create the task record for one dispatch.
+ * @param input - the workspace, brief, and idempotency key.
  * @param signal - cancellation for the store reads and writes.
  * @param session - calling session, whose sandbox mode gates the record write.
  * @returns the created or replayed task identity.
- * @throws WorkspaceIntentError when the card, coverage, or required fields refuse.
+ * @throws WorkspaceTaskError when a required field is missing.
  */
 createDispatchTask(input: DispatchTaskInput, signal?: AbortSignal, session?: Session): Promise<DispatchTaskIdentity>
 

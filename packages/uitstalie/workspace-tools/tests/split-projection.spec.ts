@@ -10,7 +10,6 @@
 import { expect, test } from 'vitest'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import {
-  WORKSPACE_INTENTS_SPLITS,
   WORKSPACE_MESSAGE_SPLITS,
   WORKSPACE_SESSIONS_SPLITS,
   WORKSPACE_TASKS_SPLITS,
@@ -125,7 +124,7 @@ test('a composite with no declared properties refuses every named parameter', ()
 })
 
 test('every published split names a unique projection', () => {
-  const tables = [WORKSPACE_SESSIONS_SPLITS, WORKSPACE_TASKS_SPLITS, WORKSPACE_MESSAGE_SPLITS, WORKSPACE_INTENTS_SPLITS]
+  const tables = [WORKSPACE_SESSIONS_SPLITS, WORKSPACE_TASKS_SPLITS, WORKSPACE_MESSAGE_SPLITS]
 
   for (const splits of tables) {
     expect(new Set(splits.map(split => split.suffix)).size).toBe(splits.length)

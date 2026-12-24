@@ -163,9 +163,10 @@ describe('cordis agent preset', () => {
       'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-      'update_goal', 'workspace_index', 'workspace_intents', 'workspace_records',
+      'update_goal', 'workspace_index', 'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
+    expect(deferred.some(name => name.startsWith('workspace_intents'))).toBe(false)
   })
 
   it('keeps the high-frequency file, shell, web, skill, todo, present, and dispatch tools immediate', () => {
@@ -282,9 +283,10 @@ describe('commander agent preset', () => {
       'ask_user_question_plus', 'wait_agent', 'interrupt_agent', 'persona_state', 'count_tokens']) {
       expect(allow).not.toContain(name)
     }
-    for (const prefix of ['schedule_', 'memory_', 'personality_', 'workspace_artifacts', 'workspace_intents']) {
+    for (const prefix of ['schedule_', 'memory_', 'personality_', 'workspace_artifacts']) {
       expect(allow.some(name => name === prefix || name.startsWith(prefix))).toBe(false)
     }
+    expect(allow.some(name => name.startsWith('workspace_intents'))).toBe(false)
   })
 })
 

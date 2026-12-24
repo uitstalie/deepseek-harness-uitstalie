@@ -152,7 +152,7 @@ test('a business write is refused with the workspace tool hints', async () => {
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('NOT_GLOBAL_MEMORY')
   expect(textOf(result)).toContain('workspace_tasks')
-  expect(textOf(result)).toContain('workspace_intents')
+  expect(textOf(result)).not.toContain('workspace_intents')
   expect(textOf(result)).toContain('session_search')
   await expect(stat(globalMemoryPath())).rejects.toThrow()
 })

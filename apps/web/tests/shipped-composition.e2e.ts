@@ -516,13 +516,6 @@ const EXPECTED_TOOLS = [
   'workspace_artifacts',
   'workspace_context',
   'workspace_index',
-  'workspace_intents',
-  'workspace_intents_confirm',
-  'workspace_intents_correct',
-  'workspace_intents_create',
-  'workspace_intents_get',
-  'workspace_intents_history',
-  'workspace_intents_metrics',
   'workspace_judgment',
   'workspace_message',
   'workspace_message_edit',
@@ -661,10 +654,8 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
     'workspace_tasks_create', 'workspace_tasks_update', 'workspace_tasks_receipt',
     'workspace_message_send', 'workspace_message_read', 'workspace_message_status',
     'workspace_message_retry', 'workspace_message_edit', 'workspace_message_retract',
-    'workspace_intents_create', 'workspace_intents_get',
-    'workspace_intents_confirm', 'workspace_intents_correct', 'workspace_intents_history',
-    'workspace_intents_metrics', 'workspace_sessions', 'workspace_tasks', 'workspace_message',
-    'workspace_artifacts', 'workspace_intents', 'ask_user_question_plus', 'workspace_context',
+    'workspace_sessions', 'workspace_tasks', 'workspace_message',
+    'workspace_artifacts', 'ask_user_question_plus', 'workspace_context',
     'workspace_records', 'read_inputs', 'workspace_judgment', 'count_tokens', 'memory_write', 'memory_forget',
     'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
@@ -676,6 +667,7 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   try {
     const names = ctx.tools.getAll(handle.agent).map(tool => tool.name).sort()
     expect(names.filter(name => !RIPGREP_TOOLS.includes(name))).toEqual(EXPECTED_TOOLS)
+    expect(names.some(name => name.startsWith('workspace_intents'))).toBe(false)
     // The packaged ripgrep binary ships with the dependency, so the pair is a
     // fixed roster member on every host.
     expect(names.filter(name => RIPGREP_TOOLS.includes(name))).toEqual(RIPGREP_TOOLS)
