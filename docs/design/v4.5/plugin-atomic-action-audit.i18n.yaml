@@ -3,50 +3,53 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/plugin-atomic-action-audit.md
 /plugin-atomic-action-audit:
-  en: 0fa650aef33d0cf7
-  zh: 88a61631aaecc215
+  en: 992e20d649503e89
+  zh: 3ed450db3dc32e4f
 /plugin-atomic-action-audit/executive-summary:
-  en: 09673ca4fefb8cae
-  zh: 2708a3036fd5ba12
+  en: abd54191c67c500f
+  zh: 4b0ff9c7d287e81e
 /plugin-atomic-action-audit/review-criteria-and-limits:
   en: c8252fa6b519c8a2
   zh: f1d7fc8d7b4ed3b2
 /plugin-atomic-action-audit/cross-bundle-overview:
-  en: 2f7fad6f635e9892
-  zh: 70963bddf41bb465
+  en: 12396b93cc02336a
+  zh: ecf2a454bae3955b
 /plugin-atomic-action-audit/review-by-plugin-package:
   en: 32a4c27141515496
   zh: e3160858a996884a
 /plugin-atomic-action-audit/review-by-plugin-package/models:
-  en: 8ede18403e8b02a8
-  zh: 5e1df5f5503e01cd
+  en: 6afc5db11bfa4482
+  zh: f3782272f2e2a094
 /plugin-atomic-action-audit/review-by-plugin-package/fwk-core:
-  en: 79db385828721c05
-  zh: cf7af5c545d0d9b0
+  en: 1a09a4b51e8fa67b
+  zh: adb3fb7ec8f7ce70
 /plugin-atomic-action-audit/review-by-plugin-package/token-calculator:
-  en: 7713d274459b3605
-  zh: c610a54a996254bf
+  en: 5d79348a20c6cc98
+  zh: ab38dc693ed47ba3
 /plugin-atomic-action-audit/review-by-plugin-package/home-backup:
-  en: d701546fa7046cbf
-  zh: 988aeb66cf66c2ef
+  en: bca3affce330e403
+  zh: 3a20aec6a5991786
 /plugin-atomic-action-audit/review-by-plugin-package/memory:
-  en: 035f8f1035ebb149
-  zh: 74624941cf13c308
+  en: 526a1e0b2ed19ed6
+  zh: a8f5b1b2173fe28a
 /plugin-atomic-action-audit/review-by-plugin-package/personality:
-  en: 3d3be278ee935ccb
-  zh: c568103975f54a24
+  en: 7bd47c16e3595b5b
+  zh: 8adc5c8b0645a304
 /plugin-atomic-action-audit/review-by-plugin-package/writing-lint:
-  en: 3da5ba993cb2ded5
-  zh: eeae7eee470ac978
+  en: 0e85693fb3ae6d65
+  zh: d992d272915bcb9e
 /plugin-atomic-action-audit/review-by-plugin-package/workspace:
-  en: 6a4477b531973d79
-  zh: 0897031bed070810
+  en: 98fbd5f875916e95
+  zh: 842ccde03e262c0b
 /plugin-atomic-action-audit/cross-bundle-common-issues:
-  en: 46ac4414675092c6
-  zh: e9408e2e8d0c22a8
+  en: c7542102f05dff4f
+  zh: d8fe8eafa58bd2a8
 /plugin-atomic-action-audit/improvement-directions-ordered-by-priority:
-  en: 1b3be8aaaef24e4e
-  zh: 8140f692c024cc45
+  en: b002d9b95a37810c
+  zh: 565f89045355763f
+/plugin-atomic-action-audit/no-longer-adopted-or-tracked:
+  en: ea6a7f501000e7dd
+  zh: b0a837ea7171e8d3
 /plugin-atomic-action-audit/items-requiring-verification-and-product-decisions:
-  en: b2df839ec5f70c0a
-  zh: 2d7d8cfb30e031f5
+  en: 6c19ee19fa14b31d
+  zh: 6a9194c9cf3e81df
