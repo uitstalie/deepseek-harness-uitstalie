@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-personality` registers the personality bundle page on the Plugins page: one `plugins.bundle.config` page keyed by `@deepseek-ai/dsh-uitstalie-personality` with three tab panels for output style, writing rules, and the persona-card configuration. The output-style panel edits the ordinary and super slots, shows source, missing, and invalid states, and saves through the Host version guard. The writing-rules panel lists, adds, edits, deletes, enables, disables, and previews rules; the Host owns limits and validation and reports resident and on-demand rules. The persona-card panel edits the volatile `active` and `maxBytes` fields of the `persona-card` row through the shared `configForms` form. The output-style and writing-rules panels call the controlled `remote.personality` namespace, show stale conflicts explicitly and reload, and never read or write local paths directly; every panel keeps its own draft and save controls and drops staged edits when the page is left.
+`dsh-client-ui-personality` registers the personality bundle page on the Plugins page: one `plugins.bundle.config` page keyed by `@deepseek-ai/dsh-uitstalie-personality` with three tab panels. The output-style panel edits the ordinary and super slots through the version-guarded `remote.personality` namespace. The writing-rules panel lists, adds, edits, deletes, enables, disables, and previews rules; the Host owns validation and limits. The persona-card panel edits the volatile `enabled`, `active`, and `maxBytes` fields of the `persona-card` row through `configForms`. Every panel keeps its own draft and save controls and drops staged edits on leave.
 
 ## Table of Contents
 
@@ -55,7 +55,7 @@ None; this package neither assembles nor sends a provider request.
 - **Corrupt files are read-only here** — a file that cannot be parsed shows its Host error and refuses saves until the file is repaired on disk.
 - **Style entries are not edited here** — concrete `style` entries live in `PERSONALITY.md`; the output-style page edits the two YAML slots only.
 - **Writes refresh only the page state** — like the tools, a saved file reaches active agents when they are reassembled; the pages do not push prompt refreshes to live agents.
-- **The persona card stays off by default** — the `persona-card` row keeps `enabledByDefault: false`; the form only edits its volatile `active` card id and byte budget, and card files remain managed outside this page.
+- **The persona card stays off by default** — the `persona-card` row's own volatile `enabled` option defaults to `false`; the form edits that option together with the volatile `active` card id and byte budget, and card files remain managed outside this page. Enabling it here is the only user switch for the persona contribution; the organizer has no capability gate.
 
 <a id="dev-note"></a>
 

@@ -1368,7 +1368,7 @@ export interface Config extends CuaConfig {
 - `source`: [`packages/uitstalie/dafeiyu/src/api.ts`](../packages/uitstalie/dafeiyu/src/api.ts)
 
 ```ts config-catalog
-/** Resolved organizer configuration: `capabilities` is the live reference. */
+/** Resolved organizer configuration. */
 export type ResolvedConfig = ReturnType<typeof ConfigSchema>
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-dafeiyu -->
@@ -4232,6 +4232,8 @@ export interface Config {
 ```ts config-catalog
 /** Row configuration, accepting live references or plain test values. */
 export interface Config {
+  /** Whether the default-off persona card contribution is active; owned by this plugin row's settings. */
+  readonly enabled?: Volatile<boolean> | boolean | undefined
   /** Card id (file name without `.md`) used by sessions that never chose one; empty disables the section. */
   readonly active?: Volatile<string> | string | undefined
   /** Injection budget for one card, in UTF-8 bytes. */
@@ -7302,6 +7304,7 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-deepseek-auth` | — | [`packages/account/deepseek-auth/src/index.ts`](../packages/account/deepseek-auth/src/index.ts) |
 | `@deepseek-ai/dsh-deepseek-llm-api-extensions` | — | [`packages/llm/deepseek-llm-api-extensions/src/index.ts`](../packages/llm/deepseek-llm-api-extensions/src/index.ts) |
 | `@deepseek-ai/dsh-deliverable-file-references` | `systemPrompt` | [`packages/deliverables/deliverable-file-references/src/index.ts`](../packages/deliverables/deliverable-file-references/src/index.ts) |
+| `@deepseek-ai/dsh-doctor` | `dafeiyu` · `tools` | [`packages/uitstalie/doctor/src/index.ts`](../packages/uitstalie/doctor/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-auto-review` | `approval` · `llm` · `permissionPresets` · `sessions` · `tools` · `workingDirectory` | [`packages/experimental/auto-review/src/index.ts`](../packages/experimental/auto-review/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-client-ui-claude-code-mods` | — | [`packages/experimental/client-ui-claude-code-mods/src/index.ts`](../packages/experimental/client-ui-claude-code-mods/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-client-ui-stats` | — | [`packages/experimental/client-ui-stats/src/index.ts`](../packages/experimental/client-ui-stats/src/index.ts) |

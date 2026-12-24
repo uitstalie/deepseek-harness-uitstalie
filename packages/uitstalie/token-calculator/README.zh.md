@@ -1,5 +1,5 @@
 ---
-description: "DeepSeek V4 token 计算器：离线 128k 词表 byte-level BPE 分词器、受能力门控制的 count_tokens 提示词预算工具，以及给人用的 /tokens 命令。"
+description: "DeepSeek V4 token 计算器：离线 128k 词表 byte-level BPE 分词器、用于提示词预算的 count_tokens 工具，以及给人用的 /tokens 命令。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`token-calculator` 离线测量 DeepSeek V4 的 token 数。它把模型的 byte-level BPE 分词器（128,000 词表、127,741 merges、1,283 added tokens）作为 gzip 资产随包携带，通过 `dafeiyu` 能力门暴露面向模型的 `count_tokens` 工具，并为人工注册 `/tokens` 命令。在把系统指令、memory 块或生成文档塞进提示词预算之前，先用它量一下。
+`token-calculator` 离线测量 DeepSeek V4 的 token 数。它把模型的 byte-level BPE 分词器（128,000 词表、127,741 merges、1,283 added tokens）作为 gzip 资产随包携带，以一条通用 `dafeiyu` 贡献注册面向模型的 `count_tokens` 工具，并在同一插件行上为人工注册 `/tokens` 命令。在把系统指令、memory 块或生成文档塞进提示词预算之前，先用它量一下。
 
 ## 目录
 
@@ -39,9 +39,9 @@ agent 会看到一个工具，人也可以不经过模型直接计数：
 3 tokens (6 characters, 6 bytes, with BOS).
 ```
 
-该 row 是 dafeiyu 能力（`enabledByDefault: true`，能力 id `tokens`），因此 `capabilities.tokens.enabled=false` 会把工具从所有 agent 上移除，而 `/tokens` 作为人工面仍然可用。计数是纯的、离线的：不写文件，也不调用模型。
+该行在本插件行启用期间注册一条 id 为 `tokens` 的通用 `dafeiyu` 贡献；停用该行或卸载插件会把工具与 `/tokens` 命令一起撤下。这里没有组织者能力门，也没有 `capabilities.tokens.enabled` 开关。计数是纯的、离线的：不写文件，也不调用模型。
 
-Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bundle 安装本包；该 bundle 声明对 `@deepseek-ai/dsh-uitstalie-fwk-core` 的 `dsh.bundle.requires`，启用时会先安装或复用 FWK core 再选中它。能力的 `settings.sectionId` 是 `token-calculator`，因此能力列表会打开该 bundle 的 Plugins 页面。本包没有设置表单，也没有 bundle 自有清理路径；移除 bundle 只提供 profile 自有 tarball 副本。
+Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bundle 安装本包；该 bundle 声明对 `@deepseek-ai/dsh-uitstalie-fwk-core` 的 `dsh.bundle.requires`，启用时会先安装或复用 FWK core 再选中它。Plugins 页上的 token-calculator 行是它唯一的主开关。本包没有设置表单，也没有 bundle 自有清理路径；移除 bundle 只提供 profile 自有 tarball 副本。
 
 ## Understand the implementation
 
@@ -50,13 +50,13 @@ Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bun
 - byte-level BPE 先按 GPT-2 字节表把 UTF-8 字节映射为符号，再应用 merge rank；added tokens（`<｜begin▁of▁sentence｜>`、对话标记、占位符）在 BPE 之前按字面匹配，每个算一个 token。
 - `src/tool.ts` 是 `count_tokens` 工具：必填 `text`、可选 `addSpecialTokens`（前置 BOS），单次上限 256 KiB，避免一次调用长时间占住事件循环。
 - `src/commands.ts` 是 `/tokens [--bos] <text>`，共用同一分词器与字节上限；空输入返回用法而不是计数。
-- `src/index.ts` 注册能力和命令；工具由组织者按 agent 接线，命令在组合了命令注册表时注册。
+- `src/index.ts` 在插件行生命周期上注册通用贡献与命令；工具由组织者按 agent 接线，命令在组合了命令注册表时注册。卸载该行撤下两者，重新加载时两者恢复。
 
 <a id="dev-note"></a>
 ## 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 `tests/index.spec.ts` 里的参考计数由 HuggingFace `tokenizers` 0.22.2 对同一份 `tokenizer.json` 运行得到；有意升级分词器时必须与资产一起刷新。
 
@@ -72,11 +72,11 @@ Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bun
 
 #### Token 影响
 
-在能力启用时，工具把固定 schema 加入每次请求（远低于 200 token）。每次调用的结果是一行短文本，被测文本不会回显进上下文。
+在 token-calculator 插件行启用时，工具把固定 schema 加入每次请求（远低于 200 token）。每次调用的结果是一行短文本，被测文本不会回显进上下文。
 
 #### KV 缓存影响
 
-schema 与描述是常量，因此在启用期间贡献稳定的前缀。结果是追加在尾部的普通工具结果；启用或停用能力才会改变前缀。
+schema 与描述是常量，因此在启用期间贡献稳定的前缀。结果是追加在尾部的普通工具结果；启用或停用 token-calculator 插件行才会改变前缀。
 
 ## Known Limitations and Deferred Work
 

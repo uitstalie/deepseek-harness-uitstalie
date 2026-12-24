@@ -73,6 +73,28 @@ describe('PersonaCardSection', () => {
     controller.dispose()
   })
 
+  it('owns the persona enable switch on its own form and saves it as a boolean', async () => {
+    const { form, mutate } = formOf()
+    const controller = new PersonaCardSettingsController(form)
+    controllerForHook = controller
+    render(<PersonaCardSection actions={actionsFor(controller)} useSnapshot={useSnapshot} t={key => enPersonaCard[key]} />)
+
+    const toggle = screen.getByLabelText<HTMLInputElement>(enPersonaCard.fieldEnabled)
+    expect(toggle.checked).toBe(false)
+    fireEvent.click(toggle)
+    expect(controller.store.getSnapshot().dirty).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: enPersonaCard.discard }))
+    expect(controller.store.getSnapshot().dirty).toBe(false)
+    expect(screen.getByLabelText<HTMLInputElement>(enPersonaCard.fieldEnabled).checked).toBe(false)
+
+    fireEvent.click(screen.getByLabelText<HTMLInputElement>(enPersonaCard.fieldEnabled))
+    fireEvent.click(screen.getByRole('button', { name: enPersonaCard.save }))
+    expect(mutate).toHaveBeenCalledWith([
+      { op: 'set', path: ['enabled'], value: true },
+    ], 5)
+    controller.dispose()
+  })
+
   it('clears an override with unset when a staged field becomes empty', async () => {
     const { form, mutate } = formOf()
     const controller = new PersonaCardSettingsController(form)

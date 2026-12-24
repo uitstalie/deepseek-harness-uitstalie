@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Doctor",
+    "description": "Read-only health diagnostic for the self-developed plugin bundles, exposed as the doctor tool and /doctor."
+  }
+}

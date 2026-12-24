@@ -41,7 +41,7 @@ export interface PersonaMountOptions {
   readonly active?: string
   /** Injection budget; absent uses the schema default. */
   readonly maxBytes?: number
-  /** Whether the capability gate is open; defaults to open. */
+  /** Whether the persona-card row's own persona option is enabled; omitted uses the shipped default (off). */
   readonly enabled?: boolean
 }
 
@@ -54,7 +54,7 @@ export interface PersonaMountOptions {
 export async function mountPersona(ctx: Context, options: PersonaMountOptions = {}): Promise<PersonaTestHarness> {
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(CommandRuntime)
-  await ctx.plugin(Dafeiyu, { capabilities: { persona: { enabled: options.enabled ?? true } } })
+  await ctx.plugin(Dafeiyu, {})
   const plugin = {
     name: PersonaCard.name,
     inject: PersonaCard.inject,
@@ -63,6 +63,7 @@ export async function mountPersona(ctx: Context, options: PersonaMountOptions = 
     },
   }
   const config: Config = {
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
     ...(options.active === undefined ? {} : { active: options.active }),
     ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }),
   }

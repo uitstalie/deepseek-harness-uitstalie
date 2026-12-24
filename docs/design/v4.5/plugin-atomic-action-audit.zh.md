@@ -4,6 +4,8 @@
 
 状态：审查完成｜2026-12-24｜审查基线：八个自研 bundle 外置完成、工作区存储拆分完成、common-view 移除后的仓库状态。本轮只读源码、配置、清单与文档，未运行测试或应用，未改任何产品代码、配置、依赖、profile、安装版或运行中进程；下列发现是审查结论，不视为已批准或已修复。
 
+> 后续决定标注（2026-12-24，用户决定并已实施）：删除能力列表与通用能力门，`dafeiyu` 只提供通用贡献接口，各功能主开关走所属插件自己的逻辑、页面或配置，并新增只读 doctor 双入口（见 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)）。本报告中的历史证据与其余发现保持原样；**P1 第一条已撤回并被新决策取代**；任何涉及能力列表、能力门、组织者开关、`enabledByDefault` 或 `capabilities.<id>.enabled` 的后续改进方向均不再适用。其余审计发现保持待处理，不因本决定视为已修复。
+
 ## 结论摘要
 
 本轮覆盖 v4.5 的八个自研 bundle（models、fwk-core、token-calculator、home-backup、memory、personality、writing-lint、workspace）、其 19 个内部包，以及拆分出的内置 workspace-storage 组件。共核对 53 个 agent 工具名、4 个斜杠命令、9 个 Remote 方法与多个自研界面及生命周期动作。多数单次调用已由代码直接完成，但两个规则仍有明显缺口；规则二的主要问题在于原子能力只存在于浏览器 store、包内私有函数或未导出的模块中，缺少宿主级可复用服务与可选的组合快捷层。
@@ -56,9 +58,9 @@
 |---|---|---|---|---|---|
 | FWK core 装载与七包注册 | 生命周期 | `packages/uitstalie/fwk-core/cordis.patch.yml:3-17`；`src/index.ts:1-7` | 满足：声明式注册无 agent 步骤 | 不适用：打包非动作 | 无 |
 | `dafeiyu` 注册、激活、turn 分发、卸载 | 生命周期 | `packages/uitstalie/dafeiyu/src/api.ts:144-153,168-183,268-355,471-516,555-578,733-792` | 满足：创建、接线、撤销、失败隔离由代码 | 不适用：基础设施控制流；`register/create/dispose` 已可复用 | 无 |
-| 能力列表 `remote.dafeiyu.status` | RPC 只读列表 | `dafeiyu/src/remote.ts:50-53` → `api.ts:191-203`；`ui-dafeiyu/src/client/store.ts:117-133` | 满足：只读快照由代码计算 | 不适用：简单只读查询 | 无 |
-| 提供方启用/停用开关 | 界面→配置写入与等待 | `ui-dafeiyu/src/client/store.ts:144-177` → `configForms.mutate` → `dafeiyu/src/api.ts:733-747` | 部分满足：持久化、重载由代码；但 `settle` 只比 `entry.enabled===enabled`（`store.ts:166-177`），不等运行态也不观察之后失败 | 部分满足：写配置+轮询只在浏览器 store，无宿主/CLI/agent 的 `setEnabled` 原子 | P1 宿主提供可等待终态与错误的原子，界面等终态 |
-| 打开提供方插件页按钮 | 纯导航 | `ui-dafeiyu/src/client/CapabilitiesSection.tsx:89-99`；`provider-navigation.ts:12-35` | 不适用：纯展示导航，无业务组合 | 不适用 | 无 |
+| 能力列表 `remote.dafeiyu.status`（历史基线；2026-12-24 已随能力列表删除） | RPC 只读列表 | `dafeiyu/src/remote.ts:50-53` → `api.ts:191-203`；`ui-dafeiyu/src/client/store.ts:117-133` | 满足：只读快照由代码计算 | 不适用：简单只读查询 | 无；能力列表已删除 |
+| 提供方启用/停用开关（历史基线；2026-12-24 能力门与开关已删除，该改进方向不再适用） | 界面→配置写入与等待 | `ui-dafeiyu/src/client/store.ts:144-177` → `configForms.mutate` → `dafeiyu/src/api.ts:733-747` | 部分满足：持久化、重载由代码；但 `settle` 只比 `entry.enabled===enabled`（`store.ts:166-177`），不等运行态也不观察之后失败 | 部分满足：写配置+轮询只在浏览器 store，无宿主/CLI/agent 的 `setEnabled` 原子 | ~~P1 宿主提供可等待终态与错误的原子，界面等终态~~ 已撤回，不再适用；主开关归各插件自身 |
+| 打开提供方插件页按钮（历史基线；2026-12-24 已随能力列表删除） | 纯导航 | `ui-dafeiyu/src/client/CapabilitiesSection.tsx:89-99`；`provider-navigation.ts:12-35` | 不适用：纯展示导航，无业务组合 | 不适用 | 无；能力列表已删除 |
 | `manage_rules` list/read | agent 工具只读 | `packages/uitstalie/tool-dsh-store/src/rules.ts:133-219`（list `166-168`→`58-73`；read `176-183`） | 满足：扫描、去重、查询、渲染由代码 | 不适用：简单只读原子 | 无 |
 | `manage_rules` write/delete | agent 工具写入 | `rules.ts:184-216`：expect 校验→存在性检查→查重→`createFile` 或版本守卫 `writeFile`/`remove` | 部分满足：正常路径由代码组合校验与落盘；`create` 先查后无条件写（`packages/uitstalie/store-atom/src/store-ops.ts:118-129`），并发可覆盖；通用文件工具只被提示不要用（`rules.ts:138-141`） | 部分满足：`query/createFile/writeFile(expected)/remove` 可复用；缺 `createIfAbsent` 与带校验的领域作者原子 | P1 条件创建与写入边界强制校验 |
 | `manage_skills` list/read | agent 工具只读 | `tool-dsh-store/src/skills.ts:135-216`（list `168-170`；read `173-179`） | 满足：遍历、查询、渲染由代码 | 不适用：简单只读原子 | 无 |
@@ -173,9 +175,9 @@ bundle 为 `workspace-bundle`，内部包 `workspace-tools`；拆分出的内置
 ## 跨包共性问题
 
 1. **入口不对称，原子只在单一壳内。** models 的路由管理只在浏览器 store，personality 的风格与规则 Remote 只服务界面，home-backup 与 writing-lint 的原子只存在于模块私有/未导出函数。其他壳与 agent 既不能调用快捷组合，也不能调用底层原子，规则二要求的“多个壳复用”没有成立。
-2. **领域规则散落在浏览器 store。** models 的协议默认值、routeId 清洗、模型投影、路由物化与多步写入只在 `ui-models-dev`；fwk-core 的开关等待与两行设置聚合只在 `ui-dafeiyu`/`ui-tool-dsh-store` 控制器。代码确实执行了这些步骤，但换了壳（CLI、agent 工具、RPC）就无法复用，且前端逻辑与宿主/llm-plus 已出现重复投影。
+2. **领域规则散落在浏览器 store。** models 的协议默认值、routeId 清洗、模型投影、路由物化与多步写入只在 `ui-models-dev`；fwk-core 的开关等待与两行设置聚合只在 `ui-dafeiyu`/`ui-tool-dsh-store` 控制器。代码确实执行了这些步骤，但换了壳（CLI、agent 工具、RPC）就无法复用，且前端逻辑与宿主/llm-plus 已出现重复投影。（2026-12-24：其中关于 `ui-dafeiyu`/`dafeiyu` 能力开关等待的部分随能力门删除而不再适用；两行设置聚合的观察仍保留。）
 3. **“工具由代码实现”不等于规则一满足。** workspace 的单动作工具很完整，但跨动作一致性（先建任务再派发再回写、写入记录后刷新投影、请求产物后通知持有方）仍靠 agent 记顺序；`confirm` 只收模型自述；writing-lint 只收文件而让 agent 负责落盘草稿；fwk-core 让 agent 手写技能 YAML；home-backup 让用户/agent 手工复制文件恢复。
-4. **确定性失败被回退吞掉。** fwk-core `readRegistry` 异常返回空表后继续成功写索引；models-dev 的 `listCatalogModels` 失败被页面当空列表，空子集随后省略 `models` 退化为跟随全目录；fwk-core 开关 `settle` 以门值相等为完成条件，可能提前结束或看不到之后的激活失败。这些缺陷会直接影响“动作已由代码完成”的判断。
+4. **确定性失败被回退吞掉。** fwk-core `readRegistry` 异常返回空表后继续成功写索引；models-dev 的 `listCatalogModels` 失败被页面当空列表，空子集随后省略 `models` 退化为跟随全目录；fwk-core 开关 `settle` 以门值相等为完成条件，可能提前结束或看不到之后的激活失败。这些缺陷会直接影响“动作已由代码完成”的判断。（2026-12-24：其中关于 fwk-core 能力门 `settle` 的部分随能力门删除而不再适用；其余发现仍保留。）
 5. **同一规则有多份实现或投影。** token-calculator 的上限与格式在工具/命令各写一份且文案已分叉；models 的投影在 `llm-plus` 与浏览器各一份；memory 迁移绕过共享原子、直接用原生文件写入；home-backup 定期清理只按前缀，卸载清理却严格校验 manifest；workspace 的投递/决策/关系在 sessions 与 messages 两套代码中重复。共享原子未成为唯一实现时，快捷层很快漂移。
 6. **提示词承载了本应由代码保证的确定约束。** writing-lint 的 `prompt_only` 文本没有送达模型，“交付前必跑并改完 error”只是描述；workspace 的确认、回复至多一次、不要轮询等写在提示词中，`read_inputs` 只给出判定不阻断。需要语义判断的修复与措辞应留在 agent 侧，但校验、顺序、互斥、权限与可审计确认应由执行层保证。
 
@@ -183,7 +185,7 @@ bundle 为 `workspace-bundle`，内部包 `workspace-tools`；拆分出的内置
 
 **P1（高，先处理确定性与安全性）**
 
-1. fwk-core：宿主提供可等待终态与错误的能力开关原子，界面等待运行态，不只比较门值（`ui-dafeiyu/src/client/store.ts:166-177`；`dafeiyu/src/api.ts:733-747,845-899`）。
+1. ~~fwk-core：宿主提供可等待终态与错误的能力开关原子，界面等待运行态，不只比较门值（`ui-dafeiyu/src/client/store.ts:166-177`；`dafeiyu/src/api.ts:733-747,845-899`）。~~ **【已撤回／被新决策取代｜2026-12-24】** 能力列表与通用能力门已删除；不再修“等待能力门值”，各功能主开关归所属插件自己的逻辑、页面或配置。
 2. fwk-core：为 `store-atom` 增加 `createIfAbsent`/条件写，把规则与技能的命名空间校验与查重收进领域原子并在写入边界强制，不靠工具描述阻止通用文件工具（`tool-dsh-store/src/rules.ts:138-141,184-216`；`store-atom/src/store-ops.ts:118-129`）。
 3. fwk-core：`workspace_index` 读取注册表异常必须显式失败，只有服务未挂载才可为空；在写全局索引前确认模型完整（`workspace-index.ts:530-537,953-964`）。
 4. workspace：补齐 `workspace_intents_correct` 的 `items` 与 `workspace_tasks_receipt` 的 `stateVersion/taskUpdatedAt` 投影，并为复合工具与所有投影增加参对照测试（`split.ts:164-166,219-222`）。

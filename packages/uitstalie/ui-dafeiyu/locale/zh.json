@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "能力设置",
-    "description": "列出每个能力提供方的状态、开关与设置入口。"
+    "title": "FWK core",
+    "description": "FWK core 插件包的配置页，包含 .dsh 规则与存储设置。"
   }
 }

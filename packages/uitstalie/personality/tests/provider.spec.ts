@@ -175,14 +175,7 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
   const mounted = await mount()
   const root = await createRoot(mounted)
 
-  expect(mounted.ctx.dafeiyu.status()).toEqual([{
-    id: 'personality',
-    present: true,
-    enabled: true,
-    state: 'active',
-    label: Personality.PERSONALITY_CAPABILITY_LABEL,
-    description: Personality.PERSONALITY_CAPABILITY_DESCRIPTION,
-  }])
+  expect(mounted.ctx.dafeiyu.status()).toEqual([{ id: 'personality', state: 'active' }])
   expect(await promptText(mounted.ctx, root)).toBe(renderPersonalitySection(entries))
   expect(mounted.ctx.tools.get('personality_analyze', root)).toBeDefined()
   expect(mounted.ctx.tools.get('personality_apply', root)).toBeDefined()
@@ -551,10 +544,10 @@ test('personality_apply treats an agent without a declared role as a root', asyn
   expect(result).toMatchObject({ applied: [], path: writingRulesPath(), writingRules: { action: 'list', ok: true } })
 })
 
-test('accepts the legacy config shape without adding settings metadata', async () => {
+test('registers a generic contribution without any capability-list metadata', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  expect(mounted.ctx.dafeiyu.status()[0]?.settings).toBeUndefined()
+  expect(mounted.ctx.dafeiyu.status()).toEqual([{ id: 'personality', state: 'active' }])
   expect(mounted.ctx.tools.get('personality_analyze', root)).toBeDefined()
 })
 
@@ -616,6 +609,14 @@ test('unloading the provider removes the capability, tools, and sections', async
   expect(mounted.ctx.dafeiyu.status()).toEqual([])
   expect(mounted.ctx.tools.get('personality_analyze', root)).toBeUndefined()
   expect(await promptText(mounted.ctx, root)).toBe('')
+
+  await mounted.ctx.plugin(Personality as never, {} as never)
+  await until(() => mounted.ctx.dafeiyu.status().some(entry => entry.id === 'personality' && entry.state === 'active'))
+  const restored = await createRoot(mounted, 'personality-restored')
+  expect(mounted.ctx.tools.get('personality_analyze', restored)).toBeDefined()
+  expect(mounted.ctx.tools.get('personality_apply', restored)).toBeDefined()
+  expect((await mounted.ctx.systemPrompt.assemble(assembleContextFor(restored))).sections
+    .some(section => section.name === 'personality')).toBe(true)
 })
 
 test('a completed turn leaves PERSONALITY.md absent and records no turn-end write', async () => {

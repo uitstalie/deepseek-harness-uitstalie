@@ -112,7 +112,7 @@ test('the composed row delivers the native chain and the rules in one message', 
   expect(text).toContain('Always document public APIs.')
 })
 
-test('the branch layer mounts the plus row and the presets mount no instruction row', async () => {
+test('the FWK core bundle mounts the plus row and the presets mount no instruction row', async () => {
   for (const preset of ['standard', 'ptc', 'cordis']) {
     const text = await readFile(new URL(`../../../bundle/web-app/presets/${preset}.patch.yml`, import.meta.url), 'utf8')
     // The presets carry `uitstalie-` marker comments (the per-change labels every
@@ -121,7 +121,7 @@ test('the branch layer mounts the plus row and the presets mount no instruction 
     expect(rows.join('\n'), preset).not.toContain('uitstalie')
     expect(rows.join('\n'), preset).not.toContain('agent-instructions-plus')
   }
-  const layer = await readFile(new URL('../../../bundle/web-app/cordis.patch.uitstalie.yml', import.meta.url), 'utf8')
+  const layer = await readFile(new URL('../../fwk-core/cordis.patch.yml', import.meta.url), 'utf8')
   expect(layer).toContain("name: '@deepseek-ai/dsh-agent-instructions-plus'")
   expect(layer).toContain("name: '@deepseek-ai/dsh-tool-dsh-store'")
 })
@@ -150,8 +150,8 @@ test('the shipped web composition keeps the native loader enabled under the plus
   // enabled, and no preset may mount a second baseline.
   const webPatch = await readFile(new URL('../../../bundle/web-app/cordis.patch.yml', import.meta.url), 'utf8')
   expect(disabledIds(webPatch)).not.toContain('agent-instructions')
-  const branchLayer = await readFile(new URL('../../../bundle/web-app/cordis.patch.uitstalie.yml', import.meta.url), 'utf8')
-  expect(branchLayer).toContain("name: '@deepseek-ai/dsh-agent-instructions-plus'")
+  const fwkCoreLayer = await readFile(new URL('../../fwk-core/cordis.patch.yml', import.meta.url), 'utf8')
+  expect(fwkCoreLayer).toContain("name: '@deepseek-ai/dsh-agent-instructions-plus'")
   for (const preset of ['standard', 'ptc', 'minimal', 'cordis']) {
     const rows = executableRows(await readFile(new URL(`../../../bundle/web-app/presets/${preset}.patch.yml`, import.meta.url), 'utf8'))
     expect(rows, preset).not.toContain('@deepseek-ai/dsh-agent-instructions')

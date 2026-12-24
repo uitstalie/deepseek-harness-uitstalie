@@ -1,6 +1,6 @@
 /**
- * The persona-card configuration block on the personality bundle page: the volatile `active` and
- * `maxBytes` fields of the `persona-card` row, staged and saved as one mutation.
+ * The persona-card configuration block on the personality bundle page: the volatile `enabled`,
+ * `active`, and `maxBytes` fields of the `persona-card` row, staged and saved as one mutation.
  *
  * Presentation only: every value arrives through the inject face, every action calls the injected
  * actions, and every sentence comes from the `settings.persona-card` dictionary.
@@ -68,6 +68,14 @@ function PersonaCardSectionBody({ actions, useSnapshot, t }: {
       <h2 className={styles.title}>{t('title')}</h2>
       <p className={styles.intro}>{t('intro')}</p>
       <div className={styles.fields}>
+        <label className={styles.field}>
+          <span className={styles.label}>{t('fieldEnabled')}</span>
+          <input
+            type="checkbox"
+            checked={state.values.enabled === 'true'}
+            onChange={(event) => { actions.edit('enabled', event.target.checked ? 'true' : 'false') }}
+          />
+        </label>
         <label className={styles.field}>
           <span className={styles.label}>{t('fieldActive')}</span>
           <input

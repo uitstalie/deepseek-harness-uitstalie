@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Doctor",
+    "description": "自研プラグインバンドル向けの読み取り専用ヘルス診断。doctor ツールと /doctor で提供されます。"
+  }
+}

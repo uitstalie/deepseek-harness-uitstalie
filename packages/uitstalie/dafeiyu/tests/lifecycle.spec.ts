@@ -16,8 +16,8 @@ import {
 import type { AgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import Dafeiyu from '../src/api.ts'
 import type {
-  CapabilityContribution,
-  CapabilityProvider,
+  Contribution,
+  ContributionProvider,
   Config,
   TurnEndInput,
 } from '../src/api.ts'
@@ -29,8 +29,8 @@ afterEach(async () => {
 })
 
 /** Build a provider whose contribution is fixed for the test. */
-function provider(id: string, contribution: CapabilityContribution): CapabilityProvider {
-  return { id, contractVersion: 1, config: {}, create: () => contribution }
+function provider(id: string, contribution: Contribution): ContributionProvider {
+  return { id, create: () => contribution }
 }
 
 interface Mounted {
@@ -40,7 +40,7 @@ interface Mounted {
 }
 
 /** Mount the organizer over the real agent-loop services with one provider. */
-async function mount(config: Config, contribution: CapabilityContribution): Promise<Mounted> {
+async function mount(config: Config, contribution: Contribution): Promise<Mounted> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
@@ -71,7 +71,7 @@ function emitTurnEnd(session: Session, turn: number, reason: TurnEndReason): voi
 }
 
 /** Contribution that adds one tool and one prompt section. */
-function surfaceContribution(scope?: 'root' | 'all'): CapabilityContribution {
+function surfaceContribution(scope?: 'root' | 'all'): Contribution {
   return {
     ...scope === undefined ? {} : { scope },
     tools: () => [defineContentToolFixture({
@@ -113,7 +113,7 @@ test('all scope registers tools and prompt sections on child agents too', async 
 test('dispatches every turn end, aborted ones included, with its reason', async () => {
   const calls: TurnEndInput[] = []
   const completed = Promise.withResolvers<undefined>()
-  const contribution: CapabilityContribution = {
+  const contribution: Contribution = {
     onTurnEnd: (input) => {
       calls.push(input)
       if (input.event.data.reason.kind === 'completed') completed.resolve(undefined)
@@ -167,7 +167,7 @@ test('serializes turn-end hooks within one session', async () => {
   let active = 0
   let maxActive = 0
   const gates: Array<() => void> = []
-  const contribution: CapabilityContribution = {
+  const contribution: Contribution = {
     onTurnEnd: async (input) => {
       active += 1
       maxActive = Math.max(maxActive, active)
@@ -204,8 +204,6 @@ test('a profile config reload disposes and recreates every capability and re-wir
   const harness = await mountAgentLoopTestHarness(ctx)
   ctx.dafeiyu.register({
     id: 'memory',
-    contractVersion: 1,
-    config: {},
     create: () => {
       created += 1
       return { ...surfaceContribution(), dispose }
@@ -235,8 +233,6 @@ test('a reload waits for an asynchronous contribution dispose before creating ag
   const harness = await mountAgentLoopTestHarness(ctx)
   ctx.dafeiyu.register({
     id: 'async-dispose',
-    contractVersion: 1,
-    config: {},
     create: () => {
       creates += 1
       const generation = creates
@@ -286,8 +282,6 @@ test('a reload during a running turn keeps the step\'s tools and re-wires once i
   const harness = await mountAgentLoopTestHarness(ctx)
   ctx.dafeiyu.register({
     id: 'memory',
-    contractVersion: 1,
-    config: {},
     create: () => {
       created += 1
       return surfaceContribution()
@@ -337,23 +331,19 @@ test('disposing the service revokes agent-level contributions', async () => {
   expect(assembly.sections.map(section => section.name)).not.toContain('memory:probe')
 })
 
-test('warns once for a configured capability with no provider', async () => {
+test('legacy configured ids create no missing entries and only report stale keys', async () => {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
   const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => {})
-  await ctx.plugin(Dafeiyu, { capabilities: { ghost: {} } })
+  await ctx.plugin(Dafeiyu, { capabilities: { ghost: { enabled: true } } })
   const harness = await mountAgentLoopTestHarness(ctx)
 
   await harness.create(SessionId('root-a'))
   await harness.create(SessionId('root-b'))
 
-  expect(ctx.dafeiyu.status()).toContainEqual({
-    id: 'ghost',
-    present: false,
-    enabled: true,
-    state: 'missing',
-  })
+  expect(ctx.dafeiyu.status()).toEqual([])
+  expect(ctx.dafeiyu.legacyConfig()).toEqual(['capabilities.ghost'])
   expect(warn).toHaveBeenCalledTimes(1)
 })
 
@@ -375,8 +365,6 @@ async function mountBlockingHook(): Promise<{
   let release: () => void = () => {}
   const off = ctx.dafeiyu.register({
     id: 'memory',
-    contractVersion: 1,
-    config: {},
     create: () => ({
       scope: 'all',
       onTurnEnd: async () => {

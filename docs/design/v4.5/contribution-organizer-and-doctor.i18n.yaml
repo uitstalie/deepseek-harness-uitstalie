@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for contribution-organizer-and-doctor.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/contribution-organizer-and-doctor.md
+/contribution-organizer-and-read-only-doctor-diagnostic:
+  en: e39ef8f11c1763f3
+  zh: 7e5926635c40e7e6
+/contribution-organizer-and-read-only-doctor-diagnostic/user-decisions:
+  en: 84241f2ac036a30f
+  zh: 4c66ad2ebc8257b1
+/contribution-organizer-and-read-only-doctor-diagnostic/architecture:
+  en: a7e56472b11bd3c8
+  zh: 6150d900a0920ce9
+/contribution-organizer-and-read-only-doctor-diagnostic/architecture/generic-contribution-organizer:
+  en: bfaa5a8f7e0eeddc
+  zh: 7cec7d695e040d84
+/contribution-organizer-and-read-only-doctor-diagnostic/architecture/per-plugin-switches:
+  en: d61b1071060672d3
+  zh: 1fc0ee2463517c52
+/contribution-organizer-and-read-only-doctor-diagnostic/architecture/fwk-core-page:
+  en: 1d36a22bd822d032
+  zh: 507a0ba5c90a62f4
+/contribution-organizer-and-read-only-doctor-diagnostic/architecture/read-only-doctor:
+  en: 9ef050b819bd8ef8
+  zh: c340dc2b7459f9e9
+/contribution-organizer-and-read-only-doctor-diagnostic/legacy-configuration-strategy:
+  en: 3c8ef7615c7c10b4
+  zh: 66e92361b5d3c907
+/contribution-organizer-and-read-only-doctor-diagnostic/superseded-audit-recommendations:
+  en: de4be901cac6fa0a
+  zh: 9d38a86ae313d210

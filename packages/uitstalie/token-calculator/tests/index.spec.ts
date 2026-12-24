@@ -1,7 +1,7 @@
 /**
  * Token calculator tests: the offline DeepSeek V4 tokenizer against reference counts from the
- * HuggingFace `tokenizers` implementation, the `count_tokens` tool, the capability gate, and the
- * `/tokens` command.
+ * HuggingFace `tokenizers` implementation, the `count_tokens` tool, the `/tokens` command, and
+ * their shared plugin lifecycle.
  */
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -26,20 +26,21 @@ afterEach(async () => {
 })
 
 /** Mount the capability, organizer, command registry, and one root agent. */
-async function mount(enabled = true): Promise<{
+async function mount(): Promise<{
   ctx: Context
   agent: Agent
   fiber: Awaited<ReturnType<Context['plugin']>>
+  harness: Awaited<ReturnType<typeof mountAgentLoopTestHarness>>
 }> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
   await ctx.plugin(CommandRuntime)
-  await ctx.plugin(Dafeiyu, enabled ? {} : { capabilities: { tokens: { enabled: false } } })
+  await ctx.plugin(Dafeiyu, {})
   const fiber = await ctx.plugin(TokenCalculator as never, {} as never)
   const harness = await mountAgentLoopTestHarness(ctx)
   const agent = await harness.create(SessionId('token-calculator'))
-  return { ctx, agent, fiber }
+  return { ctx, agent, fiber, harness }
 }
 
 let callCounter = 0
@@ -111,13 +112,19 @@ test('count_tokens fails oversized text as an invalid-argument refusal', async (
   expect(textOf(result)).toContain(`measure at most ${String(TokenCalculator.TOKEN_TEXT_MAX_BYTES)} bytes at a time`)
 })
 
-test('the capability gate removes the tool but keeps the command', async () => {
-  const { ctx, agent } = await mount(false)
-  expect(ctx.tools.schemas(agent).map(schema => schema.name)).not.toContain('count_tokens')
+test('disabling the plugin row withdraws both the tool and the command, and reloading restores them', async () => {
+  const { ctx, agent, fiber, harness } = await mount()
+  expect(ctx.tools.get('count_tokens', agent)).toBeDefined()
+  expect((await runCommand(ctx, agent, '/tokens Hello!')).kind).toBe('success')
 
-  const command = await runCommand(ctx, agent, '/tokens Hello!')
-  expect(command.kind).toBe('success')
-  expect(command.text).toContain('2 tokens')
+  await fiber.dispose()
+  expect(ctx.tools.get('count_tokens', agent)).toBeUndefined()
+  expect(await ctx.commands.execute(agent, '/tokens Hello!', [], new AbortController().signal)).toBeUndefined()
+
+  await ctx.plugin(TokenCalculator as never, {} as never)
+  const reloaded = await harness.create(SessionId('token-calculator-reloaded'))
+  expect(ctx.tools.get('count_tokens', reloaded)).toBeDefined()
+  expect((await runCommand(ctx, reloaded, '/tokens Hello!')).text).toContain('2 tokens')
 })
 
 test('/tokens counts text and accepts --bos', async () => {
@@ -134,20 +141,14 @@ test('/tokens reports usage for empty input and refuses over-cap input', async (
   expect(long.text).toContain('at most')
 })
 
-test('the capability links to the token calculator bundle page and disappears with its plugin row', async () => {
+test('the generic contribution follows the plugin row lifecycle', async () => {
   const { ctx, fiber } = await mount()
-  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({
-    id: 'tokens',
-    settings: { sectionId: 'token-calculator', order: 220 },
-  }))
+  expect(ctx.dafeiyu.status()).toContainEqual({ id: 'tokens', state: 'active' })
 
   await fiber.dispose()
   expect(ctx.dafeiyu.status().some(entry => entry.id === 'tokens')).toBe(false)
 
   const restored = await ctx.plugin(TokenCalculator as never, {} as never)
-  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({
-    id: 'tokens',
-    settings: { sectionId: 'token-calculator', order: 220 },
-  }))
+  expect(ctx.dafeiyu.status()).toContainEqual({ id: 'tokens', state: 'active' })
   await restored.dispose()
 })

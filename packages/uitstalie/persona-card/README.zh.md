@@ -52,13 +52,13 @@ if (imported.ok) {
     maxBytes: 4096
 ```
 
-该 row 是 dafeiyu 能力（`enabledByDefault: false`），是否挂载由组织者的能力门决定。
+该行自己持有 persona 开关：volatile `enabled` 选项默认 `false`。只有 `enabled: true` 时，本插件才注册通用 `persona` 贡献，加入提示词段与 `persona_state` 工具；设置控件位于 personality bundle 内这一行自己的设置页，不在任何组织者能力列表或能力门中。`director` 贡献随插件行保持默认启用。
 
 会话可以不碰 row 自己选卡：`/persona list` 列出已安装的卡，`/persona use <id>` 为当前会话选一张，`/persona off` 关闭该会话的段。选择只活在本进程，重启后退回 row 的 `active` 卡。provider 监听 `$DSH_HOME/persona`，目录变化后重读，因此新卡或改卡在下一次组装生效，不必 reload；目录尚不存在（或后端不支持 watch）时，退化为创建新 agent 时重读。
 
-卡可以声明 `state_schema`（下文所述 JSON Schema 子集）。声明后能力还会注册 `persona_state` 工具：`patch` 合并 `values` 并按 schema 校验合并结果，`show` 读取，`revert` 恢复某个 revision，`clear` 删除。每次接受的变化写一条 depth-0 的 `persona-state` user 消息并替换上一条，因此模型在历史末尾看到最新状态。状态只活在本进程（不持久化）；没有 `state_schema` 的卡会拒绝该工具。
+卡可以声明 `state_schema`（下文所述 JSON Schema 子集）。当该行的 `enabled` 选项开启时，贡献还会注册 `persona_state` 工具：`patch` 合并 `values` 并按 schema 校验合并结果，`show` 读取，`revert` 恢复某个 revision，`clear` 删除。每次接受的变化写一条 depth-0 的 `persona-state` user 消息并替换上一条，因此模型在历史末尾看到最新状态。状态只活在本进程（不持久化）；没有 `state_schema` 的卡会拒绝该工具。
 
-会话还可以携带一条与选中卡无关的短导演注：`/director set <text>`（最多 800 UTF-8 字节）把它发布成 depth-0 的 `director-note` user 消息，`/director show` 读取，`/director clear` 替换成一行占位。导演注属于独立的 `director` 能力（默认启用；没有注就没有消息），只活在本进程，并在每个完成轮次结束后重新发布，因此压缩不会静默丢掉它。
+会话还可以携带一条与选中卡无关的短导演注：`/director set <text>`（最多 800 UTF-8 字节）把它发布成 depth-0 的 `director-note` user 消息，`/director show` 读取，`/director clear` 替换成一行占位。导演注属于独立的通用 `director` 贡献（插件行启用期间默认注册；没有注就没有消息），只活在本进程，并在每个完成轮次结束后重新发布，因此压缩不会静默丢掉它。停用插件行会同时撤下 `persona` 与 `director` 贡献以及 `/persona`、`/director` 命令；重新启用时恢复。
 
 ### 卡形状
 

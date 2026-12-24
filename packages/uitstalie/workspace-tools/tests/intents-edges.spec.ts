@@ -458,8 +458,8 @@ test('metrics attribute untyped corrections and tasks to "other"', async () => {
     boundaries: [],
     outputForm: [],
     status: 'pending',
-    createdAt: AT,
-    updatedAt: AT,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     requestId: 'task-untyped',
     receipts: [],
     artifactIds: [],
@@ -475,11 +475,11 @@ test('metrics read a correction summary written before changed-point refs existe
   await seedRecord(mounted, intentIndexPath(String(workspace.id), intentId), {
     intentId,
     workspaceId: String(workspace.id),
-    createdAt: AT,
+    createdAt: new Date(Date.now() - 1000).toISOString(),
     latestVersion: 2,
     versions: [
-      { version: 1, status: 'superseded', createdAt: AT, author: 'user', requestId: 'r1', correction: true, changedPoints: ['the same point'] },
-      { version: 2, status: 'superseded', createdAt: '2026-12-14T00:00:01.000Z', author: 'user', requestId: 'r2', correction: true, changedPoints: ['the same point'] },
+      { version: 1, status: 'superseded', createdAt: new Date(Date.now() - 1000).toISOString(), author: 'user', requestId: 'r1', correction: true, changedPoints: ['the same point'] },
+      { version: 2, status: 'superseded', createdAt: new Date().toISOString(), author: 'user', requestId: 'r2', correction: true, changedPoints: ['the same point'] },
     ],
   })
 

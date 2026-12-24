@@ -25,7 +25,7 @@ kind: "package-bundle"
 
 该 bundle 声明 `dsh.bundle.patch`、`dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`，并为 Harness 主目录下 bundle 自有的 `memory` 目录声明一条 `dsh.bundle.cleanup` 项。安装或启用它时先解析 FWK core bundle：从当前安装的本地产物安装缺失的 core，复用已安装的 core 且不重复依赖或选中行，并让 FWK core 在 profile 选择中排在它前面。任一必需依赖安装失败时在保存任何选择前恢复 `package.json` 与 `pnpm-lock.yaml`。本 bundle 启用时停用或移除 FWK core 会以本 bundle 为依赖方被拒绝，除非调用方显式请求先级联处理依赖方；移除 memory 会保留 FWK core 供其他 bundle 使用。
 
-`memory` 行注册到 `ctx.dafeiyu`，能力 id 为 `memory`，旧设置分区 id 为 `memory`。`ui-memory` 页面以本 bundle 的包名为键注册 `plugins.bundle.config`，不再注册 `settings.section`，因此 Settings 不包含自研记忆分区。表单经 `configForms` 编辑 `memory` 行的 volatile 字段（detail、brief、forget 的轮次年龄，`MEMORY.md` 保留的会话数，正文预算，以及摘要 provider 与模型），并把改动作为一次带修订号的变更保存；离开页面时丢弃未保存的草稿，其余字段仍只存在于 profile YAML。FWK core 页的能力列表通过 `pluginNavigation.openBundle` 把旧分区 id 映射到本 bundle 页面。关闭 bundle 会撤下提供者与表单页，重新开启时恢复两者。
+`memory` 行在插件行启用期间向 `ctx.dafeiyu` 注册一个 id 为 `memory` 的通用贡献；组织者能力门已移除。`ui-memory` 页面以本 bundle 的包名为键注册 `plugins.bundle.config`，不再注册 `settings.section`，因此 Settings 不包含自研记忆分区。表单经 `configForms` 编辑 `memory` 行的 volatile 字段（detail、brief、forget 的轮次年龄，`MEMORY.md` 保留的会话数，正文预算，以及摘要 provider 与模型），并把改动作为一次带修订号的变更保存；离开页面时丢弃未保存的草稿，其余字段仍只存在于 profile YAML。关闭 bundle 会撤下提供者贡献、工具、`/memory` 命令与表单页，重新开启时全部恢复；Plugins 页的 bundle 行是唯一主开关。
 
 `$DSH_HOME` 下唯一的插件自有清理项是持有 `GLOBAL.md`、`GLOBAL.archive.md` 与迁移记录的 `memory` 目录。卸载默认保留它，只有可见地选中该清理项才删除。会话、storages、工作区记录、项目文档、工作区 `.dsh` 数据、用户文件、其他 bundle 的数据以及 `plugin-packages/` 下 profile 自有的 tarball 副本都不在该目录内；tarball 副本单独列出且默认同样保留。带清理移除 memory 后重装从干净的初始状态开始；保留后重装复用已有存储。
 

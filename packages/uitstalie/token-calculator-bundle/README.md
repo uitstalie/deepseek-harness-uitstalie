@@ -1,5 +1,5 @@
 ---
-description: "FWK token calculator self-developed built-in plugin bundle: the offline DeepSeek V4 BPE tokenizer, the gated count_tokens tool, and the /tokens command, requiring the FWK core bundle."
+description: "FWK token calculator self-developed built-in plugin bundle: the offline DeepSeek V4 BPE tokenizer, the count_tokens tool, and the /tokens command, requiring the FWK core bundle."
 kind: "package-bundle"
 ---
 
@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 
 The bundle declares `dsh.bundle.patch` and `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`; it declares no `dsh.bundle.cleanup` entries. Installing or enabling it resolves the FWK core bundle first, installs a missing core from the running installation's local artifact, reuses an already installed core without duplicating the dependency or selection, and keeps FWK core ahead of it in the profile selection. A failed requirement installation restores the profile `package.json` and `pnpm-lock.yaml` before any selection is saved.
 
-The `token-calculator` row registers on `ctx.dafeiyu` with capability id `tokens` and settings section id `token-calculator`, so the capability list opens this bundle's Plugins detail page through `pluginNavigation.openBundle`. The page is the standard bundle page with its switch and Remove; the internal package owns the tool and command and has no configuration form, so there is no `plugins.bundle.config` page and no `settings.section` entry. Disabling or removing FWK core while this bundle is enabled is refused with this bundle listed as a dependent unless the caller asks to cascade dependents first. Disabling or removing this bundle keeps FWK core installed and selected for other default bundles.
+The `token-calculator` row registers one generic `ctx.dafeiyu` contribution with id `tokens` while the plugin row is enabled; the organizer capability gate and capability list are gone. The row's Plugins detail page is the standard bundle page with its enable switch and Remove; the internal package owns the tool and command and has no configuration form, so there is no `plugins.bundle.config` page and no `settings.section` entry. Disabling or removing FWK core while this bundle is enabled is refused with this bundle listed as a dependent unless the caller asks to cascade dependents first. Disabling or removing this bundle keeps FWK core installed and selected for other default bundles.
 
 The only optional cleanup item is the profile-owned tarball copy under `plugin-packages/`; sessions, storages, workspace records, `.dsh` data, model settings, and user files are shared and are never offered for deletion. The tokenizer asset travels inside the bundle tarball inside the internal package.
 
@@ -38,14 +38,14 @@ Indirectly, through the internal `token-calculator` package, which exposes the `
 
 #### KV Cache effect
 
-None from the bundle itself: the internal tool contributes its fixed schema while the `tokens` capability is enabled, exactly as the internal package documents.
+None from the bundle itself: the internal tool contributes its fixed schema while the token-calculator plugin row is enabled, exactly as the internal package documents.
 
 ## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **No settings form or dedicated configuration page** — the bundle's Plugins page is the standard detail page; the capability switch remains on the FWK core capabilities page and the tool gate is `capabilities.tokens.enabled`.
-- **Requires the FWK core bundle** — the capability organizer comes from `@deepseek-ai/dsh-uitstalie-fwk-core`; without that selected bundle the token-calculator row cannot load.
+- **No settings form or dedicated configuration page** — the bundle's Plugins page is the standard detail page; the plugin row's enable switch is the only main switch and `capabilities.tokens.enabled` no longer exists.
+- **Requires the FWK core bundle** — the generic contribution organizer comes from `@deepseek-ai/dsh-uitstalie-fwk-core`; without that selected bundle the token-calculator row cannot load.
 - **DeepSeek V4 tokenizer only** — the bundled asset is that model's tokenizer; counts are not estimates for other models.
 
 <a id="dev-note"></a>

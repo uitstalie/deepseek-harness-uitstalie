@@ -8,11 +8,11 @@
 
 ## 指令来源
 
-[`@deepseek-ai/dsh-agent-instructions`](../../packages/context/agent-instructions/README.zh.md) 加载用户全局与项目级 `AGENTS.md` 兼容链条，[`@deepseek-ai/dsh-agent-instructions-plus`](../../packages/uitstalie/agent-instructions-plus/README.zh.md) 在该基线上追加常驻上下文来源——首先是 `.dsh/rules`。`ctx.agentInstructionsApi` 暴露基线服务；`ctx.agentContextSources` 注册单个来源，其渲染文本与变更检测摘要在同一提示词上下文中生效。字节预算、刷新规则与省略策略都由各自的包 README 拥有。
+[`@deepseek-ai/dsh-agent-instructions`](../../packages/context/agent-instructions/README.zh.md) 加载用户全局与项目级 `AGENTS.md` 兼容链条，[`@deepseek-ai/dsh-agent-instructions-plus`](../../packages/uitstalie/agent-instructions-plus/README.zh.md) 在该基线上追加常驻上下文来源：首先是 `.dsh/rules`。`ctx.agentInstructionsApi` 暴露基线服务；`ctx.agentContextSources` 注册单个来源，其渲染文本与变更检测摘要在同一提示词上下文中生效。字节预算、刷新规则与省略策略都由各自的包 README 拥有。
 
 ## `.dsh` 存储
 
-[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、`rules`、`skills` 与 `projects` 命名空间内容校验、工作区规则发现，以及带版本守卫的读写。它是各领域工具复用同一份存储逻辑的代码层 common 模块。提供方通过该接口写自己的区域，而不是自行拼装路径。该存储的领域工具——能力 id `store.rules` 下的 `manage_rules`、`store.skills` 下的 `manage_skills` 与 `store.index` 下的 `workspace_index`（均默认启用，`minRole: agent`）——与 Sidebar Remote 驱动同一个包；不存在跨命名空间的通用 `.dsh` 模型工具。`workspace_index` 在其配置的 `indexRoot`（默认 `$DSH_HOME`）下渲染全局 `index.md`、当前工作区 `structure.md` 与 `AGENTS.md` 指针块，使用 `ctx.fs` 与可选的 `ctx.workspaceRegistry`。
+[`@deepseek-ai/dsh-store-atom`](../../packages/uitstalie/store-atom/README.zh.md) 提供 `ctx.dshStore`：恰好两个根（`$DSH_HOME` 为 `global`，`<projectRoot>/.dsh` 为 `workspace`）、路径收敛、`rules`、`skills` 与 `projects` 命名空间内容校验、工作区规则发现，以及带版本守卫的读写。它是各领域工具复用同一份存储逻辑的代码层 common 模块。提供方通过该接口写自己的区域，而不是自行拼装路径。该存储的领域工具：能力 id `store.rules` 下的 `manage_rules`、`store.skills` 下的 `manage_skills` 与 `store.index` 下的 `workspace_index`（均默认启用，`minRole: agent`）：与 Sidebar Remote 驱动同一个包；不存在跨命名空间的通用 `.dsh` 模型工具。`workspace_index` 在其配置的 `indexRoot`（默认 `$DSH_HOME`）下渲染全局 `index.md`、当前工作区 `structure.md` 与 `AGENTS.md` 指针块，使用 `ctx.fs` 与可选的 `ctx.workspaceRegistry`。
 
 ## models.dev 目录
 
@@ -22,9 +22,9 @@
 
 [`@deepseek-ai/dsh-system-environment`](../../packages/uitstalie/system-environment/README.zh.md) 提供 `ctx.systemEnvironment`：平台事实、`win32` 与 `posix` 两种路径方言、环境变量查询，以及用户与 Harness 主目录。由一个服务回答这些问题，插件不必各自再判一次路径拼写与主目录解析。
 
-## 能力组织者
+## 贡献组织者
 
-[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.zh.md) 提供 `ctx.dafeiyu` 与只读的 `ctx.dafeiyuRemote` 状态面。记忆、人格、`.dsh` 存储工具或工作区信息工具集这类提供方声明一个能力；组织者拥有注册表、启用判定、按 agent 的工具注册与提示词接线、完成轮派发、失败隔离与释放，提供方因此不必自己订阅生命周期事件。
+[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.zh.md) 以通用贡献组织者的形式提供 `ctx.dafeiyu`。记忆、人格、`.dsh` 存储工具或工作区信息工具集这类提供方在自己的插件行启用期间注册通用贡献（提示词段、工具、agent 与回合钩子、释放与作用域）；组织者拥有注册表、按 agent 接线、宿主工具注册、完成回合分发、失败隔离、重载清理与释放。它没有功能门、功能配置或能力列表，也没有 `remote.dafeiyu` 面。由 FWK core bundle 挂载的 [`@deepseek-ai/dsh-doctor`](../../packages/uitstalie/doctor/README.zh.md) 为只读 `doctor` 工具与 `/doctor` 命令读取 `ctx.dafeiyu.status()` 与 `ctx.dafeiyu.legacyConfig()`。
 
 ## 工作区信息工具集
 
@@ -73,55 +73,39 @@ Source: [`packages/context/agent-instructions/src/index.ts`](../../packages/cont
 
 ### `ctx.dafeiyu` — `Dafeiyu`
 
-Host-side capability organizer.
+Host-side contribution organizer.
 
-Providers register a CapabilityProvider; the organizer owns the enable gate, calls `create()` once for an enabled registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other capabilities.
+Providers register a ContributionProvider; the organizer calls `create()` once per registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other contributions.
 
 ```ts cordis-catalog
 /**
- * Register one capability provider.
+ * Register one contribution provider.
  *
- * `create()` runs immediately when the enable gate is open; a duplicate id,
- * an unsupported contract version, or an invalid v2 descriptor is rejected
- * with an error naming the id.
- * @param provider - the capability declaration to register.
+ * `create()` runs immediately; a duplicate id or a missing id is rejected
+ * with an error naming the contribution.
+ * @param provider - the contribution declaration to register.
  * @returns the disposer that removes the registration and its contributions.
- * @throws Error when the service is disposed, the id is already registered,
- *   `contractVersion` is neither `1` nor `2`, or a v2 descriptor lacks its
- *   list metadata.
+ * @throws Error when the service is disposed, the id is empty or already
+ *   registered, or `create` is not a function.
  */
-register(provider: CapabilityProvider): () => void
+register(provider: ContributionProvider): () => void
 
 /**
- * Read the current capability snapshot. Never reads disk and never calls
- * `create()` again; a configured id without a provider is reported as
- * `missing`, and a still-settling registration as `disabled`.
- * @returns one status record per registered provider, followed by configured ids that have no provider.
+ * Read the current contribution health snapshot. Never reads disk and never
+ * calls `create()` again.
+ * @returns one status record per registered provider in registration order.
  */
-status(): readonly CapabilityStatus[]
+status(): readonly ContributionStatus[]
+
+/**
+ * Read the removed legacy capability switch keys present on this row's
+ * effective configuration. Only key names are reported, never their values.
+ * @returns sorted dotted paths below the row, for example `capabilities.memory`.
+ */
+legacyConfig(): readonly string[]
 ```
 
 Source: [`packages/uitstalie/dafeiyu/src/api.ts`](../../packages/uitstalie/dafeiyu/src/api.ts)
-
-<a id="ctxdafeiyuremote--dafeiyuremote"></a>
-
-### `ctx.dafeiyuRemote` — `DafeiyuRemote`
-
-The `remote.dafeiyu` namespace: one read over the organizer's live snapshot.
-
-Mounted by the `Dafeiyu` constructor on its own fiber, so the organizer row alone is a complete browser surface.
-
-```ts cordis-catalog
-/**
- * The live capability snapshot: registration, gate, state, failure, turn
- * clock, and the v2 list metadata. Never reads disk and never re-runs
- * `create()`.
- * @returns one status record per registered provider, then configured ids without a provider.
- */
-@Remote status(): readonly CapabilityStatus[]
-```
-
-Source: [`packages/uitstalie/dafeiyu/src/remote.ts`](../../packages/uitstalie/dafeiyu/src/remote.ts)
 
 <a id="ctxdshstore--dshstore"></a>
 

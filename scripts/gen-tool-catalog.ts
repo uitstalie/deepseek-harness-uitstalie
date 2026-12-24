@@ -74,6 +74,7 @@ import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
+import * as Doctor from '@deepseek-ai/dsh-doctor'
 // END uitstalie-k3
 import TerminalSessionService from '@deepseek-ai/dsh-terminal'
 import * as ToolPty from '@deepseek-ai/dsh-tool-terminal'
@@ -957,7 +958,22 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate.',
+      'Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-doctor',
+    dir: 'doctor',
+    source: 'packages/uitstalie/doctor/src/tool.ts',
+    requires: ['ctx.tools', 'ctx.dafeiyu'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-doctor', async (inner) => {
+        await inner.plugin(Dafeiyu)
+        await inner.plugin(Doctor)
+      })
+    },
+    note:
+      'Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions.',
   },
   {
     pkg: '@deepseek-ai/dsh-memory',
@@ -973,7 +989,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.',
+      'Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-writing-lint',

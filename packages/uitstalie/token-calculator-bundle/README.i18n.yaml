@@ -3,29 +3,29 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/token-calculator-bundle/README.md
 /:
-  en: 5088aee4e8451a9f
-  zh: 01a41b4cfd93f055
+  en: b4409ff43eebbcbe
+  zh: 7ef2538a44d5351e
 /deepseek-ai-dsh-uitstalie-token-calculator:
   en: b47de4e535220002
   zh: 800a96af05e3e03c
 /deepseek-ai-dsh-uitstalie-token-calculator/summary:
   en: 8be26593194fc787
-  zh: fba324cf46f8d3d8
+  zh: 2ec4b067b03aa3b8
 /deepseek-ai-dsh-uitstalie-token-calculator/table-of-contents:
   en: 4e53164159b5ce41
   zh: 89582dc0294d0776
 /deepseek-ai-dsh-uitstalie-token-calculator/use-this-package:
-  en: f26ead80fc97f9ec
-  zh: 61662d2cf14dbc8f
+  en: 7579b58ef8b25d54
+  zh: f95e665f0dc3837e
 /deepseek-ai-dsh-uitstalie-token-calculator/model-experience:
   en: 91ca5967ad6f3a46
   zh: d0eba66de730614a
 /deepseek-ai-dsh-uitstalie-token-calculator/model-experience/kv-cache-effect:
-  en: 3b178a6321bef3e7
-  zh: 9c2c2f39485cd905
+  en: 236ac4c1f57c441f
+  zh: 85204f65c19b12c5
 /deepseek-ai-dsh-uitstalie-token-calculator/known-limitations-and-deferred-work:
-  en: 9f509b781a124437
-  zh: 01a3cf7fa8d5fcc8
+  en: 2bfb9e9f4757caa9
+  zh: 0334f4f30a1d1a17
 /deepseek-ai-dsh-uitstalie-token-calculator/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6

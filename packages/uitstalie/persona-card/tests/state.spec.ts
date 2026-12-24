@@ -55,7 +55,7 @@ afterEach(async () => {
 async function mount(): Promise<PersonaTestHarness> {
   const ctx = new Context()
   contexts.push(ctx)
-  mounted = await mountPersona(ctx, { active: 'alice' })
+  mounted = await mountPersona(ctx, { active: 'alice', enabled: true })
   return mounted
 }
 

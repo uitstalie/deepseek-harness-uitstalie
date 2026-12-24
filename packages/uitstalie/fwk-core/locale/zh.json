@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "能力列表、.dsh rules 与存储配置，以及工作区 rules 侧栏入口。"
+    "description": "通用贡献组织者、doctor 只读诊断、.dsh rules 与存储配置，以及工作区 rules 侧栏入口。"
   }
 }

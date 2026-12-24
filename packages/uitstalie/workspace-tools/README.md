@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-workspace-tools` provides the workspace information toolset. It registers one capability with the `dafeiyu` organizer, so ordinary workspace sessions and the super agent share one contract. Sessions come from `ctx.sessionQuery`, workspaces and their session accounts from `ctx.workspaceRegistry`, and artifact content from the workspace directory. Dispatch tasks, receipts, intent cards, messages, and artifact references live under `$DSH_HOME/workspaces/<workspace-id>/`; project records live under `<workspace>/.dsh/projects/`. Storage routing, mirroring, migration, and active-work removal protection belong to built-in `@deepseek-ai/dsh-workspace-storage`.
+`dsh-workspace-tools` provides the workspace information toolset. While its plugin row is enabled it registers one generic contribution with the `dafeiyu` organizer, so ordinary workspace sessions and the super agent share one contract; disabling or unloading the row withdraws the contribution, tools, and prompt sections together. Sessions come from `ctx.sessionQuery`, workspaces and their session accounts from `ctx.workspaceRegistry`, and artifact content from the workspace directory. Dispatch tasks, receipts, intent cards, messages, and artifact references live under `$DSH_HOME/workspaces/<workspace-id>/`; project records live under `<workspace>/.dsh/projects/`. Storage routing, mirroring, migration, and active-work removal protection belong to built-in `@deepseek-ai/dsh-workspace-storage`.
 
 ## Table of Contents
 
@@ -166,6 +166,6 @@ Prefix-stable while the tool definitions and their visibility are unchanged. Eve
 
 ### Dev Note
 
-- `src/api.ts` registers the capability; `src/tools.ts` fixes the registration order; the storage route, mirror, migration helpers, and removal guard live in `@deepseek-ai/dsh-workspace-storage`.
+- `src/api.ts` registers the generic contribution on the plugin row's lifecycle; `src/tools.ts` fixes the registration order; the storage route, mirror, migration helpers, and removal guard live in `@deepseek-ai/dsh-workspace-storage`.
 - `src/scope.ts` owns workspace resolution and the cross-workspace record; `src/delivery.ts` owns the Session-controller seam for `workspace_message.send`; `src/prompt.ts` renders the workspace-directory pointer; `src/stop-scope.ts` owns stop scopes and the bound-work registry; `src/process-scan.ts` owns the Linux `/proc` token scan; `src/message-governance.ts` owns pure ack, thread, TTL, and digest rules; `src/store.ts` owns the task, message, and artifact directories and their read validation; `src/intent-store.ts` owns the append-only intent card; `src/intent-rules.ts` owns source rules, point ids, coverage, and alignment; `src/paging.ts` owns the cursor; `src/projects.ts` owns the project record documents, term validation, ignore line, and projection builders; `src/read-inputs.ts` owns the read-only intent advisor.
 - `tests/workspace-tools.spec.ts`, `tests/intents.spec.ts`, and `tests/delivery.spec.ts` run through the real agent loop, organizer, store, session-query, and filesystem, with an in-memory workspace registry. The delivery spec substitutes only the host Session controller, which records the admitted prompt.

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Capability settings",
-    "description": "Lists every capability provider with its state, switch and settings link."
+    "title": "FWK core",
+    "description": "The FWK core bundle configuration page with the .dsh rules and store settings."
   }
 }

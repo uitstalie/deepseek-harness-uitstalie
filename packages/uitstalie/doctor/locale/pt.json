@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Doctor",
+    "description": "Diagnóstico de saúde somente leitura para os bundles de plugins próprios, exposto como a ferramenta doctor e /doctor."
+  }
+}

@@ -1,18 +1,17 @@
 /**
- * dafeiyu: the host-side capability organizer. It owns the capability
- * registry, the enable gate, host tool registration, per-agent prompt wiring,
- * turn-end dispatch, failure isolation, and disposal; providers only declare
- * what they contribute.
+ * dafeiyu: the host-side contribution organizer. It owns the generic
+ * contribution registry, host tool registration, per-agent prompt wiring,
+ * turn-end dispatch, failure isolation, reload cleanup, disposal, and a
+ * read-only health query; providers register only what they contribute.
  *
- * The organizer is a composition-level service: it provides `ctx.dafeiyu`,
- * mounts the read-only `remote.dafeiyu` status face, and has no model surface
- * of its own. Capability tools and prompt sections reach agents through each
- * provider's contribution, so a provider never subscribes to lifecycle events
- * or assembles a store path by itself.
+ * The organizer is a composition-level service: it provides `ctx.dafeiyu` and
+ * has no model surface of its own. It knows no concrete feature name, switch,
+ * page, or rule: a provider decides when its own configuration, page, or plugin
+ * row makes a contribution available, and registers or withdraws it here.
  *
- * The enable gate is a volatile configuration reference: a settings write to
- * `capabilities.<id>.enabled` swaps the snapshot and the organizer disposes or
- * rebuilds that capability without remounting any plugin row.
+ * The removed legacy `capabilities` configuration is never interpreted or
+ * exposed as a switch; the organizer only reports the stale keys for startup
+ * logs and read-only diagnostics.
  *
  * @module @deepseek-ai/dsh-dafeiyu
  */
@@ -23,68 +22,51 @@ import type { Agent, AgentRegistry } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import z from '@deepseek-ai/schemastery'
 import type {
-  CapabilityConfig,
-  CapabilityContribution,
-  CapabilityProvider,
-  CapabilityRuntime,
-  CapabilityStatus,
+  Contribution,
+  ContributionProvider,
+  ContributionRuntime,
+  ContributionStatus,
   TurnEndInput,
 } from './types.ts'
-import DafeiyuRemote from './remote.ts'
 
 export type {
-  CapabilityConfig,
-  CapabilityContribution,
-  CapabilityProvider,
-  CapabilityProviderV1,
-  CapabilityProviderV2,
-  CapabilityRuntime,
-  CapabilitySettings,
-  CapabilityStatus,
   Config,
+  Contribution,
+  ContributionProvider,
+  ContributionRuntime,
+  ContributionState,
+  ContributionStatus,
   TurnEndInput,
 } from './types.ts'
-export { default as DafeiyuRemote } from './remote.ts'
-
 
 /**
- * The organizer's row schema. `capabilities` is a volatile reference: a
- * settings write swaps the snapshot and emits `loader/volatile-update`, so the
- * service re-reads the gate instead of remounting the row.
+ * The organizer's row schema. The row has no supported configuration fields;
+ * legacy `capabilities` data may still be present in a profile and is reported
+ * as stale instead of being interpreted.
  */
-export const ConfigSchema = z.object({
-  capabilities: z.dict(z.object({
-    enabled: z.boolean().default(true),
-  })).default({}).volatile(),
-})
+export const ConfigSchema = z.object({})
 
-/** Resolved organizer configuration: `capabilities` is the live reference. */
+/** Resolved organizer configuration. */
 export type ResolvedConfig = ReturnType<typeof ConfigSchema>
-
-/** Capability contract versions this organizer understands. */
-const CONTRACT_VERSIONS: readonly number[] = [1, 2]
 
 /** Upper bound of one failure summary reported through `status()`. */
 const FAILURE_SUMMARY_MAX_LENGTH = 240
 
-/** Internal lifecycle state of one registration; `activating` has no public status value. */
-type RegistrationState = 'activating' | 'active' | 'disabled' | 'failed'
+/** Internal lifecycle state of one registration. */
+type RegistrationState = 'starting' | 'active' | 'failed' | 'stopped'
 
 /** Everything the organizer retains for one registered provider. */
 interface Registration {
-  readonly provider: CapabilityProvider
-  /** Resolved enable gate, re-read on every volatile configuration update. */
-  enabled: boolean
+  readonly provider: ContributionProvider
   /** Cancels the provider's `create()` and every hook it contributes. */
   controller: AbortController
   /** Resolves after `create()` settles, fails, or the registration is removed. */
   ready: Promise<void>
   settleReady: () => void
-  contribution: CapabilityContribution | undefined
+  contribution: Contribution | undefined
   state: RegistrationState
   failure: string | undefined
   lastTurnAt: number | undefined
@@ -100,82 +82,83 @@ interface Registration {
   /** Set when the registration was removed or the organizer is unloading. */
   retired: boolean
   /**
-   * Activation generation: every activation, disable, reload and retire bumps it.
+   * Activation generation: every activation, reload and retire bumps it.
    * A `create()` that resolves under an older generation owns only its own
    * contribution and may not publish state or report failure for a newer one.
    */
   generation: number
   /** Hooks this registration admitted and has not finished yet. */
   readonly admitted: Set<Promise<void>>
-  /** Serialized lifecycle: gate toggles, reloads, retire and shutdown append here. */
+  /** Serialized lifecycle: reloads, retire and shutdown append here. */
   lifecycle: Promise<void>
 }
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    /** Host-side capability organizer for memory, personality, and future providers. */
+    /** Host-side contribution organizer. */
     dafeiyu: Dafeiyu
   }
 }
 
 /**
- * Host-side capability organizer.
+ * Host-side contribution organizer.
  *
- * Providers register a {@link CapabilityProvider}; the organizer owns the
- * enable gate, calls `create()` once for an enabled registration, wires the
- * contribution onto each matching agent, dispatches completed turns serially
- * per session, and records failures without stopping other capabilities.
+ * Providers register a {@link ContributionProvider}; the organizer calls
+ * `create()` once per registration, wires the contribution onto each matching
+ * agent, dispatches completed turns serially per session, and records failures
+ * without stopping other contributions.
  */
 export class Dafeiyu extends Service {
   static Config = ConfigSchema
 
-  private readonly config: ResolvedConfig
+  private readonly legacyPaths: readonly string[]
   private readonly registrations = new Map<string, Registration>()
   private readonly turnChains = new Map<SessionId, Promise<void>>()
-  private readonly warnedMissing = new Set<string>()
   private disposed = false
   /** Serialized configuration reloads. */
   private reloadChain: Promise<void> = Promise.resolve()
 
   /**
    * @param ctx - plugin context; `agents` is optional because the registry can be mounted before an agent service exists.
-   * @param config - per-capability enable switches and their live reference.
+   * @param config - row configuration; only stale legacy keys are inspected, never applied.
    */
-  constructor(ctx: Context, config: ResolvedConfig) {
+  constructor(ctx: Context, config: ResolvedConfig = {}) {
     super(ctx, 'dafeiyu')
-    this.config = config
+    this.legacyPaths = legacyConfigPaths(config)
+    if (this.legacyPaths.length > 0) {
+      ctx.logger.warn(
+        'dafeiyu: ignoring removed legacy capability switch configuration (%s); '
+          + 'enable or disable each feature through its own plugin row or settings, and remove dafeiyu.capabilities from the profile',
+        this.legacyPaths.join(', '),
+      )
+    }
     ctx.on('agent/created', ({ agent }) => this.admitAgent(agent).then(() => undefined))
     ctx.on('agent/disposed', ({ agent }) => { this.forgetAgent(agent) })
     ctx.on('session/event', (session, event) => { this.observeSession(session, event) })
-    ctx.on('loader/volatile-update', () => { this.reconcileGates() })
     ctx.on('app-boot/config-reload', () => { this.queueReload() })
     ctx.effect(() => async () => { await this.shutdown() }, 'dafeiyu.shutdown()')
-    void ctx.plugin(DafeiyuRemote)
   }
 
   /**
-   * Register one capability provider.
+   * Register one contribution provider.
    *
-   * `create()` runs immediately when the enable gate is open; a duplicate id,
-   * an unsupported contract version, or an invalid v2 descriptor is rejected
-   * with an error naming the id.
-   * @param provider - the capability declaration to register.
+   * `create()` runs immediately; a duplicate id or a missing id is rejected
+   * with an error naming the contribution.
+   * @param provider - the contribution declaration to register.
    * @returns the disposer that removes the registration and its contributions.
-   * @throws Error when the service is disposed, the id is already registered,
-   *   `contractVersion` is neither `1` nor `2`, or a v2 descriptor lacks its
-   *   list metadata.
+   * @throws Error when the service is disposed, the id is empty or already
+   *   registered, or `create` is not a function.
    */
-  register(provider: CapabilityProvider): () => void {
-    if (this.disposed) throw /* plain-error: legacy */ new Error('dafeiyu: cannot register a capability after the organizer unloaded')
-    const version: number = provider.contractVersion
-    if (!CONTRACT_VERSIONS.includes(version)) {
-      throw /* plain-error: legacy */ new Error(
-        `dafeiyu: capability "${provider.id}" declares contractVersion ${version}; expected ${CONTRACT_VERSIONS.join(' or ')}`,
-      )
+  register(provider: ContributionProvider): () => void {
+    if (this.disposed) throw /* plain-error: legacy */ new Error('dafeiyu: cannot register a contribution after the organizer unloaded')
+    if (typeof provider.id !== 'string' || provider.id.trim() === '') {
+      throw /* plain-error: legacy */ new Error('dafeiyu: contribution registration requires a non-empty id')
     }
-    assertDescriptor(provider)
+    if (typeof provider.create !== 'function') {
+      throw /* plain-error: legacy */ new Error(`dafeiyu: contribution "${provider.id}" requires a create function`)
+    }
     if (this.registrations.has(provider.id)) {
-      throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${provider.id}" is already registered`)
+      throw /* plain-error: legacy */ new Error(`dafeiyu: contribution "${provider.id}" is already registered`)
     }
     const registration = this.createRegistration(provider)
     this.registrations.set(provider.id, registration)
@@ -183,37 +166,33 @@ export class Dafeiyu extends Service {
   }
 
   /**
-   * Read the current capability snapshot. Never reads disk and never calls
-   * `create()` again; a configured id without a provider is reported as
-   * `missing`, and a still-settling registration as `disabled`.
-   * @returns one status record per registered provider, followed by configured ids that have no provider.
+   * Read the current contribution health snapshot. Never reads disk and never
+   * calls `create()` again.
+   * @returns one status record per registered provider in registration order.
    */
-  status(): readonly CapabilityStatus[] {
-    const statuses = [...this.registrations.values()].map(registration => statusOf(registration))
-    for (const [id, config] of Object.entries(this.gates())) {
-      if (this.registrations.has(id)) continue
-      statuses.push({
-        id,
-        present: false,
-        enabled: config.enabled ?? true,
-        state: 'missing',
-      })
-    }
-    return statuses
+  status(): readonly ContributionStatus[] {
+    return [...this.registrations.values()].map(registration => statusOf(registration))
   }
 
-  /** Build the retained state and start activation when the gate is open. */
-  private createRegistration(provider: CapabilityProvider): Registration {
+  /**
+   * Read the removed legacy capability switch keys present on this row's
+   * effective configuration. Only key names are reported, never their values.
+   * @returns sorted dotted paths below the row, for example `capabilities.memory`.
+   */
+  legacyConfig(): readonly string[] {
+    return this.legacyPaths
+  }
+
+  /** Build the retained state and start activation. */
+  private createRegistration(provider: ContributionProvider): Registration {
     const { promise, resolve } = Promise.withResolvers<void>()
-    const enabled = this.gateFor(provider)
     const registration: Registration = {
       provider,
-      enabled,
       controller: new AbortController(),
       ready: promise,
       settleReady: resolve,
       contribution: undefined,
-      state: enabled ? 'activating' : 'disabled',
+      state: 'starting',
       failure: undefined,
       lastTurnAt: undefined,
       registrations: new Map(),
@@ -224,10 +203,6 @@ export class Dafeiyu extends Service {
       admitted: new Set(),
       lifecycle: Promise.resolve(),
     }
-    if (!enabled) {
-      resolve()
-      return registration
-    }
     this.startActivation(registration)
     return registration
   }
@@ -235,7 +210,7 @@ export class Dafeiyu extends Service {
   /**
    * Start one activation and capture its generation, controller and ready
    * resolver. The caller that starts it is the only one allowed to publish the
-   * resulting contribution: a later disable/reload bumps the generation.
+   * resulting contribution: a later reload or retire bumps the generation.
    */
   private startActivation(registration: Registration): void {
     const { promise, resolve } = Promise.withResolvers<void>()
@@ -243,20 +218,20 @@ export class Dafeiyu extends Service {
     registration.settleReady = resolve
     registration.controller = new AbortController()
     registration.generation += 1
-    registration.state = 'activating'
+    registration.state = 'starting'
     registration.failure = undefined
     const generation = registration.generation
     const settleReady = resolve
     void this.activate(registration, generation, registration.controller, settleReady)
   }
 
-  /** Append one lifecycle step, so a toggle cannot interleave with the previous one. */
+  /** Append one lifecycle step, so two lifecycle actions cannot interleave. */
   private enqueue(registration: Registration, task: () => Promise<void>): Promise<void> {
     registration.lifecycle = registration.lifecycle
       .then(task)
       .catch((error: unknown) => {
         this.ctx.logger.warn(
-          'dafeiyu: capability "%s" lifecycle step failed: %s',
+          'dafeiyu: contribution "%s" lifecycle step failed: %s',
           registration.provider.id,
           errorSummary(error),
         )
@@ -271,13 +246,18 @@ export class Dafeiyu extends Service {
     controller: AbortController,
     settleReady: () => void,
   ): Promise<void> {
-    const runtime: CapabilityRuntime = { ctx: this.ctx, signal: controller.signal }
+    const runtime: ContributionRuntime = { ctx: this.ctx, signal: controller.signal }
     try {
       const contribution = await registration.provider.create(runtime)
       if (!this.isCurrent(registration, generation) || controller.signal.aborted) {
         // A newer activation owns the state; this one only cleans up what it created. The release
         // is awaited so the superseded contribution never overlaps the newer one's cleanup.
-        await this.disposeContribution(registration, contribution)
+        await this.disposeContribution(registration, contribution ?? undefined)
+        return
+      }
+      if (contribution === undefined) {
+        registration.contribution = undefined
+        registration.state = 'stopped'
         return
       }
       registration.contribution = contribution
@@ -335,7 +315,7 @@ export class Dafeiyu extends Service {
           this.applyHostTools(registration, tools, registry)
           return
         }
-        // The tool registry can still be settling while this capability activates
+        // The tool registry can still be settling while this contribution activates
         // (a Loader row ahead of it owns the service). Publish once it appears.
         this.ctx.inject(['tools'], (child) => {
           if (!this.isCurrent(registration, generation) || registration.state !== 'active') return
@@ -346,7 +326,7 @@ export class Dafeiyu extends Service {
       })
       .catch((error: unknown) => {
         this.ctx.logger.warn(
-          'dafeiyu: capability "%s" host tool publish failed: %s',
+          'dafeiyu: contribution "%s" host tool publish failed: %s',
           registration.provider.id,
           errorSummary(error),
         )
@@ -368,20 +348,20 @@ export class Dafeiyu extends Service {
     }
   }
 
-  /** Release the host tool registrations this capability added. */
+  /** Release the host tool registrations this contribution added. */
   private releaseHostTools(registration: Registration): void {
     for (const disposer of registration.hostTools.toReversed()) {
-      this.contain(`capability "${registration.provider.id}" host tool disposer`, disposer)
+      this.contain(`contribution "${registration.provider.id}" host tool disposer`, disposer)
     }
     registration.hostTools.length = 0
   }
 
   /**
-   * Withdraw this capability's host tools once the agents that admitted them are idle.
+   * Withdraw this contribution's host tools once the agents that admitted them are idle.
    *
-   * The withdrawal shares {@link publishHostTools}' chain, so a re-enable that
+   * The withdrawal shares {@link publishHostTools}' chain, so a rebuild that
    * follows cannot interleave with it.
-   * @param registration - the capability whose tools are released.
+   * @param registration - the contribution whose tools are released.
    */
   private withdrawHostTools(registration: Registration): void {
     if (registration.hostTools.length === 0) return
@@ -392,7 +372,7 @@ export class Dafeiyu extends Service {
       })
       .catch((error: unknown) => {
         this.ctx.logger.warn(
-          'dafeiyu: capability "%s" host tool withdrawal failed: %s',
+          'dafeiyu: contribution "%s" host tool withdrawal failed: %s',
           registration.provider.id,
           errorSummary(error),
         )
@@ -403,10 +383,10 @@ export class Dafeiyu extends Service {
    * Wire one contribution's prompt sections and agent hooks onto one agent.
    *
    * Tools are host-registered by {@link publishHostTools}: a scope's own
-   * registrations are exempt from its tool restrictions, so only a host
+   * registrations are exempt from its restrictions, so only a host
    * registration can be stripped by a preset's `tool-face`. A root-scoped
    * contribution denies its host tools on child agents instead.
-   * @param registration - the capability owning the contribution.
+   * @param registration - the registration owning the contribution.
    * @param agent - the agent being wired.
    * @param contribution - the active contribution.
    * @param isRoot - whether the agent is a root agent.
@@ -414,7 +394,7 @@ export class Dafeiyu extends Service {
   private wire(
     registration: Registration,
     agent: Agent,
-    contribution: CapabilityContribution,
+    contribution: Contribution,
     isRoot: boolean,
   ): void {
     if (contribution.scope === 'root' && !isRoot) {
@@ -436,7 +416,7 @@ export class Dafeiyu extends Service {
     registration.registrations.set(agent, disposers)
   }
 
-  /** Await activation, then wire every matching capability onto one created agent. */
+  /** Await activation, then wire every matching contribution onto one created agent. */
   private async admitAgent(agent: Agent): Promise<void> {
     if (this.disposed) return
     const registrations = [...this.registrations.values()]
@@ -451,7 +431,6 @@ export class Dafeiyu extends Service {
       if (contribution === undefined) continue
       this.wire(registration, agent, contribution, isRoot)
     }
-    this.warnMissingCapabilities()
   }
 
   /** Drop the bookkeeping of an agent whose scoped registrations already unwound. */
@@ -462,12 +441,12 @@ export class Dafeiyu extends Service {
   /** Filter and enqueue a finished turn for one session, however it ended. */
   private observeSession(session: Session, event: SessionEvent): void {
     if (this.disposed || event.type !== 'turn/end') return
-    // Every turn ending — completed, aborted, errored — reaches the capabilities: a failure the
+    // Every turn ending — completed, aborted, errored — reaches the contributions: a failure the
     // hooks never hear about is a silent one (the dispatch-report path depends on it).
     this.enqueueTurnEnd(session, event)
   }
 
-  /** Dispatch one completed turn to matching capabilities, serialized per session. */
+  /** Dispatch one completed turn to matching contributions, serialized per session. */
   private enqueueTurnEnd(session: Session, event: SessionEvent<'turn/end'>): void {
     const agents = this.ctx.get('agents')
     const agent = agents?.get(session.id)
@@ -489,7 +468,7 @@ export class Dafeiyu extends Service {
     })
   }
 
-  /** Run each target hook in order; one failure never blocks the remaining capabilities. */
+  /** Run each target hook in order; one failure never blocks the remaining contributions. */
   private async dispatchTurnEnd(
     agent: Agent,
     session: Session,
@@ -508,7 +487,7 @@ export class Dafeiyu extends Service {
         signal: registration.controller.signal,
       }
       const running = this.runTurnHook(registration, contribution, input, event.data.turn)
-      // Track the hook itself, so a disable or teardown can wait for the work it admitted.
+      // Track the hook itself, so a rebuild or teardown can wait for the work it admitted.
       registration.admitted.add(running)
       void running.finally(() => { registration.admitted.delete(running) })
       await running
@@ -518,14 +497,14 @@ export class Dafeiyu extends Service {
   /** Invoke one provider hook, containing failure unless the abort cancelled it. */
   private async runTurnHook(
     registration: Registration,
-    contribution: CapabilityContribution,
+    contribution: Contribution,
     input: TurnEndInput,
     turn: number,
   ): Promise<void> {
     try {
       await contribution.onTurnEnd?.(input)
     } catch (error: unknown) {
-      // A reload or a disabled gate aborts the hook; the abort is not a capability failure.
+      // A reload aborts the hook; the abort is not a contribution failure.
       if (input.signal.aborted) return
       this.fail(registration, `onTurnEnd() for turn ${turn}`, error)
     }
@@ -584,20 +563,20 @@ export class Dafeiyu extends Service {
    * subscription) must finish before the organizer creates the next contribution: otherwise the
    * new `create()` races the old cleanup and can either collide on a name or be deleted by the
    * late release.
-   * @param registration - the capability owning the contribution.
+   * @param registration - the registration owning the contribution.
    * @param contribution - the contribution to release, or undefined when none is published.
    * @returns after the disposer settles; failures are logged and contained.
    */
   private async disposeContribution(
     registration: Registration,
-    contribution: CapabilityContribution | undefined,
+    contribution: Contribution | undefined,
   ): Promise<void> {
     if (contribution?.dispose === undefined) return
     try {
       await contribution.dispose()
     } catch (error: unknown) {
       this.ctx.logger.warn(
-        'dafeiyu: capability "%s" dispose() failed: %s',
+        'dafeiyu: contribution "%s" dispose() failed: %s',
         registration.provider.id,
         errorSummary(error),
       )
@@ -616,8 +595,8 @@ export class Dafeiyu extends Service {
    *
    * A config reload keeps a running agent's registrations until its turn settles: that step already
    * resolved its tool admission against these exact definitions, and replacing them under it makes
-   * the next call fail as `UNKNOWN_TOOL` (dafeiyu re-wiring was doing exactly that mid-turn).
-   * @param registration - the capability being rebuilt or withdrawn.
+   * the next call fail as `UNKNOWN_TOOL`.
+   * @param registration - the contribution being rebuilt or withdrawn.
    * @param agent - the agent whose registrations are released.
    */
   private disposeAgentRegistrations(registration: Registration, agent: Agent): void {
@@ -641,7 +620,7 @@ export class Dafeiyu extends Service {
    *
    * Deferring is what keeps a reload from invalidating a call that is already in flight; the
    * deferred pass disposes the old definitions first, so the new ones cannot collide by name.
-   * @param registration - the capability whose newest contribution should be wired.
+   * @param registration - the contribution whose newest contribution should be wired.
    * @param agent - the busy agent to re-wire later.
    */
   private wireWhenIdle(registration: Registration, agent: Agent): void {
@@ -661,16 +640,16 @@ export class Dafeiyu extends Service {
       this.wire(registration, agent, contribution, isRootOrNoRegistry(agents, agent))
     }).catch((error: unknown) => {
       this.ctx.logger.warn(
-        'dafeiyu: re-wiring capability "%s" after idle failed: %s',
+        'dafeiyu: re-wiring contribution "%s" after idle failed: %s',
         registration.provider.id,
         errorSummary(error),
       )
     })
   }
 
-  /** Run one registration disposer without letting it block the remaining capabilities. */
+  /** Run one registration disposer without letting it block the remaining contributions. */
   private runDisposer(registration: Registration, disposer: () => void): void {
-    this.contain(`capability "${registration.provider.id}" agent registration disposer`, disposer)
+    this.contain(`contribution "${registration.provider.id}" agent registration disposer`, disposer)
   }
 
   /** Run an owned operation and report a contained failure. */
@@ -692,68 +671,27 @@ export class Dafeiyu extends Service {
     return this.disposed
   }
 
-  /** Record the one-line failure summary and mark the capability failed. */
+  /** Record the one-line failure summary and mark the contribution failed. */
   private fail(registration: Registration, operation: string, error: unknown): void {
     const summary = errorSummary(error)
     registration.state = 'failed'
     registration.failure = summary
     this.withdrawHostTools(registration)
     this.ctx.logger.warn(
-      'dafeiyu: capability "%s" %s failed: %s',
+      'dafeiyu: contribution "%s" %s failed: %s',
       registration.provider.id,
       operation,
       summary,
     )
   }
 
-  /** Warn once per configured id that has no provider, after composition has settled. */
-  private warnMissingCapabilities(): void {
-    for (const id of Object.keys(this.gates())) {
-      if (this.registrations.has(id) || this.warnedMissing.has(id)) continue
-      this.warnedMissing.add(id)
-      this.ctx.logger.warn(
-        'dafeiyu: capability "%s" is configured but no provider registered; its plugin row may be absent or disabled',
-        id,
-      )
-    }
-  }
-
-  /** The live capability switches, read through the volatile reference on every use. */
-  private gates(): Readonly<Record<string, CapabilityConfig>> {
-    return this.config.capabilities.get()
-  }
-
-  /** Resolve one provider's gate: explicit configuration wins over the descriptor default. */
-  private gateFor(provider: CapabilityProvider): boolean {
-    const configured = this.gates()[provider.id]?.enabled
-    return configured ?? enabledByDefaultOf(provider)
-  }
-
-  /** Apply a swapped gate snapshot without remounting any plugin row. */
-  private reconcileGates(): void {
-    if (this.disposed) return
-    for (const registration of this.registrations.values()) {
-      const enabled = this.gateFor(registration.provider)
-      if (enabled === registration.enabled) continue
-      registration.enabled = enabled
-      // The queue owns and logs failures; the gate swap must not wait for the lifecycle step.
-      if (enabled) {
-        void this.enqueue(registration, async () => { await this.rebuild(registration) })
-      } else {
-        // Stop admission synchronously, then wait for the admitted hook before releasing it.
-        this.stopRegistration(registration)
-        void this.enqueue(registration, async () => { await this.tearDown(registration) })
-      }
-    }
-  }
-
   /**
-   * Stop the current generation synchronously: mark it non-contributing, bump
-   * the generation so a pending `create()` cannot publish, abort its signal and
-   * settle the ready promise. Waiting for admitted work is the queued part.
+   * Stop the current generation synchronously: mark the registration stopped,
+   * bump the generation so a pending `create()` cannot publish, abort its signal
+   * and settle the ready promise. Waiting for admitted work is the queued part.
    */
   private stopRegistration(registration: Registration): void {
-    registration.state = 'disabled'
+    registration.state = 'stopped'
     registration.generation += 1
     registration.controller.abort()
     registration.settleReady()
@@ -768,7 +706,7 @@ export class Dafeiyu extends Service {
     this.disposeRegistrations(registration)
   }
 
-  /** Rebuild one registration after its gate reopened or the profile reloaded. */
+  /** Rebuild one registration after a profile configuration reload. */
   private async rebuild(registration: Registration): Promise<void> {
     registration.generation += 1
     registration.controller.abort()
@@ -776,14 +714,6 @@ export class Dafeiyu extends Service {
     await this.waitForAdmitted(registration)
     await this.disposeContribution(registration, registration.contribution)
     registration.contribution = undefined
-    const enabled = this.gateFor(registration.provider)
-    registration.enabled = enabled
-    if (!enabled) {
-      this.withdrawHostTools(registration)
-      this.disposeRegistrations(registration)
-      registration.state = 'disabled'
-      return
-    }
     // Keep the last active definitions until the replacement contribution is ready and the
     // caller replaces them in one step; removing them before activation leaves a gap where a
     // running Agent loses its scoped sections and sees retirement notices.
@@ -796,17 +726,17 @@ export class Dafeiyu extends Service {
     this.reloadChain = this.reloadChain
       .then(async () => { await this.reloadOnce() })
       .catch((error: unknown) => {
-        this.ctx.logger.warn('dafeiyu: capability reload failed: %s', errorSummary(error))
+        this.ctx.logger.warn('dafeiyu: contribution reload failed: %s', errorSummary(error))
       })
   }
 
   /**
-   * Rebuild every capability after the profile configuration reloaded.
+   * Rebuild every contribution after the profile configuration reloaded.
    *
    * The synchronous part stops every current generation so no hook is admitted
    * while the previous work drains; each registration then retires its
-   * contribution, calls `create()` again when its gate is open, and re-wires the
-   * agents that were already wired.
+   * contribution, calls `create()` again, and re-wires the agents that were
+   * already wired.
    */
   private async reloadOnce(): Promise<void> {
     if (this.disposed) return
@@ -842,60 +772,12 @@ export class Dafeiyu extends Service {
 export default Dafeiyu
 
 /** Derive the public status record for one registration. */
-function statusOf(registration: Registration): CapabilityStatus {
+function statusOf(registration: Registration): ContributionStatus {
   return {
     id: registration.provider.id,
-    present: true,
-    enabled: registration.enabled,
-    state: publicState(registration.state),
+    state: registration.state,
     ...registration.failure === undefined ? {} : { failure: registration.failure },
     ...registration.lastTurnAt === undefined ? {} : { lastTurnAt: registration.lastTurnAt },
-    ...metadataOf(registration.provider),
-  }
-}
-
-/** The v2 list metadata carried onto a status record; v1 providers contribute none. */
-function metadataOf(provider: CapabilityProvider): Partial<CapabilityStatus> {
-  if (provider.contractVersion !== 2) return {}
-  return {
-    label: provider.label,
-    description: provider.description,
-    ...provider.settings === undefined ? {} : {
-      settings: { sectionId: provider.settings.sectionId, order: provider.settings.order },
-    },
-  }
-}
-
-/** Whether the descriptor's gate opens when the organizer's configuration omits the capability. */
-function enabledByDefaultOf(provider: CapabilityProvider): boolean {
-  return provider.contractVersion === 2 ? provider.enabledByDefault ?? true : true
-}
-
-/** Reject a v2 descriptor that cannot render in the capability list. */
-function assertDescriptor(provider: CapabilityProvider): void {
-  if (provider.contractVersion !== 2) return
-  const descriptor = provider
-  if (typeof descriptor.label !== 'string' || descriptor.label.trim() === '') {
-    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a label`)
-  }
-  if (typeof descriptor.description !== 'string' || descriptor.description.trim() === '') {
-    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares contractVersion 2 without a description`)
-  }
-  if (descriptor.settings !== undefined && (typeof descriptor.settings.sectionId !== 'string' || descriptor.settings.sectionId === '')) {
-    throw /* plain-error: legacy */ new Error(`dafeiyu: capability "${descriptor.id}" declares settings without a sectionId`)
-  }
-}
-
-/** Map the internal registration state onto the four public states. */
-function publicState(state: RegistrationState): CapabilityStatus['state'] {
-  switch (state) {
-    case 'active': return 'active'
-    case 'failed': return 'failed'
-    case 'disabled':
-    case 'activating':
-      // The four-state contract has no pending value; a settling registration
-      // contributes nothing yet and becomes active when `create()` resolves.
-      return 'disabled'
   }
 }
 
@@ -926,6 +808,19 @@ function shouldDispatchTurnEnd(registration: Registration, isRoot: boolean): boo
   const contribution = registration.contribution
   if (contribution?.onTurnEnd === undefined) return false
   return contribution.scope !== 'root' || isRoot
+}
+
+/** Read the removed legacy capability switch key names without applying any of their values. */
+function legacyConfigPaths(config: unknown): readonly string[] {
+  if (typeof config !== 'object' || config === null) return []
+  const record = config as Record<string, unknown>
+  if (!Object.hasOwn(record, 'capabilities')) return []
+  const capabilities = record.capabilities
+  if (typeof capabilities !== 'object' || capabilities === null || Array.isArray(capabilities)) {
+    return ['capabilities']
+  }
+  const ids = Object.keys(capabilities).sort()
+  return ids.length === 0 ? ['capabilities'] : ids.map(id => `capabilities.${id}`)
 }
 
 /** Flatten any thrown value into a single-line summary for status and logs. */

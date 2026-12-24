@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-memory` 是只留全局的记忆能力提供者。它向 `dafeiyu` 注册一个能力，由组织器把固定系统提示词段和三件工具（`memory_write`、`memory_forget`、`memory_search`）接到根 agent 上。条目存在 `$DSH_HOME/memory/GLOBAL.md`，每个封闭的全局主题最多一条活动条目，被移除的条目存在 `GLOBAL.archive.md`。业务、派发或 persona 写入会被拒绝，并指向拥有它的工具。记忆不会按轮注入，回合结束也不写记忆条目。一次性命令通过 dry-run 报告、报告哈希、备份与回滚来迁移旧的按工作区 `.dsh/memory/sessions/MEMORY.md` 文件。
+`dsh-memory` 是只留全局的记忆提供者。插件行启用期间，它注册一个通用 `dafeiyu` 贡献，把固定提示词段与 `memory_write`、`memory_forget`、`memory_search` 工具接到根 agent 上；停用该行时，贡献、工具与 `/memory` 命令一起撤下。条目存在 `$DSH_HOME/memory/GLOBAL.md`，被移除的条目存在 `GLOBAL.archive.md`。业务、派发或 persona 写入会被拒绝并指向拥有它的工具。记忆不会按轮注入，回合结束也不写记忆。一次性命令通过 dry-run 报告、哈希、备份与回滚迁移旧的 `.dsh/memory/sessions/MEMORY.md` 文件。
 
 ## 目录
 
@@ -55,12 +55,12 @@ node_modules/.bin/tsx packages/uitstalie/memory/scripts/migrate-global-memory.ts
 
 ## Understand the implementation
 
-提供者是函数插件：`src/index.ts` 导出 `name`、`inject`、`Config` 与 `apply`，并且只注册一个 `contractVersion: 2` 能力，`id: 'memory'`、`label: 'Memory'`，描述由能力设置列表渲染。
+提供者是函数插件：`src/index.ts` 导出 `name`、`inject`、`Config` 与 `apply`，并且只注册一个通用贡献，`id: 'memory'`。注册不带能力列表元数据、显示字段或启用门；插件行的启用状态与本包自己的配置决定它是否存在。
 
 - `src/global-memory.ts` 持有格式与操作。文件是 YAML frontmatter，含 `version`、`updatedAt` 与 `entries` 序列；一条条目恰好有 `id`、`topic`、`sourceSessionId`、`createdAt` 和 `text`。主题是 `global-model`、`global-server`、`global-convention`、`global-account` 与 `global-tooling`。同主题的新条目会把旧条目归档进 `GLOBAL.archive.md`；活动文件上限 8 KiB，超限就大声失败，不静默逐出事实。同一个模块把候选文本分类为 `global`、`dispatch`、`business`、`persona` 或 `unclassified`，并在 8 KiB 预算内渲染检索结果。
 - `src/tools.ts` 构造三件模型面工具。`memory_write(topic, text)` 记录一条全局条目并返回路径、主题、id 与修订号；业务、派发或 persona 文本会抛 `NOT_GLOBAL_MEMORY`，并点名 `workspace_tasks`、`workspace_intents`、`workspace_sessions`、`workspace_message`、`workspace_artifacts`、`session_search`、`session_event_read`、`read`、`personality_apply`。`memory_forget(topic, entryId)` 移除一条全局条目，没有会话、turn、kind、tag 或 TTL 过滤。`memory_search(query, limit, includeArchived)` 读全局文件，按需读它的归档；它永不读会话历史或工作区文件。`memory_resolve` 与 `memory_read` 不存在。
 - `src/migration.ts` 扫描每个工作区的 `MEMORY.md` 与 `MEMORY.archive.md`，给每条归类，并生成 Markdown 报告：模式、生成时间、报告哈希、harness home、全局目标、归档路径、汇总计数与字节、带完整正文的 global 候选、带类别与原因的已丢弃条目、已跳过条目，以及逐文件清单。哈希覆盖目标路径、被扫描文件与每条已归类条目，所以 `apply` 会拒绝过期哈希。apply 在第一次写入之前备份每个被改文件，在重写活动文件之前追加归档记录，把每条已处理条目记入 `$DSH_HOME/memory/migration/journal.json`，并在 `migration/runs/<run-id>/` 下写每次运行的 manifest 与报告副本。回滚按字节还原每个备份，或删除该次运行创建的文件，清掉该次运行的日志条目，并把 manifest 标为已回滚。
-- `src/api.ts` 注册带提示词段与工具的能力，没有 `onTurnEnd` 钩子。完成的 turn 不写记忆条目、不启动摘要作业、不追加记忆消息。
+- `src/api.ts` 注册带提示词段与工具的通用贡献，没有 `onTurnEnd` 钩子；`/memory` 注册在同一插件行的生命周期上。完成的 turn 不写记忆条目、不启动摘要作业、不追加记忆消息。
 - `src/prompt.ts` 持有唯一的固定提示词段：名称 `memory`、顺序 `2350`，静态文本点名全局存储、三件工具，以及每种被拒绝类别归谁。
 - `src/commands.ts` 实现 `/memory [list | stats | forget --topic <topic> | forget --id <entry-id>]`。工作区摘要类形式（`summaries`、`pause`、`resume`、`prune`、`edit`、`revert`）已删除。
 - `memory-file.ts`、`archive.ts`、`cleanup.ts`、`window.ts`、`checkpoint.ts` 与 `notice.ts` 是旧的按工作区读取器及它交付过的会话事件词表。它们为旧文件解析、迁移，以及回放已记录的记忆通知与 checkpoint 而保留。没有活的工具或 turn 路径通过它们写入。

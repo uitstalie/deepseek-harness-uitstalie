@@ -36,7 +36,7 @@ beforeEach(async () => {
   contexts = []
   const ctx = new Context()
   contexts.push(ctx)
-  mounted = await mountPersona(ctx, { active: 'alice' })
+  mounted = await mountPersona(ctx, { active: 'alice', enabled: true })
 })
 
 afterEach(async () => {

@@ -27,8 +27,9 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | Package | Role | ctx key or surface |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
-| [`dafeiyu`](dafeiyu/README.md) | Capability organizer: registry, enable gate, per-agent wiring, turn dispatch, and failure isolation | `ctx.dafeiyu` |
-| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: capabilities page plus `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
+| [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
+| [`doctor`](doctor/README.md) | Read-only diagnostic for the self-developed plugin bundles: shared structured health report behind the `doctor` tool and `/doctor` | `ctx.dafeiyu` contribution; `/doctor` command |
+| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
 | [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
 | [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` without a requirement edge | `dsh.bundle.patch` rows |
@@ -42,11 +43,11 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`personality-bundle`](personality-bundle/README.md) | Dafeiyu personality self-developed built-in plugin bundle composing `personality`, `ui-personality`, and `persona-card` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`store-atom`](store-atom/README.md) | `.dsh` store atom: the `dshStore` base interface with project-root discovery, path confinement, namespace authoring checks for `rules`, `skills`, and `projects`, workspace rules discovery, and version-guarded reads and writes | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.md) | Host environment atom: platform facts, path spelling and comparison, environment lookup, and the user and Harness home directories | `ctx.systemEnvironment` |
-| [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator internal package: bundled byte-level BPE tokenizer, the gated `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
+| [`token-calculator`](token-calculator/README.md) | Offline DeepSeek V4 token calculator internal package: bundled byte-level BPE tokenizer, the `count_tokens` tool, and the `/tokens` command for budgeting prompts | registers on `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.md) | FWK token calculator self-developed built-in plugin bundle composing `token-calculator` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`tool-dsh-store`](tool-dsh-store/README.md) | Model-facing `.dsh` domain tools (`manage_rules`, `manage_skills`, and `workspace_index`) and the read-only rules Remote over the store atom | `ctx.dshStore` consumer |
 | [`tool-writing-lint`](tool-writing-lint/README.md) | Registers the `writing_lint` tool that runs the bundled writing checker and reads user writing rules through its own bundled reader | registers on `ctx.tools` |
-| [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK core bundle page carrying the capability list, organizer switches, and provider plugin-page links | `plugins.bundle.config` |
+| [`ui-dafeiyu`](ui-dafeiyu/README.md) | FWK core bundle page shell hosting the `.dsh` rules and store configuration section; no capability list or organizer switch | `plugins.bundle.config` |
 | [`ui-memory`](ui-memory/README.md) | Memory plugin page that edits the provider's volatile window, retention, budget and summary-model fields | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.md) | Personality bundle page with output-style, writing-rules, and persona-card tabs backed by the personality Remote namespace and configuration form | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.md) | Bundle configuration page that browses the catalog and materializes chosen providers as `llm-plus` routes | `plugins.bundle.config` |
@@ -64,7 +65,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 - [Memory capability design](../../goal/memory.md) — the forgetting window, `.dsh/memory` storage, summary tiers, and tools behind `dsh-memory`.
 - [Role-play persona card design](../../goal/persona.md) — the assistant-side card format, safe CCv2/V3 import and the boundary against deployment personas.
 - [Personality rewrite design](../../docs/design/dafeiyu-personality-plugin.md) — the global profile, output style, writing rules, and the analyze/apply tools behind `dsh-personality`.
-- [Capability organizer design](../../goal/dafeiyu.md) — the registry, enable gate, and wiring contract `dafeiyu` defines for its providers.
+- [Contribution organizer and doctor design](../../docs/design/v4.5/contribution-organizer-and-doctor.md) — the generic contribution interface, per-plugin switches, legacy configuration strategy, and the read-only doctor entries.
 - [Rules and instruction sources](../../goal/rules.md) — how `.dsh/rules` reaches the model through the instruction seam.
 - [.dsh directory plugin design](../../goal/dsh-dir-plugin.md) — the store interface, namespace checks, and domain tools behind `dsh-tool-dsh-store`.
 - [LLM streaming subsystem](../../docs/subsystems/llm-streaming.md) — the message, request, and stream-chunk contract `llm-plus` implements and `models-dev` resolves routes for.

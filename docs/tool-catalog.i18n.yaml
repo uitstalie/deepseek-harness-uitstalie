@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 8afcabc673556579
-  zh: dfc8a83e87f24a7a
+  en: 900ec1ff44eda165
+  zh: 87a32d3166c74fa3
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -403,13 +403,13 @@
   zh: c7e828023ace47a9
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/read-inputs:
   en: e16bdc3a1da9dd6b
-  zh: 67f6e94adbc05d3e
+  zh: 951093cbfa195bd3
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-artifacts:
   en: 716219a7eab8628f
-  zh: 958ff6db8dc46c8c
+  zh: 26cae7e782eb7002
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-context:
   en: 3eda11776f4c642e
-  zh: 3ca8459ac5b0180c
+  zh: 3fa00bf08f9c3e46
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-intents:
   en: 4e73dd3acdf4039c
   zh: 55c31c1a552dfd5c
@@ -433,10 +433,10 @@
   zh: b6ff39f72c0dc0e4
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-judgment:
   en: 95f00048141d43f3
-  zh: ce749fe154726610
+  zh: beea689479d97aa0
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message:
   en: 501a5f0ba3096bc3
-  zh: 22fff90159135733
+  zh: 092c377ac0e17279
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-edit:
   en: 24577112b0921fa7
   zh: c225a7fae2af780e
@@ -508,7 +508,7 @@
   zh: 4b391228283b77e2
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks:
   en: 4be6f7069b3efab3
-  zh: 35a6656c0d3524ec
+  zh: 992edec3bacba9c5
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-tasks-create:
   en: 8ef35bec990d9c90
   zh: bc189607f9c848ea
@@ -528,8 +528,14 @@
   en: a7e93da59644dd6c
   zh: a7e93da59644dd6c
 /tool-schema-catalog/deepseek-ai-dsh-token-calculator/count-tokens:
-  en: 85712ff6e4848b92
-  zh: 800645bcdb4d0581
+  en: c375a2799c3239b3
+  zh: 45ca3fb9842c6f5e
+/tool-schema-catalog/deepseek-ai-dsh-doctor:
+  en: 33a5c4e189859bfe
+  zh: 33a5c4e189859bfe
+/tool-schema-catalog/deepseek-ai-dsh-doctor/doctor:
+  en: 5ddc60e42d2b6f9a
+  zh: 93aecba5f35385c7
 /tool-schema-catalog/deepseek-ai-dsh-memory:
   en: f82fad0555801413
   zh: f82fad0555801413
@@ -540,7 +546,7 @@
   en: 3478d7d422f525cd
   zh: 419e49f995a61d32
 /tool-schema-catalog/deepseek-ai-dsh-memory/memory-write:
-  en: 0e6eccae7a6c4a80
+  en: c4214219e8c728a8
   zh: e845b1933937ebfc
 /tool-schema-catalog/deepseek-ai-dsh-tool-writing-lint:
   en: cac59dd95735ea28

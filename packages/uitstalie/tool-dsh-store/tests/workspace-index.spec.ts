@@ -168,7 +168,7 @@ function text(result: { content: { type: string; text?: string }[] }): string {
 const indexFile = (): string => join(home, 'projects', 'index.md')
 const structureFile = (): string => join(home, 'projects', 'alpha', 'structure.md')
 
-test('defaults enable three domain capabilities and a disabled store.index removes workspace_index', async () => {
+test('the plugin row registers three domain contributions and a legacy store.index switch cannot remove workspace_index', async () => {
   const alpha = await createWorkspace('alpha')
   const mounted = await mount(alpha.path, [alpha])
   const statuses = mounted.ctx.dafeiyu.status()
@@ -184,7 +184,8 @@ test('defaults enable three domain capabilities and a disabled store.index remov
 
   const disabled = await mount(alpha.path, [alpha], { capabilities: { 'store.index': { enabled: false } } })
   expect(disabled.ctx.tools.schemas(disabled.agent).map(schema => schema.name).sort())
-    .toEqual(['manage_rules', 'manage_skills'])
+    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+  expect(disabled.ctx.dafeiyu.legacyConfig()).toEqual(['capabilities.store.index'])
 })
 
 test('refresh renders index, structure, and marker; second refresh is byte-idempotent and writes nothing', async () => {

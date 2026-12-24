@@ -22,9 +22,9 @@ Source: [`packages/uitstalie/README.md`](../../packages/uitstalie/README.md)
 
 [`@deepseek-ai/dsh-system-environment`](../../packages/uitstalie/system-environment/README.md) provides `ctx.systemEnvironment`: platform facts, the `win32` and `posix` path dialects, environment lookup, and the user and Harness home directories. One service answers these questions so each plugin does not decide path spelling and home resolution a second way.
 
-## Capability organizer
+## Contribution organizer
 
-[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` and the read-only `ctx.dafeiyuRemote` status face. A provider such as memory, personality, the `.dsh` store tools, or the workspace information toolset declares one capability; the organizer owns the registry, the enable gate, per-agent tool registration and prompt wiring, completed-turn dispatch, failure isolation, and disposal, so a provider never subscribes to lifecycle events itself.
+[`@deepseek-ai/dsh-dafeiyu`](../../packages/uitstalie/dafeiyu/README.md) provides `ctx.dafeiyu` as a generic contribution organizer. A provider such as memory, personality, the `.dsh` store tools, or the workspace information toolset registers generic contributions (prompt sections, tools, agent and turn hooks, disposal, and scope) while its own plugin row is enabled; the organizer owns the registry, per-agent wiring, host tool registration, completed-turn dispatch, failure isolation, reload cleanup, and disposal. It has no feature gate, feature configuration, or capability list, and no `remote.dafeiyu` face. The [`@deepseek-ai/dsh-doctor`](../../packages/uitstalie/doctor/README.md) package, mounted by the FWK core bundle, reads `ctx.dafeiyu.status()` and `ctx.dafeiyu.legacyConfig()` for its read-only `doctor` tool and `/doctor` command.
 
 ## Workspace information toolset
 
@@ -73,55 +73,39 @@ Source: [`packages/context/agent-instructions/src/index.ts`](../../packages/cont
 
 ### `ctx.dafeiyu` — `Dafeiyu`
 
-Host-side capability organizer.
+Host-side contribution organizer.
 
-Providers register a CapabilityProvider; the organizer owns the enable gate, calls `create()` once for an enabled registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other capabilities.
+Providers register a ContributionProvider; the organizer calls `create()` once per registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other contributions.
 
 ```ts cordis-catalog
 /**
- * Register one capability provider.
+ * Register one contribution provider.
  *
- * `create()` runs immediately when the enable gate is open; a duplicate id,
- * an unsupported contract version, or an invalid v2 descriptor is rejected
- * with an error naming the id.
- * @param provider - the capability declaration to register.
+ * `create()` runs immediately; a duplicate id or a missing id is rejected
+ * with an error naming the contribution.
+ * @param provider - the contribution declaration to register.
  * @returns the disposer that removes the registration and its contributions.
- * @throws Error when the service is disposed, the id is already registered,
- *   `contractVersion` is neither `1` nor `2`, or a v2 descriptor lacks its
- *   list metadata.
+ * @throws Error when the service is disposed, the id is empty or already
+ *   registered, or `create` is not a function.
  */
-register(provider: CapabilityProvider): () => void
+register(provider: ContributionProvider): () => void
 
 /**
- * Read the current capability snapshot. Never reads disk and never calls
- * `create()` again; a configured id without a provider is reported as
- * `missing`, and a still-settling registration as `disabled`.
- * @returns one status record per registered provider, followed by configured ids that have no provider.
+ * Read the current contribution health snapshot. Never reads disk and never
+ * calls `create()` again.
+ * @returns one status record per registered provider in registration order.
  */
-status(): readonly CapabilityStatus[]
+status(): readonly ContributionStatus[]
+
+/**
+ * Read the removed legacy capability switch keys present on this row's
+ * effective configuration. Only key names are reported, never their values.
+ * @returns sorted dotted paths below the row, for example `capabilities.memory`.
+ */
+legacyConfig(): readonly string[]
 ```
 
 Source: [`packages/uitstalie/dafeiyu/src/api.ts`](../../packages/uitstalie/dafeiyu/src/api.ts)
-
-<a id="ctxdafeiyuremote--dafeiyuremote"></a>
-
-### `ctx.dafeiyuRemote` — `DafeiyuRemote`
-
-The `remote.dafeiyu` namespace: one read over the organizer's live snapshot.
-
-Mounted by the `Dafeiyu` constructor on its own fiber, so the organizer row alone is a complete browser surface.
-
-```ts cordis-catalog
-/**
- * The live capability snapshot: registration, gate, state, failure, turn
- * clock, and the v2 list metadata. Never reads disk and never re-runs
- * `create()`.
- * @returns one status record per registered provider, then configured ids without a provider.
- */
-@Remote status(): readonly CapabilityStatus[]
-```
-
-Source: [`packages/uitstalie/dafeiyu/src/remote.ts`](../../packages/uitstalie/dafeiyu/src/remote.ts)
 
 <a id="ctxdshstore--dshstore"></a>
 

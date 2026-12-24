@@ -1,7 +1,7 @@
 /**
  * workspace-tools: the workspace information toolset provider.
  *
- * The provider registers one capability with the dafeiyu organizer, which wires
+ * The provider registers one contribution with the dafeiyu organizer, which wires
  * its tools onto every agent, and provides the `ctx.workspaceTasks` service so
  * a trusted in-process caller records the same task, validated against its
  * intent card when the task references one, instead of a
@@ -17,7 +17,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { CapabilityContribution, CapabilityRuntime } from '@deepseek-ai/dsh-dafeiyu'
+import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
 import type {} from '@deepseek-ai/dsh-fs'
 import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-store-atom'
@@ -68,18 +68,6 @@ export const name = 'workspace-tools'
 
 /** Services the toolset reads: the organizer, workspace state, sessions, files, and registry. */
 export const inject = ['tools', 'dafeiyu', 'dshStore', 'sessionQuery', 'workspaceRegistry', 'fs']
-
-/** Stable capability id this provider registers with the organizer. */
-export const WORKSPACE_TOOLSET_CAPABILITY_ID = 'workspace-tools'
-
-/** Contract version the provider implements: contribution plus capability-list metadata. */
-export const WORKSPACE_TOOLSET_CONTRACT_VERSION = 2
-
-/** Display name in the organizer's capability list. */
-export const WORKSPACE_TOOLSET_LABEL = 'Workspace information'
-
-/** One-sentence capability-list description. */
-export const WORKSPACE_TOOLSET_DESCRIPTION = 'Sessions, dispatch tasks, intent cards, messages, artifact references, and question routing for the workspace'
 
 /** Plugin configuration; every field is optional and the schema supplies the default. */
 export interface Config {
@@ -179,15 +167,11 @@ export function apply(ctx: Context, config: Config = {}): void {
     pointerTtlDays: config.decisionPointerTtlDays ?? DEFAULT_DECISION_POINTER_TTL_DAYS,
   } satisfies DecisionPolicy)
   const registration = ctx.dafeiyu.register({
-    id: WORKSPACE_TOOLSET_CAPABILITY_ID,
-    contractVersion: WORKSPACE_TOOLSET_CONTRACT_VERSION,
-    label: WORKSPACE_TOOLSET_LABEL,
-    description: WORKSPACE_TOOLSET_DESCRIPTION,
-    config: {},
-    create: (_runtime: CapabilityRuntime): CapabilityContribution => {
+    id: 'workspace-tools',
+    create: (): Contribution => {
       // Host-plane tools: presets must be able to restrict them, and a restricted
       // Agent scope cannot hide a tool its own scope registered. The disposers
-      // keep the capability gate: disabling it removes the tools again.
+      // withdraw the tools when this contribution is disposed on reload or row unload.
       const disposeTools = workspaceTools(ctx, toolOptions, messageQueue).map(tool => ctx.tools.register(tool))
       return {
         scope: 'all',

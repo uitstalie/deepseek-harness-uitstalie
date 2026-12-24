@@ -1,5 +1,5 @@
 ---
-description: "DeepSeek V4 token calculator: an offline 128k-vocabulary byte-level BPE tokenizer, the gated count_tokens tool for budgeting prompts, and the /tokens command for humans."
+description: "DeepSeek V4 token calculator: an offline 128k-vocabulary byte-level BPE tokenizer, the count_tokens tool for budgeting prompts, and the /tokens command for humans."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`token-calculator` measures DeepSeek V4 tokens offline. It bundles the model's byte-level BPE tokenizer (128,000 vocabulary entries, 127,741 merges, 1,283 added tokens) as a gzipped asset, exposes the model-facing `count_tokens` tool through the `dafeiyu` capability gate, and registers `/tokens` for humans. Use it before spending a prompt budget on system instructions, memory blocks, or generated documents.
+`token-calculator` measures DeepSeek V4 tokens offline. It bundles the model's byte-level BPE tokenizer (128,000 vocabulary entries, 127,741 merges, 1,283 added tokens) as a gzipped asset, registers the model-facing `count_tokens` tool as one generic `dafeiyu` contribution, and registers `/tokens` for humans on the same plugin row. Use it before spending a prompt budget on system instructions, memory blocks, or generated documents.
 
 ## Table of Contents
 
@@ -39,9 +39,9 @@ An agent then sees one tool, and a human can count without the model:
 3 tokens (6 characters, 6 bytes, with BOS).
 ```
 
-The row is a dafeiyu capability (`enabledByDefault: true`, capability id `tokens`), so `capabilities.tokens.enabled=false` removes the tool from every agent while `/tokens` stays available as a human surface. Counting is pure and offline: nothing is written and no model call is made.
+The row registers one generic `dafeiyu` contribution with id `tokens` while this plugin row is enabled; disabling the row or unloading the plugin withdraws the tool and the `/tokens` command together. There is no organizer capability gate or `capabilities.tokens.enabled` switch. Counting is pure and offline: nothing is written and no model call is made.
 
-Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uitstalie-token-calculator` bundle, which declares `dsh.bundle.requires` on `@deepseek-ai/dsh-uitstalie-fwk-core`; enabling the bundle installs or reuses FWK core before selecting it. The capability's `settings.sectionId` is `token-calculator`, so the capability list opens that bundle's Plugins page. The package owns no settings form and no bundle cleanup path; removing the bundle only offers the profile-owned tarball copy.
+Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uitstalie-token-calculator` bundle, which declares `dsh.bundle.requires` on `@deepseek-ai/dsh-uitstalie-fwk-core`; enabling the bundle installs or reuses FWK core before selecting it. The token-calculator row on the Plugins page is its only switch. The package owns no settings form and no bundle cleanup path; removing the bundle only offers the profile-owned tarball copy.
 
 ## Understand the implementation
 
@@ -50,7 +50,7 @@ Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uits
 - Byte-level BPE maps UTF-8 bytes through the GPT-2 byte table, then applies the merged-pair ranks; added tokens (`<｜begin▁of▁sentence｜>`, chat markers, placeholders) are matched literally before BPE and count as one token each.
 - `src/tool.ts` is the `count_tokens` tool: required `text`, optional `addSpecialTokens` (prepends BOS), and a 256 KiB per-call cap so one call cannot block the event loop for long.
 - `src/commands.ts` is `/tokens [--bos] <text>`; it shares the same tokenizer and byte cap, and reports usage instead of counting an empty input.
-- `src/index.ts` registers the capability and the command; the tool is wired by the organizer per agent, while the command is registered whenever a command registry is composed.
+- `src/index.ts` registers the generic contribution and the command on the plugin row's lifecycle; the tool is wired by the organizer per agent, while the command is registered whenever a command registry is composed. Unloading the row withdraws both; loading it again restores both.
 
 ## Dev Note
 
@@ -71,11 +71,11 @@ One tool named `count_tokens` with a required `text` string and an optional `add
 
 #### Token effect
 
-The tool adds its fixed schema to every request where the capability is enabled (well under 200 tokens). Each call's result is one short line, and the measured text is not echoed back into the context.
+The tool adds its fixed schema to every request with the token-calculator plugin row enabled (well under 200 tokens). Each call's result is one short line, and the measured text is not echoed back into the context.
 
 #### KV Cache effect
 
-The schema and description are constants, so the tool contributes a stable prefix while it stays enabled. Results are ordinary tool results appended at the tail; enabling or disabling the capability is what changes the prefix.
+The schema and description are constants, so the tool contributes a stable prefix while it stays enabled. Results are ordinary tool results appended at the tail; enabling or disabling the token-calculator plugin row is what changes the prefix.
 
 ## Known Limitations and Deferred Work
 

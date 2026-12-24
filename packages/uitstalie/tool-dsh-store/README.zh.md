@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-tool-dsh-store` 是工作区 `.dsh` 目录（项目规则、技能与运行时快照）的模型面与侧边栏面。其实现位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)。模型面由三个默认启用的 dafeiyu 能力组成：`store.rules`（`manage_rules`）、`store.skills`（`manage_skills`）与 `store.index`（`workspace_index`）。前两者拥有各自的 `.dsh` 命名空间；`workspace_index` 拥有其 `indexRoot`（默认 `$DSH_HOME`）下生成的 `index.md`、`structure.md` 与当前工作区 `AGENTS.md` 中的指针块。Web 侧边栏使用的 `remote.dshStore` 保持独立。
+`dsh-tool-dsh-store` 是工作区 `.dsh` 目录（项目规则、技能与运行时快照）的模型面与侧边栏面。其实现位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)。插件行启用期间，它注册三条通用 dafeiyu 贡献：`store.rules`（`manage_rules`）、`store.skills`（`manage_skills`）与 `store.index`（`workspace_index`）；卸载该行撤下三者，重新加载恢复。前两者拥有各自的 `.dsh` 命名空间；`workspace_index` 拥有其 `indexRoot`（默认 `$DSH_HOME`）下生成的 `index.md`、`structure.md` 与当前工作区 `AGENTS.md` 中的指针块。Web 侧边栏使用的 `remote.dshStore` 保持独立。
 
 ## 目录
 
@@ -36,7 +36,7 @@ kind: "package-reference"
 
 ### 模型能力
 
-| 能力 | 工具 | 默认 | 面 |
+| 贡献 | 工具 | 默认 | 面 |
 |---|---|---|---|
 | `store.rules` | `manage_rules` | 启用 | `.dsh/rules/` 上的规则领域工具 |
 | `store.skills` | `manage_skills` | 启用 | `.dsh/skills/` 上的技能领域工具 |
@@ -46,7 +46,7 @@ kind: "package-reference"
 
 ### 路径先校验再使用
 
-`normalizeStorePath` 接受 `.dsh` 相对路径，并拒绝一切可能越出根、或在不同平台上指向别处的形态：POSIX 绝对路径与 UNC 前缀、Windows 盘符、`..` 逃逸、`~`、`$`、`%` 展开、Windows 保留设备名、非法字符，以及以点或空格结尾的段。重复分隔符、`.` 段与首尾空白只做归一而不拒绝，因为它们指向同一个目标。
+`normalizeStorePath` 接受 `.dsh` 相对存储根的路径，并拒绝一切可能越出根、或在不同平台上指向别处的形态：POSIX 绝对路径与 UNC 前缀、Windows 盘符、`..` 逃逸、`~`、`$`、`%` 展开、Windows 保留设备名、非法字符，以及以点或空格结尾的段。重复分隔符、`.` 段与首尾空白只做归一而不拒绝，因为它们指向同一个目标。
 
 ### 存储操作
 
@@ -59,13 +59,13 @@ kind: "package-reference"
 | 查询目标 | `queryStoreTarget` | 目标类型、直接子项，以及可选的正文 |
 | 删除目标 | `removeStoreTarget` | `{ path, kind }`；非空目录需要 `recursive` |
 
-`store-ops` 辅助函数接收的绝对路径已由路径层限定在根内，并配合 `FileSystem` 服务使用；`writeFile` 直接接收 `.dsh` 相对路径并自行解析，是拥有某个命名空间的插件所用的写路径。每次写操作都会带上调用会话解析出的策略，因此限定型后端围栏的是同一次调用。`memory/**` 区域经服务对 memory 能力保持可写；规则与技能工具只接受各自的路径。`workspace_index` 复用 `ctx.dshStore` 发现项目根与全局根，但通过注入的 `FileSystem` 写生成文件与当前工作区的 `AGENTS.md` 块；其策略只额外放行索引根与当前工作区根，每个目标仍使用一次带守卫的原子写。
+`store-ops` 辅助函数接收的绝对路径已由路径层限定在根内，并配合 `FileSystem` 服务使用；`writeFile` 直接接收 `.dsh` 相对存储根的路径并自行解析，是拥有某个命名空间的插件所用的写路径。每次写操作都会带上调用会话解析出的策略，因此限定型后端围栏的是同一次调用。`memory/**` 区域经服务对 memory 能力保持可写；规则与技能工具只接受各自的路径。`workspace_index` 复用 `ctx.dshStore` 发现项目根与全局根，但通过注入的 `FileSystem` 写生成文件与当前工作区的 `AGENTS.md` 块；其策略只额外放行索引根与当前工作区根，每个目标仍使用一次带守卫的原子写。
 
 ### 生成的工作区索引
 
 全局 `index.md` 有固定的 `updated` / `commit` / `generator` 头部与四列（`项目`、`一句话`、`入口`、`状态`）。它覆盖已注册工作区，以及这些工作区父目录下的非隐藏同级目录；只有已注册且存在的行是 `活`，其他无法判定的行是 `unknown`，没有脚手架的入口是 `absent`。同名工作区在 `projects/` 下使用 `<name>-<id8>` 目录，并在冲突行的入口列写出该最终 structure 路径。行数超过上限时写 `其余 N 个项目略，完整清单见 <parent>`，而不是静默丢弃行。
 
-每个 `structure.md` 带 `updated`、`commit`、`workspace`、`root`、`generator`，随后是六段：`目录构成`（顶层目录条目数）、`关键文件与入口`（`path:line` 锚点）、`常用命令`（`package.json` 中的实际脚本与命令文本）、`最近验证读数`、`已知过期项` 与 `不读目录`（实际存在的依赖/构建产物/报告目录）。目录、关键文件与命令段使用显式计数；列表上限保留真实总数，并写 `其余 N 个略，完整清单见 <coordinate>`。缺失或无法读取的 git HEAD 或 `package.json` 写成 `unknown` 而非猜测。`status` 报告每个生成文件的存在性、头部字段、声明的条目数与 `fresh` / `stale` / `unknown` / `absent` 之一；`check` 返回 `ok` 与 `problems` 数组（代码包括 `stale-entry`、`count-mismatch`、`stale-commit`、`invalid-marker`、`target-missing`、`unknown-value`），而不是在索引过期或未知时抛异常。`check` 校验 `path:line` 入口、各段计数、commit 新鲜度、`AGENTS.md` 标记块与目标缺失。
+每个 `structure.md` 带 `updated`、`commit`、`workspace`、`root`、`generator`，随后是六段：`目录构成`（顶层目录条目数）、`关键文件与入口`（`path:line` 锚点）、`常用命令`（`package.json` 中的实际脚本与命令文本）、`最近验证读数`、`已知过期项` 与 `不读目录`（实际存在的依赖/构建产物/报告目录）。目录、关键文件与命令段使用显式计数；列表上限保留真实总数，并写 `其余 N 个略，完整清单见 <coordinate>`。缺失或无法读取的 git HEAD 或 `package.json` 写成 `unknown` 而不是猜测。`status` 报告每个生成文件的存在性、头部字段、声明的条目数与 `fresh` / `stale` / `unknown` / `absent` 之一；`check` 返回 `ok` 与 `problems` 数组（代码包括 `stale-entry`、`count-mismatch`、`stale-commit`、`invalid-marker`、`target-missing`、`unknown-value`），而不是在索引过期或未知时抛异常。`check` 校验 `path:line` 入口、各段计数、commit 新鲜度、`AGENTS.md` 标记块与目标缺失。
 
 -----
 
@@ -73,9 +73,9 @@ kind: "package-reference"
 ## 理解实现
 
 <details>
-<summary>实现细节——点击展开</summary>
+<summary>实现细节：点击展开</summary>
 
-路径层、存储操作、命名空间撰写校验、策略门禁与 `dshStore` 服务都位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)，由该包的 README 记录；本包保留领域工具与 Remote。`src/rules.ts` 与 `src/skills.ts` 构建 `manage_rules` 与 `manage_skills`，各自限定在自己的命名空间。`src/index-tool.ts` 在 `src/workspace-index.ts`（标记解析、工作区发现、扫描、校验、带守卫的原子写）之上构建 `workspace_index`；`src/render/index.ts` 与 `src/render/structure.ts` 是两份生成文档的纯渲染/解析器。`src/remote.ts` 是侧边栏使用的只读 Remote 命名空间：因为工作区行可能还没有会话，它按**工作区根**寻址；读取前先拿宿主的工作区注册表核对该根；它的列表就是指令加载器自己的保留集合，因此面板显示的正是进入模型的那一组。`src/index.ts` 注入 `ctx.dafeiyu`、`ctx.dshStore`、`ctx.tools` 与 `ctx.fs`，以 `minRole: 'agent'` 向 `ctx.dafeiyu` 注册三个能力并挂载 Remote；`workspace_index` 在组合提供 `ctx.workspaceRegistry` 时也读取它。已启用的能力为组织者接线的 agent 与 super 调用方注册工具。
+路径层、存储操作、命名空间撰写校验、策略门禁与 `dshStore` 服务都位于 [`@deepseek-ai/dsh-store-atom`](../store-atom/README.zh.md)，由该包的 README 记录；本包保留领域工具与 Remote。`src/rules.ts` 与 `src/skills.ts` 构建 `manage_rules` 与 `manage_skills`，各自限定在自己的命名空间。`src/index-tool.ts` 在 `src/workspace-index.ts`（标记解析、工作区发现、扫描、校验、带守卫的原子写）之上构建 `workspace_index`；`src/render/index.ts` 与 `src/render/structure.ts` 是两份生成文档的纯渲染/解析器。`src/remote.ts` 是侧边栏使用的只读 Remote 命名空间：因为工作区行可能还没有会话，它按**工作区根**寻址；读取前先拿宿主的工作区注册表核对该根；它的列表就是指令加载器自己的保留集合，因此面板显示的正是进入模型的那一组。`src/index.ts` 注入 `ctx.dafeiyu`、`ctx.dshStore`、`ctx.tools` 与 `ctx.fs`，以 `minRole: 'agent'` 向 `ctx.dafeiyu` 注册三条通用贡献并挂载 Remote；`workspace_index` 在组合提供 `ctx.workspaceRegistry` 时也读取它。注册的贡献为组织者接线的 agent 与 super 调用方暴露工具；插件行是唯一启用开关。
 
 </details>
 
@@ -104,23 +104,23 @@ kind: "package-reference"
 
 这些限制说明本包当前**有意不做**的事。
 
-- **内容校验覆盖 `rules`、`skills` 与 `projects`**——`mcp.json` 刻意不校验：harness 里没有任何插件读它，为它写校验等于凭空发明一个约定，而不是保护已有消费者。`projects/**` 只接受它命名的四份文档（见 [store-atom](../store-atom/README.zh.md)）；`writeFile` 按设计跳过这些撰写校验，因此 `workspace_records` 会显式校验。
-- **`memory/` 保留给 memory 能力**——领域工具只接受 `rules/` 与 `skills/` 路径；产物发布拒绝不区分大小写匹配的 `memory/`，因为大小写不敏感的文件系统上 `Memory/...` 与 `memory/...` 指向同一处；服务本身仍为 memory 能力保留写入权限。
-- **根目录固定为 `.dsh`**——不做配置项，因此一个工作区只有一个存储区。
-- **只读会话不保留存储根**——创建它属于写操作，因此根会在会话首次可写时出现；在此之前查询会如实报告根不存在。
-- **能力门控制可见性，已启用的能力在 profile 内全局生效**——每个工具以 `minRole: 'agent'` 注册，因此挂载本插件的每个组合里，agent 与 super 调用方能看到已启用的能力，subagent 调用方看不到；每个已启用能力仍按各自的会话解析存储根。
-- **生成的索引只写当前工作区 structure**——`scope: workspace` / `all` 只为调用会话所属项目根写 `structure.md` 与 `AGENTS.md` 块；全局索引只读扫描每个注册工作区及同级目录，绝不写其他工作区的 structure。同父目录的同级目录按目录粒度成为候选：已注册且存在的行是 `活`，其他无法判定的行是 `unknown`（不猜成冻结或可删）。
-- **Git HEAD 与包数据来自本地读取**——HEAD 取自 `.git/HEAD` 及松散或打包引用；缺失或不可读的 git 目录或 `package.json` 写成 `unknown`，`check` 以 `unknown-value` 问题显式报告，`refresh` 仍写其余内容。`最近验证读数` 保持 `unknown`、`已知过期项` 保持 `无`，直到验证器提供机器可复算的值。
-- **省略 `expected` 时 `writeFile` 是无条件写入**——它直接创建或替换现有内容，不做过期校验；`createIfAbsent` 守卫是 `FileSystem.writeText` 的另一条映射，存储服务尚未暴露。
+- **内容校验覆盖 `rules`、`skills` 与 `projects`**：`mcp.json` 刻意不校验：harness 里没有任何插件读它，为它写校验等于凭空发明一个约定，而不是保护已有消费者。`projects/**` 只接受它命名的四份文档（见 [store-atom](../store-atom/README.zh.md)）；`writeFile` 按设计跳过这些撰写校验，因此 `workspace_records` 会显式校验。
+- **`memory/` 保留给 memory 能力**：领域工具只接受 `rules/` 与 `skills/` 路径；产物发布拒绝不区分大小写匹配的 `memory/`，因为大小写不敏感的文件系统上 `Memory/...` 与 `memory/...` 指向同一处；服务本身仍为 memory 能力保留写入权限。
+- **根目录固定为 `.dsh`**：不做配置项，因此一个工作区只有一个存储区。
+- **只读会话不保留存储根**：创建它属于写操作，因此根会在会话首次可写时出现；在此之前查询会如实报告根不存在。
+- **插件启用控制可见性，已注册贡献在 profile 内全局生效**：每个工具以 `minRole: 'agent'` 注册，因此挂载本插件的每个组合里，agent 与 super 调用方能看到已注册贡献，subagent 调用方看不到；每条已注册贡献仍按各自的会话解析存储根。
+- **生成的索引只写当前工作区 structure**：`scope: workspace` / `all` 只为调用会话所属项目根写 `structure.md` 与 `AGENTS.md` 块；全局索引只读扫描每个注册工作区及同级目录，绝不写其他工作区的 structure。同父目录的同级目录按目录粒度成为候选：已注册且存在的行是 `活`，其他无法判定的行是 `unknown`（不猜成冻结或可删）。
+- **Git HEAD 与包数据来自本地读取**：HEAD 取自 `.git/HEAD` 及松散或打包引用；缺失或不可读的 git 目录或 `package.json` 写成 `unknown`，`check` 以 `unknown-value` 问题显式报告，`refresh` 仍写其余内容。`最近验证读数` 保持 `unknown`、`已知过期项` 保持 `无`，直到验证器提供机器可复算的值。
+- **省略 `expected` 时 `writeFile` 是无条件写入**：它直接创建或替换现有内容，不做过期校验；`createIfAbsent` 守卫是 `FileSystem.writeText` 的另一条映射，存储服务尚未暴露。
 
 <a id="dev-note"></a>
 ### 开发备注
 
 <details>
-<summary>面向维护者的工作上下文——点击展开</summary>
+<summary>面向维护者的工作上下文：点击展开</summary>
 
 本开发备注是非权威的工作上下文：尚未决定的问题与方向。已发布行为与已确认的理由在上文各节与包内代码里。
 
-- **`mcp.json` 这个命名空间是否该存在**——需要先有一个消费它的插件，存储层才谈得上有意义地校验其内容。
+- **`mcp.json` 这个命名空间是否该存在**：需要先有一个消费它的插件，存储层才谈得上有意义地校验其内容。
 
 </details>

@@ -3,29 +3,29 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/fwk-core/README.md
 /:
-  en: 9784cd142777782e
-  zh: 6447c0f3aa130dfd
+  en: f1a8c25ad48c48c2
+  zh: 61a23433a07428ae
 /deepseek-ai-dsh-uitstalie-fwk-core:
   en: 912153b9c4e78340
   zh: 6529929067f37e2e
 /deepseek-ai-dsh-uitstalie-fwk-core/summary:
-  en: 463982778f8174fb
-  zh: fa8ec2ec20017e0d
+  en: ec5017b65db904dd
+  zh: 62049623a1410930
 /deepseek-ai-dsh-uitstalie-fwk-core/table-of-contents:
   en: 4e53164159b5ce41
-  zh: 89582dc0294d0776
+  zh: b3e6d297c728dca9
 /deepseek-ai-dsh-uitstalie-fwk-core/use-this-package:
-  en: 0d4e6cb6a40ec1a6
-  zh: 761c3c3c694f010f
+  en: 8b0fb42d2ef8574e
+  zh: c9fab31d1342a243
 /deepseek-ai-dsh-uitstalie-fwk-core/model-experience:
-  en: a0bb0edac7fe224a
-  zh: 8a55d51c71c235bf
+  en: 79ac8df6be6f9a08
+  zh: a56513eee66e644c
 /deepseek-ai-dsh-uitstalie-fwk-core/model-experience/kv-cache-effect:
   en: 35515d29cced33dc
   zh: b982e5f3a4c33dcb
 /deepseek-ai-dsh-uitstalie-fwk-core/known-limitations-and-deferred-work:
-  en: d18e7fbc70b39624
-  zh: 959ec3710960aa8e
+  en: 7e641389df284dd7
+  zh: 5771b5ff1c31b84c
 /deepseek-ai-dsh-uitstalie-fwk-core/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。`@deepseek-ai/dsh-uitstalie-personality` bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载并依赖 FWK core；其 `ui-personality` 插件页承载输出风格、写作规则与角色卡配置。没有工作区覆盖、turn-end 自动学习或历史文件。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。personality bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载；其页面承载输出风格、写作规则与角色卡配置。
 
 ## 目录
 
@@ -48,7 +48,7 @@ kind: "package-reference"
 
 ## 理解实现
 
-`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config`、能力 id 与标签，以及 `apply`。它注册 `name` 提示词变量与唯一一个 `contractVersion: 2`、`id: 'personality'` 的能力，通过组织者的 `tools(agent)` 过滤接线按座位选择的提示词段和两个工具，并挂载设置页 Remote 命名空间。没有设置元数据。
+`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config` 与 `apply`。插件行启用期间，它注册 `name` 提示词变量与唯一一个 `id: 'personality'` 的通用贡献，通过组织者的 `tools` 过滤接线按座位选择的提示词段和两个工具，并挂载设置页 Remote 命名空间。注册不带能力列表元数据、显示字段或启用门；卸载该行会撤下贡献、工具与提示词段，重新加载时恢复。
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。

@@ -1,6 +1,6 @@
 /**
- * Domain store tools: `manage_rules` and `manage_skills`, their capability
- * defaults, namespace validation, and namespace isolation.
+ * Domain store tools: `manage_rules` and `manage_skills`, their generic
+ * contribution registrations, namespace validation, and namespace isolation.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
@@ -41,14 +41,19 @@ afterEach(async () => {
   await rm(project, { recursive: true, force: true })
 })
 
-/** Mount the store plugin with optional capability configuration and one agent. */
+/** Mount the store plugin with optional legacy organizer configuration and one agent. */
 async function mount(
   options: {
     readonly capabilities?: Record<string, { readonly enabled: boolean }>
     readonly mode?: 'read-only' | 'workspace-write'
     readonly beforeAgent?: (ctx: Context) => void
   } = {},
-): Promise<{ ctx: Context; agent: Agent }> {
+): Promise<{
+  ctx: Context
+  agent: Agent
+  fiber: Awaited<ReturnType<Context['plugin']>>
+  harness: AgentLoopTestHarness
+}> {
   const ctx = new Context()
   contexts.push(ctx)
   await mountAgentLoopTestDependencies(ctx)
@@ -57,10 +62,10 @@ async function mount(
   const harness: AgentLoopTestHarness = await mountAgentLoopTestHarness(ctx)
   await ctx.plugin(StoreAtom, {})
   await ctx.plugin(Dafeiyu, options.capabilities === undefined ? {} : { capabilities: options.capabilities })
-  await ctx.plugin(Store)
+  const fiber = await ctx.plugin(Store)
   options.beforeAgent?.(ctx)
   const agent = await harness.create(SessionId(`domain-${++callCounter}`), {}, { cwd: project })
-  return { ctx, agent }
+  return { ctx, agent, fiber, harness }
 }
 
 /** Invoke one registered tool through the real tool runtime. */
@@ -85,7 +90,7 @@ function text(result: { content: { type: string; text?: string }[] }): string {
   return result.content.filter(block => block.type === 'text').map(block => block.text).join('')
 }
 
-test('defaults enable the three domain capabilities and expose no generic store tool', async () => {
+test('the plugin row registers its three domain contributions and exposes no generic store tool', async () => {
   const { ctx, agent } = await mount()
   const statuses = ctx.dafeiyu.status()
   expect(statuses.map(entry => [entry.id, entry.state]).sort()).toEqual([
@@ -97,21 +102,32 @@ test('defaults enable the three domain capabilities and expose no generic store 
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
 })
 
-test('a legacy store capability config reports a missing capability and cannot register the generic tool', async () => {
-  const warnings: unknown[][] = []
+test('legacy dafeiyu capability configuration is reported as stale and does not disable a domain tool', async () => {
   const { ctx, agent } = await mount({
-    capabilities: { store: { enabled: true } },
-    beforeAgent: (context) => {
-      vi.spyOn(context.logger, 'warn').mockImplementation((...args: unknown[]) => { warnings.push(args) })
-    },
+    capabilities: { store: { enabled: true }, 'store.index': { enabled: false } },
   })
   expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
-  expect(ctx.dafeiyu.status().find(entry => entry.id === 'store'))
-    .toMatchObject({ present: false, state: 'missing' })
-  expect(warnings).toHaveLength(1)
-  expect(warnings[0]?.[0]).toBe('dafeiyu: capability "%s" is configured but no provider registered; its plugin row may be absent or disabled')
-  expect(warnings[0]?.[1]).toBe('store')
+  expect(ctx.dafeiyu.status().map(entry => entry.id).sort()).toEqual(['store.index', 'store.rules', 'store.skills'])
+  expect(ctx.dafeiyu.legacyConfig()).toEqual(['capabilities.store', 'capabilities.store.index'])
+})
+
+test('unloading and reloading the tool-dsh-store row withdraws and restores all three domain tools', async () => {
+  const { ctx, agent, fiber, harness } = await mount()
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort())
+    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
+
+  await fiber.dispose()
+  expect(ctx.dafeiyu.status()).toEqual([])
+  expect(ctx.tools.schemas(agent).map(schema => schema.name).sort()).toEqual([])
+
+  await ctx.plugin(Store)
+  await vi.waitFor(() => {
+    expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active', 'active'])
+  })
+  const restored = await harness.create(SessionId(`domain-restored-${++callCounter}`), {}, { cwd: project })
+  expect(ctx.tools.schemas(restored).map(schema => schema.name).sort())
+    .toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
 })
 
 test('domain tools refuse writes outside their own namespace', async () => {

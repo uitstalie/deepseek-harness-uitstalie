@@ -70,7 +70,7 @@ describe('workspace plugin bundle', () => {
     expect(entry).toContain("export { apply, Config, inject, name } from './api.ts'")
     const api = readFileSync(join(TOOLS_DIR, 'src/api.ts'), 'utf8')
     expect(api).toContain('workspaceTools(ctx, toolOptions, messageQueue)')
-    expect(api).toContain("export const WORKSPACE_TOOLSET_CAPABILITY_ID = 'workspace-tools'")
+    expect(api).toContain("id: 'workspace-tools'")
     expect(api).toContain('export const inject = [\'tools\', \'dafeiyu\', \'dshStore\', \'sessionQuery\', \'workspaceRegistry\', \'fs\']')
     expect(api).not.toContain('mountWorkspaceStorageMirror')
     expect(api).not.toContain('resolveWorkspaceStorageMode')

@@ -3,41 +3,41 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/ui-dafeiyu/README.md
 /:
-  en: 46284ace96141cc3
-  zh: cc35cf016401cbb3
+  en: 76979f00e073ceab
+  zh: f25d317fb9fa0575
 /deepseek-ai-dsh-client-ui-dafeiyu:
   en: 5767b17f9b2bc2b1
   zh: b7ca384ff91d36de
 /deepseek-ai-dsh-client-ui-dafeiyu/summary:
-  en: 6cacdb06cbeba3a2
-  zh: 81353f48768cf780
+  en: a55a2937a72ed50c
+  zh: 9555074d7c82340d
 /deepseek-ai-dsh-client-ui-dafeiyu/table-of-contents:
-  en: cbfb676bb9a7a2de
-  zh: 528864635b577290
+  en: fe1ecb09a73d1c7a
+  zh: ef86fa54c6b5c25c
 /deepseek-ai-dsh-client-ui-dafeiyu/use-this-package:
-  en: 3c59c3f9197b6793
-  zh: ecc34993c4476534
+  en: 2d6bf6722605ffb1
+  zh: e5c9516b19784acf
 /deepseek-ai-dsh-client-ui-dafeiyu/understand-the-implementation:
-  en: 23bcd3d7ef7f2e2d
-  zh: e128b19f1ff1d5be
+  en: a9c7bfa19f78611d
+  zh: e8b335a88e82c5dd
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience/no-model-surface:
   en: 99debe53518d5938
-  zh: a9d3f2298aa0a3c5
+  zh: 2cd8e8a1dd2895bf
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience/no-model-surface/what-the-model-sees:
-  en: 8f9e9c2b34564d9b
-  zh: 7637277d9f08c7ac
+  en: e2c7921409167448
+  zh: 41f2f6c00315a99c
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience/no-model-surface/token-effect:
-  en: 68c2db03b554d78d
-  zh: 59b18f0020fb517d
+  en: 5592e99d3b46c383
+  zh: 0c76291e1d4e7d44
 /deepseek-ai-dsh-client-ui-dafeiyu/model-experience/no-model-surface/kv-cache-effect:
-  en: 90f9b2393f2b364c
-  zh: f36c45ad030aa624
+  en: 9a58bc3ac7f4250a
+  zh: 4ba5974ebef58c47
 /deepseek-ai-dsh-client-ui-dafeiyu/known-limitations-and-deferred-work:
-  en: f50b8fa176fcdc55
-  zh: bcec80970f86349e
+  en: 4fdba14151c08302
+  zh: 1949ee8aeba444e7
 /deepseek-ai-dsh-client-ui-dafeiyu/known-limitations-and-deferred-work/dev-note:
-  en: 7b64663646ffeddd
-  zh: 1166492378757d14
+  en: 04c070cc5a0e7ada
+  zh: 5074a5b7223dba44

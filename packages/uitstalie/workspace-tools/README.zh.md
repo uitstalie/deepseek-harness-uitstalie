@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-workspace-tools` 提供工作区信息工具集。它向 `dafeiyu` 组织者注册一个能力，因此普通工作区会话与 super agent 共用同一套契约。会话来自 `ctx.sessionQuery`，工作区及其会话账目来自 `ctx.workspaceRegistry`，产物内容来自工作区目录。派发任务、回执、意图卡、消息与产物引用保存在 `$DSH_HOME/workspaces/<workspace-id>/` 下；项目记录保存在 `<workspace>/.dsh/projects/` 下。存储路由、镜像、迁移与活动工作移除保护归内置 `@deepseek-ai/dsh-workspace-storage` 所有。
+`dsh-workspace-tools` 提供工作区信息工具集。插件行启用期间，它向 `dafeiyu` 组织者注册一条通用贡献，因此普通工作区会话与 super agent 共用同一套契约；停用或卸载该行时，贡献、工具与提示词段一起撤下。会话来自 `ctx.sessionQuery`，工作区及其会话账目来自 `ctx.workspaceRegistry`，产物内容来自工作区目录。派发任务、回执、意图卡、消息与产物引用保存在 `$DSH_HOME/workspaces/<workspace-id>/` 下；项目记录保存在 `<workspace>/.dsh/projects/` 下。存储路由、镜像、迁移与活动工作移除保护归内置 `@deepseek-ai/dsh-workspace-storage` 所有。
 
 ## 目录
 
@@ -178,6 +178,6 @@ agent 可见这些工具时，每次请求的固定 schema 成本，加上每次
 
 ### 开发备注
 
-- `src/api.ts` 注册能力；`src/tools.ts` 固定注册顺序；存储路由、镜像、迁移辅助与移除保护位于 `@deepseek-ai/dsh-workspace-storage`。
+- `src/api.ts` 在插件行生命周期上注册通用贡献；`src/tools.ts` 固定注册顺序；存储路由、镜像、迁移辅助与移除保护位于 `@deepseek-ai/dsh-workspace-storage`。
 - `src/scope.ts` 负责工作区解析与跨工作区记录；`src/delivery.ts` 负责 `workspace_message.send` 的会话控制器接缝；`src/prompt.ts` 渲染工作区目录指针；`src/stop-scope.ts` 负责停止作用域与绑定工作登记表；`src/process-scan.ts` 负责 Linux `/proc` token 扫描；`src/message-governance.ts` 负责纯确认、线程、TTL 与 digest 规则；`src/store.ts` 负责任务、消息与产物目录及其读取校验；`src/intent-store.ts` 负责追加式意图卡；`src/intent-rules.ts` 负责来源规则、point id、覆盖与对齐；`src/paging.ts` 负责 cursor；`src/projects.ts` 负责项目记录文档、术语校验、ignore 行与投影构建器；`src/read-inputs.ts` 负责只读意图顾问。
 - `tests/workspace-tools.spec.ts`、`tests/intents.spec.ts` 与 `tests/delivery.spec.ts` 通过真实 agent loop、组织者、存储、会话查询与文件系统运行，工作区注册表为内存实现。投递 spec 只替换宿主会话控制器，并记录被接收的 prompt。

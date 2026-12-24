@@ -72,7 +72,9 @@ describe('memory plugin bundle', () => {
       .toContain("MEMORY_BUNDLE_PACKAGE = '@deepseek-ai/dsh-uitstalie-memory'")
 
     const provider = readFileSync(join(MEMORY_DIR, 'src/api.ts'), 'utf8')
-    expect(provider).toContain('settings: { sectionId: MEMORY_SETTINGS_SECTION, order: MEMORY_SETTINGS_ORDER }')
+    expect(provider).toContain("id: 'memory'")
+    expect(provider).not.toContain('enabledByDefault')
+    expect(provider).not.toContain('settings: { sectionId')
     expect(provider).toContain("inject = ['dafeiyu', 'dshStore']")
     expect(provider).toContain('memoryTools(ctx)')
     expect(provider).toContain('registerMemoryCommands(commandCtx)')

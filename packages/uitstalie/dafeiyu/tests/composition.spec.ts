@@ -39,7 +39,11 @@ import * as ToolExecutorNativePlugin from '@deepseek-ai/dsh-tool-registry-native
 import * as ToolsPlugin from '@deepseek-ai/dsh-tools'
 import * as DafeiyuPlugin from '../src/api.ts'
 
-const BRANCH_LAYER = new URL('../../../bundle/web-app/cordis.patch.uitstalie.yml', import.meta.url)
+const SELF_DEVELOPED_PATCHES = [
+  new URL('../../fwk-core/cordis.patch.yml', import.meta.url),
+  new URL('../../memory-bundle/cordis.patch.yml', import.meta.url),
+  new URL('../../personality-bundle/cordis.patch.yml', import.meta.url),
+]
 
 /** The capability rows this test boots, in the order the organizer needs them. */
 const CAPABILITY_ROWS = ['dafeiyu', 'memory', 'personality', 'store-atom', 'tool-dsh-store'] as const
@@ -63,14 +67,16 @@ afterEach(async () => {
   root = undefined
 })
 
-/** Extract `- id:` / `name:` pairs from the branch patch layer. */
+/** Extract `- id:` / `name:` pairs from the self-developed bundle patches. */
 async function capabilityRows(): Promise<ReadonlyMap<string, string>> {
-  const text = await readFile(BRANCH_LAYER, 'utf8')
   const rows = new Map<string, string>()
-  for (const match of text.matchAll(/^\s+- id:\s*(\S+)\s*\n\s+name:\s*'([^']+)'/gmu)) {
-    const id = match[1]
-    const name = match[2]
-    if (id !== undefined && name !== undefined) rows.set(id, name)
+  for (const layer of SELF_DEVELOPED_PATCHES) {
+    const text = await readFile(layer, 'utf8')
+    for (const match of text.matchAll(/^\s+- id:\s*(\S+)\s*\n\s+name:\s*'([^']+)'/gmu)) {
+      const id = match[1]
+      const name = match[2]
+      if (id !== undefined && name !== undefined) rows.set(id, name)
+    }
   }
   return rows
 }
@@ -164,9 +170,9 @@ test('the branch layer wires the capability providers onto a production agent', 
     expect(ctx.dafeiyu.status().map(entry => entry.state).sort()).toEqual(['active', 'active', 'active', 'active', 'active'])
   })
   const statuses = ctx.dafeiyu.status()
-  // Capability registration order is not a contract; the set and each row's label are.
+  // Contribution registration order is not a contract; the set and state are.
   expect(statuses.map(entry => entry.id).sort()).toEqual(['memory', 'personality', 'store.index', 'store.rules', 'store.skills'])
-  expect(statuses.map(entry => entry.label).sort()).toEqual(['.dsh rules', '.dsh skills', 'Memory', 'Personality', 'Workspace index'])
+  expect(statuses.every(entry => entry.state === 'active')).toBe(true)
 
   const agent: Agent = await ctx.agentLoop.create(SessionId('composition-root'), {}, { cwd: project })
   expect(ctx.tools.get('memory_write', agent)).toBeDefined()

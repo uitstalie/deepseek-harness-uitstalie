@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { PERSONA_CARD_SECTION_NAME, PERSONA_CARD_SECTION_ORDER } from '../src/api.ts'
+import * as PersonaCard from '../src/api.ts'
 import {
   createAgent,
   mountPersona,
@@ -43,7 +44,7 @@ afterEach(async () => {
 })
 
 /** Mount the composition into a fresh owned context. */
-async function mount(options: PersonaMountOptions = { active: 'alice' }): Promise<PersonaTestHarness> {
+async function mount(options: PersonaMountOptions = { active: 'alice', enabled: true }): Promise<PersonaTestHarness> {
   const ctx = new Context()
   contexts.push(ctx)
   mounted = await mountPersona(ctx, options)
@@ -55,6 +56,11 @@ async function sectionOf(harness: PersonaTestHarness, agent: Agent): Promise<str
   const sections = await personaSections(harness, agent)
   expect(sections).toHaveLength(1)
   return sections[0]?.text ?? ''
+}
+
+/** Execute one command line, returning undefined when no command matches it. */
+async function runCommandRaw(harness: PersonaTestHarness, agent: Agent, line: string) {
+  return harness.ctx.commands.execute(agent, line, [], new AbortController().signal)
 }
 
 test('the configured card is injected once, at order 50', async () => {
@@ -70,12 +76,51 @@ test('the configured card is injected once, at order 50', async () => {
   expect(PERSONA_CARD_SECTION_ORDER).toBe(50)
 })
 
-test('a closed capability gate registers no section', async () => {
+test('the row-owned enabled=false option registers no persona section or persona_state tool', async () => {
   const harness = await mount({ active: 'alice', enabled: false })
   const agent = await createAgent(harness, 'persona-off')
 
-  expect(harness.ctx.dafeiyu.status().find(entry => entry.id === 'persona')?.state).toBe('disabled')
+  expect(harness.ctx.dafeiyu.status().some(entry => entry.id === 'persona')).toBe(false)
+  expect(harness.ctx.dafeiyu.status()).toContainEqual({ id: 'director', state: 'active' })
+  expect(harness.ctx.tools.get('persona_state', agent)).toBeUndefined()
   expect(await personaSections(harness, agent)).toHaveLength(0)
+  // `/persona` belongs to the same plugin row and is still a human surface while the persona option is off.
+  expect((await runCommand(harness, agent, '/persona list')).kind).toBe('success')
+})
+
+test('the persona contribution is off by default unless the persona-card row enables it', async () => {
+  const harness = await mount({ active: 'alice' })
+  const agent = await createAgent(harness, 'persona-default-off')
+
+  expect(harness.ctx.dafeiyu.status().some(entry => entry.id === 'persona')).toBe(false)
+  expect(harness.ctx.dafeiyu.status()).toContainEqual({ id: 'director', state: 'active' })
+  expect(harness.ctx.tools.get('persona_state', agent)).toBeUndefined()
+  expect(await personaSections(harness, agent)).toHaveLength(0)
+})
+
+test('unloading the persona-card row withdraws both contributions and commands, and reloading restores them', async () => {
+  const harness = await mount()
+  const agent = await createAgent(harness, 'persona-lifecycle')
+  expect(await personaSections(harness, agent)).toHaveLength(1)
+  expect(harness.ctx.tools.get('persona_state', agent)).toBeDefined()
+  expect((await runCommand(harness, agent, '/persona list')).kind).toBe('success')
+  expect((await runCommand(harness, agent, '/director show')).kind).toBe('success')
+
+  await harness.personaFiber.dispose()
+  expect(harness.ctx.dafeiyu.status()).toEqual([])
+  expect(await runCommandRaw(harness, agent, '/persona list')).toBeUndefined()
+  expect(await runCommandRaw(harness, agent, '/director show')).toBeUndefined()
+  expect(harness.ctx.tools.get('persona_state', agent)).toBeUndefined()
+
+  await harness.ctx.plugin(PersonaCard as never, { enabled: true, active: 'alice' } as never)
+  await waitFor(() => harness.ctx.dafeiyu.status().some(entry => entry.id === 'persona' && entry.state === 'active')
+    ? true
+    : undefined)
+  const restored = await createAgent(harness, 'persona-restored')
+  expect(await personaSections(harness, restored)).toHaveLength(1)
+  expect(harness.ctx.tools.get('persona_state', restored)).toBeDefined()
+  expect((await runCommand(harness, restored, '/persona list')).kind).toBe('success')
+  expect((await runCommand(harness, restored, '/director show')).kind).toBe('success')
 })
 
 test('/persona use switches only the invoking session', async () => {

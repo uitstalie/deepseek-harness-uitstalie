@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/doctor/README.md
+/:
+  en: 532568eff8b9e616
+  zh: e3f2f035ac6af100
+/deepseek-ai-dsh-doctor:
+  en: 05bc0acaa9cac126
+  zh: 348a7fa2a85d23f1
+/deepseek-ai-dsh-doctor/summary:
+  en: adf485380a497f53
+  zh: 849ecce44b84e3f2
+/deepseek-ai-dsh-doctor/table-of-contents:
+  en: cbfb676bb9a7a2de
+  zh: 1db43417f4c6de57
+/deepseek-ai-dsh-doctor/use-this-package:
+  en: ed8ab3cca0b2fb3b
+  zh: 4ce2911df9143f89
+/deepseek-ai-dsh-doctor/understand-the-implementation:
+  en: 9501203a0a77ee63
+  zh: 64c953051b95c0a8
+/deepseek-ai-dsh-doctor/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool:
+  en: ec9d2d94855ecaa6
+  zh: d49d3e708a5b0ca8
+/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/what-the-model-sees:
+  en: b8ef97d55d411306
+  zh: e2c28a09569a7d46
+/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/token-effect:
+  en: c0f8e1a4a4e53742
+  zh: 9d781912e9241515
+/deepseek-ai-dsh-doctor/model-experience/the-doctor-tool/kv-cache-effect:
+  en: 92933ee04903a4e2
+  zh: 5cb50b502730d49d
+/deepseek-ai-dsh-doctor/known-limitations-and-deferred-work:
+  en: 9bf633653a3bc5eb
+  zh: 54b6e14e907d747c
+/deepseek-ai-dsh-doctor/known-limitations-and-deferred-work/dev-note:
+  en: e6d6967ee8889b21
+  zh: 0aef70741045aaea

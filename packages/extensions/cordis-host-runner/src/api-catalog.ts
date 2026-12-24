@@ -1267,34 +1267,27 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   },
   {
     key: 'dafeiyu',
-    summary: 'Host-side capability organizer.',
-    description: 'Host-side capability organizer.\n\nProviders register a CapabilityProvider; the organizer owns the enable gate, calls `create()` once for an enabled registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other capabilities.',
+    summary: 'Host-side contribution organizer.',
+    description: 'Host-side contribution organizer.\n\nProviders register a ContributionProvider; the organizer calls `create()` once per registration, wires the contribution onto each matching agent, dispatches completed turns serially per session, and records failures without stopping other contributions.',
     methods: [
       {
-        signature: 'register(provider: CapabilityProvider): () => void',
-        description: 'Register one capability provider.\n\n`create()` runs immediately when the enable gate is open; a duplicate id, an unsupported contract version, or an invalid v2 descriptor is rejected with an error naming the id.',
-        parameters: [{ name: 'provider', description: 'the capability declaration to register.' }],
+        signature: 'register(provider: ContributionProvider): () => void',
+        description: 'Register one contribution provider.\n\n`create()` runs immediately; a duplicate id or a missing id is rejected with an error naming the contribution.',
+        parameters: [{ name: 'provider', description: 'the contribution declaration to register.' }],
         returns: 'the disposer that removes the registration and its contributions.',
-        throws: ['Error when the service is disposed, the id is already registered, `contractVersion` is neither `1` nor `2`, or a v2 descriptor lacks its list metadata.'],
+        throws: ['Error when the service is disposed, the id is empty or already registered, or `create` is not a function.'],
       },
       {
-        signature: 'status(): readonly CapabilityStatus[]',
-        description: 'Read the current capability snapshot. Never reads disk and never calls `create()` again; a configured id without a provider is reported as `missing`, and a still-settling registration as `disabled`.',
+        signature: 'status(): readonly ContributionStatus[]',
+        description: 'Read the current contribution health snapshot. Never reads disk and never calls `create()` again.',
         parameters: [],
-        returns: 'one status record per registered provider, followed by configured ids that have no provider.',
+        returns: 'one status record per registered provider in registration order.',
       },
-    ],
-  },
-  {
-    key: 'dafeiyuRemote',
-    summary: 'The `remote.dafeiyu` namespace: one read over the organizer\'s live snapshot.',
-    description: 'The `remote.dafeiyu` namespace: one read over the organizer\'s live snapshot.\n\nMounted by the `Dafeiyu` constructor on its own fiber, so the organizer row alone is a complete browser surface.',
-    methods: [
       {
-        signature: '@Remote status(): readonly CapabilityStatus[]',
-        description: 'The live capability snapshot: registration, gate, state, failure, turn clock, and the v2 list metadata. Never reads disk and never re-runs `create()`.',
+        signature: 'legacyConfig(): readonly string[]',
+        description: 'Read the removed legacy capability switch keys present on this row\'s effective configuration. Only key names are reported, never their values.',
         parameters: [],
-        returns: 'one status record per registered provider, then configured ids without a provider.',
+        returns: 'sorted dotted paths below the row, for example `capabilities.memory`.',
       },
     ],
   },
@@ -8660,26 +8653,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CanonicalTarget {\n    lexical: string;\n    physical?: string;\n    platform: NodeJS.Platform;\n    caseSensitive: boolean;\n}',
   },
   {
-    name: 'CapabilityProvider',
-    declaration: 'export type CapabilityProvider = CapabilityProviderV1 | CapabilityProviderV2;',
-  },
-  {
-    name: 'CapabilityProviderV1',
-    declaration: 'export interface CapabilityProviderV1 extends CapabilityProviderBase {\n    readonly contractVersion: 1;\n}',
-  },
-  {
-    name: 'CapabilityProviderV2',
-    declaration: 'export interface CapabilityProviderV2 extends CapabilityProviderBase {\n    readonly contractVersion: 2;\n    readonly label: string;\n    readonly description: string;\n    readonly enabledByDefault?: boolean;\n    readonly settings?: CapabilitySettings;\n}',
-  },
-  {
-    name: 'CapabilitySettings',
-    declaration: 'export interface CapabilitySettings {\n    readonly sectionId: string;\n    readonly order: number;\n}',
-  },
-  {
-    name: 'CapabilityStatus',
-    declaration: 'export interface CapabilityStatus {\n    readonly id: string;\n    readonly present: boolean;\n    readonly enabled: boolean;\n    readonly state: \'active\' | \'disabled\' | \'missing\' | \'failed\';\n    readonly failure?: string;\n    readonly lastTurnAt?: number;\n    readonly label?: string;\n    readonly description?: string;\n    readonly settings?: CapabilitySettings;\n}',
-  },
-  {
     name: 'CatalogModelSummary',
     declaration: 'export interface CatalogModelSummary {\n    id: string;\n    name?: string;\n    contextWindow?: number;\n    maxTokens?: number;\n    inputModalities?: string[];\n    reasoning?: boolean;\n}',
   },
@@ -9106,6 +9079,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ContextPressureProjection',
     declaration: 'export interface ContextPressureProjection {\n    pressureTokens?: number;\n    projectedTokens?: number;\n    contextWindow?: number;\n}',
+  },
+  {
+    name: 'Contribution',
+    declaration: 'export interface Contribution {\n    readonly scope?: \'root\' | \'all\';\n    tools?(): readonly ToolDefinition[];\n    promptSections?(agent: Agent): readonly PromptSection[];\n    onAgentCreated?(agent: Agent): void;\n    onTurnEnd?(input: TurnEndInput): Promise<void> | void;\n    dispose?(): void | Promise<void>;\n}',
+  },
+  {
+    name: 'ContributionProvider',
+    declaration: 'export interface ContributionProvider {\n    readonly id: string;\n    create(runtime: ContributionRuntime): Contribution | undefined | Promise<Contribution | undefined>;\n}',
+  },
+  {
+    name: 'ContributionRuntime',
+    declaration: 'export interface ContributionRuntime {\n    readonly ctx: Context;\n    readonly signal: AbortSignal;\n}',
+  },
+  {
+    name: 'ContributionStatus',
+    declaration: 'export interface ContributionStatus {\n    readonly id: string;\n    readonly state: \'starting\' | \'active\' | \'failed\' | \'stopped\';\n    readonly failure?: string;\n    readonly lastTurnAt?: number;\n}',
   },
   {
     name: 'CordisDynamicPackageId',
@@ -14774,6 +14763,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TurnEndCancelCause',
     declaration: 'export type TurnEndCancelCause = AgentCancelCause | {\n    readonly kind: \'legacy\';\n};',
+  },
+  {
+    name: 'TurnEndInput',
+    declaration: 'export interface TurnEndInput {\n    readonly agent: Agent;\n    readonly session: Session;\n    readonly turn: number;\n    readonly event: SessionEvent<\'turn/end\'>;\n    readonly signal: AbortSignal;\n}',
   },
   {
     name: 'TurnEndReason',

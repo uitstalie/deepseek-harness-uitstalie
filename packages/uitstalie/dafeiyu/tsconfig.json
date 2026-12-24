@@ -39,9 +39,6 @@
       "path": "../../preset/agent-preset-registry"
     },
     {
-      "path": "../../typert/protocol"
-    },
-    {
       "path": "../../test-support/tool-testkit"
     }
   ]

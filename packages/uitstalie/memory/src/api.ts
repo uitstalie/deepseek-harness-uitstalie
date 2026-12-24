@@ -1,7 +1,7 @@
 /**
  * memory: the global-only memory capability provider.
  *
- * The provider registers one capability with the dafeiyu organizer, which wires
+ * The provider registers one contribution with the dafeiyu organizer, which wires
  * the fixed prompt section and the three global memory tools onto root agents.
  * It no longer receives completed turns: the per-turn summary job that wrote
  * `MEMORY.md` is gone, so a turn ending writes no memory entry and appends no
@@ -15,10 +15,8 @@
 
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { CapabilityContribution } from '@deepseek-ai/dsh-dafeiyu'
+import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
 import type {} from '@deepseek-ai/dsh-store-atom'
-// Type-only: the Loader's loader/volatile-update event declaration.
-import type {} from '@deepseek-ai/cordis-plugin-loader'
 import { resolveConfig } from './config.ts'
 import type { Config, MemorySettings } from './config.ts'
 import { registerMemoryCommands } from './commands.ts'
@@ -28,24 +26,6 @@ import { memoryTools } from './tools.ts'
 export const name = 'memory'
 /** The organizer and the `.dsh` store; global memory reads no session state. */
 export const inject = ['dafeiyu', 'dshStore']
-
-/** Stable capability id this provider registers with the organizer. */
-export const MEMORY_CAPABILITY_ID = 'memory'
-
-/** Legacy settings section id the capability list maps to the memory bundle page. */
-export const MEMORY_SETTINGS_SECTION = 'memory'
-
-/** Sort order carried by the legacy capability metadata. */
-export const MEMORY_SETTINGS_ORDER = 190
-
-/** Contract version the provider implements: contribution plus capability-list metadata. */
-export const MEMORY_CONTRACT_VERSION = 2
-
-/** Display name in the organizer's capability list. */
-export const MEMORY_CAPABILITY_LABEL = 'Memory'
-
-/** One-sentence capability-list description. */
-export const MEMORY_CAPABILITY_DESCRIPTION = 'Global facts and conventions shared by every workspace'
 
 export { Config } from './config.ts'
 export { resolveConfig } from './config.ts'
@@ -248,7 +228,7 @@ export type {
 } from './window.ts'
 
 /**
- * Register the memory capability with the organizer.
+ * Register the memory contribution with the organizer.
  *
  * The contribution is the static prompt section and the three global memory
  * tools. There is no `onTurnEnd` hook: a completed turn writes no memory entry,
@@ -262,15 +242,10 @@ export type {
  *   or when the capability id is already registered.
  */
 export function apply(ctx: Context, config: Config): void {
-  const effective = readSettings(config)
+  readSettings(config)
   const registration = ctx.dafeiyu.register({
-    id: MEMORY_CAPABILITY_ID,
-    contractVersion: MEMORY_CONTRACT_VERSION,
-    label: MEMORY_CAPABILITY_LABEL,
-    description: MEMORY_CAPABILITY_DESCRIPTION,
-    settings: { sectionId: MEMORY_SETTINGS_SECTION, order: MEMORY_SETTINGS_ORDER },
-    config: effective,
-    create: (): CapabilityContribution => ({
+    id: 'memory',
+    create: (): Contribution => ({
       scope: 'all',
       promptSections: (agent: Agent) => (agent.role ?? 'agent') === 'subagent' ? [] : [MEMORY_PROMPT_SECTION],
       tools: () => memoryTools(ctx),
@@ -278,8 +253,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.effect(() => registration, 'memory.register()')
 
-  // `/memory` is a human maintenance surface: it is not gated by the capability switch, so a
-  // paused or broken capability can still be inspected and corrected.
+  // `/memory` is owned by this plugin row and follows the same load/unload lifecycle.
   ctx.inject(['commands'], (commandCtx) => {
     ctx.effect(() => registerMemoryCommands(commandCtx), 'memory.commands()')
   })

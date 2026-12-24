@@ -58,8 +58,9 @@
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_intents`, `workspace_intents_confirm`, `workspace_intents_correct`, `workspace_intents_create`, `workspace_intents_get`, `workspace_intents_history`, `workspace_intents_metrics`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, intent, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_intents`: exempt<br>`workspace_intents_confirm`: exempt<br>`workspace_intents_correct`: exempt<br>`workspace_intents_create`: exempt<br>`workspace_intents_get`: exempt<br>`workspace_intents_history`: exempt<br>`workspace_intents_metrics`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发、卡片变更与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
-| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是能力门禁之外的人用界面。 |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。organizer 只对 root agent 放行；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
+| `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
+| `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
 
@@ -3276,7 +3277,7 @@ Source: [`packages/uitstalie/workspace-tools/src/ask.ts`](../packages/uitstalie/
 
 ### `read_inputs`
 
-在任何不可逆、生产或跨会话动作之前，调用本只读工具判断用户输入是否已确认。信号受两条规则约束：沉默从不代表同意（没有回复、使用默认选项或顺着你的建议都算未确认），强烈反弹是最强的负面信号（立即停止、撤回先前的确认，并询问误解了什么）。点击一个选项只表示授权，从不证明理解。对不可逆工作，只有用户用自己的话复述或与计划一致的独立证据才算确认。工具不写状态、不改文件、不阻断任何其它工具。
+在任何不可逆、生产或跨会话动作之前，调用本只读工具判断用户输入是否已确认。信号受两条规则约束：沉默从不代表同意（没有回复、使用默认选项或顺着你的意见都算未确认），强烈反弹是最强的负面信号（立即停止、撤回先前的确认，并询问误解了什么）。点击一个选项只表示授权，从不证明理解。对不可逆工作，只有用户用自己的话复述或与计划一致的独立证据才算确认。工具不写状态、不改文件、不阻断任何其它工具。
 
 ```json
 {
@@ -3313,7 +3314,7 @@ Source: [`packages/uitstalie/workspace-tools/src/read-inputs.ts`](../packages/ui
 
 ### `workspace_artifacts`
 
-在工作区中发布、引用、请求、批准与读取 artifact 引用。`publish` 登记工作区根内一个文件并返回不可变引用（路径、版本、sha256、大小），不复制文件。`reference` 把既有引用挂到消息或任务上而不复制。`request` 申请某个已登记的版本：在调用者自己的工作区立即解析；跨工作区时保持 `pending`，直到持有方执行 `grant`（带有效期的版本级决定），`denied` 或 `expired` 不会暴露持有方未做出的决定。`requests` 列出本工作区待处理的跨工作区请求，便于持有方先看清请求者再决定。`grant` 记录该决定，向 artifact 所在工作区的 agent 与 super agent 开放。`list` 返回每个 artifact 的最新引用，可按 session、task、kind 或路径前缀过滤；`resolve` 报告某个已登记版本与文件是否仍一致（`ok`、`changed`、`missing`、`denied`），不返回内容。取内容用 `read`。调用者的工作区是默认作用域。
+在工作区中发布、引用、请求、批准与读取 artifact 引用。`publish` 登记工作区根内一个文件并返回不可变引用（路径、版本、内容哈希、大小），不复制文件。`reference` 把既有引用挂到消息或任务上而不复制。`request` 申请某个已登记的版本：在调用者自己的工作区立即解析；跨工作区时保持 `pending`，直到持有方执行 `grant`（带有效期的版本级决定），`denied` 或 `expired` 不会暴露持有方未做出的决定。`requests` 列出本工作区待处理的跨工作区请求，便于持有方先看清请求者再决定。`grant` 记录该决定，向 artifact 所在工作区的 agent 与 super agent 开放。`list` 返回每个 artifact 的最新引用，可按 session、task、kind 或路径前缀过滤；`resolve` 报告某个已登记版本与文件是否仍一致（`ok`、`changed`、`missing`、`denied`），不返回内容。取内容用 `read`。调用者的工作区是默认作用域。
 
 ```json
 {
@@ -3407,7 +3408,7 @@ Source: [`packages/uitstalie/workspace-tools/src/artifacts.ts`](../packages/uits
 
 ### `workspace_context`
 
-读取或写入一张派发任务的状态卡。`read` 返回卡片及其版本；`write` 记录一个里程碑——已定结论、未决问题、已失败路径、关键文件、下一步——并生成下一个版本。卡片是工作区文件，因此里程碑能在 session 被中断后存活；`done` 回执必须引用它依据的版本。省略 `taskId` 时使用本 session 的任务。在里程碑处写入。
+读取或写入一张派发任务的状态卡。`read` 返回卡片及其版本；`write` 记录一个里程碑：已定结论、未决问题、已失败路径、关键文件、下一步；并生成下一个版本。卡片是工作区文件，因此里程碑能在 session 被中断后存活；`done` 回执必须引用它依据的版本。省略 `taskId` 时使用本 session 的任务。在里程碑处写入。
 
 
 Read or write the state card of one dispatch task. `read` returns the card and its version; `write` records a milestone — settled conclusions, open questions, failed paths, key files, next step — and mints the next version. The card is a workspace file, so a milestone survives an interrupted session; a done receipt must cite the version it worked from, and a task created before cards existed has none, so its receipt mints version 1. Omit `taskId` for this session's task. Write at milestones.
@@ -4140,7 +4141,7 @@ Source: [`packages/uitstalie/workspace-tools/src/intents.ts`](../packages/uitsta
 
 ### `workspace_judgment`
 
-记录你没有派发而自行作出的判断：你自己开始工作而没有委派，或你决定不派发。只为一个会改变后来读者理解的决策写行——决策台账不是流水账，每个转瞬即逝的念头都记一行会埋没真正重要的行。写明你当时回答的问题、你最终的结论，以及理由。该行可通过 `workspace_tasks` 的 `action: "decisions"` 按工作区、Session 与轮次重新找到；被拒绝的写入会显式失败，绝不静默。
+记录你没有派发而自行作出的判断：你自己开始工作而没有委派，或你决定不派发。只为一个会改变后来读者理解的决策写行：决策台账不是流水账，每个转瞬即逝的念头都记一行会埋没重要的行。写明你当时回答的问题、你最终的结论，以及理由。该行可通过 `workspace_tasks` 的 `action: "decisions"` 按工作区、Session 与轮次重新找到；被拒绝的写入会显式失败，绝不静默。
 
 ```json
 {
@@ -4175,7 +4176,7 @@ Source: [`packages/uitstalie/workspace-tools/src/judgment.ts`](../packages/uitst
 
 ### `workspace_message`
 
-向一个 Session 发送消息或跟进、重投一次失败投递、改写或撤回你自己仍待生效的下一轮排队消息、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，建议写结论、证据与下一步）；`requestId` 可选 —— 省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。目标忙时有三条路径：`workspace_sessions_abort` 取消目标正在跑的轮次后再投递新文本；`mode: "steer"` 取消目标当前步并把文本送到下一步；`mode: "queue"`（默认）把文本加入目标下一轮边界，不改变当前步。`edit` 改写你自己仍待生效的下一轮排队消息正文，保留其 messageId、队列位置与来源头；需要 `messageId` 与非空 `text`（最多 600 字符）。`retract` 撤回你自己仍待生效的下一轮排队消息：从目标下一轮收件箱或工作区队列移除待生效项，并把账本记录标为 `retracted`，同时保留记录以供审计。只有原发送 Session 可以 edit 或 retract；跨工作区的 edit/retract 遵循与 `send` 相同的授权规则。已经开始或已被消费、已 steer 进入下一步、steer 回退到队列、已合并 digest、已过期或已撤回的消息都会被拒绝且不改状态。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复 —— 每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message_send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。`mode: "steer"` 会打断运行中的目标：取消当前步并把文本送进下一步，报告 `used: "interrupt"`；目标空闲时回退为 `mode: "queue"` 并标 `fallback: true`。已 steer 的消息与 steer 回退都不能 edit 或 retract。排队消息按目标保存到配置上限，超出时合并成一条 `[workspace_message digest]`（原文进 spill）；目标空闲且排队消息超过 TTL 时降级为不唤醒的收件箱记录。同一 `replyTo` 线程的第三条纯确认消息只记录、不唤醒目标，除非正文声明 `reply-required: yes`。调用者的工作区是默认作用域。
+向一个 Session 发送消息或跟进、重投一次失败投递、改写或撤回你自己仍待生效的下一轮排队消息、查看某条消息的投递状态，或读取某工作区投递的消息及其回执。`send` 需要 `targetSessionId` 与 `text`（最多 600 字符，宜写结论、证据与下一步）；`requestId` 可选：省略即发送新消息，提供则让重试返回首次结果。普通消息在目标的下一个轮次边界被接收，因此接收方在本轮结束后才看到。发出请求或问题后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。目标忙时有三条路径：`workspace_sessions_abort` 取消目标正在跑的轮次后再投递新文本；`mode: "steer"` 取消目标当前步并把文本送到下一步；`mode: "queue"`（默认）把文本加入目标下一轮边界，不改变当前步。`edit` 改写你自己仍待生效的下一轮排队消息正文，保留其 messageId、队列位置与来源头；需要 `messageId` 与非空 `text`（最多 600 字符）。`retract` 撤回你自己仍待生效的下一轮排队消息：从目标下一轮收件箱或工作区队列移除待生效项，并把账本记录标为 `retracted`，同时保留记录以供审计。只有原发送 Session 可以 edit 或 retract；跨工作区的 edit/retract 遵循与 `send` 相同的授权规则。已经开始或已被消费、已 steer 进入下一步、steer 回退到队列、已合并 digest、已过期或已撤回的消息都会被拒绝且不改状态。同工作区发送允许，仅 `targetSessionId` 就足以跨工作区回复。跨工作区发送在三种情况下允许：被任务绑定（调用者是任务的 `targetSessionId`、目标是任务的 `dispatcherSessionId`、且任务位于调用者工作区）、调用者是 super agent，或作为回复：每次跨工作区投递都会被记录，因此收到过的 Session 可以无任务地回复发送方。`retry` 遵循同样规则。宿主拒绝的投递会记为 `failed` 并带上原因与尝试次数，而不是丢失。`status` 按 `messageId`（或 `targetSessionId` 的最新消息）返回投递状态、失败原因、尝试次数、回执与引用。`retry` 以原身份重投一条 `failed` 消息；重试非 failed 消息只返回当前状态、不再投递。`priority: "urgent"` 仅限 urgentReason：正在被据以行动的错误结论、危险操作的停止指令，或用户指令变更。附件用 `references`（artifact id）附着，绝不要粘贴内容。投递的消息以 `[workspace_message]` 头开始，写明发送方角色、Session、工作区与任务，接收方据此用 `workspace_message_send` 回复该 Session；被派发的 Session 绝不直接问用户。若不需要回复，正文首行写 `reply-required: no`。`read` 按 id 返回一条消息，或按目标 session 过滤返回一页。`mode: "steer"` 会打断运行中的目标：取消当前步并把文本送进下一步，报告 `used: "interrupt"`；目标空闲时回退为 `mode: "queue"` 并标 `fallback: true`。已 steer 的消息与 steer 回退都不能 edit 或 retract。排队消息按目标保存到配置上限，超出时合并成一条 `[workspace_message digest]`（原文进 spill）；目标空闲且排队消息超过 TTL 时降级为不唤醒的收件箱记录。同一 `replyTo` 线程的第三条纯确认消息只记录、不唤醒目标，除非正文声明 `reply-required: yes`。调用者的工作区是默认作用域。
 
 ```json
 {
@@ -5307,7 +5308,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_tasks`
 
-创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选 —— `taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查，并且是通往 `done` 的唯一路径。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
+创建、读取与更新派发任务及其回执。`create` 只需要 `workspace` 与 `goal`；`acceptance`、`boundaries`、`taskType`、`requestId` 可选：`taskType` 默认 `other`，省略 `requestId` 会自动生成（因此每次调用都建新任务；提供它可让重试幂等）。当调用者给出任务所在工作区的生效 intent 卡片版本时，`create` 还要求为每个卡片要点提供覆盖映射（或明确的未覆盖原因），并拒绝缺失、仍为 proposed 或已过期的卡片。卡片本身可选：不写 `intentId`/`intentVersion` 即建不带卡片的任务。`update` 可把任务迁到 `in_progress`、`waiting_review`、`blocked` 或 `cancelled`，但不能迁到 `done`；`receipt` 在任务带卡片时追加执行方相对该卡片版本的对齐检查，并且是通往 `done` 的唯一路径。存在未满足的 acceptance 要点或违反 boundary 的回执不能把任务推进到 `done`，而会变为 `waiting_review` 或 `blocked` 并附清单。`create` 会同时写出该任务的状态卡第 1 版，因此本版本建立的任务从存在起就有卡可引；`done` 回执必须带上当前 `stateVersion`（由 `workspace_context` 读取），回执记录该版本，并在状态卡已前进时把自己标记为 `stale`，该标记从不阻断状态迁移。状态卡上线前创建的任务没有卡：它的 `done` 回执须改为引用该记录的 `task.updatedAt`（参数 `taskUpdatedAt`），由该回执生成第 1 版并在结果里返回；引用与记录已不符时把回执标记为 `stale`，但不阻断。读取对所有 agent 开放；变更对任务所在工作区的 agent 开放，跨工作区变更需要 super agent。`create` 把调用 session 记为 `dispatcherSessionId`，而由目标 session 回到该 dispatcher 的任务绑定跨工作区返回，是任务唯一授权的跨工作区消息。
 
 ```json
 {
@@ -6030,7 +6031,26 @@ The super agent, dispatch, and workspace-governance tools: reads are shared by e
 
 Source: [`packages/uitstalie/token-calculator/src/tool.ts`](../packages/uitstalie/token-calculator/src/tool.ts)
 
-Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface outside the capability gate.
+计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。
+
+<a id="deepseek-aidsh-doctor"></a>
+
+## `@deepseek-ai/dsh-doctor`
+
+### `doctor`
+
+Run the read-only DeepSeek Harness doctor diagnostic. Reports each self-developed plugin bundle's installation, selection, and live enablement, every registered generic contribution state, failed contributions or plugin rows, dependency blocks, and stale legacy configuration. It never writes configuration, repairs anything, or rebuilds contributions.
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/uitstalie/doctor/src/tool.ts`](../packages/uitstalie/doctor/src/tool.ts)
+
+只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。
 
 <a id="deepseek-aidsh-memory"></a>
 

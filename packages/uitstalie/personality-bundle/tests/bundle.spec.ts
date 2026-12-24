@@ -74,7 +74,8 @@ describe('personality plugin bundle', () => {
 
     const provider = readFileSync(join(PERSONA_DIR, 'src/provider.ts'), 'utf8')
     expect(provider).toContain("id: 'persona'")
-    expect(provider).toContain('enabledByDefault: false')
+    expect(provider).toContain('enabled: z.boolean().default(false).volatile()')
+    expect(provider).not.toContain('enabledByDefault')
     expect(provider).toContain('watcher = watch(directory, { persistent: false }')
 
     const entry = readFileSync(join(UI_DIR, 'src/client/index.ts'), 'utf8')

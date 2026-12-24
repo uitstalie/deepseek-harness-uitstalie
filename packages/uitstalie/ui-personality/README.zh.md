@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-personality` 在 Plugins 页注册 personality bundle 页面：一个以 `@deepseek-ai/dsh-uitstalie-personality` 为键的 `plugins.bundle.config` 页，含输出风格、写作规则与角色卡配置三个标签面板。输出风格面板编辑普通与 super 两个槽位，显示来源、缺失与损坏状态，并通过宿主版本守卫保存。写作规则面板支持列表、新增、编辑、删除、启用、停用与预览；上限和校验由宿主负责，并返回常驻与按需规则。角色卡面板经共享的 `configForms` 表单编辑 `persona-card` 行的 volatile 字段 `active` 与 `maxBytes`。输出风格与写作规则面板只调用受控的 `remote.personality` 命名空间，stale 冲突显式提示并重新加载，从不直接读写本地任意路径；每个面板各自持有草稿与保存控件，离开页面丢弃暂存编辑。
+`dsh-client-ui-personality` 在 Plugins 页注册 personality bundle 页面：一个以 `@deepseek-ai/dsh-uitstalie-personality` 为键的 `plugins.bundle.config` 页，含三个标签面板。输出风格面板通过带版本守卫的 `remote.personality` 命名空间编辑普通与 super 槽位。写作规则面板支持列表、新增、编辑、删除、启用、停用与预览；校验与上限由宿主负责。角色卡面板经 `configForms` 编辑 `persona-card` 行的 volatile 字段 `enabled`、`active` 与 `maxBytes`。每个面板各自持有草稿与保存控件，离开页面丢弃暂存编辑。
 
 ## 目录
 
@@ -55,7 +55,7 @@ kind: "package-reference"
 - **损坏文件在此只读**：无法解析的文件会显示宿主错误并在磁盘修好前拒绝保存。
 - **这里不编辑 style 条目**：具体 `style` 条目在 `PERSONALITY.md`；输出风格页只编辑两个 YAML 槽位。
 - **写入只刷新页面状态**：与工具一致，保存后的文件在活跃 agent 重新装配时生效；页面不会向在线 agent 推送提示词刷新。
-- **角色卡保持默认关闭**：`persona-card` 行保持 `enabledByDefault: false`；表单只编辑它的 volatile `active` 卡 id 与字节预算，卡文件仍在页面之外管理。
+- **角色卡保持默认关闭**：`persona-card` 行自己的 volatile `enabled` 选项默认 `false`；表单同时编辑该选项、volatile `active` 卡 id 与字节预算，卡文件仍在页面之外管理。在这里启用是 persona 贡献唯一的用户开关；组织者没有能力门。
 
 <a id="dev-note"></a>
 

@@ -4,6 +4,8 @@
 
 > 状态：优化项待评估/待设计，自研插件外置已实施｜2026-12-23｜渐进披露（progressive disclosure）、保留到 v4.5 的旧会话首开卸载策略、意图检查工具的必要性，以及写作规范与检索的独立 lint 插件，由 v4 卸载实测（原文随 01 于 2026-12-20 删除，保留在 git 历史）与 v4 差距决定引出；具体设计未定，均不在 v4 本轮实现。2026-12-20 用户指示：v4.5 作为下一个大迭代目标。2026-12-21：自研插件外置设计已在设计评估中定稿。2026-12-22：最终 5 项确认与最后 2 项归属决策已记录，外置方案冻结，没有开放的设计问题。2026-12-23 分组合并增补：原 `uitstalie-fwk-core` 与原 `uitstalie-dsh` 合并为一个 FWK bundle（工作名沿用 `uitstalie-fwk-core`），只在 bundle 与插件页层合并，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。2026-12-23：用户给 v4.5 新增待审查事项「新插件包的原子动作审查」。2026-12-23：自研插件外置实施完成：八个自研 bundle 已实现，工作区存储路由与镜像已拆为内置组件，common-view 已移除；三项优化项保持待评估或待设计；原子动作审查已于 2026-12-24 完成，报告见 [插件原子动作审查报告](plugin-atomic-action-audit.zh.md)。
 
+> 2026-12-24：用户决定并已实施通用贡献组织者与只读 doctor 诊断：删除能力列表与通用能力门，`dafeiyu` 只提供通用贡献接口，各功能主开关走所属插件自己的逻辑或设置，doctor 提供 `doctor` 工具与 `/doctor` 命令两个同源只读入口；审计报告 P1 第一条随之撤回，涉及能力门或开关的后续改进方向不再适用。设计见 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。
+
 ## 优化项
 
 暂缓到 v4.5 评估的事项。在此登记既不改 v4 结论，也不改当前工具面。
@@ -41,6 +43,12 @@
 - 方向：2026-12-21 用户决定，自研 uitstalie 插件（personality、memory、dafeiyu、workspace-tools 等）从内置 bundle 拆出，成为普通可安装、可卸载插件，设置随插件页；官方内置插件保持不变。
 - 决策：2026-12-21 用户决定包括连接器式目录安装；默认开启并允许插件依赖；拆成 FWK 与大肥鱼两部分；保留内置的功能开关与需修改源码的部分；所有设置放到插件页面；卸载时显示清理方案；workspace-tools 移除保护看情况；版本跟随 DSH 源码、不单独发布；`tool-writing-lint` 独立插件。2026-12-22 最终确认：按主题重组插件（models 合并 `llm-plus` 与 `models-dev`；`.dsh`、memory、personality、workspace 与 super agent 相关分别放一起；审查 common-view 与可删除项），跟 DSH 源码一起打包，清理默认保留并提供可见的可选删除，接受 `dsh.bundle.requires` 与依赖感知的安装、启用、停用、移除，默认启用仅限 Web 与 Desktop profile。2026-12-22 的最后 2 项决策移除 `common-view`，并把 `persona-card` 先并入 personality 插件。2026-12-23 增补：原 `uitstalie-fwk-core`（dafeiyu、ui-dafeiyu、system-environment）与原 `uitstalie-dsh`（store-atom、tool-dsh-store、ui-tool-dsh-store、agent-instructions-plus）合并为一个 FWK bundle，工作名沿用 `uitstalie-fwk-core`；合并只在 bundle 与插件页层，内部包仍各自保留，不再有独立的 `uitstalie-dsh` bundle、插件页或依赖边。
 - 文档：[自研插件外置为可安装 bundle](uitstalie-plugin-externalization.zh.md)。文档记录最终分组、common-view 与删除证据、DSH 源码打包及安装/卸载解析、依赖约定、清理、风险与阶段计划。
+
+### 通用贡献组织者与只读 doctor 诊断
+
+- 状态：已实施｜2026-12-24｜用户决定删除能力列表与通用能力门，改由各插件自管开关，并新增同源只读 doctor 双入口。
+- 决定：`fwk/dafeiyu` 只接收与装配通用贡献（提示词段、工具、agent/turn 钩子、释放、作用域），不持有功能门、功能配置、显示元数据或具体功能规则；Plugins 页插件行是唯一主启用入口，persona 默认关闭语义由 `persona-card` 行自己的 `enabled` 配置与设置页控制，director 保持默认行为；FWK core 页只保留 `.dsh` 设置与规则浏览；doctor 核心由 FWK core 装配，`doctor` 工具与 `/doctor` 命令共用同一份只读结构化报告；旧 `dafeiyu.capabilities` 配置不阻断启动、不再生效，并由启动日志与 doctor 报告陈旧键名。
+- 文档：[通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md)。审计报告 P1 第一条已标注撤回，其他审计发现保持待处理。
 
 ## 审查项
 

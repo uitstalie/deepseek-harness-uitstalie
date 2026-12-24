@@ -1,9 +1,10 @@
 /**
  * The persona-card row's editable fields, staged over the shared configuration form.
  *
- * The `persona-card` row keeps `active` and `maxBytes` volatile, so saving applies to the running
- * provider on the next write. The controller seeds its draft from the accepted snapshot, writes one
- * revision-fenced mutation for the fields that changed, and never mirrors the form's state.
+ * The `persona-card` row keeps `enabled`, `active`, and `maxBytes` volatile, so saving applies to
+ * the running provider on the next write. The controller seeds its draft from the accepted
+ * snapshot, writes one revision-fenced mutation for the fields that changed, and never mirrors
+ * the form's state.
  *
  * @module @deepseek-ai/dsh-client-ui-personality/settings
  */
@@ -14,6 +15,8 @@ import type { SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
 
 /** The `persona-card` row fields this page edits. */
 export interface PersonaCardRowConfig {
+  /** Whether the default-off persona card contribution is active; owned by this row's settings. */
+  enabled?: boolean
   /** Card id (file name without `.md`) used by sessions that never chose one; empty disables the section. */
   active?: string
   /** Injection budget for one card, in UTF-8 bytes. */
@@ -21,7 +24,7 @@ export interface PersonaCardRowConfig {
 }
 
 /** Every editable field, in render order. */
-export const PERSONA_CARD_SETTINGS_FIELDS = ['active', 'maxBytes'] as const
+export const PERSONA_CARD_SETTINGS_FIELDS = ['enabled', 'active', 'maxBytes'] as const
 
 /** One editable field. */
 export type PersonaCardSettingsField = (typeof PERSONA_CARD_SETTINGS_FIELDS)[number]
@@ -48,7 +51,7 @@ export interface PersonaCardSettingsState {
 type Draft = Record<PersonaCardSettingsField, string>
 
 /** The empty draft a row that has never written these fields shows. */
-const EMPTY: Draft = { active: '', maxBytes: '' }
+const EMPTY: Draft = { enabled: 'false', active: '', maxBytes: '' }
 
 /** The snapshot a deployment without the settings service reports: no form, writes refused. */
 const UNAVAILABLE: ConfigFormSnapshot<PersonaCardRowConfig> = Object.freeze({
@@ -65,6 +68,7 @@ function draftOf(snapshot: ConfigFormSnapshot<PersonaCardRowConfig>): Draft {
   const value = snapshot.value
   if (value === undefined) return { ...EMPTY }
   return {
+    enabled: value.enabled === true ? 'true' : 'false',
     active: value.active ?? '',
     maxBytes: value.maxBytes === undefined ? '' : String(value.maxBytes),
   }
@@ -159,7 +163,9 @@ export class PersonaCardSettingsController {
         operations.push({ op: 'unset', path: [field] })
         continue
       }
-      const value: string | number = field === 'maxBytes' ? Number(text) : text
+      let value: string | number | boolean = text
+      if (field === 'maxBytes') value = Number(text)
+      if (field === 'enabled') value = this.draft.enabled === 'true'
       operations.push({ op: 'set', path: [field], value })
     }
     return operations

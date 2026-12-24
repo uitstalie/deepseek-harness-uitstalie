@@ -3,26 +3,26 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/token-calculator/README.md
 /:
-  en: 0cce75f176a03af9
-  zh: b906a9c651c19fd1
+  en: 5049bb528789b768
+  zh: 034d8e14f3d50356
 /deepseek-ai-dsh-token-calculator:
   en: 524486d078b0b4e4
   zh: c77ec004daa14232
 /deepseek-ai-dsh-token-calculator/summary:
-  en: e755db2f646ef9f5
-  zh: 8ea733ea4de29cc0
+  en: fc54f62a68c4df51
+  zh: a9f89b7961370d0d
 /deepseek-ai-dsh-token-calculator/table-of-contents:
   en: 3a04aa72d8dd534e
   zh: 1c2862b240dccfd4
 /deepseek-ai-dsh-token-calculator/use-this-package:
-  en: ba941db72b5e4694
-  zh: a9f8399af77fbd20
+  en: f879f5a4005b0e0a
+  zh: 677b169a77274200
 /deepseek-ai-dsh-token-calculator/understand-the-implementation:
-  en: 631988ead3b3759d
-  zh: 80626dd350589a31
+  en: 2d83d709a4a06c03
+  zh: 8908d9b778393e8b
 /deepseek-ai-dsh-token-calculator/dev-note:
   en: 21c325e1a893b31d
-  zh: 24ef5218c62f84ab
+  zh: a22b375f029f2cb0
 /deepseek-ai-dsh-token-calculator/model-experience:
   en: 215e7ba838619b7b
   zh: 215e7ba838619b7b
@@ -33,11 +33,11 @@
   en: ca941f0a2f2f5e0a
   zh: a7974843551db53b
 /deepseek-ai-dsh-token-calculator/model-experience/the-count-tokens-tool/token-effect:
-  en: 20a3c6e4c8962564
-  zh: 20747ac284b489c7
+  en: 6a8821bd45cf4773
+  zh: 9db6a74fc999a9a8
 /deepseek-ai-dsh-token-calculator/model-experience/the-count-tokens-tool/kv-cache-effect:
-  en: 00d72e7a1c5ccf60
-  zh: 03d21c67bf9f2243
+  en: 54dbf7bb305bcae0
+  zh: 26a10f657a47e3c9
 /deepseek-ai-dsh-token-calculator/known-limitations-and-deferred-work:
   en: 49284323da2397ee
   zh: 929f8a4584f7d84c

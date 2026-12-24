@@ -15,8 +15,6 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import {
   Config as MemoryConfig,
   GLOBAL_MEMORY_STORE_PATH,
-  MEMORY_CAPABILITY_DESCRIPTION,
-  MEMORY_CAPABILITY_LABEL,
   MEMORY_PROMPT_ORDER,
   MEMORY_PROMPT_TEXT,
   createMemoryDocument,
@@ -70,15 +68,7 @@ test('registers an active root-scoped capability with the static global-memory s
   const mounted = await mount()
   const root = await createRoot(mounted)
 
-  expect(mounted.ctx.dafeiyu.status()).toEqual([{
-    id: 'memory',
-    present: true,
-    enabled: true,
-    state: 'active',
-    label: MEMORY_CAPABILITY_LABEL,
-    description: MEMORY_CAPABILITY_DESCRIPTION,
-    settings: { sectionId: 'memory', order: 190 },
-  }])
+  expect(mounted.ctx.dafeiyu.status()).toEqual([{ id: 'memory', state: 'active' }])
   const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))
   const section = assembly.sections.find(entry => entry.name === 'memory')
   expect(section?.text).toBe(MEMORY_PROMPT_TEXT)
@@ -254,6 +244,13 @@ test('unloading the provider removes the capability and its tools', async () => 
 
   expect(mounted.ctx.dafeiyu.status()).toEqual([])
   expect(mounted.ctx.tools.get('memory_write', root)).toBeUndefined()
+
+  const MemoryPlugin = await import('../src/api.ts')
+  await mounted.ctx.plugin(MemoryPlugin as never, {} as never)
+  await settle()
+  const restored = await createRoot(mounted, 'memory-restored')
+  expect(mounted.ctx.dafeiyu.status()).toEqual([{ id: 'memory', state: 'active' }])
+  expect(mounted.ctx.tools.get('memory_write', restored)).toBeDefined()
 })
 
 test('the legacy settings row still fails loudly when its window is invalid', () => {

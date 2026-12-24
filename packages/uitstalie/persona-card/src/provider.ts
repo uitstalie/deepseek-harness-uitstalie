@@ -15,7 +15,8 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { CapabilityContribution } from '@deepseek-ai/dsh-dafeiyu'
+import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
+import type {} from '@deepseek-ai/cordis-plugin-loader'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
@@ -31,7 +32,7 @@ import type { PersonaCard, PersonaResult } from './types.ts'
 
 /** Cordis plugin name. */
 export const name = 'persona-card'
-/** The organizer wires the contribution; commands are an optional human surface. */
+/** The organizer wires the contributions; commands are an optional human surface. */
 export const inject = ['dafeiyu']
 
 /** The directory under `$DSH_HOME` that holds `*.md` cards. */
@@ -47,6 +48,8 @@ const WATCH_DEBOUNCE_MS = 50
 
 /** Row configuration, accepting live references or plain test values. */
 export interface Config {
+  /** Whether the default-off persona card contribution is active; owned by this plugin row's settings. */
+  readonly enabled?: Volatile<boolean> | boolean | undefined
   /** Card id (file name without `.md`) used by sessions that never chose one; empty disables the section. */
   readonly active?: Volatile<string> | string | undefined
   /** Injection budget for one card, in UTF-8 bytes. */
@@ -55,6 +58,8 @@ export interface Config {
 
 /** Row configuration schema. */
 export const Config = z.object({
+  /** Whether the default-off persona card contribution is active; owned by this plugin row's settings. */
+  enabled: z.boolean().default(false).volatile(),
   /** Card id (file name without `.md`) used by sessions that never chose one; empty disables the section. */
   active: z.string().default('').volatile(),
   /** Injection budget for one card, in UTF-8 bytes. */
@@ -144,6 +149,7 @@ export const loadPersonaCards = async (
  * @param config - the row configuration.
  */
 export function apply(ctx: Context, config: Config): void {
+  const enabled = (): boolean => current(config.enabled) ?? false
   const active = (): string => current(config.active) ?? ''
   const maxBytes = (): number => current(config.maxBytes) ?? DEFAULT_PERSONA_MAX_BYTES
   const directory = join(resolveDshHome(), PERSONA_CARDS_DIRECTORY)
@@ -274,47 +280,55 @@ export function apply(ctx: Context, config: Config): void {
 
   void refresh().then(startWatch, startWatch)
 
-  const registration = ctx.dafeiyu.register({
-    id: 'persona',
-    contractVersion: 2,
-    label: 'Persona',
-    description: 'Role-play character card injected as one stable prompt section',
-    config: { active: active(), maxBytes: maxBytes() },
-    enabledByDefault: false,
-    create: async (): Promise<CapabilityContribution> => {
-      // The first assembly after activation must see the cards on disk, not the empty cache.
-      await refresh()
-      const sectionFor = (agent: Agent): PromptSection => ({
-        name: PERSONA_CARD_SECTION_NAME,
-        order: PERSONA_CARD_SECTION_ORDER,
-        text: () => textFor(String(agent.session.id)),
-      })
-      return {
-        scope: 'all',
-        promptSections: agent => [sectionFor(agent)],
-        tools: () => [personaStateTool(ctx, stateTarget)],
-        onAgentCreated: (agent: Agent) => {
-          const sessionId = String(agent.session.id)
-          agents.set(sessionId, new WeakRef(agent))
-          void refresh()
-          const record = state.read(sessionId, effectiveOf(sessionId))
-          if (record !== undefined) syncState(agent)
+  /** The default-off persona card contribution; this row's own `enabled` setting controls it. */
+  let personaRegistration: (() => void) | undefined
+  const syncPersonaContribution = (): void => {
+    if (disposed) return
+    if (enabled()) {
+      if (personaRegistration !== undefined) return
+      personaRegistration = ctx.dafeiyu.register({
+        id: 'persona',
+        create: async (): Promise<Contribution> => {
+          // The first assembly after activation must see the cards on disk, not the empty cache.
+          await refresh()
+          const sectionFor = (agent: Agent): PromptSection => ({
+            name: PERSONA_CARD_SECTION_NAME,
+            order: PERSONA_CARD_SECTION_ORDER,
+            text: () => textFor(String(agent.session.id)),
+          })
+          return {
+            scope: 'all',
+            promptSections: agent => [sectionFor(agent)],
+            tools: () => [personaStateTool(ctx, stateTarget)],
+            onAgentCreated: (agent: Agent) => {
+              const sessionId = String(agent.session.id)
+              agents.set(sessionId, new WeakRef(agent))
+              void refresh()
+              const record = state.read(sessionId, effectiveOf(sessionId))
+              if (record !== undefined) syncState(agent)
+            },
+          }
         },
-      }
-    },
-  })
-  ctx.effect(() => registration, 'persona-card.register()')
+      })
+      return
+    }
+    const registration = personaRegistration
+    personaRegistration = undefined
+    registration?.()
+  }
+  syncPersonaContribution()
+  ctx.on('loader/volatile-update', () => { syncPersonaContribution() })
+  ctx.effect(() => () => {
+    const registration = personaRegistration
+    personaRegistration = undefined
+    registration?.()
+  }, 'persona-card.persona-registration()')
 
-  // The director note is a session-level instruction, not a persona card face: its own capability
+  // The director note is a session-level instruction, not a persona card face: its own contribution
   // republishes it after every completed turn and when a new agent starts.
   const directorRegistration = ctx.dafeiyu.register({
     id: 'director',
-    contractVersion: 2,
-    label: 'Director note',
-    description: 'Session-level short instruction injected as one depth-0 message',
-    config: {},
-    enabledByDefault: true,
-    create: (): CapabilityContribution => ({
+    create: (): Contribution => ({
       scope: 'all',
       onTurnEnd: (input) => { syncDirector(input.session) },
       onAgentCreated: (agent) => { syncDirector(agent.session) },
@@ -322,7 +336,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   ctx.effect(() => directorRegistration, 'persona-card.director()')
 
-  // `/persona` is a human surface: like `/personality`, it is not gated by the capability switch.
+  // `/persona` and `/director` belong to this plugin row and follow its enable/disable lifecycle.
   const target: PersonaCommandTarget = {
     directory,
     cards: () => [...cards.cards.keys()].sort((left, right) => left.localeCompare(right)),

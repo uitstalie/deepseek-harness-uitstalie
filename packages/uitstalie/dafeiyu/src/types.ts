@@ -1,6 +1,6 @@
 /**
- * Public capability contract for the dafeiyu organizer: what a provider
- * declares, what the organizer passes back, and what `status()` reports.
+ * Public contribution contract for the dafeiyu organizer: what a provider
+ * registers, what the organizer passes back, and what `status()` reports.
  *
  * @module @deepseek-ai/dsh-dafeiyu/types
  */
@@ -11,82 +11,50 @@ import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 
-/** Where a v2 provider's own settings page sits in the settings navigation. */
-export interface CapabilitySettings {
-  /** Settings section the provider owns; the capability list opens it. */
-  readonly sectionId: string
-  /** Sort order inside the settings navigation. */
-  readonly order: number
-}
-
-/** What every capability contract version declares. */
-interface CapabilityProviderBase {
-  /** Stable capability name, for example `memory` or `personality`. */
+/** One contribution definition registered with the organizer. */
+export interface ContributionProvider {
+  /** Stable contribution name, for example `memory` or `store.rules`. */
   readonly id: string
-  /** Provider-owned configuration the organizer stores but never interprets. */
-  readonly config: unknown
   /**
-   * Build this capability's contribution. The organizer calls this once per
-   * enabled registration and waits for the returned promise before wiring it.
+   * Build this contribution. The organizer calls this once per registration
+   * and waits for the returned promise before wiring it. Returning `undefined`
+   * leaves the registration available but stopped until the next rebuild.
    * @param runtime - profile context and cancellation for this registration.
-   * @returns the contribution to wire and later dispose.
+   * @returns the contribution to wire and later dispose, or `undefined` to contribute nothing.
    */
-  create(runtime: CapabilityRuntime): CapabilityContribution | Promise<CapabilityContribution>
+  create(runtime: ContributionRuntime): Contribution | undefined | Promise<Contribution | undefined>
 }
 
-/** Contract version 1: a contribution with no UI metadata. */
-export interface CapabilityProviderV1 extends CapabilityProviderBase {
-  /** Contract version the provider implements; the organizer accepts `1` and `2`. */
-  readonly contractVersion: 1
-}
-
-/** Contract version 2: a contribution plus the metadata the capability list renders. */
-export interface CapabilityProviderV2 extends CapabilityProviderBase {
-  /** Contract version the provider implements; the organizer accepts `1` and `2`. */
-  readonly contractVersion: 2
-  /** Display name in the capability list. */
-  readonly label: string
-  /** One sentence describing what the capability does. */
-  readonly description: string
-  /** Gate value used when the organizer's configuration omits this capability. Defaults to `true`. */
-  readonly enabledByDefault?: boolean
-  /** The provider's own settings page, when it has one. */
-  readonly settings?: CapabilitySettings
-}
-
-/** One capability provider registered with the organizer. */
-export type CapabilityProvider = CapabilityProviderV1 | CapabilityProviderV2
-
-/** Execution environment of one capability registration. */
-export interface CapabilityRuntime {
+/** Execution environment of one contribution registration. */
+export interface ContributionRuntime {
   /** Profile-level context the provider may use for its own resources. */
   readonly ctx: Context
-  /** Aborted when the registration is removed or the organizer unloads. */
+  /** Aborted when the registration is removed, rebuilt, or the organizer unloads. */
   readonly signal: AbortSignal
 }
 
-/** What one enabled capability contributes to the composed agents. */
-export interface CapabilityContribution {
+/** What one active contribution adds to composed agents. */
+export interface Contribution {
   /**
    * Which agents receive the prompt sections and agent hooks; `root` skips
    * child agents, which also get these tools denied. Defaults to `all`.
    */
   readonly scope?: 'root' | 'all'
   /**
-   * Tools this capability registers once on the host tool registry while the
+   * Tools this contribution registers once on the host tool registry while the
    * registration is active. Every Agent inherits them, so a preset's
    * `tool-face` can hide them; a tool registered on an Agent's own scope could not.
-   * @returns the tools to register; registration errors fail this capability only.
+   * @returns the tools to register; registration errors fail this contribution only.
    */
   tools?(): readonly ToolDefinition[]
   /**
    * Prompt sections to register on one agent's context.
    * @param agent - the agent being wired.
-   * @returns the sections to register; registration errors fail this capability only.
+   * @returns the sections to register; registration errors fail this contribution only.
    */
   promptSections?(agent: Agent): readonly PromptSection[]
   /**
-   * Receive each agent this capability is wired to, for resources the two
+   * Receive each agent this contribution is wired to, for resources the two
    * registration hooks cannot express. The organizer calls this again for the
    * same Agent after a profile reload re-wires it, so the hook must be
    * idempotent and must not overwrite a durable user choice.
@@ -101,14 +69,14 @@ export interface CapabilityContribution {
    */
   onTurnEnd?(input: TurnEndInput): Promise<void> | void
   /**
-   * Release provider resources once; failures are logged and do not block other capabilities.
+   * Release provider resources once; failures are logged and do not block other contributions.
    * A returned promise is awaited before the organizer creates the next contribution for this
-   * capability, so an asynchronous release cannot overlap its successor's registrations.
+   * registration, so an asynchronous release cannot overlap its successor's registrations.
    */
   dispose?(): void | Promise<void>
 }
 
-/** One finished turn handed to a capability hook. */
+/** One finished turn handed to a contribution hook. */
 export interface TurnEndInput {
   /** Live agent that owns the session. */
   readonly agent: Agent
@@ -118,43 +86,29 @@ export interface TurnEndInput {
   readonly turn: number
   /** The committed `turn/end` event. */
   readonly event: SessionEvent<'turn/end'>
-  /** Aborted when the registration is removed or the organizer unloads. */
+  /** Aborted when the registration is removed, rebuilt, or the organizer unloads. */
   readonly signal: AbortSignal
 }
 
-/** One capability as observed through {@link Dafeiyu.status}. */
-export interface CapabilityStatus {
-  /** Capability id, registered or only configured. */
+/** One registration state as observed through {@link Dafeiyu.status}. */
+export interface ContributionStatus {
+  /** Contribution id from its registration. */
   readonly id: string
-  /** Whether a provider registered this id. */
-  readonly present: boolean
-  /** Whether the organizer's enable gate is open. */
-  readonly enabled: boolean
   /**
-   * Effective state. `missing` means the id is configured without a provider;
-   * `disabled` covers both a closed gate and a `create()` that has not settled.
+   * `starting` means `create()` has not settled; `active` means the contribution
+   * is wired; `failed` keeps the one-line failure summary; `stopped` means the
+   * registration is available but contributes nothing while draining, rebuilding,
+   * or after `create()` returned `undefined`.
    */
-  readonly state: 'active' | 'disabled' | 'missing' | 'failed'
+  readonly state: 'starting' | 'active' | 'failed' | 'stopped'
   /** One-line summary of the most recent failure, when the state is `failed`. */
   readonly failure?: string
-  /** Timestamp of the last completed turn dispatched to this capability. */
+  /** Timestamp of the last completed turn dispatched to this contribution. */
   readonly lastTurnAt?: number
-  /** Display name from a v2 descriptor; absent for v1 providers and missing ids. */
-  readonly label?: string
-  /** One-sentence description from a v2 descriptor. */
-  readonly description?: string
-  /** The provider's own settings page from a v2 descriptor. */
-  readonly settings?: CapabilitySettings
 }
 
-/** Per-capability organizer configuration. */
-export interface CapabilityConfig {
-  /** Whether the organizer creates and wires this capability. Absent means the provider default. */
-  enabled?: boolean
-}
+/** Contribution state union. */
+export type ContributionState = ContributionStatus['state']
 
-/** Organizer configuration as written in a profile row. */
-export interface Config {
-  /** Per-capability switches keyed by capability id; an absent entry means the provider default. */
-  capabilities?: Record<string, CapabilityConfig>
-}
+/** Organizer configuration as written in a profile row. The row accepts no options. */
+export interface Config {}

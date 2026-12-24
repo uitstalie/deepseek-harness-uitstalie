@@ -1,5 +1,5 @@
 ---
-description: "Host-side capability organizer: registry, live enable gate, capability-list metadata, completed-turn dispatch, failure isolation, and the read-only status Remote for capability providers."
+description: "Host-side contribution organizer: generic contribution registry, per-agent wiring, completed-turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot."
 kind: "package-reference"
 ---
 
@@ -9,9 +9,9 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dafeiyu` is the host-side organizer for optional capabilities such as memory and personality. It owns the capability registry, the enable gate, host tool registration, per-agent prompt wiring, completed-turn dispatch, failure isolation, disposal, and the read-only `remote.dafeiyu` status face, so a provider only declares what it contributes. Providers do not subscribe to lifecycle events, register tools, or edit the system prompt themselves; the organizer performs those steps once, with one decision for child agents and cancelled turns.
+`dafeiyu` is the host-side organizer for generic plugin contributions. It owns the contribution registry, host tool registration, per-agent prompt wiring, completed-turn dispatch, failure isolation, reload cleanup, disposal, and the read-only `status()` and `legacyConfig()` queries. It has no user-facing capability gate, no capability-list metadata, no enable switches, and no feature-specific rules: each provider decides from its own plugin configuration and lifecycle when to register or withdraw its contributions.
 
-It provides `ctx.dafeiyu` and has no model surface. The branch composition mounts it in the `web-app` layer before provider rows; providers declare `inject: ['dafeiyu']`.
+It provides `ctx.dafeiyu` and has no model surface of its own. The FWK core bundle mounts it before its provider rows; providers declare `inject: ['dafeiyu']`.
 
 ## Table of Contents
 
@@ -23,80 +23,50 @@ It provides `ctx.dafeiyu` and has no model surface. The branch composition mount
 
 ## Use this package
 
-Configure the organizer's gate in the same profile patch that mounts it:
+The organizer row takes no configuration fields:
 
 ```yaml
 - id: dafeiyu
   name: '@deepseek-ai/dsh-dafeiyu'
-  config:
-    capabilities:
-      memory: { enabled: true }
-      personality: { enabled: false }
-      jira: { enabled: true }
 ```
 
-An id absent from `capabilities` follows the provider's own default: `enabledByDefault` from a v2 descriptor, and `true` for every v1 provider. The gate is the organizer's runtime switch, not a way to unload a package: turning off a provider's Loader row removes the provider entirely and makes `status()` report that id as `missing`; closing the organizer gate keeps the provider loaded but disposes its contribution and stops wiring new agents.
-
-`capabilities` is a volatile configuration reference: a settings write to `capabilities.<id>.enabled` swaps the snapshot and the Loader emits `loader/volatile-update`, so the organizer tears the capability down or calls `create()` again without remounting any plugin row. A completed profile reload emits `app-boot/config-reload`; the organizer then disposes every contribution, waits for an asynchronous `dispose()` to settle before calling `create()` again for each open gate, and re-wires the agents it had already wired, with no per-capability diff — the reload may have changed any provider's configuration.
-
-A v2 provider registers its contribution together with the metadata the capability list renders:
+A provider registers one generic contribution and receives a disposer:
 
 ```text
 const off = ctx.dafeiyu.register({
-  id: 'memory',
-  contractVersion: 2,
-  label: 'Memory',
-  description: 'Session summaries, searchable history, and tiered forgetting',
-  enabledByDefault: true,
-  settings: { sectionId: 'memory', order: 180 },
-  config: resolvedProviderConfig,
+  id: 'example',
   async create(runtime) {
     return {
-      scope: 'root',
-      tools: () => memoryTools(runtime.ctx),
-      promptSections: () => [MEMORY_PROMPT_SECTION],
-      onTurnEnd: input => queueMemoryJob(runtime.ctx, input),
-      dispose: () => releaseProviderResources(),
+      scope: 'all',
+      tools: () => exampleTools(runtime.ctx),
+      promptSections: () => [EXAMPLE_PROMPT_SECTION],
+      onAgentCreated: agent => wireExample(agent),
+      onTurnEnd: input => observeTurn(input),
+      dispose: () => releaseExampleResources(),
     }
   },
 })
 ```
 
-`label` and `description` are required by contract version 2 and carry the list copy; `enabledByDefault` and `settings` are optional, and `settings.sectionId` names the provider's own settings page. A v1 descriptor keeps working with no UI metadata; the capability list then shows its id and state only.
+`register()` rejects an empty id, a duplicate id, or a missing `create` function with an error naming the contribution. `create()` runs immediately and may return a contribution, a promise, or `undefined`; `undefined` leaves the registration available but `stopped`. Calling the returned disposer removes the registration and releases its contribution, tools, prompt sections, and admitted hooks. A provider registers while its own plugin row is enabled and loaded and unregisters on unload or when its own configuration turns the feature off. There is no second organizer-level switch and no configuration field to flip one.
 
-`register()` rejects a duplicate id, a `contractVersion` other than `1` or `2`, and a v2 descriptor without a label or description, each with an error naming the capability. The service exposes two methods: `register(provider)` returns the disposer that removes the registration and its contributions, and `status()` returns one `CapabilityStatus` for every registered provider followed by configured ids that have no provider. `status()` is a synchronous snapshot; it never re-runs `create()` or reads the filesystem.
+`status()` returns one `ContributionStatus` per registered contribution in registration order: `id`, `state` (`starting`, `active`, `failed`, or `stopped`), an optional one-line `failure` summary, and an optional `lastTurnAt` timestamp. `status()` is a synchronous snapshot; it never reads disk and never re-runs `create()`. `legacyConfig()` returns the sorted dotted key names of any removed `dafeiyu.capabilities` data on the effective row configuration; only key names are returned, never the configured values.
 
-Upgrading a provider from contract version 1 to 2 is additive: `create()`, the contribution hooks, and the registration lifecycle stay exactly as they were; the descriptor gains `label` and `description`, and optionally `enabledByDefault` and `settings`. Both versions register side by side — the v1 provider keeps working and the capability list shows its id and state only — so the versions can move one provider at a time. Raising the declared version above 2 is different: the organizer rejects it by name until it lists that version, so an incompatible contract bump needs a new organizer first.
-
-The browser reads the same snapshot through the read-only Remote namespace:
-
-```text
-const statuses = await ctx.remote.dafeiyu.status()
-```
-
-| Gate layer | Source | When closed |
-|---|---|---|
-| Loader row | profile patch / plugin switch | The provider does not exist; `status()` reports `missing` |
-| Organizer gate | `config.capabilities.<id>.enabled` (volatile) | The provider exists, but its contribution is disposed and no new agent receives it; `status()` reports `disabled` |
-| Provider config | the provider's own Loader row | Interpreted only by the provider; the organizer never reads it |
+The row schema declares no fields. A legacy profile containing `dafeiyu.capabilities.<id>.enabled` still starts: the organizer ignores the stale keys, logs one startup warning naming them, and reports them through `legacyConfig()` for the doctor diagnostic. The stale keys no longer gate anything. Remove `dafeiyu.capabilities` from the profile and enable or disable each feature through the Plugins page or the plugin's own settings page.
 
 ## Understand the implementation
 
-`src/index.ts` is the `Dafeiyu` service, `src/types.ts` holds the provider, contribution, turn, and status types, and `src/remote.ts` is the read-only Remote face. The service retains one registration record per provider, containing the provider declaration, the resolved gate, an `AbortController`, the cached contribution, the last failure summary, the last turn timestamp, and the disposers for its host tools and its per-agent prompt sections.
+`src/index.ts` exports the `Dafeiyu` service, `src/api.ts` implements it, and `src/types.ts` holds the provider, contribution, runtime, turn, status, and configuration types.
 
-The registry validates and stores providers in registration order. `create()` runs once for an enabled registration as soon as `register()` is called; while a returned promise is unsettled, the registration has no contribution, `agent/created` waits for it, and `status()` reports `disabled`. When `create()` resolves, the registration becomes `active`; when it rejects, the record keeps a one-line failure summary and becomes `failed` with no automatic retry.
+Each registration retains its provider, an `AbortController`, a ready promise, the current contribution, the state and failure summary, the last turn timestamp, the host tool disposers, and one list of agent-level disposers per wired agent. `create()` starts as soon as `register()` is called. While its promise is unsettled the record reports `starting`; resolution publishes the contribution as `active`; rejection or a wiring, tool-registration, or turn-hook failure records the one-line failure summary as `failed` without stopping other contributions. A registration is never retried automatically.
 
-On `loader/volatile-update` the organizer re-reads the gate for every registration and reconciles only the ids whose value changed: closing a gate stops admission synchronously (state, generation bump, abort, ready settlement), waits for the turn hook it already admitted, then disposes its contribution and revokes its host tools and prompt sections; opening it installs a fresh controller and calls `create()` again. Other capabilities keep their contributions and their agents. Enabling a capability after agents exist does not retroactively wire those agents — only agents created afterwards receive the contribution.
+Tools are registered on the host tool registry, not on an individual agent, so a preset's `tool-face` can hide them; a preset cannot hide a tool registered on its own agent scope. Registration waits for running agents to go idle before replacing the host tool definitions, and publishes once the tool service appears when it was not yet available. A `root`-scoped contribution denies its host tools on child agents. Prompt sections are registered with `agent.ctx.systemPrompt.section`, their disposers are retained, and `onAgentCreated` runs last. A failure during wiring rolls back that agent's additions and marks that contribution failed without touching others.
 
-Every activation owns a generation, its controller and its ready resolver. A `create()` that settles under an older generation only disposes the contribution it created: it cannot publish over the newer activation, and its rejection cannot mark the newer generation failed. Gate toggles, reloads and retirement are serialized per registration, so two lifecycle steps cannot interleave.
+On every `turn/end` event, including aborted and errored turns, the organizer resolves the live agent, applies the scope filter, and calls each contribution's `onTurnEnd` serially within the session; different sessions dispatch in parallel. A hook failure is contained and recorded as that contribution's failure. A provider that only handles successful turns checks `input.event.data.reason.kind` itself.
 
-On `agent/created`, the organizer awaits every registration that is still settling and then wires each active capability whose scope matches the agent. Tools are registered on the host tool registry, not on the agent: a scope's own registrations are exempt from its tool restrictions, so a per-agent capability tool could never be stripped by an agent preset's `tool-face`. Registration waits for any agent that admitted the previous face to go idle, because replacing a definition under a running step would fail its next call as `UNKNOWN_TOOL`; when the tool registry has not settled yet, the organizer registers the tools as soon as the service appears. `scope: 'root'` denies those host tools on child agents, detected through the live agent registry (`ctx.agents.roots()`) because the runtime `Agent` handle does not expose a parent field. Prompt sections are registered with `agent.ctx.systemPrompt.section`, their disposers are retained, and `onAgentCreated` runs last. A provider failure during wiring rolls back that capability's additions for this agent and marks the capability failed without touching other capabilities.
+Every activation owns a generation, an abort controller, and a ready resolver. A superseded `create()` result only disposes what it created: it cannot publish over a newer activation or mark it failed. An `app-boot/config-reload` stops every registration synchronously and serializes retire-then-recreate per registration, awaiting asynchronous `dispose()` before creating again and re-wiring agents that were already wired; a busy agent is re-wired after its turn settles. Service unload and registration disposal abort admission, wait for admitted turn hooks, await the contribution disposer, and then revoke host tools and agent-level registrations.
 
-On `session/event` of `turn/end` — for every ending, including aborted, errored, blocked, max-token, interrupted and fork-closing turns — the organizer resolves the live agent with `ctx.agents.get(session.id)`, applies the same scope filter, and calls each `onTurnEnd` serially within the session; different sessions dispatch in parallel. A provider that only summarizes successful work checks `input.event.data.reason.kind` itself. Every hook failure is caught, summarized, and recorded as `failed`, and later capabilities still run.
-
-Disposal aborts every registration, waits for its admitted turn hooks and settling `create()` calls, then awaits each contribution's `dispose()`, runs the retained host-tool and agent-level disposers, and clears the registry. `register()`'s disposer follows the same path for one registration. A reload aborts and drains the old generation, awaits the old contribution's disposal before calling `create()` again, then re-wires the agents that were already wired and republishes the host tool face once they are idle.
-
-The Remote face mounts beside the service in the same row as `remote.dafeiyu`, publishes exactly one method (`status`), and never writes: the gate is the organizer's own profile configuration, written through the settings namespace of the `dafeiyu` row, not through this face.
+There is no `remote.dafeiyu` namespace and no browser status list. Health is read by the `doctor` package through `ctx.dafeiyu.status()` and `ctx.dafeiyu.legacyConfig()`.
 
 ## Model Experience
 
@@ -108,7 +78,7 @@ Nothing direct. The organizer registers no tool, prompt section, context source,
 
 #### Token effect
 
-Zero direct token effect. A wired capability adds only what its own provider declares; the organizer adds no wrapper text, schema, or message of its own.
+Zero direct token effect. A wired contribution adds only what its own provider declares; the organizer adds no wrapper text, schema, or message of its own.
 
 #### KV Cache effect
 
@@ -116,20 +86,16 @@ No effect of its own. The provider that contributes a stable prompt section or t
 
 ## Known Limitations and Deferred Work
 
-- **No settings page in this package** — the browser capability list lives in its own client package and links each v2 provider to its `settings.sectionId`; this package serves only the read-only status behind it.
-- **No retroactive wiring on enable** — disabling revokes a capability from agents immediately, but enabling only affects agents created afterwards.
-- **A settling registration reports `disabled`** — the four-state status contract has no pending value, so a registration whose `create()` promise has not settled reports `enabled: true` with `state: 'disabled'` until it becomes `active` or `failed`.
-- **Missing ids cannot know a provider default** — a configured id with no provider is reported with the gate value from configuration and `state: 'missing'`; there is no descriptor to ask for `enabledByDefault`.
-- **Shared names fail the later capability** — two capabilities that register the same tool or prompt-section name are not arbitrated; the later registration throws, that capability becomes `failed`, and the earlier one stays.
-- **Asynchronous disposal delays the next create** — `CapabilityContribution.dispose` may return a promise and the organizer awaits it before creating the replacement, so a release that never settles delays a reload; providers should bound their own cleanup.
+- **Registration after agent creation is not retroactive** — a contribution registered after an agent exists is wired only onto agents created afterwards; reloading the profile re-wires existing agents through `app-boot/config-reload`.
+- **Shared names fail the later contribution** — two contributions that register the same tool or prompt-section name are not arbitrated; the later registration fails, that contribution becomes `failed`, and the earlier one stays.
+- **Asynchronous disposal delays the next create** — `Contribution.dispose` may return a promise and the organizer awaits it before creating the replacement on reload, so a release that never settles delays it; providers should bound their own cleanup.
+- **A stopped registration is still listed** — `create()` returning `undefined` or a reload that is draining a registration reports `stopped`; the provider must call its disposer to remove the record.
 
 ### Dev Note
 
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-This Dev Note is non-authoritative working context: open questions and directions that are not decided. Shipped behavior and accepted rationale live in the sections above and in the package code.
-
-- **Whether a settling registration needs its own status value** — the current four-state contract reports `disabled` while `create()` is unsettled; a `pending` value would be a wire-visible status change and needs a consumer first.
+The organizer is deliberately feature-agnostic: feature names, configuration keys, plugin rows, and enable rules belong to the provider packages. The removed `capabilities` configuration is detected only to report stale names; no value under it is interpreted.
 
 </details>

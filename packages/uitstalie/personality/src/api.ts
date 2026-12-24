@@ -1,7 +1,7 @@
 /**
  * personality: the global personality capability.
  *
- * The provider registers one dafeiyu capability. It exposes the seat-selected
+ * The provider registers one dafeiyu contribution. It exposes the seat-selected
  * prompt sections — the profile or the two-line seat identity, the working
  * discipline, the output style for a dialogue seat, and the enabled writing
  * rules for every seat — and two model tools: read-only `personality_analyze`
@@ -24,7 +24,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import type { CapabilityContribution, CapabilityRuntime } from '@deepseek-ai/dsh-dafeiyu'
+import type { Contribution, ContributionRuntime } from '@deepseek-ai/dsh-dafeiyu'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import { personalityAnalyzeTool, personalityApplyTool } from './agent-tools.ts'
 import { seedGlobalPersonalityFiles } from './defaults.ts'
@@ -66,18 +66,6 @@ export const name = 'personality'
 /** The organizer, global store, filesystem, session reader, and prompt service. */
 export const inject = ['dafeiyu', 'dshStore', 'fs', 'sessionQuery', 'systemPrompt']
 
-/** Stable capability id this provider registers with the organizer. */
-export const PERSONALITY_CAPABILITY_ID = 'personality'
-
-/** Contract version the provider implements. */
-export const PERSONALITY_CONTRACT_VERSION = 2
-
-/** Display name in the organizer's capability list. */
-export const PERSONALITY_CAPABILITY_LABEL = 'Personality'
-
-/** One-sentence capability-list description. */
-export const PERSONALITY_CAPABILITY_DESCRIPTION = 'User-owned profile, output style, and writing rules with explicit analysis and confirmed apply'
-
 export { DEFAULT_AGENT_NAME } from './name-default.ts'
 
 /** Plugin config: the name the identity templates interpolate. */
@@ -109,7 +97,7 @@ interface PromptBundle {
 }
 
 /**
- * Register the global personality capability and the identity-name variable.
+ * Register the global personality contribution and the identity-name variable.
  *
  * The variable is the only configuration the capability contributes to the
  * prompt: it resolves `{{name}}` in the deployment persona templates.
@@ -122,11 +110,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     ? DEFAULT_AGENT_NAME
     : config.name.trim())
   const registration = ctx.dafeiyu.register({
-    id: PERSONALITY_CAPABILITY_ID,
-    contractVersion: PERSONALITY_CONTRACT_VERSION,
-    label: PERSONALITY_CAPABILITY_LABEL,
-    description: PERSONALITY_CAPABILITY_DESCRIPTION,
-    config: {},
+    id: 'personality',
     create: runtime => createContribution(ctx, runtime, links),
   })
   ctx.effect(() => registration, 'personality.register()')
@@ -138,9 +122,9 @@ export function apply(ctx: Context, config: Config = {}): void {
 /** Build the contribution; activation migrates and seeds before any agent exists. */
 async function createContribution(
   ctx: Context,
-  runtime: CapabilityRuntime,
+  runtime: ContributionRuntime,
   links: Readonly<Record<OutputStyleRole, OutputStyleSlot>>,
-): Promise<CapabilityContribution> {
+): Promise<Contribution> {
   try {
     await migrateLegacyPersonality(ctx, runtime.signal)
   } catch (error: unknown) {

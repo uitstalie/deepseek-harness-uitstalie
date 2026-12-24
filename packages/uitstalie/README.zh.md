@@ -27,8 +27,9 @@ kind: "package-group"
 | 包 | 职责 | ctx 键或挂载面 |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.zh.md) | 把注册的常驻上下文来源（首先是 `.dsh/rules`）追加到原生指令基线 | `ctx.agentContextSources` |
-| [`dafeiyu`](dafeiyu/README.zh.md) | 能力组织者：注册表、启用门、按 agent（智能体）接线、轮次分发与失败隔离 | `ctx.dafeiyu` |
-| [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：能力页与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
+| [`dafeiyu`](dafeiyu/README.zh.md) | 通用贡献组织者：注册表、按 agent（智能体）接线、轮次分发、失败隔离、重载清理与只读健康快照；无功能门或配置 | `ctx.dafeiyu` |
+| [`doctor`](doctor/README.zh.md) | 自研插件包的只读诊断：`doctor` 工具与 `/doctor` 共用同一份结构化健康报告 | `ctx.dafeiyu` 贡献；`/doctor` 命令 |
+| [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者、doctor 诊断与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
 | [`feature`](feature/README.zh.md) | 分支功能开关：单一定义点承载每项新增的构建期层与运行期层 | `ctx.feature` |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
 | [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup`，不声明依赖边 | `dsh.bundle.patch` 行 |
@@ -42,11 +43,11 @@ kind: "package-group"
 | [`personality-bundle`](personality-bundle/README.zh.md) | 大肥鱼 personality 自研内置插件 bundle：组合 `personality`、`ui-personality` 与 `persona-card`，依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`store-atom`](store-atom/README.zh.md) | `.dsh` 存储原子：`dshStore` 基础接口，含项目根发现、路径围栏、`rules`、`skills` 与 `projects` 命名空间撰写校验、工作区规则发现与带版本守卫的读写 | `ctx.dshStore` |
 | [`system-environment`](system-environment/README.zh.md) | 宿主环境原子：平台事实、路径拼写与比较、环境变量查找，以及用户 home 与 Harness home | `ctx.systemEnvironment` |
-| [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器内部包：内置 byte-level BPE 分词器、受能力门控制的 `count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
+| [`token-calculator`](token-calculator/README.zh.md) | 离线 DeepSeek V4 token 计算器内部包：内置 byte-level BPE 分词器、`count_tokens` 工具，以及用于提示词预算的 `/tokens` 命令 | 注册到 `ctx.dafeiyu` |
 | [`token-calculator-bundle`](token-calculator-bundle/README.zh.md) | FWK token calculator 自研内置插件 bundle：组合 `token-calculator` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`tool-dsh-store`](tool-dsh-store/README.zh.md) | 面向模型的 `.dsh` 领域工具（`manage_rules`、`manage_skills` 与 `workspace_index`），以及基于存储原子的只读 rules Remote | `ctx.dshStore` 消费方 |
 | [`tool-writing-lint`](tool-writing-lint/README.zh.md) | 注册 `writing_lint` 工具，对指定文件运行内置写作检查器，并通过自带读取器读取用户写作规则 | 注册到 `ctx.tools` |
-| [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK core bundle 页：能力列表、组织者开关与提供方插件页链接 | `plugins.bundle.config` |
+| [`ui-dafeiyu`](ui-dafeiyu/README.zh.md) | FWK core bundle 页外壳：承载 `.dsh` 规则与存储配置段；无能力列表或组织者开关 | `plugins.bundle.config` |
 | [`ui-memory`](ui-memory/README.zh.md) | memory 插件页：编辑 provider 的 volatile 窗口、保留会话数、预算与摘要模型字段 | `plugins.bundle.config` |
 | [`ui-personality`](ui-personality/README.zh.md) | 由 personality Remote 命名空间与配置表单支撑的 personality bundle 页，含输出风格、写作规则与角色卡标签页 | `plugins.bundle.config` |
 | [`ui-models-dev`](ui-models-dev/README.zh.md) | bundle 配置页：浏览目录并把选中的提供商物化为 `llm-plus` 路由 | `plugins.bundle.config` |
@@ -64,7 +65,7 @@ kind: "package-group"
 - [记忆层设计](../../goal/memory.md)：`dsh-memory` 背后的遗忘窗口、`.dsh/memory` 存储、摘要分层与工具面。
 - [角色扮演 persona 卡设计](../../goal/persona.md)：助手侧卡格式、CCv2/V3 安全导入与部署 persona 的边界。
 - [人格层重写设计](../../docs/design/dafeiyu-personality-plugin.zh.md)：`dsh-personality` 背后的全局档案、输出风格、写作规则与 analyze/apply 工具。
-- [能力组织者设计](../../goal/dafeiyu.md)：`dafeiyu` 为其 provider 定义的注册表、启用门与接线约定。
+- [通用贡献组织者与 doctor 设计](../../docs/design/v4.5/contribution-organizer-and-doctor.zh.md)：通用贡献接口、各插件自管开关、旧配置策略与只读 doctor 双入口。
 - [规则与指令来源](../../goal/rules.md)：`.dsh/rules` 如何经指令 seam 进入模型。
 - [.dsh 目录插件设计](../../goal/dsh-dir-plugin.md)：`dsh-tool-dsh-store` 背后的存储接口、命名空间校验与领域工具。
 - [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)：`llm-plus` 实现的、`models-dev` 为其解析路由的消息、请求与流式分片约定。

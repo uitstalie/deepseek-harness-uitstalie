@@ -84,7 +84,8 @@ export type WritingRulesKey = keyof typeof enWritingRules
 export const enPersonaCard = {
   nav: 'Persona card',
   title: 'Persona card',
-  intro: 'The role-play card injected as a stable prompt section. The capability stays off by default; choose an active card or select one per session with /persona.',
+  intro: 'The role-play card injected as a stable prompt section. It stays off by default; enable it here, choose an active card, or select one per session with /persona.',
+  fieldEnabled: 'Enable persona card',
   fieldActive: 'Active card id',
   placeholderActive: 'empty disables the card section',
   fieldMaxBytes: 'Injection budget (bytes)',
@@ -581,7 +582,8 @@ export const ptWritingRules: { [Key in WritingRulesKey]: string } = {
 export const zhPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: '角色卡',
   title: '角色卡',
-  intro: '作为稳定提示词段注入的角色扮演角色卡。该能力默认关闭；填写启用角色卡或在会话中用 /persona 选择。',
+  intro: '作为稳定提示词段注入的角色扮演角色卡。该能力默认关闭；在此启用，填写默认角色卡或在会话中用 /persona 选择。',
+  fieldEnabled: '启用角色卡',
   fieldActive: '启用角色卡 id',
   placeholderActive: '留空停用角色卡段',
   fieldMaxBytes: '注入预算（字节）',
@@ -599,7 +601,8 @@ export const zhPersonaCard: { [Key in PersonaCardKey]: string } = {
 export const jaPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'ペルソナカード',
   title: 'ペルソナカード',
-  intro: '安定したプロンプトセクションとして注入されるロールプレイ用カードです。この機能は既定で無効です。有効なカードを指定するか、セッションで /persona を使って選択します。',
+  intro: '安定したプロンプトセクションとして注入されるロールプレイ用カードです。この機能は既定で無効です。ここで有効にして、既定のカードを指定するか、セッションで /persona を使って選択します。',
+  fieldEnabled: 'ペルソナカードを有効にする',
   fieldActive: '有効なカード ID',
   placeholderActive: '空にするとカードセクションを無効にします',
   fieldMaxBytes: '注入予算（バイト）',
@@ -617,7 +620,8 @@ export const jaPersonaCard: { [Key in PersonaCardKey]: string } = {
 export const esPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'Tarjeta de personaje',
   title: 'Tarjeta de personaje',
-  intro: 'La tarjeta de rol que se inyecta como sección de prompt estable. La capacidad permanece desactivada de forma predeterminada; elige una tarjeta activa o selecciona una por sesión con /persona.',
+  intro: 'La tarjeta de rol que se inyecta como sección de prompt estable. Permanece desactivada de forma predeterminada; actívala aquí, elige una tarjeta activa o selecciona una por sesión con /persona.',
+  fieldEnabled: 'Activar tarjeta de personaje',
   fieldActive: 'Id de la tarjeta activa',
   placeholderActive: 'vacío desactiva la sección de tarjeta',
   fieldMaxBytes: 'Presupuesto de inyección (bytes)',
@@ -635,7 +639,8 @@ export const esPersonaCard: { [Key in PersonaCardKey]: string } = {
 export const frPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'Carte de personnage',
   title: 'Carte de personnage',
-  intro: 'La carte de jeu de rôle injectée comme section de prompt stable. La capacité reste désactivée par défaut ; choisissez une carte active ou sélectionnez-en une par session avec /persona.',
+  intro: 'La carte de jeu de rôle injectée comme section de prompt stable. Elle reste désactivée par défaut ; activez-la ici, choisissez une carte active ou sélectionnez-en une par session avec /persona.',
+  fieldEnabled: 'Activer la carte de personnage',
   fieldActive: 'Id de la carte active',
   placeholderActive: 'vide désactive la section de carte',
   fieldMaxBytes: 'Budget d’injection (octets)',
@@ -653,7 +658,8 @@ export const frPersonaCard: { [Key in PersonaCardKey]: string } = {
 export const dePersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'Persona-Karte',
   title: 'Persona-Karte',
-  intro: 'Die Rollenspielkarte, die als stabiler Prompt-Abschnitt injiziert wird. Die Fähigkeit bleibt standardmäßig deaktiviert; wählen Sie eine aktive Karte oder je Sitzung eine mit /persona.',
+  intro: 'Die Rollenspielkarte, die als stabiler Prompt-Abschnitt injiziert wird. Sie bleibt standardmäßig deaktiviert; aktivieren Sie sie hier, wählen Sie eine aktive Karte oder je Sitzung eine mit /persona.',
+  fieldEnabled: 'Persona-Karte aktivieren',
   fieldActive: 'ID der aktiven Karte',
   placeholderActive: 'leer deaktiviert den Kartenabschnitt',
   fieldMaxBytes: 'Injektionsbudget (Bytes)',
@@ -671,7 +677,8 @@ export const dePersonaCard: { [Key in PersonaCardKey]: string } = {
 export const ruPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'Карта персонажа',
   title: 'Карта персонажа',
-  intro: 'Карта для ролевой игры, внедряемая как стабильный раздел промпта. Возможность по умолчанию отключена; задайте активную карту или выберите её в сессии через /persona.',
+  intro: 'Карта для ролевой игры, внедряемая как стабильный раздел промпта. По умолчанию она отключена; включите её здесь, задайте активную карту или выберите её в сессии через /persona.',
+  fieldEnabled: 'Включить карту персонажа',
   fieldActive: 'ID активной карты',
   placeholderActive: 'пустое значение отключает раздел карты',
   fieldMaxBytes: 'Бюджет внедрения (байт)',
@@ -689,7 +696,8 @@ export const ruPersonaCard: { [Key in PersonaCardKey]: string } = {
 export const ptPersonaCard: { [Key in PersonaCardKey]: string } = {
   nav: 'Cartão de persona',
   title: 'Cartão de persona',
-  intro: 'O cartão de RPG injetado como uma seção estável do prompt. O recurso permanece desativado por padrão; escolha um cartão ativo ou selecione um por sessão com /persona.',
+  intro: 'O cartão de RPG injetado como uma seção estável do prompt. Ele permanece desativado por padrão; ative-o aqui, escolha um cartão ativo ou selecione um por sessão com /persona.',
+  fieldEnabled: 'Ativar cartão de persona',
   fieldActive: 'ID do cartão ativo',
   placeholderActive: 'vazio desativa a seção do cartão',
   fieldMaxBytes: 'Orçamento de injeção (bytes)',
