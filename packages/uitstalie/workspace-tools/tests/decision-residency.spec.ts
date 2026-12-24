@@ -93,8 +93,11 @@ function rowOf(spec: RowSpec): DecisionRecord {
  */
 async function seedLedger(rows: readonly DecisionRecord[]): Promise<void> {
   const text = rows.map(row => JSON.stringify(row)).join('\n') + '\n'
-  await mounted.ctx.dshStore.writeFile(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, text, {
+  const path = `workspaces/${String(workspace.id)}/decisions/log.jsonl`
+  const read = await mounted.ctx.dshStore.readFile(undefined, path, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, text, {
     scope: 'global',
+    ...read.version === undefined ? {} : { expected: read.version },
   })
 }
 
@@ -130,7 +133,7 @@ function taskOf(taskId: string, status: TaskRecord['status'], updatedAt: string)
  * @param updatedAt - instant the task last changed.
  */
 async function seedTask(taskId: string, status: TaskRecord['status'], updatedAt: string): Promise<void> {
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined,
     `workspaces/${String(workspace.id)}/tasks/${taskId}.json`,
     JSON.stringify(taskOf(taskId, status, updatedAt), undefined, 2),
@@ -290,10 +293,10 @@ test('the mounted config sets the bounds a read applies', async () => {
   const logText = (await mounted.ctx.dshStore.readFile(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, {
     scope: 'global',
   })).text ?? ''
-  await tuned.ctx.dshStore.writeFile(undefined, `workspaces/${String(tunedWorkspace.id)}/decisions/log.jsonl`, logText, {
+  await tuned.ctx.dshStore.writeObserved(undefined, `workspaces/${String(tunedWorkspace.id)}/decisions/log.jsonl`, logText, {
     scope: 'global',
   })
-  await tuned.ctx.dshStore.writeFile(undefined, `workspaces/${String(tunedWorkspace.id)}/tasks/task-closed.json`, JSON.stringify(taskOf('task-closed', 'done', ago(1))), {
+  await tuned.ctx.dshStore.writeObserved(undefined, `workspaces/${String(tunedWorkspace.id)}/tasks/task-closed.json`, JSON.stringify(taskOf('task-closed', 'done', ago(1))), {
     scope: 'global',
   })
 

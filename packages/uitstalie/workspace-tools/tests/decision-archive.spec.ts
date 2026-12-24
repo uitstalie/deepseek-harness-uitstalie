@@ -74,7 +74,10 @@ function record(relative: string): string {
 async function seedDecision(row: DecisionRecord, task?: TaskRecord): Promise<void> {
   const ledger = await readDecisionLog(mounted.ctx, String(workspace.id))
   const text = `${ledger.text}${ledger.text === '' || ledger.text.endsWith('\n') ? '' : '\n'}${JSON.stringify(row)}\n`
-  await mounted.ctx.dshStore.writeFile(undefined, decisionLogPath(String(workspace.id)), text, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(undefined, decisionLogPath(String(workspace.id)), text, {
+    scope: 'global',
+    ...ledger.version === undefined ? {} : { expected: ledger.version },
+  })
   if (task !== undefined) {
     await seedRecord(mounted, `workspaces/${String(workspace.id)}/tasks/${task.taskId}.json`, task)
   }
@@ -193,11 +196,14 @@ describe('decision segments', () => {
     // not rewritten yet, so the same row is in both places.
     const segment = await readFile(record(`workspaces/${String(workspace.id)}/decisions/2026-10.jsonl`), 'utf8')
     const ledger = await readDecisionLog(mounted.ctx, String(workspace.id))
-    await mounted.ctx.dshStore.writeFile(
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
       decisionLogPath(String(workspace.id)),
       `${segment}${ledger.text}`,
-      { scope: 'global' },
+      {
+        scope: 'global',
+        ...ledger.version === undefined ? {} : { expected: ledger.version },
+      },
     )
 
     const merged = await readDecisionLedger(mounted.ctx, String(workspace.id))
@@ -283,7 +289,7 @@ describe('decision segments', () => {
     await seedDecision(rowOf('decision-oct', '2026-10-10T00:00:00.000Z', 'task-oct'), taskOf('task-oct', 'done', '2026-10-12T00:00:00.000Z'))
     const path = record(`workspaces/${String(workspace.id)}/decisions/2026-10.jsonl`)
     const stranger = JSON.stringify({ ...rowOf('decision-crash', '2026-10-01T00:00:00.000Z'), result: 'failed' })
-    await mounted.ctx.dshStore.writeFile(undefined, decisionSegmentPath(String(workspace.id), '2026-10'), stranger, { scope: 'global' })
+    await mounted.ctx.dshStore.writeObserved(undefined, decisionSegmentPath(String(workspace.id), '2026-10'), stranger, { scope: 'global' })
 
     await segmentDecisionLedger(mounted.ctx, String(workspace.id), {
       policy: { residentClosedRows: 0, pointerTtlDays: 7 },

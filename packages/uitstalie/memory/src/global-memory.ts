@@ -537,7 +537,7 @@ async function writeGlobalDocument(
 ): Promise<{ readonly path: string; readonly version?: string }> {
   const text = renderGlobalMemoryDocument(document)
   assertGlobalBudget(text)
-  const written = await ctx.dshStore.writeFile(undefined, GLOBAL_MEMORY_STORE_PATH, text, {
+  const written = await ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_STORE_PATH, text, {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },
@@ -556,7 +556,7 @@ async function writeGlobalArchive(
   signal: AbortSignal | undefined,
 ): Promise<{ readonly path: string; readonly version?: string }> {
   const text = renderGlobalArchiveDocument(document)
-  const written = await ctx.dshStore.writeFile(undefined, GLOBAL_MEMORY_ARCHIVE_STORE_PATH, text, {
+  const written = await ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_ARCHIVE_STORE_PATH, text, {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },
@@ -569,7 +569,9 @@ async function writeGlobalArchive(
 
 /** Whether one store failure is the version guard refusing a concurrent write. */
 function isStaleWrite(error: unknown): boolean {
-  return error instanceof FsError && error.code === 'FS_STALE_VERSION'
+  return error instanceof FsError
+    && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_ALREADY_EXISTS'
+      || error.code === 'FS_NOT_FOUND' || error.code === 'FS_NOT_OBSERVED')
 }
 
 /**

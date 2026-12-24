@@ -210,7 +210,7 @@ export async function segmentDecisionLedger(
     if (existing.records.some(row => row.id === record.id)) continue
     const separator = existing.text === '' || existing.text.endsWith('\n') ? '' : '\n'
     const text = `${existing.text}${separator}${JSON.stringify(record)}\n`
-    await ctx.dshStore.writeFile(undefined, path, text, {
+    await ctx.dshStore.writeObserved(undefined, path, text, {
       scope: 'global',
       ...existing.version === undefined ? {} : { expected: existing.version },
       ...options.signal === undefined ? {} : { signal: options.signal },
@@ -242,13 +242,13 @@ export async function segmentDecisionLedger(
     scope: 'global',
     ...options.signal === undefined ? {} : { signal: options.signal },
   })
-  await ctx.dshStore.writeFile(undefined, indexPath, `${JSON.stringify(next, undefined, 2)}\n`, {
+  await ctx.dshStore.writeObserved(undefined, indexPath, `${JSON.stringify(next, undefined, 2)}\n`, {
     scope: 'global',
     ...previousIndex.version === undefined ? {} : { expected: previousIndex.version },
     ...options.signal === undefined ? {} : { signal: options.signal },
   })
   if (moving.length > 0) {
-    await ctx.dshStore.writeFile(undefined, decisionLogPath(workspaceId), renderLedger(withoutMoving), {
+    await ctx.dshStore.writeObserved(undefined, decisionLogPath(workspaceId), renderLedger(withoutMoving), {
       scope: 'global',
       ...log.version === undefined ? {} : { expected: log.version },
       ...options.signal === undefined ? {} : { signal: options.signal },

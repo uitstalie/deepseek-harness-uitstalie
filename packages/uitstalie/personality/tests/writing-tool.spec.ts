@@ -165,8 +165,8 @@ test('rejects a duplicate id and an unknown id', async () => {
 
 test('retries one stale write after a fresh read and then succeeds', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const original = ctx.dshStore.writeFile.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeFile')
+  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
     .mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
     .mockImplementation(original)
 
@@ -179,7 +179,7 @@ test('retries one stale write after a fresh read and then succeeds', async () =>
 
 test('reports a second stale write without overwriting the file', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const write = vi.spyOn(ctx.dshStore, 'writeFile')
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
     .mockRejectedValue(new FsError('stale', 'FS_STALE_VERSION'))
 
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
@@ -190,7 +190,7 @@ test('reports a second stale write without overwriting the file', async () => {
 })
 
 test('reports a non-Error write failure as its string form', async () => {
-  vi.spyOn(ctx.dshStore, 'writeFile').mockRejectedValue('store offline')
+  vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValue('store offline')
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(added.ok).toBe(false)
   expect(added.error).toBe('store offline')
@@ -198,8 +198,8 @@ test('reports a non-Error write failure as its string form', async () => {
 
 test('retries FS_NOT_OBSERVED once like a stale version', async () => {
   await seed([rule('no-em-dash', 'No em dash.', 10)])
-  const original = ctx.dshStore.writeFile.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeFile')
+  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
     .mockRejectedValueOnce(new FsError('not observed', 'FS_NOT_OBSERVED'))
     .mockImplementation(original)
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
@@ -208,7 +208,7 @@ test('retries FS_NOT_OBSERVED once like a stale version', async () => {
 })
 
 test('reports a different FsError code without retrying', async () => {
-  const write = vi.spyOn(ctx.dshStore, 'writeFile').mockRejectedValueOnce(new FsError('missing', 'FS_NOT_FOUND'))
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValueOnce(new FsError('missing', 'FS_NOT_FOUND'))
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(write).toHaveBeenCalledTimes(1)
   expect(added.ok).toBe(false)
@@ -232,7 +232,7 @@ test('renders success, preview, and failure reports', () => {
 })
 
 test('omits the version when the store reports none after a write', async () => {
-  vi.spyOn(ctx.dshStore, 'writeFile').mockResolvedValueOnce({ path: 'personality/WRITING_RULES.yaml' })
+  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'personality/WRITING_RULES.yaml' })
   const added = await runWritingRuleAction(ctx, { action: 'add', text: 'Use active voice.' }, signal)
   expect(added.ok).toBe(true)
   expect(added.version).toBeUndefined()

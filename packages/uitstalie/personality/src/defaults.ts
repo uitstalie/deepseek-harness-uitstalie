@@ -82,7 +82,7 @@ export async function seedGlobalPersonalityFiles(ctx: Context, signal?: AbortSig
       ...signal === undefined ? {} : { signal },
     })
     if (current.text !== undefined) continue
-    await ctx.dshStore.writeFile(undefined, path, text, {
+    await ctx.dshStore.createFile(undefined, path, text, {
       scope: 'global',
       ...signal === undefined ? {} : { signal },
     })

@@ -27,6 +27,8 @@ kind: "package-bundle"
 
 `dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、工具、agent 或回合钩子、disposer 与作用域）。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
 
+**fwk-core 存储写默认条件写，无条件覆盖不是受支持路径。** `store-atom` 用 `createIfAbsent` 创建，只按观察到的 `expected` 版本走 `replaceIfVersion` 替换，文件删除也只按观察到的版本执行；规则与技能的撰写经过带校验与查重的领域原子，通用文件工具或原始 `ctx.fs` 变更不能绕过该边界。`workspace_index` 在写入任何生成文件或标记之前校验模型完整性：挂载的 `workspaceRegistry` 抛错或必需扫描失败时显式失败。
+
 profile 里遗留的 `dafeiyu.capabilities` 配置会被忽略而不是生效：组织者在启动时告警一次陈旧键名，并把它作为 `legacy-capability-config` 暴露给 doctor 报告。从 profile 删除陈旧键；启用或停用功能使用 Plugins 页或所属插件自己的设置。
 
 源码构建把 bundle tarball 及其条目写入 `plugin-packages/bundled-plugins.json`；源码检出把同一 bundle 解析为 `link:` 工作区目录，打包安装从 profile 自有 tarball 副本安装。已有 Web/Desktop profile 在已记录 models bundle 的迁移中只新增 core bundle。

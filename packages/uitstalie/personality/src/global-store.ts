@@ -300,7 +300,7 @@ export async function writeGlobalPersonality(
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
   const text = renderPersonalityDocument(document)
-  const written = await ctx.dshStore.writeFile(undefined, PERSONALITY_STORE_PATH, text, {
+  const written = await ctx.dshStore.writeObserved(undefined, PERSONALITY_STORE_PATH, text, {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },
@@ -514,7 +514,9 @@ function asRecord(value: unknown, subject: string): Record<string, unknown> {
 
 /** Whether one write failure means the observed version is stale. */
 function isStaleWrite(error: unknown): boolean {
-  return error instanceof FsError && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_OBSERVED')
+  return error instanceof FsError
+    && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_OBSERVED'
+      || error.code === 'FS_ALREADY_EXISTS')
 }
 
 /** UTC timestamp safe as a Windows file name. */

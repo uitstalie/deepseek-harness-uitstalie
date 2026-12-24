@@ -270,7 +270,7 @@ test('the seam answers which turns of a Session decided something', async () => 
 test('a row written before the Session existed does not put it in doubt', async () => {
   const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  await mounted.ctx.dshStore.writeFile(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
+  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
     id: 'decision-predates',
     at: '2026-11-01T00:00:00.000Z',
     request: 'a row from before this Session',
@@ -299,7 +299,7 @@ test('a row that names no turn makes the answer unsure instead of empty', async 
   const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
   // A row from a build that recorded the dispatcher but not its turn.
-  await mounted.ctx.dshStore.writeFile(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
+  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
     id: 'decision-untimed',
     at: '2026-11-01T00:00:00.000Z',
     request: 'an untimed dispatch',
@@ -320,7 +320,7 @@ test('a row that names no turn makes the answer unsure instead of empty', async 
 test('a row that names no dispatcher makes the answer unsure for every Session', async () => {
   const seam = mounted.ctx.get('workspaceDecisions') as DecisionsSeam | undefined
   if (seam === undefined) throw new Error('the toolset must publish the decision seam')
-  await mounted.ctx.dshStore.writeFile(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
+  await mounted.ctx.dshStore.writeObserved(undefined, `workspaces/${String(workspace.id)}/decisions/log.jsonl`, `${JSON.stringify({
     id: 'decision-anonymous',
     at: '2026-11-01T00:00:00.000Z',
     request: 'a pre-dispatcher row',
@@ -377,7 +377,7 @@ test('a row written before the dispatcher fields existed stays readable and carr
     result: 'pending',
     pointer: { sessionId: 'older-target' },
   })
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined,
     `workspaces/${String(workspace.id)}/decisions/log.jsonl`,
     `${legacyLine}\n`,

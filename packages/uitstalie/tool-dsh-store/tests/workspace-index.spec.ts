@@ -98,6 +98,7 @@ async function mount(
     readonly capabilities?: Record<string, { readonly enabled: boolean }>
     readonly mode?: 'read-only' | 'workspace-write'
     readonly indexRoot?: string
+    readonly withoutRegistry?: boolean
   } = {},
 ): Promise<{ ctx: Context; agent: Agent; harness: AgentLoopTestHarness }> {
   const ctx = new Context()
@@ -107,10 +108,12 @@ async function mount(
   if (options.mode !== undefined) await ctx.plugin(SandboxPolicyService, { mode: options.mode, workspaceRoot: cwd })
   const harness = await mountAgentLoopTestHarness(ctx)
   await ctx.plugin(StoreAtom, {})
-  ctx.provide('workspaceRegistry', {
-    list: () => registry.map(item => ({ id: item.id, path: item.path, title: item.path })),
-    get: () => undefined,
-  } as never)
+  if (options.withoutRegistry !== true) {
+    ctx.provide('workspaceRegistry', {
+      list: () => registry.map(item => ({ id: item.id, path: item.path, title: item.path })),
+      get: () => undefined,
+    } as never)
+  }
   await ctx.plugin(Dafeiyu, options.capabilities === undefined ? {} : { capabilities: options.capabilities })
   await ctx.plugin(Store, { indexRoot: options.indexRoot ?? home })
   const agent = await harness.create(SessionId(`wi-${++callCounter}`), {}, { cwd })
@@ -477,4 +480,72 @@ test('read-only sessions refuse refresh through the shared sandbox marker', asyn
   expect(result.isError).toBe(true)
   expect(text(result)).toContain('[sandbox:')
   await expect(stat(structureFile())).rejects.toThrow()
+})
+
+test('an unmounted workspaceRegistry is the only case that yields an empty registry', async () => {
+  const alpha = await createWorkspace('alpha')
+  const { ctx, agent } = await mount(alpha.path, [], { withoutRegistry: true })
+  const rt = runtime(ctx)
+  const result = await refresh(rt, agent)
+  expect(result.changed).toBe(true)
+  expect(await readFile(indexFile(), 'utf8')).toContain('alpha')
+  expect((await status(rt, agent)).state.length).toBeGreaterThan(0)
+})
+
+test('a mounted registry whose list() throws fails status, check, refresh, and dryRun without writing', async () => {
+  const alpha = await createWorkspace('alpha', { agents: '# Alpha\n\nAlpha summary.\n\nKEEP\n' })
+  const { ctx, agent } = await mount(alpha.path, [alpha])
+  const registry = ctx.get('workspaceRegistry') as { list: () => unknown }
+  vi.spyOn(registry, 'list').mockImplementation(() => { throw new Error('registry offline') })
+  const rt = runtime(ctx)
+  const agentsPath = join(alpha.path, 'AGENTS.md')
+  const agentsBefore = await readFile(agentsPath, 'utf8')
+  const agentsMtime = (await stat(agentsPath)).mtimeMs
+
+  for (const args of [
+    { action: 'status' as const },
+    { action: 'check' as const },
+    { action: 'refresh' as const },
+    { action: 'refresh' as const, dryRun: true },
+  ]) {
+    const failure = await runWorkspaceIndex(rt, agent.session, args, signal).catch((error: unknown) => error)
+    expect(failure).toMatchObject({ code: 'WORKSPACE_INDEX_REGISTRY_FAILED' })
+    expect(String(failure)).toContain('registry offline')
+  }
+  expect(await readFile(agentsPath, 'utf8')).toBe(agentsBefore)
+  expect((await stat(agentsPath)).mtimeMs).toBe(agentsMtime)
+  await expect(stat(indexFile())).rejects.toThrow()
+  await expect(stat(structureFile())).rejects.toThrow()
+})
+
+test('an incomplete workspace scan aborts refresh and dryRun before any index, structure, or marker write', async () => {
+  const alpha = await createWorkspace('alpha', { agents: '# Alpha\n\nAlpha summary.\n\nKEEP\n' })
+  const { ctx, agent } = await mount(alpha.path, [alpha])
+  const rt = runtime(ctx)
+  await refresh(rt, agent)
+  const agentsPath = join(alpha.path, 'AGENTS.md')
+  const agentsBefore = await readFile(agentsPath, 'utf8')
+  const agentsMtime = (await stat(agentsPath)).mtimeMs
+  const indexBefore = await readFile(indexFile(), 'utf8')
+  const indexMtime = (await stat(indexFile())).mtimeMs
+  const structureBefore = await readFile(structureFile(), 'utf8')
+  const structureMtime = (await stat(structureFile())).mtimeMs
+
+  const spy = vi.spyOn(ctx.fs, 'listDir').mockRejectedValue(new Error('workspace scan failed'))
+  for (const args of [
+    { action: 'refresh' as const },
+    { action: 'refresh' as const, dryRun: true },
+  ]) {
+    const failure = await runWorkspaceIndex(rt, agent.session, args, signal).catch((error: unknown) => error)
+    expect(failure).toMatchObject({ code: 'WORKSPACE_INDEX_MODEL_INCOMPLETE' })
+    expect(String(failure)).toContain('WORKSPACE_INDEX_MODEL_INCOMPLETE')
+  }
+  spy.mockRestore()
+
+  expect(await readFile(agentsPath, 'utf8')).toBe(agentsBefore)
+  expect((await stat(agentsPath)).mtimeMs).toBe(agentsMtime)
+  expect(await readFile(indexFile(), 'utf8')).toBe(indexBefore)
+  expect((await stat(indexFile())).mtimeMs).toBe(indexMtime)
+  expect(await readFile(structureFile(), 'utf8')).toBe(structureBefore)
+  expect((await stat(structureFile())).mtimeMs).toBe(structureMtime)
 })

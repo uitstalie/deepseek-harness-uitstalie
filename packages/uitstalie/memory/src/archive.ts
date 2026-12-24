@@ -11,7 +11,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
-import type { StoreWriteOptions } from '@deepseek-ai/dsh-store-atom'
+import type { StoreObservedWriteOptions } from '@deepseek-ai/dsh-store-atom'
 import {
   MEMORY_ARCHIVE_END,
   MEMORY_ARCHIVE_BEGIN,
@@ -93,17 +93,18 @@ export async function appendMemoryArchive(
     if (added.length === 0) return { path: MEMORY_ARCHIVE_STORE_PATH, added: 0 }
     const combined = [...existing, ...added]
     const text = renderMemoryArchiveText(read.text, combined)
-    const options: StoreWriteOptions = {
+    const options: StoreObservedWriteOptions = {
       ...signal === undefined ? {} : { signal },
       ...read.version === undefined ? {} : { expected: read.version },
     }
-    const written = await ctx.dshStore.writeFile(session, MEMORY_ARCHIVE_STORE_PATH, text, options)
+    const written = await ctx.dshStore.writeObserved(session, MEMORY_ARCHIVE_STORE_PATH, text, options)
     return { path: written.path, added: added.length }
   }
   try {
     return await append()
   } catch (error: unknown) {
-    if (!(error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION')) throw error
+    const code = error instanceof Error ? (error as { code?: unknown }).code : undefined
+    if (code !== 'FS_STALE_VERSION' && code !== 'FS_ALREADY_EXISTS' && code !== 'FS_NOT_FOUND' && code !== 'FS_NOT_OBSERVED') throw error
     return await append()
   }
 }

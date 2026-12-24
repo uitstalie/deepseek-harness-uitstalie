@@ -22,7 +22,7 @@ import { HarnessError } from '@deepseek-ai/dsh-error'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { parse as parseYaml } from 'yaml'
-import type { StoreWriteOptions } from '@deepseek-ai/dsh-store-atom'
+import type { StoreObservedWriteOptions } from '@deepseek-ai/dsh-store-atom'
 import { appendMemoryArchive } from './archive.ts'
 import { replaceSurfaceRange } from './checkpoint.ts'
 import {
@@ -1174,7 +1174,7 @@ async function writeNextMemoryDocument(
   const maxBytes = options.maxBytes ?? DEFAULT_MEMORY_MAX_BYTES
   assertBodyBudget(document, maxBytes)
   const write = async (version: string | undefined): Promise<{ readonly path: string; readonly version?: string }> => {
-    const written = await ctx.dshStore.writeFile(
+    const written = await ctx.dshStore.writeObserved(
       session,
       MEMORY_STORE_PATH,
       renderMemoryDocument(document),
@@ -1201,7 +1201,7 @@ async function appendSummaryHistory(
   const read = await ctx.dshStore.readFile(session, MEMORY_HISTORY_STORE_PATH, signalOptions(signal))
   const records = read.text === undefined ? [] : parseSummaryHistory(read.text)
   const next = [...records, record].slice(-MEMORY_HISTORY_LIMIT)
-  await ctx.dshStore.writeFile(
+  await ctx.dshStore.writeObserved(
     session,
     MEMORY_HISTORY_STORE_PATH,
     `${JSON.stringify(next, null, 2)}\n`,
@@ -1425,7 +1425,7 @@ async function appendComposedDocument(
     const retained = retainDocument(cleaned.document, session.id, window, maxBytes, maxEntries, protect)
     const archived = await archiveWrite(ctx, session, composed, cleaned, retained, signal)
     assertBodyBudget(archived.document, maxBytes)
-    const written = await ctx.dshStore.writeFile(
+    const written = await ctx.dshStore.writeObserved(
       session,
       MEMORY_STORE_PATH,
       renderMemoryDocument(archived.document),
@@ -1681,7 +1681,7 @@ export async function migrateMemoryTiers(
     const archived = await archiveContained(ctx, session, retained.archive, undefined)
     const document = archived ? next : retained.untrimmed
     assertBodyBudget(document, maxBytes)
-    const written = await ctx.dshStore.writeFile(
+    const written = await ctx.dshStore.writeObserved(
       session,
       MEMORY_STORE_PATH,
       renderMemoryDocument(document),
@@ -3163,7 +3163,7 @@ function signalOptions(signal: AbortSignal | undefined): { signal?: AbortSignal 
 }
 
 /** Build write options without undefined fields. */
-function writeOptions(signal: AbortSignal | undefined, expected: string | undefined): StoreWriteOptions {
+function writeOptions(signal: AbortSignal | undefined, expected: string | undefined): StoreObservedWriteOptions {
   return {
     ...signal === undefined ? {} : { signal },
     ...expected === undefined ? {} : { expected },
@@ -3172,5 +3172,7 @@ function writeOptions(signal: AbortSignal | undefined, expected: string | undefi
 
 /** Whether a write failure is the store's stale-version refusal. */
 function isStaleVersion(error: unknown): boolean {
-  return error instanceof FsError && error.code === 'FS_STALE_VERSION'
+  return error instanceof FsError
+    && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_ALREADY_EXISTS'
+      || error.code === 'FS_NOT_FOUND' || error.code === 'FS_NOT_OBSERVED')
 }

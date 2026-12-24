@@ -8,9 +8,11 @@
 
 import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { isSkillsPath, validateNamespaceContent } from '@deepseek-ai/dsh-store-atom'
+import { isSkillsPath, skillFrontmatterName } from '@deepseek-ai/dsh-store-atom'
 import { DOMAIN_OUTPUT_PROPERTIES, domainPath, parseExpect } from './domain.ts'
 import type { DomainToolOptions } from './rules.ts'
+
+export { skillFrontmatterName }
 
 /** One listed skill entry. */
 export interface SkillEntry {
@@ -65,37 +67,6 @@ async function listSkills(
     }
   }
   return files.sort((left, right) => left.path.localeCompare(right.path))
-}
-
-/**
- * Read the `name` field of a skill document's frontmatter.
- * @param content - skill document text.
- * @returns the trimmed name, or the empty string when no name line is present.
- */
-export function skillFrontmatterName(content: string): string {
-  const normalized = content.startsWith('\uFEFF') ? content.slice(1) : content
-  const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(normalized)?.[1] ?? ''
-  const line = /^name:[ \t]*(.*)$/mu.exec(block)?.[1] ?? ''
-  return line.trim().replace(/^['"]|['"]$/gu, '')
-}
-
-/** The name the path itself requires, from either skill shape. */
-function pathSkillName(path: string): string | undefined {
-  const flat = /^skills\/([^/]+)\.md$/u.exec(path)
-  if (flat !== null) return flat[1]
-  return /^skills\/([^/]+)\/SKILL\.md$/u.exec(path)?.[1]
-}
-
-/** Validate one skill document and its path/name agreement. */
-function validateSkill(path: string, text: string): void {
-  validateNamespaceContent(path, text)
-  const declared = skillFrontmatterName(text)
-  const expected = pathSkillName(path)
-  if (expected !== undefined && declared !== expected) {
-    throw new ToolArgsError([
-      `skill path ${JSON.stringify(path)} names ${JSON.stringify(expected)} but frontmatter name is ${JSON.stringify(declared)}`,
-    ])
-  }
 }
 
 /**
@@ -191,15 +162,14 @@ export function defineSkillsTool(options: DomainToolOptions): ToolDefinition {
         if (expect === 'replace' && existing.kind !== 'file') {
           throw new ToolArgsError([`.dsh/${path} does not exist; use expect "create" to add it`])
         }
-        validateSkill(path, args.text)
         if (expect === 'create') {
-          await options.store.createFile(session, path, args.text, { signal: exec.signal })
+          await options.store.createSkill(session, path, args.text, { signal: exec.signal })
           return { action: 'write', path, created: true }
         }
         const read = await options.store.readFile(session, path, { signal: exec.signal })
         /* v8 ignore next -- an existing regular file always carries a store version */
         if (read.version === undefined) throw new ToolArgsError([`.dsh/${path} has no store version; cannot replace it safely`])
-        await options.store.writeFile(session, path, args.text, {
+        await options.store.replaceSkill(session, path, args.text, {
           expected: read.version,
           signal: exec.signal,
         })
@@ -208,7 +178,7 @@ export function defineSkillsTool(options: DomainToolOptions): ToolDefinition {
       const existing = await options.store.query(session, path, { signal: exec.signal })
       if (existing.kind === 'missing') throw new ToolArgsError([`not found: .dsh/${path}`])
       if (existing.kind !== 'file') throw new ToolArgsError([`.dsh/${path} is not a skill document`])
-      await options.store.remove(session, path, { signal: exec.signal })
+      await options.store.deleteSkill(session, path, { signal: exec.signal })
       return { action: 'delete', path, deleted: true }
     },
     presentCall: args => ({ card: 'generic', title: `skills: ${args.action}`, kind: 'other', rawInput: args }),

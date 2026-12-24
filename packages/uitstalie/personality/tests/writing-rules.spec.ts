@@ -181,7 +181,7 @@ test('reads an empty file and a populated one, and enforces the version guard', 
   expect(read.version).toBeDefined()
 
   await expect(writeWritingRules(ctx, document, 'stale')).rejects.toMatchObject({ code: 'FS_STALE_VERSION' })
-  const written = await writeWritingRules(ctx, document)
+  const written = await writeWritingRules(ctx, document, read.version)
   expect(written.version).toBeDefined()
 })
 
@@ -244,7 +244,7 @@ test('reads without a store version and writes with a signal and no returned ver
   })
   expect((await readWritingRules(ctx)).version).toBeUndefined()
 
-  vi.spyOn(ctx.dshStore, 'writeFile').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
+  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
   const written = await writeWritingRules(ctx, EMPTY_WRITING_RULES, undefined, new AbortController().signal)
   expect(written.version).toBeUndefined()
 })

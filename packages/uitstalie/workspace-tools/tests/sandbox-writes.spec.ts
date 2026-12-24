@@ -271,7 +271,7 @@ describe('workspace toolset writes under workspace-write', () => {
     // Roster reconciliation and dispatch records both write this way: a global
     // record naming no calling Session, so the store root has to be granted on
     // its own rather than through the caller's workspace.
-    const written = await mounted.ctx.dshStore.writeFile(
+    const written = await mounted.ctx.dshStore.writeObserved(
       undefined,
       'workspaces/probe/dispatch-probe.json',
       '{}\n',

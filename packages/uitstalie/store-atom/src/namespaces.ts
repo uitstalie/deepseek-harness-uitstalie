@@ -138,6 +138,25 @@ export function validateNamespaceContent(displayPath: string, content: string): 
 }
 
 /**
+ * Read the `name` field of a skill document's frontmatter.
+ * @param content - skill document text.
+ * @returns the trimmed name, or the empty string when no name line is present.
+ */
+export function skillFrontmatterName(content: string): string {
+  const normalized = content.startsWith('\uFEFF') ? content.slice(1) : content
+  const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(normalized)?.[1] ?? ''
+  const line = /^name:[ \t]*(.*)$/mu.exec(block)?.[1] ?? ''
+  return line.trim().replace(/^['"]|['"]$/gu, '')
+}
+
+/** The name a skill path requires, from either skill shape. */
+export function pathSkillName(displayPath: string): string | undefined {
+  const flat = /^skills\/([^/]+)\.md$/u.exec(displayPath)
+  if (flat !== null) return flat[1]
+  return /^skills\/([^/]+)\/SKILL\.md$/u.exec(displayPath)?.[1]
+}
+
+/**
  * Validate one project record document against its fixed namespace shape: only
  * the four named files exist, `terms.md` keeps its header and entry-line
  * format, and a projection keeps its generated header and body digest.
@@ -234,6 +253,12 @@ function validateSkillDocument(displayPath: string, content: string): void {
   if (typeof name !== 'string' || name.length === 0) throw /* plain-error: legacy */ new Error('invalid skill: frontmatter requires `name`')
   if (!isSkillName(name)) {
     throw /* plain-error: legacy */ new Error(`invalid skill: name ${JSON.stringify(name)} must be lowercase words joined by single hyphens`)
+  }
+  const expected = pathSkillName(displayPath)
+  if (expected !== undefined && name !== expected) {
+    throw /* plain-error: legacy */ new Error(
+      `invalid skill: skill path ${JSON.stringify(displayPath)} names ${JSON.stringify(expected)} but frontmatter name is ${JSON.stringify(name)}`,
+    )
   }
   const description = data['description']
   if (typeof description !== 'string' || description.trim().length === 0) {

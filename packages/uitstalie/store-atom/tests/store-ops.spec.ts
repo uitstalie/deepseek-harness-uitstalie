@@ -11,6 +11,7 @@ import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import {
   createStoreFile,
   createStoreFolder,
+  deleteStoreFile,
   ensureStoreRoot,
   queryStoreTarget,
   removeStoreTarget,
@@ -85,10 +86,13 @@ test('query reports a missing target instead of failing', async () => {
   expect(queried).toEqual({ path: 'rules/absent.md', kind: 'missing', entries: [] })
 })
 
-test('remove deletes a file', async () => {
+test('deleteStoreFile deletes a file only under its observed version', async () => {
   const target = join(root(), 'rules', 'api.md')
   await createStoreFile(fs, target, 'rules/api.md', 'text')
-  expect(await removeStoreTarget(fs, target, 'rules/api.md', false)).toEqual({ path: 'rules/api.md', kind: 'file' })
+  const version = (await fs.stat(await fs.resolve(target)))?.version
+  if (version === undefined) throw new Error('missing fixture version')
+  await expect(deleteStoreFile(fs, target, 'rules/api.md', 'stale')).rejects.toMatchObject({ code: 'FS_STALE_VERSION' })
+  expect(await deleteStoreFile(fs, target, 'rules/api.md', version)).toEqual({ path: 'rules/api.md', kind: 'file' })
   expect((await queryStoreTarget(fs, target, 'rules/api.md')).kind).toBe('missing')
 })
 
@@ -132,10 +136,10 @@ test('query reports another kind for a target that is neither file nor directory
   })
 })
 
-test('remove reports a file kind when stat observes the target as absent', async () => {
+test('removeStoreTarget refuses a missing or file target instead of deleting a file unguarded', async () => {
   await mkdir(root(), { recursive: true })
   const target = join(root(), 'gone.md')
   await writeFile(target, 'x')
-  vi.spyOn(fs, 'stat').mockResolvedValueOnce(undefined)
-  expect(await removeStoreTarget(fs, target, 'gone.md', false)).toEqual({ path: 'gone.md', kind: 'file' })
+  await expect(removeStoreTarget(fs, target, 'gone.md', false)).rejects.toThrow(/use deleteStoreFile/)
+  await expect(removeStoreTarget(fs, join(root(), 'absent'), 'absent', false)).rejects.toThrow(/use deleteStoreFile/)
 })

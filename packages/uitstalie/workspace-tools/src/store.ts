@@ -512,7 +512,7 @@ export async function appendDecision(
     const separator = current.text === '' || current.text.endsWith('\n') ? '' : '\n'
     const text = `${current.text}${separator}${JSON.stringify(decision)}\n`
     try {
-      const written = await ctx.dshStore.writeFile(options.session, path, text, {
+      const written = await ctx.dshStore.writeObserved(options.session, path, text, {
         scope: 'global',
         ...current.version === undefined ? {} : { expected: current.version },
         ...options.signal === undefined ? {} : { signal: options.signal },
@@ -534,7 +534,8 @@ export async function appendDecision(
  * @returns whether the write lost the version race.
  */
 function isStaleVersion(error: unknown): boolean {
-  return error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION'
+  const code = error instanceof Error ? (error as { code?: unknown }).code : undefined
+  return code === 'FS_STALE_VERSION' || code === 'FS_ALREADY_EXISTS' || code === 'FS_NOT_FOUND' || code === 'FS_NOT_OBSERVED'
 }
 
 /**
@@ -559,6 +560,38 @@ export async function readStateText(
 }
 
 /**
+ * Write one global record from an optional observed version. When the caller
+ * did not carry a version, observe the current file once so the write stays
+ * conditioned on that observation (create when absent, replace at its version)
+ * instead of overwriting unconditionally.
+ * @param ctx - context carrying the `.dsh` store.
+ * @param session - session whose mode gates the write.
+ * @param path - store-relative path.
+ * @param text - complete file text.
+ * @param options - observed version, cancellation.
+ * @returns the store version after the write.
+ */
+async function writeObservedRecord(
+  ctx: Context,
+  session: Session | undefined,
+  path: string,
+  text: string,
+  options: { readonly expected?: string; readonly signal?: AbortSignal } = {},
+): Promise<{ readonly version?: string }> {
+  const observed = options.expected !== undefined
+    ? { version: options.expected }
+    : await ctx.dshStore.readFile(undefined, path, {
+      scope: 'global',
+      ...options.signal === undefined ? {} : { signal: options.signal },
+    })
+  return await ctx.dshStore.writeObserved(session, path, text, {
+    scope: 'global',
+    ...observed.version === undefined ? {} : { expected: observed.version },
+    ...options.signal === undefined ? {} : { signal: options.signal },
+  })
+}
+
+/**
  * Write one state card under an optional version guard.
  * @param ctx - context carrying the `.dsh` store.
  * @param path - store-relative path of the markdown card.
@@ -572,8 +605,7 @@ export async function writeStateText(
   text: string,
   options: { readonly session?: Session; readonly expected?: string; readonly signal?: AbortSignal } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(options.session, path, text, {
-    scope: 'global',
+  const written = await writeObservedRecord(ctx, options.session, path, text, {
     ...options.expected === undefined ? {} : { expected: options.expected },
     ...options.signal === undefined ? {} : { signal: options.signal },
   })
@@ -656,8 +688,7 @@ export async function writeTask(
   task: TaskRecord,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(options.session, taskPath(workspaceId, task.taskId), `${JSON.stringify(task, undefined, 2)}\n`, {
-    scope: 'global',
+  const written = await writeObservedRecord(ctx, options.session, taskPath(workspaceId, task.taskId), `${JSON.stringify(task, undefined, 2)}\n`, {
     ...options.expected === undefined ? {} : { expected: options.expected },
   })
   return written.version === undefined ? {} : { version: written.version }
@@ -725,8 +756,7 @@ export async function writeMessage(
   message: MessageRecord,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(options.session, messagePath(workspaceId, message.messageId), `${JSON.stringify(message, undefined, 2)}\n`, {
-    scope: 'global',
+  const written = await writeObservedRecord(ctx, options.session, messagePath(workspaceId, message.messageId), `${JSON.stringify(message, undefined, 2)}\n`, {
     ...options.expected === undefined ? {} : { expected: options.expected },
   })
   return written.version === undefined ? {} : { version: written.version }
@@ -828,12 +858,10 @@ export async function recordDispatchRelation(
       lastAt: at,
       deliveries: existing.deliveries + 1,
     }
-  await ctx.dshStore.writeFile(
-    options.session,
-    dispatchPath(workspaceId, delivery.sourceSessionId, delivery.targetSessionId),
-    `${JSON.stringify(relation, undefined, 2)}\n`,
-    { scope: 'global' },
-  )
+  const path = dispatchPath(workspaceId, delivery.sourceSessionId, delivery.targetSessionId)
+  await writeObservedRecord(ctx, options.session, path, `${JSON.stringify(relation, undefined, 2)}\n`, {
+    ...options.signal === undefined ? {} : { signal: options.signal },
+  })
   return relation
 }
 
@@ -871,8 +899,7 @@ export async function writeArtifact(
   record: ArtifactRecord,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(options.session, artifactPath(workspaceId, record.artifactId), `${JSON.stringify(record, undefined, 2)}\n`, {
-    scope: 'global',
+  const written = await writeObservedRecord(ctx, options.session, artifactPath(workspaceId, record.artifactId), `${JSON.stringify(record, undefined, 2)}\n`, {
     ...options.expected === undefined ? {} : { expected: options.expected },
   })
   return written.version === undefined ? {} : { version: written.version }
@@ -928,8 +955,7 @@ export async function writeRoster(
   entry: SessionRosterEntry,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(options.session, rosterPath(workspaceId, entry.sessionId), `${JSON.stringify(entry, undefined, 2)}\n`, {
-    scope: 'global',
+  const written = await writeObservedRecord(ctx, options.session, rosterPath(workspaceId, entry.sessionId), `${JSON.stringify(entry, undefined, 2)}\n`, {
     ...options.expected === undefined ? {} : { expected: options.expected },
   })
   return written.version === undefined ? {} : { version: written.version }
@@ -987,12 +1013,12 @@ export async function writeGrant(
   grant: ArtifactGrant,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(
+  const written = await writeObservedRecord(
+    ctx,
     options.session,
     grantPath(workspaceId, grant.artifactId, grant.version),
     `${JSON.stringify(grant, undefined, 2)}\n`,
     {
-      scope: 'global',
       ...options.expected === undefined ? {} : { expected: options.expected },
     },
   )
@@ -1033,12 +1059,12 @@ export async function writeAccessRequest(
   request: ArtifactAccessRequest,
   options: { readonly expected?: string; readonly session?: Session } = {},
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(
+  const written = await writeObservedRecord(
+    ctx,
     options.session,
     requestPath(workspaceId, request.requestId),
     `${JSON.stringify(request, undefined, 2)}\n`,
     {
-      scope: 'global',
       ...options.expected === undefined ? {} : { expected: options.expected },
     },
   )

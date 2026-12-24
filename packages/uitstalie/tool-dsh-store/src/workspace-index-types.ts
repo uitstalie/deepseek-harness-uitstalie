@@ -134,4 +134,8 @@ export interface WorkspaceIndexCheckValue {
 export type WorkspaceIndexValue = WorkspaceIndexStatusValue | WorkspaceIndexRefreshValue | WorkspaceIndexCheckValue
 
 /** Failure codes the `workspace_index` tool raises instead of returning a value. */
-export type WorkspaceIndexErrorCode = 'WORKSPACE_INDEX_MARKER_INVALID' | 'WORKSPACE_INDEX_SCOPE_INVALID'
+export type WorkspaceIndexErrorCode =
+  | 'WORKSPACE_INDEX_MARKER_INVALID'
+  | 'WORKSPACE_INDEX_SCOPE_INVALID'
+  | 'WORKSPACE_INDEX_REGISTRY_FAILED'
+  | 'WORKSPACE_INDEX_MODEL_INCOMPLETE'

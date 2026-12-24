@@ -68,12 +68,12 @@ function contextWithFailingWrites(failures: number, failure: () => unknown): Con
   return {
     dshStore: {
       readFile: async (...args: Parameters<typeof real.readFile>) => await real.readFile(...args),
-      writeFile: async (...args: Parameters<typeof real.writeFile>) => {
+      writeObserved: async (...args: Parameters<typeof real.writeObserved>) => {
         if (failed < failures) {
           failed += 1
           throw failure()
         }
-        return await real.writeFile(...args)
+        return await real.writeObserved(...args)
       },
     },
   } as never
@@ -133,7 +133,7 @@ test('a non-Error write failure is not mistaken for a stale version', async () =
 test('every card of a workspace is listed, and a stray file is skipped', async () => {
   await writeIntentIndex(mounted.ctx, index('intent-a'))
   await writeIntentIndex(mounted.ctx, index('intent-b'))
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined, `${intentsDirectory(String(workspace.id))}/stray.txt`, 'not a card\n', { scope: 'global' },
   )
 
@@ -175,7 +175,7 @@ test('reading a version that was never written is absent, not an error', async (
 })
 
 test('a directory under the cards root without an index is skipped', async () => {
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined, `${intentsDirectory(String(workspace.id))}/empty-card/marker.txt`, 'x\n', { scope: 'global' },
   )
 
@@ -195,7 +195,7 @@ function contextWithoutVersions(): Context {
         const read = await real.readFile(...args)
         return { text: read.text }
       },
-      writeFile: async () => ({ }),
+      writeObserved: async () => ({ }),
     },
   } as never
 }

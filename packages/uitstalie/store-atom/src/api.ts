@@ -16,6 +16,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { createDshStore } from './service.ts'
+import { assertReservedStoreTarget, installFsWriteBoundary, reservedStoreWriteDenial } from './boundary.ts'
 
 export const name = 'store-atom'
 /** The filesystem every store call reads and writes through. */
@@ -60,6 +61,7 @@ export {
   SKILLS_NAMESPACE_PATTERN,
   TERMS_DOCUMENT_HEADER,
   TERMS_ENTRY_PATTERN,
+  skillFrontmatterName,
   validateNamespaceContent,
 } from './namespaces.ts'
 export type { ProjectDocumentName, ProjectionDocumentName } from './namespaces.ts'
@@ -86,6 +88,7 @@ export { createDshStore } from './service.ts'
 export type {
   DshStore,
   StoreCallOptions,
+  StoreObservedWriteOptions,
   StoreReadResult,
   StoreRemoveOptions,
   StoreScope,
@@ -104,5 +107,41 @@ export type {
  */
 export function apply(ctx: Context, config: Config): void {
   const ensureRoot = config.ensureRoot ?? true
-  ctx.provide('dshStore', createDshStore(ctx, ensureRoot))
+  const fs = ctx.get('fs')
+  if (fs !== undefined) {
+    const writeText = fs.writeText.bind(fs)
+    const deleteFile = fs.deleteFile.bind(fs)
+    const remove = fs.remove.bind(fs)
+    const restoreBoundary = installFsWriteBoundary(fs)
+    ctx.effect(() => restoreBoundary)
+    ctx.provide('dshStore', createDshStore(ctx, ensureRoot, { writeText, deleteFile, remove }))
+  } else {
+    ctx.provide('dshStore', createDshStore(ctx, ensureRoot))
+  }
+  ctx.inject(['tools'], (scope) => {
+    scope.effect(() => scope.tools.guard((exec) => {
+      const reason = reservedStoreWriteDenial(exec)
+      return reason === undefined ? undefined : {
+        reason,
+        info: { name: 'StoreWriteBoundaryError', code: 'STORE_WRITE_BOUNDARY_DENIED' },
+      }
+    }))
+  })
+  scopeIntents(ctx)
+}
+
+/** Register the filesystem intent guards that back the tool-level boundary. */
+function scopeIntents(ctx: Context): void {
+  ctx.on('fs/write-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
+  ctx.on('fs/edit-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
+  ctx.on('fs/delete-intent', async (target, _actor, next) => {
+    assertReservedStoreTarget(ctx.fs, target)
+    return await next()
+  })
 }

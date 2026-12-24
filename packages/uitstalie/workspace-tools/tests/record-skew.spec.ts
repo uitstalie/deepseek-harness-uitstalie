@@ -59,11 +59,16 @@ async function rawTask(): Promise<Record<string, unknown>> {
 
 /** Overwrite the task record with the given JSON. */
 async function putRawTask(value: Record<string, unknown>): Promise<void> {
-  await mounted.ctx.dshStore.writeFile(
+  const path = `workspaces/${String(workspace.id)}/tasks/${taskId}.json`
+  const read = await mounted.ctx.dshStore.readFile(undefined, path, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(
     undefined,
-    `workspaces/${String(workspace.id)}/tasks/${taskId}.json`,
+    path,
     `${JSON.stringify(value, undefined, 2)}\n`,
-    { scope: 'global' },
+    {
+      scope: 'global',
+      ...read.version === undefined ? {} : { expected: read.version },
+    },
   )
 }
 
@@ -119,11 +124,16 @@ test('damage is still refused: a missing required field', async () => {
 })
 
 test('damage is still refused: an unparseable record', async () => {
-  await mounted.ctx.dshStore.writeFile(
+  const damagedPath = `workspaces/${String(workspace.id)}/tasks/${taskId}.json`
+  const damagedRead = await mounted.ctx.dshStore.readFile(undefined, damagedPath, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(
     undefined,
-    `workspaces/${String(workspace.id)}/tasks/${taskId}.json`,
+    damagedPath,
     '{not json',
-    { scope: 'global' },
+    {
+      scope: 'global',
+      ...damagedRead.version === undefined ? {} : { expected: damagedRead.version },
+    },
   )
   await expect(readTask(mounted.ctx, String(workspace.id), taskId))
     .rejects.toMatchObject({ code: 'WORKSPACE_RECORD_CORRUPT' })

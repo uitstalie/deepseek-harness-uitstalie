@@ -101,7 +101,7 @@ describe('store atom: minimal composition (DH-309)', () => {
       cwd: project,
     })
 
-    const written = await ctx.dshStore.writeFile(session, 'memory/sessions/MEMORY.md', 'workspace body')
+    const written = await ctx.dshStore.writeObserved(session, 'memory/sessions/MEMORY.md', 'workspace body')
     const read = await ctx.dshStore.readFile(session, 'memory/sessions/MEMORY.md')
     expect(read).toEqual({ path: 'memory/sessions/MEMORY.md', text: 'workspace body', version: written.version })
     expect(await readFile(join(project, '.dsh', 'memory', 'sessions', 'MEMORY.md'), 'utf8')).toBe('workspace body')
@@ -112,7 +112,7 @@ describe('store atom: minimal composition (DH-309)', () => {
       .rejects.toThrow(/duplicate rule/u)
 
     // Global storage resolves through $DSH_HOME and needs no session.
-    await ctx.dshStore.writeFile(undefined, 'personality/PERSONALITY.md', 'global body', { scope: 'global' })
+    await ctx.dshStore.writeObserved(undefined, 'personality/PERSONALITY.md', 'global body', { scope: 'global' })
     expect(await readFile(join(home, 'personality', 'PERSONALITY.md'), 'utf8')).toBe('global body')
   }, 30_000)
 
@@ -131,7 +131,7 @@ describe('store atom: minimal composition (DH-309)', () => {
     const ctx = await boot(project, decoy, { platform: hostPlatform, env: { DSH_HOME: realHome } })
 
     expect(ctx.systemEnvironment.dshHome()).toBe(realHome)
-    await ctx.dshStore.writeFile(undefined, 'personality/PERSONALITY.md', 'from the env atom', { scope: 'global' })
+    await ctx.dshStore.writeObserved(undefined, 'personality/PERSONALITY.md', 'from the env atom', { scope: 'global' })
     expect(await readFile(join(realHome, 'personality', 'PERSONALITY.md'), 'utf8')).toBe('from the env atom')
     expect(existsSync(join(decoy, 'personality', 'PERSONALITY.md'))).toBe(false)
   }, 30_000)

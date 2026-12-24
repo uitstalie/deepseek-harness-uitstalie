@@ -6,6 +6,7 @@
  * @module @deepseek-ai/dsh-store-atom/store-ops
  */
 
+import { FsVersion } from '@deepseek-ai/dsh-fs'
 import type { FileSystem, FsTarget } from '@deepseek-ai/dsh-fs'
 import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
 
@@ -124,7 +125,7 @@ export async function createStoreFile(
   sandboxPolicy?: SandboxExecutionPolicy,
 ): Promise<StoreCreateResult> {
   const target = await fileSystem.resolve(absolutePath, signal === undefined ? {} : { signal })
-  await fileSystem.writeText(target, content, undefined, signal, sandboxPolicy)
+  await fileSystem.writeText(target, content, { kind: 'createIfAbsent' }, signal, sandboxPolicy)
   return { path: displayPath, kind: 'file' }
 }
 
@@ -176,7 +177,7 @@ function describeEntry(name: string, type: string, size: number | undefined, par
 }
 
 /**
- * 删除一个文件或目录。
+ * 删除一个目录。
  * @param fileSystem - 使用的文件系统服务。
  * @param absolutePath - 目标绝对路径，已确认位于根内。
  * @param displayPath - 目标相对 `.dsh/` 的展示路径。
@@ -195,7 +196,35 @@ export async function removeStoreTarget(
 ): Promise<StoreRemoveResult> {
   const target: FsTarget = await fileSystem.resolve(absolutePath, signal === undefined ? {} : { signal })
   const info = await fileSystem.stat(target, signal)
-  const kind = info === undefined ? 'file' : entryKind(info.type)
+  if (info === undefined || info.type !== 'directory') {
+    throw /* plain-error: legacy */ new Error(
+      `refusing to remove .dsh/${displayPath} without a directory target: use deleteStoreFile with the observed version for a file`,
+    )
+  }
   await fileSystem.remove(target, { recursive }, signal, sandboxPolicy)
-  return { path: displayPath, kind: kind === 'directory' ? 'directory' : 'file' }
+  return { path: displayPath, kind: 'directory' }
+}
+
+/**
+ * Delete one regular file under an observed version guard.
+ * @param fileSystem - the filesystem service.
+ * @param absolutePath - target absolute path already confined to the store.
+ * @param displayPath - store-relative display path.
+ * @param expected - version observed by an earlier read or write.
+ * @param signal - cancellation signal.
+ * @param sandboxPolicy - session policy fenced by the backend.
+ * @returns the removed target record.
+ * @throws FsError `FS_STALE_VERSION` when the file is missing or changed since the observation.
+ */
+export async function deleteStoreFile(
+  fileSystem: FileSystem,
+  absolutePath: string,
+  displayPath: string,
+  expected: string,
+  signal?: AbortSignal,
+  sandboxPolicy?: SandboxExecutionPolicy,
+): Promise<StoreRemoveResult> {
+  const target = await fileSystem.resolve(absolutePath, signal === undefined ? {} : { signal })
+  await fileSystem.deleteFile(target, { version: FsVersion(expected) }, signal, sandboxPolicy)
+  return { path: displayPath, kind: 'file' }
 }

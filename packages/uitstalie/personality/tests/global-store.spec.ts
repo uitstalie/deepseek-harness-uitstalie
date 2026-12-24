@@ -190,7 +190,7 @@ test('upserts by id, creates the first document, and bumps the revision', async 
 })
 
 test('refuses identity before any write', async () => {
-  const write = vi.spyOn(ctx.dshStore, 'writeFile')
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
   await expect(upsertGlobalPersonalityEntry(ctx, {
     kind: 'identity',
     name: 'role',
@@ -209,7 +209,7 @@ test('rejects an unknown input kind before any read', async () => {
 
 test('surfaces a non-stale write failure without retrying', async () => {
   await seedDocument([entry('style', 'language', '旧文本。')])
-  const write = vi.spyOn(ctx.dshStore, 'writeFile').mockRejectedValue(new FsError('io', 'FS_IO_ERROR'))
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved').mockRejectedValue(new FsError('io', 'FS_IO_ERROR'))
   await expect(upsertGlobalPersonalityEntry(ctx, {
     kind: 'style',
     name: 'language',
@@ -220,8 +220,8 @@ test('surfaces a non-stale write failure without retrying', async () => {
 
 test('retries one stale write after a re-read', async () => {
   await seedDocument([entry('style', 'language', '旧文本。')])
-  const original = ctx.dshStore.writeFile.bind(ctx.dshStore)
-  const write = vi.spyOn(ctx.dshStore, 'writeFile')
+  const original = ctx.dshStore.writeObserved.bind(ctx.dshStore)
+  const write = vi.spyOn(ctx.dshStore, 'writeObserved')
     .mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
     .mockImplementation(original)
   const result = await upsertGlobalPersonalityEntry(ctx, {
@@ -351,7 +351,7 @@ test('propagates an abort signal through read and upsert', async () => {
 })
 
 test('returns a write result without a store version', async () => {
-  vi.spyOn(ctx.dshStore, 'writeFile').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
+  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
   const written = await writeGlobalPersonality(ctx, createPersonalityDocument(), undefined, new AbortController().signal)
   expect(written.version).toBeUndefined()
 })
@@ -387,7 +387,7 @@ test('reads a profile whose store version is absent', async () => {
 })
 
 test('upserts when the store returns no version', async () => {
-  vi.spyOn(ctx.dshStore, 'writeFile').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
+  vi.spyOn(ctx.dshStore, 'writeObserved').mockResolvedValueOnce({ path: 'unused', version: undefined } as never)
   const result = await upsertGlobalPersonalityEntry(ctx, {
     kind: 'style',
     name: 'language',

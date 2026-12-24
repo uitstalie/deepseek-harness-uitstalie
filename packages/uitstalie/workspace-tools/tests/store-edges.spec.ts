@@ -99,7 +99,7 @@ afterEach(async () => {
  * @param text - complete file text.
  */
 async function seedText(path: string, text: string): Promise<void> {
-  await mounted.ctx.dshStore.writeFile(undefined, path, text, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(undefined, path, text, { scope: 'global' })
 }
 
 /**
@@ -202,7 +202,7 @@ class VersionlessStore {
    * @param content - complete file text.
    * @returns the path without a version.
    */
-  async writeFile(_session: Session | undefined, path: string, content: string): Promise<{ path: string }> {
+  async writeObserved(_session: Session | undefined, path: string, content: string): Promise<{ path: string }> {
     this.files.set(path, content)
     return { path }
   }
@@ -266,7 +266,7 @@ test('an append retries a stale write and rethrows the refusal that persists', a
   const stale = Object.assign(new Error('the ledger moved'), { code: 'FS_STALE_VERSION' })
   const moving = storeContext({
     readFile: async () => ({}),
-    writeFile: async () => {
+    writeObserved: async () => {
       attempts += 1
       throw stale
     },
@@ -278,7 +278,7 @@ test('an append retries a stale write and rethrows the refusal that persists', a
 
   const failing = storeContext({
     readFile: async () => ({}),
-    writeFile: async () => { throw new Error('the disk is full') },
+    writeObserved: async () => { throw new Error('the disk is full') },
     query: async () => ({ kind: 'missing', entries: [] }),
   })
   await expect(appendDecision(failing, WORKSPACE, decisionRow('decision-lost'))).rejects.toThrow('the disk is full')

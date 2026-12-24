@@ -526,14 +526,29 @@ export async function scanWorkspaceStructure(
   return { directories, keyFiles, commands, notRead, scanFailed: false }
 }
 
-/** Read the workspace registry's current rows without making the registry hard-required. */
+/**
+ * Read the workspace registry's current rows.
+ *
+ * Only a missing service (ctx.get returns undefined) means "no registry rows".
+ * A mounted registry whose list() throws or returns a non-array is a failure of
+ * the index model and must not collapse into an empty table.
+ */
 function readRegistry(ctx: Context): readonly Workspace[] {
   const registry = ctx.get('workspaceRegistry')
   if (registry === undefined) return []
   try {
-    return registry.list()
-  } catch {
-    return []
+    const rows = registry.list()
+    if (!Array.isArray(rows)) {
+      throw new Error(`workspaceRegistry.list() returned ${typeof rows} instead of an array`)
+    }
+    return rows
+  } catch (error: unknown) {
+    if (error instanceof WorkspaceIndexError) throw error
+    throw new WorkspaceIndexError(
+      `WORKSPACE_INDEX_REGISTRY_FAILED: workspaceRegistry.list() failed: ${errorText(error)}; `
+      + 'refusing to build the index model from an incomplete registry',
+      'WORKSPACE_INDEX_REGISTRY_FAILED',
+    )
   }
 }
 
@@ -561,7 +576,14 @@ async function collectSeeds(runtime: WorkspaceIndexRuntime, currentRoot: string,
     }
     for (const parent of parents) {
       const entries = await listDirectory(fs, parent, signal)
-      for (const entry of entries ?? []) {
+      if (entries === undefined) {
+        throw new WorkspaceIndexError(
+          `WORKSPACE_INDEX_MODEL_INCOMPLETE: cannot list sibling workspaces under ${parent}; `
+          + 'the workspace registry has rows, so the index model would be incomplete',
+          'WORKSPACE_INDEX_MODEL_INCOMPLETE',
+        )
+      }
+      for (const entry of entries) {
         if (entry.type !== 'directory' || entry.name.startsWith('.')) continue
         add(resolve(parent, entry.name))
       }
@@ -896,6 +918,12 @@ async function planRefresh(
     )
   }
   const scan = flags.structure ? await scanWorkspaceStructure(fs, model.currentRoot, signal, flags.agents) : undefined
+  if (scan?.scanFailed === true) {
+    throw new WorkspaceIndexError(
+      `WORKSPACE_INDEX_MODEL_INCOMPLETE: scanning the workspace root ${model.currentRoot} failed; no file was written`,
+      'WORKSPACE_INDEX_MODEL_INCOMPLETE',
+    )
+  }
   const truncated: WorkspaceIndexTruncation[] = []
   const targets: RefreshTarget[] = []
   if (flags.structure && scan !== undefined) {

@@ -200,7 +200,7 @@ export async function writeIntentVersion(
   record: IntentVersionRecord,
   session?: Session,
 ): Promise<{ readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(
+  const written = await ctx.dshStore.writeObserved(
     session,
     intentVersionPath(record.workspaceId, record.intentId, record.version),
     `${JSON.stringify(record, undefined, 2)}\n`,
@@ -243,7 +243,7 @@ export async function updateIntentIndex(
     }
     const next = mutate(stored.index)
     try {
-      await ctx.dshStore.writeFile(session, intentIndexPath(workspaceId, intentId), `${JSON.stringify(next, undefined, 2)}\n`, {
+      await ctx.dshStore.writeObserved(session, intentIndexPath(workspaceId, intentId), `${JSON.stringify(next, undefined, 2)}\n`, {
         scope: 'global',
         ...stored.version === undefined ? {} : { expected: stored.version },
       })
@@ -264,7 +264,7 @@ export async function updateIntentIndex(
  * @param index - complete index to persist.
  */
 export async function writeIntentIndex(ctx: Context, index: IntentIndex, session?: Session): Promise<void> {
-  await ctx.dshStore.writeFile(
+  await ctx.dshStore.writeObserved(
     session,
     intentIndexPath(index.workspaceId, index.intentId),
     `${JSON.stringify(index, undefined, 2)}\n`,
@@ -278,5 +278,6 @@ export async function writeIntentIndex(ctx: Context, index: IntentIndex, session
  * @returns whether the write lost the version race.
  */
 function isStaleVersion(error: unknown): boolean {
-  return error instanceof Error && (error as { code?: unknown }).code === 'FS_STALE_VERSION'
+  const code = error instanceof Error ? (error as { code?: unknown }).code : undefined
+  return code === 'FS_STALE_VERSION' || code === 'FS_ALREADY_EXISTS' || code === 'FS_NOT_FOUND' || code === 'FS_NOT_OBSERVED'
 }

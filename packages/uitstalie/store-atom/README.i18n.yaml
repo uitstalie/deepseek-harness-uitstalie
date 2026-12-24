@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/store-atom/README.md
 /:
-  en: 18c1fbeed7197d96
-  zh: 4deecc591921dd6c
+  en: a21c681605a129c4
+  zh: a928e2a71496793a
 /deepseek-ai-dsh-store-atom:
   en: cc9f2e9ed914d087
   zh: 9d325247d5cc2ed5
 /deepseek-ai-dsh-store-atom/summary:
-  en: e87b988ee10c1629
-  zh: 114b05ea933bc7d6
+  en: 1aaebfbad4d2a761
+  zh: dd70708c025b452b
 /deepseek-ai-dsh-store-atom/table-of-contents:
   en: cbfb676bb9a7a2de
   zh: 17e4d900900759b6
 /deepseek-ai-dsh-store-atom/use-this-package:
-  en: 7d95651edd35dcbf
-  zh: 49065fa973a621a4
+  en: e1fa7b28cb1ea780
+  zh: 1d0669411810e595
 /deepseek-ai-dsh-store-atom/understand-the-implementation:
-  en: 32cd8341f0e4e872
-  zh: dd5b263b2dfd3609
+  en: 9800c1ed0aa5ba64
+  zh: 538c09ff3dab6882
 /deepseek-ai-dsh-store-atom/model-experience:
   en: 7aee162d68fe8a3c
   zh: 6b36c15352451c86
@@ -27,8 +27,8 @@
   en: 483f40a3cae7e476
   zh: 67f1116b8cebd8dc
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work:
-  en: 0e67ce92678f988e
-  zh: efd07f1dae994ed2
+  en: 545b08999dc33fcb
+  zh: 8c5da9d2b93c42d8
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work/dev-note:
   en: c6decbbf83ae9494
   zh: ab9b7d5f0ee9d754

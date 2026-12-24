@@ -870,7 +870,7 @@ test('decisions read the resident set and honour the dispatcher, kind, and limit
       result: 'recorded',
     },
   ]
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined,
     `workspaces/${String(workspace.id)}/decisions/log.jsonl`,
     rows.map(row => JSON.stringify(row)).join('\n') + '\n',

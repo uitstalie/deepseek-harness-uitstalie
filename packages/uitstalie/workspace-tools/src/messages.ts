@@ -1176,7 +1176,7 @@ async function writeSpill(
 ): Promise<string> {
   const safe = messageId.replace(/[^A-Za-z0-9._-]/gu, '_')
   const path = `${messagesDirectory(workspace.id)}/spill/${safe}.txt`
-  await ctx.dshStore.writeFile(session, path, `${text}\n`, { scope: 'global' })
+  await ctx.dshStore.writeObserved(session, path, `${text}\n`, { scope: 'global' })
   return path
 }
 

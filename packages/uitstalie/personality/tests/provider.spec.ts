@@ -288,7 +288,7 @@ test('warns once for a pre-rewrite workspace profile and stays silent without on
 test('keeps the capability when seeding the configuration files fails', async () => {
   const write = vi.fn(async () => { throw new Error('read-only store') })
   const mounted = await mount((ctx) => {
-    vi.spyOn(ctx.dshStore, 'writeFile').mockImplementation(write)
+    vi.spyOn(ctx.dshStore, 'createFile').mockImplementation(write)
   })
   await until(() => write.mock.calls.length > 0)
   await settle()

@@ -49,8 +49,11 @@ function service(): WorkspaceDecisionsService {
 async function seedRow(row: DecisionRecord): Promise<void> {
   const ledger = await readDecisionLog(mounted.ctx, String(workspace.id))
   const separator = ledger.text === '' || ledger.text.endsWith('\n') ? '' : '\n'
-  await mounted.ctx.dshStore.writeFile(
-    undefined, decisionLogPath(String(workspace.id)), `${ledger.text}${separator}${JSON.stringify(row)}\n`, { scope: 'global' },
+  await mounted.ctx.dshStore.writeObserved(
+    undefined, decisionLogPath(String(workspace.id)), `${ledger.text}${separator}${JSON.stringify(row)}\n`, {
+      scope: 'global',
+      ...ledger.version === undefined ? {} : { expected: ledger.version },
+    },
   )
 }
 

@@ -323,7 +323,11 @@ export async function seedRecord(
   path: string,
   value: unknown,
 ): Promise<void> {
-  await mounted.ctx.dshStore.writeFile(undefined, path, JSON.stringify(value, undefined, 2), { scope: 'global' })
+  const read = await mounted.ctx.dshStore.readFile(undefined, path, { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(undefined, path, JSON.stringify(value, undefined, 2), {
+    scope: 'global',
+    ...read.version === undefined ? {} : { expected: read.version },
+  })
 }
 
 /**

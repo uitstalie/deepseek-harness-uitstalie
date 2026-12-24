@@ -138,7 +138,7 @@ describe('workspace_judgment', () => {
       result: 'pending',
       pointer: { sessionId: 'target' },
     })
-    await mounted.ctx.dshStore.writeFile(undefined, decisionLogPath(String(workspace.id)), `${legacy}\n`, { scope: 'global' })
+    await mounted.ctx.dshStore.writeObserved(undefined, decisionLogPath(String(workspace.id)), `${legacy}\n`, { scope: 'global' })
 
     expect((await residentViews({ kind: 'dispatch' })).map(view => view.id)).toEqual(['decision-legacy'])
     expect(await residentViews({ kind: 'judgment' })).toEqual([])

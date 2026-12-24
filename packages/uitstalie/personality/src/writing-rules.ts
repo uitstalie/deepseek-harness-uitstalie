@@ -246,7 +246,7 @@ export async function writeWritingRules(
   expectedVersion?: string,
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(undefined, WRITING_RULES_STORE_PATH, renderWritingRules(document), {
+  const written = await ctx.dshStore.writeObserved(undefined, WRITING_RULES_STORE_PATH, renderWritingRules(document), {
     scope: 'global',
     ...expectedVersion === undefined ? {} : { expected: expectedVersion },
     ...signal === undefined ? {} : { signal },

@@ -143,5 +143,7 @@ function failure(
 
 /** Whether a store write failed because the observed version moved. */
 function isStaleWrite(error: unknown): boolean {
-  return error instanceof FsError && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_OBSERVED')
+  return error instanceof FsError
+    && (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_OBSERVED'
+      || error.code === 'FS_ALREADY_EXISTS')
 }

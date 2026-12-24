@@ -3,7 +3,7 @@
  * contribution registrations, namespace validation, and namespace isolation.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -262,7 +262,8 @@ test('manage_rules refuses duplicates, empty text, non-Markdown rules, and non-f
   const notMarkdown = await call(ctx, agent, 'manage_rules', { action: 'write', path: 'rules/api.txt', text: 'x', expect: 'create' })
   expect(notMarkdown.isError).toBe(true)
   expect(text(notMarkdown)).toContain('invalid rule')
-  await ctx.dshStore.writeFile(agent.session, 'rules/plain.txt', 'x')
+  await mkdir(join(project, '.dsh', 'rules'), { recursive: true })
+  await writeFile(join(project, '.dsh', 'rules', 'plain.txt'), 'x')
   const invalidReplace = await call(ctx, agent, 'manage_rules', {
     action: 'write', path: 'rules/plain.txt', text: 'x', expect: 'replace',
   })
@@ -392,7 +393,8 @@ test('manage_skills enforces path agreement, frontmatter, and target checks', as
 
 test('manage_skills list reports a non-directory skills root', async () => {
   const { ctx, agent } = await mount()
-  await ctx.dshStore.writeFile(agent.session, 'skills', 'not a directory')
+  await mkdir(join(project, '.dsh'), { recursive: true })
+  await writeFile(join(project, '.dsh', 'skills'), 'not a directory')
   const brokenRoot = await call(ctx, agent, 'manage_skills', { action: 'list' })
   expect(brokenRoot.isError).toBe(true)
   expect(text(brokenRoot)).toContain('is not a directory')

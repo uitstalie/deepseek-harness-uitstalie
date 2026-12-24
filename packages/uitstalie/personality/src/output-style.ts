@@ -168,7 +168,7 @@ export async function writeOutputStyle(
   expectedVersion?: string,
   signal?: AbortSignal,
 ): Promise<{ readonly path: string; readonly version?: string }> {
-  const written = await ctx.dshStore.writeFile(undefined, slot === 'super'
+  const written = await ctx.dshStore.writeObserved(undefined, slot === 'super'
     ? SUPERAGENT_OUTPUT_STYLE_STORE_PATH
     : OUTPUT_STYLE_STORE_PATH, renderOutputStyle(config), {
     scope: 'global',

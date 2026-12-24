@@ -292,21 +292,31 @@ describe('explicit projection sync', () => {
       updatedAt: '2026-12-16T10:00:00.000Z',
       ...overrides,
     }
-    await mounted.ctx.dshStore.writeFile(
+    const cardPath = caseStatePath(String(workspace.id), taskId)
+    const read = await mounted.ctx.dshStore.readFile(undefined, cardPath, { scope: 'global' })
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
-      caseStatePath(String(workspace.id), taskId),
+      cardPath,
       caseCardText(card, 1),
-      { scope: 'global' },
+      {
+        scope: 'global',
+        ...read.version === undefined ? {} : { expected: read.version },
+      },
     )
   }
 
   /** Seed one decision ledger row. */
   async function seedDecisions(rows: Record<string, unknown>[]): Promise<void> {
-    await mounted.ctx.dshStore.writeFile(
+    const path = decisionLogPath(String(workspace.id))
+    const read = await mounted.ctx.dshStore.readFile(undefined, path, { scope: 'global' })
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
-      decisionLogPath(String(workspace.id)),
+      path,
       `${rows.map(row => JSON.stringify(row)).join('\n')}\n`,
-      { scope: 'global' },
+      {
+        scope: 'global',
+        ...read.version === undefined ? {} : { expected: read.version },
+      },
     )
   }
 
@@ -484,7 +494,7 @@ describe('explicit projection sync', () => {
   })
 
   it('surfaces unreadable ledger lines as projection warnings and body notes', async () => {
-    await mounted.ctx.dshStore.writeFile(
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
       decisionLogPath(String(workspace.id)),
       `not json\n${JSON.stringify({
@@ -505,11 +515,16 @@ describe('explicit projection sync', () => {
     const cases = Array.from({ length: 21 }, (_, index) => `case-${String(index).padStart(2, '0')}`)
     for (const taskId of cases) await seedCase(taskId)
     await seedCase('case-bad')
-    await mounted.ctx.dshStore.writeFile(
+    const badCardPath = caseStatePath(String(workspace.id), 'case-bad')
+    const badCardRead = await mounted.ctx.dshStore.readFile(undefined, badCardPath, { scope: 'global' })
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
-      caseStatePath(String(workspace.id), 'case-bad'),
+      badCardPath,
       'no state header\n',
-      { scope: 'global' },
+      {
+        scope: 'global',
+        ...badCardRead.version === undefined ? {} : { expected: badCardRead.version },
+      },
     )
     await seedDecisions([
       {

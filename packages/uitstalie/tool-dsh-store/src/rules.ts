@@ -9,7 +9,6 @@
 import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError, type ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { DshStore } from '@deepseek-ai/dsh-store-atom'
-import { validateNamespaceContent } from '@deepseek-ai/dsh-store-atom'
 import { DOMAIN_OUTPUT_PROPERTIES, domainPath, parseExpect } from './domain.ts'
 
 /** Inputs of the rules tool definition. */
@@ -70,29 +69,6 @@ async function listRules(
     kind: 'file' as const,
     size: Buffer.byteLength(file.content, 'utf8'),
   }))
-}
-
-/** Refuse a rule whose trimmed text duplicates another rule file. */
-async function refuseDuplicateRule(
-  options: DomainToolOptions,
-  session: Session,
-  path: string,
-  text: string,
-  signal: AbortSignal,
-): Promise<void> {
-  if (text.trim().length === 0) throw new ToolArgsError(['rule text must not be empty'])
-  const projectRoot = await options.store.projectRootFor(session, signal)
-  const scan = await options.store.scanRules(projectRoot, {
-    maxSourceBytes: 256 * 1024,
-    signal,
-  })
-  const trimmed = text.trim()
-  const duplicate = scan.files.find((file) => {
-    return file.displayPath.slice('.dsh/'.length) !== path && file.content.trim() === trimmed
-  })
-  if (duplicate !== undefined) {
-    throw new ToolArgsError([`duplicate rule: ${duplicate.displayPath} already carries this text; edit that file instead of adding a copy`])
-  }
 }
 
 /**
@@ -195,15 +171,13 @@ export function defineRulesTool(options: DomainToolOptions): ToolDefinition {
           throw new ToolArgsError([`.dsh/${path} does not exist; use expect "create" to add it`])
         }
         if (expect === 'create') {
-          await options.store.createFile(session, path, args.text, { signal: exec.signal })
+          await options.store.createRule(session, path, args.text, { signal: exec.signal })
           return { action: 'write', path, created: true }
         }
-        await refuseDuplicateRule(options, session, path, args.text, exec.signal)
-        validateNamespaceContent(path, args.text)
         const read = await options.store.readFile(session, path, { signal: exec.signal })
         /* v8 ignore next -- an existing regular file always carries a store version */
         if (read.version === undefined) throw new ToolArgsError([`.dsh/${path} has no store version; cannot replace it safely`])
-        await options.store.writeFile(session, path, args.text, {
+        await options.store.replaceRule(session, path, args.text, {
           expected: read.version,
           signal: exec.signal,
         })
@@ -212,7 +186,7 @@ export function defineRulesTool(options: DomainToolOptions): ToolDefinition {
       const existing = await options.store.query(session, path, { signal: exec.signal })
       if (existing.kind === 'missing') throw new ToolArgsError([`not found: .dsh/${path}`])
       if (existing.kind !== 'file') throw new ToolArgsError([`.dsh/${path} is not a rule file`])
-      await options.store.remove(session, path, { signal: exec.signal })
+      await options.store.deleteRule(session, path, { signal: exec.signal })
       return { action: 'delete', path, deleted: true }
     },
     presentCall: args => ({ card: 'generic', title: `rules: ${args.action}`, kind: 'other', rawInput: args }),

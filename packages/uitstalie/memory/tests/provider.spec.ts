@@ -270,7 +270,7 @@ test('the legacy settings row still fails loudly when its window is invalid', ()
 test('the global store is reachable through the same contract as the tools', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  await mounted.ctx.dshStore.writeFile(undefined, GLOBAL_MEMORY_STORE_PATH, 'not a document', { scope: 'global' })
+  await mounted.ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_STORE_PATH, 'not a document', { scope: 'global' })
   const result = await callTool(mounted.ctx, root, 'memory_search', { query: 'anything' })
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('frontmatter')

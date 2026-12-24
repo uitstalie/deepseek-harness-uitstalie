@@ -140,7 +140,7 @@ describe('visibility and read-only reporting', () => {
 
   it('reports malformed records and an unreadable decision ledger as problems', async () => {
     await writeDoc('terms', 'broken\n')
-    await mounted.ctx.dshStore.writeFile(undefined, decisionSegmentsIndexPath(String(workspace.id)), JSON.stringify({
+    await mounted.ctx.dshStore.writeObserved(undefined, decisionSegmentsIndexPath(String(workspace.id)), JSON.stringify({
       unit: { name: 'decisions', version: 1 },
       segments: [{
         month: '2026-11',
@@ -405,7 +405,7 @@ describe('grounding, indicators, and decisions', () => {
         ...index < 2 ? { reason: 'rejected earlier' } : {},
       })
     }
-    await mounted.ctx.dshStore.writeFile(
+    await mounted.ctx.dshStore.writeObserved(
       undefined,
       decisionLogPath(String(workspace.id)),
       `${rows.map(row => JSON.stringify(row)).join('\n')}\n`,

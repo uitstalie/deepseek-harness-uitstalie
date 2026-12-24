@@ -138,7 +138,7 @@ test('parse recovers frontmatter machine state and managed entries', () => {
 })
 
 test('an append creates the session record, a section, and the entry line', async () => {
-  await store.writeFile(session, MEMORY_STORE_PATH, seedText('Hand-written note before the block.'))
+  await store.writeObserved(session, MEMORY_STORE_PATH, seedText('Hand-written note before the block.'))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision',
     text: 'write through the version-guarded store',
@@ -168,7 +168,7 @@ test('an append creates the session record, a section, and the entry line', asyn
 })
 
 test('an append records normalized labels and parses them back', async () => {
-  await store.writeFile(session, MEMORY_STORE_PATH, seedText('Hand-written note before the block.'))
+  await store.writeObserved(session, MEMORY_STORE_PATH, seedText('Hand-written note before the block.'))
   await appendMemoryEntry(ctx, session, {
     kind: 'open',
     text: 'follow up',
@@ -202,7 +202,7 @@ test('an entry line written before labels existed keeps its text', async () => {
 
 test('append preserves the hand-written text around the managed block', async () => {
   const seed = seedText('Hand-written note before the block.')
-  await store.writeFile(session, MEMORY_STORE_PATH, seed)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seed)
   await appendMemoryEntry(ctx, session, { kind: 'open', text: 'follow up', turn: 2, seq: [5, 9] })
 
   const text = await readFile(memoryFile(), 'utf8')
@@ -287,7 +287,7 @@ test('a missing file reads as absent and the first append creates it', async () 
 })
 
 test('one stale-version write is retried after a re-read', async () => {
-  await store.writeFile(session, MEMORY_STORE_PATH, seedText('Hand-written note.'))
+  await store.writeObserved(session, MEMORY_STORE_PATH, seedText('Hand-written note.'))
   const writes = vi.spyOn(ctx.fs, 'writeText')
   writes.mockRejectedValueOnce(new FsError('stale version', 'FS_STALE_VERSION'))
 
@@ -305,7 +305,7 @@ test('one stale-version write is retried after a re-read', async () => {
 
 test('a second stale-version write surfaces the failure and keeps the file', async () => {
   const seed = seedText('Hand-written note.')
-  await store.writeFile(session, MEMORY_STORE_PATH, seed)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seed)
   vi.spyOn(ctx.fs, 'writeText').mockRejectedValue(new FsError('stale version', 'FS_STALE_VERSION'))
 
   await expect(appendMemoryEntry(ctx, session, {
@@ -319,7 +319,7 @@ test('a second stale-version write surfaces the failure and keeps the file', asy
 
 test('the managed-body budget rejects an append and keeps the file', async () => {
   const seed = seedText('Hand-written note.')
-  await store.writeFile(session, MEMORY_STORE_PATH, seed)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seed)
 
   await expect(appendMemoryEntry(ctx, session, {
     kind: 'decision',
@@ -348,7 +348,7 @@ const ONE_SESSION: MemoryWindow = { detail: 6, brief: 16, forget: 21, sessions: 
 test('the sessions window applies to the persisted file, not only to the rendered view', async () => {
   const first = session
   const second = otherSession('session-b')
-  await store.writeFile(first, MEMORY_STORE_PATH, seedText('Hand-written note.'))
+  await store.writeObserved(first, MEMORY_STORE_PATH, seedText('Hand-written note.'))
 
   await appendMemoryEntry(ctx, first, {
     kind: 'decision', text: 'first session note', turn: 1, seq: [1, 2],
@@ -405,7 +405,7 @@ test('the body budget drops the oldest retained session before failing', async (
 
 test('an incoming entry larger than the budget still fails loudly and keeps the file', async () => {
   const seed = seedText('Hand-written note.')
-  await store.writeFile(session, MEMORY_STORE_PATH, seed)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seed)
   await expect(appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'z'.repeat(200), turn: 1, seq: [1, 2],
   }, undefined, { window: ONE_SESSION, maxBytes: 50 })).rejects.toThrow(/incoming write alone does not fit/u)
@@ -504,7 +504,7 @@ test('eviction handles a legacy section without a session record and keeps the o
       { sessionId: 'session-a', startTurn: 2, endTurn: 2, tier: 'detail', entries: [{ kind: 'files', text: 'legacy two' }] },
     ],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 3, seq: [5, 6],
   }, undefined, { window: { ...ONE_SESSION, sessions: 10 }, maxBytes: 160 })
@@ -523,7 +523,7 @@ test('forget matches a legacy entry without a turn and keeps another legacy sect
       { sessionId: 'session-a', startTurn: 2, endTurn: 2, tier: 'detail', entries: [{ kind: 'files', text: 'legacy files' }] },
     ],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const result = await forgetMemoryEntries(ctx, session, { kind: 'open' })
   expect(result.removed).toBe(1)
   const parsed = parseMemoryDocument(await readFile(memoryFile(), 'utf8'))
@@ -571,7 +571,7 @@ test('TTL archives expired open/files entries and never an unexpired decision', 
       ],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, {
@@ -604,7 +604,7 @@ test('a zero TTL keeps open and files entries active', async () => {
       entries: [{ kind: 'open', text: 'old but configured', turn: 1 }],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, { window: { ...ONE_SESSION, sessions: 10 }, openTtlDays: 0, filesTtlDays: 0 })
@@ -686,7 +686,7 @@ test('same-turn deduplication archives an obvious commit-hash duplicate', async 
       ],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, { openTtlDays: 0, filesTtlDays: 0 })
@@ -712,7 +712,7 @@ test('same-turn entries without a strong identifier are both kept', async () => 
       ],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, { openTtlDays: 0, filesTtlDays: 0 })
@@ -749,7 +749,7 @@ test('same-turn files entries with the same lone path are duplicates; different 
       ],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, { openTtlDays: 0, filesTtlDays: 0 })
@@ -836,7 +836,7 @@ test('forget tolerates a store read or write that reports no version', async () 
   expect(noMatch.removed).toBe(0)
   expect(noMatch.version).toBeUndefined()
 
-  vi.spyOn(store, 'writeFile').mockResolvedValueOnce({ path: MEMORY_STORE_PATH })
+  vi.spyOn(store, 'writeObserved').mockResolvedValueOnce({ path: MEMORY_STORE_PATH })
   const removed = await forgetMemoryEntries(ctx, session, { kind: 'decision' })
   expect(removed.removed).toBe(1)
   expect(removed.version).toBeUndefined()
@@ -851,7 +851,7 @@ test('eviction ranks a section without a session record by an empty timestamp', 
       { sessionId: 'session-a', startTurn: 1, endTurn: 1, tier: 'detail', entries: [{ kind: 'open', text: `current ${'c'.repeat(80)}` }] },
     ],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
   }, undefined, { window: { ...ONE_SESSION, sessions: 10 }, maxBytes: 300, openTtlDays: 0, filesTtlDays: 0 })
@@ -891,7 +891,7 @@ test('a legacy entry without a turn can be forgotten and evicted with a bounded 
       entries: [{ kind: 'open', text: `legacy ${'x'.repeat(250)}` }],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
 
   // Force the budget path: the new turn is protected, so the legacy entry is evicted.
   const written = await appendMemoryEntry(ctx, session, {
@@ -920,7 +920,7 @@ test('eviction prefers the older session and the automatic entry over a manual e
       ] },
     ],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
   const other = otherSession('session-b')
   const written = await appendMemoryEntry(ctx, other, {
     kind: 'decision', text: 'newest fact', turn: 2, seq: [3, 4],
@@ -1029,7 +1029,7 @@ test('an archive append retries one stale version and ignores an empty batch', a
     sessionId: 'session-a', kind: 'decision' as const, text: 'retried archive',
     archivedAt: '2026-01-02T00:00:00.000Z', reason: 'resolved' as const, detail: 'resolved',
   }
-  const writes = vi.spyOn(ctx.dshStore, 'writeFile')
+  const writes = vi.spyOn(ctx.dshStore, 'writeObserved')
   writes.mockRejectedValueOnce(new FsError('stale', 'FS_STALE_VERSION'))
   const result = await appendMemoryArchive(ctx, session, [record])
   expect(result).toMatchObject({ path: MEMORY_ARCHIVE_STORE_PATH, added: 1 })
@@ -1048,8 +1048,8 @@ test('an archive write failure rolls back TTL cleanup but still commits the new 
       entries: [{ kind: 'open', text: 'expired but unarchivable', turn: 1 }],
     }],
   }
-  await store.writeFile(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
-  const writes = vi.spyOn(ctx.dshStore, 'writeFile')
+  await store.writeObserved(session, MEMORY_STORE_PATH, renderMemoryDocument(document))
+  const writes = vi.spyOn(ctx.dshStore, 'writeObserved')
   writes.mockRejectedValueOnce(new FsError('archive unavailable', 'FS_IO_ERROR'))
   const written = await appendMemoryEntry(ctx, session, {
     kind: 'decision', text: 'new fact', turn: 2, seq: [3, 4],
@@ -1077,7 +1077,7 @@ test('a cleanup planner failure is reported in the append result and the entry i
 test('the default body budget admits more than the former 4 KiB before refusing', async () => {
   expect(DEFAULT_MEMORY_MAX_BYTES).toBe(16 * 1024)
   const seed = seedText('Hand-written note.')
-  await store.writeFile(session, MEMORY_STORE_PATH, seed)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seed)
   // Six ~1 KiB entries: over the former 4 KiB default and under the 16 KiB default.
   for (let index = 0; index < 6; index += 1) {
     await appendMemoryEntry(ctx, session, {
@@ -1275,8 +1275,8 @@ test('an archive failure keeps the over-cap entries in the active file', async (
     kind: 'decision', text: 'kept first', turn: 1, seq: [1, 2],
   }, undefined, { openTtlDays: 0, filesTtlDays: 0, maxEntries: 1 })
 
-  const writeFile = store.writeFile.bind(store)
-  vi.spyOn(store, 'writeFile').mockImplementation(async (target, path, content, options) => {
+  const writeFile = store.writeObserved.bind(store)
+  vi.spyOn(store, 'writeObserved').mockImplementation(async (target, path, content, options) => {
     if (path === MEMORY_ARCHIVE_STORE_PATH) throw new Error('archive unavailable')
     return writeFile(target, path, content, options)
   })
@@ -1308,7 +1308,7 @@ test('pruneMemorySession writes the compacted document and reports the counts', 
       { sessionId: 'session-a', startTurn: 3, endTurn: 3, tier: 'detail', entries: [{ kind: 'open', text: 'b', turn: 3 }] },
     ],
   })
-  await store.writeFile(session, MEMORY_STORE_PATH, seeded)
+  await store.writeObserved(session, MEMORY_STORE_PATH, seeded)
 
   const result = await pruneMemorySession(ctx, session, { keep: 1 }, undefined, { window: ONE_SESSION, maxEntries: 10 })
   expect(result).toMatchObject({ sessionId: 'session-a', duplicates: 1, remaining: 1, keep: 1 })

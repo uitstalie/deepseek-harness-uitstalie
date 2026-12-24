@@ -34,7 +34,7 @@ afterEach(async () => {
 
 /** Write raw text at the workspace's segment index path. */
 async function writeIndex(text: string): Promise<void> {
-  await mounted.ctx.dshStore.writeFile(
+  await mounted.ctx.dshStore.writeObserved(
     undefined, decisionSegmentsIndexPath(String(workspace.id)), text, { scope: 'global' },
   )
 }

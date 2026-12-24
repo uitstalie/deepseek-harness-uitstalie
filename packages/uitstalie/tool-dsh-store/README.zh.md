@@ -30,9 +30,9 @@ kind: "package-reference"
 
 ### 工具做什么
 
-三个工具覆盖 `.dsh` 模型面。`manage_rules` 作用于 `.dsh/rules/`，`manage_skills` 作用于 `.dsh/skills/`；二者都接收 `list`、`read`、`write` 或 `delete` 的 `action` 以及相对 `.dsh` 的路径，写操作须以 `expect: create` 或 `expect: replace` 声明预期。规则写入必须指定 `rules/` 下的 Markdown 文件、携带非空正文，且不得与其他规则文件的去空白正文重复。技能写入必须指定 `skills/<name>.md` 或 `skills/<name>/SKILL.md`，并携带含 `name` 与非空 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。两个工具都拒绝自己命名空间之外的路径，包括 `.dsh/memory`。
+三个工具覆盖 `.dsh` 模型面。`manage_rules` 作用于 `.dsh/rules/`，`manage_skills` 作用于 `.dsh/skills/`；二者都接收 `list`、`read`、`write` 或 `delete` 的 `action` 以及相对 `.dsh` 的路径，写操作须以 `expect: create` 或 `expect: replace` 声明预期。每次写都经过存储原子的领域原子：创建走 `createIfAbsent`，替换先读取文件版本再走 `replaceIfVersion`，删除使用观察到的版本走 `deleteFile`；校验、查重（规则去空白正文、技能声明的名称）与按根串行化都在这些原子内完成。规则写入必须指定 `rules/` 下的 Markdown 文件、携带非空正文，且不得与其他规则文件的去空白正文重复。技能写入必须指定 `skills/<name>.md` 或 `skills/<name>/SKILL.md`，并携带含 `name` 与非空 `description` 的 YAML frontmatter；路径名必须与 frontmatter 的 `name` 一致。两个工具都拒绝自己命名空间之外的路径，包括 `.dsh/memory`。通用 `write` / `edit` / `apply_patch` / `str_replace_editor` 工具以及原始 `ctx.fs` 对 `.dsh/rules` 或 `.dsh/skills` 的变更会在写入边界被拒绝，并指向这两个工具；读取与其他 `.dsh` 路径不受影响。
 
-`workspace_index` 接收必填的 `action`（`status`、`refresh` 或 `check`）、可选的 `scope`（`global`、`workspace` 或 `all`，默认 `all`）、用于 `refresh` 的可选 `dryRun`，以及用于列表上限的可选 `maxEntries`。它没有 `path` 参数：目标固定相对工具的 `indexRoot` 配置（默认存储的 `$DSH_HOME`）与调用工作区的 `AGENTS.md`。`refresh` 先写 structure 再写全局 index，只通过带守卫的原子文件系统写入写发生变化的文件，并返回行变更计数与显式截断记录。`global` 只写索引；`workspace` 只写当前工作区的 structure 与 `AGENTS.md` 块；`all` 两者都写。任何 refresh 都不写其他工作区的 structure：跨工作区写入 structure 的请求以 `WORKSPACE_INDEX_SCOPE_INVALID` 拒绝。`AGENTS.md` 块重复、嵌套或不成对会让每次 refresh 在写入任何内容之前以 `WORKSPACE_INDEX_MARKER_INVALID` 中止。
+`workspace_index` 接收必填的 `action`（`status`、`refresh` 或 `check`）、可选的 `scope`（`global`、`workspace` 或 `all`，默认 `all`）、用于 `refresh` 的可选 `dryRun`，以及用于列表上限的可选 `maxEntries`。它没有 `path` 参数：目标固定相对工具的 `indexRoot` 配置（默认存储的 `$DSH_HOME`）与调用工作区的 `AGENTS.md`。`refresh` 在写入任何索引、structure 或 `AGENTS.md` 标记之前先构建并校验完整模型（注册表、同级目录发现、工作区扫描与标记），再只通过带守卫的原子文件系统写入（`createIfAbsent` 或带观察版本的 `replaceIfVersion`）先写 structure 后写全局 index，并返回行变更计数与显式截断记录。`global` 只写索引；`workspace` 只写当前工作区的 structure 与 `AGENTS.md` 块；`all` 两者都写。任何 refresh 都不写其他工作区的 structure：跨工作区写入 structure 的请求以 `WORKSPACE_INDEX_SCOPE_INVALID` 拒绝。`AGENTS.md` 块重复、嵌套或不成对会让每次 refresh 在写入任何内容之前以 `WORKSPACE_INDEX_MARKER_INVALID` 中止。`workspaceRegistry` 服务未挂载才视为空注册表；服务存在而 `list()` 抛错时，所有动作都以 `WORKSPACE_INDEX_REGISTRY_FAILED` 失败，注册表或必需扫描失败会让 `refresh` 与 `dryRun` 以 `WORKSPACE_INDEX_MODEL_INCOMPLETE` 失败，而不是发布空索引或部分索引。
 
 ### 模型能力
 
@@ -54,10 +54,11 @@ kind: "package-reference"
 |---|---|---|
 | 确保根存在 | `ensureStoreRoot` | 本次调用是否创建了根目录 |
 | 建目录 | `createStoreFolder` | `{ path, kind: 'directory' }` |
-| 写文件 | `createStoreFile` | `{ path, kind: 'file' }` |
-| 带可选版本守卫写文件（仅服务侧可用） | `writeFile` | `{ path, version }`；`expected` 过期时以 `FS_STALE_VERSION` 拒绝 |
+| 文件缺失时原子创建 | `createStoreFile` | `{ path, kind: 'file' }`；目标已存在时以 `FS_ALREADY_EXISTS` 拒绝 |
+| 按必需的观察版本替换文件 | `writeFile` | `{ path, version }`；目标缺失以 `FS_NOT_FOUND` 拒绝，版本过期以 `FS_STALE_VERSION` 拒绝 |
+| 按观察版本删除文件 | `deleteStoreFile` | `{ path, kind: 'file' }`；版本过期或目标缺失时拒绝 |
 | 查询目标 | `queryStoreTarget` | 目标类型、直接子项，以及可选的正文 |
-| 删除目标 | `removeStoreTarget` | `{ path, kind }`；非空目录需要 `recursive` |
+| 删除目录目标 | `removeStoreTarget` | `{ path, kind: 'directory' }`；非空目录需要 `recursive`，文件使用 `deleteStoreFile` |
 
 `store-ops` 辅助函数接收的绝对路径已由路径层限定在根内，并配合 `FileSystem` 服务使用；`writeFile` 直接接收 `.dsh` 相对存储根的路径并自行解析，是拥有某个命名空间的插件所用的写路径。每次写操作都会带上调用会话解析出的策略，因此限定型后端围栏的是同一次调用。`memory/**` 区域经服务对 memory 能力保持可写；规则与技能工具只接受各自的路径。`workspace_index` 复用 `ctx.dshStore` 发现项目根与全局根，但通过注入的 `FileSystem` 写生成文件与当前工作区的 `AGENTS.md` 块；其策略只额外放行索引根与当前工作区根，每个目标仍使用一次带守卫的原子写。
 
@@ -104,14 +105,14 @@ kind: "package-reference"
 
 这些限制说明本包当前**有意不做**的事。
 
-- **内容校验覆盖 `rules`、`skills` 与 `projects`**：`mcp.json` 刻意不校验：harness 里没有任何插件读它，为它写校验等于凭空发明一个约定，而不是保护已有消费者。`projects/**` 只接受它命名的四份文档（见 [store-atom](../store-atom/README.zh.md)）；`writeFile` 按设计跳过这些撰写校验，因此 `workspace_records` 会显式校验。
+- **内容校验覆盖 `rules`、`skills` 与 `projects`**：`mcp.json` 刻意不校验：harness 里没有任何插件读它，为它写校验等于凭空发明一个约定，而不是保护已有消费者。`projects/**` 只接受它命名的四份文档（见 [store-atom](../store-atom/README.zh.md)），并且每次存储写都会运行这些校验；规则与技能另加查重与领域串行化。
 - **`memory/` 保留给 memory 能力**：领域工具只接受 `rules/` 与 `skills/` 路径；产物发布拒绝不区分大小写匹配的 `memory/`，因为大小写不敏感的文件系统上 `Memory/...` 与 `memory/...` 指向同一处；服务本身仍为 memory 能力保留写入权限。
 - **根目录固定为 `.dsh`**：不做配置项，因此一个工作区只有一个存储区。
 - **只读会话不保留存储根**：创建它属于写操作，因此根会在会话首次可写时出现；在此之前查询会如实报告根不存在。
 - **插件启用控制可见性，已注册贡献在 profile 内全局生效**：每个工具以 `minRole: 'agent'` 注册，因此挂载本插件的每个组合里，agent 与 super 调用方能看到已注册贡献，subagent 调用方看不到；每条已注册贡献仍按各自的会话解析存储根。
 - **生成的索引只写当前工作区 structure**：`scope: workspace` / `all` 只为调用会话所属项目根写 `structure.md` 与 `AGENTS.md` 块；全局索引只读扫描每个注册工作区及同级目录，绝不写其他工作区的 structure。同父目录的同级目录按目录粒度成为候选：已注册且存在的行是 `活`，其他无法判定的行是 `unknown`（不猜成冻结或可删）。
 - **Git HEAD 与包数据来自本地读取**：HEAD 取自 `.git/HEAD` 及松散或打包引用；缺失或不可读的 git 目录或 `package.json` 写成 `unknown`，`check` 以 `unknown-value` 问题显式报告，`refresh` 仍写其余内容。`最近验证读数` 保持 `unknown`、`已知过期项` 保持 `无`，直到验证器提供机器可复算的值。
-- **省略 `expected` 时 `writeFile` 是无条件写入**：它直接创建或替换现有内容，不做过期校验；`createIfAbsent` 守卫是 `FileSystem.writeText` 的另一条映射，存储服务尚未暴露。
+- **存储写默认条件写**：`writeFile` 必须携带 `expected`；`createFile` 走 `createIfAbsent`；`writeObserved` 把省略版本视为观察到缺失、只做缺失时创建；文件删除必须携带观察到的版本。不存在受支持的无条件覆盖路径，冲突会显式失败，而不是通过重试悄悄覆盖。
 
 <a id="dev-note"></a>
 ### 开发备注
