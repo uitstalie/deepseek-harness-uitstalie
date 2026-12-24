@@ -24619,6 +24619,9 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+      '@deepseek-ai/dsh-fs':
+        specifier: workspace:*
+        version: link:../../fs/fs
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../util/home-paths
@@ -24659,6 +24662,9 @@ importers:
 
   packages/uitstalie/personality:
     dependencies:
+      '@deepseek-ai/dsh-commands':
+        specifier: workspace:*
+        version: link:../../interaction/commands
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
@@ -24668,6 +24674,9 @@ importers:
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../util/home-paths
+      '@deepseek-ai/dsh-persona-card':
+        specifier: workspace:*
+        version: link:../persona-card
       '@deepseek-ai/dsh-session':
         specifier: workspace:*
         version: link:../../core/session

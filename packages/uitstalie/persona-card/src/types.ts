@@ -44,6 +44,10 @@ export interface PersonaMetadata {
   /** Raw Character Book or other importer-only payloads, kept but not activated. */
   readonly character_book?: unknown
   readonly extensions?: Readonly<Record<string, unknown>>
+  /** Raw imported asset descriptors, kept but never fetched or activated. */
+  readonly assets?: unknown
+  /** Raw imported group-only greetings, kept but never activated in a session. */
+  readonly group_only_greetings?: unknown
   readonly import_extra?: Readonly<Record<string, unknown>>
 }
 

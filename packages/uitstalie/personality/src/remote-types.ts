@@ -19,8 +19,26 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'personality/invalid-writing-rules': { readonly action: string }
     /** The file changed after the page read it. */
     'personality/stale-version': { readonly file: string }
+    /** The persona-card provider is not mounted in this composition. */
+    'personality/persona-card-unavailable': { readonly reason: string }
+    /** A persona card request, proposal, or guarded file operation failed. */
+    'personality/persona-card-error': { readonly code: string; readonly reason: string }
   }
 }
+
+export type {
+  PersonaCardApprovalRecord,
+  PersonaCardDeleteRequest,
+  PersonaCardImportRequest,
+  PersonaCardInstallReceipt,
+  PersonaCardInvalidView,
+  PersonaCardListingView,
+  PersonaCardProposalKind,
+  PersonaCardProposalState,
+  PersonaCardProposalView,
+  PersonaCardReloadView,
+  PersonaCardSummaryView,
+} from '@deepseek-ai/dsh-persona-card/types'
 
 /** One output-style slot name accepted on the wire. */
 export type PersonalityOutputStyleSlot = 'ordinary' | 'super'

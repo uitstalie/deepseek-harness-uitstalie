@@ -195,7 +195,7 @@ export function renderAnalyzeResult(result: AnalyzeResult): string {
     const evidence = candidate.evidence
       .map(ref => `${ref.sessionId}#${String(ref.seq)}${ref.turn === undefined ? '' : ` (turn ${String(ref.turn)})`}`)
       .join(', ')
-    lines.push(`- ${candidate.kind}.${candidate.name} [${candidate.confidence}, ${String(candidate.occurrences)}x] ${candidate.text} — ${evidence}`)
+    lines.push(`- [${candidate.candidateId}] ${candidate.kind}.${candidate.name} [${candidate.confidence}, ${String(candidate.occurrences)}x] ${candidate.text} — ${evidence}`)
   }
   for (const warning of result.warnings) lines.push(`warning: ${warning}`)
   return lines.join('\n')

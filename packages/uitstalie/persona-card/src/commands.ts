@@ -1,11 +1,11 @@
 /**
- * The `/persona` command: list the installed cards, select one for this session, or turn the
- * persona section off.
+ * The `/persona` command: list installed cards, select one for this session, turn the persona
+ * off, and inspect or confirm persona card import/delete proposals. Only a user-typed command or
+ * a real settings-page click approves a proposal; the agent tool cannot approve one.
  *
- * The command is a human surface, not a model capability: it changes which card the next assembly
- * renders and never writes a card, the row configuration, or the session log. A selection is
- * process-local per session; restarting the process (or the session's agent after a restart) falls
- * back to the row's `active` card.
+ * The command is a human surface, not a model capability: `/persona use` changes which card the
+ * next assembly renders and never writes a card or session log. Import/delete proposals write
+ * only after user confirmation and guarded install.
  * @module @deepseek-ai/dsh-persona-card/commands
  */
 
@@ -14,12 +14,13 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
 import type { CommandDefinition, CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { DIRECTOR_NOTE_MAX_BYTES, normalizeDirectorNote } from './director.ts'
+import type { PersonaCardAdmin, PersonaCardProposalView } from './admin.ts'
 
-/** Name of the persona-card selection command; `use`, `off`, and `list` ride its raw input. */
+/** Name of the persona-card selection and proposal command; `use`, `off`, `list`, and proposal forms ride its raw input. */
 export const PERSONA_COMMAND_NAME = 'persona'
 
 /** One-line grammar shown by every failure and advertised as the input hint. */
-export const PERSONA_COMMAND_USAGE = 'Usage: /persona [list | use <id> | off]'
+export const PERSONA_COMMAND_USAGE = 'Usage: /persona [list | use <id> | off | pending | show <proposalId> | approve <proposalId> | reject <proposalId> | cancel <proposalId>]'
 
 /** Name of the session director-note command. */
 export const DIRECTOR_COMMAND_NAME = 'director'
@@ -38,10 +39,14 @@ export interface PersonaCommandTarget {
   readonly directory: string
   /** Loaded card ids, sorted. */
   cards(): readonly string[]
+  /** Warnings from the latest load, including corrupt or symlinked cards. */
+  warnings?(): readonly string[]
   /** This session's explicit selection; `undefined` means the row default still applies. */
   selectionOf(sessionId: string): string | null | undefined
   /** The card the next assembly for this session renders; empty when the section is off. */
   effectiveOf(sessionId: string): string
+  /** Proposal confirmation service; when absent only selection commands are available. */
+  readonly admin?: PersonaCardAdmin
   /** Set (`id`) or clear (`null`) this session's selection. */
   select(sessionId: string, selection: string | null): void
 }
@@ -55,8 +60,8 @@ export function personaCommand(target: PersonaCommandTarget): CommandDefinition 
   return {
     definitionId: CommandDefinitionId('@deepseek-ai/dsh-persona-card'),
     name: PERSONA_COMMAND_NAME,
-    description: 'List persona cards, use one for this session, or turn the persona off',
-    input: { hint: '[list | use <id> | off]' },
+    description: 'List persona cards, use one for this session, turn the persona off, or confirm a card import/delete proposal',
+    input: { hint: '[list | use <id> | off | pending | show <proposalId> | approve <proposalId> | reject <proposalId> | cancel <proposalId>]' },
     handler: invocation => execute(target, invocation),
   }
 }
@@ -143,7 +148,7 @@ function executeDirector(target: DirectorCommandTarget, invocation: CommandInvoc
 }
 
 /** Dispatch one invocation: no input and `list` render the same view. */
-function execute(target: PersonaCommandTarget, invocation: CommandInvocation): CommandResult {
+async function execute(target: PersonaCommandTarget, invocation: CommandInvocation): Promise<CommandResult> {
   const sessionId = String(invocation.agent.session.id)
   const input = invocation.rawInput.trim()
   if (input === '' || /^list(?=\s|$)/iu.test(input)) return { kind: 'success', text: renderList(target, sessionId) }
@@ -152,6 +157,55 @@ function execute(target: PersonaCommandTarget, invocation: CommandInvocation): C
   if (/^off(?=\s|$)/iu.test(input) && input.slice('off'.length).trim() === '') {
     target.select(sessionId, null)
     return { kind: 'success', text: 'Persona off for this session; the next assembly drops the section.' }
+  }
+  if (/^pending(?=\s|$)/iu.test(input) && input.slice('pending'.length).trim() === '') {
+    if (target.admin === undefined) return { kind: 'error', text: 'Persona card proposals are unavailable in this composition.' }
+    const proposals = target.admin.listProposals({ sessionId }).filter(proposal => proposal.sessionId === sessionId)
+    if (proposals.length === 0) return { kind: 'success', text: 'No persona card proposals for this session.' }
+    const lines = [`Persona card proposals for this session (${String(proposals.length)}):`]
+    for (const proposal of proposals) {
+      lines.push(`- ${proposal.proposalId}: ${proposal.kind} ${proposal.cardId} — ${proposal.state}, digest ${proposal.digest.slice(0, 16)}…, expires ${proposal.expiresAt}`)
+    }
+    lines.push(PERSONA_COMMAND_USAGE)
+    return { kind: 'success', text: lines.join('\n') }
+  }
+  const show = /^show(?=\s|$)/iu.exec(input)
+  if (show !== null) {
+    const id = input.slice(show[0].length).trim()
+    if (id === '') return { kind: 'error', text: `Show needs a proposal id. ${PERSONA_COMMAND_USAGE}` }
+    if (target.admin === undefined) return { kind: 'error', text: 'Persona card proposals are unavailable in this composition.' }
+    try {
+      return { kind: 'success', text: renderProposal(target.admin.getProposal(id, { sessionId })) }
+    } catch (error: unknown) {
+      return { kind: 'error', text: `${messageOf(error)}. ${PERSONA_COMMAND_USAGE}` }
+    }
+  }
+  const approve = /^approve(?=\s|$)/iu.exec(input)
+  if (approve !== null) {
+    const id = input.slice(approve[0].length).trim()
+    if (id === '') return { kind: 'error', text: `Approve needs a proposal id. ${PERSONA_COMMAND_USAGE}` }
+    if (target.admin === undefined) return { kind: 'error', text: 'Persona card proposals are unavailable in this composition.' }
+    try {
+      target.admin.approve(id, { channel: 'slash-command', sessionId })
+      const view = await target.admin.install(id, { sessionId })
+      const text = renderProposal(view)
+      return view.receipt?.ok === true ? { kind: 'success', text } : { kind: 'error', text }
+    } catch (error: unknown) {
+      return { kind: 'error', text: `${messageOf(error)}. ${PERSONA_COMMAND_USAGE}` }
+    }
+  }
+  const reject = /^(reject|cancel)(?=\s|$)/iu.exec(input)
+  if (reject !== null) {
+    const cancel = reject[1]?.toLowerCase() === 'cancel'
+    const id = input.slice(reject[0].length).trim()
+    if (id === '') return { kind: 'error', text: `${cancel ? 'Cancel' : 'Reject'} needs a proposal id. ${PERSONA_COMMAND_USAGE}` }
+    if (target.admin === undefined) return { kind: 'error', text: 'Persona card proposals are unavailable in this composition.' }
+    try {
+      const view = target.admin.reject(id, { channel: 'slash-command', sessionId, cancel })
+      return { kind: 'success', text: renderProposal(view) }
+    } catch (error: unknown) {
+      return { kind: 'error', text: `${messageOf(error)}. ${PERSONA_COMMAND_USAGE}` }
+    }
   }
   return {
     kind: 'error',
@@ -193,6 +247,52 @@ function renderList(target: PersonaCommandTarget, sessionId: string): string {
   } else {
     lines.push(`Current: ${effective} (selected for this session).`)
   }
+  if (effective !== '' && !known.includes(effective)) {
+    lines.push(`Current card "${effective}" is unavailable (removed, corrupt, or not loaded); no persona is rendered until another card is selected or installed.`)
+  }
+  const warnings = target.warnings?.() ?? []
+  for (const warning of warnings) lines.push(`warning: ${warning}`)
   lines.push(PERSONA_COMMAND_USAGE)
   return lines.join('\n')
+}
+
+/** Render one proposal with its bounded summary, approval record, and actual receipt. */
+function renderProposal(view: PersonaCardProposalView): string {
+  const lines = [
+    `Persona card proposal ${view.proposalId}: ${view.kind} "${view.cardId}" — ${view.state}`,
+    `Proposal digest ${view.digest} (version ${String(view.version)}); created ${view.createdAt}; expires ${view.expiresAt}.`,
+    `Content digest ${view.contentDigest}.`,
+    view.contentSummary,
+  ]
+  if (view.warnings.length > 0) {
+    lines.push(`Warnings: ${view.warnings.join(' | ')}`)
+  }
+  if (view.quarantined.length > 0) {
+    lines.push(`Quarantined metadata fields (never rendered): ${view.quarantined.join(', ')}`)
+  }
+  if (view.approval !== undefined) {
+    lines.push(`Approved via ${view.approval.channel} by ${view.approval.userId} for session ${view.approval.sessionId ?? '(settings page)'} at ${view.approval.approvedAt}; digest ${view.approval.digest}; version ${String(view.approval.version)}.`)
+  }
+  if (view.receipt !== undefined) {
+    const receipt = view.receipt
+    lines.push(`Receipt: ${receipt.outcome}; ok=${String(receipt.ok)}; fileWritten=${String(receipt.fileWritten)}; fileDeleted=${String(receipt.fileDeleted)}; available=${String(receipt.available)}; reloaded=${String(receipt.reloaded)}; fileState=${receipt.fileState}.`)
+    if (receipt.path !== undefined) lines.push(`  path: ${receipt.path}`)
+    if (receipt.error !== undefined) lines.push(`  error: ${receipt.error}`)
+    if (receipt.reloadError !== undefined) lines.push(`  reload error: ${receipt.reloadError}`)
+    if (receipt.currentCardRemoved !== undefined) {
+      lines.push(`  currentCardRemoved=${String(receipt.currentCardRemoved)}; selectedSessions=${(receipt.selectedSessions ?? []).join(', ') || '(none)'}`)
+    }
+  }
+  if (view.state === 'pending') {
+    lines.push('Nothing has been written. Review the summary above and confirm or cancel:')
+    lines.push(view.sessionId === null ? '  Use the settings page Confirm or Cancel buttons.' : `  /persona approve ${view.proposalId}`)
+    lines.push(`  /persona reject ${view.proposalId}`)
+    lines.push(`  /persona cancel ${view.proposalId}`)
+  }
+  return lines.join('\n')
+}
+
+/** One-line message from an unknown failure. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }

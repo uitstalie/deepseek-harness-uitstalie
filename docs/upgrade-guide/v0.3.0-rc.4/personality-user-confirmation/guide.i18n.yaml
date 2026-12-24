@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.3.0-rc.4/personality-user-confirmation/guide.md
+/:
+  en: cd2c0c695f8617df
+  zh: 075c9b74492625c3
+/personality-candidate-confirmation-and-persona-card-import:
+  en: ff524f40b8c6612d
+  zh: aa0b972899d7c6a2
+/personality-candidate-confirmation-and-persona-card-import/change:
+  en: 8a30642b4db2c60e
+  zh: a4831930fa80dc66
+/personality-candidate-confirmation-and-persona-card-import/migration:
+  en: 27c91c51810d1e69
+  zh: 70d406f6e8e8aeec

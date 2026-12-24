@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 返回带证据的候选且不写文件；`personality_apply` 拥有两个全局文件，只在 `confirm: true` 后写入。personality bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载；其页面承载输出风格、写作规则与角色卡配置。
+`dsh-personality` 让每个 agent 在 harness home 下拥有一份稳定、由用户拥有的档案。它读取四个全局文件（`PERSONALITY.md`、`OUTPUT_STYLE.yaml`、`SUPERAGENT_OUTPUT_STYLE.yaml`、`WRITING_RULES.yaml`），并按座位（seat）决定贡献哪些提示词段：对话座位收到档案与按 link 选择的输出风格，任务座位收到席位简报，两者都收到工作纪律与已启用写作规则。`personality_analyze` 以服务端持有的不透明令牌签发带证据的候选且不写文件；`personality_apply(candidates)` 只准备或读取待确认提案，必须由真实用户通过 `/personality approve <proposalId>` 确认。`personality_apply(writingRules)` 保持其规则动作与字面量 `confirm: true`。personality bundle 把本提供者与 `ui-personality`、`persona-card` 一起挂载；其页面承载输出风格、写作规则、角色卡配置与角色卡导入/删除。
 
 ## 目录
 
@@ -36,7 +36,7 @@ kind: "package-reference"
 
 | 路径 | 用途 | 谁写 |
 |---|---|---|
-| `PERSONALITY.md` | understanding / preference / style / identity / character / value / opinion 七种条目（identity 仅人工编辑） | 确认后的 `personality_apply`，或人 |
+| `PERSONALITY.md` | understanding / preference / style / identity / character / value / opinion 七种条目（identity 仅人工编辑） | 用户通过 `/personality approve <id>` 确认的提案，或人 |
 | `OUTPUT_STYLE.yaml` | 普通 root 风格：tone、length、结论、列表、dispatch voice | 人，或输出风格设置页（带版本守卫） |
 | `SUPERAGENT_OUTPUT_STYLE.yaml` | super root 的独立风格槽 | 人，或输出风格设置页（带版本守卫） |
 | `WRITING_RULES.yaml` | 已启用的写作约束 | 确认后的 `personality_apply`（`writingRules`）、人，或写作规则设置页 |
@@ -55,13 +55,14 @@ kind: "package-reference"
 - `src/links.ts` 保存缺省的角色 → 输出风格槽位表，解析部分 `outputStyleLinks` 覆盖并为一个 agent 角色选择槽位。未知角色或槽位在插件加载时抛 `PersonalityLinkError`；角色仍只用于代码层面权限与工具区分，不再与文件名比较。
 - `src/output-style.ts` 读取一个槽位（`OUTPUT_STYLE.yaml` 或 `SUPERAGENT_OUTPUT_STYLE.yaml`），把风格段渲染为两半：用户字段（`tone`、`length`、`leadWithConclusion`、`lists`，以及 super 槽的 `dispatchVoice`）决定怎么说，固定的 `Write for the reader` 段决定人能不能读懂，之后才是具体 style 条目。`dispatchVoice` 行与 super 槽归属由选中的槽位决定，不按角色名分支。未知枚举会被拒绝；固定段不是配置字段，任何 YAML 值都关不掉它。安全边界与状态纪律已独立成段。`src/seat.ts` 保存 `SEAT_PROFILES` 与两行 brief；`src/profile-prompt.ts` 渲染四组档案；`src/working-discipline.ts` 保存所有座位都会注册的固定状态、对象、意图与落盘纪律。`src/writing-rules.ts` 读取 `WRITING_RULES.yaml`，强制 100 条规则 / 32 KiB 已启用规则正文上限，只有前 20 条启用规则常驻提示词，启用规则存在时在规则行前渲染优先级句 `More specific rules take priority.`，超过时给遗漏提示，为 CRUD 调用方修改文档，并按 `order` 再按 id 渲染已启用规则。各读取器都把缺失文件视为空；存在但无法解析的文件记录 error 级日志，并在对应段渲染显式 unavailable 文案，不回退默认值。
 - `src/remote.ts` 是设置页使用的受控 `remote.personality` 命名空间：读取两个输出风格槽位与 `WRITING_RULES.yaml`，通过 store 版本守卫保存单个槽位或应用一次写作规则操作，显式拒绝未知槽位、非法字段、损坏文件与过期版本，并在每个规则视图中返回常驻/按需拆分、服务端上限与提示词预览。它只接受槽位名与操作负载，不接受路径。
-- `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成带稳定哈希 id 的候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
-- `src/apply.ts` 校验 `confirm: true`、1–20 个候选和每个候选的证据，拒绝 `identity`，并通过带版本守卫的存储 upsert 每个被接受的条目。单个候选写失败只记为该候选被拒，不会中止整批。
-- `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates` 或 `writingRules` 其中之一，必须传字面量 `confirm: true`，且仅限 root。
+- `src/analyze.ts` 通过 `ctx.sessionQuery` 读取会话记录：当前会话、指定会话，或最近 1–20 个会话。它把重复证据聚成候选，每条至少有精确摘录和 seq、出现次数，以及 `high` 或 `medium` 置信度。它不写任何文件。
+- `src/proposals.ts` 为每次分析保存一份绑定本地 `owner`、调用会话、分析范围、调用方 cwd 与完整候选内容的服务端快照，并返回不透明 `pc_*` 令牌而不是内容哈希。`personality_apply` 只接受这些令牌：`prepare` 冻结一条待确认 `pp_*` 提案并消费令牌，`status` 只返回同一用户与会话拥有的提案。候选令牌与提案分别在 30 分钟和 15 分钟后过期；存储只存在于进程内，重启即失效全部令牌与提案。
+- `src/apply.ts` 与 `src/commands.ts` 负责用户确认。只有所属会话里的 `/personality approve <id>` 会记录批准 `{ channel: 'slash-command', userId, sessionId, proposalId, digest, version: 1, approvedAt }`；`/personality reject` 与 `/personality cancel` 只记录拒绝且不写文件。唯一一次带守卫写入前，宿主逐条对照当前会话日志重验证据：会话范围、用户撰写的 `user/message`、精确 seq、turn 与精确摘录。identity、伪造或已用令牌、跨会话使用、过期、摘要不符与证据漂移都在写入前失败。整批通过 `applyPersonalityEntryBatch` 以一次 `replaceIfVersion`/`createIfAbsent` 全有或全无写入，不做 stale 重试，所以并发修改只有一个成功，其余得到显式冲突；失败批次记录实际回执且零写入。`upsertGlobalPersonalityEntry` 与 `applyPersonalityEntryBatch` 仍是独立可用的 store 原子。
+- `src/agent-tools.ts` 定义两个模型面工具。`personality_apply` 只接受 `candidates`（对象，`action: 'prepare' | 'status'`；模型传入的布尔值或重新填写的 `kind`/`name`/`text`/`evidence` 永不作为权威）或 `writingRules` 其中之一，且仅限 root。candidates 路径从不批准或安装提案。
 - `src/writing-tool.ts` 支撑 `writingRules` 分支：校验 action，经 `writing-rules.ts` 修改文档，通过 store 的版本守卫写入并在 stale 时重试一次；失败返回可读的 `ok: false` 结果而不是抛栈。stale 冲突后会基于新读取的文档重新应用修改。
 - `src/defaults.ts` 保存首次激活的 seed 文本。`src/profile-prompt.ts` 渲染档案段。
 
-提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`personality_apply` 成功写入后刷新调用方。全局写入（来自工具或设置页）只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
+提示词文本按 agent 缓存在 `WeakMap` 里。`onAgentCreated` 为该 agent 读取四个文件；`/personality approve` 成功写入提案后刷新调用会话所在的 agent，`personality_apply(writingRules)` 成功写入规则后刷新调用方。全局写入只保证调用方立即生效，其他活跃 agent 保留旧缓存，直到重新装配（新建会话或重启）；没有文件 watcher，所以在工具之外改文件只会到达之后新建的 agent，不会影响运行中的 agent。
 
 <a id="model-experience"></a>
 
@@ -144,7 +145,7 @@ More specific rules take priority.
 
 #### 模型看到什么
 
-每个 agent 一个工具。必填的 `scope` 是 `{ kind: 'current' }`、`{ kind: 'session', sessionId }` 或 `{ kind: 'recent', limit }`；可选 `kinds` 过滤条目类别，`maxCandidates` 把结果限制在 20 条。结果包含 `candidates`、`sessionsScanned`、`truncated` 和 `warnings`；每个候选都带会话 id、正数事件 seq 和精确摘录。工具描述说明它只读，且只在用户要求时使用。
+每个 agent 一个工具。必填的 `scope` 是 `{ kind: 'current' }`、`{ kind: 'session', sessionId }` 或 `{ kind: 'recent', limit }`；可选 `kinds` 过滤条目类别，`maxCandidates` 把结果限制在 20 条。结果包含 `candidates`、`sessionsScanned`、`truncated` 和 `warnings`；每个候选带服务端签发的不透明 `candidateId`，并给出会话 id、正数事件 seq 和精确摘录。工具描述说明它只读，且只在用户要求时使用。签发令牌不会写任何 personality 文件。
 
 #### Token 影响
 
@@ -158,7 +159,7 @@ More specific rules take priority.
 
 #### 模型看到什么
 
-root agent 额外拿到这个工具；它拥有两个全局文件，并要求字面量 `confirm: true`。每次调用只传两种负载之一：`candidates`（1–20 个已确认的档案条目，每个带 `kind`、`name`、`text` 和至少一条证据引用；identity 候选会被拒绝；结果列出已应用条目 id、被拒名称与原因、档案路径和 revision），或 `writingRules`（对 `WRITING_RULES.yaml` 的一个操作：`action` 是 `list`、`add`、`update`、`remove`、`enable`、`disable` 或 `preview`；`id` 用于 update、remove、enable、disable 选择规则；`text`（1–240 字符）在 add/update 时必填；`order` 与 `enabled` 可选；未给 id 时 `add` 从文本推导 lower-kebab id，冲突时追加 `-2`、`-3`；其 `writingRules` 结果包含 `ok`、当前规则的 id/text/enabled/order、文件路径和 store 版本；`preview` 还会返回注入文本；失败时 `ok: false` 并给出可读的 `error`，此时 `applied` 与 `rejected` 为空数组，path 使用写作规则路径，revision 为 0）。同时给两种负载、两种都不给，或 `confirm` 不是字面量 true，都会返回可读拒绝且不写文件；写作规则改动是全局的：对调用方立即生效，其他活跃 agent 在重新装配时生效；写入遇到 stale 冲突会内部重试一次，仍失败时工具描述要求先 `list` 获取最新状态再重试。
+root agent 额外拿到这个工具。每次调用只传两种负载之一：`candidates`（对象 `{ action: 'prepare', candidateIds: [1–20 个来自 personality_analyze 的互异服务端令牌] }` 或 `{ action: 'status', proposalId }`；`prepare` 冻结一条待确认提案并返回 digest、精确候选快照、过期时间以及 `/personality show|approve|reject <proposalId>` 命令说明；`status` 返回状态、批准记录与回执；`confirm` 与手填候选字段会被忽略或拒绝，永不授权写入；identity 候选会被拒绝；提案只有在所属用户运行 `/personality approve` 或经批准的角色卡 UI 入口提交后才会应用），或 `writingRules`（对 `WRITING_RULES.yaml` 的一个操作：`action` 是 `list`、`add`、`update`、`remove`、`enable`、`disable` 或 `preview`；`id` 用于 update、remove、enable、disable 选择规则；`text`（1–240 字符）在 add/update 时必填；`order` 与 `enabled` 可选；未给 id 时 `add` 从文本推导 lower-kebab id，冲突时追加 `-2`、`-3`；其 `writingRules` 结果包含 `ok`、当前规则的 id/text/enabled/order、文件路径和 store 版本；`preview` 还会返回注入文本；失败时 `ok: false` 并给出可读的 `error`，此时 `applied` 与 `rejected` 为空数组，path 使用写作规则路径，revision 为 0）。`writingRules` 路径仍要求字面量 `confirm: true`；同时给两种负载、两种都不给，或规则路径的 `confirm` 不是字面量 true，都会返回可读拒绝且不写文件。写作规则改动是全局的：对调用方立即生效，其他活跃 agent 在重新装配时生效；写入遇到 stale 冲突会内部重试一次，仍失败时工具描述要求先 `list` 获取最新状态再重试。
 
 #### Token 影响
 
@@ -176,7 +177,7 @@ root agent 额外拿到这个工具；它拥有两个全局文件，并要求字
 - **外部编辑只到达新 agent**：没有 watcher。手改四个文件中的任何一个，只对之后创建的 agent 可见，不影响运行中的对话；一次 `personality_apply` 写入只刷新调用方，其他活跃 agent 在重新装配时生效。
 - **没有历史，也没有 revert**：运行时从不读取、写入或复用 `PERSONALITY.history.jsonl`。旧文件作为历史证据留在原处，但没有 diff 或 revert 命令。
 - **分析是启发式且有上限的**：一次性任务可能看起来像偏好，所以弱证据报告为 `medium`，用户必须在应用前确认。`recent` 扫描最多读取 20 个会话。
-- **没有 proposal 队列**：旧的 proposal 界面已移除；`PERSONALITY.md` 条目在磁盘上或经 `personality_apply` 编辑。输出风格与写作规则在 `ui-personality` 的 personality bundle 页提供面板；损坏文件在那里显示错误，并在修好前拒绝写入。
+- **确认通过用户命令完成**：`PERSONALITY.md` 候选提案只能在所属会话里通过 `/personality approve <id>` 批准；没有 personality 候选 UI 面板。待确认提案与批准回执只存在进程内存中（无持久队列），重启后需要重新分析。输出风格与写作规则在 `ui-personality` 的 personality bundle 页提供面板；损坏文件在那里显示错误，并在修好前拒绝写入。
 - **损坏文件报为 unavailable**：解析失败或手改后超出上限的正文会记录 error 级日志，并在对应段渲染显式 unavailable 文案，在修好或移除文件前不贡献提示词文本；不回退默认值。
 
 <a id="dev-note"></a>

@@ -17,26 +17,32 @@ import type { Context, Volatile } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Contribution } from '@deepseek-ai/dsh-dafeiyu'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
+import type {} from '@deepseek-ai/dsh-fs'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import z from '@deepseek-ai/schemastery'
-import { parse } from 'yaml'
-import { parsePersonaCard, renderPersonaText } from './card.ts'
+import { renderPersonaText } from './card.ts'
 import { registerDirectorCommand, registerPersonaCommands, type DirectorCommandTarget, type PersonaCommandTarget } from './commands.ts'
 import { PersonaStateStore, personaStateTool, syncPersonaStateMessage } from './state.ts'
 import type { PersonaStateTarget } from './state.ts'
 import { syncDirectorNote } from './director.ts'
 import { DEFAULT_PERSONA_MAX_BYTES } from './constants.ts'
-import type { PersonaCard, PersonaResult } from './types.ts'
+import type { PersonaCard } from './types.ts'
+import { parsePersonaFile } from './serialize.ts'
+import { PERSONA_CARDS_DIRECTORY } from './paths.ts'
+import { createPersonaCardFileStore } from './files.ts'
+import { PersonaCardAdmin } from './admin.ts'
+import type { PersonaCardReloadReport } from './admin.ts'
+import { personaCardsTool } from './tool.ts'
+
+export { parsePersonaFile } from './serialize.ts'
+export { PERSONA_CARDS_DIRECTORY } from './paths.ts'
 
 /** Cordis plugin name. */
 export const name = 'persona-card'
-/** The organizer wires the contributions; commands are an optional human surface. */
-export const inject = ['dafeiyu']
-
-/** The directory under `$DSH_HOME` that holds `*.md` cards. */
-export const PERSONA_CARDS_DIRECTORY = 'persona'
+/** The organizer wires the contributions; filesystem guards card writes. */
+export const inject = ['dafeiyu', 'fs']
 
 /** The system-prompt section name: after the deployment prefix, before `personality`. */
 export const PERSONA_CARD_SECTION_NAME = 'persona'
@@ -79,30 +85,6 @@ const current = <T>(value: Volatile<T> | T | undefined): T | undefined => {
     return (value as Volatile<T>).get() as T
   }
   return value as T
-}
-
-/**
- * Parse one Markdown card file: YAML frontmatter plus optional body.
- * @param text - the file contents.
- * @param options - the injection budget.
- * @returns the parsed card, or the validation failure.
- */
-export const parsePersonaFile = (text: string, options: { maxBytes?: number } = {}): PersonaResult<PersonaCard> => {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/u.exec(text)
-  if (match === null) {
-    return Object.freeze({ ok: false, error: Object.freeze({ code: 'invalid-card', message: 'a card file needs a YAML frontmatter block' }) })
-  }
-  let front: unknown
-  try {
-    front = parse(match[1] ?? '')
-  } catch (error: unknown) {
-    return Object.freeze({ ok: false, error: Object.freeze({ code: 'invalid-card', message: `invalid YAML frontmatter: ${error instanceof Error ? error.message : String(error)}` }) })
-  }
-  if (typeof front !== 'object' || front === null || Array.isArray(front)) {
-    return Object.freeze({ ok: false, error: Object.freeze({ code: 'invalid-card', message: 'frontmatter must be a YAML object' }) })
-  }
-  const body = (match[2] ?? '').trim()
-  return parsePersonaCard({ ...(front as Record<string, unknown>), ...(body === '' ? {} : { body }) }, options)
 }
 
 /**
@@ -153,6 +135,7 @@ export function apply(ctx: Context, config: Config): void {
   const active = (): string => current(config.active) ?? ''
   const maxBytes = (): number => current(config.maxBytes) ?? DEFAULT_PERSONA_MAX_BYTES
   const directory = join(resolveDshHome(), PERSONA_CARDS_DIRECTORY)
+  const files = createPersonaCardFileStore(ctx, { directory, maxBytes: () => maxBytes() })
 
   let cards: PersonaCards = Object.freeze({ cards: new Map<string, PersonaCard>(), warnings: Object.freeze([]) })
   const rendered = new WeakMap<PersonaCard, string>()
@@ -167,7 +150,7 @@ export function apply(ctx: Context, config: Config): void {
   const directorTargets = new Map<string, SessionSeq>()
   /** Live agents by session, weakly held so a session map never outlives its agent. */
   const agents = new Map<string, WeakRef<Agent>>()
-  let refreshing: Promise<void> | undefined
+  let refreshing: Promise<PersonaCardReloadReport> | undefined
   let watcher: FSWatcher | undefined
   let debounce: NodeJS.Timeout | undefined
   let disposed = false
@@ -216,29 +199,84 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * Re-read the card directory once. Concurrent calls share one read, and a failed read keeps the
-   * previous cards: a half-written file must not empty a live session's persona.
+   * Re-read the card directory once and report the actual result. Concurrent calls share one
+   * read; a failed read keeps the previous cache and returns `ok: false` with the error so an
+   * installer never reports a written card as available.
    */
-  const refresh = (): Promise<void> => {
-    refreshing ??= (async () => {
-      let loaded: PersonaCards
+  const refresh = (): Promise<PersonaCardReloadReport> => {
+    refreshing ??= (async (): Promise<PersonaCardReloadReport> => {
+      let listing
       try {
-        loaded = await loadPersonaCards({ maxBytes: maxBytes(), warn: (message) => { ctx.logger.warn('persona: %s', message) } })
+        listing = await files.list()
       } catch (error: unknown) {
-        ctx.logger.warn('persona: could not load cards: %s', error instanceof Error ? error.message : String(error))
-        return
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.logger.warn('persona: could not load cards: %s', message)
+        return {
+          ok: false,
+          cards: [...cards.cards.keys()],
+          warnings: [...cards.warnings],
+          invalid: [],
+          error: message,
+        }
       }
-      if (disposed) return
-      cards = loaded
+      if (disposed) {
+        return {
+          ok: false,
+          cards: [...cards.cards.keys()],
+          warnings: [...cards.warnings],
+          invalid: listing.invalid,
+          error: 'persona-card provider is disposed',
+        }
+      }
+      const next = new Map<string, PersonaCard>()
+      for (const entry of listing.cards) next.set(entry.id, entry.card)
+      cards = Object.freeze({ cards: next, warnings: Object.freeze([...listing.warnings]) })
+      for (const warning of listing.warnings) ctx.logger.warn('persona: %s', warning)
       const id = active()
-      if (id !== '' && loaded.cards.has(id)) warnedMissing.delete(id)
-      if (id !== '' && !loaded.cards.has(id) && !warnedMissing.has(id)) {
+      if (id !== '' && cards.cards.has(id)) warnedMissing.delete(id)
+      if (id !== '' && !cards.cards.has(id) && !warnedMissing.has(id)) {
         warnedMissing.add(id)
         ctx.logger.warn('persona: active card %s was not found', id)
+      }
+      return {
+        ok: true,
+        cards: [...next.keys()],
+        warnings: [...listing.warnings],
+        invalid: listing.invalid,
       }
     })().finally(() => { refreshing = undefined })
     return refreshing
   }
+
+  /** Drop one card from the live cache immediately, independent of whether a reload later succeeds. */
+  const evictCard = (id: string): void => {
+    if (!cards.cards.has(id)) return
+    const next = new Map(cards.cards)
+    next.delete(id)
+    cards = Object.freeze({ cards: next, warnings: cards.warnings })
+  }
+
+  /** Report whether a card id is the row default or selected by sessions. */
+  const selectionUsage = (id: string): { readonly activeByConfig: boolean; readonly selectedSessions: readonly string[] } => {
+    const selectedSessions: string[] = []
+    for (const [sessionId, selection] of selections) {
+      if (selection === id) selectedSessions.push(sessionId)
+    }
+    return { activeByConfig: active() === id, selectedSessions }
+  }
+
+  const admin = new PersonaCardAdmin({
+    files,
+    maxBytes: () => maxBytes(),
+    onReload: refresh,
+    onEvict: evictCard,
+    loadedIds: () => [...cards.cards.keys()],
+    selectionUsage,
+  })
+  ctx.provide('personaCardAdmin', admin)
+  ctx.inject(['tools'], (scope) => {
+    scope.effect(() => scope.tools.register(personaCardsTool(admin)), 'persona-card.management-tool')
+  })
 
   const scheduleRefresh = (): void => {
     if (disposed) return
@@ -340,8 +378,10 @@ export function apply(ctx: Context, config: Config): void {
   const target: PersonaCommandTarget = {
     directory,
     cards: () => [...cards.cards.keys()].sort((left, right) => left.localeCompare(right)),
+    warnings: () => [...cards.warnings],
     selectionOf,
     effectiveOf,
+    admin,
     select: (sessionId, selection) => {
       const previous = effectiveOf(sessionId)
       if (selection === null) selections.set(sessionId, null)

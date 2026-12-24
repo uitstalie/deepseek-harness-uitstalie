@@ -18,9 +18,12 @@ import { WritingRulesSection } from './WritingRulesSection.tsx'
 import type { WritingRulesSectionInjected } from './WritingRulesSection.tsx'
 import { PersonaCardSection } from './PersonaCardSection.tsx'
 import type { PersonaCardSectionInjected } from './PersonaCardSection.tsx'
+import { PersonaImportSection } from './PersonaImportSection.tsx'
+import type { PersonaImportSectionInjected } from './PersonaImportSection.tsx'
 import type { OutputStyleState } from './store.ts'
 import type { WritingRulesState } from './store.ts'
 import type { PersonaCardSettingsState } from './settings.ts'
+import type { PersonaImportState } from './persona-import.ts'
 import { type PersonalityPageTab, PERSONALITY_PAGE_TABS } from '../section.ts'
 import styles from './PersonalityBundlePage.module.css'
 
@@ -34,6 +37,7 @@ export interface PersonalityBundlePageInjected {
     readonly outputStyle: OutputStyleSectionInjected['actions']
     readonly writingRules: WritingRulesSectionInjected['actions']
     readonly personaCard: PersonaCardSectionInjected['actions']
+    readonly personaImport?: PersonaImportSectionInjected['actions']
   }
   /** Load the output-style slots when the page opens. */
   activateOutputStyle: () => void
@@ -46,6 +50,7 @@ export interface PersonalityBundlePageInjected {
     outputStyle: OutputStyleSectionInjected['hooks']['snapshot']
     writingRules: WritingRulesSectionInjected['hooks']['snapshot']
     personaCard: PersonaCardSectionInjected['hooks']['snapshot']
+    personaImport?: PersonaImportSectionInjected['hooks']['snapshot']
   }
   /** Output-style copy lookup. */
   tOutputStyle: (key: OutputStyleKey) => string
@@ -53,6 +58,8 @@ export interface PersonalityBundlePageInjected {
   tWritingRules: (key: WritingRulesKey) => string
   /** Persona-card copy lookup. */
   tPersonaCard: (key: PersonaCardKey) => string
+  /** Persona-card import/delete copy lookup. */
+  tPersonaImport?: (key: import('./locales.ts').PersonaImportKey) => string
 }
 
 /** Props the renderer supplies to the personality bundle page. */
@@ -60,14 +67,15 @@ export interface PersonalityBundlePageProps extends Partial<PersonalityBundlePag
   readonly useOutputStyle?: <S>(selector: (state: OutputStyleState) => S) => S
   readonly useWritingRules?: <S>(selector: (state: WritingRulesState) => S) => S
   readonly usePersonaCard?: <S>(selector: (state: PersonaCardSettingsState) => S) => S
+  readonly usePersonaImport?: <S>(selector: (state: PersonaImportState) => S) => S
 }
 
 /** The personality bundle page. */
 export function PersonalityBundlePage(props: PersonalityBundlePageProps) {
   const {
     actions, activateOutputStyle, activateWritingRules, discardOnLeave,
-    useOutputStyle, useWritingRules, usePersonaCard,
-    tOutputStyle, tWritingRules, tPersonaCard,
+    useOutputStyle, useWritingRules, usePersonaCard, usePersonaImport,
+    tOutputStyle, tWritingRules, tPersonaCard, tPersonaImport,
   } = props
   const [tab, setTab] = useState<PersonalityPageTab>('output-style')
   const discardOnLeaveRef = useRef(discardOnLeave)
@@ -139,6 +147,13 @@ export function PersonalityBundlePage(props: PersonalityBundlePageProps) {
           useSnapshot={usePersonaCard}
           t={tPersonaCard}
         />
+        {actions.personaImport !== undefined && usePersonaImport !== undefined && tPersonaImport !== undefined ? (
+          <PersonaImportSection
+            actions={actions.personaImport}
+            useSnapshot={usePersonaImport}
+            t={tPersonaImport}
+          />
+        ) : null}
       </div>
     </div>
   )

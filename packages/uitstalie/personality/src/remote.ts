@@ -51,6 +51,16 @@ import type {
   PersonalityWritingRulesRequest,
   PersonalityWritingRulesView,
 } from './remote-types.ts'
+import type {
+  PersonaCardAdmin,
+} from '@deepseek-ai/dsh-persona-card'
+import type {
+  PersonaCardDeleteRequest,
+  PersonaCardImportRequest,
+  PersonaCardListingView,
+  PersonaCardProposalView,
+  PersonaCardReloadView,
+} from '@deepseek-ai/dsh-persona-card/types'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -338,6 +348,116 @@ export default class PersonalityRemote extends TypertRemoteService {
         )
       }
       throw error
+    }
+  }
+
+  /**
+   * List persona cards with load validity and provider availability.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the guarded listing of valid, invalid, and symlinked card entries.
+   */
+  @Remote
+  async listPersonaCards(signal: AbortSignal): Promise<PersonaCardListingView> {
+    return await this.personaCardCall(signal, admin => admin.listCards())
+  }
+
+  /**
+   * List persona card import/delete proposals, newest first.
+   * @param signal - gateway-supplied cancellation.
+   * @returns proposal views with bounded summaries and approval/receipt records.
+   */
+  @Remote
+  async listPersonaCardProposals(signal: AbortSignal): Promise<PersonaCardProposalView[]> {
+    return await this.personaCardCall(signal, admin => [...admin.listProposals()])
+  }
+
+  /**
+   * Validate and preview a Character Card V2/V3 import. Writes nothing.
+   * @param request - raw JSON text, optional card id, and replace flag.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the pending proposal view with warnings, quarantine names, summary, and digest.
+   */
+  @Remote
+  async previewPersonaCardImport(request: PersonaCardImportRequest, signal: AbortSignal): Promise<PersonaCardProposalView> {
+    return await this.personaCardCall(signal, admin => admin.previewImport(request))
+  }
+
+  /**
+   * Preview deleting one observed card. Writes nothing.
+   * @param request - the existing card id.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the pending delete proposal.
+   */
+  @Remote
+  async previewPersonaCardDelete(request: PersonaCardDeleteRequest, signal: AbortSignal): Promise<PersonaCardProposalView> {
+    return await this.personaCardCall(signal, admin => admin.previewDelete(request))
+  }
+
+  /**
+   * Record the settings-page user approval for one pending proposal.
+   * @param proposalId - pending proposal id.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the approved proposal with its approval record.
+   */
+  @Remote
+  async approvePersonaCardProposal(proposalId: string, signal: AbortSignal): Promise<PersonaCardProposalView> {
+    return await this.personaCardCall(signal, admin => admin.approve(proposalId, { channel: 'settings-ui' }))
+  }
+
+  /**
+   * Record the settings-page user rejection or cancellation of one proposal.
+   * @param proposalId - proposal id.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the decided proposal.
+   */
+  @Remote
+  async rejectPersonaCardProposal(proposalId: string, signal: AbortSignal): Promise<PersonaCardProposalView> {
+    return await this.personaCardCall(signal, admin => admin.reject(proposalId, { channel: 'settings-ui', cancel: true }))
+  }
+
+  /**
+   * Install an already user-approved proposal through the guarded host write and reload.
+   * @param proposalId - approved proposal id.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the final proposal view with the actual file state, reload result, and availability.
+   */
+  @Remote
+  async installPersonaCardProposal(proposalId: string, signal: AbortSignal): Promise<PersonaCardProposalView> {
+    return await this.personaCardCall(signal, admin => admin.install(proposalId))
+  }
+
+  /**
+   * Reload the persona-card provider cache and report actual availability.
+   * @param signal - gateway-supplied cancellation.
+   * @returns the reload result.
+   */
+  @Remote
+  async reloadPersonaCards(signal: AbortSignal): Promise<PersonaCardReloadView> {
+    return await this.personaCardCall(signal, admin => admin.reload())
+  }
+
+  /** Resolve the mounted persona-card admin service or report that the provider is absent. */
+  private personaCardAdmin(): PersonaCardAdmin {
+    const admin = this.ctx.get('personaCardAdmin')
+    if (admin === undefined) {
+      const reason = 'persona-card provider is not mounted; persona card management is unavailable'
+      throw new RemoteError('personality/persona-card-unavailable', reason, { reason })
+    }
+    return admin
+  }
+
+  /** Run one persona-card admin call and map host failures to a typed RemoteError. */
+  private async personaCardCall<T>(signal: AbortSignal, run: (admin: PersonaCardAdmin) => Promise<T> | T): Promise<T> {
+    signal.throwIfAborted()
+    try {
+      return await run(this.personaCardAdmin())
+    } catch (error: unknown) {
+      if (error instanceof RemoteError) throw error
+      const reason = messageOf(error)
+      const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : 'PERSONA_CARD_ERROR'
+      throw new RemoteError('personality/persona-card-error', reason, { code, reason }, { cause: error })
     }
   }
 }

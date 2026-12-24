@@ -27,6 +27,9 @@ import z from '@deepseek-ai/schemastery'
 import type { Contribution, ContributionRuntime } from '@deepseek-ai/dsh-dafeiyu'
 import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import { personalityAnalyzeTool, personalityApplyTool } from './agent-tools.ts'
+import { approveAndApplyPersonalityProposal, rejectPersonalityProposal } from './apply.ts'
+import { registerPersonalityCommands } from './commands.ts'
+import type { PersonalityCommandTarget } from './commands.ts'
 import { seedGlobalPersonalityFiles } from './defaults.ts'
 import {
   globalPersonalityPath,
@@ -53,6 +56,8 @@ import { OUTPUT_STYLE_ORDER_NAME, OUTPUT_STYLE_SECTION_NAME } from './output-sty
 import { WRITING_RULES_ORDER_NAME, WRITING_RULES_SECTION_NAME } from './writing-rules.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT, seatProfileFor } from './seat.ts'
 import { DEFAULT_AGENT_NAME } from './name-default.ts'
+import { PERSONALITY_USER_ID, PersonalityProposalStore } from './proposals.ts'
+import type { PersonalityProposalView } from './proposals.ts'
 import PersonalityRemote from './remote.ts'
 import {
   WORKING_DISCIPLINE_ORDER_NAME,
@@ -106,12 +111,36 @@ interface PromptBundle {
  */
 export function apply(ctx: Context, config: Config = {}): void {
   const links = resolveOutputStyleLinks(config.outputStyleLinks)
+  const proposals = new PersonalityProposalStore()
+  ctx.provide('personalityProposals', proposals)
+  let refreshAgent: (agent: Agent) => Promise<void> = async () => {}
+  ctx.inject(['commands'], (commandCtx) => {
+    const target: PersonalityCommandTarget = {
+      list: sessionId => proposals.listForSession(PERSONALITY_USER_ID, sessionId),
+      show: (sessionId, proposalId) => proposals.getForSession(PERSONALITY_USER_ID, sessionId, proposalId),
+      approve: async (agent, proposalId, signal): Promise<PersonalityProposalView> => {
+        const view = await approveAndApplyPersonalityProposal(ctx, proposals, proposalId, {
+          channel: 'slash-command',
+          userId: PERSONALITY_USER_ID,
+          sessionId: String(agent.session.id),
+        }, signal)
+        if (view.receipt?.ok === true) await refreshAgent(agent)
+        return view
+      },
+      reject: (agent, proposalId, cancel) => rejectPersonalityProposal(proposals, proposalId, {
+        channel: 'slash-command',
+        userId: PERSONALITY_USER_ID,
+        sessionId: String(agent.session.id),
+      }, cancel),
+    }
+    commandCtx.effect(() => registerPersonalityCommands(commandCtx, target), 'personality.commands()')
+  })
   ctx.systemPrompt.variable('name', () => config.name === undefined || config.name.trim().length === 0
     ? DEFAULT_AGENT_NAME
     : config.name.trim())
   const registration = ctx.dafeiyu.register({
     id: 'personality',
-    create: runtime => createContribution(ctx, runtime, links),
+    create: runtime => createContribution(ctx, runtime, links, proposals, (refresh) => { refreshAgent = refresh }),
   })
   ctx.effect(() => registration, 'personality.register()')
   // The settings-page Remote waits for dshStore on its own fiber; a composition
@@ -124,6 +153,8 @@ async function createContribution(
   ctx: Context,
   runtime: ContributionRuntime,
   links: Readonly<Record<OutputStyleRole, OutputStyleSlot>>,
+  proposals: PersonalityProposalStore,
+  setRefreshAgent: (refresh: (agent: Agent) => Promise<void>) => void,
 ): Promise<Contribution> {
   try {
     await migrateLegacyPersonality(ctx, runtime.signal)
@@ -144,8 +175,9 @@ async function createContribution(
   const refresh = async (agent: Agent): Promise<void> => {
     promptTexts.set(agent, await loadBundle(ctx, runtime.signal, outputStyleSlotFor(agent.role, links)))
   }
-  const analyzeTool = personalityAnalyzeTool(ctx)
-  const applyTool = personalityApplyTool(ctx, refresh)
+  setRefreshAgent(refresh)
+  const analyzeTool = personalityAnalyzeTool(ctx, proposals)
+  const applyTool = personalityApplyTool(ctx, proposals, refresh)
 
   return {
     scope: 'all',

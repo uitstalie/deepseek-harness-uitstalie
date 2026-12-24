@@ -12,6 +12,7 @@ import type { Fiber } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { assembleContextFor } from '@deepseek-ai/dsh-agent'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
+import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
@@ -34,7 +35,6 @@ import { renderPersonalitySection, PROFILE_SECTION_NAME } from '../src/profile-p
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT } from '../src/seat.ts'
 import { OUTPUT_STYLE_SECTION_NAME, outputStylePath, renderOutputStyle } from '../src/output-style.ts'
 import { DEFAULT_OUTPUT_STYLE } from '../src/defaults.ts'
-import { applyPersonalityCandidates } from '../src/apply.ts'
 import { analyzePersonality } from '../src/analyze.ts'
 import { WRITING_RULES_SECTION_NAME, writingRulesPath } from '../src/writing-rules.ts'
 import { WORKING_DISCIPLINE_TEXT } from '../src/working-discipline.ts'
@@ -87,6 +87,7 @@ async function mount(
   await ctx.plugin(LocalFileSystem, { cwd: project })
   ctx.provide('dshStore', createDshStore(ctx, false))
   await ctx.plugin(Dafeiyu)
+  await ctx.plugin(CommandRuntime)
   // @ts-expect-error -- the package default export is an abstract service class; Cordis instantiates it.
   await ctx.plugin(SessionQuery, {})
   beforePersonality?.(ctx)
@@ -169,6 +170,37 @@ function appendUser(agent: Agent, text: string, turn = 1): void {
   }), { surfaceOp: 'append' })
 }
 
+/** Extract the first server-issued candidate token from a rendered analyze result. */
+function candidateIdOf(rendered: string): string {
+  const match = /\[(pc_[0-9a-f-]+)\]/u.exec(rendered)
+  if (match?.[1] === undefined) throw new Error(`no candidate token in: ${rendered}`)
+  return match[1]
+}
+
+/** Extract the proposal id from a rendered proposal result. */
+function proposalIdOf(rendered: string): string {
+  const match = /Proposal (pp_[0-9a-f-]+)/u.exec(rendered)
+  if (match?.[1] === undefined) throw new Error(`no proposal id in: ${rendered}`)
+  return match[1]
+}
+
+/** Seq of the last user-authored message in one session. */
+function userSeq(agent: Agent): number {
+  const events = agent.session.snapshotEvents()
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index]
+    if (event?.type === 'user/message' && event.data.source.kind === 'user') return event.seq
+  }
+  throw new Error('session has no user message')
+}
+
+/** Run one user slash command through the real registry. */
+async function runCommand(ctx: Context, agent: Agent, line: string) {
+  const execution = await ctx.commands.execute(agent, line, [], signal)
+  if (execution === undefined) throw new Error(`command "${line}" did not resolve`)
+  return execution.result
+}
+
 test('registers the all-agent analyze tool, the merged root apply tool, and the seat prompt sections', async () => {
   const entries = [entry('style', 'language', '用中文回答；代码保持英文原文。')]
   await seedGlobal(entries)
@@ -187,12 +219,19 @@ test('registers the all-agent analyze tool, the merged root apply tool, and the 
   expect(apply?.description).toContain('call list for the latest state before retrying')
   const applyProperties = (apply?.parameters as {
     properties?: {
-      candidates?: { items?: { properties?: { kind?: { enum?: readonly string[] } } } }
+      candidates?: {
+        properties?: {
+          action?: { enum?: readonly string[] }
+          candidateIds?: { items?: { type?: string } }
+          proposalId?: { type?: string }
+        }
+      }
       writingRules?: { properties?: { action?: { enum?: readonly string[] } } }
     }
   } | undefined)?.properties
-  expect(applyProperties?.candidates?.items?.properties?.kind?.enum)
-    .toEqual(['understanding', 'preference', 'style', 'character', 'value', 'opinion'])
+  expect(applyProperties?.candidates?.properties?.action?.enum).toEqual(['prepare', 'status'])
+  expect(applyProperties?.candidates?.properties?.candidateIds?.items?.type).toBe('string')
+  expect(applyProperties?.candidates?.properties?.proposalId?.type).toBe('string')
   expect(applyProperties?.writingRules?.properties?.action?.enum)
     .toEqual(['list', 'add', 'update', 'remove', 'enable', 'disable', 'preview'])
   const writingRulesDescription = (apply?.parameters as {
@@ -314,7 +353,7 @@ test('child agents get the task-seat identity and analyze, but not apply or outp
   expect(mounted.ctx.tools.schemas(child.agent).map(schema => schema.name)).not.toContain('personality_apply')
   expect(mounted.ctx.tools.get('write_like_human', child.agent)).toBeUndefined()
   const apply = mounted.ctx.tools.get('personality_apply', root)
-  await expect(apply?.execute({ candidates: [], confirm: true }, { agent: child.agent, signal } as never))
+  await expect(apply?.execute({ candidates: { action: 'status', proposalId: 'pp_test' }, confirm: true }, { agent: child.agent, signal } as never))
     .rejects.toThrow(/unavailable to subagents/u)
   await expect(apply?.execute({ writingRules: { action: 'list' }, confirm: true }, { agent: child.agent, signal } as never))
     .rejects.toThrow(/unavailable to subagents/u)
@@ -512,7 +551,7 @@ test('personality_apply rejects two or no write payloads and a non-literal confi
   const root = await createRoot(mounted)
 
   const both = await call(mounted.ctx, root, 'personality_apply', {
-    candidates: [],
+    candidates: { action: 'status', proposalId: 'pp_test' },
     writingRules: { action: 'list' },
     confirm: true,
   })
@@ -564,38 +603,174 @@ test('personality_analyze reads the current session and returns evidence candida
   expect(await readFile(globalPersonalityPath(), 'utf8').catch(() => '')).toBe('')
 })
 
-test('personality_apply writes only after confirm:true and refreshes the caller section', async () => {
+test('personality_apply prepares from server candidate ids, model confirm cannot write, and user approval applies atomically', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  const candidate = {
-    kind: 'style',
-    name: 'language',
-    text: '用中文回答。',
-    evidence: [{ sessionId: 'personality-root', seq: 1, quote: '用中文回答。' }],
-  }
+  appendUser(root, '以后回复请用中文。')
+  const analyzed = await call(mounted.ctx, root, 'personality_analyze', { scope: { kind: 'current' } })
+  const candidateId = candidateIdOf(text(analyzed))
+  expect(candidateId).toMatch(/^pc_/u)
+  expect(text(analyzed)).not.toContain('用中文回答')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
 
-  const result = await call(mounted.ctx, root, 'personality_apply', { candidates: [candidate], confirm: true })
-  expect(result.isError, text(result)).toBe(false)
-  expect(text(result)).toContain('Applied 1 personality entry')
+  const prepared = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [candidateId] },
+    confirm: true,
+  })
+  expect(prepared.isError, text(prepared)).toBe(false)
+  expect(text(prepared)).toContain('pending')
+  expect(text(prepared)).toContain('/personality approve')
+  expect(text(prepared)).toContain('以后回复请用中文。')
+  expect(text(prepared)).toContain('personality-root#')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  const proposalId = proposalIdOf(text(prepared))
+
+  const status = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'status', proposalId },
+    confirm: true,
+  })
+  expect(text(status)).toContain('pending')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const approved = await runCommand(mounted.ctx, root, `/personality approve ${proposalId}`)
+  expect(approved.kind, approved.text).toBe('success')
+  expect(approved.text).toContain('applied')
+  expect(approved.text).toContain('approved via slash-command'.replace('approved', 'Approved'))
   const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
-  expect(stored.entries).toEqual([{ id: 'style.language', kind: 'style', text: '用中文回答。' }])
-  expect(await promptText(mounted.ctx, root)).toContain('用中文回答。')
+  expect(stored.entries).toHaveLength(1)
+  expect(stored.entries[0]?.kind).toBe('style')
+  expect(stored.entries[0]?.id).toMatch(/^style\.reply-style-/u)
+  expect(stored.entries[0]?.text).toBe('以后回复请用中文。')
+  expect(await promptText(mounted.ctx, root)).toContain('以后回复请用中文。')
+
+  const applied = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'status', proposalId },
+  })
+  expect(text(applied)).toContain('applied')
+  expect(text(applied)).toContain('Receipt: applied')
 })
 
-test('personality_apply rejects confirm:false without writing', async () => {
+test('personality_apply refuses forged, hand-written, and replayed candidate batches without writing', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  const result = await call(mounted.ctx, root, 'personality_apply', {
-    candidates: [{
-      kind: 'style',
-      name: 'language',
-      text: '用中文回答。',
-      evidence: [{ sessionId: 'personality-root', seq: 1, quote: '用中文回答。' }],
-    }],
-    confirm: false,
+  const forged = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: ['pc_00000000-0000-0000-0000-000000000000'] },
+    confirm: true,
   })
-  expect(result.isError).toBe(false)
-  expect(text(result)).toContain('confirm must be the literal true')
+  expect(forged.isError, text(forged)).toBe(false)
+  expect(text(forged)).toContain('unknown candidate id')
+  expect(text(forged)).toContain('No personality entry was written')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const handWritten = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: [{ kind: 'style', name: 'language', text: '用中文回答。', evidence: [{ sessionId: 'personality-root', seq: 1, quote: '用中文回答。' }] }],
+    confirm: true,
+  })
+  expect(handWritten.isError).toBe(true)
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  appendUser(root, '以后回复请用中文。')
+  const analyzed = await call(mounted.ctx, root, 'personality_analyze', { scope: { kind: 'current' } })
+  const candidateId = candidateIdOf(text(analyzed))
+  const tampered = `${candidateId.slice(0, -1)}${candidateId.endsWith('0') ? '1' : '0'}`
+  const tamperedResult = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [tampered] },
+    confirm: true,
+  })
+  expect(text(tamperedResult)).toContain('unknown candidate id')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const prepared = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [candidateId] },
+    confirm: true,
+  })
+  const proposalId = proposalIdOf(text(prepared))
+  const reused = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [candidateId] },
+    confirm: true,
+  })
+  expect(text(reused)).toContain('already used')
+  expect((await runCommand(mounted.ctx, root, `/personality approve ${proposalId}`)).kind).toBe('success')
+  const replaced = await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [candidateId] },
+    confirm: true,
+  })
+  expect(text(replaced)).toContain('already used')
+  const replay = await runCommand(mounted.ctx, root, `/personality approve ${proposalId}`)
+  expect(replay.kind).toBe('error')
+  expect(replay.text).toContain('not pending')
+  const stored = parsePersonalityDocument(await readFile(globalPersonalityPath(), 'utf8'))
+  expect(stored.entries).toHaveLength(1)
+})
+
+test('personality proposals reject cross-session use, rejection, cancellation, expiry, and evidence drift without writing', async () => {
+  const mounted = await mount()
+  const root = await createRoot(mounted)
+  const other = await createRoot(mounted, 'personality-other')
+  appendUser(root, '以后回复请用中文。')
+  const analyzeRoot = async (): Promise<string> => candidateIdOf(text(await call(mounted.ctx, root, 'personality_analyze', { scope: { kind: 'current' } })))
+
+  const first = proposalIdOf(text(await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [await analyzeRoot()] }, confirm: true,
+  })))
+  const crossSession = await runCommand(mounted.ctx, other, `/personality approve ${first}`)
+  expect(crossSession.kind).toBe('error')
+  expect(crossSession.text).toContain('same session')
+  const crossStatus = await call(mounted.ctx, other, 'personality_apply', { candidates: { action: 'status', proposalId: first } })
+  expect(text(crossStatus)).toContain('different user or session')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+  expect((await runCommand(mounted.ctx, root, `/personality reject ${first}`)).kind).toBe('success')
+  const rejectedApprove = await runCommand(mounted.ctx, root, `/personality approve ${first}`)
+  expect(rejectedApprove.kind).toBe('error')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const second = proposalIdOf(text(await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [await analyzeRoot()] }, confirm: true,
+  })))
+  expect((await runCommand(mounted.ctx, root, `/personality cancel ${second}`)).kind).toBe('success')
+  expect((await runCommand(mounted.ctx, root, `/personality approve ${second}`)).kind).toBe('error')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const third = proposalIdOf(text(await call(mounted.ctx, root, 'personality_apply', {
+    candidates: { action: 'prepare', candidateIds: [await analyzeRoot()] }, confirm: true,
+  })))
+  const realNow = Date.now
+  const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(realNow() + 60 * 60 * 1000)
+  try {
+    const expired = await runCommand(mounted.ctx, root, `/personality approve ${third}`)
+    expect(expired.kind).toBe('error')
+    expect(expired.text).toContain('expired')
+  } finally {
+    nowSpy.mockRestore()
+  }
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  // Forged evidence that never came from analyzePersonality: a phantom seq, a wrong quote, and a
+  // non-user source all fail re-verification after the user approval record is written.
+  const store = mounted.ctx.personalityProposals
+  const seq = userSeq(root)
+  const issued = store.issueAnalysis({
+    userId: 'owner',
+    sessionId: 'personality-root',
+    scope: { kind: 'current' },
+    callerCwd: project,
+    candidates: [
+      { candidateId: 'ignored', kind: 'style', name: 'forged', text: '伪造摘录。', evidence: [{ sessionId: 'personality-root', seq: 999, quote: '伪造摘录。' }], occurrences: 1, confidence: 'medium' },
+      { candidateId: 'ignored-2', kind: 'style', name: 'wrong-quote', text: '改写摘录。', evidence: [{ sessionId: 'personality-root', seq, quote: '改写摘录。' }], occurrences: 1, confidence: 'medium' },
+    ],
+  })
+  const forgedProposal = store.prepareCandidates({ userId: 'owner', sessionId: 'personality-root', candidateIds: [issued.candidates[0]!.candidateId] })
+  const approved = await runCommand(mounted.ctx, root, `/personality approve ${forgedProposal.proposalId}`)
+  expect(approved.kind).toBe('error')
+  expect(approved.text).toContain('not present in the session log')
+  expect(store.getForSession('owner', 'personality-root', forgedProposal.proposalId).state).toBe('failed')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
+
+  const driftProposal = store.prepareCandidates({ userId: 'owner', sessionId: 'personality-root', candidateIds: [issued.candidates[1]!.candidateId] })
+  const drift = await runCommand(mounted.ctx, root, `/personality approve ${driftProposal.proposalId}`)
+  expect(drift.kind).toBe('error')
+  expect(drift.text).toContain('no longer matches its exact excerpt')
+  expect(store.getForSession('owner', 'personality-root', driftProposal.proposalId).state).toBe('failed')
   await expect(stat(globalPersonalityPath())).rejects.toThrow()
 })
 
@@ -658,25 +833,29 @@ test('personality_analyze rejects identity as a candidate kind', async () => {
   )).rejects.toThrow(/identity is manual-only/u)
 })
 
-test('personality_apply rejects identity and missing evidence per candidate', async () => {
+test('personality_apply rejects an in-batch duplicate target before any write', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  const result = await call(mounted.ctx, root, 'personality_apply', {
-    confirm: true,
+  appendUser(root, '以后回复请用中文。')
+  const store = mounted.ctx.personalityProposals
+  const seq = userSeq(root)
+  const issued = store.issueAnalysis({
+    userId: 'owner',
+    sessionId: 'personality-root',
+    scope: { kind: 'current' },
+    callerCwd: project,
     candidates: [
-      { kind: 'style', name: 'language', text: '用中文回答。', evidence: [] },
+      { candidateId: 'ignored', kind: 'style', name: 'dup', text: '以后回复请用中文。', evidence: [{ sessionId: 'personality-root', seq, quote: '以后回复请用中文。' }], occurrences: 1, confidence: 'medium' },
+      { candidateId: 'ignored-2', kind: 'style', name: 'dup', text: '以后回复请用中文。', evidence: [{ sessionId: 'personality-root', seq, quote: '以后回复请用中文。' }], occurrences: 1, confidence: 'medium' },
     ],
   })
-  expect(result.isError).toBe(false)
-  expect(text(result)).toContain('rejected language:')
-  const identityResult = await applyPersonalityCandidates(mounted.ctx, {
-    confirm: true,
-    candidates: [
-      { kind: 'identity', name: 'role', text: '开发者。', evidence: [{ sessionId: 'personality-root', seq: 1, quote: '开发者。' }] },
-    ],
-  } as never, signal)
-  expect(identityResult.applied).toEqual([])
-  expect(identityResult.rejected[0]?.reason).toContain('identity entries are manual-only')
+  const proposal = store.prepareCandidates({
+    userId: 'owner', sessionId: 'personality-root', candidateIds: issued.candidates.map(candidate => candidate.candidateId),
+  })
+  const result = await runCommand(mounted.ctx, root, `/personality approve ${proposal.proposalId}`)
+  expect(result.kind).toBe('error')
+  expect(result.text).toContain('duplicate target')
+  expect(store.getForSession('owner', 'personality-root', proposal.proposalId).state).toBe('failed')
   await expect(stat(globalPersonalityPath())).rejects.toThrow()
 })
 
@@ -735,9 +914,10 @@ test('personality_analyze rejects invalid candidate bounds', async () => {
 test('personality_apply rejects an empty candidate list', async () => {
   const mounted = await mount()
   const root = await createRoot(mounted)
-  const result = await call(mounted.ctx, root, 'personality_apply', { candidates: [], confirm: true })
+  const result = await call(mounted.ctx, root, 'personality_apply', { candidates: { action: 'prepare', candidateIds: [] }, confirm: true })
   expect(result.isError).toBe(false)
-  expect(text(result)).toContain('candidates must contain 1 to 20 entries')
+  expect(text(result)).toContain('1 to 20 server-issued candidate ids')
+  await expect(stat(globalPersonalityPath())).rejects.toThrow()
 })
 
 test('personality_analyze reads a named session from a root caller', async () => {

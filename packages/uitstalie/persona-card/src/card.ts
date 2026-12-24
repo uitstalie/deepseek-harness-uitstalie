@@ -28,7 +28,7 @@ const CARD_KEYS: ReadonlySet<string> = new Set([
 const TEXT_FIELDS = ['description', 'personality', 'scenario', 'style', 'examples', 'body'] as const
 
 /** Metadata keys copied verbatim when present. */
-const METADATA_KEYS = ['source', 'tags', 'version', 'creator', 'original_spec', 'quarantined', 'character_book', 'extensions', 'import_extra'] as const
+const METADATA_KEYS = ['source', 'tags', 'version', 'creator', 'original_spec', 'quarantined', 'character_book', 'extensions', 'assets', 'group_only_greetings', 'import_extra'] as const
 
 /** Mutable draft of a card under construction; the validator fills it field by field. */
 type CardDraft = { -readonly [K in keyof PersonaCard]: PersonaCard[K] }

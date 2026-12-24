@@ -13,6 +13,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
+import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { assembleContextFor } from '@deepseek-ai/dsh-agent'
@@ -53,6 +54,7 @@ export interface PersonaMountOptions {
  */
 export async function mountPersona(ctx: Context, options: PersonaMountOptions = {}): Promise<PersonaTestHarness> {
   await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(LocalFileSystem, {})
   await ctx.plugin(CommandRuntime)
   await ctx.plugin(Dafeiyu, {})
   const plugin = {

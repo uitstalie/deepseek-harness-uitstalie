@@ -68,7 +68,10 @@ export const importCharacterCard = (
     quarantined[field] = value
     warnings.push(`${field} was quarantined: it never overrides system or developer instructions`)
   }
-  if (asStringArray(data['assets']).length > 0) warnings.push('assets were preserved in metadata but are not used')
+  const hasAssets = Array.isArray(data['assets'])
+    ? data['assets'].length > 0
+    : isRecord(data['assets']) && Object.keys(data['assets']).length > 0
+  if (hasAssets) warnings.push('assets were preserved in metadata but are not used')
   if (asStringArray(data['group_only_greetings']).length > 0) warnings.push('group-only greetings were preserved in metadata but are not used')
 
   const extra: Record<string, unknown> = {}
@@ -90,6 +93,8 @@ export const importCharacterCard = (
       ...(Object.keys(quarantined).length === 0 ? {} : { quarantined }),
       ...(data['character_book'] === undefined ? {} : { character_book: data['character_book'] }),
       ...(data['extensions'] === undefined ? {} : { extensions: data['extensions'] }),
+      ...(data['assets'] === undefined ? {} : { assets: data['assets'] }),
+      ...(data['group_only_greetings'] === undefined ? {} : { group_only_greetings: data['group_only_greetings'] }),
       ...(asStringArray(data['tags']).length === 0 ? {} : { tags: asStringArray(data['tags']) }),
       ...(asString(data['creator']) === undefined ? {} : { creator: asString(data['creator']) }),
       ...(asString(data['character_version']) === undefined ? {} : { version: asString(data['character_version']) }),

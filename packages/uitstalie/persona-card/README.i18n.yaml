@@ -9,14 +9,17 @@
   en: a95b9988337e9c2f
   zh: 39582ca627c72efb
 /deepseek-ai-dsh-persona-card/summary:
-  en: 9f09ec858a817851
-  zh: 07505fce55aa54fb
+  en: 5708fd579433a362
+  zh: 6ebbd5f65bad6110
 /deepseek-ai-dsh-persona-card/table-of-contents:
   en: 783643188ce556ce
   zh: cdf075bce9976fa4
 /deepseek-ai-dsh-persona-card/use-this-package:
-  en: 1b9466296121dcd9
-  zh: 5920787e7dd9e1a8
+  en: f7abeb2ffb324538
+  zh: 575eaff5245de55d
+/deepseek-ai-dsh-persona-card/use-this-package/importing-and-managing-cards:
+  en: 4547060b5ee3c7a4
+  zh: 66666ddc81e07a89
 /deepseek-ai-dsh-persona-card/use-this-package/card-shape:
   en: 2e32a6b76a010c31
   zh: 6cc51d67431c9316
@@ -24,8 +27,8 @@
   en: 804547726cd387a1
   zh: 27cf46ac316cf0c4
 /deepseek-ai-dsh-persona-card/dev-note:
-  en: a3fb52064691f58e
-  zh: 6c761e6aea770615
+  en: 72f468f33e092bc4
+  zh: 9af7d5f9ba006d37
 /deepseek-ai-dsh-persona-card/model-experience:
   en: 215e7ba838619b7b
   zh: 215e7ba838619b7b
@@ -69,5 +72,5 @@
   en: c619a436c1b99505
   zh: 2f254eabbc1772c7
 /deepseek-ai-dsh-persona-card/known-limitations-and-deferred-work:
-  en: cd4f34355aac2f2e
-  zh: 959a37efe35d54b3
+  en: 41d68fd333806b27
+  zh: a45e97cf34bd1c11

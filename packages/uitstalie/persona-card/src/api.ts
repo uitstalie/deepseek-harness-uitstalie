@@ -20,9 +20,56 @@ export type {
   RenderPersonaOptions,
 } from './types.ts'
 export { parsePersonaCard, renderPersonaText } from './card.ts'
+export { parsePersonaFile, serializePersonaFile, PersonaSerializationError } from './serialize.ts'
 export { importCharacterCard } from './import.ts'
+export {
+  PersonaCardFileError,
+  PersonaCardFileStore,
+  assertSafePersonaCardId,
+  createPersonaCardFileStore,
+  deletePersonaCardFile,
+  digestOfText,
+  listPersonaCardFiles,
+  personaCardIdFromName,
+  readPersonaCardFile,
+  savePersonaCardFile,
+} from './files.ts'
+export type {
+  PersonaCardDeleteGuard,
+  PersonaCardFileEntry,
+  PersonaCardFileErrorCode,
+  PersonaCardFileStoreOptions,
+  PersonaCardInvalidEntry,
+  PersonaCardListing,
+  PersonaCardSaveOptions,
+  PersonaCardSaveResult,
+} from './files.ts'
+export {
+  PERSONA_CARD_PROPOSAL_TTL_MS,
+  PERSONA_CARD_USER_ID,
+  PersonaCardAdmin,
+  PersonaCardAdminError,
+} from './admin.ts'
+export type {
+  PersonaCardAdminErrorCode,
+  PersonaCardAdminOptions,
+  PersonaCardApprovalRecord,
+  PersonaCardDeleteRequest,
+  PersonaCardImportRequest,
+  PersonaCardInstallReceipt,
+  PersonaCardInvalidView,
+  PersonaCardListingView,
+  PersonaCardProposalKind,
+  PersonaCardProposalState,
+  PersonaCardProposalView,
+  PersonaCardReloadReport,
+  PersonaCardReloadView,
+  PersonaCardSummaryView,
+} from './admin.ts'
+export { personaCardsTool } from './tool.ts'
+export type { PersonaCardsAction } from './tool.ts'
 
-export { PERSONA_CARDS_DIRECTORY, PERSONA_CARD_SECTION_NAME, PERSONA_CARD_SECTION_ORDER, Config, loadPersonaCards, name, parsePersonaFile } from './provider.ts'
+export { PERSONA_CARDS_DIRECTORY, PERSONA_CARD_SECTION_NAME, PERSONA_CARD_SECTION_ORDER, Config, loadPersonaCards, name } from './provider.ts'
 export type { PersonaCards } from './provider.ts'
 
 export {
@@ -72,8 +119,20 @@ export type {
   PersonaStateValues,
 } from './state.ts'
 
-/** The capability organizer that gates this row. */
-export const inject = ['dafeiyu']
+/** The capability organizer that gates this row; the filesystem seam guards card writes. */
+export const inject = ['dafeiyu', 'fs']
+
+/**
+ * Reload the mounted persona-card provider cache through the host service.
+ * @param ctx - context with the mounted persona-card provider.
+ * @returns the actual reload result and card ids loaded.
+ * @throws Error when the persona-card provider is not mounted.
+ */
+export async function reloadPersonaCards(ctx: Context): Promise<import('./admin.ts').PersonaCardReloadView> {
+  const admin = ctx.get('personaCardAdmin')
+  if (admin === undefined) throw /* plain-error: legacy */ new Error('persona-card provider is not mounted; reloadPersonaCards needs ctx.personaCardAdmin')
+  return await admin.reload()
+}
 
 /**
  * Mount the persona-card capability provider on a Loader row.

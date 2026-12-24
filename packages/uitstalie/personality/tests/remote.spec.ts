@@ -73,6 +73,58 @@ test('reads a missing slot with defaults and choices, then saves and guards the 
   expect(await readFile(outputStylePath('super'), 'utf8')).toContain('tone: warm')
 })
 
+test('persona card Remote methods require the provider, delegate to the admin, and map failures', async () => {
+  const absent = await remote.listPersonaCards(signal).catch((error: unknown) => error)
+  expect(remoteErrorOf(absent)).toMatchObject({ code: 'personality/persona-card-unavailable' })
+
+  const calls: string[] = []
+  const proposal = {
+    proposalId: 'pcard_1', kind: 'import', state: 'pending', origin: 'ui', sessionId: null,
+    createdAt: '2026-12-24T00:00:00.000Z', expiresAt: '2026-12-24T00:15:00.000Z',
+    digest: 'a'.repeat(64), version: 1, cardId: 'carol', cardName: 'Carol',
+    warnings: [], quarantined: [], contentDigest: 'b'.repeat(64), contentSummary: 'summary',
+    target: { exists: false, replace: false }, confirmWith: 'Use the settings page Confirm button.',
+  }
+  const listing = { directory: '/home/.dsh/persona', cards: [], invalid: [], warnings: [] }
+  const admin = {
+    listCards: async () => { calls.push('list'); return listing },
+    listProposals: () => { calls.push('proposals'); return [proposal] },
+    previewImport: async (request: { json: string }) => { calls.push(`preview:${request.json}`); return proposal },
+    previewDelete: async (request: { cardId: string }) => { calls.push(`delete:${request.cardId}`); return { ...proposal, kind: 'delete' } },
+    approve: (id: string, input: { channel: string }) => { calls.push(`approve:${id}:${input.channel}`); return { ...proposal, state: 'approved' } },
+    reject: (id: string, input: { cancel?: boolean }) => { calls.push(`reject:${id}:${String(input.cancel)}`); return { ...proposal, state: 'cancelled' } },
+    install: async (id: string) => {
+      calls.push(`install:${id}`)
+      return { ...proposal, state: 'installed', receipt: {
+        outcome: 'installed', ok: true, fileWritten: true, fileDeleted: false, available: true, cardId: 'carol',
+        path: '/home/.dsh/persona/carol.md', version: 'v2', digest: 'b'.repeat(64), reloaded: true, fileState: 'written',
+      } }
+    },
+    reload: async () => { calls.push('reload'); return { ok: true, cards: ['carol'], warnings: [], invalid: [] } },
+  }
+  ctx.provide('personaCardAdmin', admin as never)
+  expect(await remote.listPersonaCards(signal)).toEqual(listing)
+  expect(await remote.listPersonaCardProposals(signal)).toEqual([proposal])
+  expect(await remote.previewPersonaCardImport({ json: '{"spec":"chara_card_v2"}' }, signal)).toMatchObject({ proposalId: 'pcard_1' })
+  expect(await remote.previewPersonaCardDelete({ cardId: 'carol' }, signal)).toMatchObject({ kind: 'delete' })
+  expect(await remote.approvePersonaCardProposal('pcard_1', signal)).toMatchObject({ state: 'approved' })
+  expect(await remote.rejectPersonaCardProposal('pcard_1', signal)).toMatchObject({ state: 'cancelled' })
+  expect(await remote.installPersonaCardProposal('pcard_1', signal)).toMatchObject({ state: 'installed' })
+  expect(await remote.reloadPersonaCards(signal)).toMatchObject({ ok: true, cards: ['carol'] })
+  expect(calls).toContain('approve:pcard_1:settings-ui')
+  expect(calls).toContain('reject:pcard_1:true')
+  expect(calls).toContain('install:pcard_1')
+  expect(calls).toContain('delete:carol')
+  expect(calls).toContain('preview:{"spec":"chara_card_v2"}')
+
+  admin.listCards = async () => { throw Object.assign(new Error('boom'), { code: 'PERSONA_CARD_IO' }) }
+  const mapped = await remote.listPersonaCards(signal).catch((error: unknown) => error)
+  expect(remoteErrorOf(mapped)).toMatchObject({
+    code: 'personality/persona-card-error',
+    details: { code: 'PERSONA_CARD_IO', reason: 'boom' },
+  })
+})
+
 test('refuses an unknown slot, unknown enum, and an unparseable existing file without writing', async () => {
   const slot = await remote.readOutputStyle('fancy', signal).catch((error: unknown) => error)
   expect(remoteErrorOf(slot)).toMatchObject({ code: 'personality/invalid-slot', details: { slot: 'fancy' } })

@@ -93,6 +93,7 @@ export type PersonalityStoreErrorCode =
   | 'PERSONALITY_IDENTITY_MANUAL'
   | 'PERSONALITY_BUDGET_EXCEEDED'
   | 'PERSONALITY_LEGACY_CONFLICT'
+  | 'PERSONALITY_BATCH_CONFLICT'
 
 /** Typed profile failure with an actionable message. */
 export class PersonalityStoreError extends HarnessError {
@@ -357,6 +358,80 @@ export async function upsertGlobalPersonalityEntry(
   }
   /* v8 ignore next -- the loop either returns or rethrows on its second attempt. */
   throw /* plain-error: legacy */ new Error('personality: stale write retry exhausted')
+}
+
+/** One all-or-nothing batch of personality entry writes. */
+export interface PersonalityEntryBatchResult {
+  /** Absolute profile path. */
+  readonly path: string
+  /** Document revision after the successful write. */
+  readonly revision: number
+  /** Stored entries in input order. */
+  readonly entries: readonly PersonalityEntry[]
+  /** Opaque store version after the write. */
+  readonly version?: string
+}
+
+/**
+ * Validate one entry input without I/O: identity, kind, lower-kebab name, and paragraph text.
+ * @param input - kind, name, and text to validate.
+ * @returns the normalized input.
+ * @throws PersonalityStoreError for identity, an unknown kind, an invalid name, or invalid text.
+ */
+export function normalizePersonalityEntryInput(input: PersonalityEntryInput): PersonalityEntryInput {
+  return normalizeInput(input)
+}
+
+/**
+ * Upsert a validated batch in one version-guarded write. There is no stale retry: a concurrent
+ * modification fails the write explicitly and leaves the other writer's content intact.
+ * @param ctx - plugin context carrying the global store.
+ * @param inputs - entries to write; identity, invalid text, and duplicate targets fail before I/O.
+ * @param signal - cancellation for the read and guarded write.
+ * @returns the path, revision, stored entries, and resulting store version.
+ * @throws {PersonalityStoreError} for identity, invalid entries, duplicate targets, or a stale conflict.
+ */
+export async function applyPersonalityEntryBatch(
+  ctx: Context,
+  inputs: readonly PersonalityEntryInput[],
+  signal?: AbortSignal,
+): Promise<PersonalityEntryBatchResult> {
+  if (inputs.length < 1 || inputs.length > 20) {
+    throw new PersonalityStoreError('personality batch must contain 1 to 20 entries', 'PERSONALITY_BATCH_CONFLICT')
+  }
+  const normalized = inputs.map(input => normalizeInput(input))
+  const seen = new Set<string>()
+  for (const input of normalized) {
+    const id = personalityEntryId(input.kind, input.name)
+    if (seen.has(id)) {
+      throw new PersonalityStoreError(`duplicate target ${JSON.stringify(id)} in one batch`, 'PERSONALITY_BATCH_CONFLICT')
+    }
+    seen.add(id)
+  }
+  const read = await readGlobalPersonality(ctx, signal)
+  let entries = read.document?.entries ?? []
+  const writtenEntries: PersonalityEntry[] = []
+  for (const input of normalized) {
+    const entry: PersonalityEntry = {
+      id: personalityEntryId(input.kind, input.name),
+      kind: input.kind,
+      text: input.text,
+    }
+    entries = upsertEntry(entries, entry)
+    writtenEntries.push(entry)
+  }
+  const document: PersonalityDocument = {
+    version: (read.document?.version ?? 0) + 1,
+    updatedAt: new Date().toISOString(),
+    entries,
+  }
+  const written = await writeGlobalPersonality(ctx, document, read.version, signal)
+  return {
+    path: written.path,
+    revision: document.version,
+    entries: writtenEntries,
+    ...written.version === undefined ? {} : { version: written.version },
+  }
 }
 
 /**

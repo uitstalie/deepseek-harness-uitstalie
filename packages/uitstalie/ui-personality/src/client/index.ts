@@ -28,12 +28,15 @@ import type { PersonalityBundlePageInjected } from './PersonalityBundlePage.tsx'
 import type { OutputStyleSectionInjected } from './OutputStyleSection.tsx'
 import type { WritingRulesSectionInjected } from './WritingRulesSection.tsx'
 import type { PersonaCardSectionInjected } from './PersonaCardSection.tsx'
+import type { PersonaImportSectionInjected } from './PersonaImportSection.tsx'
+import { PersonaImportController } from './persona-import.ts'
 import {
   deOutputStyle,
   dePersonaCard,
   deWritingRules,
   enOutputStyle,
   enPersonaCard,
+  enPersonaImport,
   enWritingRules,
   esOutputStyle,
   esPersonaCard,
@@ -52,9 +55,11 @@ import {
   ruWritingRules,
   zhOutputStyle,
   zhPersonaCard,
+  zhPersonaImport,
   zhWritingRules,
   type OutputStyleKey,
   type PersonaCardKey,
+  type PersonaImportKey,
   type WritingRulesKey,
 } from './locales.ts'
 import { OutputStyleController, WritingRulesController } from './store.ts'
@@ -65,7 +70,8 @@ export type { PersonalityBundlePageInjected, PersonalityBundlePageProps } from '
 export type { OutputStyleSectionInjected, OutputStyleSectionProps } from './OutputStyleSection.tsx'
 export type { WritingRulesSectionInjected, WritingRulesSectionProps } from './WritingRulesSection.tsx'
 export type { PersonaCardSectionInjected, PersonaCardSectionProps } from './PersonaCardSection.tsx'
-export type { OutputStyleKey, PersonaCardKey, WritingRulesKey } from './locales.ts'
+export type { PersonaImportSectionInjected, PersonaImportSectionProps } from './PersonaImportSection.tsx'
+export type { OutputStyleKey, PersonaCardKey, PersonaImportKey, WritingRulesKey } from './locales.ts'
 export type { PersonaCardRowConfig, PersonaCardSettingsField, PersonaCardSettingsState } from './settings.ts'
 export type {
   OutputStyleDraft,
@@ -85,6 +91,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
     'settings.writing-rules': WritingRulesKey
     /** Persona-card configuration block copy. */
     'settings.persona-card': PersonaCardKey
+    /** Persona-card import/delete block copy. */
+    'settings.persona-import': PersonaImportKey
   }
 }
 
@@ -102,6 +110,8 @@ const NS_RULES = 'settings.writing-rules'
 
 /** Locale namespace of the persona-card block copy. */
 const NS_PERSONA = 'settings.persona-card'
+/** Locale namespace of the persona-card import/delete block copy. */
+const NS_PERSONA_IMPORT = 'settings.persona-import'
 
 /**
  * Mount the personality Remote namespace, the three copy dictionaries, and the bundle configuration page.
@@ -121,9 +131,14 @@ export async function apply(ctx: ClientContext): Promise<void> {
     zh: zhPersonaCard, en: enPersonaCard, ja: jaPersonaCard, es: esPersonaCard,
     fr: frPersonaCard, de: dePersonaCard, ru: ruPersonaCard, pt: ptPersonaCard,
   }), 'ui-personality: persona-card copy dictionaries')
+  ctx.effect(() => ctx.locale.register(NS_PERSONA_IMPORT, {
+    zh: zhPersonaImport, en: enPersonaImport, ja: enPersonaImport, es: enPersonaImport,
+    fr: enPersonaImport, de: enPersonaImport, ru: enPersonaImport, pt: enPersonaImport,
+  }), 'ui-personality: persona-card import copy dictionaries')
   const tOutput = ctx.locale.bind(NS_OUTPUT) as OutputStyleSectionInjected['t']
   const tRules = ctx.locale.bind(NS_RULES) as WritingRulesSectionInjected['t']
   const tPersona = ctx.locale.bind(NS_PERSONA) as PersonaCardSectionInjected['t']
+  const tPersonaImport = ctx.locale.bind(NS_PERSONA_IMPORT) as PersonaImportSectionInjected['t']
 
   ctx.inject(['slots', 'remote.personality'], (scoped) => {
     const outputController = new OutputStyleController({
@@ -137,6 +152,16 @@ export async function apply(ctx: ClientContext): Promise<void> {
     const personaController = new PersonaCardSettingsController(
       scoped.get('configForms')?.get<PersonaCardRowConfig>('persona-card'),
     )
+    const personaImportController = new PersonaImportController({
+      listPersonaCards: signal => scoped.remote.personality.listPersonaCards(signal),
+      listPersonaCardProposals: signal => scoped.remote.personality.listPersonaCardProposals(signal),
+      previewPersonaCardImport: (request, signal) => scoped.remote.personality.previewPersonaCardImport(request, signal),
+      previewPersonaCardDelete: (request, signal) => scoped.remote.personality.previewPersonaCardDelete(request, signal),
+      approvePersonaCardProposal: (proposalId, signal) => scoped.remote.personality.approvePersonaCardProposal(proposalId, signal),
+      rejectPersonaCardProposal: (proposalId, signal) => scoped.remote.personality.rejectPersonaCardProposal(proposalId, signal),
+      installPersonaCardProposal: (proposalId, signal) => scoped.remote.personality.installPersonaCardProposal(proposalId, signal),
+      reloadPersonaCards: signal => scoped.remote.personality.reloadPersonaCards(signal),
+    })
     scoped.effect(() => () => { personaController.dispose() }, 'ui-personality: persona-card settings controller')
     scoped.slots.inject('plugins.bundle.config', () => scoped.slots.register({
       name: 'plugins.bundle.config',
@@ -164,6 +189,19 @@ export async function apply(ctx: ClientContext): Promise<void> {
             save: () => personaController.save(),
             discard: () => { personaController.discard() },
           },
+          personaImport: {
+            load: () => personaImportController.load(),
+            setDraft: (text) => { personaImportController.setDraft(text) },
+            setCardId: (cardId) => { personaImportController.setCardId(cardId) },
+            setReplaceExisting: (replace) => { personaImportController.setReplaceExisting(replace) },
+            previewImport: () => personaImportController.previewImport(),
+            previewDelete: cardId => personaImportController.previewDelete(cardId),
+            selectProposal: (proposal) => { personaImportController.selectProposal(proposal) },
+            confirmProposal: () => personaImportController.confirmProposal(),
+            cancelProposal: () => personaImportController.cancelProposal(),
+            dismissProposal: () => { personaImportController.dismissProposal() },
+            reload: () => personaImportController.reload(),
+          },
         },
         activateOutputStyle: () => { void outputController.load() },
         activateWritingRules: () => { void rulesController.load() },
@@ -176,10 +214,12 @@ export async function apply(ctx: ClientContext): Promise<void> {
           outputStyle: outputController.store,
           writingRules: rulesController.store,
           personaCard: personaController.store,
+          personaImport: personaImportController.store,
         },
         tOutputStyle: tOutput,
         tWritingRules: tRules,
         tPersonaCard: tPersona,
+        tPersonaImport,
       }),
     }, PersonalityBundlePage))
   })

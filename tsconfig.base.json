@@ -547,6 +547,9 @@
       "@deepseek-ai/dsh-message-quotes/client": ["./packages/session/message-quotes/src/client/index.ts"],
       "@deepseek-ai/dsh-ptc-runtime-node/configuration": ["./packages/ptc-runtime/ptc-runtime-node/src/configuration.ts"],
       "@deepseek-ai/dsh-persona-card/src/*": ["./packages/uitstalie/persona-card/src/*"],
+      // BEGIN uitstalie-k3, 2026/12/24, persona-card 管理 wire 类型子路径别名（typert 远程边界）
+      "@deepseek-ai/dsh-persona-card/types": ["./packages/uitstalie/persona-card/src/admin-types.ts"],
+      // END uitstalie-k3
       "@deepseek-ai/dsh-system-environment/src/*": ["./packages/uitstalie/system-environment/src/*"],
       // END uitstalie-k3
       // BEGIN uitstalie-deepseek-flash, 2026/12/06, P35, 两个子路径入口（workspace-tools/startup、agent-preset/tool-defer）由组合配置引用，生成器不推断子路径，手写别名让 tsx 源码启动不依赖 lib/

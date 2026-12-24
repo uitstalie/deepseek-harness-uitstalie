@@ -23,6 +23,7 @@ import {
   esOutputStyle, esPersonaCard, esWritingRules, frOutputStyle, frPersonaCard, frWritingRules,
   jaOutputStyle, jaPersonaCard, jaWritingRules, ptOutputStyle, ptPersonaCard, ptWritingRules,
   ruOutputStyle, ruPersonaCard, ruWritingRules, zhOutputStyle, zhPersonaCard, zhWritingRules,
+  enPersonaImport, zhPersonaImport,
 } from '../src/client/locales.ts'
 import {
   OutputStyleController,
@@ -105,7 +106,7 @@ describe('plugin entry', () => {
     await apply(ctx as never)
     expect(mount).toHaveBeenCalledTimes(1)
     expect(localeRegister.mock.calls.map(call => call[0])).toEqual([
-      'settings.output-style', 'settings.writing-rules', 'settings.persona-card',
+      'settings.output-style', 'settings.writing-rules', 'settings.persona-card', 'settings.persona-import',
     ])
     expect(registered).toHaveLength(1)
     expect(registered[0]?.spec).toMatchObject({ name: 'plugins.bundle.config', key: PERSONALITY_BUNDLE_PACKAGE })
@@ -117,6 +118,7 @@ describe('plugin entry', () => {
       [enOutputStyle, zhOutputStyle, jaOutputStyle, esOutputStyle, frOutputStyle, deOutputStyle, ruOutputStyle, ptOutputStyle],
       [enWritingRules, zhWritingRules, jaWritingRules, esWritingRules, frWritingRules, deWritingRules, ruWritingRules, ptWritingRules],
       [enPersonaCard, zhPersonaCard, jaPersonaCard, esPersonaCard, frPersonaCard, dePersonaCard, ruPersonaCard, ptPersonaCard],
+      [enPersonaImport, zhPersonaImport],
     ]
     for (const dictionaries of pairs) {
       const keys = Object.keys(dictionaries[0] as Record<string, string>).sort()
