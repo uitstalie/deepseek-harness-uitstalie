@@ -5,6 +5,7 @@
 //   node lint-text.mjs <file...> [--rules rules.yaml] [--json] [--no-info] [--check-rules]
 //
 // 退出码：0 = 无 error；1 = 有 error；2 = 用法或规则解析失败。
+// --json 输出包含 promptOnly：当前规则文件里只能靠判断、脚本不查的规则原文。
 //
 // 设计约定：
 //   - rules.yaml 是唯一事实源；本文件只含结构性正则（路径、标签、CSS 取值），不含内容词表。
@@ -132,6 +133,13 @@ function loadRules(p) {
   for (const [k, v] of Object.entries(rules.groups)) if (!Array.isArray(v)) throw new Error(`groups.${k} 不是列表`);
   if (!Array.isArray(rules.spec.palette) || rules.spec.palette.length !== 5) throw new Error('spec.palette 应为 5 阶');
   if (!Array.isArray(rules.patterns.parallel)) throw new Error('patterns.parallel 应为列表');
+  if (rules.prompt_only !== undefined) {
+    if (!Array.isArray(rules.prompt_only)) throw new Error('prompt_only 应为字符串列表');
+    for (let i = 0; i < rules.prompt_only.length; i += 1) {
+      const rule = rules.prompt_only[i];
+      if (typeof rule !== 'string' || rule.trim() === '') throw new Error(`prompt_only[${i}] 应为非空字符串`);
+    }
+  }
   rules.scopes = rules.scopes || {};
   rules.scope_groups = rules.scope_groups || {};
   rules.headings = rules.headings || {};
@@ -495,7 +503,7 @@ function main() {
 
   const totalErr = results.reduce((n, r) => n + r.counts.error, 0);
   if (flag('json')) {
-    console.log(JSON.stringify({ version: VERSION, rules: rulesPath, results, totalErrors: totalErr }, null, 2));
+    console.log(JSON.stringify({ version: VERSION, rules: rulesPath, promptOnly: rules.prompt_only || [], results, totalErrors: totalErr }, null, 2));
   } else {
     console.log(`lint-text v${VERSION}  rules=${rulesPath}`);
     for (const r of results) {

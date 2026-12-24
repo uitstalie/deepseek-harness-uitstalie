@@ -9,14 +9,14 @@
   en: 7bb8c5292e2dc3b6
   zh: 3fcba7133c6f8aef
 /deepseek-ai-dsh-tool-writing-lint/summary:
-  en: 7cee8fb2cda60030
-  zh: 93bea725e8a1f1c0
+  en: 5a31d2f54e274705
+  zh: 6d029bf14f19039c
 /deepseek-ai-dsh-tool-writing-lint/table-of-contents:
   en: 4e53164159b5ce41
   zh: 409dbcd0b70249c0
 /deepseek-ai-dsh-tool-writing-lint/use-this-package:
-  en: 6a3dc0a76f3326c2
-  zh: 282491473f3f31e6
+  en: 8d7afe65be055d74
+  zh: a5353c4accd32276
 /deepseek-ai-dsh-tool-writing-lint/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -24,17 +24,17 @@
   en: 14830a784df21112
   zh: fd5f8e0e05e28893
 /deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/what-the-model-sees:
-  en: ceb351b219561361
-  zh: 74f70a227d67b781
+  en: ddbb4cef0a3b0a3d
+  zh: 323dbe76c5045f6b
 /deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/token-effect:
-  en: fe25de9916d03a09
-  zh: 722f0555f6e2d4f8
+  en: 951fbadc65af55f6
+  zh: 95697902d45a5ef1
 /deepseek-ai-dsh-tool-writing-lint/model-experience/the-lint-report/kv-cache-effect:
   en: 2180de350c25833a
   zh: eb5f27121a91997f
 /deepseek-ai-dsh-tool-writing-lint/known-limitations-and-deferred-work:
-  en: 5e55fedd07f4d57c
-  zh: fd228dd4c1f6e793
+  en: ebcd74a45a92df1a
+  zh: 85aa0ce4633ccd55
 /deepseek-ai-dsh-tool-writing-lint/known-limitations-and-deferred-work/dev-note:
   en: d77a501690dca410
   zh: 5bc819e3363fc91c

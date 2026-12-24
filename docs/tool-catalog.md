@@ -6187,7 +6187,7 @@ The `models_route` tool exposes the host route service: list catalog providers/m
 
 ### `writing_lint`
 
-Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt core from the user's WRITING_RULES.yaml for self-check. A report with errors still returns normally. Dialogue replies are not linted.
+Run the bundled writing rules over one or more non-code documents and return per-file error, warn, and info counts plus machine-readable hits. Every agent must run this before delivering a non-code document (Markdown, HTML, plain text, Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt core from the user's WRITING_RULES.yaml for self-check. It also returns the complete prompt_only rules from the active rules.yaml: judgment-only guidance for self-check that is not machine-checked and does not affect error, warning, or info counts. A report with errors still returns normally. Dialogue replies are not linted.
 
 ```json
 {
@@ -6202,7 +6202,7 @@ Run the bundled writing rules over one or more non-code documents and return per
     },
     "rules": {
       "type": "string",
-      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool."
+      "description": "Optional rules.yaml path; defaults to the rule set bundled with the tool. Prompt-only rules are read from the same active file."
     },
     "noInfo": {
       "type": "boolean",

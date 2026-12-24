@@ -24,6 +24,7 @@ function renderSummary(report: {
       readonly message: string
     }[]
   }[]
+  readonly promptOnly: readonly string[]
   readonly writingRules: {
     readonly status: string
     readonly onDemand: readonly { readonly id: string; readonly text: string }[]
@@ -43,6 +44,12 @@ function renderSummary(report: {
     lines.push(`writing_rules: ${String(report.writingRules.onDemand.length)} enabled rule(s) not resident in the prompt; apply them while revising:`)
     for (const rule of report.writingRules.onDemand) lines.push(`  - [${rule.id}] ${rule.text}`)
   }
+  if (report.promptOnly.length === 0) {
+    lines.push('prompt_only: none in the active rules.yaml')
+  } else {
+    lines.push(`prompt_only: ${String(report.promptOnly.length)} rule(s) from the active rules.yaml; judgment-only guidance for self-check, not machine-checked and not counted in errors, warnings, or hits:`)
+    for (const rule of report.promptOnly) lines.push(`  - ${rule}`)
+  }
   return lines.join('\n')
 }
 
@@ -60,7 +67,9 @@ export function writingLintTool(): ToolDefinition {
       + 'Word .docx, PowerPoint .pptx, Excel .xlsx) and fix every error before delivery; warnings are advisory. '
       + 'HTML checks cover visible text only (script and style excluded). Legacy .doc, PDF, and other unsupported formats fail '
       + 'explicitly instead of being read as text. The report also carries the enabled writing rules beyond the resident prompt '
-      + 'core from the user\'s WRITING_RULES.yaml for self-check. A report with errors still returns normally. Dialogue replies are not linted.',
+      + 'core from the user\'s WRITING_RULES.yaml for self-check. It also returns the complete prompt_only rules from the active '
+      + 'rules.yaml: judgment-only guidance for self-check that is not machine-checked and does not affect error, warning, or info counts. '
+      + 'A report with errors still returns normally. Dialogue replies are not linted.',
     parameters: {
       files: {
         type: 'array',
@@ -70,7 +79,7 @@ export function writingLintTool(): ToolDefinition {
       },
       rules: {
         type: 'string',
-        description: 'Optional rules.yaml path; defaults to the rule set bundled with the tool.',
+        description: 'Optional rules.yaml path; defaults to the rule set bundled with the tool. Prompt-only rules are read from the same active file.',
       },
       noInfo: {
         type: 'boolean',
@@ -83,6 +92,11 @@ export function writingLintTool(): ToolDefinition {
         additionalProperties: false,
         properties: {
           totalErrors: { type: 'integer', required: true },
+          promptOnly: {
+            type: 'array',
+            required: true,
+            items: { type: 'string' },
+          },
           results: {
             type: 'array',
             required: true,

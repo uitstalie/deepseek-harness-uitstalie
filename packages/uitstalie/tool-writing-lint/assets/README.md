@@ -10,6 +10,8 @@ node lint-text.mjs --check-rules                # 只验参数表
 bash test.sh                                    # 回归测试（金标准 + 反例 + 作用域）
 ```
 
+`--json` 输出同时带上当前 `--rules` 文件里的 `promptOnly` 全文数组（没写 `prompt_only` 段就是空数组），由 `writing_lint` 工具每次调用原样交给模型。`prompt_only` 字段必须是字符串列表，写成标量或混入非字符串 / 空项会让检查器以退出码 2 显式报错。
+
 退出码：`0` 无 error｜`1` 有 error｜`2` 用法或参数表解析失败。
 
 `writing_lint` 工具在调用本脚本前，会用 `src/extract.ts` 把 `.docx`、`.pptx`、`.xlsx` 的可见文字抽成临时 `.txt`；`.doc`、PDF 及其他未支持的扩展名在工具层显式拒绝，不会按文本读取。脚本本身仍保持零依赖。
@@ -51,7 +53,7 @@ bash test.sh                                    # 回归测试（金标准 + 反
 | `table.cols` | md 表格列数 >5 | warn | L-7 |
 | `sentence.length` | 超 100 字句数，只报计数 | info | L-1 兜底 |
 
-**不查的 17 条**在 `rules.yaml` 的 `prompt_only` 里：先定问题再定框架、减法归因、判定与方案分离、越界推断四条、计数单位、来源唯一、统计量不搭…这些要判断，脚本查不了，写 skill 时直接抄；另含先写英文成稿再翻译、代号首现解释两条。
+**不查的 17 条**在 `rules.yaml` 的 `prompt_only` 里：先定问题再定框架、减法归因、判定与方案分离、越界推断四条、计数单位、来源唯一、统计量不搭…这些要判断，脚本查不了；另含先写英文成稿再翻译、代号首现解释两条。它们由 `lint-text.mjs` 从当前生效规则文件原样解析，经 `writing_lint` 工具结果的 `promptOnly` 字段与文本摘要的 `prompt_only` 区块每次交付给模型；只供模型语义自检，不参与 error / warn / info 计数，也不论 `--no-info`、命中多少或用户 `WRITING_RULES.yaml` 是否可用都会完整送达；自定义 `--rules` 文件没有这一段就交付为空，不设交付硬门禁。
 
 ## 已验证（2026-11-30 复跑，`bash test.sh` 全绿）
 
@@ -76,7 +78,7 @@ bash test.sh                                    # 回归测试（金标准 + 反
 ## 改词表 / 改阈值
 
 1. 只改 `rules.yaml`，不动脚本。
-2. `node lint-text.mjs --check-rules` 确认解析（脚本会拒绝缺段、色板不是 5 阶、列表写成标量）。
+2. `node lint-text.mjs --check-rules` 确认解析（脚本会拒绝缺段、色板不是 5 阶、列表写成标量、`prompt_only` 不是非空字符串列表）。
 3. `bash test.sh` 确认金标准仍 0 error、反例仍报错。
 
 词表分组决定级别：`jargon`/`cliche`/`machine` → error；`spoken`/`framework` → warn。作用域在 `scope_groups` 配：`global` 全文生效，页签名只在该 `id` 区间生效（`scopes` 里配 `start_id`/`end_id`）。

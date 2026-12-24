@@ -5,9 +5,10 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import { Context } from '@deepseek-ai/cordis'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { ToolArgsError } from '@deepseek-ai/dsh-tools'
+import { ToolArgsError, type ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import { DocumentExtractionError, extractDocumentText } from '../src/extract.ts'
 import * as WritingLintPlugin from '../src/index.ts'
 import { DEFAULT_RULES_PATH, LINT_SCRIPT_PATH, lintFiles } from '../src/lint.ts'
@@ -52,6 +53,92 @@ async function writeRules(home: string, text: string): Promise<void> {
   const directory = join(home, 'personality')
   await mkdir(directory, { recursive: true })
   await writeFile(join(directory, 'WRITING_RULES.yaml'), text, 'utf8')
+}
+
+interface LintToolValue {
+  readonly totalErrors: number
+  readonly results: {
+    readonly file: string
+    readonly type: string
+    readonly counts: { readonly error: number; readonly warn: number; readonly info: number }
+    readonly hits: readonly {
+      readonly line: number
+      readonly severity: string
+      readonly check: string
+      readonly message: string
+    }[]
+  }[]
+  readonly promptOnly: readonly string[]
+  readonly writingRules: {
+    readonly status: string
+    readonly residentCount: number
+    readonly onDemand: readonly { readonly id: string; readonly text: string }[]
+    readonly error?: string
+  }
+}
+
+interface ToolInvocation {
+  readonly isError: boolean
+  readonly text: string
+  readonly value?: LintToolValue
+}
+
+/** Mount the plugin on a real tool registry and execute one model call. */
+async function callRegistered(args: Record<string, unknown>, home?: string): Promise<ToolInvocation> {
+  const ctx = new Context()
+  try {
+    await mountAgentLoopTestDependencies(ctx)
+    await ctx.plugin(WritingLintPlugin)
+    if (home !== undefined) vi.stubEnv('DSH_HOME', home)
+    const batch = await ctx.tools.execute({
+      signal,
+      calls: [{
+        type: 'tool-call',
+        id: 'writing-lint-call' as never,
+        name: WRITING_LINT_TOOL_NAME,
+        arguments: JSON.stringify(args),
+      }],
+    })
+    const result: ToolExecutionResult | undefined = batch.results[0]?.result
+    if (result === undefined) throw new Error('writing_lint settled no result')
+    const text = result.content.filter(block => block.type === 'text').map(block => block.text).join('')
+    if (result.isError) return { isError: true, text }
+    return { isError: false, text, value: JSON.parse(JSON.stringify(result.value)) as LintToolValue }
+  } finally {
+    vi.unstubAllEnvs()
+    await ctx.fiber.dispose()
+  }
+}
+
+/** The prompt_only list the shipped asset declares, parsed at test time. */
+async function assetPromptOnly(): Promise<string[]> {
+  const parsed = parseYaml(await readFile(DEFAULT_RULES_PATH, 'utf8')) as { prompt_only?: unknown }
+  const promptOnly = parsed.prompt_only
+  if (!Array.isArray(promptOnly) || promptOnly.some(rule => typeof rule !== 'string')) {
+    throw new Error('bundled rules.yaml has no string prompt_only list')
+  }
+  return promptOnly as string[]
+}
+
+/** The lines the model receives between the prompt_only header and the next block. */
+function renderedPromptOnlyLines(text: string): string[] {
+  const lines = text.split('\n')
+  const start = lines.findIndex(line => line.startsWith('prompt_only:'))
+  if (start < 0) return []
+  const delivered: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    if (!line.startsWith('  - ')) break
+    delivered.push(line)
+  }
+  return delivered
+}
+
+/** A copy of the bundled rules with its prompt_only section replaced by `section` (empty removes it). */
+async function customRules(section: string, name: string): Promise<string> {
+  const bundled = await readFile(DEFAULT_RULES_PATH, 'utf8')
+  const pattern = /^prompt_only:\n(?:  - .*\n)+/mu
+  expect(pattern.test(bundled)).toBe(true)
+  return file(bundled.replace(pattern, section === '' ? '' : `${section}\n`), name)
 }
 
 describe('writing_lint tool', () => {
@@ -333,12 +420,203 @@ describe('writing_lint tool', () => {
     expect((await lintFiles({ files: [splitPaths] })).results[0]?.hits.some(hit => hit.check === 'shorthand.path_flood')).toBe(false)
   })
 
-  it('explains acronyms in parentheses and keeps the two prompt-only writing rules', async () => {
+  it('explains acronyms in parentheses without reporting a shorthand hit', async () => {
     const explained = await file('内部简称 JBA（分析器）在本页说明结果。\n', 'explained.md')
     const report = await lintFiles({ files: [explained] })
     expect(report.results[0]?.hits.some(hit => hit.check === 'shorthand.abbrev')).toBe(false)
-    const rules = await readFile(DEFAULT_RULES_PATH, 'utf8')
-    expect(rules).toContain('先写英文成稿再翻译成目标语言，只把译文交给用户')
-    expect(rules).toContain('代号第一次出现必须用一句普通话解释')
+  })
+})
+
+describe('writing_lint prompt-only rule delivery', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('delivers the complete bundled prompt_only list verbatim and in order in the model-visible result', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const expected = await assetPromptOnly()
+      expect(expected).toHaveLength(17)
+      expect(new Set(expected).size).toBe(expected.length)
+      const page = await file(CLEAN, 'clean.md')
+      const invocation = await callRegistered({ files: [page] }, home)
+      expect(invocation.isError).toBe(false)
+      const value = invocation.value as LintToolValue
+      expect(value.totalErrors).toBe(0)
+      expect(value.results[0]?.counts.error).toBe(0)
+      expect(value.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(invocation.text)).toEqual(expected.map(rule => `  - ${rule}`))
+      for (const rule of expected) {
+        expect(invocation.text.split(rule).length - 1).toBe(1)
+      }
+      expect(invocation.text).toContain('not machine-checked and not counted in errors, warnings, or hits')
+      const hitChecks = value.results.flatMap(result => result.hits.map(hit => hit.check))
+      expect(hitChecks.some(check => check.startsWith('prompt_only'))).toBe(false)
+      expect(value.writingRules).toMatchObject({ status: 'ok', residentCount: 0, onDemand: [] })
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('still returns the report with errors, keeps all prompt_only rules, and leaves counts unchanged', async () => {
+    const expected = await assetPromptOnly()
+    const page = await file(CLICHE, 'errors.md')
+    const clean = await file(CLEAN, 'zero.md')
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const errored = await callRegistered({ files: [page] }, home)
+      expect(errored.isError).toBe(false)
+      const errorValue = errored.value as LintToolValue
+      expect(errorValue.totalErrors).toBeGreaterThan(0)
+      expect(errorValue.totalErrors).toBe(errorValue.results[0]?.counts.error)
+      expect(errorValue.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(errored.text)).toEqual(expected.map(rule => `  - ${rule}`))
+
+      const zeroHits = await callRegistered({ files: [clean] }, home)
+      expect(zeroHits.isError).toBe(false)
+      const zeroValue = zeroHits.value as LintToolValue
+      expect(zeroValue.totalErrors).toBe(0)
+      expect(zeroValue.results[0]?.hits.filter(hit => hit.severity !== 'info')).toEqual([])
+      expect(zeroValue.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(zeroHits.text)).toEqual(expected.map(rule => `  - ${rule}`))
+
+      const filtered = await callRegistered({ files: [page], noInfo: true }, home)
+      expect(filtered.isError).toBe(false)
+      const filteredValue = filtered.value as LintToolValue
+      expect(filteredValue.promptOnly).toEqual(expected)
+      expect(filteredValue.results[0]?.hits.some(hit => hit.severity === 'info')).toBe(false)
+      expect(renderedPromptOnlyLines(filtered.text)).toEqual(expected.map(rule => `  - ${rule}`))
+      expect(filteredValue.totalErrors).toBe(errorValue.totalErrors)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps every prompt_only rule when the per-file hit summary is capped at twenty', async () => {
+    const expected = await assetPromptOnly()
+    const page = await file('我们建议先做这个。\n'.repeat(40), 'many.md')
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const invocation = await callRegistered({ files: [page] }, home)
+      expect(invocation.isError).toBe(false)
+      const value = invocation.value as LintToolValue
+      expect(value.results[0]?.hits.filter(hit => hit.severity !== 'info').length).toBeGreaterThan(20)
+      expect(invocation.text.split('\n').filter(line => /^  [EW] /u.test(line))).toHaveLength(20)
+      expect(value.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(invocation.text)).toEqual(expected.map(rule => `  - ${rule}`))
+      for (const rule of expected) {
+        expect(invocation.text.split(rule).length - 1).toBe(1)
+      }
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('delivers bundled prompt_only rules independently of user writing rules that are present or corrupt', async () => {
+    const expected = await assetPromptOnly()
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const page = await file(CLEAN, 'rules.md')
+      const rules = Array.from({ length: 22 }, (_, index) => ({
+        id: `rule-${String(index).padStart(2, '0')}`,
+        text: `用户规则 ${String(index)}。`,
+        enabled: true,
+        order: index,
+      }))
+      await writeRules(home, `version: 1\nrules:\n${rules.map(rule =>
+        `  - id: ${rule.id}\n    text: ${rule.text}\n    enabled: ${String(rule.enabled)}\n    order: ${String(rule.order)}`).join('\n')}\n`)
+      const withUser = await callRegistered({ files: [page] }, home)
+      expect(withUser.isError).toBe(false)
+      const userValue = withUser.value as LintToolValue
+      expect(userValue.writingRules.status).toBe('ok')
+      expect(userValue.writingRules.residentCount).toBe(20)
+      expect(userValue.writingRules.onDemand.map(rule => rule.id)).toEqual(['rule-20', 'rule-21'])
+      expect(userValue.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(withUser.text)).toEqual(expected.map(rule => `  - ${rule}`))
+      for (const rule of expected) expect(userValue.writingRules.onDemand.some(item => item.text === rule)).toBe(false)
+
+      await writeRules(home, 'rules: nope\n')
+      const corrupt = await callRegistered({ files: [page] }, home)
+      expect(corrupt.isError).toBe(false)
+      const corruptValue = corrupt.value as LintToolValue
+      expect(corruptValue.writingRules.status).toBe('unavailable')
+      expect(corruptValue.writingRules.error).toContain('WRITING_RULES.yaml exists but could not be read')
+      expect(corrupt.text).toContain('writing_rules unavailable:')
+      expect(corruptValue.promptOnly).toEqual(expected)
+      expect(renderedPromptOnlyLines(corrupt.text)).toEqual(expected.map(rule => `  - ${rule}`))
+      expect(corruptValue.totalErrors).toBe(0)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('uses the prompt_only section of a custom rules file, or reports none when that section is absent', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const page = await file('这里用了口径。\n', 'custom.md')
+      const customTexts = ['自定义判断规则甲', 'Custom rule beta: keep verbatim']
+      const withSection = await customRules(`prompt_only:\n${customTexts.map(text => `  - "${text}"`).join('\n')}`, 'with-prompt.yaml')
+      const custom = await callRegistered({ files: [page], rules: withSection }, home)
+      expect(custom.isError).toBe(false)
+      const customValue = custom.value as LintToolValue
+      expect(customValue.promptOnly).toEqual(customTexts)
+      expect(customValue.totalErrors).toBeGreaterThan(0)
+      expect(renderedPromptOnlyLines(custom.text)).toEqual(customTexts.map(rule => `  - ${rule}`))
+      const bundled = await assetPromptOnly()
+      for (const rule of bundled) expect(custom.text).not.toContain(rule)
+
+      const withoutSection = await customRules('', 'without-prompt.yaml')
+      const none = await callRegistered({ files: [page], rules: withoutSection }, home)
+      expect(none.isError).toBe(false)
+      const noneValue = none.value as LintToolValue
+      expect(noneValue.promptOnly).toEqual([])
+      expect(noneValue.totalErrors).toBe(customValue.totalErrors)
+      expect(none.text).toContain('prompt_only: none in the active rules.yaml')
+      expect(renderedPromptOnlyLines(none.text)).toEqual([])
+      for (const rule of bundled) expect(none.text).not.toContain(rule)
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects an invalid prompt_only field explicitly instead of silently omitting rules', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'writing-lint-home-'))
+    try {
+      const page = await file(CLEAN, 'invalid.md')
+      const scalar = await customRules('prompt_only: "not a list"', 'scalar.yaml')
+      const scalarCall = await callRegistered({ files: [page], rules: scalar }, home)
+      expect(scalarCall.isError).toBe(true)
+      expect(scalarCall.text).toContain('prompt_only')
+      expect(scalarCall.text).not.toContain('writing_rules unavailable')
+      await expect(lintFiles({ files: [page], rules: scalar })).rejects.toThrow(/prompt_only/)
+
+      const nonString = await customRules('prompt_only:\n  - 123', 'non-string.yaml')
+      const nonStringCall = await callRegistered({ files: [page], rules: nonString }, home)
+      expect(nonStringCall.isError).toBe(true)
+      expect(nonStringCall.text).toContain('prompt_only')
+      expect(nonStringCall.text).not.toContain('writing_rules unavailable')
+
+      const broken = await file('rules: [unclosed', 'broken.yaml')
+      const brokenCall = await callRegistered({ files: [page], rules: broken }, home)
+      expect(brokenCall.isError).toBe(true)
+      expect(brokenCall.text).toContain('writing_lint: checker failed')
+      expect(brokenCall.text).not.toContain('writing_rules unavailable')
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('reads its prompt_only expectation from the asset so edits to rules.yaml take effect without test copies', async () => {
+    const expected = await assetPromptOnly()
+    const page = await file(CLEAN, 'drift.md')
+    const invocation = await callRegistered({ files: [page] })
+    expect(invocation.isError).toBe(false)
+    const value = invocation.value as LintToolValue
+    expect(value.promptOnly).toEqual(expected)
+    expect(renderedPromptOnlyLines(invocation.text)).toEqual(expected.map(rule => `  - ${rule}`))
+
+    const added = await customRules(`prompt_only:\n  - "${expected[0]}"\n  - "未来新增的判断规则"`, 'drift.yaml')
+    const custom = await callRegistered({ files: [page], rules: added })
+    expect(custom.isError).toBe(false)
+    expect((custom.value as LintToolValue).promptOnly).toEqual([expected[0] as string, '未来新增的判断规则'])
+    expect(renderedPromptOnlyLines(custom.text)).toEqual([`  - ${expected[0] as string}`, '  - 未来新增的判断规则'])
   })
 })

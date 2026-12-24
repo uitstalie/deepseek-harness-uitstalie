@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Writing lint",
-    "description": "The writing_lint tool and its bundled rules reader: word, sentence, and structure checks from rules.yaml."
+    "description": "The writing_lint tool and its bundled rules reader: word, sentence, and structure checks plus complete prompt-only rules from the active rules.yaml."
   }
 }

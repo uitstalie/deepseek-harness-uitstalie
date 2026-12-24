@@ -42,6 +42,8 @@ export interface LintFileResult {
 export interface LintReport {
   readonly totalErrors: number
   readonly results: LintFileResult[]
+  /** Complete `prompt_only` entries of the rules file the checker loaded, in file order. */
+  readonly promptOnly: string[]
 }
 
 /** One enabled writing rule beyond the resident prompt core. */
@@ -197,6 +199,9 @@ async function runChecker(
   if (typeof report.totalErrors !== 'number' || !Array.isArray(report.results)) {
     throw /* plain-error: legacy */ new Error('writing_lint: checker report is missing totalErrors or results')
   }
+  if (!isPromptOnlyList(report.promptOnly)) {
+    throw /* plain-error: legacy */ new Error('writing_lint: checker report is missing valid promptOnly rule texts')
+  }
   if (report.results.length !== inputs.length) {
     throw /* plain-error: legacy */ new Error(`writing_lint: checker returned ${String(report.results.length)} result(s) for ${String(inputs.length)} file(s)`)
   }
@@ -204,5 +209,11 @@ async function runChecker(
     ...result,
     file: (inputs[index] as DocumentInput).path,
   }))
-  return { totalErrors: report.totalErrors, results }
+  return { totalErrors: report.totalErrors, results, promptOnly: report.promptOnly }
+}
+
+/** Check that one parsed checker field is a list of non-empty rule texts. */
+function isPromptOnlyList(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false
+  return value.every((rule: unknown) => typeof rule === 'string' && rule.trim().length > 0)
 }
