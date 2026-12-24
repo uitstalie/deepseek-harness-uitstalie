@@ -22,7 +22,13 @@
       "path": "../../util/home-paths"
     },
     {
-      "path": "../../llm/deepseek-llm-api-extensions"
+      "path": "../../credentials/credentials"
+    },
+    {
+      "path": "../../settings/settings"
+    },
+    {
+      "path": "../../core/tools"
     },
     {
       "path": "../../typert/protocol"

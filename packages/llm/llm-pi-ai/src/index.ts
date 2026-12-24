@@ -205,6 +205,7 @@ export function apply(ctx: Context, config: Config): void {
     assertServiceable(
       { providers: structuredClone(candidate.providers.get()) } as import('./config.ts').Options,
       { providers: structuredClone(config.providers.get()) } as import('./config.ts').Options,
+      catalogSources,
     )
     return raw
   })

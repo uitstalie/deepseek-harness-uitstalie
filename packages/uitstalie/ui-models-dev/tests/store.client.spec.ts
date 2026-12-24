@@ -1,57 +1,63 @@
 /**
- * The models.dev page store: catalog loading and polling, draft editing, the
- * "my routes" management area, and the submit write with its validation,
- * conflict, credential, and receipt branches.
- *
- * The wire is a recording fake: every result kind is injectable, so the
- * store's own state transitions and guards are asserted without a host.
+ * The models.dev page store: catalog and editor metadata loading, polling,
+ * controlled draft editing, the "my routes" area, and submit through the host
+ * route service. The page never keeps its own validation, materialization, or
+ * credentials write: submit forwards drafts to `modelsDev.commitRouteBatch`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModelsDevStore } from '@deepseek-ai/dsh-client-ui-models-dev/src/client/store.ts'
+import type { ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 
 const PROVIDER = { id: 'deepseek', modelCount: 2, name: 'DeepSeek', npm: '@ai-sdk/openai-compatible' }
+const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']
 
-/** One RemoteResult body. */
 type Result = { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: { readonly code?: string; readonly message: string } }
 
-/**
- * @param value - success value.
- * @returns an ok result.
- */
 function ok(value: unknown): Result {
   return { ok: true, value }
 }
 
-/**
- * @param message - failure message.
- * @param code - optional failure code.
- * @returns a failed result.
- */
 function fail(message: string, code?: string): Result {
   return { ok: false, error: { message, ...code === undefined ? {} : { code } } }
 }
 
-/** Recording fake wire whose every result is injectable. */
+function hostDraft(id: string, overrides: Partial<ProviderDraft> = {}): ProviderDraft {
+  return {
+    routeId: id,
+    displayName: id,
+    api: 'openai-completions',
+    baseURL: '',
+    apiKeyEnv: '',
+    apiKey: '',
+    headersText: '',
+    bodyText: '',
+    modelMode: 'all',
+    modelIds: [],
+    ...overrides,
+  }
+}
+
+/** Recording fake wire whose every remote result is injectable. */
 class FakeWire {
   providerResults: Result[] = [ok([PROVIDER])]
-  /** Replaces the catalog provider call when set. */
   providerImpl: (() => Promise<Result>) | undefined
+  metaResults: Result[] = [ok({ protocols: PROTOCOLS })]
   modelResults: Result[] = [ok([{ id: 'm1' }, { id: 'm2' }])]
   describeResults: Result[] = [ok({ namespaces: [{ ns: 'llm-pi-ai', value: { providers: {} } }] })]
   mutateResults: Result[] = [ok({})]
-  credentialResults: Result[] = [ok({})]
+  defaultDraftResults: Result[] = []
+  defaultDraftImpl: ((id: string) => Promise<Result>) | undefined
+  commitResults: Result[] = [ok({
+    settingsNamespace: 'llm-pi-ai', routeIds: ['deepseek'], credentialRefs: [], revision: 1,
+  })]
 
   providersCalls = 0
   modelsCalls: string[] = []
+  defaultDraftCalls: string[] = []
+  commitCalls: Record<string, ProviderDraft>[] = []
   mutations: { readonly ns: string; readonly ops: readonly unknown[] }[] = []
-  secrets: { readonly ref: string; readonly key: string }[] = []
 
-  /**
-   * Shift the next queued result, or repeat the last one.
-   * @param queue - result queue.
-   * @returns the next result.
-   */
   private next(queue: Result[]): Result {
     const shifted = queue.length > 1 ? queue.shift() : undefined
     const result = shifted ?? queue[0]
@@ -59,7 +65,6 @@ class FakeWire {
     return result
   }
 
-  /** Expose the fake as the store's narrowed wire. */
   wire(): unknown {
     return {
       modelsDev: {
@@ -72,18 +77,24 @@ class FakeWire {
           this.modelsCalls.push(id)
           return this.next(this.modelResults)
         },
+        routeEditorMeta: async (): Promise<Result> => this.next(this.metaResults),
+        defaultRouteDraft: async (id: string): Promise<Result> => {
+          this.defaultDraftCalls.push(id)
+          if (this.defaultDraftImpl !== undefined) return await this.defaultDraftImpl(id)
+          const queued = this.defaultDraftResults.length > 0 ? this.next(this.defaultDraftResults) : undefined
+          return queued ?? ok(hostDraft(id))
+        },
+        previewRouteBatch: async (): Promise<Result> => fail('preview is covered by the host tests'),
+        commitRouteBatch: async (drafts: Record<string, ProviderDraft>): Promise<Result> => {
+          this.commitCalls.push(JSON.parse(JSON.stringify(drafts)) as Record<string, ProviderDraft>)
+          return this.next(this.commitResults)
+        },
       },
       settings: {
         describe: async (): Promise<Result> => this.next(this.describeResults),
         mutate: async (ns: string, ops: readonly unknown[]): Promise<Result> => {
           this.mutations.push({ ns, ops })
           return this.next(this.mutateResults)
-        },
-      },
-      credentials: {
-        set: async (ref: string, key: string): Promise<Result> => {
-          this.secrets.push({ ref, key })
-          return this.next(this.credentialResults)
         },
       },
     }
@@ -101,27 +112,32 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/**
- * Build one store with the given wire and fast pacing.
- * @param fake - recording fake wire.
- * @returns the store under test.
- */
 function storeOf(fake: FakeWire): ModelsDevStore {
   return new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5 })
 }
 
 describe('catalog loading', () => {
-  it('loads providers into ready state and keeps state on a background error', async () => {
+  it('loads providers and host protocols into ready state and keeps state on a background error', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
     await store.load()
-    expect(store.store.getSnapshot()).toMatchObject({ status: 'ready', providers: [PROVIDER], error: null })
+    expect(store.store.getSnapshot()).toMatchObject({
+      status: 'ready', providers: [PROVIDER], protocols: PROTOCOLS, error: null,
+    })
 
     fake.providerResults = [fail('upstream down')]
     await store.load(true)
-    expect(store.store.getSnapshot()).toMatchObject({ status: 'ready', providers: [PROVIDER] })
+    expect(store.store.getSnapshot()).toMatchObject({ status: 'ready', providers: [PROVIDER], protocols: PROTOCOLS })
     await store.load()
     expect(store.store.getSnapshot()).toMatchObject({ status: 'error', error: 'upstream down' })
+  })
+
+  it('reports editor metadata failure instead of keeping a local protocol list', async () => {
+    const fake = new FakeWire()
+    fake.metaResults = [fail('metadata unavailable')]
+    const store = storeOf(fake)
+    await store.load()
+    expect(store.store.getSnapshot()).toMatchObject({ status: 'error', error: 'metadata unavailable', protocols: [] })
   })
 
   it('enters the error state on a rejected explicit load and logs a rejected background refresh', async () => {
@@ -141,7 +157,6 @@ describe('catalog loading', () => {
     await stringStore.load()
     expect(stringStore.store.getSnapshot()).toMatchObject({ status: 'error', error: 'plain fault' })
 
-    // A rejected background refresh logs and keeps the ready state.
     const background = new FakeWire()
     let calls = 0
     background.providerImpl = async () => {
@@ -171,26 +186,47 @@ describe('catalog loading', () => {
     expect(store.store.getSnapshot().status).not.toBe('loading')
   })
 
-  it('updates the filter and toggles provider drafts', () => {
+  it('fetches the default draft from the host and ignores a stale toggle response', async () => {
     const fake = new FakeWire()
+    const deferred = Promise.withResolvers<Result>()
+    fake.defaultDraftImpl = async () => await deferred.promise
     const store = storeOf(fake)
-    store.setFilter('deep')
-    expect(store.store.getSnapshot().filter).toBe('deep')
+    const pending = store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider(PROVIDER, false)
+    deferred.resolve(ok(hostDraft('deepseek')))
+    await pending
+    expect(store.store.getSnapshot().drafts['deepseek']).toBeUndefined()
+    expect(fake.defaultDraftCalls).toEqual(['deepseek'])
 
-    store.toggleProvider(PROVIDER, true)
-    expect(store.store.getSnapshot().drafts['deepseek']).toBeDefined()
+    fake.defaultDraftImpl = undefined
+    await store.toggleProvider(PROVIDER, true)
+    expect(store.store.getSnapshot().drafts['deepseek']).toEqual(hostDraft('deepseek'))
     store.updateDraft('deepseek', { displayName: 'Renamed' })
     expect(store.store.getSnapshot().drafts['deepseek']?.displayName).toBe('Renamed')
     store.updateDraft('missing-provider', { displayName: 'ignored' })
     expect(store.store.getSnapshot().drafts['missing-provider']).toBeUndefined()
-    store.toggleProvider(PROVIDER, false)
+    await store.toggleProvider(PROVIDER, false)
     expect(store.store.getSnapshot().drafts['deepseek']).toBeUndefined()
+  })
+
+  it('surfaces a default draft failure and logs a rejected call', async () => {
+    const fake = new FakeWire()
+    fake.defaultDraftImpl = async () => fail('unknown catalog provider')
+    const store = storeOf(fake)
+    await store.load()
+    await store.toggleProvider(PROVIDER, true)
+    expect(store.store.getSnapshot().drafts['deepseek']).toBeUndefined()
+    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'unknown catalog provider' })
+
+    fake.defaultDraftImpl = async () => { throw new Error('assembly fault') }
+    await store.toggleProvider(PROVIDER, true)
+    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'assembly fault' })
   })
 
   it('fetches models once, treats a failure as empty, and selects all for a subset draft', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider(PROVIDER, true)
     store.setModelMode('deepseek', 'subset')
     await store.ensureModels('deepseek')
     expect(fake.modelsCalls).toEqual(['deepseek'])
@@ -200,7 +236,7 @@ describe('catalog loading', () => {
     expect(fake.modelsCalls).toEqual(['deepseek'])
 
     fake.modelResults = [fail('no catalog')]
-    store.toggleProvider({ id: 'other', modelCount: 0 }, true)
+    await store.toggleProvider({ id: 'other', modelCount: 0 }, true)
     await store.ensureModels('other')
     expect(store.store.getSnapshot().models['other']).toEqual([])
 
@@ -270,6 +306,9 @@ describe('my routes area', () => {
       }],
     })]
     const bridge = new ModelsDevStore(fake.wire() as never, { pollIntervalMs: 5 })
+    bridge.store.update((state) => {
+      state.protocols = PROTOCOLS
+    })
     await bridge.loadMyRoutes()
 
     bridge.startEditRoute('missing')
@@ -358,68 +397,77 @@ describe('my routes area', () => {
   })
 })
 
-describe('submit', () => {
+describe('submit through the host route service', () => {
   it('does nothing while already submitting or with no drafts', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
     await store.submit()
-    expect(fake.mutations).toEqual([])
+    expect(fake.commitCalls).toEqual([])
     store.store.update((state) => {
       state.submitting = true
     })
-    store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider(PROVIDER, true)
     await store.submit()
-    expect(fake.mutations).toEqual([])
+    expect(fake.commitCalls).toEqual([])
   })
 
-  it('blocks the write on the first invalid draft', async () => {
+  it('forwards drafts to the host without local validation or direct settings/credentials writes', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { api: '' })
+    await store.toggleProvider(PROVIDER, true)
+    store.updateDraft('deepseek', { api: '', headersText: '{bad' })
+    fake.commitResults = [fail('route batch is invalid: deepseek.api: protocol required; deepseek.headers: invalid JSON', 'modelsDev/route-invalid')]
     await store.submit()
-    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'protocol', provider: 'deepseek' })
+    expect(fake.commitCalls).toHaveLength(1)
+    expect(fake.commitCalls[0]?.['deepseek']).toMatchObject({ api: '', headersText: '{bad' })
+    expect(fake.mutations).toEqual([])
+    expect('credentials' in (fake.wire() as object)).toBe(false)
+    expect(store.store.getSnapshot().submitError).toEqual({
+      kind: 'message', message: 'route batch is invalid: deepseek.api: protocol required; deepseek.headers: invalid JSON',
+    })
     expect(store.store.getSnapshot().submitting).toBe(false)
-
-    store.updateDraft('deepseek', { api: 'openai-completions', headersText: '{bad' })
-    await store.submit()
-    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'invalidJson', field: 'headers', provider: 'deepseek' })
-
-    store.updateDraft('deepseek', { headersText: '{}', bodyText: '[]' })
-    await store.submit()
-    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'invalidJson', field: 'body', provider: 'deepseek' })
-    expect(fake.mutations).toEqual([])
+    expect(store.store.getSnapshot().drafts['deepseek']).toBeDefined()
   })
 
-  it('maps a conflict and a general mutation failure', async () => {
+  it('maps host conflict and general commit failures', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
-    fake.mutateResults = [fail('conflict on write', 'settings/conflict')]
+    await store.toggleProvider(PROVIDER, true)
+    fake.commitResults = [fail('revision changed', 'modelsDev/route-conflict')]
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'conflict' })
-    fake.mutateResults = [fail('write refused')]
+    fake.commitResults = [fail('settings rejected', 'settings/conflict')]
+    await store.submit()
+    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'conflict' })
+    fake.commitResults = [fail('write refused', 'modelsDev/commit-failed')]
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'write refused' })
+    expect(fake.mutations).toEqual([])
   })
 
-  it('writes the route, stores the secret, and records the receipt', async () => {
+  it('forwards the one-time key in the host call, records the host receipt, and clears submitted drafts', async () => {
     const fake = new FakeWire()
+    fake.describeResults = [ok({ namespaces: [{ ns: 'llm-pi-ai', value: { providers: {} } }] })]
     const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider({ id: 'other', modelCount: 1 }, true)
     store.updateDraft('deepseek', {
       routeId: 'my-deepseek',
       apiKeyEnv: 'DEEPSEEK_KEY',
       apiKey: 'secret-value',
     })
-    store.toggleProvider({ id: 'other', modelCount: 1 }, true)
-    store.updateDraft('other', { api: 'openai-completions' })
+    fake.commitResults = [ok({
+      settingsNamespace: 'llm-pi-ai',
+      routeIds: ['my-deepseek', 'other'],
+      credentialRefs: ['DEEPSEEK_KEY'],
+      revision: 3,
+    })]
     await store.submit()
-    expect(fake.secrets).toEqual([{ ref: 'DEEPSEEK_KEY', key: 'secret-value' }])
-    expect(fake.mutations[0]?.ns).toBe('llm-pi-ai')
-    const ops = fake.mutations[0]?.ops as { path: string[]; value: Record<string, unknown> }[]
-    expect(ops[0]?.path).toEqual(['providers', 'my-deepseek'])
-    expect(ops[0]?.value).toMatchObject({ catalog: 'models-dev:deepseek' })
+    expect(fake.commitCalls).toHaveLength(1)
+    expect(fake.commitCalls[0]?.['deepseek']).toMatchObject({
+      routeId: 'my-deepseek', apiKeyEnv: 'DEEPSEEK_KEY', apiKey: 'secret-value',
+    })
+    expect(fake.mutations).toEqual([])
     expect(store.store.getSnapshot()).toMatchObject({
       submitting: false,
       addedRoutes: ['my-deepseek', 'other'],
@@ -428,53 +476,30 @@ describe('submit', () => {
     })
   })
 
-  it('falls back to the catalog provider id when a draft route id is blank', async () => {
+  it('reports a host failure and keeps the drafts', async () => {
     const fake = new FakeWire()
     const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { routeId: '   ' })
-    await store.submit()
-    const ops = fake.mutations[0]?.ops as { path: string[] }[]
-    expect(ops[0]?.path).toEqual(['providers', 'deepseek'])
-  })
-
-  it('reports a failed secret write and keeps the drafts', async () => {
-    const fake = new FakeWire()
-    const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
+    await store.toggleProvider(PROVIDER, true)
     store.updateDraft('deepseek', { apiKeyEnv: 'DEEPSEEK_KEY', apiKey: 'secret-value' })
-    fake.credentialResults = [fail('credential store refused')]
+    fake.commitResults = [fail('credential store refused', 'modelsDev/credential-failed')]
     await store.submit()
     expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'credential store refused' })
     expect(store.store.getSnapshot().drafts['deepseek']).toBeDefined()
+
+    fake.commitResults = [fail('route exists', 'modelsDev/route-invalid')]
+    await store.submit()
+    expect(store.store.getSnapshot().submitError).toEqual({ kind: 'message', message: 'route exists' })
   })
 
-  it('skips the secret write when either half is empty', async () => {
+  it('catches a rejected host call and resets the submitting state', async () => {
     const fake = new FakeWire()
-    const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
-    store.updateDraft('deepseek', { apiKeyEnv: 'DEEPSEEK_KEY', apiKey: '' })
+    const wire = fake.wire() as { modelsDev: { commitRouteBatch: () => Promise<Result> } }
+    wire.modelsDev.commitRouteBatch = async () => { throw new Error('assembly fault') }
+    const store = new ModelsDevStore(wire as never, { pollIntervalMs: 5 })
+    await store.toggleProvider(PROVIDER, true)
     await store.submit()
-    expect(fake.secrets).toEqual([])
-    expect(store.store.getSnapshot().addedRoutes).toEqual(['deepseek'])
-  })
-
-  it('materializes checked models for a subset draft and tolerates a loading model list', async () => {
-    const fake = new FakeWire()
-    const store = storeOf(fake)
-    store.toggleProvider(PROVIDER, true)
-    store.setModelMode('deepseek', 'subset')
-    await store.ensureModels('deepseek')
-    await store.submit()
-    const ops = fake.mutations[0]?.ops as { value: Record<string, unknown> }[]
-    expect(ops[0]?.value).toMatchObject({ models: [{ id: 'm1' }, { id: 'm2' }] })
-
-    store.toggleProvider(PROVIDER, true)
-    store.store.update((state) => {
-      state.models['deepseek'] = 'loading'
+    expect(store.store.getSnapshot()).toMatchObject({
+      submitting: false, submitError: { kind: 'message', message: 'assembly fault' },
     })
-    await store.submit()
-    const loadingOps = fake.mutations[1]?.ops as { value: Record<string, unknown> }[]
-    expect(loadingOps[0]?.value).not.toHaveProperty('models')
   })
 })

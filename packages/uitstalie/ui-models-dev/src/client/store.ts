@@ -11,19 +11,24 @@
  * @module @deepseek-ai/dsh-client-ui-models-dev/store
  */
 
-import type { ClientRemote, SettingsPathOpView } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ClientRemote } from '@deepseek-ai/dsh-api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
+import type { CatalogModelSummary, CatalogProviderSummary, ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 import type { JsonValue } from '@deepseek-ai/dsh-models-dev'
 import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
-import { defaultDraft, draftError, materializeRoute, type ProviderDraft } from './draft.ts'
 import { draftToRoute, routeDraftError, routeToDraft, type RouteDraft } from './route-edit.ts'
 
 /** Wire methods used by this page (narrowed surface). */
 export interface ModelsDevWire {
-  modelsDev: Pick<ClientRemote['modelsDev'], 'listCatalogProviders' | 'listCatalogModels'>
+  modelsDev: Pick<ClientRemote['modelsDev'],
+    | 'listCatalogProviders'
+    | 'listCatalogModels'
+    | 'routeEditorMeta'
+    | 'defaultRouteDraft'
+    | 'previewRouteBatch'
+    | 'commitRouteBatch'
+  >
   settings: Pick<ClientRemote['settings'], 'mutate' | 'describe'>
-  credentials: Pick<ClientRemote['credentials'], 'set'>
 }
 
 /** Structured submit failure shape (the component maps it to dictionary copy). */
@@ -51,6 +56,8 @@ export interface ModelsDevState {
   error: string | null
   /** Catalog providers (sorted by id). */
   providers: readonly CatalogProviderSummary[]
+  /** Protocols accepted by the host validator (dropdown order). */
+  protocols: readonly ProtocolName[]
   /** Filter string (lowercase match against id/name/npm). */
   filter: string
   /** Checked provider id → draft. */
@@ -73,6 +80,7 @@ function initialState(): ModelsDevState {
     status: 'idle',
     error: null,
     providers: [],
+    protocols: [],
     filter: '',
     drafts: {},
     models: {},
@@ -113,15 +121,19 @@ export class ModelsDevStore {
       })
     }
     try {
-      const result = await this.wire.modelsDev.listCatalogProviders()
+      const [result, meta] = await Promise.all([
+        this.wire.modelsDev.listCatalogProviders(),
+        this.wire.modelsDev.routeEditorMeta(),
+      ])
       this.store.update((draft) => {
-        if (result.ok) {
+        if (result.ok && meta.ok) {
           draft.status = 'ready'
           draft.providers = result.value
+          draft.protocols = meta.value.protocols
           draft.error = null
         } else if (!background) {
           draft.status = 'error'
-          draft.error = result.error.message
+          draft.error = result.ok ? (meta.ok ? '' : meta.error.message) : result.error.message
         }
       })
     } catch (error) {
@@ -221,12 +233,39 @@ export class ModelsDevStore {
    * @param provider - the provider summary from the catalog.
    * @param checked - true to check, false to uncheck.
    */
-  toggleProvider(provider: CatalogProviderSummary, checked: boolean): void {
-    this.store.update((draft) => {
-      if (checked) draft.drafts[provider.id] = defaultDraft(provider)
-      else draft.drafts = omitKeys(draft.drafts, new Set([provider.id]))
-    })
+  async toggleProvider(provider: CatalogProviderSummary, checked: boolean): Promise<void> {
+    const generation = (this.toggleGeneration.get(provider.id) ?? 0) + 1
+    this.toggleGeneration.set(provider.id, generation)
+    if (!checked) {
+      this.store.update((draft) => {
+        draft.drafts = omitKeys(draft.drafts, new Set([provider.id]))
+      })
+      return
+    }
+    try {
+      const result = await this.wire.modelsDev.defaultRouteDraft(provider.id)
+      if (this.toggleGeneration.get(provider.id) !== generation) return
+      if (!result.ok) {
+        this.store.update((draft) => {
+          draft.submitError = { kind: 'message', message: result.error.message }
+        })
+        return
+      }
+      this.store.update((draft) => {
+        draft.drafts[provider.id] = result.value
+      })
+    } catch (error) {
+      if (this.toggleGeneration.get(provider.id) !== generation) return
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('ui-models-dev: default draft request rejected', error)
+      this.store.update((draft) => {
+        draft.submitError = { kind: 'message', message }
+      })
+    }
   }
+
+  /** Latest toggle generation per provider; a stale default-draft response is ignored. */
+  private readonly toggleGeneration = new Map<string, number>()
 
   /**
    * Update individual fields of one draft (the component dispatches by field name).
@@ -320,7 +359,7 @@ export class ModelsDevStore {
     const route = this.store.getSnapshot().myRoutes.routes[routeId]
     if (route === undefined) return
     this.store.update((draft) => {
-      draft.myRoutes.editing = { routeId, draft: routeToDraft(route) }
+      draft.myRoutes.editing = { routeId, draft: routeToDraft(route, draft.protocols) }
       draft.myRoutes.failure = null
     })
   }
@@ -410,54 +449,29 @@ export class ModelsDevStore {
         draft.submitError = failure
       })
     }
-    // Local validation: protocol is required and JSON fields must be valid (one invalid field blocks the whole write)
-    for (const [id, draft] of entries) {
-      const error = draftError(draft)
-      if (error === 'protocol') {
-        fail({ kind: 'protocol', provider: id })
+    try {
+      const drafts = Object.fromEntries(entries) as Record<string, ProviderDraft>
+      const response = await this.wire.modelsDev.commitRouteBatch(drafts)
+      if (!response.ok) {
+        const conflict = response.error.code === 'settings/conflict'
+          || response.error.code === 'modelsDev/route-conflict'
+        fail(conflict ? { kind: 'conflict' } : { kind: 'message', message: response.error.message })
         return
       }
-      if (error === 'headers' || error === 'body') {
-        fail({ kind: 'invalidJson', field: error, provider: id })
-        return
-      }
+      this.store.update((draft) => {
+        draft.submitting = false
+        draft.addedRoutes = response.value.routeIds
+        draft.submitError = null
+        // Clear all submitted drafts (entries is the pre-submit snapshot, including any changed routeId)
+        draft.drafts = omitKeys(draft.drafts, new Set(entries.map(([id]) => id)))
+      })
+      // The materialized routes enter the "my routes" management area
+      await this.loadMyRoutes()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('ui-models-dev: route commit rejected', error)
+      fail({ kind: 'message', message })
     }
-    const targets = entries.map(([id, draft]) => draft.routeId.trim() === '' ? id : draft.routeId.trim())
-    const ops: SettingsPathOpView[] = entries.map(([id, draft], index) => {
-      const loaded = snapshot.models[id]
-      return {
-        op: 'set',
-        path: ['providers', targets[index] as string],
-        value: materializeRoute(id, draft, loaded === undefined || loaded === 'loading' ? [] : loaded),
-      }
-    })
-    // expectedRevision is not passed (this page does not track the llm-pi-ai namespace revision;
-    // the host's settings/conflict covers conflict semantics, and v1 does not implement optimistic locking)
-    const response = await this.wire.settings.mutate('llm-pi-ai', ops, undefined)
-    if (!response.ok) {
-      fail(response.error.code === 'settings/conflict' ? { kind: 'conflict' } : { kind: 'message', message: response.error.message })
-      return
-    }
-    // One-time secrets: write to the credentials service one by one (secrets never go through settings and are not persisted on this page)
-    for (const [, draft] of entries) {
-      const ref = draft.apiKeyEnv.trim()
-      const key = draft.apiKey.trim()
-      if (ref === '' || key === '') continue
-      const stored = await this.wire.credentials.set(ref, key)
-      if (!stored.ok) {
-        fail({ kind: 'message', message: stored.error.message })
-        return
-      }
-    }
-    const added = targets
-    this.store.update((draft) => {
-      draft.submitting = false
-      draft.addedRoutes = added
-      // Clear all submitted drafts (entries is the pre-submit snapshot, including any changed routeId)
-      draft.drafts = omitKeys(draft.drafts, new Set(entries.map(([id]) => id)))
-    })
-    // The materialized routes enter the "my routes" management area
-    await this.loadMyRoutes()
   }
 }
 

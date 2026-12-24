@@ -8,6 +8,7 @@
 import { useCallback, useMemo } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
+import type { ProtocolName } from '@deepseek-ai/dsh-models-dev/types'
 import { RouteFields, TextField } from './fields.tsx'
 import { type ModelsDevKey } from './locales.ts'
 import { type RouteDraft } from './route-edit.ts'
@@ -21,6 +22,8 @@ export interface MyRoutesProps {
   editing: { routeId: string; draft: RouteDraft } | undefined
   /** Host message for an edit/delete failure. */
   failure: string | null
+  /** Protocols accepted by the host validator. */
+  protocols: readonly ProtocolName[]
   t: (key: ModelsDevKey) => string
   onStartEdit: (routeId: string) => void
   onPatchDraft: (patch: Partial<RouteDraft>) => void
@@ -29,16 +32,17 @@ export interface MyRoutesProps {
   onDelete: (routeId: string) => void
 }
 
-/** Edit form for one route (edit-surface fields: name/api/endpoint/credential/extraParams/default output). */
+/** Edit form for one route (edit-surface fields: name/api/endpoint/credential/headers/body/default output). */
 function RouteEditForm(props: {
   draft: RouteDraft
+  protocols: readonly ProtocolName[]
   t: (key: ModelsDevKey) => string
   onPatch: (patch: Partial<RouteDraft>) => void
 }) {
   const { draft, t, onPatch } = props
   const patch = useMemo(() => ({
     displayName: (displayName: string): void => { onPatch({ displayName }) },
-    api: (api: string): void => { onPatch({ api: api as RouteDraft['api'] }) },
+    api: (api: string): void => { onPatch({ api }) },
     baseURL: (baseURL: string): void => { onPatch({ baseURL }) },
     apiKeyEnv: (apiKeyEnv: string): void => { onPatch({ apiKeyEnv }) },
     headersText: (headersText: string): void => { onPatch({ headersText }) },
@@ -50,6 +54,7 @@ function RouteEditForm(props: {
       <RouteFields
         t={t}
         draft={draft}
+        protocols={props.protocols}
         onDisplayName={patch.displayName}
         onApi={patch.api}
         onBaseURL={patch.baseURL}
@@ -102,7 +107,7 @@ function RouteActions(props: {
 
 /** "My routes" management area (renders nothing when there are no routes). */
 export function MyRoutes(props: MyRoutesProps) {
-  const { routes, editing, t } = props
+  const { routes, editing, protocols, t } = props
   const entries = Object.entries(routes).sort(([left], [right]) => left.localeCompare(right))
   if (entries.length === 0) return null
   return (
@@ -129,7 +134,7 @@ export function MyRoutes(props: MyRoutesProps) {
               </span>
             </div>
             {isEditing && (
-              <RouteEditForm draft={editing.draft} t={t} onPatch={props.onPatchDraft} />
+              <RouteEditForm draft={editing.draft} protocols={protocols} t={t} onPatch={props.onPatchDraft} />
             )}
           </div>
         )

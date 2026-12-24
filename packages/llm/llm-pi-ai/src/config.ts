@@ -458,12 +458,17 @@ export function rowProfile(config: ProviderRowConfig): PiAiProviderProfile {
  * edits to another provider. Removed profiles require no catalog validation.
  * @param config - the resolved section to check.
  * @param previous - current resolved section; omission checks every provider.
+ * @param catalogs - registered external catalog sources, consulted for routes naming `catalog`.
  * @throws Error naming the route and configuration entry that cannot be served.
  */
-export function assertServiceable(config: Options, previous?: Options): void {
+export function assertServiceable(
+  config: Options,
+  previous?: Options,
+  catalogs?: ReadonlyMap<string, PiAiCatalogSource>,
+): void {
   const changed = Object.fromEntries(Object.entries(config.providers ?? {}).filter(([provider, profile]) =>
     !deepEqualJson(profile, previous?.providers?.[provider])))
-  resolveProfiles(changed)
+  resolveProfiles(changed, 'strict', catalogs)
 }
 
 /** Reject removed pre-release profile fields and name their replacements. */

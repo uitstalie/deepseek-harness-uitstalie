@@ -18,7 +18,7 @@
 
 /**
  * 无损 JSON 值（与请求体兼容的递归类型）。
- * 用于 extraParams 的 body 字段值，保证最终能 JSON.stringify 进请求体。
+ * 用于路由请求体的 JSON 字段值，保证最终能 JSON.stringify 进请求体。
  */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 
@@ -144,18 +144,6 @@ export interface ModelsDevProvider {
 
 /** 整个 api.json 载荷：provider id → provider 条目。 */
 export type ModelsDevCatalogData = Record<string, ModelsDevProvider>
-
-/**
- * 额外请求参数：本包拥有的用户侧写入位置。
- * headers 与 body 分开，因为它们的注入路径不同（body 可经
- * deepseekLlmApiExtensions 缝注入，headers 目前没有缝——见 goal/models-dev-plugin.md）。
- */
-export interface ExtraParams {
-  /** 额外 HTTP 头。 */
-  headers?: Record<string, string>
-  /** 额外顶层请求体字段（key = 顶层字段名，value = 任意 JSON 值）。 */
-  body?: Record<string, JsonValue>
-}
 
 /**
  * 从数据集条目映射出的 harness 形状默认值。
@@ -356,20 +344,5 @@ export function modelDefaults(model: ModelsDevModel, providerNpm?: string): Mode
     ...(model.provider?.shape === undefined ? {} : { shape: model.provider.shape }),
     ...(model.status === undefined ? {} : { status: model.status }),
     ...(model.cost === undefined ? {} : { cost: model.cost }),
-  }
-}
-
-/**
- * 合并两份 extra params；override 按 key 取胜。
- * headers 与 body 分别做浅合并（key 级覆盖），不做深合并——
- * body 值是用户声明的完整字段值，深合并会制造出乎意料的半成品对象。
- * @param base - 目录提供的参数。
- * @param override - 用户路径提供的参数。
- * @returns 合并后的 headers 与 body。
- */
-export function mergeExtraParams(base: ExtraParams, override: ExtraParams): ExtraParams {
-  return {
-    ...(base.headers || override.headers ? { headers: { ...base.headers, ...override.headers } } : {}),
-    ...(base.body || override.body ? { body: { ...base.body, ...override.body } } : {}),
   }
 }

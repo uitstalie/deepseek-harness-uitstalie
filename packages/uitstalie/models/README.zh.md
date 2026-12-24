@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-`@deepseek-ai/dsh-uitstalie-models` 是 FWK models 自研内置插件 bundle。它的补丁把 `models-dev` 目录服务、`llm-plus` pi-ai 目录扩展与 `ui-models-dev` 浏览器页面作为一个可移除 bundle 插入。它只依赖现有 `llm-pi-ai` 适配器，并在源码构建 tarball 内携带三个包。Web 与 Desktop profile 默认把它安装为 profile 依赖；Headless、ACP 与 SDK profile 不默认安装。配置页面位于 Plugins 页上的该 bundle 详情页，而不是 Settings 分区。
+`@deepseek-ai/dsh-uitstalie-models` 是 FWK models 自研内置插件 bundle。它的补丁把 `models-dev` 目录与宿主路由服务、`llm-plus` pi-ai 目录扩展与 `ui-models-dev` 浏览器页面作为一个可移除 bundle 插入。`models-dev` 拥有提供商默认值、草稿校验、物化、条件路由/凭据批量提交与回滚、`models_route` agent 工具，以及页面调用的 `modelsDev` Remote 方法；页面不再保留第二套这些规则，也不再为新路由直接写 `settings.mutate`/`credentials.set`。bundle 依赖现有 `llm-pi-ai` 适配器，并在源码构建 tarball 内携带三个包。Web 与 Desktop profile 默认把它安装为 profile 依赖；Headless、ACP 与 SDK profile 不默认安装。配置页面位于 Plugins 页上的该 bundle 详情页，而不是 Settings 分区。
 
 ## 目录
 
@@ -30,7 +30,7 @@ kind: "package-bundle"
 <a id="model-experience"></a>
 ## 模型体验
 
-间接地，通过 `llm-plus` 扩展为引用 `catalog: models-dev:<provider id>` 的 `llm-pi-ai` 路由提供 models.dev 提供方模型；请求组装与模型可见线格式由 `llm-pi-ai` 负责。
+间接地，通过 `llm-plus` 扩展为引用 `catalog: models-dev:<provider id>` 的 `llm-pi-ai` 路由提供 models.dev 提供方模型，并通过宿主服务在有工具注册表时注册的 `models_route` agent 工具；请求组装与模型可见线格式由 `llm-pi-ai` 负责。请求头与请求体只有一个位置：`llm-pi-ai` provider 路由字段；旧的 models-dev `extraParams` 配置与 `deepseek-extra-params` 入口已移除，残留的 `extraParams` 段会让加载失败并给出迁移诊断。
 
 #### KV Cache 影响
 

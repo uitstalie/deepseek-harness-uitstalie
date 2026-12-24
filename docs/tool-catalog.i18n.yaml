@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 900ec1ff44eda165
-  zh: 87a32d3166c74fa3
+  en: be35093112210f86
+  zh: 7aa0448d4326667a
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -546,8 +546,14 @@
   en: 3478d7d422f525cd
   zh: 419e49f995a61d32
 /tool-schema-catalog/deepseek-ai-dsh-memory/memory-write:
-  en: c4214219e8c728a8
-  zh: e845b1933937ebfc
+  en: 4ab8c5fa8aa74161
+  zh: 5743dfafc93788fe
+/tool-schema-catalog/deepseek-ai-dsh-models-dev:
+  en: c8229071081c83bc
+  zh: c8229071081c83bc
+/tool-schema-catalog/deepseek-ai-dsh-models-dev/models-route:
+  en: a848fe6bb4ee84c6
+  zh: 557bed83c702b527
 /tool-schema-catalog/deepseek-ai-dsh-tool-writing-lint:
   en: cac59dd95735ea28
   zh: cac59dd95735ea28

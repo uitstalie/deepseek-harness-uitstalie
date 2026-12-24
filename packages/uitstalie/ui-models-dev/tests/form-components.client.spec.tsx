@@ -7,16 +7,16 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
+import type { CatalogModelSummary, CatalogProviderSummary, ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 import { CredentialFields, JsonField, SelectField, TextField } from '../src/client/fields.tsx'
 import { ProviderCard } from '../src/client/ProviderCard.tsx'
 import { DraftForm } from '../src/client/DraftForm.tsx'
-import { PROTOCOLS, type RouteDraft } from '../src/client/route-edit.ts'
-import { defaultDraft, type ProviderDraft } from '../src/client/draft.ts'
+import type { RouteDraft } from '../src/client/route-edit.ts'
 import { en, type ModelsDevKey } from '../src/client/locales.ts'
 import type { ModelsDevActions } from '../src/client/store.ts'
 
 const t = (key: ModelsDevKey): string => en[key]
+const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']
 
 afterEach(cleanup)
 
@@ -34,7 +34,19 @@ function provider(overrides: { [K in keyof CatalogProviderSummary]?: CatalogProv
 
 /** A draft built from the catalog defaults plus the given overrides. */
 function draftOf(base: CatalogProviderSummary, overrides: Partial<ProviderDraft> = {}): ProviderDraft {
-  return { ...defaultDraft(base), ...overrides }
+  return {
+    routeId: base.id,
+    displayName: base.name ?? base.id,
+    api: 'openai-completions',
+    baseURL: base.api ?? '',
+    apiKeyEnv: base.env?.[0] ?? '',
+    apiKey: '',
+    headersText: '',
+    bodyText: '',
+    modelMode: 'all',
+    modelIds: [],
+    ...overrides,
+  }
 }
 
 /** Every ModelsDevActions method recorded as a spy. */
@@ -47,7 +59,7 @@ function actionSpies() {
     cancelEditRoute: vi.fn((): void => {}),
     deleteRoute: vi.fn(async (_routeId: string): Promise<void> => {}),
     setFilter: vi.fn((_value: string): void => {}),
-    toggleProvider: vi.fn((_provider: CatalogProviderSummary, _checked: boolean): void => {}),
+    toggleProvider: vi.fn(async (_provider: CatalogProviderSummary, _checked: boolean): Promise<void> => {}),
     updateDraft: vi.fn((_id: string, _patch: Partial<ProviderDraft>): void => {}),
     setModelMode: vi.fn((_id: string, _mode: ProviderDraft['modelMode']): void => {}),
     toggleModel: vi.fn((_id: string, _modelId: string, _checked: boolean): void => {}),
@@ -157,7 +169,7 @@ describe('ProviderCard', () => {
   it('renders an unchecked row from the catalog summary and toggles the provider', () => {
     const actions = actionSpies()
     const entry = provider({ name: undefined, npm: undefined, api: undefined })
-    render(<ProviderCard provider={entry} draft={undefined} models={undefined} t={t} actions={actions} />)
+    render(<ProviderCard provider={entry} draft={undefined} models={undefined} protocols={PROTOCOLS} t={t} actions={actions} />)
 
     const checkbox = screen.getByRole('checkbox') as HTMLInputElement
     expect(checkbox.checked).toBe(false)
@@ -186,7 +198,7 @@ describe('ProviderCard', () => {
       apiKeyEnv: 'ANTHROPIC_API_KEY',
     })
     const models: readonly CatalogModelSummary[] = [{ id: 'm1', name: 'Model One' }, { id: 'm2' }]
-    render(<ProviderCard provider={entry} draft={draft} models={models} t={t} actions={actions} />)
+    render(<ProviderCard provider={entry} draft={draft} models={models} protocols={PROTOCOLS} t={t} actions={actions} />)
 
     const boxes = screen.getAllByRole('checkbox') as HTMLInputElement[]
     expect(boxes[0]?.checked).toBe(true)
@@ -225,6 +237,7 @@ describe('DraftForm', () => {
         provider={entry}
         draft={draft}
         models={undefined}
+        protocols={PROTOCOLS}
         t={t}
         onPatch={onPatch}
         onModelMode={onModelMode}
@@ -269,6 +282,7 @@ describe('DraftForm', () => {
         provider={entry}
         draft={draftOf(entry)}
         models={undefined}
+        protocols={PROTOCOLS}
         t={t}
         onPatch={() => {}}
         onModelMode={() => {}}
@@ -289,6 +303,7 @@ describe('DraftForm', () => {
         provider={entry}
         draft={base}
         models={undefined}
+        protocols={PROTOCOLS}
         t={t}
         onPatch={() => {}}
         onModelMode={onModelMode}
@@ -311,6 +326,7 @@ describe('DraftForm', () => {
         provider={entry}
         draft={draftOf(entry, { modelMode: 'subset' })}
         models="loading"
+        protocols={PROTOCOLS}
         t={t}
         onPatch={() => {}}
         onModelMode={onModelMode}
@@ -325,6 +341,7 @@ describe('DraftForm', () => {
         provider={entry}
         draft={draftOf(entry, { modelMode: 'subset', modelIds: ['m1'] })}
         models={models}
+        protocols={PROTOCOLS}
         t={t}
         onPatch={() => {}}
         onModelMode={onModelMode}

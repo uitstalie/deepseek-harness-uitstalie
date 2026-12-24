@@ -111,7 +111,7 @@ Source: [`packages/uitstalie/dafeiyu/src/api.ts`](../../packages/uitstalie/dafei
 
 ### `ctx.dshStore` — `DshStore`
 
-The `.dsh` base interface. Every method addresses one of two roots — the user's `$DSH_HOME` (`global`) or the session workspace's `.dsh` (`workspace`, the default). The workspace root is derived from the session's project, never from a caller-supplied path; the global root is `$DSH_HOME` and takes no session.
+The `.dsh` base interface. Every method addresses one of two roots — the user's `$DSH_HOME` (`global`) or the session workspace's `.dsh` (`workspace`, the default). Every workspace file mutation is conditional: create is `createIfAbsent`, replace requires the observed version and runs `replaceIfVersion`, and file delete requires the observed version.
 
 ```ts cordis-catalog
 /**
@@ -180,36 +180,114 @@ rootFor(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<str
 prepare(scope: StoreScope, session?: Session, signal?: AbortSignal): Promise<string>
 
 /**
- * Create a file below the store root.
+ * Create one file below the store root with an atomic `createIfAbsent`.
+ * An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten.
+ * Rules and skills pass namespace validation, duplicate refusal, and the
+ * per-root domain lock before the guarded create.
  * @param session - session whose policy gates the call; for `global` the root is
  *   `$DSH_HOME` and the session supplies only the mode.
  * @param path - store-relative target path.
  * @param content - complete file text.
  * @param options - scope and cancellation.
- * @returns the created target record.
+ * @returns the created target record with the version after the write.
+ * @throws FsError `FS_ALREADY_EXISTS` when the target already exists.
  */
-createFile(session: Session | undefined, path: string, content: string, options?: StoreCallOptions): Promise<StoreCreateResult>
+createFile( session: Session | undefined, path: string, content: string, options?: StoreCallOptions, ): Promise<StoreCreateResult & { version?: string }>
 
 /**
- * Write one file below the store root with an optional version guard.
- *
- * This is the provider-facing write: it skips the `rules` and `skills`
- * authoring checks, because a plugin that owns a namespace persists its own
- * content there and no model-authoring rule applies to it. A workspace write
- * uses the calling Session's policy; a global write keeps that mode and
- * grants only `$DSH_HOME` to the fence for this call.
+ * Replace one existing file below the store root under an observed version guard.
+ * `expected` is required; the write is `replaceIfVersion`. A missing target
+ * fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`.
+ * Rules and skills pass namespace validation, duplicate refusal, and the
+ * per-root domain lock before the guarded replace.
  * @param session - session whose policy gates the call; for `global` the root is
  *   `$DSH_HOME` and the session supplies only the mode.
  * @param path - store-relative target path; the root itself is refused.
  * @param content - complete file text.
- * @param options - scope, cancellation, and the version the file must still carry.
+ * @param options - scope, cancellation, and the required observed version.
  * @returns the written path and the version a later guarded write can expect.
- * @throws Error when the path is empty, or when `workspace` is requested without a session.
+ * @throws Error when `expected` is missing, the path is empty, or `workspace` is requested without a session.
  * @throws StorePathError when the path leaves the store root.
- * @throws FsError `FS_SANDBOX_DENIED` for a read-only workspace, or
- *   `FS_STALE_VERSION` when `expected` no longer matches the file.
+ * @throws FsError `FS_NOT_FOUND` when the target is gone, `FS_STALE_VERSION`
+ *   when its version moved, or `FS_SANDBOX_DENIED` for a read-only workspace.
  */
-writeFile(session: Session | undefined, path: string, content: string, options?: StoreWriteOptions): Promise<StoreWriteResult>
+writeFile(session: Session | undefined, path: string, content: string, options: StoreWriteOptions): Promise<StoreWriteResult>
+
+/**
+ * Persist one file from an observation: an observed version replaces it with
+ * `replaceIfVersion`; an observed absence creates it with `createIfAbsent`.
+ * There is no unconditional overwrite: an omitted `expected` never replaces
+ * an existing file. Rules and skills receive the same domain checks as
+ * {@link createFile} and {@link writeFile}.
+ * @param session - session whose policy gates the call.
+ * @param path - store-relative target path.
+ * @param content - complete file text.
+ * @param options - scope, cancellation, and the version observed by a read.
+ * @returns the written path and the version after the write.
+ */
+writeObserved(session: Session | undefined, path: string, content: string, options?: StoreObservedWriteOptions): Promise<StoreWriteResult>
+
+/**
+ * Create one rule document with full namespace validation, duplicate refusal,
+ * domain serialization, and an atomic `createIfAbsent`.
+ * @param session - owning session whose project owns the workspace store.
+ * @param path - store-relative rule path, for example `rules/api.md`.
+ * @param text - complete rule text.
+ * @param options - cancellation.
+ * @returns the created path and its version.
+ */
+createRule(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
+
+/**
+ * Replace one existing rule under the observed version guard, with namespace
+ * validation, duplicate refusal, and domain serialization.
+ * @param session - owning session whose project owns the workspace store.
+ * @param path - store-relative rule path.
+ * @param text - complete replacement rule text.
+ * @param options - cancellation and the required observed version.
+ * @returns the written path and its version.
+ */
+replaceRule(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
+
+/**
+ * Delete one rule using the version observed by this call's own read.
+ * @param session - owning session.
+ * @param path - store-relative rule path.
+ * @param options - cancellation and an optional version from the caller's read.
+ * @returns the removed path and kind.
+ */
+deleteRule(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
+
+/**
+ * Create one skill document with namespace/frontmatter/path validation,
+ * duplicate-name refusal, domain serialization, and an atomic `createIfAbsent`.
+ * @param session - owning session whose project owns the workspace store.
+ * @param path - store-relative skill path.
+ * @param text - complete skill document.
+ * @param options - cancellation.
+ * @returns the created path and its version.
+ */
+createSkill(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>
+
+/**
+ * Replace one existing skill under the observed version guard, with namespace
+ * validation, duplicate-name refusal, and domain serialization.
+ * @param session - owning session whose project owns the workspace store.
+ * @param path - store-relative skill path.
+ * @param text - complete replacement skill document.
+ * @param options - cancellation and the required observed version.
+ * @returns the written path and its version.
+ */
+replaceSkill(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>
+
+/**
+ * Delete one skill document using the version observed by this call's own read.
+ * @param session - owning session.
+ * @param path - store-relative skill path.
+ * @param options - cancellation and an optional version from the caller's read.
+ * @returns the removed path and kind.
+ */
+deleteSkill(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>
 
 /**
  * Read one store file without the session policy gate, because reading is
@@ -247,11 +325,13 @@ createFolder(session: Session | undefined, path: string, options?: StoreCallOpti
 query(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreQueryResult>
 
 /**
- * Remove one store target.
+ * Remove one store target. A regular file requires the version observed from
+ * an earlier read and is deleted with the guarded `deleteFile`; a directory
+ * keeps its recursive cleanup semantics and never rewrites file content.
  * @param session - session whose policy gates the call; for `global` the root is
  *   `$DSH_HOME` and the session supplies only the mode.
  * @param path - store-relative target path.
- * @param options - scope, recursive removal, and cancellation.
+ * @param options - scope, the observed version for a file, recursive removal, and cancellation.
  * @returns the removed target record.
  */
 remove(session: Session | undefined, path: string, options?: StoreRemoveOptions): Promise<StoreRemoveResult>
@@ -353,33 +433,39 @@ resolveRoute(route: string): string
 resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined
 
 /**
- * Resolve the extra request parameters for one route and model.
- *
- * Merge order, later entries winning per key:
- * 1. the dataset's `experimental.modes[mode].provider`, only when the caller passes a mode;
- * 2. the provider-level `extraParams` the user configured;
- * 3. the model-level `extraParams` the user configured.
- * User configuration outranks the dataset: the dataset is a shared default,
- * local configuration states deployment intent.
- *
- * @param route - the harness route or models.dev provider id.
- * @param modelId - the model id.
- * @param mode - an optional models.dev experimental mode name, such as `fast`.
- * @returns the merged headers and body; an empty object when nothing applies.
+ * Protocols the host accepts for a new route; the settings page renders its
+ * protocol selector from this list.
+ * @returns the accepted protocol names in dropdown order.
  */
-resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams
+@Remote routeEditorMeta(): RouteEditorMeta
 
 /**
- * List every body key one route configures, as the union of provider-level
- * and model-level keys. The writer — the deepseek-extra-params plugin —
- * registers one top-level field slot per key at startup, which must happen
- * before any request arrives; only user configuration contributes keys, so
- * the dataset's mode-level bodies never join the automatic injection.
- *
- * @param route - the harness route or models.dev provider id.
- * @returns the deduplicated, sorted key list.
+ * Build the host-owned default draft for one catalog provider. Unknown
+ * providers fail explicitly.
+ * @param providerId - models.dev provider id.
+ * @returns the initial draft with host defaults for route id, name, protocol, endpoint, and credential reference.
  */
-configuredBodyKeys(route: string): string[]
+@Remote async defaultRouteDraft(providerId: string): Promise<ProviderDraft>
+
+/**
+ * Validate, materialize, and check conflicts for a batch without writing
+ * settings or credentials. The preview contains no one-time secret.
+ * @param drafts - object keyed by catalog provider id whose values are route drafts.
+ * @returns materialized routes, credential creation plan, and the revision read.
+ */
+@Remote async previewRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchPreview>
+
+/**
+ * Create new routes and their missing one-time credentials as one guarded
+ * combination. Preflight validates every draft and conflict before the first
+ * write; settings are written with the freshly read namespace revision; each
+ * credential is created with an atomic set-if-absent; a later credential
+ * failure restores the prior settings with a conditional replace and removes
+ * only unchanged credentials created by this call.
+ * @param drafts - object keyed by catalog provider id whose values are route drafts.
+ * @returns the created route ids and credential references, never secret values.
+ */
+@Remote async commitRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchReceipt>
 
 /**
  * Refetch the dataset, ignoring the cache freshness window. Concurrent calls

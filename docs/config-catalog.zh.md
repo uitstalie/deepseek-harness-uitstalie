@@ -4000,33 +4000,7 @@ export interface ResolvedConfig {
   readonly timeoutMs: number
   /** harness provider 路由 → models.dev provider id 的映射。 */
   readonly routeAliases: Record<string, string>
-  /** 额外请求参数写入位置；未配置时缺席。 */
-  readonly extraParams?: Record<string, ExtraParamsConfig>
 }
-
-/**
- * 用户为单个 provider 配置的额外参数（写入位置）。
- * 键用 models.dev provider id（不是 harness 路由名），经 routeAliases 解析。
- */
-export interface ExtraParamsConfig {
-  /** 额外 HTTP 头（当前仅暴露数据，注入缺缝——见 deepseek-extra-params.ts 头注释）。 */
-  headers?: Record<string, string>
-  /** 额外顶层请求体字段。 */
-  body?: Record<string, JsonValue>
-  /** 按模型的覆盖，与 provider 级浅合并（模型级取胜）。 */
-  models?: Record<string, {
-    /** 该模型专属的额外 HTTP 头，覆盖 provider 级同名字段。 */
-    headers?: Record<string, string>
-    /** 该模型专属的额外顶层请求体字段，覆盖 provider 级同名字段。 */
-    body?: Record<string, JsonValue>
-  }>
-}
-
-/**
- * 无损 JSON 值（与请求体兼容的递归类型）。
- * 用于 extraParams 的 body 字段值，保证最终能 JSON.stringify 进请求体。
- */
-export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-models-dev -->
 

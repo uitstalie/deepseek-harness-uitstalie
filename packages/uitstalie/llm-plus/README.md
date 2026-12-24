@@ -65,7 +65,7 @@ None directly: the extension only contributes model metadata and never alters a 
 
 These limits define the extension's current reach.
 
-- **Model metadata only** — the extension maps ids, names, context windows, output caps, input modalities, and reasoning levels; models.dev extra parameters (`extraParams`, experimental modes) are not injected into pi-ai requests, which use the route's own `headers` and `body` fields instead.
+- **Model metadata only** — the extension maps ids, names, context windows, output caps, input modalities, and reasoning levels; the removed models-dev `extraParams` configuration is not injected into pi-ai requests, which use only the route's own `headers` and `body` fields.
 - **No product OAuth surface** — the extension registers no OAuth flow, Remote service, or settings panel; native `llm-pi-ai` authorization flows stay available through the authorization seam, and existing `llm-plus/<route>` grants are not migrated.
 - **Catalog availability is advisory** — while the models.dev catalog is unavailable or missing a provider, the route keeps its diagnostic and serves static or explicitly configured models when those exist.
 

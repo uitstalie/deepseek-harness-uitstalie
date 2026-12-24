@@ -46,9 +46,15 @@ function fixture(options: { services?: FakeServices; runInject?: boolean } = {})
   const injectSlot = vi.fn((_name: string, setup: () => unknown) => setup())
   const scoped = {
     remote: {
-      modelsDev: { listCatalogProviders: vi.fn(async () => ({ ok: true, value: [] })), listCatalogModels: vi.fn() },
+      modelsDev: {
+        listCatalogProviders: vi.fn(async () => ({ ok: true, value: [] })),
+        listCatalogModels: vi.fn(),
+        routeEditorMeta: vi.fn(async () => ({ ok: true, value: { protocols: [] } })),
+        defaultRouteDraft: vi.fn(),
+        previewRouteBatch: vi.fn(),
+        commitRouteBatch: vi.fn(),
+      },
       settings: { mutate: vi.fn(), describe: vi.fn() },
-      credentials: { set: vi.fn() },
     },
     slots: { inject: injectSlot, register },
   }
@@ -108,7 +114,7 @@ function storeSpies() {
     patchEditDraft: vi.spyOn(ModelsDevStore.prototype, 'patchEditDraft').mockImplementation(() => {}),
     cancelEditRoute: vi.spyOn(ModelsDevStore.prototype, 'cancelEditRoute').mockImplementation(() => {}),
     setFilter: vi.spyOn(ModelsDevStore.prototype, 'setFilter').mockImplementation(() => {}),
-    toggleProvider: vi.spyOn(ModelsDevStore.prototype, 'toggleProvider').mockImplementation(() => {}),
+    toggleProvider: vi.spyOn(ModelsDevStore.prototype, 'toggleProvider').mockResolvedValue(undefined),
     updateDraft: vi.spyOn(ModelsDevStore.prototype, 'updateDraft').mockImplementation(() => {}),
     setModelMode: vi.spyOn(ModelsDevStore.prototype, 'setModelMode').mockImplementation(() => {}),
     toggleModel: vi.spyOn(ModelsDevStore.prototype, 'toggleModel').mockImplementation(() => {}),
@@ -137,7 +143,7 @@ describe('host entry', () => {
 
 describe('client entry', () => {
   it('declares injections and default timing config', () => {
-    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.settings', 'remote.credentials'])
+    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.settings'])
     expect(Config({})).toEqual({ pollIntervalMs: 60_000 })
     expect(Config({ pollIntervalMs: 1_000 })).toEqual({ pollIntervalMs: 1_000 })
   })
@@ -149,7 +155,7 @@ describe('client entry', () => {
     expect(f.mount).toHaveBeenCalledTimes(1)
     expect(f.localeRegister).toHaveBeenCalledWith('settings.models-dev', { zh, en, ja, es, fr, de, ru, pt })
     expect(f.localeBind).toHaveBeenCalledWith('settings.models-dev')
-    expect(f.deps()).toEqual(['slots', 'remote.modelsDev', 'remote.settings', 'remote.credentials'])
+    expect(f.deps()).toEqual(['slots', 'remote.modelsDev', 'remote.settings'])
 
     const contribution = f.registered.value
     expect(contribution?.component).toBe(ModelsDevSection)
@@ -207,7 +213,7 @@ describe('client entry', () => {
     await injected.actions.deleteRoute('anthropic')
     injected.actions.setFilter('deep')
     const provider = { id: 'deepseek', modelCount: 1 }
-    injected.actions.toggleProvider(provider, true)
+    await injected.actions.toggleProvider(provider, true)
     injected.actions.updateDraft('deepseek', { displayName: 'DeepSeek' })
     injected.actions.setModelMode('deepseek', 'subset')
     injected.actions.toggleModel('deepseek', 'm1', true)

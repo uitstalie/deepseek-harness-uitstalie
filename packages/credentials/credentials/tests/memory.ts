@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { CredentialProvider } from '../src/index.ts'
 import type {
+  ConditionalUnsetResult,
   CredentialInfo,
   CredentialKey,
   CredentialRecord,
@@ -54,6 +55,25 @@ export class MemoryCredentials extends CredentialProvider {
       this.ctx.emit('credentials/reference-updated', ref)
     }
     return Promise.resolve()
+  }
+
+  override setIfAbsent(ref: CredentialRef, value: string): Promise<boolean> {
+    if (value.length === 0) {
+      return Promise.reject(new Error('memory credentials: an empty value cannot be stored; use unset'))
+    }
+    if (this.store.has(ref)) return Promise.resolve(false)
+    this.store.set(ref, value)
+    this.ctx.emit('credentials/reference-updated', ref)
+    return Promise.resolve(true)
+  }
+
+  override unsetIfValue(ref: CredentialRef, expected: string): Promise<ConditionalUnsetResult> {
+    const current = this.store.get(ref)
+    if (current === undefined) return Promise.resolve('absent')
+    if (current !== expected) return Promise.resolve('changed')
+    this.store.delete(ref)
+    this.ctx.emit('credentials/reference-updated', ref)
+    return Promise.resolve('removed')
   }
 
   override readRecord(key: CredentialKey): Promise<CredentialRecord | undefined> {

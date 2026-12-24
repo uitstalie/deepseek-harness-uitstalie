@@ -8,6 +8,7 @@
 
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import type { ToolSchema } from '@deepseek-ai/dsh-llm'
@@ -74,6 +75,7 @@ import * as ToolStrReplaceEditor from '@deepseek-ai/dsh-tool-str-replace-editor'
 import * as WorkspaceTools from '@deepseek-ai/dsh-workspace-tools'
 import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
+import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
 import * as Doctor from '@deepseek-ai/dsh-doctor'
 // END uitstalie-k3
 import TerminalSessionService from '@deepseek-ai/dsh-terminal'
@@ -990,6 +992,21 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-models-dev',
+    dir: 'models-dev',
+    source: 'packages/uitstalie/models-dev/src/route-tool.ts',
+    requires: ['ctx.tools', 'ctx.modelsDev', 'ctx.settings and ctx.credentials for save'],
+    writes: ['tool/call', 'llm-pi-ai settings namespace on save', 'one-time credential references on save', 'tool/result'],
+    async mount(ctx) {
+      await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({
+        sourceUrl: pathToFileURL(resolve(root, 'packages/uitstalie/models-dev/tests/fixtures/api.json')).href,
+      }))
+      await ctx.modelsDev.whenReady()
+    },
+    note:
+      'The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-writing-lint',

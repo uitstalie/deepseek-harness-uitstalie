@@ -6,7 +6,6 @@
  */
 
 import styles from './ModelsDevSection.module.css'
-import { PROTOCOLS } from './draft.ts'
 import type { ModelsDevKey } from './locales.ts'
 
 /** A label + text input row. */
@@ -121,6 +120,8 @@ export function RouteFields(props: {
     onApiKey: (value: string) => void
   }
   onDisplayName: (value: string) => void
+  /** Protocols accepted by the host validator. */
+  protocols: readonly string[]
   onApi: (value: string) => void
   onBaseURL: (value: string) => void
   onApiKeyEnv: (value: string) => void
@@ -134,7 +135,7 @@ export function RouteFields(props: {
       <SelectField
         label={t('fieldProtocol')}
         value={draft.api}
-        choices={PROTOCOLS}
+        choices={props.protocols}
         emptyLabel={t('protocolChoose')}
         onChange={props.onApi}
       />

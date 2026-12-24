@@ -6,15 +6,15 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
+import type { CatalogProviderSummary, ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import { ModelsDevSection, type ModelsDevSectionProps } from '../src/client/ModelsDevSection.tsx'
 import type { ModelsDevActions, ModelsDevState, SubmitFailure } from '../src/client/store.ts'
-import { defaultDraft, type ProviderDraft } from '../src/client/draft.ts'
 import type { RouteDraft } from '../src/client/route-edit.ts'
 import { en, fill, type ModelsDevKey } from '../src/client/locales.ts'
 
 const t = (key: ModelsDevKey): string => en[key]
+const PROTOCOLS: readonly ProtocolName[] = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']
 
 afterEach(cleanup)
 
@@ -25,7 +25,19 @@ function provider(overrides: Partial<CatalogProviderSummary> = {}): CatalogProvi
 
 /** A draft built from the catalog defaults plus the given overrides. */
 function draftOf(base: CatalogProviderSummary, overrides: Partial<ProviderDraft> = {}): ProviderDraft {
-  return { ...defaultDraft(base), ...overrides }
+  return {
+    routeId: base.id,
+    displayName: base.name ?? base.id,
+    api: 'openai-completions',
+    baseURL: base.api ?? '',
+    apiKeyEnv: base.env?.[0] ?? '',
+    apiKey: '',
+    headersText: '',
+    bodyText: '',
+    modelMode: 'all',
+    modelIds: [],
+    ...overrides,
+  }
 }
 
 /** A route edit draft for a test route. */
@@ -48,6 +60,7 @@ function pageState(overrides: Partial<ModelsDevState> = {}): ModelsDevState {
     status: 'ready',
     error: null,
     providers: [],
+    protocols: PROTOCOLS,
     filter: '',
     drafts: {},
     models: {},
@@ -69,7 +82,7 @@ function actionSpies() {
     cancelEditRoute: vi.fn((): void => {}),
     deleteRoute: vi.fn(async (_routeId: string): Promise<void> => {}),
     setFilter: vi.fn((_value: string): void => {}),
-    toggleProvider: vi.fn((_provider: CatalogProviderSummary, _checked: boolean): void => {}),
+    toggleProvider: vi.fn(async (_provider: CatalogProviderSummary, _checked: boolean): Promise<void> => {}),
     updateDraft: vi.fn((_id: string, _patch: Partial<ProviderDraft>): void => {}),
     setModelMode: vi.fn((_id: string, _mode: ProviderDraft['modelMode']): void => {}),
     toggleModel: vi.fn((_id: string, _modelId: string, _checked: boolean): void => {}),

@@ -18,6 +18,7 @@ import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { CredentialProvider, credentialRef, parseCredentialKey } from '@deepseek-ai/dsh-credentials'
 import type {
   ApiKeyRecord,
+  ConditionalUnsetResult,
   CredentialInfo,
   CredentialKey,
   CredentialRecord,
@@ -636,6 +637,61 @@ export class LocalCredentialProvider extends CredentialProvider {
 
   override async unset(ref: CredentialRef): Promise<void> {
     await this.write(ref, undefined)
+  }
+
+  override async setIfAbsent(ref: CredentialRef, value: string): Promise<boolean> {
+    if (value.length === 0) {
+      throw new Error(`credentials-local: an empty value cannot be stored for "${ref}"; use unset`)
+    }
+    if (this.isClosed()) {
+      throw new Error(`credentials-local is disposed: cannot setIfAbsent "${ref}"`)
+    }
+    return this.enqueue(async () => {
+      if (this.isClosed()) {
+        throw new Error(`credentials-local was disposed before the queued "${ref}" setIfAbsent ran`)
+      }
+      await mkdir(dirname(this.spec.filename), { recursive: true, mode: 0o700 })
+      return withFileLock(this.spec.filename, async () => {
+        // The write decision is made after reconciling the on-disk document
+        // under the same lock, so another process's stored value is observed
+        // and never overwritten.
+        await this.reconcileFromDisk()
+        if (this.values.has(ref)) return false
+        const nextText = renderRef(this.text, ref, value)
+        await writeFileAtomic(this.spec.filename, nextText, { mode: 0o600, dirMode: 0o700 })
+        this.text = nextText
+        this.values.set(ref, value)
+        this.notifyUpdated(ref)
+        return true
+      }, { waitMs: DOCUMENT_LOCK_WAIT_MS })
+    })
+  }
+
+  override async unsetIfValue(ref: CredentialRef, expected: string): Promise<ConditionalUnsetResult> {
+    if (expected.length === 0) {
+      throw new Error(`credentials-local: unsetIfValue for "${ref}" requires the expected non-empty value`)
+    }
+    if (this.isClosed()) {
+      throw new Error(`credentials-local is disposed: cannot unsetIfValue "${ref}"`)
+    }
+    return this.enqueue(async () => {
+      if (this.isClosed()) {
+        throw new Error(`credentials-local was disposed before the queued "${ref}" unsetIfValue ran`)
+      }
+      await mkdir(dirname(this.spec.filename), { recursive: true, mode: 0o700 })
+      return withFileLock(this.spec.filename, async () => {
+        await this.reconcileFromDisk()
+        const existing = this.values.get(ref)
+        if (existing === undefined) return 'absent' as const
+        if (existing !== expected) return 'changed' as const
+        const nextText = renderRef(this.text, ref, undefined)
+        await writeFileAtomic(this.spec.filename, nextText, { mode: 0o600, dirMode: 0o700 })
+        this.text = nextText
+        this.values.delete(ref)
+        this.notifyUpdated(ref)
+        return 'removed' as const
+      }, { waitMs: DOCUMENT_LOCK_WAIT_MS })
+    })
   }
 
   override readRecord(key: CredentialKey): Promise<CredentialRecord | undefined> {

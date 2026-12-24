@@ -115,6 +115,23 @@ class MemoryCredentials extends CredentialProvider {
     return Promise.resolve()
   }
 
+  setIfAbsent(ref: CredentialRef, value: string): Promise<boolean> {
+    if (this.values.has(String(ref))) return Promise.resolve(false)
+    this.values.set(String(ref), value)
+    this.notifyUpdated(ref)
+    return Promise.resolve(true)
+  }
+
+  unsetIfValue(ref: CredentialRef, expected: string): Promise<'removed' | 'absent' | 'changed'> {
+    const key = String(ref)
+    const current = this.values.get(key)
+    if (current === undefined) return Promise.resolve('absent')
+    if (current !== expected) return Promise.resolve('changed')
+    this.values.delete(key)
+    this.notifyUpdated(ref)
+    return Promise.resolve('removed')
+  }
+
   readRecord(): Promise<CredentialRecord | undefined> { return Promise.resolve(undefined) }
   describeRecord(): Promise<CredentialRecordInfo> { return Promise.resolve({ configured: false, writable: false } as CredentialRecordInfo) }
   listRecords(): Promise<readonly CredentialRecordEntry[]> { return Promise.resolve([]) }

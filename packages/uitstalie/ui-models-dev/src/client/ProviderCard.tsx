@@ -6,9 +6,8 @@
  */
 
 import { useCallback } from 'react'
-import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
+import type { CatalogModelSummary, CatalogProviderSummary, ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 import type { ModelsDevActions } from './store.ts'
-import type { ProviderDraft } from './draft.ts'
 import { fill, type ModelsDevKey } from './locales.ts'
 import { DraftForm } from './DraftForm.tsx'
 import styles from './ModelsDevSection.module.css'
@@ -19,6 +18,8 @@ export interface ProviderCardProps {
   /** Undefined when not checked. */
   draft: ProviderDraft | undefined
   models: readonly CatalogModelSummary[] | 'loading' | undefined
+  /** Protocols accepted by the host validator. */
+  protocols: readonly ProtocolName[]
   t: (key: ModelsDevKey) => string
   /** The store actions this row dispatches; it builds its own stable callbacks from the provider identity. */
   actions: ModelsDevActions
@@ -40,7 +41,7 @@ export function ProviderCard(props: ProviderCardProps) {
         <input
           type="checkbox"
           checked={draft !== undefined}
-          onChange={(event) => { actions.toggleProvider(provider, event.target.checked) }}
+          onChange={(event) => { void actions.toggleProvider(provider, event.target.checked) }}
         />
         <span className={styles.rowTitle}>{provider.name ?? provider.id}</span>
         <span className={styles.rowMeta}>{provider.id}</span>
@@ -53,6 +54,7 @@ export function ProviderCard(props: ProviderCardProps) {
           provider={provider}
           draft={draft}
           models={props.models}
+          protocols={props.protocols}
           t={t}
           onPatch={patch}
           onModelMode={modelMode}

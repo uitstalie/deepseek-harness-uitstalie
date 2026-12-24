@@ -1,5 +1,6 @@
 import { CredentialProvider } from '@deepseek-ai/dsh-credentials'
 import type {
+  ConditionalUnsetResult,
   CredentialInfo,
   CredentialKey,
   CredentialRecord,
@@ -34,6 +35,14 @@ export class MemoryCredentials extends CredentialProvider {
 
   override unset(_ref: CredentialRef): Promise<void> {
     return Promise.resolve()
+  }
+
+  override setIfAbsent(_ref: CredentialRef, _value: string): Promise<boolean> {
+    return Promise.resolve(false)
+  }
+
+  override unsetIfValue(_ref: CredentialRef, _expected: string): Promise<ConditionalUnsetResult> {
+    return Promise.resolve('absent')
   }
 
   override readRecord(key: CredentialKey): Promise<CredentialRecord | undefined> {

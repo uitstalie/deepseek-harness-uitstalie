@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`@deepseek-ai/dsh-uitstalie-models` is the FWK models self-developed built-in plugin bundle. Its patch inserts the `models-dev` catalog service, the `llm-plus` pi-ai catalog extension, and the `ui-models-dev` browser page as one removable bundle. It depends only on the existing `llm-pi-ai` adapter and carries the three packages bundled inside its source-build tarball. The Web and Desktop profiles install it as a profile dependency by default; Headless, ACP, and SDK profiles do not. Its configuration page is the bundle's page on the Plugins page, not a Settings section.
+`@deepseek-ai/dsh-uitstalie-models` is the FWK models self-developed built-in plugin bundle. Its patch inserts the `models-dev` catalog and host route service, the `llm-plus` pi-ai catalog extension, and the `ui-models-dev` browser page as one removable bundle. `models-dev` owns provider defaults, draft validation, materialization, the conditional route/credential batch commit and rollback, the `models_route` agent tool, and the `modelsDev` Remote methods that the page calls; the page no longer owns a second set of those rules or writes `settings.mutate`/`credentials.set` directly for new routes. The bundle depends on the existing `llm-pi-ai` adapter and carries the three packages bundled inside its source-build tarball. The Web and Desktop profiles install it as a profile dependency by default; Headless, ACP, and SDK profiles do not. Its configuration page is the bundle's page on the Plugins page, not a Settings section.
 
 ## Table of Contents
 
@@ -30,7 +30,7 @@ The source build stages its tarball and `plugin-packages/bundled-plugins.json` d
 <a id="model-experience"></a>
 ## Model Experience
 
-Indirectly, through the `llm-plus` extension supplying models.dev provider models to `llm-pi-ai` routes that reference `catalog: models-dev:<provider id>`, while `llm-pi-ai` owns request assembly and the model-visible wire format.
+Indirectly, through the `llm-plus` extension supplying models.dev provider models to `llm-pi-ai` routes that reference `catalog: models-dev:<provider id>`, and through the `models_route` agent tool the host service registers when a tool registry is present, while `llm-pi-ai` owns request assembly and the model-visible wire format. Request headers and body have one location: the `llm-pi-ai` provider route fields; the old models-dev `extraParams` config and `deepseek-extra-params` entry are removed and a remaining `extraParams` section fails load with a migration diagnostic.
 
 #### KV Cache effect
 

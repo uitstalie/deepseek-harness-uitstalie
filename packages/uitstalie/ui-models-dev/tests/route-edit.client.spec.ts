@@ -6,12 +6,12 @@
 import { describe, expect, it } from 'vitest'
 import type { PiAiProviderProfile } from '@deepseek-ai/dsh-llm-pi-ai'
 import {
-  PROTOCOLS,
   draftToRoute,
   routeDraftError,
   routeToDraft,
 } from '@deepseek-ai/dsh-client-ui-models-dev/src/client/route-edit.ts'
 import type { RouteDraft } from '@deepseek-ai/dsh-client-ui-models-dev/src/client/route-edit.ts'
+const PROTOCOLS = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai']
 
 /**
  * Build one route edit draft.
@@ -42,7 +42,7 @@ describe('route draft projection', () => {
       body: { temperature: 0.5 },
       defaultMaxTokens: 4096,
     }
-    expect(routeToDraft(route)).toEqual({
+    expect(routeToDraft(route, PROTOCOLS)).toEqual({
       displayName: 'Claude',
       api: 'anthropic-messages',
       baseURL: 'https://api.example.test',
@@ -55,7 +55,7 @@ describe('route draft projection', () => {
 
   it('leaves absent and empty route fields as empty draft text', () => {
     const route: PiAiProviderProfile = { api: 'google-generative-ai', headers: {}, body: {} }
-    expect(routeToDraft(route)).toEqual({
+    expect(routeToDraft(route, PROTOCOLS)).toEqual({
       displayName: '',
       api: 'google-generative-ai',
       baseURL: '',
@@ -67,12 +67,8 @@ describe('route draft projection', () => {
   })
 
   it('treats an absent or unknown api as unset in the edit form', () => {
-    expect(routeToDraft({ api: 'custom-api' }).api).toBe('')
-    expect(routeToDraft({}).api).toBe('')
-  })
-
-  it('lists the four protocols in dropdown order', () => {
-    expect(PROTOCOLS).toEqual(['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai'])
+    expect(routeToDraft({ api: 'custom-api' }, PROTOCOLS).api).toBe('')
+    expect(routeToDraft({}, PROTOCOLS).api).toBe('')
   })
 })
 

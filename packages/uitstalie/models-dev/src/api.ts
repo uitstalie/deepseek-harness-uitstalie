@@ -1,15 +1,14 @@
 /**
- * models.dev 目录服务：启动拉取 + 磁盘缓存 TTL 兜底（对齐 opencode 的机制，
- * 见 goal/model-provider-data-source.md 第 7 节），provider/model 查询、
- * harness 形状默认值映射，以及额外请求参数的用户侧写入位置（extraParams 配置）。
+ * models.dev catalog and host route service. It fetches the catalog once per
+ * process with a disk cache TTL fallback, answers provider/model lookups, and
+ * owns the route defaults, draft validation, materialization, conditional
+ * batch commit, and rollback shared by the settings page, RPC methods, and the
+ * `models_route` agent tool. Request headers and body live only on the
+ * llm-pi-ai provider route; this service removed the old extraParams config.
  *
- * 加载语义（重要）：
- * 1. 缓存新鲜（mtime 在 TTL 内）→ 直接用缓存，零网络；
- * 2. 缓存陈旧/不存在 → 尝试拉取；拉取失败且缓存存在 → 回退陈旧缓存继续服务；
- * 3. 拉取失败且无缓存 → 以空目录（origin='none'）服务，查询方法返回空
- *    结果而不抛错，后续 refresh() 仍可成功。
- * 即"目录缺席不阻塞系统启动"——模型目录是 advisory 的（dsh-llm 契约），
- * 空目录只是 UI 不显示模型，不影响已有配置发请求。
+ * Load semantics: a fresh cache serves without network; a stale or missing
+ * cache tries the source and falls back to the stale cache; a failed fetch
+ * with no cache serves an empty catalog so startup is not blocked.
  *
  * @module @deepseek-ai/dsh-models-dev
  */
@@ -19,19 +18,29 @@ import { fileURLToPath } from 'node:url'
 import { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
+import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import type { ConditionalUnsetResult } from '@deepseek-ai/dsh-credentials'
+import type { SettingsForms, SettingsDescriptor } from '@deepseek-ai/dsh-settings'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import {
-  mergeExtraParams,
   modelDefaults,
   parseCatalog,
-  type ExtraParams,
-  type JsonValue,
   type ModelDefaults,
   type ModelsDevCatalogData,
   type ModelsDevModel,
   type ModelsDevProvider,
 } from './catalog.ts'
+import {
+  buildDefaultDraft,
+  materializeRoute,
+  prepareDraft,
+  redactSecretValues,
+  ROUTE_PROTOCOLS,
+  type PreparedRouteDraft,
+} from './routes.ts'
+import { modelsRouteTool } from './route-tool.ts'
 
 // 类型面整体再导出，让消费方从包根一处拿全
 export type * from './catalog.ts'
@@ -40,24 +49,6 @@ export type * from './catalog.ts'
 export const DEFAULT_SOURCE_URL = 'https://models.dev/api.json'
 /** 载荷大小硬上限：文本完整缓冲后才解析，超限直接拒绝（实测全量约 4.4MB）。 */
 export const MAX_CATALOG_BYTES = 32 * 1024 * 1024
-
-/**
- * 用户为单个 provider 配置的额外参数（写入位置）。
- * 键用 models.dev provider id（不是 harness 路由名），经 routeAliases 解析。
- */
-export interface ExtraParamsConfig {
-  /** 额外 HTTP 头（当前仅暴露数据，注入缺缝——见 deepseek-extra-params.ts 头注释）。 */
-  headers?: Record<string, string>
-  /** 额外顶层请求体字段。 */
-  body?: Record<string, JsonValue>
-  /** 按模型的覆盖，与 provider 级浅合并（模型级取胜）。 */
-  models?: Record<string, {
-    /** 该模型专属的额外 HTTP 头，覆盖 provider 级同名字段。 */
-    headers?: Record<string, string>
-    /** 该模型专属的额外顶层请求体字段，覆盖 provider 级同名字段。 */
-    body?: Record<string, JsonValue>
-  }>
-}
 
 /** 插件配置（全部可选；缺省值由 {@link ModelsDevCatalog.Config} 在 cordis 校验期物化）。 */
 export interface Config {
@@ -75,8 +66,6 @@ export interface Config {
    * 未列出的路由原样当作 models.dev id 使用。
    */
   routeAliases?: Record<string, string>
-  /** 额外请求参数写入位置，键为 models.dev provider id。 */
-  extraParams?: Record<string, ExtraParamsConfig>
 }
 
 /** Config schema 物化后的生效配置：每个字段都有值，构造器只接收这个类型。 */
@@ -91,16 +80,25 @@ export interface ResolvedConfig {
   readonly timeoutMs: number
   /** harness provider 路由 → models.dev provider id 的映射。 */
   readonly routeAliases: Record<string, string>
-  /** 额外请求参数写入位置；未配置时缺席。 */
-  readonly extraParams?: Record<string, ExtraParamsConfig>
 }
 
 /** 当前服务的目录来自哪里。'none' 表示空目录（网络与缓存都不可用）。 */
 export type CatalogOrigin = 'network' | 'cache' | 'none'
 
 // Remote 边界类型从 ./types 子路径公开（Typert 契约），包根再导出方便消费方
-import type { CatalogModelSummary, CatalogProviderSummary } from './types.ts'
-export type { CatalogModelSummary, CatalogProviderSummary } from './types.ts'
+import type {
+  CatalogModelSummary,
+  CatalogProviderSummary,
+  CredentialRollbackReport,
+  JsonValue,
+  ProviderDraft,
+  RouteBatchPreview,
+  RouteBatchReceipt,
+  RouteCredentialPlan,
+  RouteEditorMeta,
+  RouteIssue,
+} from './types.ts'
+export type * from './types.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -118,24 +116,42 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/**
- * 校验 extraParams 的结构（用户配置边界）。
- * schemastery 只能把它声明为 dict(any)（键与嵌套形状是运行时数据），
- * 所以嵌套层级在这里手工校验，错误信息精确到配置路径。
- */
-function assertExtraParamsShape(extraParams: Record<string, unknown>): void {
-  for (const [providerId, entry] of Object.entries(extraParams)) {
-    if (entry === null || typeof entry !== 'object') {
-      throw /* plain-error: legacy */ new Error(`models-dev: extraParams.${providerId} must be an object`)
-    }
-    // schemastery 只把它声明成 dict(any)，models 同样是运行时数据
-    const models = (entry as { models?: Record<string, unknown> }).models ?? {}
-    for (const [modelId, modelEntry] of Object.entries(models)) {
-      if (modelEntry === null || typeof modelEntry !== 'object') {
-        throw /* plain-error: legacy */ new Error(`models-dev: extraParams.${providerId}.models.${modelId} must be an object`)
-      }
-    }
-  }
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isSettingsConflict(error: unknown): boolean {
+  return typeof error === 'object' && error !== null
+    && (error as { code?: unknown }).code === 'SETTINGS_CONFLICT'
+}
+
+/** Validated batch held between preflight and the conditional settings/credentials write. */
+interface PreparedRouteBatch {
+  readonly revision: number
+  readonly beforeUser: Record<string, unknown>
+  readonly prepared: readonly PreparedRouteDraft[]
+  readonly routes: Readonly<Record<string, JsonValue>>
+  readonly routeIds: readonly string[]
+  readonly credentials: readonly {
+    readonly providerId: string
+    readonly routeId: string
+    readonly ref: string
+    readonly value: string
+  }[]
+  readonly secrets: readonly string[]
+}
+
+interface RouteRollbackState {
+  readonly clean: boolean
+  readonly settingsRestored: boolean
+  readonly settingsRevision?: number
+  readonly settingsError?: string
+  readonly credentials: readonly CredentialRollbackReport[]
+  readonly summary: string
 }
 
 /**
@@ -155,9 +171,6 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     cacheTtlMs: z.number().step(1).min(1).default(3_600_000),
     timeoutMs: z.number().step(1).min(1).default(10_000),
     routeAliases: z.dict(z.string()).default({ 'deepseek-official': 'deepseek' }),
-    // extraParams 的键与嵌套是运行时数据，schema 层只能声明为 dict(any)，
-    // 结构校验在构造器里（assertExtraParamsShape）
-    extraParams: z.dict(z.any()),
   })
 
   /** 冻结后的生效配置（物化 + 校验都通过后的值）。 */
@@ -178,7 +191,14 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     // super() 即完成 ctx.modelsDev 注册（Service 基类契约），后续行注册失败会留下
     // 半注册状态——所以所有可能抛错的校验都放在 super 之后、异步加载开始之前
     super(ctx, 'modelsDev')
-    assertExtraParamsShape(config.extraParams ?? {})
+    if (Object.hasOwn(config, 'extraParams')
+      && (config as { extraParams?: unknown }).extraParams !== undefined) {
+      throw /* plain-error: legacy */ new Error(
+        'models-dev: the extraParams setting was removed and no longer affects requests;'
+        + ' configure headers and body on the llm-pi-ai provider route'
+        + ' (llm-pi-ai.providers.<routeId>.headers / .body) instead',
+      )
+    }
     // 不重建对象：schema 物化后的值就是生效配置，重建会把 schema 保留的未知字段丢掉。
     this.config = Object.freeze(config)
     // 启动加载不阻塞构造（插件激活不等网络）；依赖方用 whenReady() 对齐
@@ -188,6 +208,10 @@ export default class ModelsDevCatalog extends TypertRemoteService {
       const refreshing = this.refreshing
       await Promise.allSettled(refreshing === undefined ? [this.ready] : [this.ready, refreshing])
     }, 'models-dev.dispose')
+    ctx.inject(['tools'], (scope) => {
+      const tool = modelsRouteTool(this)
+      scope.effect(() => scope.tools.register(tool), 'models-dev.route-tool')
+    })
   }
 
   /** Resolve after the first load (network or cache fallback) settles; load failures are absorbed here and never reject. */
@@ -213,6 +237,43 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     return Object.keys(this.data)
   }
 
+  /** Host-owned summary projection for one catalog provider. */
+  private providerSummary(id: string, provider: ModelsDevProvider): CatalogProviderSummary {
+    return {
+      id,
+      ...(provider.name === undefined ? {} : { name: provider.name }),
+      ...(provider.npm === undefined ? {} : { npm: provider.npm }),
+      ...(provider.api === undefined ? {} : { api: provider.api }),
+      ...(provider.env === undefined ? {} : { env: [...provider.env] }),
+      modelCount: Object.keys(provider.models).length,
+    }
+  }
+
+  /** Host-owned summary projection for the models of one catalog provider. */
+  private modelSummaries(providerId: string): CatalogModelSummary[] {
+    const provider = this.data[providerId]
+    if (provider === undefined) return []
+    return Object.values(provider.models)
+      .map(model => ({
+        id: model.id,
+        ...(model.name === undefined ? {} : { name: model.name }),
+        ...(model.limit?.context === undefined ? {} : { contextWindow: model.limit.context }),
+        ...(model.limit?.output === undefined ? {} : { maxTokens: model.limit.output }),
+        ...(model.modalities?.input === undefined ? {} : { inputModalities: [...model.modalities.input] }),
+        ...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
+      }))
+      .sort((left, right) => left.id.localeCompare(right.id))
+  }
+
+  /** Host-owned default draft for one catalog provider. */
+  private defaultDraftFor(providerId: string): ProviderDraft {
+    const provider = this.data[providerId]
+    if (provider === undefined) {
+      throw new RemoteError('modelsDev/provider-unknown', `unknown catalog provider "${providerId}"`, { providerId })
+    }
+    return buildDefaultDraft(this.providerSummary(providerId, provider))
+  }
+
   /**
    * Provider summary rows, the list source of the models.dev settings page.
    * Sorted by id for stable output; an empty catalog returns an empty array so
@@ -226,14 +287,7 @@ export default class ModelsDevCatalog extends TypertRemoteService {
     // 等到 ready 再答，页面不需要知道这条时间线
     await this.whenReady()
     return Object.entries(this.data)
-      .map(([id, provider]) => ({
-        id,
-        ...(provider.name === undefined ? {} : { name: provider.name }),
-        ...(provider.npm === undefined ? {} : { npm: provider.npm }),
-        ...(provider.api === undefined ? {} : { api: provider.api }),
-        ...(provider.env === undefined ? {} : { env: [...provider.env] }),
-        modelCount: Object.keys(provider.models).length,
-      }))
+      .map(([id, provider]) => this.providerSummary(id, provider))
       .sort((left, right) => left.id.localeCompare(right.id))
   }
 
@@ -246,18 +300,7 @@ export default class ModelsDevCatalog extends TypertRemoteService {
   async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]> {
     // 同 listCatalogProviders：等首次加载落地再答
     await this.whenReady()
-    const provider = this.data[providerId]
-    if (provider === undefined) return []
-    return Object.values(provider.models)
-      .map(model => ({
-        id: model.id,
-        ...(model.name === undefined ? {} : { name: model.name }),
-        ...(model.limit?.context === undefined ? {} : { contextWindow: model.limit.context }),
-        ...(model.limit?.output === undefined ? {} : { maxTokens: model.limit.output }),
-        ...(model.modalities?.input === undefined ? {} : { inputModalities: [...model.modalities.input] }),
-        ...(model.reasoning === undefined ? {} : { reasoning: model.reasoning }),
-      }))
-      .sort((left, right) => left.id.localeCompare(right.id))
+    return this.modelSummaries(providerId)
   }
 
   /**
@@ -303,60 +346,341 @@ export default class ModelsDevCatalog extends TypertRemoteService {
   }
 
   /**
-   * Resolve the extra request parameters for one route and model.
-   *
-   * Merge order, later entries winning per key:
-   * 1. the dataset's `experimental.modes[mode].provider`, only when the caller passes a mode;
-   * 2. the provider-level `extraParams` the user configured;
-   * 3. the model-level `extraParams` the user configured.
-   * User configuration outranks the dataset: the dataset is a shared default,
-   * local configuration states deployment intent.
-   *
-   * @param route - the harness route or models.dev provider id.
-   * @param modelId - the model id.
-   * @param mode - an optional models.dev experimental mode name, such as `fast`.
-   * @returns the merged headers and body; an empty object when nothing applies.
+   * Protocols the host accepts for a new route; the settings page renders its
+   * protocol selector from this list.
+   * @returns the accepted protocol names in dropdown order.
    */
-  resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams {
-    const providerId = this.resolveRoute(route)
-    const model = this.getModel(providerId, modelId)
-    let result: ExtraParams = {}
-    if (mode !== undefined) {
-      const modeProvider = model?.experimental?.modes?.[mode]?.provider
-      if (modeProvider) result = mergeExtraParams(result, modeProvider)
-    }
-    const userProvider = this.config.extraParams?.[providerId]
-    if (userProvider) {
-      // exactOptionalPropertyTypes：undefined 字段不能直接塞进 ExtraParams
-      result = mergeExtraParams(result, {
-        ...(userProvider.headers === undefined ? {} : { headers: userProvider.headers }),
-        ...(userProvider.body === undefined ? {} : { body: userProvider.body }),
-      })
-      const userModel = userProvider.models?.[modelId]
-      if (userModel) result = mergeExtraParams(result, userModel)
-    }
-    return result
+  @Remote
+  routeEditorMeta(): RouteEditorMeta {
+    return { protocols: [...ROUTE_PROTOCOLS] }
   }
 
   /**
-   * List every body key one route configures, as the union of provider-level
-   * and model-level keys. The writer — the deepseek-extra-params plugin —
-   * registers one top-level field slot per key at startup, which must happen
-   * before any request arrives; only user configuration contributes keys, so
-   * the dataset's mode-level bodies never join the automatic injection.
-   *
-   * @param route - the harness route or models.dev provider id.
-   * @returns the deduplicated, sorted key list.
+   * Build the host-owned default draft for one catalog provider. Unknown
+   * providers fail explicitly.
+   * @param providerId - models.dev provider id.
+   * @returns the initial draft with host defaults for route id, name, protocol, endpoint, and credential reference.
    */
-  configuredBodyKeys(route: string): string[] {
-    const providerId = this.resolveRoute(route)
-    const entry = this.config.extraParams?.[providerId]
-    if (!entry) return []
-    const keys = new Set(Object.keys(entry.body ?? {}))
-    for (const modelEntry of Object.values(entry.models ?? {})) {
-      for (const key of Object.keys(modelEntry.body ?? {})) keys.add(key)
+  @Remote
+  async defaultRouteDraft(providerId: string): Promise<ProviderDraft> {
+    await this.whenReady()
+    return this.defaultDraftFor(providerId)
+  }
+
+  /** Resolve the settings service or fail with an actionable diagnostic. */
+  private settingsForms(): SettingsForms {
+    const settings = this.ctx.get('settings')
+    if (settings === undefined) {
+      const message = 'settings service is unavailable: mount @deepseek-ai/dsh-settings with @deepseek-ai/dsh-config-editor in the profile composition'
+      throw new RemoteError('modelsDev/service-unavailable', message, { service: 'settings', message })
     }
-    return [...keys].sort()
+    return settings
+  }
+
+  /** Read the live llm-pi-ai namespace revision, user layer, and existing effective routes. */
+  private readLlmPiAi(settings: SettingsForms): {
+    readonly revision: number
+    readonly beforeUser: Record<string, unknown>
+    readonly routes: Record<string, unknown>
+  } {
+    let descriptors: SettingsDescriptor[]
+    try {
+      descriptors = settings.describe()
+    } catch (error) {
+      const message = `settings describe failed: ${messageOf(error)}`
+      throw new RemoteError('modelsDev/service-unavailable', message, { service: 'settings', message })
+    }
+    const descriptor = descriptors.find(candidate => String(candidate.ns) === 'llm-pi-ai')
+    if (descriptor === undefined) {
+      const message = 'settings namespace "llm-pi-ai" is not configured; mount llm-pi-ai before managing model routes'
+      throw new RemoteError('modelsDev/service-unavailable', message, { service: 'settings', message })
+    }
+    const value = isPlainRecord(descriptor.value) ? descriptor.value : {}
+    const routes = isPlainRecord(value['providers']) ? value['providers'] : {}
+    return {
+      revision: descriptor.revision,
+      beforeUser: isPlainRecord(descriptor.user) ? descriptor.user : {},
+      routes,
+    }
+  }
+
+  /**
+   * Validate and materialize a draft batch read-only. Every field issue is
+   * collected and reported with its field path; nothing is written.
+   * @param drafts - object keyed by catalog provider id whose values are route drafts.
+   * @returns the materialized routes, credential creation plan, and revision read.
+   */
+  private async prepareRouteBatch(drafts: unknown): Promise<PreparedRouteBatch> {
+    const issues: RouteIssue[] = []
+    if (!isPlainRecord(drafts)) {
+      issues.push({
+        providerId: '', field: 'drafts', code: 'invalid-drafts',
+        message: 'drafts must be a JSON object keyed by catalog provider id',
+      })
+      throw new RemoteError('modelsDev/route-invalid', 'route batch is invalid: drafts must be a JSON object keyed by catalog provider id', { issues })
+    }
+    const entries = Object.entries(drafts)
+    if (entries.length === 0) {
+      issues.push({ providerId: '', field: 'drafts', code: 'empty-batch', message: 'at least one provider draft is required' })
+      throw new RemoteError('modelsDev/route-invalid', 'route batch is invalid: at least one provider draft is required', { issues })
+    }
+    await this.whenReady()
+    const settings = this.settingsForms()
+    const current = this.readLlmPiAi(settings)
+    const prepared: PreparedRouteDraft[] = []
+    const modelsByProvider = new Map<string, CatalogModelSummary[]>()
+    for (const [providerId, raw] of entries) {
+      const provider = this.data[providerId]
+      if (provider === undefined) {
+        issues.push({
+          providerId, field: 'providerId', code: 'unknown-provider',
+          message: `unknown catalog provider ${JSON.stringify(providerId)}`,
+        })
+        continue
+      }
+      const models = this.modelSummaries(providerId)
+      modelsByProvider.set(providerId, models)
+      const defaults = buildDefaultDraft(this.providerSummary(providerId, provider))
+      const result = prepareDraft(providerId, raw, defaults, models)
+      issues.push(...result.issues)
+      if (result.prepared !== undefined) prepared.push(result.prepared)
+    }
+    const secrets = prepared.flatMap(entry => entry.credential === undefined ? [] : [entry.credential.value])
+    const targetCounts = new Map<string, number>()
+    for (const entry of prepared) targetCounts.set(entry.routeId, (targetCounts.get(entry.routeId) ?? 0) + 1)
+    for (const entry of prepared) {
+      if ((targetCounts.get(entry.routeId) ?? 0) > 1) {
+        issues.push({
+          providerId: entry.providerId, field: 'routeId', code: 'route-id-duplicate',
+          message: `routeId ${JSON.stringify(entry.routeId)} is targeted by more than one draft in this batch`,
+        })
+      }
+      if (Object.hasOwn(current.routes, entry.routeId)) {
+        issues.push({
+          providerId: entry.providerId, field: 'routeId', code: 'route-exists',
+          message: `route ${JSON.stringify(entry.routeId)} already exists; this operation only creates new routes`,
+        })
+      }
+    }
+    const credentialEntries = prepared.flatMap(entry => entry.credential === undefined ? [] : [{ entry, credential: entry.credential }])
+    const credentialCounts = new Map<string, number>()
+    for (const { credential } of credentialEntries) {
+      credentialCounts.set(credential.ref, (credentialCounts.get(credential.ref) ?? 0) + 1)
+    }
+    const credentials = this.ctx.get('credentials')
+    for (const { entry, credential } of credentialEntries) {
+      if ((credentialCounts.get(credential.ref) ?? 0) > 1) {
+        issues.push({
+          providerId: entry.providerId, field: 'apiKeyEnv', code: 'credential-duplicate',
+          message: `credential ${JSON.stringify(credential.ref)} is targeted by more than one draft in this batch`,
+        })
+        continue
+      }
+      if (credentials === undefined) {
+        issues.push({
+          providerId: entry.providerId, field: 'apiKeyEnv', code: 'credentials-unavailable',
+          message: 'credentials service is unavailable; cannot create the one-time API key',
+        })
+        continue
+      }
+      try {
+        const info = await credentials.describe(credentialRef(credential.ref))
+        if (info.configured) {
+          issues.push({
+            providerId: entry.providerId, field: 'apiKeyEnv', code: 'credential-exists',
+            message: `credential ${JSON.stringify(credential.ref)} is already configured and will not be overwritten`,
+          })
+        }
+      } catch (error) {
+        issues.push({
+          providerId: entry.providerId, field: 'apiKeyEnv', code: 'credential-check-failed',
+          message: `credential ${JSON.stringify(credential.ref)} could not be checked: ${redactSecretValues(messageOf(error), secrets)}`,
+        })
+      }
+    }
+    if (issues.length > 0) {
+      const message = `route batch is invalid: ${issues.map(entry => `${entry.providerId === '' ? entry.field : `${entry.providerId}.${entry.field}`}: ${entry.message}`).join('; ')}`
+      throw new RemoteError('modelsDev/route-invalid', message, { issues })
+    }
+    const routes: Record<string, JsonValue> = {}
+    for (const entry of prepared) {
+      routes[entry.routeId] = materializeRoute(entry, modelsByProvider.get(entry.providerId) ?? [])
+    }
+    return {
+      revision: current.revision,
+      beforeUser: current.beforeUser,
+      prepared,
+      routes,
+      routeIds: prepared.map(entry => entry.routeId),
+      credentials: credentialEntries.map(({ entry, credential }) => ({
+        providerId: entry.providerId,
+        routeId: entry.routeId,
+        ref: credential.ref,
+        value: credential.value,
+      })),
+      secrets,
+    }
+  }
+
+  /**
+   * Validate, materialize, and check conflicts for a batch without writing
+   * settings or credentials. The preview contains no one-time secret.
+   * @param drafts - object keyed by catalog provider id whose values are route drafts.
+   * @returns materialized routes, credential creation plan, and the revision read.
+   */
+  @Remote
+  async previewRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchPreview> {
+    const batch = await this.prepareRouteBatch(drafts)
+    const credentials: RouteCredentialPlan[] = batch.credentials.map(({ providerId, routeId, ref }) => ({
+      providerId, routeId, ref,
+    }))
+    return {
+      settingsNamespace: 'llm-pi-ai',
+      expectedRevision: batch.revision,
+      routes: batch.routes,
+      credentials,
+    }
+  }
+
+  /**
+   * Create new routes and their missing one-time credentials as one guarded
+   * combination. Preflight validates every draft and conflict before the first
+   * write; settings are written with the freshly read namespace revision; each
+   * credential is created with an atomic set-if-absent; a later credential
+   * failure restores the prior settings with a conditional replace and removes
+   * only unchanged credentials created by this call.
+   * @param drafts - object keyed by catalog provider id whose values are route drafts.
+   * @returns the created route ids and credential references, never secret values.
+   */
+  @Remote
+  async commitRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchReceipt> {
+    const batch = await this.prepareRouteBatch(drafts)
+    const settings = this.settingsForms()
+    const ops = batch.routeIds.map(routeId => ({
+      op: 'set' as const,
+      path: ['providers', routeId],
+      value: batch.routes[routeId],
+    }))
+    try {
+      await settings.mutate('llm-pi-ai', ops, batch.revision)
+    } catch (error) {
+      if (isSettingsConflict(error)) {
+        throw new RemoteError(
+          'modelsDev/route-conflict',
+          'settings namespace "llm-pi-ai" changed since it was read; no routes or credentials were written; re-read and retry',
+          { routeIds: batch.routeIds, reason: 'revision' },
+        )
+      }
+      const message = redactSecretValues(messageOf(error), batch.secrets)
+      throw new RemoteError('modelsDev/commit-failed', `settings write failed: ${message}`, { message })
+    }
+    const created: { readonly ref: string; readonly value: string }[] = []
+    let failed: { readonly ref: string; readonly message: string } | undefined
+    if (batch.credentials.length > 0) {
+      const credentials = this.ctx.get('credentials')
+      for (const plan of batch.credentials) {
+        try {
+          if (credentials === undefined) throw new Error('credentials service is unavailable')
+          const added = await credentials.setIfAbsent(credentialRef(plan.ref), plan.value)
+          if (!added) {
+            failed = {
+              ref: plan.ref,
+              message: `credential ${JSON.stringify(plan.ref)} became configured before it was written; the existing value was not overwritten`,
+            }
+            break
+          }
+          created.push({ ref: plan.ref, value: plan.value })
+        } catch (error) {
+          failed = { ref: plan.ref, message: redactSecretValues(messageOf(error), batch.secrets) }
+          break
+        }
+      }
+    }
+    if (failed === undefined) {
+      const after = this.readLlmPiAi(settings)
+      return {
+        settingsNamespace: 'llm-pi-ai',
+        routeIds: [...batch.routeIds],
+        credentialRefs: created.map(entry => entry.ref),
+        revision: after.revision,
+      }
+    }
+    const rollback = await this.rollbackRouteBatch(settings, batch, created)
+    if (rollback.clean) {
+      throw new RemoteError(
+        'modelsDev/credential-failed',
+        `credential ${JSON.stringify(failed.ref)} could not be stored: ${failed.message}; the settings write and newly created credentials were rolled back`,
+        { ref: failed.ref, message: failed.message },
+      )
+    }
+    const details = {
+      failedRef: failed.ref,
+      message: failed.message,
+      settingsRestored: rollback.settingsRestored,
+      ...(rollback.settingsRevision === undefined ? {} : { settingsRevision: rollback.settingsRevision }),
+      ...(rollback.settingsError === undefined ? {} : { settingsError: rollback.settingsError }),
+      credentials: rollback.credentials,
+    }
+    throw new RemoteError(
+      'modelsDev/rollback-failed',
+      `credential ${JSON.stringify(failed.ref)} could not be stored: ${failed.message}; rollback incomplete: ${rollback.summary}`,
+      details,
+    )
+  }
+
+  /** Restore the pre-commit settings and remove only credentials created by this batch while unchanged. */
+  private async rollbackRouteBatch(
+    settings: SettingsForms,
+    batch: PreparedRouteBatch,
+    created: readonly { readonly ref: string; readonly value: string }[],
+  ): Promise<RouteRollbackState> {
+    let settingsRestored = false
+    let settingsError: string | undefined
+    try {
+      const current = this.readLlmPiAi(settings)
+      if (current.revision !== batch.revision + 1) {
+        settingsError = `settings namespace changed concurrently (revision ${String(current.revision)}, expected ${String(batch.revision + 1)}); rollback was not attempted`
+      } else {
+        await settings.replace('llm-pi-ai', batch.beforeUser, batch.revision + 1)
+        settingsRestored = true
+      }
+    } catch (error) {
+      settingsError = redactSecretValues(messageOf(error), batch.secrets)
+    }
+    let settingsRevision: number | undefined
+    try {
+      settingsRevision = this.readLlmPiAi(settings).revision
+    } catch (error) {
+      const suffix = redactSecretValues(messageOf(error), batch.secrets)
+      settingsError = settingsError === undefined ? `settings revision unreadable: ${suffix}` : `${settingsError}; settings revision unreadable: ${suffix}`
+    }
+    const credentials = this.ctx.get('credentials')
+    const reports: CredentialRollbackReport[] = []
+    for (const entry of [...created].reverse()) {
+      if (credentials === undefined) {
+        reports.push({ ref: entry.ref, outcome: 'failed' })
+        continue
+      }
+      try {
+        const outcome: ConditionalUnsetResult = await credentials.unsetIfValue(credentialRef(entry.ref), entry.value)
+        reports.push({ ref: entry.ref, outcome })
+      } catch {
+        reports.push({ ref: entry.ref, outcome: 'failed' })
+      }
+    }
+    const clean = settingsRestored && reports.every(report => report.outcome === 'removed' || report.outcome === 'absent')
+    const parts = [
+      settingsRestored ? 'settings restored' : `settings not restored${settingsError === undefined ? '' : ` (${settingsError})`}`,
+      ...reports.map(report => `credential ${report.ref}: ${report.outcome}${report.outcome === 'changed' ? ' (modified by another writer; preserved)' : ''}`),
+    ]
+    return {
+      clean,
+      settingsRestored,
+      ...(settingsRevision === undefined ? {} : { settingsRevision }),
+      ...(settingsError === undefined ? {} : { settingsError }),
+      credentials: reports,
+      summary: parts.join('; '),
+    }
   }
 
   /**

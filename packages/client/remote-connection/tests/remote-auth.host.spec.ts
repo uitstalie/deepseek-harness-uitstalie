@@ -28,6 +28,8 @@ class RecordCredentials extends CredentialProvider {
   override describe(): never { throw new Error('Reference description is outside this fixture') }
   override set(): never { throw new Error('Reference writes are outside this fixture') }
   override unset(): never { throw new Error('Reference removal is outside this fixture') }
+  override setIfAbsent(): never { throw new Error('Conditional reference writes are outside this fixture') }
+  override unsetIfValue(): never { throw new Error('Conditional reference removal is outside this fixture') }
   override describeRecord(): never { throw new Error('Record description is outside this fixture') }
   override listRecords(): never { throw new Error('Record enumeration is outside this fixture') }
   override readRecord(): Promise<CredentialRecord | undefined> { return Promise.resolve(this.record) }

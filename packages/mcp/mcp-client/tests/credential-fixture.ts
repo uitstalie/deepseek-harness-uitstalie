@@ -17,6 +17,8 @@ export class TestCredentials extends CredentialProvider {
   describe(): Promise<CredentialInfo> { throw new Error('unexpected credential description') }
   set(): Promise<void> { throw new Error('unexpected credential write') }
   unset(): Promise<void> { throw new Error('unexpected credential removal') }
+  setIfAbsent(): Promise<boolean> { throw new Error('unexpected conditional credential write') }
+  unsetIfValue(): Promise<'removed' | 'absent' | 'changed'> { throw new Error('unexpected conditional credential removal') }
   readRecord(): Promise<CredentialRecord | undefined> { throw new Error('unexpected record read') }
   describeRecord(): Promise<CredentialRecordInfo> { throw new Error('unexpected record description') }
   listRecords(): Promise<readonly CredentialRecordEntry[]> { throw new Error('unexpected record listing') }

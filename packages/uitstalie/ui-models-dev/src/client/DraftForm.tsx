@@ -6,8 +6,7 @@
  */
 
 import { useMemo } from 'react'
-import type { CatalogModelSummary, CatalogProviderSummary } from '@deepseek-ai/dsh-models-dev/types'
-import type { ProviderDraft } from './draft.ts'
+import type { CatalogModelSummary, CatalogProviderSummary, ProtocolName, ProviderDraft } from '@deepseek-ai/dsh-models-dev/types'
 import { RouteFields, TextField } from './fields.tsx'
 import { fill, type ModelsDevKey } from './locales.ts'
 import styles from './ModelsDevSection.module.css'
@@ -18,6 +17,8 @@ export interface DraftFormProps {
   draft: ProviderDraft
   /** Model data for subset mode ('loading' = fetching). */
   models: readonly CatalogModelSummary[] | 'loading' | undefined
+  /** Protocols accepted by the host validator. */
+  protocols: readonly ProtocolName[]
   t: (key: ModelsDevKey) => string
   onPatch: (patch: Partial<ProviderDraft>) => void
   onModelMode: (mode: ProviderDraft['modelMode']) => void
@@ -66,9 +67,9 @@ function ModelPicker(props: DraftFormProps) {
   )
 }
 
-/** Draft edit form: route id/display name/protocol/endpoint/credential/extraParams/model subset. */
+/** Draft edit form: route id/display name/protocol/endpoint/credential/headers/body/model subset. */
 export function DraftForm(props: DraftFormProps) {
-  const { provider, draft, t, onPatch } = props
+  const { provider, draft, protocols, t, onPatch } = props
   // One stable handler per edited field: the form controls are components, so a
   // fresh arrow per render would defeat their memoization.
   const patch = useMemo(() => ({
@@ -87,6 +88,7 @@ export function DraftForm(props: DraftFormProps) {
       <RouteFields
         t={t}
         draft={draft}
+        protocols={protocols}
         interpolationNotice={provider.api?.includes('${') === true ? fill(t('interpolatedUrl'), {}) : undefined}
         onDisplayName={patch.displayName}
         onApi={patch.api}

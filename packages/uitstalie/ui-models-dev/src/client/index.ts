@@ -58,7 +58,7 @@ export interface ModelsDevSectionConfig {
  * inside apply, it is awaited through ctx.inject (the same two-step pattern as
  * experimental/client-ui-agent-team).
  */
-export const inject = ['slots', 'locale', 'remote', 'remote.settings', 'remote.credentials']
+export const inject = ['slots', 'locale', 'remote', 'remote.settings']
 
 /**
  * Mount the catalog settings page; the Remote and polling cleanup belong to the registration effect.
@@ -80,11 +80,10 @@ export async function apply(
   let controller: ModelsDevStore | undefined
   // remote.* only exists after $mount: the inner inject waits for it and re-declares every used
   // service into its scope (the inner scope does not inherit the outer accessible set)
-  ctx.inject(['slots', 'remote.modelsDev', 'remote.settings', 'remote.credentials'], (scoped) => {
+  ctx.inject(['slots', 'remote.modelsDev', 'remote.settings'], (scoped) => {
     const wire: ModelsDevWire = {
       modelsDev: scoped.remote.modelsDev,
       settings: scoped.remote.settings,
-      credentials: scoped.remote.credentials,
     }
     const controllerInstance = new ModelsDevStore(wire, config)
     controller = controllerInstance
@@ -109,7 +108,7 @@ export async function apply(
         cancelEditRoute: () => { controllerInstance.cancelEditRoute() },
         deleteRoute: routeId => controllerInstance.deleteRoute(routeId),
         setFilter: (value) => { controllerInstance.setFilter(value) },
-        toggleProvider: (provider, checked) => { controllerInstance.toggleProvider(provider, checked) },
+        toggleProvider: (provider, checked) => controllerInstance.toggleProvider(provider, checked),
         updateDraft: (id, patch) => { controllerInstance.updateDraft(id, patch) },
         setModelMode: (id, mode) => { controllerInstance.setModelMode(id, mode) },
         toggleModel: (id, modelId, checked) => { controllerInstance.toggleModel(id, modelId, checked) },

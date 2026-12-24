@@ -10,27 +10,13 @@ import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import ModelsDevCatalog, { type ResolvedConfig } from '@deepseek-ai/dsh-models-dev'
-import * as extraParams from '../src/deepseek-extra-params.ts'
-import { DeepSeekLlmApiExtensionRegistry } from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
 
 const FIXTURE_URL = pathToFileURL(fileURLToPath(new URL('./fixtures/api.json', import.meta.url))).href
 
-/** 挂载带用户 extraParams 配置的目录服务，等首次加载完成后返回服务实例。 */
+/** Mount the catalog service over the file fixture and wait for its first load. */
 async function mountCatalog(ctx: Context) {
   await ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config({
     sourceUrl: FIXTURE_URL,
-    extraParams: {
-      deepseek: {
-        headers: { 'x-custom': 'provider-level' },
-        body: { thinking: { type: 'enabled' }, providerOnly: 1 },
-        models: {
-          'deepseek-v4-flash': {
-            headers: { 'x-model': 'flash' },
-            body: { thinking: { type: 'disabled' }, flashOnly: true },
-          },
-        },
-      },
-    },
   }))
   const catalog = ctx.modelsDev
   await catalog.whenReady()
@@ -85,54 +71,12 @@ test('maps model defaults to harness shape with route alias resolution', async (
   expect(catalog.resolveModelDefaults('deepseek', 'deepseek-v4-flash')).toBeDefined()
 })
 
-test('resolves extra params with model-level config winning over provider-level', async () => {
+test('legacy extraParams config fails loud and names the route fields replacement', async () => {
   const ctx = new Context()
-  const catalog = await mountCatalog(ctx)
-
-  const params = catalog.resolveExtraParams('deepseek-official', 'deepseek-v4-flash')
-  // model 级覆盖 provider 级的同名键，provider 级独有键保留
-  expect(params.body).toEqual({
-    thinking: { type: 'disabled' },
-    providerOnly: 1,
-    flashOnly: true,
-  })
-  expect(params.headers).toEqual({ 'x-custom': 'provider-level', 'x-model': 'flash' })
-
-  // 无 model 级配置的模型只拿 provider 级
-  const pro = catalog.resolveExtraParams('deepseek-official', 'deepseek-v4-pro')
-  expect(pro.body).toEqual({ thinking: { type: 'enabled' }, providerOnly: 1 })
-
-  // mode 参数带数据集的 experimental.modes 数据，用户配置仍然优先
-  const fast = catalog.resolveExtraParams('deepseek-official', 'deepseek-v4-pro', 'fast')
-  expect(fast.headers).toEqual({ 'x-beta': 'fast-mode', 'x-custom': 'provider-level' })
-  expect(fast.body).toEqual({ speed: 'fast', thinking: { type: 'enabled' }, providerOnly: 1 })
-})
-
-test('injects configured body fields into DeepSeek requests via the api-extensions seam', async () => {
-  const ctx = new Context()
-  await mountCatalog(ctx)
-  await ctx.plugin(DeepSeekLlmApiExtensionRegistry)
-  await ctx.plugin(extraParams)
-
-  const prepared = await ctx.deepseekLlmApiExtensions.prepare({
-    hostname: 'api.deepseek.com',
-    body: { model: 'deepseek-v4-flash', messages: [] },
-    signal: new AbortController().signal,
-  })
-  expect(prepared.fields).toEqual({
-    thinking: { type: 'disabled' },
-    providerOnly: 1,
-    flashOnly: true,
-  })
-
-  // 未知模型只拿 provider 级字段（provider 级配置对该 provider 所有模型生效），
-  // 不含 flash 的 model 级字段
-  const unknown = await ctx.deepseekLlmApiExtensions.prepare({
-    hostname: 'api.deepseek.com',
-    body: { model: 'good-model', messages: [] },
-    signal: new AbortController().signal,
-  })
-  expect(unknown.fields).toEqual({ thinking: { type: 'enabled' }, providerOnly: 1 })
+  const invalid = { sourceUrl: FIXTURE_URL, extraParams: { deepseek: { body: { temperature: 0.2 } } } }
+  await expect(ctx.plugin(ModelsDevCatalog, ModelsDevCatalog.Config(invalid))).rejects.toThrow(
+    /extraParams setting was removed.*llm-pi-ai\.providers\.<routeId>\.headers \/ \.body/,
+  )
 })
 
 test('catalog service is removed with its fiber', async () => {

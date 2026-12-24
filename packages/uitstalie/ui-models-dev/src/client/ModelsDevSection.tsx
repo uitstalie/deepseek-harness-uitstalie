@@ -94,6 +94,7 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
         routes={state.myRoutes.routes}
         editing={state.myRoutes.editing}
         failure={state.myRoutes.failure}
+        protocols={state.protocols}
         t={t}
         {...routeActions}
       />
@@ -113,6 +114,7 @@ export function ModelsDevSection(props: ModelsDevSectionProps) {
             provider={provider}
             draft={state.drafts[provider.id]}
             models={state.models[provider.id]}
+            protocols={state.protocols}
             t={t}
             actions={actions}
           />

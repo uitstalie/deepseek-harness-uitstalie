@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-models-dev` 通过 `plugins.bundle.config` 提供 `@deepseek-ai/dsh-uitstalie-models` bundle 的配置页面：列出 models.dev 目录里的提供商，让你挑选并编辑它们的 provider 细节，然后把结果写入 `llm-pi-ai` 命名空间的 `providers` 字典。目录本身的拉取与缓存由 `dsh-models-dev` 负责；本包是它之上的浏览器界面，llm-plus 扩展把选中的提供商接到目录上。页面不包含 OAuth 面板，也不再注册 `settings.section`；Settings 把自研入口留给插件页面。
+`dsh-client-ui-models-dev` 通过 `plugins.bundle.config` 提供 `@deepseek-ai/dsh-uitstalie-models` bundle 的配置页面：列出 models.dev 目录里的提供商，让你挑选并编辑它们的 provider 细节，再通过宿主 `modelsDev` 路由服务提交新路由，由宿主以条件操作写入 `llm-pi-ai` 命名空间的 `providers` 字典与一次性凭据。目录、默认值、校验、物化、预览、提交与回滚都由 `dsh-models-dev` 拥有；本包只保留受控输入/展示状态，并通过生成的 Remote 调用 `routeEditorMeta`、`defaultRouteDraft`、`previewRouteBatch` 与 `commitRouteBatch`。llm-plus 扩展把选中的提供商接到目录上。页面不包含 OAuth 面板，也不再注册 `settings.section`；Settings 把自研入口留给插件页面。
 
 ## 目录
 
@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 你能做什么
 
-选中一个提供商会打开其路由与模型的草稿表单：选择要暴露的模型、设置 `api` 协议、`baseURL` 与 `apiKeyEnv` 引用，并可选填 `headers` 与 `body` JSON 字段。保存即写入带 `catalog: models-dev:<provider id>` 的 `llm-pi-ai` provider；随后该分区会把它列在"我的路由"下，可以再编辑或删除。所有目录路由都使用普通的凭据引用与一次性密钥输入框。
+选中一个提供商后向宿主服务请求其默认草稿并打开表单：选择要暴露的模型、设置 `api` 协议、`baseURL` 与 `apiKeyEnv` 引用，并可选填 `headers` 与 `body` JSON 字段。协议选项来自 `routeEditorMeta`，浏览器内不再保留默认值、校验或物化规则。保存通过 `commitRouteBatch` 发送草稿：宿主在写入前校验每个字段，用实时 `llm-pi-ai` 修订号只创建新路由，把一次性密钥只经原子 set-if-absent 写入凭据，拒绝已有路由或已配置凭据，并在后续凭据步骤失败时回滚设置与本次新建凭据。一次性 `apiKey` 不进入 settings，也不在预览/回执中返回。随后该分区把创建的路由列在"我的路由"下；现有编辑/删除入口仍是独立浏览器路径。请求头与请求体只存在于 `llm-pi-ai` provider 路由字段；已移除的 models-dev `extraParams` 配置会让加载失败并给出指向这些字段的迁移诊断。
 
 ### 字段名
 
@@ -52,16 +52,17 @@ kind: "package-reference"
 
 这些限制说明该分区当前的范围。
 
-- **只是设置界面**——它只列出与编辑提供商，不测试路由、也不发探测请求。
-- **列表由目录驱动**——没有挂载目录服务时列表为空，只剩手工录入。
-- **路由形状跟随适配器**——表单编辑的正是 `dsh-llm-pi-ai` 接受的字段，因此适配器新增字段需要这里同步新增表单字段。
-- **无 OAuth 登录**——分区不暴露 OAuth 面板；路由用 `apiKeyEnv` 认证。
+- **只是设置界面**：它只列出与编辑提供商，不测试路由、也不发探测请求。
+- **列表由目录驱动**：没有挂载目录服务时列表为空，只剩手工录入。
+- **路由形状跟随适配器**：表单编辑的正是 `dsh-llm-pi-ai` 接受的字段，因此适配器新增字段需要这里同步新增表单字段。
+- **延期的路由管理工作**：宿主路由服务只创建新路由与缺失凭据；编辑/删除路由与凭据替换仍留在现有"我的路由"入口，目录列表刷新/轮询与空 `modelIds` 子集语义保持当前行为。
+- **无 OAuth 登录**：分区不暴露 OAuth 面板；路由用 `apiKeyEnv` 认证。
 
 <a id="dev-note"></a>
 ### 开发备注
 
 <details>
-<summary>面向维护者的工作上下文——点击展开</summary>
+<summary>面向维护者的工作上下文，点击展开</summary>
 
 本开发备注是非权威的工作上下文：尚未决定的问题与方向。已发布行为与已确认的理由在上文各节与包内代码里。
 

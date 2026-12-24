@@ -57,6 +57,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
+| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
 
@@ -6137,6 +6138,48 @@ Record one cross-workspace fact or convention in the global memory store (`$DSH_
 Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
 Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.
+
+<a id="deepseek-aidsh-models-dev"></a>
+
+## `@deepseek-ai/dsh-models-dev`
+
+### `models_route`
+
+Manage llm-pi-ai model routes from the models.dev catalog. Actions: `list_providers` lists catalog providers; `list_models` needs `providerId` and lists its catalog models; `default_draft` needs `providerId` and returns the host-owned default route draft with routeId, displayName, api, baseURL, and apiKeyEnv defaults; `validate` and `preview` validate a `drafts` object and return the materialized routes without writing anything; `save` validates and creates the new routes. `drafts` is a JSON object keyed by catalog provider id; each value is a draft returned by `default_draft` with edited fields. Missing draft fields inherit host catalog defaults; blank or invalid routeId/api/headers/body, unknown model ids, duplicate or existing route ids, and existing credentials fail before any write. `save` writes settings with a freshly read namespace revision, creates only missing credentials with an atomic conditional write, never overwrites an existing route or credential, and rolls back settings and newly created credentials if a later credential step fails. Do not pass `apiKey` through this tool because tool arguments are logged; save the route with `apiKeyEnv` and manage the one-time credential through the credentials service or the Models page. Tool results never contain credential values.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Route operation to run.",
+      "enum": [
+        "list_providers",
+        "list_models",
+        "default_draft",
+        "validate",
+        "preview",
+        "save"
+      ]
+    },
+    "providerId": {
+      "type": "string",
+      "description": "Catalog provider id; required for list_models and default_draft."
+    },
+    "drafts": {
+      "description": "For validate/preview/save: JSON object keyed by catalog provider id whose values are route drafts. Never include apiKey."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/models-dev/src/route-tool.ts`](../packages/uitstalie/models-dev/src/route-tool.ts)
+
+The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values.
 
 <a id="deepseek-aidsh-tool-writing-lint"></a>
 

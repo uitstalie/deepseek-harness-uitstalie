@@ -1068,9 +1068,21 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'ref', description: 'the reference to store.' }, { name: 'value', description: 'the non-empty secret value.' }],
       },
       {
+        signature: 'abstract setIfAbsent(ref: CredentialRef, value: string): Promise<boolean>',
+        description: 'Store one value only while no provider-managed value exists for the reference. The presence check and the write are one exclusive operation: another writer may store the same reference first, in which case this returns false and leaves that value untouched.',
+        parameters: [{ name: 'ref', description: 'the reference to store.' }, { name: 'value', description: 'the non-empty secret value.' }],
+        returns: 'true when the value was stored; false when a stored value already exists.',
+      },
+      {
         signature: 'abstract unset(ref: CredentialRef): Promise<void>',
         description: 'Remove one reference from the provider-managed writable source; removing an absent reference is a no-op. Ambient fallback layers may become effective again after removal.',
         parameters: [{ name: 'ref', description: 'the reference to remove.' }],
+      },
+      {
+        signature: 'abstract unsetIfValue(ref: CredentialRef, expected: string): Promise<ConditionalUnsetResult>',
+        description: 'Remove one provider-managed value only while it equals expected. The comparison and deletion are one exclusive operation, so a value another writer replaced is preserved and reported as `changed`.',
+        parameters: [{ name: 'ref', description: 'the reference to remove.' }, { name: 'expected', description: 'the stored value the caller created and still owns.' }],
+        returns: 'whether the value was removed, was already absent, or changed.',
       },
       {
         signature: 'abstract readRecord(key: CredentialKey): Promise<CredentialRecord | undefined>',
@@ -1682,7 +1694,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'dshStore',
     summary: 'The `.dsh` base interface.',
-    description: 'The `.dsh` base interface. Every method addresses one of two roots — the user\'s `$DSH_HOME` (`global`) or the session workspace\'s `.dsh` (`workspace`, the default). The workspace root is derived from the session\'s project, never from a caller-supplied path; the global root is `$DSH_HOME` and takes no session.',
+    description: 'The `.dsh` base interface. Every method addresses one of two roots — the user\'s `$DSH_HOME` (`global`) or the session workspace\'s `.dsh` (`workspace`, the default). Every workspace file mutation is conditional: create is `createIfAbsent`, replace requires the observed version and runs `replaceIfVersion`, and file delete requires the observed version.',
     methods: [
       {
         signature: 'readonly directoryName: string',
@@ -1739,17 +1751,60 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the absolute store root.',
       },
       {
-        signature: 'createFile(session: Session | undefined, path: string, content: string, options?: StoreCallOptions): Promise<StoreCreateResult>',
-        description: 'Create a file below the store root.',
+        signature: 'createFile( session: Session | undefined, path: string, content: string, options?: StoreCallOptions, ): Promise<StoreCreateResult & { version?: string }>',
+        description: 'Create one file below the store root with an atomic `createIfAbsent`. An existing target is refused with `FS_ALREADY_EXISTS`; it is never overwritten. Rules and skills pass namespace validation, duplicate refusal, and the per-root domain lock before the guarded create.',
         parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope and cancellation.' }],
-        returns: 'the created target record.',
+        returns: 'the created target record with the version after the write.',
+        throws: ['FsError `FS_ALREADY_EXISTS` when the target already exists.'],
       },
       {
-        signature: 'writeFile(session: Session | undefined, path: string, content: string, options?: StoreWriteOptions): Promise<StoreWriteResult>',
-        description: 'Write one file below the store root with an optional version guard.\n\nThis is the provider-facing write: it skips the `rules` and `skills` authoring checks, because a plugin that owns a namespace persists its own content there and no model-authoring rule applies to it. A workspace write uses the calling Session\'s policy; a global write keeps that mode and grants only `$DSH_HOME` to the fence for this call.',
-        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path; the root itself is refused.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the version the file must still carry.' }],
+        signature: 'writeFile(session: Session | undefined, path: string, content: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
+        description: 'Replace one existing file below the store root under an observed version guard. `expected` is required; the write is `replaceIfVersion`. A missing target fails with `FS_NOT_FOUND` and a changed target with `FS_STALE_VERSION`. Rules and skills pass namespace validation, duplicate refusal, and the per-root domain lock before the guarded replace.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path; the root itself is refused.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the required observed version.' }],
         returns: 'the written path and the version a later guarded write can expect.',
-        throws: ['Error when the path is empty, or when `workspace` is requested without a session.', 'StorePathError when the path leaves the store root.', 'FsError `FS_SANDBOX_DENIED` for a read-only workspace, or `FS_STALE_VERSION` when `expected` no longer matches the file.'],
+        throws: ['Error when `expected` is missing, the path is empty, or `workspace` is requested without a session.', 'StorePathError when the path leaves the store root.', 'FsError `FS_NOT_FOUND` when the target is gone, `FS_STALE_VERSION` when its version moved, or `FS_SANDBOX_DENIED` for a read-only workspace.'],
+      },
+      {
+        signature: 'writeObserved(session: Session | undefined, path: string, content: string, options?: StoreObservedWriteOptions): Promise<StoreWriteResult>',
+        description: 'Persist one file from an observation: an observed version replaces it with `replaceIfVersion`; an observed absence creates it with `createIfAbsent`. There is no unconditional overwrite: an omitted `expected` never replaces an existing file. Rules and skills receive the same domain checks as createFile and writeFile.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'content', description: 'complete file text.' }, { name: 'options', description: 'scope, cancellation, and the version observed by a read.' }],
+        returns: 'the written path and the version after the write.',
+      },
+      {
+        signature: 'createRule(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>',
+        description: 'Create one rule document with full namespace validation, duplicate refusal, domain serialization, and an atomic `createIfAbsent`.',
+        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative rule path, for example `rules/api.md`.' }, { name: 'text', description: 'complete rule text.' }, { name: 'options', description: 'cancellation.' }],
+        returns: 'the created path and its version.',
+      },
+      {
+        signature: 'replaceRule(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
+        description: 'Replace one existing rule under the observed version guard, with namespace validation, duplicate refusal, and domain serialization.',
+        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative rule path.' }, { name: 'text', description: 'complete replacement rule text.' }, { name: 'options', description: 'cancellation and the required observed version.' }],
+        returns: 'the written path and its version.',
+      },
+      {
+        signature: 'deleteRule(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>',
+        description: 'Delete one rule using the version observed by this call\'s own read.',
+        parameters: [{ name: 'session', description: 'owning session.' }, { name: 'path', description: 'store-relative rule path.' }, { name: 'options', description: 'cancellation and an optional version from the caller\'s read.' }],
+        returns: 'the removed path and kind.',
+      },
+      {
+        signature: 'createSkill(session: Session, path: string, text: string, options?: StoreCallOptions): Promise<StoreWriteResult>',
+        description: 'Create one skill document with namespace/frontmatter/path validation, duplicate-name refusal, domain serialization, and an atomic `createIfAbsent`.',
+        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'text', description: 'complete skill document.' }, { name: 'options', description: 'cancellation.' }],
+        returns: 'the created path and its version.',
+      },
+      {
+        signature: 'replaceSkill(session: Session, path: string, text: string, options: StoreWriteOptions): Promise<StoreWriteResult>',
+        description: 'Replace one existing skill under the observed version guard, with namespace validation, duplicate-name refusal, and domain serialization.',
+        parameters: [{ name: 'session', description: 'owning session whose project owns the workspace store.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'text', description: 'complete replacement skill document.' }, { name: 'options', description: 'cancellation and the required observed version.' }],
+        returns: 'the written path and its version.',
+      },
+      {
+        signature: 'deleteSkill(session: Session, path: string, options?: StoreCallOptions & { readonly expected?: string }): Promise<StoreRemoveResult>',
+        description: 'Delete one skill document using the version observed by this call\'s own read.',
+        parameters: [{ name: 'session', description: 'owning session.' }, { name: 'path', description: 'store-relative skill path.' }, { name: 'options', description: 'cancellation and an optional version from the caller\'s read.' }],
+        returns: 'the removed path and kind.',
       },
       {
         signature: 'readFile(session: Session | undefined, path: string, options?: StoreCallOptions): Promise<StoreReadResult>',
@@ -1772,8 +1827,8 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'remove(session: Session | undefined, path: string, options?: StoreRemoveOptions): Promise<StoreRemoveResult>',
-        description: 'Remove one store target.',
-        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope, recursive removal, and cancellation.' }],
+        description: 'Remove one store target. A regular file requires the version observed from an earlier read and is deleted with the guarded `deleteFile`; a directory keeps its recursive cleanup semantics and never rewrites file content.',
+        parameters: [{ name: 'session', description: 'session whose policy gates the call; for `global` the root is `$DSH_HOME` and the session supplies only the mode.' }, { name: 'path', description: 'store-relative target path.' }, { name: 'options', description: 'scope, the observed version for a file, recursive removal, and cancellation.' }],
         returns: 'the removed target record.',
       },
     ],
@@ -3855,16 +3910,28 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the mapped defaults, or undefined for an unknown model rather than an empty object.',
       },
       {
-        signature: 'resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams',
-        description: 'Resolve the extra request parameters for one route and model.\n\nMerge order, later entries winning per key: 1. the dataset\'s `experimental.modes[mode].provider`, only when the caller passes a mode; 2. the provider-level `extraParams` the user configured; 3. the model-level `extraParams` the user configured. User configuration outranks the dataset: the dataset is a shared default, local configuration states deployment intent.',
-        parameters: [{ name: 'route', description: 'the harness route or models.dev provider id.' }, { name: 'modelId', description: 'the model id.' }, { name: 'mode', description: 'an optional models.dev experimental mode name, such as `fast`.' }],
-        returns: 'the merged headers and body; an empty object when nothing applies.',
+        signature: '@Remote routeEditorMeta(): RouteEditorMeta',
+        description: 'Protocols the host accepts for a new route; the settings page renders its protocol selector from this list.',
+        parameters: [],
+        returns: 'the accepted protocol names in dropdown order.',
       },
       {
-        signature: 'configuredBodyKeys(route: string): string[]',
-        description: 'List every body key one route configures, as the union of provider-level and model-level keys. The writer — the deepseek-extra-params plugin — registers one top-level field slot per key at startup, which must happen before any request arrives; only user configuration contributes keys, so the dataset\'s mode-level bodies never join the automatic injection.',
-        parameters: [{ name: 'route', description: 'the harness route or models.dev provider id.' }],
-        returns: 'the deduplicated, sorted key list.',
+        signature: '@Remote async defaultRouteDraft(providerId: string): Promise<ProviderDraft>',
+        description: 'Build the host-owned default draft for one catalog provider. Unknown providers fail explicitly.',
+        parameters: [{ name: 'providerId', description: 'models.dev provider id.' }],
+        returns: 'the initial draft with host defaults for route id, name, protocol, endpoint, and credential reference.',
+      },
+      {
+        signature: '@Remote async previewRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchPreview>',
+        description: 'Validate, materialize, and check conflicts for a batch without writing settings or credentials. The preview contains no one-time secret.',
+        parameters: [{ name: 'drafts', description: 'object keyed by catalog provider id whose values are route drafts.' }],
+        returns: 'materialized routes, credential creation plan, and the revision read.',
+      },
+      {
+        signature: '@Remote async commitRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchReceipt>',
+        description: 'Create new routes and their missing one-time credentials as one guarded combination. Preflight validates every draft and conflict before the first write; settings are written with the freshly read namespace revision; each credential is created with an atomic set-if-absent; a later credential failure restores the prior settings with a conditional replace and removes only unchanged credentials created by this call.',
+        parameters: [{ name: 'drafts', description: 'object keyed by catalog provider id whose values are route drafts.' }],
+        returns: 'the created route ids and credential references, never secret values.',
       },
       {
         signature: 'refresh(): Promise<void>',
@@ -8925,6 +8992,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ComputerUseProviderName = Branded<\'ComputerUseProviderName\'>;',
   },
   {
+    name: 'ConditionalUnsetResult',
+    declaration: 'export type ConditionalUnsetResult = \'removed\' | \'absent\' | \'changed\';',
+  },
+  {
     name: 'ConfigInput',
     declaration: 'export type ConfigInput = StdioConfigInput | StreamableHttpConfigInput;',
   },
@@ -9815,10 +9886,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ExecutionEnvironmentSnapshot',
     declaration: 'export interface ExecutionEnvironmentSnapshot {\n    readonly shellImpl?: ShellImplementation;\n    readonly shellVersion?: string;\n    readonly sandboxMode?: SandboxMode;\n    readonly sandboxRunner?: SandboxRunner;\n    readonly sandboxEnforcement?: SandboxEnforcement;\n}',
-  },
-  {
-    name: 'ExtraParams',
-    declaration: 'export interface ExtraParams {\n    headers?: Record<string, string>;\n    body?: Record<string, JsonValue>;\n}',
   },
   {
     name: 'FeatureName',
@@ -11605,6 +11672,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ModelModalityMap {\n    text: \'text\';\n    image: \'image\';\n}',
   },
   {
+    name: 'ModelMode',
+    declaration: 'export type ModelMode = \'all\' | \'subset\';',
+  },
+  {
     name: 'ModelProviderGroup',
     declaration: 'export interface ModelProviderGroup {\n    readonly id: string;\n    readonly name: string;\n    readonly models: readonly ModelCatalogModel[];\n}',
   },
@@ -11618,7 +11689,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ModelsDevCatalog',
-    declaration: 'export default class ModelsDevCatalog extends TypertRemoteService {\n    static Config: z<Config, ResolvedConfig>;\n    constructor(ctx: Context, config: ResolvedConfig);\n    whenReady(): Promise<void>;\n    get source(): CatalogOrigin;\n    get catalogFetchedAt(): number;\n    listProviders(): string[];\n    @Remote\n    async listCatalogProviders(): Promise<CatalogProviderSummary[]>;\n    @Remote\n    async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>;\n    getProvider(providerId: string): ModelsDevProvider | undefined;\n    getModel(providerId: string, modelId: string): ModelsDevModel | undefined;\n    resolveRoute(route: string): string;\n    resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined;\n    resolveExtraParams(route: string, modelId: string, mode?: string): ExtraParams;\n    configuredBodyKeys(route: string): string[];\n    refresh(): Promise<void>;\n}',
+    declaration: 'export default class ModelsDevCatalog extends TypertRemoteService {\n    static Config: z<Config, ResolvedConfig>;\n    constructor(ctx: Context, config: ResolvedConfig);\n    whenReady(): Promise<void>;\n    get source(): CatalogOrigin;\n    get catalogFetchedAt(): number;\n    listProviders(): string[];\n    @Remote\n    async listCatalogProviders(): Promise<CatalogProviderSummary[]>;\n    @Remote\n    async listCatalogModels(providerId: string): Promise<CatalogModelSummary[]>;\n    getProvider(providerId: string): ModelsDevProvider | undefined;\n    getModel(providerId: string, modelId: string): ModelsDevModel | undefined;\n    resolveRoute(route: string): string;\n    resolveModelDefaults(route: string, modelId: string): ModelDefaults | undefined;\n    @Remote\n    routeEditorMeta(): RouteEditorMeta;\n    @Remote\n    async defaultRouteDraft(providerId: string): Promise<ProviderDraft>;\n    @Remote\n    async previewRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchPreview>;\n    @Remote\n    async commitRouteBatch(drafts: Record<string, JsonValue>): Promise<RouteBatchReceipt>;\n    refresh(): Promise<void>;\n}',
   },
   {
     name: 'ModelsDevModel',
@@ -12237,6 +12308,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type PromptSubmitResult = {\n    text: string;\n    context?: readonly string[];\n    drop?: undefined;\n} | {\n    drop: string;\n    text?: undefined;\n    context?: undefined;\n};',
   },
   {
+    name: 'ProtocolName',
+    declaration: 'export type ProtocolName = \'openai-completions\' | \'openai-responses\' | \'anthropic-messages\' | \'google-generative-ai\';',
+  },
+  {
+    name: 'ProviderDraft',
+    declaration: 'export type ProviderDraft = {\n    routeId: string;\n    displayName: string;\n    api: ProtocolName | \'\';\n    baseURL: string;\n    apiKeyEnv: string;\n    apiKey: string;\n    headersText: string;\n    bodyText: string;\n    modelMode: ModelMode;\n    modelIds: string[];\n};',
+  },
+  {
     name: 'ProviderRequestId',
     declaration: 'export type ProviderRequestId = Branded<\'ProviderRequestId\'>;',
   },
@@ -12599,6 +12678,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ReviewVerdict',
     declaration: 'export type ReviewVerdict = \'approved\' | \'changes-requested\' | \'commented\' | \'dismissed\';',
+  },
+  {
+    name: 'RouteBatchPreview',
+    declaration: 'export interface RouteBatchPreview {\n    readonly settingsNamespace: \'llm-pi-ai\';\n    readonly expectedRevision: number;\n    readonly routes: Readonly<Record<string, JsonValue>>;\n    readonly credentials: readonly RouteCredentialPlan[];\n}',
+  },
+  {
+    name: 'RouteBatchReceipt',
+    declaration: 'export interface RouteBatchReceipt {\n    readonly settingsNamespace: \'llm-pi-ai\';\n    readonly routeIds: readonly string[];\n    readonly credentialRefs: readonly string[];\n    readonly revision: number;\n}',
+  },
+  {
+    name: 'RouteCredentialPlan',
+    declaration: 'export interface RouteCredentialPlan {\n    readonly providerId: string;\n    readonly routeId: string;\n    readonly ref: string;\n}',
+  },
+  {
+    name: 'RouteEditorMeta',
+    declaration: 'export interface RouteEditorMeta {\n    readonly protocols: readonly ProtocolName[];\n}',
   },
   {
     name: 'RpcId',
@@ -14017,6 +14112,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type StoreEntryKind = \'file\' | \'directory\' | \'other\';',
   },
   {
+    name: 'StoreObservedWriteOptions',
+    declaration: 'export interface StoreObservedWriteOptions extends StoreCallOptions {\n    expected?: string;\n}',
+  },
+  {
     name: 'StoreQueryResult',
     declaration: 'export interface StoreQueryResult {\n    path: string;\n    kind: \'file\' | \'directory\' | \'missing\' | \'other\';\n    entries: StoreEntry[];\n    text?: string;\n}',
   },
@@ -14026,7 +14125,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'StoreRemoveOptions',
-    declaration: 'export interface StoreRemoveOptions extends StoreCallOptions {\n    recursive?: boolean;\n}',
+    declaration: 'export interface StoreRemoveOptions extends StoreCallOptions {\n    expected?: string;\n    recursive?: boolean;\n}',
   },
   {
     name: 'StoreRemoveResult',
@@ -14038,7 +14137,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'StoreWriteOptions',
-    declaration: 'export interface StoreWriteOptions extends StoreCallOptions {\n    expected?: string;\n}',
+    declaration: 'export interface StoreWriteOptions extends StoreCallOptions {\n    expected: string;\n}',
   },
   {
     name: 'StoreWriteResult',

@@ -61,6 +61,7 @@
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | 三个仅作用于全局的 memory 工具：写入、搜索与遗忘。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关。 |
+| `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`、`ctx.modelsDev`、保存时的 `ctx.settings` 与 `ctx.credentials` | `tool/call`、保存时的 `llm-pi-ai` 设置命名空间、保存时新建的一次性凭据引用、`tool/result` | `models_route`: exempt | `models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。 |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | preset 挂载的 `@deepseek-ai/dsh-agent-loop/intent-contract` 行注册只读分类器、用户级启发式存储编辑器以及静态 `harness:intent-contract` 提示段；挂载该行的 preset 必须让两个工具都在自己的工具面中可见。 |
 
@@ -6148,6 +6149,48 @@ Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/
 Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
 Three global-only memory tools: write, search, and forget. The organizer gates them on root agents; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.
+
+<a id="deepseek-aidsh-models-dev"></a>
+
+## `@deepseek-ai/dsh-models-dev`
+
+### `models_route`
+
+从 models.dev 目录管理 llm-pi-ai 模型路由。动作：`list_providers` 列出目录提供商；`list_models` 需要 `providerId` 并列出其目录模型；`default_draft` 需要 `providerId` 并返回宿主拥有的默认路由草稿（含 routeId、displayName、api、baseURL 与 apiKeyEnv 默认值）；`validate` 与 `preview` 校验 `drafts` 对象并返回物化路由，不写入任何内容；`save` 校验并创建新路由。`drafts` 是以目录提供商 id 为键的 JSON 对象，每个值是由 `default_draft` 返回并编辑过字段的草稿。缺失的草稿字段继承宿主目录默认值；空白或非法 routeId/api/headers/body、未知模型 id、重复或已有路由 id 与已有凭据都会在任何写入前失败。`save` 用刚读取的命名空间修订号写 settings，以原子条件写只创建缺失凭据，绝不覆盖已有路由或凭据，并在后续凭据步骤失败时回滚 settings 与本次新建凭据。不要通过本工具传 `apiKey`，因为工具参数会进入日志；用 `apiKeyEnv` 保存路由，并通过凭据服务或 Models 页面管理一次性凭据。工具结果绝不含凭据值。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Route operation to run.",
+      "enum": [
+        "list_providers",
+        "list_models",
+        "default_draft",
+        "validate",
+        "preview",
+        "save"
+      ]
+    },
+    "providerId": {
+      "type": "string",
+      "description": "Catalog provider id; required for list_models and default_draft."
+    },
+    "drafts": {
+      "description": "For validate/preview/save: JSON object keyed by catalog provider id whose values are route drafts. Never include apiKey."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+源码：[`packages/uitstalie/models-dev/src/route-tool.ts`](../packages/uitstalie/models-dev/src/route-tool.ts)
+
+`models_route` 工具暴露宿主路由服务：列出目录提供商/模型、获取宿主拥有的默认草稿、只读校验/预览草稿批次，或以条件 settings/凭据写入与回滚保存新路由及缺失的一次性凭据。它从不通过工具参数接收一次性 apiKey，也从不返回凭据值。
 
 <a id="deepseek-aidsh-tool-writing-lint"></a>
 

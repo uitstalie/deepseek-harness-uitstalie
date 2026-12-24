@@ -64,15 +64,15 @@ kind: "package-reference"
 
 这些限制界定了扩展当前的能力边界。
 
-- **仅模型元数据** — 扩展映射 id、名称、上下文窗口、输出上限、输入模态和 reasoning 档位；models.dev 的额外参数（`extraParams`、实验模式）不会注入 pi-ai 请求，请求改用路由自己的 `headers` 与 `body` 字段。
+- **仅模型元数据** — 扩展映射 id、名称、上下文窗口、输出上限、输入模态和 reasoning 档位；已移除的 models-dev `extraParams` 配置不会注入 pi-ai 请求，请求只使用路由自己的 `headers` 与 `body` 字段。
 - **无产品内 OAuth 面** — 扩展不注册 OAuth 流程、Remote 服务或设置面板；原生 `llm-pi-ai` 授权流程仍可经 authorization 接缝使用，既有 `llm-plus/<route>` grant 不迁移。
-- **目录可用性是建议性的** — models.dev 目录不可用或缺少某 provider 时，路由保留诊断，并在存在静态或显式配置模型时继续服务。
+- **目录可用性仅供参考**：models.dev 目录不可用或缺少某 provider 时，路由保留诊断，并在存在静态或显式配置模型时继续服务。
 
 <a id="dev-note"></a>
 ### 开发备注
 
 <details>
-<summary>维护者工作上下文——点击展开</summary>
+<summary>维护者工作上下文，点击展开</summary>
 
 本开发说明不是权威工作上下文：包含未决定的问题与方向。已交付行为与已接受理由见上文各节与包代码。
 

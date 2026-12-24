@@ -165,12 +165,33 @@ abstract describe(ref: CredentialRef): Promise<CredentialInfo>
 abstract set(ref: CredentialRef, value: string): Promise<void>
 
 /**
+ * Store one value only while no provider-managed value exists for the
+ * reference. The presence check and the write are one exclusive operation:
+ * another writer may store the same reference first, in which case this
+ * returns false and leaves that value untouched.
+ * @param ref - the reference to store.
+ * @param value - the non-empty secret value.
+ * @returns true when the value was stored; false when a stored value already exists.
+ */
+abstract setIfAbsent(ref: CredentialRef, value: string): Promise<boolean>
+
+/**
  * Remove one reference from the provider-managed writable source; removing
  * an absent reference is a no-op. Ambient fallback layers may become
  * effective again after removal.
  * @param ref - the reference to remove.
  */
 abstract unset(ref: CredentialRef): Promise<void>
+
+/**
+ * Remove one provider-managed value only while it equals {@link expected}.
+ * The comparison and deletion are one exclusive operation, so a value another
+ * writer replaced is preserved and reported as `changed`.
+ * @param ref - the reference to remove.
+ * @param expected - the stored value the caller created and still owns.
+ * @returns whether the value was removed, was already absent, or changed.
+ */
+abstract unsetIfValue(ref: CredentialRef, expected: string): Promise<ConditionalUnsetResult>
 
 /**
  * Read one stored record. The value is returned as its owner wrote it; a

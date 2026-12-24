@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-models-dev` contributes the configuration page of the `@deepseek-ai/dsh-uitstalie-models` bundle through `plugins.bundle.config`: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their provider details, and writes the result into the `llm-pi-ai` namespace's `providers` dictionary. The catalog itself is fetched and cached by `dsh-models-dev`; this package is the browser surface over it, and the llm-plus extension connects selected providers to the catalog. The page carries no OAuth panel and does not register a `settings.section`; Settings leaves self-developed entries to plugin pages.
+`dsh-client-ui-models-dev` contributes the configuration page of the `@deepseek-ai/dsh-uitstalie-models` bundle through `plugins.bundle.config`: it lists the providers in the models.dev catalog, lets you pick the ones you want and edit their provider details, and submits new routes through the host `modelsDev` route service, which writes the `llm-pi-ai` namespace's `providers` dictionary and one-time credentials with conditional operations. The catalog, defaults, validation, materialization, preview, commit, and rollback are owned by `dsh-models-dev`; this package keeps only the controlled input/display state and calls `routeEditorMeta`, `defaultRouteDraft`, `previewRouteBatch`, and `commitRouteBatch` through the generated Remote. The llm-plus extension connects selected providers to the catalog. The page carries no OAuth panel and does not register a `settings.section`; Settings leaves self-developed entries to plugin pages.
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ The page registers into the Plugins page's `plugins.bundle.config` slot keyed by
 
 ### What you can do
 
-Selecting a provider opens a draft form for its route and models: choose the models to expose, set the `api` protocol, `baseURL`, and `apiKeyEnv` reference, and optionally add `headers` and `body` JSON fields. Saving writes an `llm-pi-ai` provider with `catalog: models-dev:<provider id>`; the section then lists it under your own routes, where it can be edited again or removed. All catalog routes use the ordinary credential reference and one-time key fields.
+Selecting a provider asks the host service for its default draft and opens the form: choose the models to expose, set the `api` protocol, `baseURL`, and `apiKeyEnv` reference, and optionally add `headers` and `body` JSON fields. The protocol choices come from `routeEditorMeta`, and no default, validation, or materialization rule lives in the browser. Saving sends the draft through `commitRouteBatch`: the host validates every field before writing, creates only new routes with the live `llm-pi-ai` revision, sends a one-time key only to credentials with an atomic set-if-absent, refuses an existing route or configured credential, and rolls back settings and newly created credentials if a later credential step fails. A one-time `apiKey` is never stored in settings or returned in previews/receipts. The section then lists the created route under your own routes; the existing edit/delete surface remains its separate browser path. Request headers and body live only in the `llm-pi-ai` provider route fields; the removed models-dev `extraParams` config fails load with a migration diagnostic naming those fields.
 
 ### Field names
 
@@ -55,6 +55,7 @@ These limits describe the section's current scope.
 - **Settings surface only** — it lists and edits providers; it does not test a route or send a probe request.
 - **Catalog-driven list** — without a mounted catalog service the list is empty, and only manual entry remains.
 - **Route shape follows the adapter** — the form edits the fields `dsh-llm-pi-ai` accepts, so a new adapter field needs a matching form field here.
+- **Deferred route-management work** — the host route service only creates new routes and missing credentials; editing/deleting routes and credential replacement stay on the existing `My routes` surface, and catalog list refresh/polling and empty `modelIds` subset semantics keep their current behavior.
 - **No OAuth sign-in** — the section exposes no OAuth panel; authenicate routes with `apiKeyEnv`.
 
 <a id="dev-note"></a>
