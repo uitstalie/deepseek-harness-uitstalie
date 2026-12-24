@@ -8,4 +8,11 @@ export type { LeaseClass, LeaseGuardOptions, WorkspaceLeaseGuard } from './lease
 export type * from './api.ts'
 export type * from './records.ts'
 export type { CancelDispatchTaskInput, WorkspaceTasksService } from './service.ts'
+export type {
+  WorkspaceTermRetireInput,
+  WorkspaceTermRetireResult,
+  WorkspaceTermState,
+  WorkspaceTermsService,
+  WorkspaceTermsSnapshot,
+} from './terms-service.ts'
 export type { DispatchTaskIdentity, DispatchTaskInput } from './tasks.ts'

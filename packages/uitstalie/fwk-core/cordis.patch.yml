@@ -5,6 +5,8 @@
       name: '@deepseek-ai/dsh-dafeiyu'
     - id: doctor
       name: '@deepseek-ai/dsh-doctor'
+    - id: refresh
+      name: '@deepseek-ai/dsh-refresh'
     - id: store-atom
       name: '@deepseek-ai/dsh-store-atom'
     - id: system-environment

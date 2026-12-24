@@ -27,6 +27,7 @@ import {
   writeGlobalEntry,
 } from './global-memory.ts'
 import type { GlobalMemoryTopic } from './global-memory.ts'
+import { createRefreshGlobalTool } from './refresh-global.ts'
 
 /** Topic parameter description generated from the one topic registry. */
 const TOPIC_DESCRIPTION = `One of the closed global topics: ${GLOBAL_MEMORY_TOPICS.join(', ')}. `
@@ -35,13 +36,23 @@ const TOPIC_DESCRIPTION = `One of the closed global topics: ${GLOBAL_MEMORY_TOPI
 /**
  * Build the global memory tool definitions for one root agent.
  * @param ctx - context carrying `dshStore`.
- * @returns the three tools, in registration order.
+ * @param options - optional shared refresh_global tool instance and candidate TTL.
+ * @returns the memory tools, in registration order.
  */
-export function memoryTools(ctx: Context): readonly ToolDefinition[] {
+export function memoryTools(
+  ctx: Context,
+  options: { readonly refreshGlobalTool?: ToolDefinition; readonly refreshCandidateTtlMs?: number } = {},
+): readonly ToolDefinition[] {
+  const refreshGlobal = options.refreshGlobalTool
+    ?? createRefreshGlobalTool(
+      ctx,
+      options.refreshCandidateTtlMs === undefined ? {} : { candidateTtlMs: options.refreshCandidateTtlMs },
+    ).tool
   return [
     { ...defineMemoryWriteTool(ctx), minRole: 'agent' },
     { ...defineMemoryForgetTool(ctx), minRole: 'agent' },
     { ...defineMemorySearchTool(ctx), minRole: 'subagent' },
+    { ...refreshGlobal, minRole: 'agent' },
   ]
 }
 

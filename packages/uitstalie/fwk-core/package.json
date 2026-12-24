@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-fwk-core",
-  "description": "FWK core self-developed built-in plugin bundle combining the generic contribution organizer, the read-only doctor diagnostic, the .dsh store, rules tools, rules sidebar entry, and store configuration",
+  "description": "FWK core self-developed built-in plugin bundle combining the generic contribution organizer, the read-only doctor diagnostic, the workspace refresh tool, the .dsh store, rules tools, rules sidebar entry, and store configuration",
   "version": "0.3.0-rc.4",
   "icon": "./icon.svg",
   "private": true,
@@ -27,6 +27,8 @@
   "dependencies": {
     "@deepseek-ai/dsh-dafeiyu": "workspace:*",
     "@deepseek-ai/dsh-doctor": "workspace:*",
+    "@deepseek-ai/dsh-refresh": "workspace:*",
+    "@deepseek-ai/dsh-refresh-core": "workspace:*",
     "@deepseek-ai/dsh-client-ui-dafeiyu": "workspace:*",
     "@deepseek-ai/dsh-system-environment": "workspace:*",
     "@deepseek-ai/dsh-store-atom": "workspace:*",
@@ -37,6 +39,8 @@
   "bundledDependencies": [
     "@deepseek-ai/dsh-dafeiyu",
     "@deepseek-ai/dsh-doctor",
+    "@deepseek-ai/dsh-refresh",
+    "@deepseek-ai/dsh-refresh-core",
     "@deepseek-ai/dsh-client-ui-dafeiyu",
     "@deepseek-ai/dsh-system-environment",
     "@deepseek-ai/dsh-store-atom",

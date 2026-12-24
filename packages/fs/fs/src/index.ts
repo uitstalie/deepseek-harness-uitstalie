@@ -211,6 +211,19 @@ export abstract class FileSystem extends Service {
   abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>
 
   /**
+   * Return the last content-modification instant of a target when the backend
+   * can report a trustworthy wall-clock time. Metadata-only reads never write.
+   * @param target - the resolved target to inspect.
+   * @param signal - aborts the metadata round-trip.
+   * @returns ISO-8601 modification time, or undefined when unavailable.
+   */
+  modifiedAt(target: FsTarget, signal?: AbortSignal): Promise<string | undefined> {
+    void target
+    signal?.throwIfAborted()
+    return Promise.resolve(undefined)
+  }
+
+  /**
    * Return path metadata without following the final path component when it is a
    * symbolic link. This is intentionally path-shaped, not target-shaped:
    * {@link resolve} follows symlinks to produce the stable identity used by

@@ -2,7 +2,7 @@
 
 [English](knowledge-refresh-and-refresh-global.md) | 中文
 
-状态：设计草案，待用户审阅｜2026-12-24｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。本文只做设计，不授权实现。
+状态：已实现（用户于 2026-12-24 批准“先按照这个标准实现”）｜2026-12-24｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。
 
 ## 用户决定
 
@@ -14,7 +14,7 @@
 
 ## 状态与非目标
 
-本草案在 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md) 所述的 doctor 之外定义一项新的 V4.5 FWK 能力。状态为设计草案，待用户审阅：既未冻结，也未实施；本步骤不改产品代码、测试、配置、安装，也不碰真实数据、记忆或规则。
+本文在 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md) 所述的 doctor 之外定义一项新的 V4.5 FWK 能力。状态为已实现：两个开放点已按草案倾向落定（纳入 terms 逐词条退场；`refresh_global` 与现有 memory 工具相同调用者范围）。实际位置见文末“实现记录”。
 
 首版不新增 UI、斜杠命令、RPC 或确认卡片。以后是否增加命令另行决定。
 
@@ -169,15 +169,23 @@ refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工
 
 ## 待用户确认的开放点
 
-- 首版是否纳入 terms：草案拟纳入当前 `terms.md` 词条并按条退场；备选是首版不处理 terms，并把该领域报告为尚未纳入管理。倾向：纳入。
-- `refresh_global` 的调用者范围：是否允许工作区会话中的任意根 agent 像今天调用记忆工具那样调用它，还是只允许受限角色（例如 super agent）。倾向：与现有记忆工具相同的调用者，候选仍绑定提出它的会话。
+- 首版纳入 terms：当前 `terms.md` 词条按条退场，已落定。
+- `refresh_global` 的调用者范围：与现有记忆工具相同（根 agent，子 agent 不可用），候选仍绑定提出它的用户、会话与工作区，已落定。
 
 ## 实施验证计划
 
-本文不实现也不测试任何东西。未来的实现只由这些检查验证，每项都须有测试或门结果支撑：
+实现由这些检查验证，每项都需要测试或门结果支撑：
 
 - 协议：`scan` 与 `propose` 前后工作区与 home 逐字节不变；`propose` 返回候选 id 与精确预览且不碰活动条目；`apply` 拒绝其他会话、用户、工作区或进程的候选 id，以及过期或重放的 id；每个 id 只生效一次。
 - 证据：伪造的 sessionId、seq、摘录、时间、角色或来源被拒绝；注入的 user 角色消息不是真实用户陈述；assistant 自述、模型摘要、旧来源与其他 agent 的消息不足以清理；工具观测只退场声明的可观测事实或词条，不退场规则、技能、约定或偏好；早于目标的证据与缺少新知识都被拒绝。
 - 并发与部分失败：propose 后目标改变返回 `stale` 且不写入；归档失败时目标仍活动；归档成功但退场冲突时报告部分状态并保留归档；步骤之间崩溃后清单与归档可读；同一 id 再次 apply 不写入；只读会话在 apply 时被拒绝。
 - 范围与保护：跨工作区引用、原始路径、`..` 与通配被拒绝；非受管内容不被列出或改动；refresh 不能触碰自己的归档或审计；refresh_global 从不以 `GLOBAL.archive.md` 为目标；规则或技能绝不只凭工具观测、其他 agent 消息或模型断言退场，而更晚的真实用户退场决定能够成功。
 - 可用性：领域未挂载与已挂载但读取失败给出不同的显式结果；没有记忆提供方的 FWK 不注册 `refresh_global`，也不导入 memory；证据读取方缺失使 `propose` 明确失败。
+
+## 实现记录
+
+- 共享内核：`packages/uitstalie/refresh-core`（`@deepseek-ai/dsh-refresh-core`）持有扫描投影、内存候选与生命周期、证据校验、不可变归档/审计工具；不导入 memory。
+- 工作区工具：`packages/uitstalie/refresh`（`@deepseek-ai/dsh-refresh`）由 FWK core bundle 的 `refresh` 行挂载；`store-atom` 新增 `listRules`/`listSkills` 与可选 `FileSystem.modifiedAt`；`workspace-tools` 提供 `ctx.workspaceTerms` 按词条条件退场。workspace/agent 投递在 dsh-llm 与 dsh-session-controller 标记为 `source.kind: 'workspace-message'`，不再伪装真实用户来源。
+- 全局工具：memory 提供方注册 `refresh_global`，新增 `listActiveGlobalEntries`、`appendGlobalArchiveForRefresh`（原因 `refresh` + runId/候选细节 + 读回校验）、`retireGlobalEntryConditional`（不重试活动条目条件移除）与 `$DSH_HOME/memory/refresh/audit/<runId>/` 审计；既有 `forgetGlobalEntries` 保持原行为且不被 refresh 调用。
+- 归档与审计：工作区 `.dsh/refresh/archive/<runId>/<candidateId>/`、`.dsh/refresh/audit/<runId>/`；所有写入经 `createIfAbsent` 条件创建，归档读回校验 内容摘要 后才退场；逐项结果与步骤检查点分开写，如实报告最后完成步骤与恢复位置。
+- 验证：新增 `packages/uitstalie/refresh/tests/refresh.spec.ts`（10 tests）与 `packages/uitstalie/memory/tests/refresh-global.spec.ts`（5 tests），全部通过；相关既有 store-atom、memory provider、workspace-tools 消息/投递/governance 回归测试通过；`tsc -b tsconfig.host.json` 通过；详细命令与结果见提交回执。

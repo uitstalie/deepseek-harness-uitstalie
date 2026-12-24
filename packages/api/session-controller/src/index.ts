@@ -3,7 +3,7 @@
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { errorChain, type MessageSource } from '@deepseek-ai/dsh-llm'
+import { errorChain, trustedMessageOriginOf, type MessageSource } from '@deepseek-ai/dsh-llm'
 import type {} from '@deepseek-ai/dsh-client-file-upload'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { SessionObservation } from '@deepseek-ai/dsh-session-query'
@@ -332,13 +332,28 @@ export class SessionController extends TypertRemoteService {
         { value: request.clientTimeZone },
       )
     }
-    // The caller is recorded only when it is not the owner, so owner messages keep their exact source.
+    // A trusted in-process producer (workspace/agent delivery) marks its request
+    // with a non-enumerable symbol that RPC JSON cannot carry; those messages are
+    // recorded under their own source kind and never count as human input.
+    const trustedOrigin = trustedMessageOriginOf(request)
     const principal = principalOf(this.ctx.invocation)
-    const source: MessageSource = {
-      kind: request.content.length === 0 ? 'retry' : 'user',
-      rpcId: request.requestId,
-      ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
-      ...(principal === undefined ? {} : { principal }),
+    let source: MessageSource
+    if (trustedOrigin !== undefined) {
+      source = {
+        kind: 'workspace-message',
+        ...trustedOrigin.messageId === undefined ? {} : { messageId: trustedOrigin.messageId },
+        ...trustedOrigin.sourceSessionId === undefined ? {} : { sourceSessionId: trustedOrigin.sourceSessionId },
+        ...trustedOrigin.sourceRole === undefined ? {} : { sourceRole: trustedOrigin.sourceRole },
+        ...trustedOrigin.taskId === undefined ? {} : { taskId: trustedOrigin.taskId },
+      }
+    } else {
+      const kind = request.content.length === 0 ? 'retry' : 'user'
+      source = {
+        kind,
+        rpcId: request.requestId,
+        ...(clientTimeZone === undefined ? {} : { clientTimeZone }),
+        ...(principal === undefined ? {} : { principal }),
+      }
     }
     return this.commands.prompt(request, source)
   }

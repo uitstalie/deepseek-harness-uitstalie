@@ -87,6 +87,7 @@ export type { StorePolicy } from './policy.ts'
 export { createDshStore } from './service.ts'
 export type {
   DshStore,
+  StoreListedEntry,
   StoreCallOptions,
   StoreObservedWriteOptions,
   StoreReadResult,

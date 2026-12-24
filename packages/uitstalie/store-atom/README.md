@@ -70,6 +70,8 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 
 The workspace root is `<projectRoot>/.dsh`, where the project root is discovered from the session cwd by the `.git` marker. The global root is `ctx.systemEnvironment.dshHome()` when that atom is mounted, and `resolveDshHome()` (`$DSH_HOME`, else `~/.dsh`) otherwise; a mounted atom also supplies the containment comparison, while an independent composition keeps the atom's own path check. Reads are allowed in every session mode. A workspace write uses the session's policy; a global write keeps that same mode (a `read-only` session still refuses) and grants only `$DSH_HOME`, the store's own root, to the in-process fence for that call, so an ordinary file operation elsewhere under `$DSH_HOME` still cannot reach it.
 
+For read-only refresh, `dshStore.listRules` and `dshStore.listSkills` enumerate managed files with their observed store version, exact text content digest, effective write time, first-line summary, and exact text without creating the root. The write time is recorded in process memory when this store writes the file (bound to the returned version); when no recorded version matches, the optional `FileSystem.modifiedAt` capability supplies the backend modification time and an unknown value is reported as null instead of guessed. `deleteRule` and `deleteSkill` already accept an expected version and perform the guarded `deleteFile` under the per-root domain lock.
+
 <a id="model-experience"></a>
 ## Model Experience
 

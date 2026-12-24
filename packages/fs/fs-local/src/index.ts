@@ -9,6 +9,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { constants as bufferConstants } from 'node:buffer'
 import { once } from 'node:events'
 import { watch } from 'chokidar'
+import { stat as statPath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import z from '@deepseek-ai/schemastery'
@@ -158,6 +159,18 @@ export class LocalFileSystem extends FileSystem {
 
   override stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined> {
     return this.files.stat(target, signal)
+  }
+
+  override async modifiedAt(target: FsTarget, signal?: AbortSignal): Promise<string | undefined> {
+    signal?.throwIfAborted()
+    try {
+      const info = await statPath(this.processPath(target))
+      signal?.throwIfAborted()
+      return new Date(info.mtimeMs).toISOString()
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+      throw new FsError(`cannot stat modification time "${target.displayPath}": ${error instanceof Error ? error.message : String(error)}`, 'FS_IO_ERROR', { cause: error })
+    }
   }
 
   override lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined> {

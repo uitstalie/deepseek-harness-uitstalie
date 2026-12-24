@@ -16,6 +16,8 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { markTrustedMessageOrigin } from '@deepseek-ai/dsh-llm'
+import type { TrustedMessageOrigin } from '@deepseek-ai/dsh-llm'
 import { oneLine } from './tooling.ts'
 
 /** Longest failure reason kept in one message record, in characters. */
@@ -31,6 +33,8 @@ export interface MessagePrompt {
   readonly mode: 'queue' | 'steer'
   /** Bounded text blocks of the message. */
   readonly content: readonly { readonly type: 'text'; readonly text: string }[]
+  /** Trusted workspace-delivery origin recorded on the durable message source. */
+  readonly origin?: TrustedMessageOrigin
 }
 
 /** Normalized result of one delivery attempt. */
@@ -80,6 +84,10 @@ export async function requestDelivery(
   request: MessagePrompt,
   signal: AbortSignal,
 ): Promise<DeliveryOutcome> {
+  const derivedMessageId = request.requestId.startsWith('workspace-message-')
+    ? request.requestId.slice('workspace-message-'.length)
+    : undefined
+  markTrustedMessageOrigin(request, request.origin ?? (derivedMessageId === undefined ? {} : { messageId: derivedMessageId }))
   try {
     const result = await delivery.prompt(request, signal)
     if (result.accepted) return { accepted: true }

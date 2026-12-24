@@ -68,6 +68,8 @@ node_modules/.bin/tsx packages/uitstalie/memory/scripts/migrate-global-memory.ts
 
 活动文件有版本守卫。`writeGlobalEntry` 与 `forgetGlobalEntries` 读取存储版本、组装下一份文档，并用 `expected: version` 写入；一次 `FS_STALE_VERSION` 冲突会在重读后重试，第二次冲突则抛出且旧文件不动。同主题的归档写入发生在活动文件重写之前，所以活动写入失败时旧条目仍可恢复。
 
+记忆提供方行启用时还通过中立 `@deepseek-ai/dsh-refresh-core` 内核注册 `refresh_global`；它只在记忆提供方存在时存在，调用者范围与其他记忆工具相同（根 agent，候选绑定提出它的用户、会话与工作区）。`src/refresh-global.ts` 通过 `listActiveGlobalEntries` 只扫描活动 `GLOBAL.md` 条目，通过 `appendGlobalArchiveForRefresh` 以原因 `refresh` 及 run/候选细节把选中条目追加到 `GLOBAL.archive.md`（单次条件写、读回校验、已有记录不动），再调用 `retireGlobalEntryConditional` 校验 id、topic、文本摘要 与期望文档版本后无重试移除活动条目。归档冲突或归档成功后失败都如实报告两处位置，不盲目重试。不可变审计计划、归档检查点与逐项结果位于 `$DSH_HOME/memory/refresh/audit/<runId>/`。`forgetGlobalEntries` 保留重试行为，仍是唯一能移除归档记录的原语；`refresh_global` 从不调用它。memory bundle 依赖 FWK core，因此共享 refresh 内核由那里提供。
+
 迁移在 dry run 期间绝不写入：报告由读取拼装，命令本身只写可选的 `--report` 副本。apply 先算出全部计划写入，备份每个被改文件，然后先写归档再写活动文件，最后写日志、manifest 与报告副本。某个旧文件解析失败会记为 `unreadable` 并保持不动；其他文件照常迁移。没有来源 turn 的条目归类为 `unclassified` 并丢弃，绝不猜测。
 
 <a id="model-experience"></a>

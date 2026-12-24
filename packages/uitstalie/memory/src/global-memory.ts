@@ -59,7 +59,7 @@ export const GLOBAL_MEMORY_TOPICS = [
 export type GlobalMemoryTopic = typeof GLOBAL_MEMORY_TOPICS[number]
 
 /** Why an entry left the active file. */
-export type GlobalMemoryArchiveReason = 'superseded' | 'manual-forget' | 'migration'
+export type GlobalMemoryArchiveReason = 'superseded' | 'manual-forget' | 'migration' | 'refresh'
 
 /** Stable failure codes for global memory. */
 export type GlobalMemoryErrorCode =
@@ -217,7 +217,10 @@ export function globalMemoryPath(): string {
   return join(resolveDshHome(), 'memory', 'GLOBAL.md')
 }
 
-/** Absolute path of the global memory archive under the current harness home. */
+/**
+ * Absolute path of the global memory archive under the current harness home.
+ * @returns the `memory/GLOBAL.archive.md` path inside the resolved DSH home.
+ */
 export function globalMemoryArchivePath(): string {
   return join(resolveDshHome(), 'memory', 'GLOBAL.archive.md')
 }
@@ -368,8 +371,8 @@ export function parseGlobalArchiveDocument(text: string): GlobalMemoryArchiveDoc
       throw new GlobalMemoryError(`GLOBAL.archive.md.entries[${String(index)}].archivedAt must be an ISO-8601 string`, 'GLOBAL_MEMORY_INVALID_DOCUMENT')
     }
     const reason = archiveRecord['reason']
-    if (reason !== 'superseded' && reason !== 'manual-forget' && reason !== 'migration') {
-      throw new GlobalMemoryError(`GLOBAL.archive.md.entries[${String(index)}].reason must be superseded, manual-forget, or migration`, 'GLOBAL_MEMORY_INVALID_DOCUMENT')
+    if (reason !== 'superseded' && reason !== 'manual-forget' && reason !== 'migration' && reason !== 'refresh') {
+      throw new GlobalMemoryError(`GLOBAL.archive.md.entries[${String(index)}].reason must be superseded, manual-forget, migration, or refresh`, 'GLOBAL_MEMORY_INVALID_DOCUMENT')
     }
     const detail = stringField(archiveRecord, 'detail', `GLOBAL.archive.md.entries[${String(index)}]`)
     entries.push({ ...entry, archivedAt, reason, detail })
@@ -1001,4 +1004,201 @@ export function classifyMemoryText(text: string): MemoryClassification {
     if (pattern.test(text)) return { class: 'global', reason, topic }
   }
   return { class: 'unclassified', reason: 'no global topic signal and no owner marker' }
+}
+
+/** One active global entry listed for refresh, with its content digest. */
+export interface GlobalMemoryListedEntry {
+  /** Active entry. */
+  readonly entry: GlobalMemoryEntry
+  /** SHA-256 of the exact entry text. */
+  readonly sha256: string
+}
+
+/** Read-only snapshot of active global entries. */
+export interface GlobalMemoryListSnapshot {
+  /** Absolute active file path. */
+  readonly path: string
+  /** Store version of `GLOBAL.md`, absent when the file does not exist. */
+  readonly version?: string
+  /** Document revision when the file exists. */
+  readonly documentVersion?: number
+  /** SHA-256 of the complete active document when it exists. */
+  readonly documentSha256?: string
+  /** Active entries in canonical order. */
+  readonly entries: readonly GlobalMemoryListedEntry[]
+}
+
+/**
+ * List active `GLOBAL.md` entries read-only. A missing active file is an empty
+ * read; a mounted store whose read or parse fails throws its original error.
+ * @param ctx - context carrying `dshStore`.
+ * @param signal - cancellation for the store read.
+ * @returns active entries with document and entry digests.
+ */
+export async function listActiveGlobalEntries(ctx: Context, signal?: AbortSignal): Promise<GlobalMemoryListSnapshot> {
+  const read = await ctx.dshStore.readFile(undefined, GLOBAL_MEMORY_STORE_PATH, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  if (read.text === undefined) return { path: globalMemoryPath(), entries: [] }
+  const document = parseGlobalMemoryDocument(read.text)
+  return {
+    path: globalMemoryPath(),
+    ...read.version === undefined ? {} : { version: read.version },
+    documentVersion: document.version,
+    documentSha256: createHash('sha256').update(read.text, 'utf8').digest('hex'),
+    entries: document.entries.map(entry => ({
+      entry,
+      sha256: createHash('sha256').update(entry.text, 'utf8').digest('hex'),
+    })),
+  }
+}
+
+/**
+ * Append refresh archive entries in one conditional write without retry and
+ * verify the read-back archive contains the previous entries followed by the
+ * exact new entries. Existing archive records are never edited or removed.
+ * @param ctx - context carrying `dshStore`.
+ * @param entries - archive entries to append, with reason `refresh`.
+ * @param signal - cancellation for reads and the write.
+ * @returns archive path, revision, and SHA-256 of the persisted archive document.
+ */
+export async function appendGlobalArchiveForRefresh(
+  ctx: Context,
+  entries: readonly GlobalMemoryArchiveEntry[],
+  signal?: AbortSignal,
+): Promise<{ readonly path: string; readonly revision: number; readonly sha256: string }> {
+  const read = await ctx.dshStore.readFile(undefined, GLOBAL_MEMORY_ARCHIVE_STORE_PATH, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  const previous = read.text === undefined ? [] : parseGlobalArchiveDocument(read.text).entries
+  const previousVersion = read.text === undefined ? 0 : parseGlobalArchiveDocument(read.text).version
+  const document: GlobalMemoryArchiveDocument = {
+    version: previousVersion + 1,
+    updatedAt: new Date().toISOString(),
+    entries: [...previous, ...entries],
+  }
+  const text = renderGlobalArchiveDocument(document)
+  await ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_ARCHIVE_STORE_PATH, text, {
+    scope: 'global',
+    ...read.version === undefined ? {} : { expected: read.version },
+    ...signal === undefined ? {} : { signal },
+  })
+  const readBack = await ctx.dshStore.readFile(undefined, GLOBAL_MEMORY_ARCHIVE_STORE_PATH, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  if (readBack.text === undefined) {
+    throw new GlobalMemoryError('GLOBAL.archive.md disappeared before read-back verification', 'GLOBAL_MEMORY_INVALID_DOCUMENT')
+  }
+  const checked = parseGlobalArchiveDocument(readBack.text)
+  const prefixOk = previous.every((entry, index) => JSON.stringify(checked.entries[index]) === JSON.stringify(entry))
+  const appendedOk = entries.every((entry, index) => JSON.stringify(checked.entries[previous.length + index]) === JSON.stringify(entry))
+  if (!prefixOk || !appendedOk || checked.entries.length !== previous.length + entries.length) {
+    throw new GlobalMemoryError('GLOBAL.archive.md failed read-back verification after refresh append', 'GLOBAL_MEMORY_INVALID_DOCUMENT')
+  }
+  return {
+    path: globalMemoryArchivePath(),
+    revision: document.version,
+    sha256: createHash('sha256').update(readBack.text, 'utf8').digest('hex'),
+  }
+}
+
+/** Input of one conditional active global-entry retirement. */
+export interface GlobalMemoryRetireInput {
+  /** Entry id expected active. */
+  readonly id: string
+  /** Entry topic expected active. */
+  readonly topic: GlobalMemoryTopic
+  /** SHA-256 of the expected entry text. */
+  readonly textSha256: string
+  /** Store version of `GLOBAL.md` observed before archive. */
+  readonly expectedVersion: string
+}
+
+/** Outcome of one conditional active global-entry retirement. */
+export interface GlobalMemoryRetireResult {
+  /** Final status. */
+  readonly status: 'retired' | 'stale' | 'failed'
+  /** Active file path. */
+  readonly path: string
+  /** Diagnostic when not retired. */
+  readonly detail?: string
+  /** Machine-readable code when available. */
+  readonly code?: string
+}
+
+/**
+ * Remove one active global entry with id/topic/text digest and document version
+ * checks, in one guarded write and without retry. Archived entries are never
+ * targets. A conflict returns `stale`; an I/O or policy failure returns `failed`.
+ * @param ctx - context carrying `dshStore`.
+ * @param input - expected id, topic, text digest, and document version.
+ * @param signal - cancellation for the read and write.
+ * @returns retired, stale, or failed with diagnostic.
+ */
+export async function retireGlobalEntryConditional(
+  ctx: Context,
+  input: GlobalMemoryRetireInput,
+  signal?: AbortSignal,
+): Promise<GlobalMemoryRetireResult> {
+  const read = await ctx.dshStore.readFile(undefined, GLOBAL_MEMORY_STORE_PATH, {
+    scope: 'global',
+    ...signal === undefined ? {} : { signal },
+  })
+  if (read.text === undefined || read.version === undefined) {
+    return { status: 'stale', path: globalMemoryPath(), detail: 'GLOBAL.md is absent' }
+  }
+  if (read.version !== input.expectedVersion) {
+    return { status: 'stale', path: globalMemoryPath(), detail: 'GLOBAL.md version changed after archive' }
+  }
+  let document: GlobalMemoryDocument
+  try {
+    document = parseGlobalMemoryDocument(read.text)
+  } catch (error: unknown) {
+    return {
+      status: 'failed',
+      path: globalMemoryPath(),
+      detail: error instanceof Error ? error.message : String(error),
+      code: 'GLOBAL_MEMORY_INVALID_DOCUMENT',
+    }
+  }
+  const matches = document.entries.filter(entry => entry.id === input.id)
+  if (matches.length !== 1) {
+    return { status: 'stale', path: globalMemoryPath(), detail: matches.length === 0 ? 'active entry is gone' : 'entry id is not unique' }
+  }
+  const entry = matches[0]
+  if (entry === undefined) return { status: 'stale', path: globalMemoryPath(), detail: 'active entry is gone' }
+  if (entry.topic !== input.topic
+    || createHash('sha256').update(entry.text, 'utf8').digest('hex') !== input.textSha256) {
+    return { status: 'stale', path: globalMemoryPath(), detail: 'entry topic or text digest changed' }
+  }
+  const nextDocument: GlobalMemoryDocument = {
+    version: document.version + 1,
+    updatedAt: new Date().toISOString(),
+    entries: document.entries.filter(candidate => candidate.id !== input.id),
+  }
+  const nextText = renderGlobalMemoryDocument(nextDocument)
+  assertGlobalBudget(nextText)
+  try {
+    await ctx.dshStore.writeObserved(undefined, GLOBAL_MEMORY_STORE_PATH, nextText, {
+      scope: 'global',
+      expected: input.expectedVersion,
+      ...signal === undefined ? {} : { signal },
+    })
+    return { status: 'retired', path: globalMemoryPath() }
+  } catch (error: unknown) {
+    if (error instanceof FsError) {
+      if (error.code === 'FS_STALE_VERSION' || error.code === 'FS_NOT_FOUND') {
+        return { status: 'stale', path: globalMemoryPath(), detail: error.message, code: error.code }
+      }
+      return { status: 'failed', path: globalMemoryPath(), detail: error.message, code: error.code }
+    }
+    return {
+      status: 'failed',
+      path: globalMemoryPath(),
+      detail: error instanceof Error ? error.message : String(error),
+    }
+  }
 }

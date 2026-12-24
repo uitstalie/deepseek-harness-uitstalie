@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "FWK core",
-    "description": "Contribution organizer, read-only doctor diagnostic, .dsh rules and store configuration, and the workspace rules entry."
+    "description": "Contribution organizer, read-only doctor diagnostic, workspace refresh tool, .dsh rules and store configuration, and the workspace rules entry."
   }
 }

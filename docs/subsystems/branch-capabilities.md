@@ -145,6 +145,26 @@ isMemoryPath(path: string): boolean
 scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>
 
 /**
+ * List every managed rule file under the caller workspace's `.dsh/rules` with
+ * observed store versions, exact content SHA-256, and write time. Never writes
+ * or creates the store root.
+ * @param session - calling session whose project owns the store.
+ * @param options - cancellation.
+ * @returns managed rules in stable path order.
+ */
+listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
+
+/**
+ * List every managed skill document under the caller workspace's `.dsh/skills`
+ * with observed store versions, exact content SHA-256, and write time. Never
+ * writes or creates the store root.
+ * @param session - calling session whose project owns the store.
+ * @param options - cancellation.
+ * @returns managed skills in stable path order.
+ */
+listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
+
+/**
  * Query one target below a workspace root's store without a Session.
  * @param projectRoot - canonical workspace root.
  * @param path - store-relative path.
@@ -649,6 +669,44 @@ cancelDispatchTask(input: CancelDispatchTaskInput, signal?: AbortSignal, session
 Types: [Session](session.md)
 
 Source: [`packages/uitstalie/workspace-tools/src/service.ts`](../../packages/uitstalie/workspace-tools/src/service.ts)
+
+<a id="ctxworkspaceterms--workspacetermsservice"></a>
+
+### `ctx.workspaceTerms` — `WorkspaceTermsService`
+
+Service provided by workspace-tools for optional FWK refresh consumption.
+
+```ts cordis-catalog
+/**
+ * List active terms with versions and digests without writing.
+ * @param session - calling session whose workspace owns `terms.md`.
+ * @param signal - cancellation.
+ * @returns the terms snapshot.
+ */
+list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>
+
+/**
+ * Re-read one active term by key.
+ * @param session - calling session.
+ * @param term - term key.
+ * @param signal - cancellation.
+ * @returns current state, or undefined when absent.
+ */
+read(session: Session, term: string, signal?: AbortSignal): Promise<WorkspaceTermState | undefined>
+
+/**
+ * Conditionally remove one term line under the expected document version and digests.
+ * @param session - calling session.
+ * @param input - term key and expected version/digests.
+ * @param signal - cancellation and write policy.
+ * @returns retired, stale, or failed.
+ */
+retire(session: Session, input: WorkspaceTermRetireInput, signal?: AbortSignal): Promise<WorkspaceTermRetireResult>
+```
+
+Types: [Session](session.md)
+
+Source: [`packages/uitstalie/workspace-tools/src/terms-service.ts`](../../packages/uitstalie/workspace-tools/src/terms-service.ts)
 
 <a id="models-dev-events"></a>
 

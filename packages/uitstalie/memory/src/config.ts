@@ -11,6 +11,7 @@
 
 import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import { DEFAULT_REFRESH_CANDIDATE_TTL_MS } from '@deepseek-ai/dsh-refresh-core'
 import { DEFAULT_MEMORY_MAX_BYTES, DEFAULT_MEMORY_MAX_ENTRIES, DEFAULT_MEMORY_WINDOW } from './memory-file.ts'
 import type { MemoryWindow } from './memory-file.ts'
 import {
@@ -60,6 +61,8 @@ export interface MemoryConfigInput {
   summaryMaxAttempts?: number | undefined
   /** Delay before a retryable summary attempt, in milliseconds; default 100. */
   summaryRetryDelayMs?: number | undefined
+  /** Lifetime of an in-memory `refresh_global` candidate in milliseconds. */
+  refreshCandidateTtlMs?: number | undefined
 }
 
 /** Configuration as the Loader passes it; every field is a live reference. */
@@ -118,6 +121,8 @@ export interface Config {
   summaryMaxAttempts: Volatile<number>
   /** Delay before a retryable summary attempt, in milliseconds. */
   summaryRetryDelayMs: Volatile<number>
+  /** Lifetime of an in-memory `refresh_global` candidate in milliseconds. */
+  refreshCandidateTtlMs: Volatile<number>
 }
 
 /** Schemastery configuration for the memory provider. */
@@ -137,6 +142,7 @@ export const Config = z.object({
   summarizeEveryTurns: z.number().step(1).min(1).default(1).volatile(),
   summaryMaxAttempts: z.number().step(1).min(1).default(MEMORY_SUMMARY_MAX_ATTEMPTS).volatile(),
   summaryRetryDelayMs: z.number().step(1).min(0).default(MEMORY_SUMMARY_RETRY_DELAY_MS).volatile(),
+  refreshCandidateTtlMs: z.number().step(1).min(1).default(DEFAULT_REFRESH_CANDIDATE_TTL_MS).volatile(),
 })
 
 /** Resolved provider settings; the provider reads configuration only in this form. */
@@ -163,6 +169,8 @@ export interface MemorySettings {
   readonly summaryMaxAttempts: number
   /** Delay before a retryable summary attempt, in milliseconds. */
   readonly summaryRetryDelayMs: number
+  /** Lifetime of an in-memory `refresh_global` candidate in milliseconds. */
+  readonly refreshCandidateTtlMs: number
 }
 
 /**
@@ -208,6 +216,10 @@ export function resolveConfig(config: MemoryConfigInput): MemorySettings {
   if (!Number.isSafeInteger(summaryRetryDelayMs) || summaryRetryDelayMs < 0) {
     throw /* plain-error: legacy */ new Error('memory: summaryRetryDelayMs must be a non-negative integer')
   }
+  const refreshCandidateTtlMs = config.refreshCandidateTtlMs ?? DEFAULT_REFRESH_CANDIDATE_TTL_MS
+  if (!Number.isSafeInteger(refreshCandidateTtlMs) || refreshCandidateTtlMs < 1) {
+    throw /* plain-error: legacy */ new Error('memory: refreshCandidateTtlMs must be a positive integer')
+  }
   return {
     window,
     summarizationProvider,
@@ -220,5 +232,6 @@ export function resolveConfig(config: MemoryConfigInput): MemorySettings {
     summarizeEveryTurns,
     summaryMaxAttempts,
     summaryRetryDelayMs,
+    refreshCandidateTtlMs,
   }
 }

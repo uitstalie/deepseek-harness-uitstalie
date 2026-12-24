@@ -2,7 +2,7 @@
 
 English | [中文](knowledge-refresh-and-refresh-global.zh.md)
 
-Status: design draft pending user review | 2026-12-24 | Source: user decision to add refresh and refresh_global to V4.5 FWK. This document is design only and authorizes no implementation.
+Status: implemented (user approved “先按照这个标准实现” on 2026-12-24) | 2026-12-24 | Source: user decision to add refresh and refresh_global to V4.5 FWK.
 
 ## User decisions
 
@@ -14,7 +14,7 @@ Status: design draft pending user review | 2026-12-24 | Source: user decision to
 
 ## Status and non-goals
 
-This draft defines a new V4.5 FWK capability beside the doctor described in [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md). Its status is design draft pending user review: it is neither frozen nor implemented, and this step changes no product code, test, configuration, installation, or real data, memory, or rule.
+This document defines a new V4.5 FWK capability beside the doctor described in [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md). Its status is implemented: both open points follow the draft's recommended direction (include terms with per-entry retirement; `refresh_global` has the same caller scope as the existing memory tools). Actual landing points and verification are recorded in “Implementation record” at the end.
 
 The first version adds no UI, slash command, RPC, or confirmation card. Whether a command is added later is a separate decision.
 
@@ -62,7 +62,7 @@ Evidence is a host-recorded session event referenced by `sessionId`, `seq`, and 
 |---|---|---|
 | A later real user correction or explicit repeal directed at the entry | rules, skills, terms, global memory entries, conventions, and facts | Host-recorded event with `role: 'user'` and real-human source `source.kind: 'user'`; the new rule, skill, memory, or user instruction must exist and be verifiable |
 | A successful observation by the owning domain tool | terms and global memory entries declared as observable facts; the observed fact only | Host-recorded successful `tool/result` (`role: 'tool'`, not an error) from the owning domain tool showing that the observed fact no longer holds; never rules, skills, conventions, or user preferences |
-| Assistant message, model inference, the old entry's own provenance, another model summary, or another agent's message | none | Insufficient by itself |
+| Assistant message, model inference, the old entry's own source, another model summary, or another agent's message | none | Insufficient by itself |
 
 A user-role event produced by injection (goal continuation, cron notice, file-change notice, skill content, or another agent's relay) is not a real user statement for the first row. Only the source recorded by the host decides the rows; the text of an event cannot promote itself into user evidence.
 
@@ -169,15 +169,23 @@ This document does not claim any of these primitives exists.
 
 ## Open points for user confirmation
 
-- Terms in the first version: the draft proposes including current `terms.md` entries with per-entry retirement; the alternative is to keep terms out of the first version and report the domain as not managed yet. Recommended: include.
-- Caller scope of `refresh_global`: whether any root agent in a workspace session may call it as it may call the memory tools today, or only a restricted role (for example the super agent). Recommended: the same callers as the existing memory tools, with candidates still bound to the proposing session.
+- Terms are included in the first version: current `terms.md` entries retire per entry (decided).
+- `refresh_global` caller scope matches the existing memory tools (root agents; subagents cannot call it), with candidates bound to the proposing user, session, and workspace (decided).
 
 ## Verification plan for implementation
 
-This document implements and tests nothing. A future implementation is verified only by these checks, each backed by a test or gate result:
+The implementation is verified by these checks, each backed by a test or gate result:
 
 - Protocol: `scan` and `propose` leave workspace and home byte-identical; `propose` returns a candidate id and exact preview without touching active entries; `apply` rejects candidate ids from another session, user, workspace, or process, and expired or replayed ids; each id takes effect once.
-- Evidence: forged sessionId, seq, excerpt, time, role, or source is refused; an injected user-role message is not a real user statement; assistant self-report, model summary, old provenance, and another agent's message are insufficient; tool observation retires only a declared observable fact or term, never a rule, skill, convention, or preference; evidence earlier than the target and missing newer knowledge are refused.
+- Evidence: forged sessionId, seq, excerpt, time, role, or source is refused; an injected user-role message is not a real user statement; assistant self-report, model summary, an old source, and another agent's message are insufficient; tool observation retires only a declared observable fact or term, never a rule, skill, convention, or preference; evidence earlier than the target and missing newer knowledge are refused.
 - Concurrency and partial failure: a target changed after propose gives `stale` with no write; failed archive leaves the target active; archive success with retire conflict reports partial state and keeps the archive; a crash between steps leaves the manifest and archive readable; a second apply of the same id writes nothing; a read-only session is refused on apply.
 - Scope and protection: cross-workspace references, raw paths, `..`, and globs are refused; non-managed content is never listed or changed; refresh cannot touch its own archive or audit; refresh_global never targets `GLOBAL.archive.md`; a rule or skill is never retired on tool observation, another agent's message, or model assertion alone, and a later real user decision to retire it succeeds.
 - Availability: an unmounted domain and a mounted domain whose read fails produce different explicit results; FWK without the memory provider registers no `refresh_global` and does not import memory; a missing evidence reader makes `propose` fail explicitly.
+
+## Implementation record
+
+- Shared kernel: `packages/uitstalie/refresh-core` (`@deepseek-ai/dsh-refresh-core`) owns scan projection, in-memory candidates and lifecycle, evidence verification, and immutable archive/audit helpers; it never imports memory.
+- Workspace tool: `packages/uitstalie/refresh` (`@deepseek-ai/dsh-refresh`) is mounted by the FWK core bundle's `refresh` row; `store-atom` adds `listRules`/`listSkills` and optional `FileSystem.modifiedAt`; `workspace-tools` provides `ctx.workspaceTerms` for conditional per-entry retirement. Workspace/agent deliveries are marked in dsh-llm and dsh-session-controller as `source.kind: 'workspace-message'`, no longer impersonating genuine human input.
+- Global tool: the memory provider registers `refresh_global`, adding `listActiveGlobalEntries`, `appendGlobalArchiveForRefresh` (reason `refresh` plus runId/candidate detail and read-back verification), `retireGlobalEntryConditional` (non-retrying active-entry conditional removal), and audits under `$DSH_HOME/memory/refresh/audit/<runId>/`; existing `forgetGlobalEntries` keeps its behavior and is not called by refresh.
+- Archive and audit: workspace `.dsh/refresh/archive/<runId>/<candidateId>/` and `.dsh/refresh/audit/<runId>/`; every write is a conditional create (`createIfAbsent`), archives are read back and content digest verified before retirement, and per-item results are separate from step checkpoints so the last completed step and restore location are reported truthfully.
+- Verification: new `packages/uitstalie/refresh/tests/refresh.spec.ts` (10 tests) and `packages/uitstalie/memory/tests/refresh-global.spec.ts` (5 tests) pass; related existing store-atom, memory provider, and workspace-tools message/delivery/governance regression tests pass; `tsc -b tsconfig.host.json` passes; detailed commands and results are in the commit receipt.

@@ -22,6 +22,7 @@ import type { Config, MemorySettings } from './config.ts'
 import { registerMemoryCommands } from './commands.ts'
 import { MEMORY_PROMPT_SECTION } from './prompt.ts'
 import { memoryTools } from './tools.ts'
+import { createRefreshGlobalTool } from './refresh-global.ts'
 
 export const name = 'memory'
 /** The organizer and the `.dsh` store; global memory reads no session state. */
@@ -153,17 +154,21 @@ export {
   GLOBAL_MEMORY_TOPICS,
   GlobalMemoryError,
   appendGlobalArchive,
+  appendGlobalArchiveForRefresh,
   classifyMemoryText,
   createGlobalArchiveDocument,
   createGlobalMemoryDocument,
   forgetGlobalEntries,
   globalMemoryEntryId,
+  globalMemoryArchivePath,
   globalMemoryPath,
+  listActiveGlobalEntries,
   normalizeEntryText,
   parseGlobalArchiveDocument,
   parseGlobalMemoryDocument,
   readGlobalMemory,
   readGlobalMemoryArchive,
+  retireGlobalEntryConditional,
   renderGlobalArchiveDocument,
   renderGlobalMemoryDocument,
   renderSearchValue,
@@ -178,6 +183,10 @@ export type {
   GlobalMemoryDocument,
   GlobalMemoryEntry,
   GlobalMemoryErrorCode,
+  GlobalMemoryListedEntry,
+  GlobalMemoryListSnapshot,
+  GlobalMemoryRetireInput,
+  GlobalMemoryRetireResult,
   GlobalMemoryForgetFilter,
   GlobalMemoryForgetResult,
   GlobalMemoryRead,
@@ -189,6 +198,12 @@ export type {
   MemoryClassification,
   MemoryFactClass,
 } from './global-memory.ts'
+export {
+  GLOBAL_ENTRY_REF_PREFIX,
+  createGlobalRefreshAdapter,
+  createRefreshGlobalTool,
+  globalEntryRef,
+} from './refresh-global.ts'
 export {
   MemoryMigrationError,
   applyMemoryMigration,
@@ -242,13 +257,15 @@ export type {
  *   or when the capability id is already registered.
  */
 export function apply(ctx: Context, config: Config): void {
-  readSettings(config)
+  const settings = readSettings(config)
+  const refreshGlobal = createRefreshGlobalTool(ctx, { candidateTtlMs: settings.refreshCandidateTtlMs })
+  ctx.effect(() => () => { refreshGlobal.dispose() }, 'memory.refresh-candidates()')
   const registration = ctx.dafeiyu.register({
     id: 'memory',
     create: (): Contribution => ({
       scope: 'all',
       promptSections: (agent: Agent) => (agent.role ?? 'agent') === 'subagent' ? [] : [MEMORY_PROMPT_SECTION],
-      tools: () => memoryTools(ctx),
+      tools: () => memoryTools(ctx, { refreshGlobalTool: refreshGlobal.tool }),
     }),
   })
   ctx.effect(() => registration, 'memory.register()')
@@ -294,5 +311,6 @@ function readSettings(config: Config): MemorySettings {
     filesTtlDays: current(config.filesTtlDays),
     supersessionMinSharedTags: current(config.supersessionMinSharedTags),
     summarizeEveryTurns: current(config.summarizeEveryTurns),
+    refreshCandidateTtlMs: current(config.refreshCandidateTtlMs),
   })
 }

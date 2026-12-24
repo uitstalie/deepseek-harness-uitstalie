@@ -2055,7 +2055,13 @@ async function flushQueuedMessages(
           try {
             agent.inject(createUserMessage({
               content: [{ type: 'text', text: header }, { type: 'text', text: message.text }],
-              source: { kind: 'user' },
+              source: {
+                kind: 'workspace-message',
+                messageId: message.messageId,
+                sourceSessionId: message.sourceSessionId,
+                ...message.sourceRole === undefined ? {} : { sourceRole: message.sourceRole },
+                ...message.taskId === undefined ? {} : { taskId: message.taskId },
+              },
             }))
           } catch (error: unknown) {
             ctx.logger.warn(

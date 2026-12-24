@@ -618,6 +618,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-models-dev` | yes | models.dev catalog and host route service: cached catalog lookup, provider defaults, draft validation, materialization, conditional route/credential batch commit, and the models_route agent tool |
 | `@deepseek-ai/dsh-persona-card` | yes | Assistant persona cards: the persona/v1 format, a pure validator and renderer, and a safe Character Card V2/V3 JSON importer |
 | `@deepseek-ai/dsh-personality` | yes | Personality capability provider: the global PERSONALITY.md profile, output-style and writing-rules configuration, three stable system-prompt sections, and the read-only personality_analyze plus root-only personality_apply tool owning both global personality files |
+| `@deepseek-ai/dsh-refresh` | yes | FWK refresh agent tool: read-only scan, evidence-validated propose, and archive-first conditional retire for current workspace rules, skills, and terms |
 | `@deepseek-ai/dsh-store-atom` | yes | The .dsh store atom: the dshStore base interface with project-root discovery, path confinement, namespace authoring checks, and version-guarded reads and writes |
 | `@deepseek-ai/dsh-system-environment` | yes | The host environment atom: one provider for platform facts, path spelling and comparison rules, environment lookup, and the user and Harness home directories |
 | `@deepseek-ai/dsh-token-calculator` | no | DeepSeek V4 token calculator: an offline byte-level BPE tokenizer and the count_tokens tool for budgeting prompts |

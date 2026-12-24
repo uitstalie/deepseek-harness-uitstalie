@@ -56,7 +56,8 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
-| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt | Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace. |
+| `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
+| `@deepseek-ai/dsh-refresh` | `refresh` | `ctx.tools`, `ctx.dafeiyu` | `archive `.dsh/refresh/archive/<runId>/<candidateId>/``, `audit `.dsh/refresh/audit/<runId>/``, `rules/skills/terms active retirement`, `tool/call`, `tool/result` | `refresh`: exempt | FWK workspace refresh: one agent tool with action scan\|propose\|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes. |
 | `@deepseek-ai/dsh-models-dev` | `models_route` | `ctx.tools`, `ctx.modelsDev`, `ctx.settings and ctx.credentials for save` | `tool/call`, `llm-pi-ai settings namespace on save`, `one-time credential references on save`, `tool/result` | `models_route`: exempt | The `models_route` tool exposes the host route service: list catalog providers/models, request a host-owned default draft, validate/preview a draft batch read-only, or save new routes and missing one-time credentials with conditional settings/credential writes and rollback. It never accepts a one-time apiKey through tool arguments and never returns credential values. |
 | `@deepseek-ai/dsh-tool-writing-lint` | `writing_lint` | `ctx.tools` | `tool/call`, `tool/result` | `writing_lint`: read | - |
 | `@deepseek-ai/dsh-agent-loop` | `intent_check`, `intent_heuristic` | `ctx.tools`, `ctx.systemPrompt`, `a calling Agent session for intent_check without text` | `tool/call`, ``$DSH_HOME/data/agent-loop/intent-heuristics.json``, `tool/result` | `intent_check`: read<br>`intent_heuristic`: exempt | The preset-mounted `@deepseek-ai/dsh-agent-loop/intent-contract` row registers the read-only classifier and the user-level heuristic store editor together with its static `harness:intent-contract` prompt section; a preset that mounts the row must keep both tools visible in its tool face. |
@@ -5199,7 +5200,187 @@ Record one cross-workspace fact or convention in the global memory store (`$DSH_
 
 Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
 
-Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.
+### `refresh_global`
+
+Maintain active global memory (`$DSH_HOME/memory/GLOBAL.md`) by retiring obsolete active entries. Same caller scope as the other memory tools. Actions: `scan` lists only active entries with stable id+topic references, document version, text digest, creation time, summary, and availability; `propose` validates host session-event evidence and returns an opaque single-use candidate id with exact preview; `apply` archives selected entries into the existing GLOBAL.archive.md with reason `refresh` and run/candidate detail, verifies the archive, then conditionally removes the active entry without retry, writing immutable audits and reporting retired/stale/failed/not_attempted per item. Archived entries, GLOBAL.archive.md, and audit files are never targets; conventions and preferences require a later direct real-user decision, and tool observations can retire only declared observable term or global-memory facts.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
+      "enum": [
+        "scan",
+        "propose",
+        "apply"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
+    },
+    "category": {
+      "type": "string",
+      "description": "`propose`: declared category of the target knowledge.",
+      "enum": [
+        "fact",
+        "convention",
+        "preference"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "seq",
+          "excerpt"
+        ]
+      }
+    },
+    "newKnowledge": {
+      "type": "string",
+      "description": "`propose`: optional stable reference to newer current knowledge."
+    },
+    "candidateIds": {
+      "type": "array",
+      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/memory/src/tools.ts`](../packages/uitstalie/memory/src/tools.ts)
+
+Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal.
+
+<a id="deepseek-aidsh-refresh"></a>
+
+## `@deepseek-ai/dsh-refresh`
+
+### `refresh`
+
+Maintain the knowledge used from the caller's current workspace by retiring obsolete managed entries. Actions: `scan` lists active rules, skills, and terms read-only with stable references, versions, content digests, effective times, summaries, and per-domain availability; `propose` validates host session-event evidence for retiring one scanned target and returns an opaque single-use candidate id with an exact preview; `apply` conditionally retires selected candidate ids after archiving the original, writing an immutable audit trail and reporting per-item retired/stale/failed/not_attempted. It never accepts raw paths, wildcards, parent segments, or another workspace, never edits or rewrites text, never touches global memory or archives/audits as targets, and never retires rules, skills, conventions, or preferences on tool observation or model judgment alone. `doctor` remains separate and read-only.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "`scan` lists managed active entries read-only, `propose` previews one retirement candidate, `apply` executes selected candidate ids.",
+      "enum": [
+        "scan",
+        "propose",
+        "apply"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "description": "`propose`: stable target reference returned by scan (never a raw path or wildcard)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "`propose`: short agent judgment explaining why the target is obsolete (labelled agent judgment)."
+    },
+    "category": {
+      "type": "string",
+      "description": "`propose`: declared category of the target knowledge.",
+      "enum": [
+        "fact",
+        "convention",
+        "preference"
+      ]
+    },
+    "evidence": {
+      "type": "array",
+      "description": "`propose`: host session events supporting retirement (sessionId, seq, exact excerpt; optional claimed time/role/sourceKind).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "seq": {
+            "type": "integer"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "seq",
+          "excerpt"
+        ]
+      }
+    },
+    "newKnowledge": {
+      "type": "string",
+      "description": "`propose`: optional stable reference to newer current knowledge."
+    },
+    "candidateIds": {
+      "type": "array",
+      "description": "`apply`: selected candidate ids from this same user, session, and workspace; each id works once.",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
+
+FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.
 
 <a id="deepseek-aidsh-models-dev"></a>
 

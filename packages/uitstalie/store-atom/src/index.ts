@@ -8,6 +8,8 @@ export {
   normalizeStorePath,
   PROJECTS_DIRECTORY,
   renderProjectionDocument,
+  RULES_NAMESPACE_PATTERN,
+  SKILLS_NAMESPACE_PATTERN,
   resolveSessionStorePolicy,
   resolveStoreTarget,
   skillFrontmatterName,

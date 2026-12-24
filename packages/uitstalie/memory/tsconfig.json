@@ -51,6 +51,9 @@
       "path": "../store-atom"
     },
     {
+      "path": "../refresh-core"
+    },
+    {
       "path": "../../util/home-paths"
     }
   ]

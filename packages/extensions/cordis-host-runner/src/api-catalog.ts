@@ -1727,6 +1727,18 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the retained rule files and set digest.',
       },
       {
+        signature: 'listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>',
+        description: 'List every managed rule file under the caller workspace\'s `.dsh/rules` with observed store versions, exact content SHA-256, and write time. Never writes or creates the store root.',
+        parameters: [{ name: 'session', description: 'calling session whose project owns the store.' }, { name: 'options', description: 'cancellation.' }],
+        returns: 'managed rules in stable path order.',
+      },
+      {
+        signature: 'listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>',
+        description: 'List every managed skill document under the caller workspace\'s `.dsh/skills` with observed store versions, exact content SHA-256, and write time. Never writes or creates the store root.',
+        parameters: [{ name: 'session', description: 'calling session whose project owns the store.' }, { name: 'options', description: 'cancellation.' }],
+        returns: 'managed skills in stable path order.',
+      },
+      {
         signature: 'queryAt(projectRoot: string, path: string, options?: { readonly signal?: AbortSignal }): Promise<StoreQueryResult>',
         description: 'Query one target below a workspace root\'s store without a Session.',
         parameters: [{ name: 'projectRoot', description: 'canonical workspace root.' }, { name: 'path', description: 'store-relative path.' }, { name: 'options', description: 'cancellation.' }],
@@ -2825,6 +2837,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Return target metadata, or `undefined` when the target does not exist.',
         parameters: [{ name: 'target', description: 'the resolved target to stat.' }, { name: 'signal', description: 'aborts the metadata round-trip.' }],
         returns: 'metadata only, never content; undefined for an absent target.',
+      },
+      {
+        signature: 'modifiedAt(target: FsTarget, signal?: AbortSignal): Promise<string | undefined>',
+        description: 'Return the last content-modification instant of a target when the backend can report a trustworthy wall-clock time. Metadata-only reads never write.',
+        parameters: [{ name: 'target', description: 'the resolved target to inspect.' }, { name: 'signal', description: 'aborts the metadata round-trip.' }],
+        returns: 'ISO-8601 modification time, or undefined when unavailable.',
       },
       {
         signature: 'abstract lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined>',
@@ -7276,6 +7294,31 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'workspaceTerms',
+    summary: 'Service provided by workspace-tools for optional FWK refresh consumption.',
+    description: 'Service provided by workspace-tools for optional FWK refresh consumption.',
+    methods: [
+      {
+        signature: 'list(session: Session, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot>',
+        description: 'List active terms with versions and digests without writing.',
+        parameters: [{ name: 'session', description: 'calling session whose workspace owns `terms.md`.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'the terms snapshot.',
+      },
+      {
+        signature: 'read(session: Session, term: string, signal?: AbortSignal): Promise<WorkspaceTermState | undefined>',
+        description: 'Re-read one active term by key.',
+        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'term', description: 'term key.' }, { name: 'signal', description: 'cancellation.' }],
+        returns: 'current state, or undefined when absent.',
+      },
+      {
+        signature: 'retire(session: Session, input: WorkspaceTermRetireInput, signal?: AbortSignal): Promise<WorkspaceTermRetireResult>',
+        description: 'Conditionally remove one term line under the expected document version and digests.',
+        parameters: [{ name: 'session', description: 'calling session.' }, { name: 'input', description: 'term key and expected version/digests.' }, { name: 'signal', description: 'cancellation and write policy.' }],
+        returns: 'retired, stale, or failed.',
+      },
+    ],
+  },
+  {
     key: 'worktrees',
     summary: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived.',
     description: 'Creates retained Git worktrees under the mounted filesystem and sandbox providers, moves Sessions into and out of them, records each creation and entry in the Session log, and reclaims a clean, unreferenced checkout when the Session that created it is archived. A worktree is a directory on this machine, so the service refuses with `WORKTREE_HOST_UNSUPPORTED` a creation or entry while the Session\'s tool calls run on an execution host, and the selection of an execution host while the Session\'s directory is in a worktree its log records.',
@@ -9986,7 +10029,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'FileSystem',
-    declaration: 'export abstract class FileSystem extends Service {\n    constructor(ctx: Context);\n    watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;\n    get sandboxMode(): SandboxMode | undefined;\n    abstract resolve(path: string, opts?: {\n        cwd?: string;\n        signal?: AbortSignal;\n    }): Promise<FsTarget>;\n    abstract processPath(target: FsTarget): string;\n    processPathFromHostPath(hostPath: string): string | undefined;\n    abstract fileUrl(target: FsTarget): string;\n    abstract contains(parent: FsTarget, child: FsTarget): boolean;\n    abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;\n    abstract lstat(path: string, opts?: {\n        cwd?: string;\n    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;\n    abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;\n    abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;\n    abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;\n    abstract readByteRange(target: FsTarget, range: {\n        offset: number;\n        length: number;\n    }, signal?: AbortSignal): Promise<Uint8Array>;\n    abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;\n    abstract writeText(target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise< /* …truncated — full shape in source */',
+    declaration: 'export abstract class FileSystem extends Service {\n    constructor(ctx: Context);\n    watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;\n    get sandboxMode(): SandboxMode | undefined;\n    abstract resolve(path: string, opts?: {\n        cwd?: string;\n        signal?: AbortSignal;\n    }): Promise<FsTarget>;\n    abstract processPath(target: FsTarget): string;\n    processPathFromHostPath(hostPath: string): string | undefined;\n    abstract fileUrl(target: FsTarget): string;\n    abstract contains(parent: FsTarget, child: FsTarget): boolean;\n    abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;\n    modifiedAt(target: FsTarget, signal?: AbortSignal): Promise<string | undefined>;\n    abstract lstat(path: string, opts?: {\n        cwd?: string;\n    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;\n    abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;\n    abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;\n    abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;\n    abstract readByteRange(target: FsTarget, range: {\n        offset: number;\n        length: number;\n    }, signal?: AbortSignal): Promise<Uint8Array>;\n    abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;\n    abstract writeText(target: FsTarget, content: string, expected?: F /* …truncated — full shape in source */',
   },
   {
     name: 'FileUploadReceiptId',
@@ -11690,7 +11733,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'MessageSourceMap',
-    declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
+    declaration: 'export interface MessageSourceMap {\n    user: {\n        kind: \'user\';\n    };\n    \'workspace-message\': WorkspaceMessageSource;\n    model: ModelMessageSource;\n    tool: ToolMessageSource;\n    \'system-prompt\': SystemPromptMessageSource;\n}',
   },
   {
     name: 'ModDefinition',
@@ -14217,6 +14260,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type StoreEntryKind = \'file\' | \'directory\' | \'other\';',
   },
   {
+    name: 'StoreListedEntry',
+    declaration: 'export interface StoreListedEntry {\n    readonly path: string;\n    readonly version: string;\n    readonly sha256: string;\n    readonly effectiveAt: string | null;\n    readonly summary: string;\n    readonly text: string;\n}',
+  },
+  {
     name: 'StoreObservedWriteOptions',
     declaration: 'export interface StoreObservedWriteOptions extends StoreCallOptions {\n    expected?: string;\n}',
   },
@@ -15505,6 +15552,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface WorkspaceInsertSessionBeforeRequest {\n    readonly workspaceId: WorkspaceId;\n    readonly sessionId: SessionId;\n    readonly beforeSessionId?: SessionId;\n}',
   },
   {
+    name: 'WorkspaceMessageSource',
+    declaration: 'export interface WorkspaceMessageSource {\n    kind: \'workspace-message\';\n    messageId?: string;\n    sourceSessionId?: string;\n    sourceRole?: string;\n    taskId?: string;\n}',
+  },
+  {
     name: 'WorkspaceOrderValue',
     declaration: 'export interface WorkspaceOrderValue {\n    readonly workspaceIds: readonly WorkspaceId[];\n}',
   },
@@ -15519,6 +15570,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WorkspaceRenameRequest',
     declaration: 'export interface WorkspaceRenameRequest {\n    readonly workspaceId: WorkspaceId;\n    readonly title: string;\n}',
+  },
+  {
+    name: 'WorkspaceTermRetireInput',
+    declaration: 'export interface WorkspaceTermRetireInput {\n    readonly term: string;\n    readonly expectedVersion: string;\n    readonly expectedLineSha256: string;\n    readonly expectedDocumentSha256: string;\n}',
+  },
+  {
+    name: 'WorkspaceTermRetireResult',
+    declaration: 'export interface WorkspaceTermRetireResult {\n    readonly status: \'retired\' | \'stale\' | \'failed\';\n    readonly path: string;\n    readonly detail?: string;\n    readonly code?: string;\n}',
+  },
+  {
+    name: 'WorkspaceTermsSnapshot',
+    declaration: 'export interface WorkspaceTermsSnapshot {\n    readonly exists: boolean;\n    readonly path: string;\n    readonly version?: string;\n    readonly documentSha256?: string;\n    readonly text: string;\n    readonly entries: readonly WorkspaceTermState[];\n}',
+  },
+  {
+    name: 'WorkspaceTermState',
+    declaration: 'export interface WorkspaceTermState {\n    readonly term: string;\n    readonly target: string;\n    readonly evidence: string;\n    readonly confirmed: string;\n    readonly line: string;\n    readonly lineSha256: string;\n    readonly effectiveAt: string | null;\n    readonly summary: string;\n}',
   },
   {
     name: 'WorkspaceUnarchiveSessionRequest',

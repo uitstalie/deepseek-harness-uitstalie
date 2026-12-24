@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/knowledge-refresh-and-refresh-global.md
 /knowledge-refresh-and-global-memory-refresh:
-  en: 2e54e677e6620f4c
-  zh: 906841dd11a97fc4
+  en: 579e2b81afa430e9
+  zh: 2d2478dd8797c646
 /knowledge-refresh-and-global-memory-refresh/user-decisions:
   en: 23879e0ce0b4c24e
   zh: 76a0b39aa7c8e22c
 /knowledge-refresh-and-global-memory-refresh/status-and-non-goals:
-  en: 0baf2c85f7935475
-  zh: 76553b4297123a09
+  en: 2081b6d437fbe968
+  zh: 9ab06c7bffde3096
 /knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals:
   en: 202e60da9fadcecc
   zh: 927a0ced9cc2180f
@@ -27,7 +27,7 @@
   en: 05bbb8b4e3bac058
   zh: 8fecc83d2f5be2e0
 /knowledge-refresh-and-global-memory-refresh/evidence-and-judgment-strength/accepted-evidence:
-  en: dc98422d7aab7353
+  en: b9de68cbb2e98455
   zh: 10ee8bc50eaea765
 /knowledge-refresh-and-global-memory-refresh/evidence-and-judgment-strength/when-retirement-is-allowed:
   en: 8855ad4a7db28834
@@ -78,8 +78,11 @@
   en: 2b93c7cc4dadc52a
   zh: f45ef8fe05ef3f5a
 /knowledge-refresh-and-global-memory-refresh/open-points-for-user-confirmation:
-  en: bb0f8773dabea74e
-  zh: 5d9817d71383cd7c
+  en: 8be319cf82069c3a
+  zh: e515a1f326cdb610
 /knowledge-refresh-and-global-memory-refresh/verification-plan-for-implementation:
-  en: 0a253507deab148d
-  zh: 0a758917f971bd35
+  en: cff42d4927abc0c8
+  zh: df2a873e8215e0c4
+/knowledge-refresh-and-global-memory-refresh/implementation-record:
+  en: ad93c71c7fbfd21a
+  zh: b434bd3ba4d476f1

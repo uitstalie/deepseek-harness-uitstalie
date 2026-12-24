@@ -77,6 +77,7 @@ import * as TokenCalculator from '@deepseek-ai/dsh-token-calculator'
 import * as Memory from '@deepseek-ai/dsh-memory'
 import ModelsDevCatalog from '@deepseek-ai/dsh-models-dev'
 import * as Doctor from '@deepseek-ai/dsh-doctor'
+import * as Refresh from '@deepseek-ai/dsh-refresh'
 // END uitstalie-k3
 import TerminalSessionService from '@deepseek-ai/dsh-terminal'
 import * as ToolPty from '@deepseek-ai/dsh-tool-terminal'
@@ -984,7 +985,22 @@ const TOOL_PACKAGES: ToolPackage[] = [
       })
     },
     note:
-      'Three global-only memory tools: write, search, and forget. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace.',
+      'Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-refresh',
+    dir: 'refresh',
+    source: 'packages/uitstalie/refresh/src/index.ts',
+    requires: ['ctx.tools', 'ctx.dafeiyu'],
+    writes: ['archive `.dsh/refresh/archive/<runId>/<candidateId>/`', 'audit `.dsh/refresh/audit/<runId>/`', 'rules/skills/terms active retirement', 'tool/call', 'tool/result'],
+    async mount(ctx) {
+      await mountCatalogOrganizerAgent(ctx, 'tool-catalog-refresh', async (inner) => {
+        await inner.plugin(Dafeiyu)
+        await inner.plugin(Refresh)
+      })
+    },
+    note:
+      'FWK workspace refresh: one agent tool with action scan|propose|apply over current-workspace rules, skills, and terms. It never accepts raw paths, wildcards, cross-workspace targets, global memory targets, or archive/audit targets; evidence comes from host session events through sessionQuery, and retirement archives and verifies first then conditionally deletes.',
   },
   {
     pkg: '@deepseek-ai/dsh-models-dev',

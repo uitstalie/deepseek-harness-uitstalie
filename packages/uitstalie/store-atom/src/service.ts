@@ -12,6 +12,7 @@
  */
 
 import { dirname, join, resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import { canonicalPath } from '@deepseek-ai/dsh-sandbox'
@@ -27,6 +28,7 @@ import {
   SKILLS_NAMESPACE_PATTERN,
   isMemoryPath,
   isRulesPath,
+  RULES_NAMESPACE_PATTERN,
   skillFrontmatterName,
   validateNamespaceContent,
 } from './namespaces.ts'
@@ -149,6 +151,22 @@ export interface StoreReadResult {
   version?: string
 }
 
+/** One listed managed rule or skill with its observed version and write time. */
+export interface StoreListedEntry {
+  /** `.dsh`-relative path such as `rules/api.md` or `skills/demo/SKILL.md`. */
+  readonly path: string
+  /** Store version observed for the file, usable as `deleteRule`/`deleteSkill` expected. */
+  readonly version: string
+  /** SHA-256 of the exact file text bytes. */
+  readonly sha256: string
+  /** Effective write time bound to the observed version, or null when unavailable. */
+  readonly effectiveAt: string | null
+  /** First non-empty line as a short summary. */
+  readonly summary: string
+  /** Exact full file text. */
+  readonly text: string
+}
+
 /**
  * The `.dsh` base interface. Every method addresses one of two roots — the
  * user's `$DSH_HOME` (`global`) or the session workspace's `.dsh` (`workspace`,
@@ -185,6 +203,24 @@ export interface DshStore {
    * @returns the retained rule files and set digest.
    */
   scanRules(projectRoot: string, options: { readonly maxSourceBytes: number; readonly signal?: AbortSignal }): Promise<RulesScan>
+  /**
+   * List every managed rule file under the caller workspace's `.dsh/rules` with
+   * observed store versions, exact content SHA-256, and write time. Never writes
+   * or creates the store root.
+   * @param session - calling session whose project owns the store.
+   * @param options - cancellation.
+   * @returns managed rules in stable path order.
+   */
+  listRules(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
+  /**
+   * List every managed skill document under the caller workspace's `.dsh/skills`
+   * with observed store versions, exact content SHA-256, and write time. Never
+   * writes or creates the store root.
+   * @param session - calling session whose project owns the store.
+   * @param options - cancellation.
+   * @returns managed skills in stable path order.
+   */
+  listSkills(session: Session, options?: StoreCallOptions): Promise<StoreListedEntry[]>
   /**
    * Query one target below a workspace root's store without a Session.
    * @param projectRoot - canonical workspace root.
@@ -406,6 +442,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
   const prepared = new WeakSet<Session>()
   let globalRoot: string | undefined
   let globalPrepared = false
+  const writeTimes = new Map<string, { readonly version: string; readonly at: string }>()
 
   // Domain-level serialization for rules/skills mutations per store root. A
   // promise chain serializes the validate/scan/persist sequence inside this
@@ -606,6 +643,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
       const outcome = intent.kind === 'create'
         ? await writeText(target, content, { kind: 'createIfAbsent' }, signal, policy)
         : await writeText(target, content, { kind: 'replaceIfVersion', version: FsVersion(intent.expected) }, signal, policy)
+      writeTimes.set(`${root}\u0000${displayPath}`, { version: String(outcome.version), at: new Date().toISOString() })
       return { path: displayPath, version: outcome.version }
     } catch (error: unknown) {
       if (!(error instanceof FsError)) throw error
@@ -713,6 +751,7 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     const target = await ctx.fs.resolve(resolveStoreTarget(root, normalized, under), resolveOptions)
     try {
       await deleteFile(target, { version: FsVersion(expected) }, signal, policyFor(scope, session))
+      writeTimes.delete(`${root}\u0000${displayPath}`)
     } catch (error: unknown) {
       if (error instanceof FsError && error.code === 'FS_STALE_VERSION') {
         const current = await ctx.fs.stat(target, signal).catch(() => undefined)
@@ -797,6 +836,71 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
     validateNamespaceContent(displayPath, text)
   }
 
+  /**
+   * List managed rule or skill files with observed versions and write times.
+   * @param namespace - `rules` or `skills`.
+   * @param session - calling session.
+   * @param options - cancellation.
+   * @returns sorted managed entries.
+   */
+  const listAuthored = async (
+    namespace: 'rules' | 'skills',
+    session: Session,
+    options: StoreCallOptions = {},
+  ): Promise<StoreListedEntry[]> => {
+    const root = await rootFor('workspace', session, options.signal)
+    const directoryPath = join(root, namespace)
+    const directory = await ctx.fs.resolve(directoryPath, options.signal === undefined ? {} : { signal: options.signal })
+    const info = await ctx.fs.stat(directory, options.signal)
+    if (info === undefined) return []
+    if (info.type !== 'directory') {
+      throw /* plain-error: legacy */ new Error(`managed ${namespace} path .dsh/${namespace} is not a directory`)
+    }
+    const found: { path: string; target: FsTarget }[] = []
+    const visit = async (parent: FsTarget, prefix: string, depth: number): Promise<void> => {
+      if (depth > 16) return
+      const entries = await ctx.fs.listDir(parent, options.signal)
+      for (const entry of [...entries].sort((left, right) => left.name.localeCompare(right.name))) {
+        const relative = prefix.length === 0 ? entry.name : `${prefix}/${entry.name}`
+        const displayPath = `${namespace}/${relative}`
+        if (entry.type === 'directory') {
+          await visit(entry.target, relative, depth + 1)
+          continue
+        }
+        if (entry.type !== 'file') continue
+        if (namespace === 'rules' && !RULES_NAMESPACE_PATTERN.test(displayPath)) continue
+        if (namespace === 'skills' && !SKILLS_NAMESPACE_PATTERN.test(displayPath)) continue
+        found.push({ path: displayPath, target: entry.target })
+      }
+    }
+    await visit(directory, '', 0)
+    const result: StoreListedEntry[] = []
+    for (const candidate of found) {
+      const fileInfo = await ctx.fs.stat(candidate.target, options.signal)
+      if (fileInfo === undefined || fileInfo.type !== 'file') continue
+      const text = await ctx.fs.readText(candidate.target, options.signal)
+      const version = String(fileInfo.version)
+      const recorded = writeTimes.get(`${root}\u0000${candidate.path}`)
+      let effectiveAt: string | null = null
+      if (recorded !== undefined && recorded.version === version) {
+        effectiveAt = recorded.at
+      } else {
+        const modified = await ctx.fs.modifiedAt(candidate.target, options.signal)
+        effectiveAt = modified === undefined ? null : modified
+      }
+      const firstLine = text.split(/\r?\n/u).map(line => line.trim()).find(line => line.length > 0) ?? ''
+      result.push({
+        path: candidate.path,
+        version,
+        sha256: createHash('sha256').update(text, 'utf8').digest('hex'),
+        effectiveAt,
+        summary: firstLine.slice(0, 160),
+        text,
+      })
+    }
+    return result.sort((left, right) => left.path.localeCompare(right.path))
+  }
+
   return {
     directoryName: STORE_DIR_NAME,
     normalizePath: (path: string): string => normalizeStorePath(path).displayPath,
@@ -807,6 +911,8 @@ export function createDshStore(ctx: Context, ensureRoot: boolean, mutations?: St
       maxSourceBytes: options.maxSourceBytes,
       ...options.signal === undefined ? {} : { signal: options.signal },
     }),
+    listRules: async (session, options = {}) => await listAuthored('rules', session, options),
+    listSkills: async (session, options = {}) => await listAuthored('skills', session, options),
     queryAt: async (projectRoot, path, options = {}) => {
       const normalized = normalizeStorePath(path)
       const target = resolveStoreTarget(join(projectRoot, STORE_DIR_NAME), normalized, under)

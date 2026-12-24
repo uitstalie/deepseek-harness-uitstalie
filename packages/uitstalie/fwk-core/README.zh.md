@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-`@deepseek-ai/dsh-uitstalie-fwk-core` 是合并后的 FWK core 自研内置插件 bundle。它的补丁把 `dafeiyu`、`doctor`、`ui-dafeiyu`、`system-environment`、`store-atom`、`tool-dsh-store`、`ui-tool-dsh-store` 与 `agent-instructions-plus` 八个内部包作为一个可移除 bundle 插入。该 bundle 没有自研 `dsh.bundle.requires` 依赖边，并在源码 tarball 内携带这八个包。Web 与 Desktop profile 默认安装并选中它；Headless、ACP 与 SDK 不默认安装。它的插件页只是 `.dsh` 存储设置与规则浏览器的外壳，没有能力列表或组织者开关。
+`@deepseek-ai/dsh-uitstalie-fwk-core` 是合并后的 FWK core 自研内置插件 bundle。它的补丁把 `dafeiyu`、`doctor`、`refresh`、`ui-dafeiyu`、`system-environment`、`store-atom`、`tool-dsh-store`、`ui-tool-dsh-store` 与 `agent-instructions-plus` 九个内部插件行作为一个可移除 bundle 插入；随包携带的共享库 `refresh-core` 为 `refresh` 与 memory bundle 的 `refresh_global` 提供中立刷新内核。该 bundle 没有自研 `dsh.bundle.requires` 依赖边，并在源码 tarball 内携带这些包。Web 与 Desktop profile 默认安装并选中它；Headless、ACP 与 SDK 不默认安装。它的插件页只是 `.dsh` 存储设置与规则浏览器的外壳，没有能力列表或组织者开关。
 
 ## 目录
 
@@ -26,6 +26,8 @@ kind: "package-bundle"
 该 bundle 声明 `dsh.bundle.patch`，不声明 `dsh.bundle.cleanup` 项。`.dsh` 规则、skills、projects、工作区记录、会话与用户项目文件都是共享用户数据，不是 bundle 自有清理路径；移除从不提供删除它们，唯一可选清理项是 profile 自有的 tarball 副本。
 
 `dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、工具、agent 或回合钩子、disposer 与作用域）。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
+
+`refresh` 通过共享 `refresh-core` 内核注册 FWK 拥有的工作区 `refresh` 工具（`scan`/`propose`/`apply`）；其内存候选与工具注册随 bundle 行的加载/卸载生命周期存在或撤下。`doctor` 保持不变且只读，从不调用 refresh。refresh 没有 UI、斜杠命令、RPC 或确认卡片，也没有自动清理钩子。
 
 **fwk-core 存储写默认条件写，无条件覆盖不是受支持路径。** `store-atom` 用 `createIfAbsent` 创建，只按观察到的 `expected` 版本走 `replaceIfVersion` 替换，文件删除也只按观察到的版本执行；规则与技能的撰写经过带校验与查重的领域原子，通用文件工具或原始 `ctx.fs` 变更不能绕过该边界。`workspace_index` 在写入任何生成文件或标记之前校验模型完整性：挂载的 `workspaceRegistry` 抛错或必需扫描失败时显式失败。
 

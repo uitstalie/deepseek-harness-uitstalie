@@ -134,9 +134,69 @@ export type ContextFormed =
  */
 export interface MessageSourceMap {
   user: { kind: 'user' }
+  'workspace-message': WorkspaceMessageSource
   model: ModelMessageSource
   tool: ToolMessageSource
   'system-prompt': SystemPromptMessageSource
+}
+
+/** Required source of a user-role message delivered from a workspace or agent. */
+export interface WorkspaceMessageSource {
+  kind: 'workspace-message'
+  /** Workspace message id when delivered by the workspace toolset. */
+  messageId?: string
+  /** Session that sent the message. */
+  sourceSessionId?: string
+  /** Role held by the sender. */
+  sourceRole?: string
+  /** Task the message reports on. */
+  taskId?: string
+}
+
+/** Trusted in-process origin marker that RPC JSON cannot carry. */
+export const TRUSTED_MESSAGE_ORIGIN = Symbol('dsh.llm.trusted-message-origin')
+
+/** Trusted origin payload attached to an in-process delivery request. */
+export interface TrustedMessageOrigin {
+  /** Delivered message id. */
+  readonly messageId?: string
+  /** Session that sent the message. */
+  readonly sourceSessionId?: string
+  /** Role held by the sender. */
+  readonly sourceRole?: string
+  /** Task the message reports on. */
+  readonly taskId?: string
+}
+
+/**
+ * Attach a non-enumerable trusted origin marker to an in-process prompt request.
+ * @param request - request object handed directly to the Session controller.
+ * @param origin - producer-owned details for the durable source.
+ */
+export function markTrustedMessageOrigin(request: object, origin: TrustedMessageOrigin): void {
+  Object.defineProperty(request, TRUSTED_MESSAGE_ORIGIN, { value: origin, enumerable: false, configurable: true })
+}
+
+/**
+ * Read the trusted in-process origin marker, if one was attached directly.
+ * @param request - request object.
+ * @returns the trusted origin, or undefined for an ordinary RPC prompt.
+ */
+export function trustedMessageOriginOf(request: object): TrustedMessageOrigin | undefined {
+  const value: unknown = Reflect.get(request, TRUSTED_MESSAGE_ORIGIN)
+  if (typeof value !== 'object' || value === null) return undefined
+  const record = value as Record<string, unknown>
+  const stringField = (key: string): string | undefined => typeof record[key] === 'string' ? record[key] : undefined
+  const origin: { messageId?: string; sourceSessionId?: string; sourceRole?: string; taskId?: string } = {}
+  const messageId = stringField('messageId')
+  const sourceSessionId = stringField('sourceSessionId')
+  const sourceRole = stringField('sourceRole')
+  const taskId = stringField('taskId')
+  if (messageId !== undefined) origin.messageId = messageId
+  if (sourceSessionId !== undefined) origin.sourceSessionId = sourceSessionId
+  if (sourceRole !== undefined) origin.sourceRole = sourceRole
+  if (taskId !== undefined) origin.taskId = taskId
+  return origin
 }
 
 /**

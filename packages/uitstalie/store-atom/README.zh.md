@@ -74,6 +74,8 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 
 工作区根是 `<projectRoot>/.dsh`，项目根由会话 cwd 按 `.git` 标记发现。挂载了环境原子时，全局根取 `ctx.systemEnvironment.dshHome()`，否则回退 `resolveDshHome()`（设置了 `$DSH_HOME` 就用它，否则 `~/.dsh`）；挂载时包含判定也由该原子提供，独立组合则保留本原子自己的路径检查。任何会话模式下都可以读。工作区写用会话策略；全局写沿用同一个模式（`read-only` 会话仍会拒绝），并只为这次调用把存储自己的根 `$DSH_HOME` 授予进程内围栏，因此 `$DSH_HOME` 下的普通文件操作仍到不了那里。
 
+为只读刷新提供 `dshStore.listRules` 与 `dshStore.listSkills`：不创建根目录，列出受管文件的观察到的 store 版本、精确文本 内容摘要、生效写入时间、首行摘要与精确文本。写入时间在存储写该文件时记录在进程内存中（绑定返回版本）；没有匹配记录时由可选的 `FileSystem.modifiedAt` 能力给出后端修改时间，未知值报告为 null 不猜测。`deleteRule` 与 `deleteSkill` 已接受期望版本，并在每根目录域锁内执行带守卫的 `deleteFile`。
+
 <a id="model-experience"></a>
 ## 模型体验
 

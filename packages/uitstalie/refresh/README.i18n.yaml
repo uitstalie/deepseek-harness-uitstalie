@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/uitstalie/refresh/README.md
+/:
+  en: 2f11a8e48d3def0b
+  zh: 29dba6c529e6eafc
+/deepseek-ai-dsh-refresh:
+  en: 5aa2c072f3916ac4
+  zh: 2b42da2ca9835ffd
+/deepseek-ai-dsh-refresh/summary:
+  en: 03474ef12d955c63
+  zh: ad8748a9e1a3d003
+/deepseek-ai-dsh-refresh/table-of-contents:
+  en: 122f0d41696980b1
+  zh: 1db43417f4c6de57
+/deepseek-ai-dsh-refresh/use-this-package:
+  en: ef7b780bc671cbc3
+  zh: 926934682bcc374a
+/deepseek-ai-dsh-refresh/understand-the-implementation:
+  en: 5aa1a523bebb43fd
+  zh: 43b723b99e7859a2
+/deepseek-ai-dsh-refresh/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-refresh/model-experience/the-refresh-tool:
+  en: 7c3e6a41011e054e
+  zh: 7c3e6a41011e054e
+/deepseek-ai-dsh-refresh/model-experience/the-refresh-tool/what-the-model-sees:
+  en: 74058015f2af3f56
+  zh: fd240714e0ba59aa
+/deepseek-ai-dsh-refresh/model-experience/the-refresh-tool/token-effect:
+  en: e8492ce3168137ca
+  zh: 5446061dfcca8c44
+/deepseek-ai-dsh-refresh/model-experience/the-refresh-tool/kv-cache-effect:
+  en: 71d53906f1b43ace
+  zh: d2972de614497803
+/deepseek-ai-dsh-refresh/known-limitations-and-deferred-work:
+  en: cef44df058fa0553
+  zh: 556c81371dcc32e3
+/deepseek-ai-dsh-refresh/known-limitations-and-deferred-work/dev-note:
+  en: 755e7853879bc5d1
+  zh: 84a60b085e819f8d

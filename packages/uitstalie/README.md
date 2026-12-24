@@ -30,6 +30,8 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.md) | Read-only diagnostic for the self-developed plugin bundles: shared structured health report behind the `doctor` tool and `/doctor` | `ctx.dafeiyu` contribution; `/doctor` command |
 | [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
+| [`refresh`](refresh/README.md) | FWK-owned workspace `refresh` tool over rules, skills, and terms: read-only scan, evidence-validated propose, archive-first conditional apply | `ctx.dafeiyu` contribution |
+| [`refresh-core`](refresh-core/README.md) | Neutral refresh protocol kernel shared by FWK refresh and memory refresh_global: candidates, evidence verification, immutable archives and audits | plain library |
 | [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
 | [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` without a requirement edge | `dsh.bundle.patch` rows |

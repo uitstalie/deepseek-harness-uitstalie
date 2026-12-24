@@ -22,6 +22,7 @@ import type {} from '@deepseek-ai/dsh-session-query'
 import type {} from '@deepseek-ai/dsh-store-atom'
 import type {} from '@deepseek-ai/dsh-workspace'
 import { createWorkspaceTasksService } from './service.ts'
+import { createWorkspaceTermsService } from './terms-service.ts'
 import {
   DECISION_POLICY_SERVICE,
   DEFAULT_DECISION_POINTER_TTL_DAYS,
@@ -135,6 +136,7 @@ export const Config: z<Config> = z.object({
  */
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.provide('workspaceTasks', createWorkspaceTasksService(ctx))
+  ctx.provide('workspaceTerms', createWorkspaceTermsService(ctx))
   // uitstalie-deepseek-flash, 2026/12/06, P32, 把派发关系发布成服务，供会话回读授权判定
   provideDispatchRelations(ctx)
   // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行

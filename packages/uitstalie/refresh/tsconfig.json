@@ -1,0 +1,21 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    { "path": "../../../vendor/cordis" },
+    { "path": "../../core/tools" },
+    { "path": "../../fs/fs" },
+    { "path": "../../../vendor/schemastery" },
+    { "path": "../dafeiyu" },
+    { "path": "../refresh-core" },
+    { "path": "../store-atom" },
+    { "path": "../workspace-tools" },
+    { "path": "../../workspace/workspace" }
+  ]
+}

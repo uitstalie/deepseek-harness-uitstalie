@@ -3959,6 +3959,8 @@ export interface Config {
   summaryMaxAttempts: Volatile<number>
   /** Delay before a retryable summary attempt, in milliseconds. */
   summaryRetryDelayMs: Volatile<number>
+  /** Lifetime of an in-memory `refresh_global` candidate in milliseconds. */
+  refreshCandidateTtlMs: Volatile<number>
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-memory -->
@@ -4199,7 +4201,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-persona-card`
 
-- `inject`: `dafeiyu`
+- `inject`: `dafeiyu` · `fs`
 - `refs`: `Volatile` (`@deepseek-ai/cordis`)
 - `source`: [`packages/uitstalie/persona-card/src/provider.ts`](../packages/uitstalie/persona-card/src/provider.ts)
 
@@ -4506,6 +4508,23 @@ export interface Config {
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-read-aloud -->
+
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
+<a id="deepseek-aidsh-refresh"></a>
+
+## `@deepseek-ai/dsh-refresh`
+
+- `inject`: `dafeiyu` · `tools`
+- `source`: [`packages/uitstalie/refresh/src/index.ts`](../packages/uitstalie/refresh/src/index.ts)
+
+```ts config-catalog
+/** Refresh plugin configuration. */
+export interface Config {
+  /** Lifetime of an in-memory candidate in milliseconds; default ten minutes. */
+  candidateTtlMs?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-refresh -->
 
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-remote-config -->
 <a id="deepseek-aidsh-remote-config"></a>
@@ -7411,6 +7430,7 @@ export type CompletionNoticeMode = 'off' | 'task-bound'
 | `@deepseek-ai/dsh-plugin-detail` | — | [`packages/util/plugin-detail/src/index.ts`](../packages/util/plugin-detail/src/index.ts) |
 | `@deepseek-ai/dsh-plugin-market-index` | — | [`packages/util/plugin-market-index/src/index.ts`](../packages/util/plugin-market-index/src/index.ts) |
 | `@deepseek-ai/dsh-read-aloud-bundle` | — | [`packages/experimental/read-aloud-bundle/src/index.ts`](../packages/experimental/read-aloud-bundle/src/index.ts) |
+| `@deepseek-ai/dsh-refresh-core` | — | [`packages/uitstalie/refresh-core/src/index.ts`](../packages/uitstalie/refresh-core/src/index.ts) |
 | `@deepseek-ai/dsh-remote-mock` | — | [`packages/test-support/remote-mock/src/index.ts`](../packages/test-support/remote-mock/src/index.ts) |
 | `@deepseek-ai/dsh-sandbox-windows-acl` | — | [`packages/sandbox/sandbox-windows-acl/src/index.ts`](../packages/sandbox/sandbox-windows-acl/src/index.ts) |
 | `@deepseek-ai/dsh-scope` | — | [`packages/core/scope/src/index.ts`](../packages/core/scope/src/index.ts) |
