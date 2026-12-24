@@ -1,5 +1,5 @@
 ---
-description: ".dsh 存储原子：dshStore 基础接口——global（$DSH_HOME）与 workspace（.dsh）两种范围、项目根发现、路径围栏、命名空间作者校验（rules、skills、projects），以及条件写。"
+description: ".dsh 存储原子：dshStore 基础接口，支持 global（$DSH_HOME）与 workspace（.dsh）两种范围、项目根发现、路径围栏、命名空间作者校验（rules、skills、projects），以及条件写。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根——`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）——不识别其它范围。**所有存储写默认条件写：创建走 `createIfAbsent`，替换必须携带先前观察到的 `expected` 版本走 `replaceIfVersion`，文件删除也必须携带观察到的版本走 `deleteFile`；无条件覆盖不是受支持路径。** 能力提供方通过这个接口写自己的存储区域；`@deepseek-ai/dsh-tool-dsh-store` 中的 `.dsh` 领域工具与侧边栏 Remote 驱动同一份实现，它也是各领域工具复用同一条存储逻辑的代码层 common 模块。
+`store-atom` 拥有 `ctx.dshStore` 背后的 `.dsh` 存储：项目根发现、路径围栏、存储操作、`rules`、`skills` 与 `projects` 命名空间作者校验，以及按会话的沙箱门。它只认两个根：`$DSH_HOME`（`global`）与 `<projectRoot>/.dsh`（`workspace`）。**存储写默认条件写：** 创建走 `createIfAbsent`，替换必须携带观察到的 `expected` 版本，文件删除也必须携带观察到的版本，无条件覆盖不是受支持路径。领域工具与侧边栏 Remote 复用本接口。
 
 它提供 `ctx.dshStore`，自身没有模型面。分支组合层在 `web-app` 里把它挂在消费它的工具行之前；消费方声明 `inject: ['dshStore']`。
 
@@ -34,7 +34,7 @@ kind: "package-reference"
     ensureRoot: true
 ```
 
-提供方随后用存储相对路径读写自己的区域。工作区 scope 是默认值；全局 scope 传 `{ scope: 'global' }`，其中**写**要传入调用会话，让会话的沙箱模式约束这次调用（根仍是 `$DSH_HOME`）：
+提供方随后用相对于存储根的路径读写自己的区域。工作区 scope 是默认值；全局 scope 传 `{ scope: 'global' }`，其中**写**要传入调用会话，让会话的沙箱模式约束这次调用（根仍是 `$DSH_HOME`）：
 
 ```ts
 import type { Context } from '@deepseek-ai/cordis'
@@ -62,13 +62,13 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 
 <a id="understand-the-implementation"></a>
 
-- `src/service.ts` —— 服务本体：根解析、各项操作、策略门，以及 `dshStore` 接口。
-- `src/paths.ts` —— 存储相对路径的规范化与围栏，拒绝绝对路径、`..`、盘符与保留设备名。
-- `src/namespaces.ts` —— `rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及保留给 memory 能力的 `memory` 区域（产物发布会拒绝它）。
-- `src/policy.ts` —— 解析会话的沙箱策略，并对 `read-only` 会话的变更抛出共享拒绝标记。
-- `src/rules.ts` —— `.dsh/rules/**` 的工作区规则发现（路径顺序、按去空白内容去重、逐文件上限、集合 digest）。atom 自己的重复校验与指令加载器共用同一份扫描，因此 atom 拥有 rules 区域，却不依赖指令 provider。
-- `src/store-ops.ts` —— 服务与 Remote 共用的文件系统操作。
-- `src/boundary.ts` —— 保留命名空间写入边界：模型工具守卫、文件系统 intent 守卫，以及拒绝原始 `ctx.fs` 触碰 `.dsh/rules` / `.dsh/skills` 的包装；存储自己的通过校验的写入使用包装前的原始原语。
+- `src/service.ts`：服务本体：根解析、各项操作、策略门，以及 `dshStore` 接口。
+- `src/paths.ts`：存储内路径的规范化与围栏，拒绝绝对路径、`..`、盘符与保留设备名。
+- `src/namespaces.ts`：`rules/**`、`skills/**` 与 `projects/**` 的作者校验，以及保留给 memory 能力的 `memory` 区域（产物发布会拒绝它）。
+- `src/policy.ts`：解析会话的沙箱策略，并对 `read-only` 会话的变更抛出共享拒绝标记。
+- `src/rules.ts`：`.dsh/rules/**` 的工作区规则发现（路径顺序、按去空白内容去重、逐文件上限、集合 digest）。atom 自己的重复校验与指令加载器共用同一份扫描，因此 atom 拥有 rules 区域，却不依赖指令 provider。
+- `src/store-ops.ts`：服务与 Remote 共用的文件系统操作。
+- `src/boundary.ts`：保留命名空间写入边界：模型工具守卫、文件系统 intent 守卫，以及拒绝原始 `ctx.fs` 触碰 `.dsh/rules` / `.dsh/skills` 的包装；存储自己的通过校验的写入使用包装前的原始原语。
 
 `projects/**` 只接受 `projects/terms.md`、`projects/decisions.md`、`projects/state.md` 与 `projects/outputs.md`。`terms.md` 必须以固定头开始，只允许标题、空行与符合既定格式的条目行，且至多 200 条。每份生成投影以固定投影头开始，后接一行摘要行，其 12 位十六进制 `body-sha256` 必须与后面的正文一致。模块导出 `isProjectsPath`、`PROJECTS_DIRECTORY`、`PROJECT_DOCUMENT_NAMES`、`PROJECTS_NAMESPACE_PATTERN`、`TERMS_DOCUMENT_HEADER`、`TERMS_ENTRY_PATTERN`、`MAX_TERMS_ENTRIES`、`PROJECTION_HEADERS`、`projectionBodyDigest` 与 `renderProjectionDocument`，以及 `ProjectDocumentName` 与 `ProjectionDocumentName` 两个类型。
 
@@ -77,7 +77,7 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 <a id="model-experience"></a>
 ## 模型体验
 
-间接：经由工作区规则扫描——其保留文件由常驻指令来源渲染进提示词上下文——以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的领域工具 `manage_rules`、`manage_skills` 与 `workspace_index`，它们驱动本服务；`workspace_index` 用 `projectRootFor` 与 `rootFor` 定位生成的索引目标。存储本身不构造任何消息。
+间接：经由工作区规则扫描（其保留文件由常驻指令来源渲染进提示词上下文），以及 [`@deepseek-ai/dsh-tool-dsh-store`](../tool-dsh-store/README.zh.md) 中的领域工具 `manage_rules`、`manage_skills` 与 `workspace_index`，它们驱动本服务；`workspace_index` 用 `projectRootFor` 与 `rootFor` 定位生成的索引目标。存储本身不构造任何消息。
 
 #### KV Cache 影响
 
@@ -88,7 +88,7 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 <a id="known-limitations-and-deferred-work"></a>
 
 - **只有两个根。** 调用要么指向 `$DSH_HOME`，要么指向会话工作区的 `.dsh`；没有第三个根，也没有调用方提供的绝对路径，提供方无法把存储指向任意目录。
-- **全局 scope 是授予，不是围栏。** 全局写沿用调用会话的模式，围栏只为这一次调用授予存储自己的根；真正约束目标的是存储的路径检查，不是围栏。把任意存储路径暴露给模型的调用方仍可写到 `$DSH_HOME` 下任何位置。
+- **全局 scope 是授予，不是围栏。** 全局写沿用调用会话的模式，围栏只为这一次调用授予存储自己的根；约束目标的是存储的路径检查，不是围栏。把任意存储路径暴露给模型的调用方仍可写到 `$DSH_HOME` 下任何位置。
 - **工作区 scope 仍需要会话。** 根解析与写入门来自会话的项目与策略。全局写可以选传会话来取模式；不传就用部署默认模式，两种情况下根都仍是 `$DSH_HOME`。
 - **每次写都运行命名空间校验。** `createFile`、`writeFile` 与 `writeObserved` 在落盘前校验 `rules`、`skills` 与 `projects` 内容；规则与技能领域原子还增加查重与按根串行化。需要新命名空间的插件应把校验加入原子，而不是用原始文件系统调用绕过。
 
@@ -97,7 +97,7 @@ const globalWrite = await ctx.dshStore.writeObserved(session, 'personality/PERSO
 <a id="dev-note"></a>
 
 <details>
-<summary>维护者工作上下文 —— 点击展开</summary>
+<summary>维护者工作上下文：点击展开</summary>
 
 本包从 `@deepseek-ai/dsh-tool-dsh-store` 抽出，让存储实现被复用，而不是从工具包导入。面向模型的领域工具与 Remote 留在工具包里作为消费方。
 

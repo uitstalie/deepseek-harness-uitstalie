@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/plugin-atomic-action-audit.md
 /plugin-atomic-action-audit:
-  en: 632c7e75929b3fe1
-  zh: 64df66542351978c
+  en: 21d38ee080699263
+  zh: e1589d2500908f49
 /plugin-atomic-action-audit/executive-summary:
   en: 3c23edefe4c60f56
   zh: d0fd5de7b2bcd603
@@ -12,8 +12,8 @@
   en: c8252fa6b519c8a2
   zh: f1d7fc8d7b4ed3b2
 /plugin-atomic-action-audit/cross-bundle-overview:
-  en: d52b73282fde2844
-  zh: 37fdca7d3c5fa58f
+  en: e0b27be5b7f0576a
+  zh: 00b337d541e92c12
 /plugin-atomic-action-audit/review-by-plugin-package:
   en: 32a4c27141515496
   zh: e3160858a996884a
@@ -21,8 +21,8 @@
   en: 8ede18403e8b02a8
   zh: 5e1df5f5503e01cd
 /plugin-atomic-action-audit/review-by-plugin-package/fwk-core:
-  en: 89acee33c96b72ef
-  zh: 1b36b24e79303378
+  en: 79db385828721c05
+  zh: cf7af5c545d0d9b0
 /plugin-atomic-action-audit/review-by-plugin-package/token-calculator:
   en: 7713d274459b3605
   zh: c610a54a996254bf
@@ -45,8 +45,8 @@
   en: 4508b6d76a5ef450
   zh: a62148ceaaab4d2c
 /plugin-atomic-action-audit/improvement-directions-ordered-by-priority:
-  en: 0b2b49ff3ade85e5
-  zh: cdb5a40ee2a130cf
+  en: ba04acdcd81b113f
+  zh: f94afc0f60da8ed2
 /plugin-atomic-action-audit/items-requiring-verification-and-product-decisions:
   en: 2aa22168585bd87e
   zh: a89208059716fd36

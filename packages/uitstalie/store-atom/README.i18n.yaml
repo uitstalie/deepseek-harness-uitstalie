@@ -4,31 +4,31 @@
 #   pnpm run verify-translation-pairing --write packages/uitstalie/store-atom/README.md
 /:
   en: a21c681605a129c4
-  zh: a928e2a71496793a
+  zh: 0eada3e6c1d48f63
 /deepseek-ai-dsh-store-atom:
   en: cc9f2e9ed914d087
   zh: 9d325247d5cc2ed5
 /deepseek-ai-dsh-store-atom/summary:
-  en: 1aaebfbad4d2a761
-  zh: dd70708c025b452b
+  en: fc78f874335d36da
+  zh: 6524fcc0bd381a9b
 /deepseek-ai-dsh-store-atom/table-of-contents:
   en: cbfb676bb9a7a2de
   zh: 17e4d900900759b6
 /deepseek-ai-dsh-store-atom/use-this-package:
   en: e1fa7b28cb1ea780
-  zh: 1d0669411810e595
+  zh: 79e99745998c518e
 /deepseek-ai-dsh-store-atom/understand-the-implementation:
   en: 9800c1ed0aa5ba64
-  zh: 538c09ff3dab6882
+  zh: 5085a9837ba83e23
 /deepseek-ai-dsh-store-atom/model-experience:
   en: 7aee162d68fe8a3c
-  zh: 6b36c15352451c86
+  zh: 478319915c2b4552
 /deepseek-ai-dsh-store-atom/model-experience/kv-cache-effect:
   en: 483f40a3cae7e476
   zh: 67f1116b8cebd8dc
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work:
   en: 545b08999dc33fcb
-  zh: 8c5da9d2b93c42d8
+  zh: 3e526dd27f225f49
 /deepseek-ai-dsh-store-atom/known-limitations-and-deferred-work/dev-note:
   en: c6decbbf83ae9494
-  zh: ab9b7d5f0ee9d754
+  zh: a027dff32a5b3c3a
