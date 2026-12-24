@@ -34,11 +34,11 @@ The source build stages the bundle tarball and its entry in `plugin-packages/bun
 <a id="model-experience"></a>
 ## Model Experience
 
-None, as scheduled snapshots copy sessions, storages, and profile configuration between host paths and never construct or alter a model request.
+Indirectly, through the `home-backup` package: the composed package registers the `home_backup` tool for snapshots, listing, verification, restore plans, and restore execution, and its README owns the model-visible definition and results.
 
 #### KV Cache effect
 
-None: a snapshot changes no model input, so no cached prefix is affected.
+None: mounting the bundle or scheduling snapshots changes no model input; the composed `home_backup` tool definition is fixed by the package.
 
 ## Known Limitations and Deferred Work
 

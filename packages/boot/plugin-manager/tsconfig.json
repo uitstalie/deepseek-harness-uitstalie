@@ -27,6 +27,9 @@
       "path": "../../util/bundled-plugins"
     },
     {
+      "path": "../../uitstalie/home-backup"
+    },
+    {
       "path": "../../util/official-bundles"
     },
     {

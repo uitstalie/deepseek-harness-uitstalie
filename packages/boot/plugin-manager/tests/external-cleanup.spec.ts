@@ -82,7 +82,7 @@ describe('external cleanup destinations', () => {
     snapshot(destination, 'snapshot-bad-json', { format: 1, name: 'snapshot-bad-json', home })
     writeFileSync(join(destination, 'snapshot-bad-json', 'manifest.json'), '{')
     snapshot(destination, 'snapshot-not-object', [])
-    snapshot(destination, 'snapshot-wrong-format', { format: 2, name: 'snapshot-wrong-format', home })
+    snapshot(destination, 'snapshot-wrong-format', { format: 99, name: 'snapshot-wrong-format', home })
     snapshot(destination, 'snapshot-wrong-name', { format: 1, name: 'another', home })
     snapshot(destination, 'snapshot-missing-home', { format: 1, name: 'snapshot-missing-home' })
     snapshot(destination, 'snapshot-other-home', { format: 1, name: 'snapshot-other-home', home: join(root, 'other') })

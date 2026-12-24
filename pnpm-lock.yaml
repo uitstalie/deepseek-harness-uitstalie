@@ -2857,6 +2857,9 @@ importers:
       '@deepseek-ai/dsh-bundled-plugins':
         specifier: workspace:*
         version: link:../../util/bundled-plugins
+      '@deepseek-ai/dsh-home-backup':
+        specifier: workspace:*
+        version: link:../../uitstalie/home-backup
       '@deepseek-ai/dsh-official-bundles':
         specifier: workspace:*
         version: link:../../util/official-bundles
@@ -24427,9 +24430,15 @@ importers:
 
   packages/uitstalie/home-backup:
     dependencies:
+      '@deepseek-ai/dsh-error':
+        specifier: workspace:*
+        version: link:../../util/error
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../util/home-paths
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery

@@ -32,13 +32,13 @@ kind: "package-bundle"
 源码构建把该 bundle 的 tarball 与条目写入 `plugin-packages/bundled-plugins.json`；源码检出把同一 bundle 解析为 `link:` 工作区目录，打包安装从 profile 自有 tarball 副本安装。已有 Web/Desktop profile 在迁移中按 models、FWK core、token-calculator 之后的顺序获得 home-backup，不会重复已有的依赖或选中行。从目录重新安装会恢复对应行与调度，同时保留已有快照和配置。
 
 <a id="model-experience"></a>
-## 模型体验
+## Model Experience
 
-无：定时快照只在宿主路径之间复制会话、存储与 profile 配置，从不构造或改写模型请求。
+Indirectly, through the `home-backup` package：组合的包注册 `home_backup` 工具以创建快照、列表、校验、规划与执行恢复，其 README 说明模型可见定义与结果。
 
-#### KV Cache 影响
+#### KV Cache effect
 
-无：快照不改变任何模型输入，因此不影响任何已缓存前缀。
+无：挂载该 bundle 或定时快照不改变任何模型输入；组合的 `home_backup` 工具定义由该包固定。
 
 ## 已知限制与后续工作
 

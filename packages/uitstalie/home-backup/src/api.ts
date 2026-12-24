@@ -18,6 +18,9 @@ import type {} from '@deepseek-ai/dsh-system-environment'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { readdir } from 'node:fs/promises'
 import { readLatestSnapshotInventory, runBackup, type BackupSelection } from './backup.ts'
+import { assertSafeBackupDestination } from './destination.ts'
+import { acquireHomeInstanceLease } from './home-lease.ts'
+import { homeBackupTool } from './tools.ts'
 
 /** Plugin name the Loader and patch rows address. */
 export const name = 'home-backup'
@@ -136,13 +139,15 @@ function settingsOf(ctx: Context, config: Config): Settings {
  */
 export function apply(ctx: Context, config: Config): void {
   const settings = settingsOf(ctx, config)
+  // Fail at mount, before any timer or write, when the configured destination is inside or aliased into the home.
+  assertSafeBackupDestination(settings.destination, settings.home)
   const logger = ctx.logger
   // The newest snapshot inventory is the last known set of home entries. An entry it
   // recorded and the home no longer has is data loss, not a restore opportunity; the
   // warning names what vanished so the disappearance cannot go unnoticed.
   const reportDisappeared = async (): Promise<void> => {
     try {
-      const inventory = await readLatestSnapshotInventory(settings.destination)
+      const inventory = await readLatestSnapshotInventory(settings.destination, settings.home)
       if (inventory === undefined) return
       const present = new Set((await readdir(settings.home, { withFileTypes: true })).map(entry => entry.name))
       const missing = inventory.filter(entry => !present.has(entry.name)).map(entry => entry.name)
@@ -181,6 +186,8 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   ctx.effect(() => {
+    // The lease marks this running home as occupied so restore execution refuses instead of modifying live data.
+    const releaseHomeLease = acquireHomeInstanceLease(settings.home)
     const initial = setTimeout(run, settings.initialDelayMs)
     initial.unref()
     const periodic = setInterval(run, settings.intervalMs)
@@ -189,6 +196,19 @@ export function apply(ctx: Context, config: Config): void {
       clearTimeout(initial)
       clearInterval(periodic)
       await inFlight
+      releaseHomeLease()
     }
   }, 'home-backup: scheduled snapshots')
+
+  // The tool is exposed whenever the host has a tool registry; profiles without one keep only scheduled snapshots.
+  ctx.inject(['tools'], (scope) => {
+    const tool = homeBackupTool({
+      home: settings.home,
+      destination: settings.destination,
+      retain: settings.retain,
+      selection: settings.selection,
+      now: () => new Date(),
+    })
+    scope.effect(() => scope.tools.register(tool), 'home-backup.tool')
+  })
 }

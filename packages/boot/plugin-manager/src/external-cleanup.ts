@@ -1,9 +1,11 @@
 /** Bounded discovery and removal of plugin entries in a configuration-named directory outside the Harness home. */
-import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import type { BundleExternalCleanupEntry } from '@deepseek-ai/dsh-bundled-plugins'
 import { measureCleanupPath } from '@deepseek-ai/dsh-bundled-plugins'
+import {
+  isOwnedSnapshotDirectory, isUnsafeBackupDestination, pathKey as backupPathKey, scanOwnedSnapshots,
+} from '@deepseek-ai/dsh-home-backup'
 
 /** One verified plugin-owned external directory and the entries currently removable inside it. */
 export interface ExternalCleanupScan {
@@ -21,29 +23,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function pathKey(path: string): string {
-  const resolved = resolve(path)
-  /* v8 ignore next -- Windows folds path case; POSIX lanes cover the case-sensitive arm */
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
-}
-
 /** Whether `candidate` is `root` itself or lies below it. */
 function isWithinOrEqual(candidate: string, root: string): boolean {
-  const left = pathKey(candidate)
-  const right = pathKey(root)
+  const left = backupPathKey(candidate)
+  const right = backupPathKey(root)
   return left === right || left.startsWith(right.endsWith(sep) ? right : `${right}${sep}`)
 }
 
 /**
  * Whether a destination is unsafe to offer for cleanup. A destination inside or equal to the Harness home is
  * never treated as external, and a destination equal to or above the user home would expose the user profile.
+ * The home containment check, including canonical alias detection, is the shared home-backup destination atom.
  * @param destination - Absolute resolved destination directory.
  * @param home - Harness home root.
  * @param userHome - Current user home directory.
  * @returns True when the destination must not be scanned or cleaned as an external plugin directory.
  */
 export function unsafeExternalDestination(destination: string, home: string, userHome: string): boolean {
-  return isWithinOrEqual(destination, home) || isWithinOrEqual(userHome, destination)
+  return isUnsafeBackupDestination(destination, home) || isWithinOrEqual(userHome, destination)
 }
 
 /**
@@ -76,26 +73,11 @@ export function resolveExternalCleanupDestination(
   return normalized
 }
 
-/** Whether one snapshot directory carries this plugin's manifest for this Harness home. */
-function verifiedEntry(destination: string, name: string, entry: BundleExternalCleanupEntry, home: string): boolean {
-  const directory = join(destination, name)
-  const manifestPath = join(directory, entry.entryManifest)
-  try {
-    const manifestInfo = lstatSync(manifestPath)
-    if (!manifestInfo.isFile()) return false
-    const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return isRecord(parsed) && parsed.format === 1 && parsed.name === name
-      && typeof parsed.home === 'string' && pathKey(parsed.home) === pathKey(home)
-  } catch (_error) {
-    // A missing, unreadable, or malformed manifest is not proof that this plugin wrote the directory.
-    return false
-  }
-}
-
 /**
- * Scan a validated external destination for directories this plugin owns. Only direct child directories whose name
- * starts with the declared prefix and whose manifest names the same entry and Harness home qualify; unrelated files,
- * other homes' snapshots, staging directories, and symlinks are never included.
+ * Scan a validated external destination for directories this plugin owns. Ownership uses the shared
+ * home-backup judgment: a real direct child directory whose name starts with the declared prefix and whose
+ * regular manifest names the same entry, format, and normalized Harness home. Unrelated files, other homes'
+ * snapshots, staging directories, and symlinks or junctions are never included.
  * @param entry - Validated external cleanup declaration.
  * @param destination - Absolute resolved destination directory.
  * @param home - Harness home recorded by this plugin's manifests.
@@ -106,20 +88,8 @@ export function scanExternalCleanup(
   destination: string,
   home: string,
 ): ExternalCleanupScan {
-  let children
-  try {
-    children = readdirSync(destination, { withFileTypes: true })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { destination, entries: [], bytes: 0, exists: false }
-    throw error
-  }
-  const entries: { readonly path: string; readonly bytes: number }[] = []
-  for (const child of [...children].sort((left, right) => left.name.localeCompare(right.name))) {
-    if (!child.isDirectory() || !child.name.startsWith(entry.entryPrefix) || child.name.length <= entry.entryPrefix.length) continue
-    if (!verifiedEntry(destination, child.name, entry, home)) continue
-    const path = join(destination, child.name)
-    entries.push({ path, bytes: measureCleanupPath(path).bytes })
-  }
+  const owned = scanOwnedSnapshots(destination, home, { prefix: entry.entryPrefix, manifest: entry.entryManifest })
+  const entries = owned.map(snapshot => ({ path: snapshot.path, bytes: measureCleanupPath(snapshot.path).bytes }))
   return {
     destination,
     entries,
@@ -130,7 +100,8 @@ export function scanExternalCleanup(
 
 /**
  * Remove verified plugin entries from one explicitly selected external destination. The destination directory itself
- * and every unverified entry inside it remain untouched.
+ * and every unverified entry inside it remain untouched. Each directory is re-checked with the shared ownership
+ * judgment immediately before deletion.
  * @param entry - Validated external cleanup declaration.
  * @param destination - Absolute destination selected by the person.
  * @param home - Harness home recorded by this plugin's manifests.
@@ -151,6 +122,8 @@ export async function removeExternalCleanup(
   const scan = scanExternalCleanup(entry, normalized, home)
   const removed: string[] = []
   for (const item of scan.entries) {
+    const name = item.path.slice(normalized.length).replace(/^[\\/]+/u, '')
+    if (!isOwnedSnapshotDirectory(normalized, name, home, { prefix: entry.entryPrefix, manifest: entry.entryManifest })) continue
     await rm(item.path, { recursive: true, force: true })
     removed.push(item.path)
   }

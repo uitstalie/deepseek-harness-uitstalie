@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/home-backup/README.md
 /:
-  en: b1d496ef4f46afe5
-  zh: 45442ec620ec30be
+  en: 26893204043ad19d
+  zh: 90d0fe38abe57010
 /deepseek-ai-dsh-home-backup:
   en: 3e43e74aa794ad4e
   zh: 7ba14e590bb4a23f
 /deepseek-ai-dsh-home-backup/summary:
-  en: 9cb0ea56ecd59bc4
-  zh: 526bdd7c43d31395
+  en: 6628a5d099c8e5db
+  zh: b05c47ed562c419b
 /deepseek-ai-dsh-home-backup/table-of-contents:
   en: ed85a5af0d3ac5f3
   zh: fe78e6a93a067da5
@@ -18,26 +18,38 @@
   en: bbff250eba0f1b89
   zh: 0a618f05cc88ee2b
 /deepseek-ai-dsh-home-backup/use-this-package/what-a-snapshot-contains:
-  en: fc0a62a875be0d87
-  zh: a6af867f06969751
+  en: 7fbd146ed8be7bde
+  zh: d65f71bca41def73
 /deepseek-ai-dsh-home-backup/use-this-package/configuration:
-  en: 2ba8e86df8d7b303
-  zh: 95c9fcb351070b51
-/deepseek-ai-dsh-home-backup/use-this-package/restoring:
-  en: 0c0656eba86d5068
-  zh: d190767bc84dbdb5
+  en: e019756877690819
+  zh: abbe5e814ef91551
+/deepseek-ai-dsh-home-backup/use-this-package/tool-and-code-entry-points:
+  en: 03d5f729719f045b
+  zh: cb72caa8473dfa98
+/deepseek-ai-dsh-home-backup/use-this-package/restore-planning-and-execution:
+  en: 8b6df00fb37fe553
+  zh: a1b5818089bc8f88
 /deepseek-ai-dsh-home-backup/home-inventory:
   en: 65c85d20c3f20efc
   zh: 14a8ef42b6a8355d
 /deepseek-ai-dsh-home-backup/model-experience:
-  en: 64f3437e4e98ad0f
-  zh: d9de822c499d5e54
-/deepseek-ai-dsh-home-backup/model-experience/kv-cache-effect:
-  en: a40163890ef08352
-  zh: 3715e4ef83ae5fc8
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-home-backup/model-experience/the-home-backup-tool:
+  en: c9ab54da9c0a6d73
+  zh: c9ab54da9c0a6d73
+/deepseek-ai-dsh-home-backup/model-experience/the-home-backup-tool/what-the-model-sees:
+  en: ddf26dc8af4e46db
+  zh: 4c8b3841acfb3a8e
+/deepseek-ai-dsh-home-backup/model-experience/the-home-backup-tool/token-effect:
+  en: e8c0b1e73c089007
+  zh: afe3522fc641e5d5
+/deepseek-ai-dsh-home-backup/model-experience/the-home-backup-tool/kv-cache-effect:
+  en: 30905648739548e6
+  zh: 0a12c957959837c1
 /deepseek-ai-dsh-home-backup/known-limitations-and-deferred-work:
-  en: 6457031bc43a6528
-  zh: 0d00e088a6e2f04a
+  en: bc9a8fc19ac1e4d8
+  zh: 64380a044782679a
 /deepseek-ai-dsh-home-backup/known-limitations-and-deferred-work/dev-note:
-  en: 61c2a1f6d7f1beca
-  zh: 008094971b8f803f
+  en: 6bb8c619174b3d19
+  zh: b34fc38eab375d05

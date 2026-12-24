@@ -88,8 +88,9 @@ describe('runBackup', () => {
       home: string
       credentials: boolean
       entries: { path: string; files: number; bytes: number }[]
+      integrity: { algorithm: string; files: { path: string; size: number; sha256: string; role: string }[]; directories: string[] }
     }
-    expect(manifest.format).toBe(1)
+    expect(manifest.format).toBe(2)
     expect(manifest.name).toBe(result.snapshot.name)
     expect(manifest.createdAt).toBe(AT.toISOString())
     expect(manifest.home).toBe(fx.home)
@@ -97,6 +98,17 @@ describe('runBackup', () => {
     expect(manifest.entries.map(entry => entry.path)).toEqual(['sessions', 'storages'])
     expect(manifest.entries[0]?.files).toBe(1)
     expect(manifest.entries[0]?.bytes).toBe('session-bytes'.length)
+    expect(manifest.integrity.algorithm).toBe('sha256')
+    expect(manifest.integrity.files.map(file => file.path)).toEqual([
+      'profiles/web/cordis.patch.yml',
+      'profiles/web/package.json',
+      'sessions/--ws--/session-a/session.v4.jsonl.zstd',
+      'storages/workspace.json',
+    ])
+    expect(manifest.integrity.files.find(file => file.path === 'profiles/web/package.json')?.role).toBe('profile-config')
+    expect(manifest.integrity.directories).toEqual([
+      'profiles', 'profiles/web', 'sessions', 'sessions/--ws--', 'sessions/--ws--/session-a', 'storages',
+    ])
 
     // Two profile files plus the manifest join the two selected files.
     expect(result.snapshot.files).toBe(5)

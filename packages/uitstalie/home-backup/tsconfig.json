@@ -16,6 +16,12 @@
       "path": "../../util/home-paths"
     },
     {
+      "path": "../../util/error"
+    },
+    {
+      "path": "../../core/tools"
+    },
+    {
       "path": "../system-environment"
     }
   ]
