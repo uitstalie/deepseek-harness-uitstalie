@@ -8,7 +8,7 @@ English | [中文](README.zh.md)
 
 > 2026-12-24: the user decided to add knowledge refresh and global memory refresh to V4.5 FWK: `refresh` would retire superseded knowledge only in the caller's own workspace and `refresh_global` only in global memory, each with read-only scan, propose of pending candidates, and explicit apply. This is design only and no implementation is authorized. Design draft: [Knowledge refresh and global memory refresh](knowledge-refresh-and-refresh-global.md).
 
-> 2026-12-25: the user direction is to improve dispatch capability and big-picture awareness in dev. This is design only and no implementation is authorized. Design draft: [Dispatch control and operating overview](dispatch-control-and-overview.md).
+> 2026-12-25: the user direction is to improve dispatch capability and big-picture awareness in dev. The design was updated per the user reply on 2026-12-25: open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status per the user's “现状就挺好”. This is design only, no implementation is authorized, and implementation awaits authorization. Design draft: [Dispatch control and operating overview](dispatch-control-and-overview.md).
 
 ## Optimization items
 
@@ -68,9 +68,9 @@ Items deferred to v4.5 for evaluation. Recording an item here neither changes th
 
 ### Dispatch control and operating overview
 
-- Status: design draft pending user review | 2026-12-25 | Design only; no implementation is authorized.
+- Status: design updated per the user reply on 2026-12-25 | 2026-12-25 | Open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status; design only; implementation awaits authorization.
 - Direction: the 2026-12-25 user instruction says dispatch capability and big-picture awareness have become poor and dev needs improvement.
-- Scope: one dispatch-level write reservation per workspace root, a read-only overview across registered workspaces, and supervision discipline. The draft records the relationship to the per-call write lease, completion notices, memory scoping, and the 2026-12-24 audit conflict; open points require user confirmation.
+- Scope: one dispatch-level write reservation per workspace root, a read-only overview across registered workspaces, and supervision discipline. The draft records the relationship to the per-call write lease, completion notices, memory scoping, the 2026-12-24 audit status, and the boundary from `.dsh` workspace indexes and workspace records; open points a–f are user-confirmed and g keeps the audit status.
 - Document: [Dispatch control and operating overview](dispatch-control-and-overview.md). The draft records the problem and evidence, write reservation, operating overview, supervision discipline, open points, and future verification plan.
 
 ## Review items

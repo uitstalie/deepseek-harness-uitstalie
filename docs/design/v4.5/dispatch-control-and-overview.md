@@ -2,7 +2,7 @@
 
 English | [中文](dispatch-control-and-overview.zh.md)
 
-Status: design draft pending user review | 2026-12-25 | Source: user instruction to improve dispatch capability and big-picture awareness (“调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去”) | Design only; no implementation is authorized.
+Status: design updated per the user reply on 2026-12-25 — open points a–f confirmed as recommended; g keeps the 2026-12-24 audit status per the user's “现状就挺好” | 2026-12-25 | Source: user instruction to improve dispatch capability and big-picture awareness (“调度能力和大局观现在变得如此之差，dev需要改进。写入v4.5的设计变更去”) and the 2026-12-25 reply on the open points | Design only; no implementation is authorized; implementation awaits authorization.
 
 ## 1. Problem and evidence
 
@@ -40,13 +40,13 @@ Task-bound completion notices are implemented in `packages/uitstalie/workspace-t
 ### Granularity and ownership
 
 - The reservation is keyed by the canonical workspace root, the same key the write lease uses. At most one write reservation exists per workspace root at a time.
-- v1 treats a workspace containing multiple repositories as one scope. Splitting by checkout is an open point.
+- v1 treats a workspace containing multiple repositories as one scope. Splitting by checkout is deferred to a later version (open point (f), user-confirmed).
 - A reservation binds a target session and an optional `taskId`. A read-only dispatch takes no reservation.
 - The reservation is durable state owned by `workspace-tools` on the host, outside the checkout, under `$DSH_HOME/workspaces/` beside the existing lease state and keyed by the canonical root key; it writes no file in the checkout. It records the canonical root, holding workspace and session, title, task id when present, acquisition time, and binding generation. A generation distinguishes a new holder from a released or reclaimed predecessor.
 
 ### Acquisition and conflict
 
-- `run`, `start`, `append`, and `prompt` declare `access: 'write'` when the dispatched work may write and `access: 'read'` for read-only work. The draft requires an explicit value; whether an omitted value is an error is open point (a).
+- `run`, `start`, `append`, and `prompt` declare `access: 'write'` when the dispatched work may write and `access: 'read'` for read-only work. The draft requires an explicit value with no default for `read` or `write`; a missing value is a call error (open point (a), user-confirmed).
 - The dispatcher acquires the write reservation before delivery or continuation. If another session holds it, the call fails before delivery with `WORKSPACE_WRITE_RESERVED` (name pending) and reports the holder: workspace, session, task, title, and acquisition time.
 - A refused call sends no first message and changes no session or task state. The dispatcher does not queue by default; it may wait for a completion notice or report, stop the holder, or ask the user.
 - A read-only dispatch never conflicts and never takes a write reservation.
@@ -77,7 +77,7 @@ Host restart, process death, and stale records are reclaimed at startup and when
 
 - Every write-class tool first checks the dispatch write reservation or binding, then uses the existing per-call write lease. Control-plane exempt tools are unaffected.
 - Each dispatch records an access binding on the delivered work: `read` binds that work read-only, and `write` binds it to a reservation generation. A write tool resolves the binding of the current turn or task; an unbound turn, such as a direct user turn, is handled as a session without a reservation.
-- A read-only binding refuses write-class tools with `WORKSPACE_DISPATCH_READ_ONLY` (proposed code; open point b), so that work cannot write silently. A later explicit write dispatch for the same session is a new binding and may write only after it acquires a reservation.
+- A read-only binding refuses write-class tools with `WORKSPACE_DISPATCH_READ_ONLY` (proposed code; open point (b), user-confirmed), so that work cannot write silently. A later explicit write dispatch for the same session is a new binding and may write only after it acquires a reservation.
 - A write binding is valid only while its reservation is current. After release, reclaim, or transfer the binding is invalid, and write tools for that old work are refused; a new write dispatch must acquire a new generation.
 - A session without a reservation, such as a session opened directly by the user, is refused on write-class tools while any write reservation exists on the workspace root, with the holder report. With no reservation it follows the existing per-call lease and cannot evict an existing reservation.
 - There is no deadlock: one dispatch reserves one workspace, holds at most one reservation, and waits by default for none. Control-plane `stop` and `abort` can always run, and a stale reservation is reclaimable.
@@ -86,7 +86,7 @@ Host restart, process death, and stale records are reclaimed at startup and when
 
 ### Read-only entry and scope
 
-The draft exposes the overview as a read-only entry named `workspace_overview`. Whether it is a new tool or an `overview` action of `workspace_sessions` is open point (c). It aggregates the workspace registry, session store, tasks, messages, and write reservations. It writes no store, calls no model, and creates no second copy of task, message, or session data. The super agent sees all registered workspaces by default; another agent sees its own workspace or its allowed scope.
+The draft exposes the overview as a read-only entry named `workspace_overview`, as confirmed in open point (c); the alternative is an `overview` action of `workspace_sessions`. It aggregates the workspace registry, session store, tasks, messages, and write reservations. It writes no store, calls no model, and creates no second copy of task, message, or session data. The super agent sees all registered workspaces by default; another agent sees its own workspace or its allowed scope.
 
 ### Content
 
@@ -106,7 +106,23 @@ All fields are projections from their owners, except the write reservation.
 - Results use stable ordering, bounded pages, truncation, and a cursor. The default includes active items and recent completed items.
 - An optional `since` cursor returns only changes. When a reliable difference cannot be computed, the call returns a full snapshot with a reset marker.
 - The call is non-blocking, wakes no session, and polls nothing.
-- A completion notice is the event entry: after a task-bound notice the dispatcher refreshes the overview instead of inferring from the notice alone. The draft recommends setting `completionNotice` to `task-bound` by default in the shipped profile; noise and per-task caps are open point (e), and the existing `noticeMaxPerTask` and `noticeTtlMs` bound notices.
+- A completion notice is the event entry: after a task-bound notice the dispatcher refreshes the overview instead of inferring from the notice alone. The draft proposes setting `completionNotice` to `task-bound` by default in the shipped profile (open point (e), user-confirmed); the existing `noticeMaxPerTask` and `noticeTtlMs` bound notices, and noise is watched.
+
+### Relationship to `.dsh` workspace indexes and workspace records
+
+The `.dsh` workspace index and workspace records are persistent disk state; `workspace_overview` is a read-only runtime projection and neither reads nor maintains them.
+
+- `workspace_index` maintains `.dsh/projects/index.md` (the global project index), `.dsh/projects/<name>/structure.md` (the current workspace structure snapshot), and the AGENTS.md pointer block. They form the persistent on-disk project map and convention index, refreshed explicitly on demand through `status`, `check`, and `refresh`, and answer “where is something, what is the structure, what conventions apply”.
+- `workspace_records` manages `.dsh/projects/terms.md`, `decisions.md`, `state.md`, and `outputs.md`, the persistent project records and terminology source of truth with their projections. They answer “what are the project terms, recorded decisions, recorded state, and artifacts”.
+- `workspace_overview` does not read, redraw, or write these files and is not a replacement for them. It is a read-only, ephemeral, on-demand projection from active stores of runtime state: active sessions, open tasks, messages, write reservations, attention items, and optional delivery facts. It answers “who is running now, who holds a write reservation, what is blocked, what awaits review”. It persists nothing, enters no memory, performs no summarization or model call, and takes workspace id, title, and root from the registry without directory structure or project conventions. `.dsh` index content is not moved into the overview.
+
+| Question | Entry point | Source |
+|---|---|---|
+| Where is a file, what is the structure, what conventions apply? | `workspace_index` | `.dsh/projects/index.md`, `.dsh/projects/<name>/structure.md`, the AGENTS.md pointer block |
+| What are the project terms, recorded decisions, state, and artifacts? | `workspace_records` | `.dsh/projects/terms.md`, `decisions.md`, `state.md`, `outputs.md` |
+| Who is running, who holds the write reservation, what is blocked or awaiting review? | `workspace_overview` | Active stores projected on demand; no `.dsh` index or record file |
+
+For example, an unpushed commit or a dirty worktree is not a static index fact and does not come from `workspace_index`: the overview's optional delivery facts come only from a read-only provider, and a missing or unknown value shows `unknown`.
 
 ## 5. Dispatch and supervision discipline
 
@@ -123,21 +139,23 @@ These rules are static prompt text. They add no per-turn session state and prese
 - The existing per-call write lease remains the last lock for each write tool call, with turn end and session disposal as fallbacks; the new reservation is a longer task-level front check. A write tool checks the reservation first, then the lease. See [Workspace write lease](../workspace-write-lease.md).
 - Task ownership stays with `workspace_tasks`; the overview is a read-only projection.
 - Message delivery stays with `workspace_message`; its status, retry, edit, and retract behavior is unchanged.
-- Completion notices reuse the existing design and its caps; only the default switch value is proposed to change, subject to user confirmation.
+- Completion notices reuse the existing design and its caps; only the default switch value is proposed to change, as user-confirmed in open point (e).
 - Dispatch state is not written into memory; the memory scoping rules stay unchanged. See [Memory scoping](../memory-scoping.md).
 - Retired intent cards do not return, and no confirmation chain is added.
 - The prompt cache and the no per-turn injection principle stay unchanged; the overview is called on demand.
-- The design conflicts on its face with the 2026-12-24 v4.5 audit line “No longer adopted: do not lower mandatory mutex/ordering constraints into the executor; keep the prompt discipline and completion-notice behavior (no concrete need)” ([Plugin atomic-action audit](plugin-atomic-action-audit.md)). This design reopens that direction only for the infrastructure invariant “one writer per workspace”; other collaboration and ordering rules remain in prompts and tool semantics. The conflict is listed for explicit user confirmation in open point (g).
+- The 2026-12-24 v4.5 audit line “No longer adopted: do not lower mandatory mutex/ordering constraints into the executor; keep the prompt discipline and completion-notice behavior (no concrete need)” ([Plugin atomic-action audit](plugin-atomic-action-audit.md)) keeps its status: the user reply on 2026-12-25, “现状就挺好”, leaves that audit status as it is. This design does not treat that decision as reopened and does not expand lowering other prompt collaboration or ordering rules into the executor. The confirmed dispatch-level write reservation and the (a) and (b) decisions are the scope the user confirmed for implementation under this design and are not generalized to other rules; other collaboration and ordering rules remain in prompts and tool semantics.
 
-## 7. Open points for user confirmation
+## 7. Open-point decisions
 
-- (a) Access explicit or defaulted: recommend requiring an explicit value, with no default for `read` or `write`; a missing value is a call error.
-- (b) Hard refusal for write tools in a read-only dispatched session: recommend refusing with `WORKSPACE_DISPATCH_READ_ONLY`.
-- (c) Overview entry: recommend a new `workspace_overview`; the alternative is an `overview` action on `workspace_sessions`. The super agent sees all registered workspaces, and other agents see their own workspace.
-- (d) Delivery facts in the first version: recommend including them when the read-only provider is available; missing or unknown shows `unknown`.
-- (e) Shipped profile default for task-bound completion notices: recommend enabling, respecting the existing `noticeMaxPerTask` and `noticeTtlMs` caps and watching noise.
-- (f) Multi-repository workspace granularity: recommend v1 uses one workspace-root scope; per-checkout scope comes later.
-- (g) Whether an explicit write reservation reopens the 2026-12-24 audit decision against lowering mutual exclusion into the executor: requires explicit user confirmation.
+The user replied on 2026-12-25: “a 可以 b 可以 c 可以…… d 可以 e 可以 f 可以 g 现状就挺好”. Items (a)–(f) are user-confirmed as recommended; (g) keeps the 2026-12-24 audit status. This design remains design only and implementation still awaits authorization.
+
+- (a) User-confirmed: access is explicit, with no default for `read` or `write`; a missing value is a call error.
+- (b) User-confirmed: write tools in a read-only dispatched session are refused with `WORKSPACE_DISPATCH_READ_ONLY`.
+- (c) User-confirmed: the overview entry is a new `workspace_overview`; the alternative is an `overview` action on `workspace_sessions`. The super agent sees all registered workspaces, and other agents see their own workspace.
+- (d) User-confirmed: the first version includes delivery facts when the read-only provider is available; missing or unknown shows `unknown`.
+- (e) User-confirmed: enable task-bound completion notices by default in the shipped profile, respecting the existing `noticeMaxPerTask` and `noticeTtlMs` caps and watching noise.
+- (f) User-confirmed: v1 uses one workspace-root scope; per-checkout scope comes later.
+- (g) Kept as is per the user reply “现状就挺好”: the 2026-12-24 v4.5 audit status stands (do not adopt lowering mandatory mutex/ordering constraints into the executor). This design does not treat that decision as reopened and does not expand lowering other prompt collaboration or ordering rules into the executor. The confirmed dispatch-level write reservation and the (a) and (b) decisions are the scope the user confirmed for implementation under this design and are not generalized to other rules.
 
 ## 8. Verification plan for future implementation
 

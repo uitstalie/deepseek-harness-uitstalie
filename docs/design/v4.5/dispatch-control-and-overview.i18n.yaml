@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/dispatch-control-and-overview.md
 /dispatch-control-and-operating-overview:
-  en: c48d0d2ad39c54df
-  zh: d8b72666b9b3badb
+  en: b63660998a16119b
+  zh: 86f99b7eb8b9e021
 /dispatch-control-and-operating-overview/1-problem-and-evidence:
   en: 9304f95b73d9a1f5
   zh: 95bdd71263e8777e
@@ -21,38 +21,41 @@
   en: b053448fe8d5de9c
   zh: 798cfde2982a0d5e
 /dispatch-control-and-operating-overview/3-write-reservation/granularity-and-ownership:
-  en: 0fbb3ba743e7a77f
-  zh: dd0a424ef8ed0c68
+  en: 5a13cf2d653be581
+  zh: da4abfb5f04b2c86
 /dispatch-control-and-operating-overview/3-write-reservation/acquisition-and-conflict:
-  en: f5bed79345be586a
-  zh: 9b46f912ca9d32ab
+  en: d174537acc72ceb9
+  zh: dcfec88adcdfdae0
 /dispatch-control-and-operating-overview/3-write-reservation/lifecycle-and-recovery:
   en: 522cb92642a08298
   zh: aded7550d7174433
 /dispatch-control-and-operating-overview/3-write-reservation/execution-relation-and-deadlock:
-  en: 661fdb99d1e97a01
-  zh: c0bb0a9d1e44843b
+  en: b837e2bd213fcbc6
+  zh: 84b7f6357db4d89c
 /dispatch-control-and-operating-overview/4-operating-overview:
   en: bdaf9ef30f6ee4d8
   zh: 0993a8e880de1f70
 /dispatch-control-and-operating-overview/4-operating-overview/read-only-entry-and-scope:
-  en: 133457de5f82ae93
-  zh: 1057b03aa91d505e
+  en: 67460ae323f82f1d
+  zh: 02caac28cabd0a9d
 /dispatch-control-and-operating-overview/4-operating-overview/content:
   en: be688c87229c44c0
   zh: 850dcf3dee605cf6
 /dispatch-control-and-operating-overview/4-operating-overview/bounds-and-refresh:
-  en: 78431662d3583093
-  zh: 08f06e4e030741ae
+  en: c8334872fbf83f58
+  zh: bd3b93f7704eb645
+/dispatch-control-and-operating-overview/4-operating-overview/relationship-to-dsh-workspace-indexes-and-workspace-records:
+  en: 86f9e23255f71e49
+  zh: 3333a7d4e887b0f4
 /dispatch-control-and-operating-overview/5-dispatch-and-supervision-discipline:
   en: 74bb90c48ed735c9
   zh: ac7a9a7e920438b4
 /dispatch-control-and-operating-overview/6-relation-to-existing-mechanisms:
-  en: 8b912eba19dd28a3
-  zh: 83f05d7a9c1a172d
-/dispatch-control-and-operating-overview/7-open-points-for-user-confirmation:
-  en: cda14d934e308b91
-  zh: a493fdaac75409a8
+  en: 1f08bd2588fb7c59
+  zh: 662fe5ed3850fd51
+/dispatch-control-and-operating-overview/7-open-point-decisions:
+  en: c9c1a77abe852f41
+  zh: 8f955cb190a0770a
 /dispatch-control-and-operating-overview/8-verification-plan-for-future-implementation:
   en: 7ed5d3725dbbfaf3
   zh: 43222812d793f984
