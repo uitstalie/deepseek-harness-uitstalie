@@ -91,6 +91,6 @@ pnpm dsh web
 
 ## 许可证
 
-[MIT](LICENSE)
+上游 DeepSeek Harness 代码采用 [MIT 许可证](LICENSE)（Copyright (c) 2026 DeepSeek），第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+uitstalie 在本 fork 中新增或修改的部分另行采用 [The Fanthropic License v1.0（Strict 版）](LICENSE-uitstalie)，这是自定义的 source-available 许可证，SPDX 标识为 `LicenseRef-Fanthropic-1.0`。它不是 OSI 认可的开源许可证，也不是 MIT 许可证。上游代码及其第三方许可声明继续按原 MIT 许可证和既有声明执行。

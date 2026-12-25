@@ -72,6 +72,6 @@ For agents, follow [AGENTS.md](AGENTS.md).
 
 ## License
 
-[MIT](LICENSE)
+The upstream DeepSeek Harness code is licensed under the [MIT License](LICENSE) (Copyright (c) 2026 DeepSeek), and third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Additions and modifications made by uitstalie in this fork are licensed separately under [The Fanthropic License v1.0 (Strict)](LICENSE-uitstalie), a custom, source-available license identified by SPDX as `LicenseRef-Fanthropic-1.0`. It is not an OSI-approved open-source license and is not the MIT license. The upstream MIT license and all upstream third-party license notices remain in effect for the upstream code they cover.

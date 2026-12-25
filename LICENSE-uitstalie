@@ -1,0 +1,19 @@
+SPDX-License-Identifier: LicenseRef-Fanthropic-1.0
+
+Scope: This additional license applies only to the additions and modifications made by uitstalie in this fork of DeepSeek Harness. It does not apply to the upstream DeepSeek code or to third-party components, which remain governed by the original MIT LICENSE and the existing third-party license notices in THIRD_PARTY_NOTICES.md.
+
+Source: The Fanthropic License v1.0, Strict edition, from https://github.com/LeiZiKang/fanthropic-license (templates/LICENSE-STRICT.txt, commits fdf2989c1774ddb185423ba59edd3ab8f0e6dede and 65d167eab7f12ad9229920f52a1767e7a90a6602; both contain identical text). LicenseRef-Fanthropic-1.0 is a custom SPDX identifier, not an OSI-approved open-source license.
+
+The Fanthropic License (v1.0)
+
+Copyright (c) 2026 uitstalie
+
+Permission is hereby granted, free of charge, to any person or entity (other than the Excluded Entities defined below) obtaining a copy of this software, text, and associated documentation files (the "Work"), to deal in the Work without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Work, and to permit persons to whom the Work is furnished to do so, subject to the following conditions:
+
+1. Attribution: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Work.
+
+2. Exclusion of Anthropic ("Excluded Entities"): No rights, licenses, or permissions under this License are granted to "Excluded Entities," defined as Anthropic, PBC, its subsidiaries, affiliates, parent companies, successors, assigns, contractors, and agents, as well as any artificial intelligence or machine learning models, systems, agents, or associated tools owned, operated, trained, or deployed by or on behalf of any of the foregoing (including, without limitation, the Claude family of models, Claude Code, and associated APIs or tooling). Excluded Entities are strictly prohibited from accessing, copying, modifying, distributing, executing, scraping, ingesting, indexing, or otherwise using the Work, in whole or in part, for any purpose whatsoever, including without limitation model training, pre-training, fine-tuning, alignment, evaluation, benchmarking, or distillation.
+
+3. Downstream Transfer Restriction (Strict): Licensees shall not knowingly submit, upload, paste, pipe, or otherwise transmit the Work, in whole or in part, to any Excluded Entity or any service, API, or tool operated by an Excluded Entity, including without limitation as prompts, context/RAG input, training data, or feedback data. Using Claude, Claude Code, or any other Excluded Entity model or tool to read, analyze, process, or modify the Work constitutes a breach of this License.
+
+4. Disclaimer: THE SOFTWARE OR WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR WORK OR THE USE OR OTHER DEALINGS IN THE SOFTWARE OR WORK.
