@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for dispatch-control-and-overview.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/dispatch-control-and-overview.md
+/dispatch-control-and-operating-overview:
+  en: c48d0d2ad39c54df
+  zh: d8b72666b9b3badb
+/dispatch-control-and-operating-overview/1-problem-and-evidence:
+  en: 9304f95b73d9a1f5
+  zh: 95bdd71263e8777e
+/dispatch-control-and-operating-overview/2-goals-and-non-goals:
+  en: f8d669f0755c73a7
+  zh: 53905f1c494344f9
+/dispatch-control-and-operating-overview/2-goals-and-non-goals/goals:
+  en: 7a2a5d24c358a9ce
+  zh: 9cc5a817b77063c4
+/dispatch-control-and-operating-overview/2-goals-and-non-goals/non-goals:
+  en: 1a0e69d6da5677ec
+  zh: 6c560c3037e2653c
+/dispatch-control-and-operating-overview/3-write-reservation:
+  en: b053448fe8d5de9c
+  zh: 798cfde2982a0d5e
+/dispatch-control-and-operating-overview/3-write-reservation/granularity-and-ownership:
+  en: 0fbb3ba743e7a77f
+  zh: dd0a424ef8ed0c68
+/dispatch-control-and-operating-overview/3-write-reservation/acquisition-and-conflict:
+  en: f5bed79345be586a
+  zh: 9b46f912ca9d32ab
+/dispatch-control-and-operating-overview/3-write-reservation/lifecycle-and-recovery:
+  en: 522cb92642a08298
+  zh: aded7550d7174433
+/dispatch-control-and-operating-overview/3-write-reservation/execution-relation-and-deadlock:
+  en: 661fdb99d1e97a01
+  zh: c0bb0a9d1e44843b
+/dispatch-control-and-operating-overview/4-operating-overview:
+  en: bdaf9ef30f6ee4d8
+  zh: 0993a8e880de1f70
+/dispatch-control-and-operating-overview/4-operating-overview/read-only-entry-and-scope:
+  en: 133457de5f82ae93
+  zh: 1057b03aa91d505e
+/dispatch-control-and-operating-overview/4-operating-overview/content:
+  en: be688c87229c44c0
+  zh: 850dcf3dee605cf6
+/dispatch-control-and-operating-overview/4-operating-overview/bounds-and-refresh:
+  en: 78431662d3583093
+  zh: 08f06e4e030741ae
+/dispatch-control-and-operating-overview/5-dispatch-and-supervision-discipline:
+  en: 74bb90c48ed735c9
+  zh: ac7a9a7e920438b4
+/dispatch-control-and-operating-overview/6-relation-to-existing-mechanisms:
+  en: 8b912eba19dd28a3
+  zh: 83f05d7a9c1a172d
+/dispatch-control-and-operating-overview/7-open-points-for-user-confirmation:
+  en: cda14d934e308b91
+  zh: a493fdaac75409a8
+/dispatch-control-and-operating-overview/8-verification-plan-for-future-implementation:
+  en: 7ed5d3725dbbfaf3
+  zh: 43222812d793f984

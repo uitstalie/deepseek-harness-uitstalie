@@ -8,6 +8,8 @@
 
 > 2026-12-24：用户决定为 V4.5 FWK 新增知识 refresh 与全局记忆 refresh：`refresh` 只让调用者所在工作区的过期知识退场，`refresh_global` 只处理全局记忆，两者都先只读 scan、提出待审候选，再显式 apply。本文只是设计，不授权实现。设计草案见 [知识 refresh 与全局记忆 refresh_global](knowledge-refresh-and-refresh-global.zh.md)。
 
+> 2026-12-25：用户方向是 dev 需要改进调度能力与大局观。本次只做设计，不授权实现。设计草案见[派发控制与全局总览](dispatch-control-and-overview.zh.md)。
+
 ## 优化项
 
 暂缓到 v4.5 评估的事项。在此登记既不改 v4 结论，也不改当前工具面。
@@ -63,6 +65,13 @@
 - 状态：已实施｜2026-12-25｜已在本地 `cli-desktop` 分支实施；未 push，未安装 RPM。
 - 决定：在每个随附组合挂载点禁用 `command-goal` 与 `tool-goal` 两行，隐藏内置 `/goal` 命令及 `get_goal`、`create_goal`、`update_goal` 模型工具；保留 Goal 服务、`goal-round-driver`、GoalBar/UI、上游代码、包与已有 Goal 数据不变。无需修改 profile；这种隐藏是组合选择，不是对 Goal 服务或自定义插件的权限规则。
 - 文档：[隐藏 Goal 命令与模型工具](hide-goal-command-and-tools.zh.md)。文档列出所有命令与工具暴露点、受影响的 profile 与 preset、行禁用机制、保留的 Goal 行为、风险与验证计划。
+
+### 派发控制与全局总览
+
+- 状态：设计草案，待用户审阅｜2026-12-25｜只做设计，不授权实现。
+- 方向：2026-12-25 用户指示，调度能力与大局观已经变差，dev 需要改进。
+- 范围：每个工作区根一个派发级写预留、跨注册工作区的只读总览，以及监督纪律。草案记录与逐调用写租约、完成通知、记忆范围及 2026-12-24 审计冲突的关系；开放点待用户确认。
+- 文档：[派发控制与全局总览](dispatch-control-and-overview.zh.md)。草案记录问题与证据、写预留、全局总览、监督纪律、开放点与未来验证计划。
 
 ## 审查项
 
