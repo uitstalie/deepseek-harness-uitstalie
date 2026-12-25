@@ -5,6 +5,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
@@ -185,14 +186,15 @@ function makeTarball(
   root: string,
   name: string,
   version: string,
-  options: { readonly file?: string; readonly requires?: readonly string[] } = {},
+  options: { readonly file?: string; readonly requires?: readonly string[]; readonly manifest?: unknown } = {},
 ): { path: string; record: BundledPluginRecord } {
   const source = join(root, `tarball-source-${name.replaceAll('/', '_').replace('@', '')}`)
   mkdirSync(join(source, 'package'), { recursive: true })
-  writeFileSync(join(source, 'package', 'package.json'), JSON.stringify({
+  const manifest = options.manifest ?? {
     name, version,
     dsh: { bundle: { patch: './cordis.patch.yml', ...options.requires === undefined ? {} : { requires: [...options.requires] } } },
-  }))
+  }
+  writeFileSync(join(source, 'package', 'package.json'), typeof manifest === 'string' ? manifest : JSON.stringify(manifest))
   writeFileSync(join(source, 'package', 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(source, 'package', 'index.js'), `export const packageName = ${JSON.stringify(name)}\n`)
   mkdirSync(join(source, 'package', 'lib'), { recursive: true })
@@ -243,6 +245,71 @@ function writePackagedDefaults(root: string, version = '0.3.0-rc.4'): { anchor: 
     })),
   })}\n`)
   return { anchor: join(packageDir, 'package.json'), tarballs }
+}
+
+function packagedRecord(name: string, version: string, file: string, body: Buffer): BundledPluginRecord {
+  return {
+    name, version, file, bytes: body.byteLength,
+    integrity: `sha512-${createHash('sha512').update(body).digest('base64')}`,
+  }
+}
+
+/** Stage descriptor and tarball bytes under the packaged `node_modules/@deepseek-ai/dsh` layout. */
+function writePackagedEntries(
+  root: string,
+  entries: readonly { readonly record: BundledPluginRecord; readonly body: Buffer }[],
+  version = '0.3.0-rc.4',
+): string {
+  const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
+  mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version }))
+  for (const entry of entries) writeFileSync(join(packageDir, 'plugin-packages', entry.record.file), entry.body)
+  writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
+    schemaVersion: 1, plugins: entries.map(entry => entry.record),
+  })}\n`)
+  return join(packageDir, 'package.json')
+}
+
+function tarHeader(name: string, size: number, type = '0', linkname = ''): Buffer {
+  const header = Buffer.alloc(512)
+  header.write(name, 0, 100, 'utf8')
+  header.write('0000644\0', 100, 8, 'ascii')
+  header.write('0000000\0', 108, 8, 'ascii')
+  header.write('0000000\0', 116, 8, 'ascii')
+  header.write(`${size.toString(8).padStart(11, '0')}\0`, 124, 12, 'ascii')
+  header.write('00000000000\0', 136, 12, 'ascii')
+  for (let index = 148; index < 156; index += 1) header[index] = 0x20
+  header.write(type, 156, 1, 'ascii')
+  header.write(linkname, 157, 100, 'utf8')
+  header.write('ustar\0', 257, 6, 'ascii')
+  header.write('00', 263, 2, 'ascii')
+  let sum = 0
+  for (const byte of header) sum += byte
+  header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'ascii')
+  return header
+}
+
+/** Build a gzip tar archive from explicit entries, including entries tar itself would reject. */
+interface RawTarEntry {
+  readonly name: string
+  readonly content?: string
+  readonly type?: string
+  readonly linkname?: string
+}
+
+function rawTarGz(entries: readonly RawTarEntry[]): Buffer {
+  const parts: Buffer[] = []
+  for (const entry of entries) {
+    const content = Buffer.from(entry.content ?? '')
+    parts.push(tarHeader(entry.name, content.length, entry.type, entry.linkname))
+    if (content.length > 0) {
+      parts.push(content)
+      const padding = (512 - (content.length % 512)) % 512
+      if (padding > 0) parts.push(Buffer.alloc(padding))
+    }
+  }
+  parts.push(Buffer.alloc(1024))
+  return gzipSync(Buffer.concat(parts))
 }
 
 /** Tar invocations issued through the production `spawnSync` call site. */
@@ -757,9 +824,8 @@ describe('verified tarball materialization reuse', () => {
     const dir = writeProfile(root, 'web')
     vi.mocked(spawnSync).mockClear()
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
-    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
     expect(extractionInvocations()).toHaveLength(8)
-    expect(tarInvocations()).toHaveLength(16)
+    expect(tarInvocations()).toHaveLength(8)
     for (const tarball of tarballs) {
       expect(existsSync(join(dir, 'plugin-packages', tarball.record.file))).toBe(true)
       const installed = JSON.parse(readFileSync(join(packageDir(dir, tarball.record.name), 'package.json'), 'utf8')) as { version: string }
@@ -791,8 +857,8 @@ describe('verified tarball materialization reuse', () => {
     const desktop = writeProfile(root, 'desktop')
     vi.mocked(spawnSync).mockClear()
     expect(ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: desktop, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
-    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
     expect(extractionInvocations()).toHaveLength(8)
+    expect(tarInvocations()).toHaveLength(8)
     expect(existsSync(join(packageDir(desktop, WRITING_BUNDLE), 'package.json'))).toBe(true)
   })
 
@@ -902,8 +968,8 @@ describe('verified tarball materialization reuse', () => {
     writePackagedDefaults(root, '0.4.0')
     vi.mocked(spawnSync).mockClear()
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
-    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
     expect(extractionInvocations()).toHaveLength(8)
+    expect(tarInvocations()).toHaveLength(8)
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -962,6 +1028,156 @@ describe('verified tarball materialization reuse', () => {
     expect(existsSync(packageDir(dir, MEMORY_BUNDLE))).toBe(false)
     expect(existsSync(join(dir, 'plugin-packages', memoryFile))).toBe(false)
     expect(existsSync(join(packageDir(dir, WRITING_BUNDLE), 'package.json'))).toBe(true)
+  })
+})
+
+describe('bundled tarball byte parsing', () => {
+  it('reads requires from verified tarball bytes in requirement order without external tar manifest reads', () => {
+    const root = tmp()
+    const version = '0.3.0-rc.4'
+    const core = makeTarball(root, CORE_BUNDLE, version, { file: 'core-bytes.tgz' })
+    const token = makeTarball(root, TOKEN_BUNDLE, version, { file: 'token-bytes.tgz', requires: [CORE_BUNDLE] })
+    const writing = makeTarball(root, WRITING_BUNDLE, version, { file: 'writing-bytes.tgz' })
+    const anchor = writePackagedEntries(root, [
+      { record: core.record, body: readFileSync(core.path) },
+      { record: token.record, body: readFileSync(token.path) },
+      { record: writing.record, body: readFileSync(writing.path) },
+    ], version)
+    const dir = writeProfile(root, 'web')
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([CORE_BUNDLE, TOKEN_BUNDLE, WRITING_BUNDLE])
+    expect(extractionInvocations()).toHaveLength(3)
+    expect(tarInvocations()).toHaveLength(3)
+    for (const args of extractionInvocations()) {
+      expect(args[0]).toBe('-xzf')
+      expect(args[1]).toMatch(new RegExp(`^${join(dir, 'plugin-packages').replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`))
+      expect(args[2]).toBe('-C')
+      expect(args[1]).not.toContain('node_modules')
+    }
+    expect(tarInvocations().flat().join('\n')).not.toContain(dirname(anchor))
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(manifest.dsh.profile.bundles.indexOf(CORE_BUNDLE)).toBeLessThan(manifest.dsh.profile.bundles.indexOf(TOKEN_BUNDLE))
+    expect(manifest.dependencies[WRITING_BUNDLE]).toBe('file:./plugin-packages/writing-bytes.tgz')
+  })
+
+  it('fails explicitly on empty, corrupt, truncated, wrong, or mismatched tarball package manifests without external tar', () => {
+    const version = '0.3.0-rc.4'
+    const sourceRoot = tmp()
+    const valid = makeTarball(sourceRoot, BUNDLE, version, { file: 'valid-src.tgz' })
+    const validBody = readFileSync(valid.path)
+    const badBodies: { readonly body: Buffer; readonly pattern: RegExp }[] = [
+      { body: Buffer.alloc(0), pattern: /cannot read package\.json from bad\.tgz/ },
+      { body: validBody.subarray(0, 20), pattern: /cannot read package\.json from bad\.tgz/ },
+      { body: Buffer.from('not a tarball'), pattern: /cannot read package\.json from bad\.tgz/ },
+      { body: gzipSync(Buffer.alloc(128)), pattern: /cannot read package\.json from bad\.tgz/ },
+      { body: rawTarGz([{ name: 'package/package.json', content: JSON.stringify({ name: BUNDLE, version }) }])
+        .subarray(0, 40), pattern: /cannot read package\.json from bad\.tgz/ },
+    ]
+    for (const { body, pattern } of badBodies) {
+      const root = tmp()
+      const record = packagedRecord(BUNDLE, version, 'bad.tgz', body)
+      const anchor = writePackagedEntries(root, [{ record, body }], version)
+      const dir = writeProfile(root, 'web')
+      const before = readFileSync(join(dir, 'package.json'), 'utf8')
+      vi.mocked(spawnSync).mockClear()
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(BundledPluginError)
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(pattern)
+      expect(tarInvocations()).toEqual([])
+      expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
+    }
+
+    const wrongManifests: { readonly manifest: unknown; readonly pattern: RegExp }[] = [
+      { manifest: { name: 'wrong-package', version, dsh: { bundle: {} } }, pattern: /is not @deepseek-ai\/dsh-uitstalie-models@0\.3\.0-rc\.4/ },
+      { manifest: { name: BUNDLE, version: '9.9.9', dsh: { bundle: {} } }, pattern: /is not @deepseek-ai\/dsh-uitstalie-models@0\.3\.0-rc\.4/ },
+      { manifest: '{not json', pattern: /package\.json inside wrong\.tgz is unreadable/ },
+      {
+        manifest: { name: BUNDLE, version, dsh: { bundle: { patch: './cordis.patch.yml', requires: 'core' } } },
+        pattern: /declares malformed dsh\.bundle\.requires/,
+      },
+    ]
+    for (const { manifest, pattern } of wrongManifests) {
+      const root = tmp()
+      const source = makeTarball(root, BUNDLE, version, { file: 'wrong.tgz', manifest })
+      const body = readFileSync(source.path)
+      const anchor = writePackagedEntries(root, [{ record: source.record, body }], version)
+      const dir = writeProfile(root, 'web')
+      const before = readFileSync(join(dir, 'package.json'), 'utf8')
+      vi.mocked(spawnSync).mockClear()
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(BundledPluginError)
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(pattern)
+      expect(tarInvocations()).toEqual([])
+      expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
+    }
+  })
+
+  it('rejects traversal, absolute, symlink, hard-link, and truncated extraction inputs before invoking external tar', () => {
+    const version = '0.3.0-rc.4'
+    const packageManifest = { name: 'package/package.json', content: JSON.stringify({ name: BUNDLE, version, dsh: { bundle: { patch: './cordis.patch.yml' } } }) }
+    const unsafeEntries: readonly (readonly RawTarEntry[])[] = [
+      [{ name: '../escape.txt', content: 'bad' }],
+      [{ name: 'package/../../escape.txt', content: 'bad' }],
+      [{ name: '/escape.txt', content: 'bad' }],
+      [{ name: 'package/link', type: '2', linkname: '../outside' }],
+      [{ name: 'package/hard', type: '1', linkname: '../../outside' }],
+    ]
+    for (const entries of unsafeEntries) {
+      const root = tmp()
+      const body = rawTarGz([packageManifest, ...entries])
+      const record = packagedRecord(BUNDLE, version, 'unsafe.tgz', body)
+      const anchor = writePackagedEntries(root, [{ record, body }], version)
+      const dir = writeProfile(root, 'web')
+      const spec = `file:./plugin-packages/${record.file}`
+      const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+        dependencies: Record<string, string>
+        dsh: { profile: { bundles: string[] } }
+      }
+      manifest.dependencies[BUNDLE] = spec
+      manifest.dsh.profile.bundles.push(BUNDLE)
+      writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, undefined, 2))
+      writeFileSync(join(dir, '.dsh-bundled-plugins.json'), JSON.stringify({
+        schemaVersion: 1, plugins: { [BUNDLE]: { version, spec, kind: 'tarball' } },
+      }))
+      vi.mocked(spawnSync).mockClear()
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(BundledPluginError)
+      expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+        .toThrow(/cannot extract unsafe\.tgz/)
+      expect(tarInvocations()).toEqual([])
+      expect(existsSync(join(root, 'escape.txt'))).toBe(false)
+      expect(existsSync(join(root, 'outside'))).toBe(false)
+    }
+
+    const root = tmp()
+    const validBody = rawTarGz([packageManifest])
+    const truncated = validBody.subarray(0, 40)
+    const record = packagedRecord(BUNDLE, version, 'truncated.tgz', truncated)
+    const anchor = writePackagedEntries(root, [{ record, body: truncated }], version)
+    const dir = writeProfile(root, 'web')
+    const spec = `file:./plugin-packages/${record.file}`
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    manifest.dependencies[BUNDLE] = spec
+    manifest.dsh.profile.bundles.push(BUNDLE)
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, undefined, 2))
+    writeFileSync(join(dir, '.dsh-bundled-plugins.json'), JSON.stringify({
+      schemaVersion: 1, plugins: { [BUNDLE]: { version, spec, kind: 'tarball' } },
+    }))
+    vi.mocked(spawnSync).mockClear()
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(BundledPluginError)
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/cannot extract truncated\.tgz/)
+    expect(tarInvocations()).toEqual([])
   })
 })
 

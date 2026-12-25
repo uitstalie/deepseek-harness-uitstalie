@@ -17,6 +17,7 @@ import {
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { gunzipSync } from 'node:zlib'
 import type { DshBundleCleanupEntry, DshBundleExternalCleanupEntry } from '@deepseek-ai/dsh-package-manifest'
 import { HarnessError } from '@deepseek-ai/dsh-error'
 
@@ -273,14 +274,8 @@ function readWorkspaceBundleMeta(directory: string, manifest: Record<string, unk
   }
 }
 
-/**
- * Verify bytes and sha512 integrity of one packaged bundled-plugin tarball.
- * @param record - Descriptor record naming the file.
- * @param directory - Directory containing the tarball.
- * @returns The tarball's absolute path.
- * @throws {BundledPluginError} When the file is absent, not regular, or its bytes/integrity differ.
- */
-export function verifyBundledPluginTarball(record: BundledPluginRecord, directory: string): string {
+/** Read and verify the bytes of one packaged bundled-plugin tarball through the runtime Node fs. */
+function readVerifiedTarball(record: BundledPluginRecord, directory: string): { readonly path: string; readonly body: Buffer } {
   const path = join(directory, record.file)
   let stat
   try { stat = lstatSync(path) } catch (_error) {
@@ -292,7 +287,18 @@ export function verifyBundledPluginTarball(record: BundledPluginRecord, director
   if (body.byteLength !== record.bytes || integrity !== record.integrity) {
     throw new BundledPluginError(`bundled-plugins: integrity check failed for ${record.file} (${record.name}@${record.version})`, 'integrity')
   }
-  return path
+  return { path, body }
+}
+
+/**
+ * Verify bytes and sha512 integrity of one packaged bundled-plugin tarball.
+ * @param record - Descriptor record naming the file.
+ * @param directory - Directory containing the tarball.
+ * @returns The tarball's absolute path.
+ * @throws {BundledPluginError} When the file is absent, not regular, or its bytes/integrity differ.
+ */
+export function verifyBundledPluginTarball(record: BundledPluginRecord, directory: string): string {
+  return readVerifiedTarball(record, directory).path
 }
 
 /**
@@ -355,6 +361,231 @@ function readMarker(path: string): ProfileMarker {
   }
 }
 
+/** Internal tar parser diagnostic, wrapped into `BundledPluginError` by the archive reader. */
+class TarParseError extends /* plain-error: wrapped into BundledPluginError by the archive reader. */ Error {}
+
+const TAR_BLOCK = 512
+
+function tarField(block: Buffer, start: number, length: number): string {
+  const field = block.subarray(start, start + length)
+  const end = field.indexOf(0)
+  return field.subarray(0, end === -1 ? field.length : end).toString('utf8')
+}
+
+function tarNumber(block: Buffer, start: number, length: number, label: string): number {
+  const field = block.subarray(start, start + length)
+  const first = field[0] ?? 0
+  if (first >= 0x80) {
+    if ((first & 0x40) !== 0) throw new TarParseError(`${label} is negative`)
+    let value = first & 0x3f
+    for (let index = 1; index < field.length; index += 1) {
+      value = value * 256 + (field[index] ?? 0)
+      if (!Number.isSafeInteger(value)) throw new TarParseError(`${label} is out of range`)
+    }
+    return value
+  }
+  const text = tarField(block, start, length).trim()
+  if (text === '') return 0
+  if (!/^[0-7]+$/u.test(text)) throw new TarParseError(`${label} is malformed`)
+  const value = Number.parseInt(text, 8)
+  if (!Number.isSafeInteger(value)) throw new TarParseError(`${label} is out of range`)
+  return value
+}
+
+function tarHeaderChecksum(block: Buffer): number {
+  let total = 0
+  for (let index = 0; index < TAR_BLOCK; index += 1) {
+    total += index >= 148 && index < 156 ? 0x20 : (block[index] ?? 0)
+  }
+  return total
+}
+
+function parsePaxRecords(content: Buffer): Map<string, string> {
+  const records = new Map<string, string>()
+  let offset = 0
+  while (offset < content.length) {
+    const space = content.indexOf(0x20, offset)
+    if (space <= offset) throw new TarParseError('PAX record has no length')
+    const lengthText = content.subarray(offset, space).toString('ascii')
+    if (!/^[0-9]+$/u.test(lengthText)) throw new TarParseError('PAX record length is malformed')
+    const length = Number(lengthText)
+    if (!Number.isSafeInteger(length) || length <= space - offset + 1 || offset + length > content.length) {
+      throw new TarParseError('PAX record length is out of range')
+    }
+    const record = content.subarray(space + 1, offset + length)
+    if (record[record.length - 1] !== 0x0a) throw new TarParseError('PAX record is not newline-terminated')
+    const text = record.subarray(0, record.length - 1).toString('utf8')
+    const separator = text.indexOf('=')
+    if (separator <= 0) throw new TarParseError('PAX record has no key')
+    records.set(text.slice(0, separator), text.slice(separator + 1))
+    offset += length
+  }
+  return records
+}
+
+function tarContentString(content: Buffer): string {
+  const end = content.indexOf(0)
+  return content.subarray(0, end === -1 ? content.length : end).toString('utf8')
+}
+
+function normalizeTarPath(raw: string, label: string): string {
+  if (raw === '' || raw.includes('\0') || raw.includes('\\') || raw.includes(':')) {
+    throw new TarParseError(`${label} path ${JSON.stringify(raw)} is unsafe`)
+  }
+  let text = raw
+  while (text.startsWith('./')) text = text.slice(2)
+  if (text.startsWith('/') || /^[A-Za-z]:/u.test(text)) {
+    throw new TarParseError(`${label} path ${JSON.stringify(raw)} is absolute`)
+  }
+  text = text.replace(/\/+$/u, '')
+  const parts = text === '' ? [] : text.split('/')
+  if (parts.length === 0 || parts.some(part => part === '' || part === '.' || part === '..')) {
+    throw new TarParseError(`${label} path ${JSON.stringify(raw)} escapes the package directory`)
+  }
+  if (parts[0] !== 'package') {
+    throw new TarParseError(`${label} path ${JSON.stringify(raw)} is outside package/`)
+  }
+  return parts.join('/')
+}
+
+function assertTarSymlinkTarget(entryPath: string, raw: string): void {
+  if (raw === '' || raw.includes('\0') || raw.includes('\\') || raw.includes(':') || raw.startsWith('/')) {
+    throw new TarParseError(`tar symlink ${JSON.stringify(entryPath)} has unsafe target ${JSON.stringify(raw)}`)
+  }
+  const parts = entryPath.split('/').slice(0, -1)
+  for (const part of raw.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (parts.length <= 1) {
+        throw new TarParseError(`tar symlink ${JSON.stringify(entryPath)} escapes the package directory`)
+      }
+      parts.pop()
+      continue
+    }
+    parts.push(part)
+  }
+  if (parts.length === 0 || parts[0] !== 'package') {
+    throw new TarParseError(`tar symlink ${JSON.stringify(entryPath)} escapes the package directory`)
+  }
+}
+
+/** Inspect gzip-compressed tar bytes read through the runtime fs, rejecting unsafe entries before extraction. */
+function inspectTarball(body: Buffer): { readonly manifest?: Buffer } {
+  let archive: Buffer
+  try {
+    archive = gunzipSync(body)
+  } catch (error) {
+    throw new TarParseError(`gzip archive is unreadable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const globalPax = new Map<string, string>()
+  let pendingPax = new Map<string, string>()
+  let pendingPath: string | undefined
+  let pendingLink: string | undefined
+  let manifest: Buffer | undefined
+  let offset = 0
+  let terminated = false
+  while (offset < archive.length) {
+    if (offset + TAR_BLOCK > archive.length) throw new TarParseError('tar header is truncated')
+    const header = archive.subarray(offset, offset + TAR_BLOCK)
+    if (header.every(byte => byte === 0)) {
+      terminated = true
+      break
+    }
+    if (tarNumber(header, 148, 8, 'tar header checksum') !== tarHeaderChecksum(header)) {
+      throw new TarParseError('tar header checksum mismatch')
+    }
+    const rawName = tarField(header, 0, 100)
+    const prefix = tarField(header, 345, 155)
+    const headerName = prefix === '' ? rawName : `${prefix}/${rawName}`
+    const headerLink = tarField(header, 157, 100)
+    const headerSize = tarNumber(header, 124, 12, 'tar entry size')
+    const type = String.fromCharCode(header[156] ?? 0)
+    const bodyStart = offset + TAR_BLOCK
+    if (bodyStart + headerSize + ((TAR_BLOCK - (headerSize % TAR_BLOCK)) % TAR_BLOCK) > archive.length) {
+      throw new TarParseError('tar entry data is truncated')
+    }
+    const headerContent = archive.subarray(bodyStart, bodyStart + headerSize)
+    offset = bodyStart + headerSize + ((TAR_BLOCK - (headerSize % TAR_BLOCK)) % TAR_BLOCK)
+    if (type === 'x' || type === 'g') {
+      const records = parsePaxRecords(headerContent)
+      if (type === 'g') {
+        for (const [key, value] of records) globalPax.set(key, value)
+      } else {
+        pendingPax = records
+      }
+      continue
+    }
+    if (type === 'L') {
+      pendingPath = tarContentString(headerContent)
+      continue
+    }
+    if (type === 'K') {
+      pendingLink = tarContentString(headerContent)
+      continue
+    }
+    const rawEntryPath = pendingPath ?? pendingPax.get('path') ?? globalPax.get('path') ?? headerName
+    const rawEntryLink = pendingLink ?? pendingPax.get('linkpath') ?? globalPax.get('linkpath') ?? headerLink
+    const paxSize = pendingPax.get('size') ?? globalPax.get('size')
+    pendingPax = new Map()
+    pendingPath = undefined
+    pendingLink = undefined
+    let entryContent = headerContent
+    if (paxSize !== undefined) {
+      if (!/^[0-9]+$/u.test(paxSize)) throw new TarParseError('PAX entry size is malformed')
+      const entrySize = Number(paxSize)
+      if (!Number.isSafeInteger(entrySize) || bodyStart + entrySize > archive.length) {
+        throw new TarParseError('PAX entry data is truncated')
+      }
+      const nextOffset = bodyStart + entrySize + ((TAR_BLOCK - (entrySize % TAR_BLOCK)) % TAR_BLOCK)
+      if (nextOffset > archive.length) throw new TarParseError('PAX entry data is truncated')
+      entryContent = archive.subarray(bodyStart, bodyStart + entrySize)
+      offset = nextOffset
+    }
+    const entryPath = normalizeTarPath(rawEntryPath, 'tar entry')
+    if (type === '0' || type === '\0' || type === '7') {
+      if (entryPath === 'package/package.json') {
+        if (manifest !== undefined) throw new TarParseError('tar has duplicate package/package.json entries')
+        manifest = Buffer.from(entryContent)
+      }
+    } else if (type === '5') {
+      // Directory entries carry no payload to validate beyond their path.
+    } else if (type === '2') {
+      assertTarSymlinkTarget(entryPath, rawEntryLink)
+    } else if (type === '1') {
+      normalizeTarPath(rawEntryLink, 'tar hard link')
+    } else {
+      throw new TarParseError(`tar entry ${JSON.stringify(rawEntryPath)} has unsupported type ${JSON.stringify(type)}`)
+    }
+  }
+  if (!terminated) throw new TarParseError('tar archive is truncated')
+  return manifest === undefined ? {} : { manifest }
+}
+
+function readTarballPackageJson(body: Buffer, file: string): Buffer {
+  let inspected: { readonly manifest?: Buffer }
+  try {
+    inspected = inspectTarball(body)
+  } catch (error) {
+    throw new BundledPluginError(`bundled-plugins: cannot read package.json from ${file}: ${String(error)}`, 'materialize')
+  }
+  if (inspected.manifest === undefined) {
+    throw new BundledPluginError(`bundled-plugins: cannot read package.json from ${file}: package/package.json was not found in the archive`, 'materialize')
+  }
+  return inspected.manifest
+}
+
+function validateTarballForExtraction(body: Buffer, file: string): void {
+  let inspected: { readonly manifest?: Buffer }
+  try {
+    inspected = inspectTarball(body)
+  } catch (error) {
+    throw new BundledPluginError(`bundled-plugins: cannot extract ${file}: ${String(error)}`, 'materialize')
+  }
+  if (inspected.manifest === undefined) {
+    throw new BundledPluginError(`bundled-plugins: cannot extract ${file}: package/package.json was not found in the archive`, 'materialize')
+  }
+}
+
 /** Extract the bundled tarball beneath `node_modules/<name>` as the npm package directory. */
 function materializeTarball(tarball: string, profileDir: string, record: BundledPluginRecord): void {
   const destination = join(profileDir, 'node_modules', ...record.name.split('/'))
@@ -362,6 +593,13 @@ function materializeTarball(tarball: string, profileDir: string, record: Bundled
   rmSync(staging, { recursive: true, force: true })
   mkdirSync(staging, { recursive: true })
   try {
+    let body: Buffer
+    try {
+      body = readFileSync(tarball)
+    } catch (error) {
+      throw new BundledPluginError(`bundled-plugins: cannot extract ${record.file}: ${String(error)}`, 'materialize')
+    }
+    validateTarballForExtraction(body, record.file)
     const result = spawnSync('tar', ['-xzf', tarball, '-C', staging], { encoding: 'utf8' })
     if (result.status !== 0) {
       const detail = result.stderr.trim() !== '' ? result.stderr.trim() : String(result.error ?? '')
@@ -487,18 +725,6 @@ function copyTarball(source: string, profileDir: string, file: string): string {
   return destination
 }
 
-/**
- * Install or migrate the self-developed default plugins of a Web or Desktop profile.
- *
- * A new profile receives the bundle as a profile dependency, its local target materialized under
- * `node_modules`, and its name appended to `dsh.profile.bundles`. A profile that already recorded
- * the default keeps a user's removal. An installed dependency follows the running DSH version:
- * the tarball copy and package directory are replaced and the recorded `file:` dependency updated.
- * A selected bundle whose dependency or package files are missing fails explicitly.
- * @param options - Profile name, profile directory, and the running installation anchor.
- * @returns Names of plugins installed or upgraded by this call.
- * @throws {BundledPluginError} When a packaged artifact is missing or invalid, or an installed default cannot be materialized.
- */
 /** Read the bundle requirement names declared inside one offered source or tarball artifact. */
 function readBundleArtifactRequires(artifact: BundledPluginArtifact): readonly string[] {
   let manifest: unknown
@@ -509,16 +735,18 @@ function readBundleArtifactRequires(artifact: BundledPluginArtifact): readonly s
       throw new BundledPluginError(`bundled-plugins: cannot read package.json for ${artifact.name}: ${String(error)}`, 'invalid-descriptor')
     }
   } else if (artifact.tarball !== undefined) {
-    const tarball = verifyBundledPluginTarball(artifact.tarball, dirname(artifact.tarball.path))
-    const result = spawnSync('tar', ['-xOzf', tarball, 'package/package.json'], { encoding: 'utf8' })
-    if (result.status !== 0) {
-      const detail = result.stderr.trim() !== '' ? result.stderr.trim() : String(result.error ?? '')
-      throw new BundledPluginError(`bundled-plugins: cannot read package.json from ${artifact.tarball.file}: ${detail}`, 'materialize')
-    }
+    const verified = readVerifiedTarball(artifact.tarball, dirname(artifact.tarball.path))
+    const manifestBody = readTarballPackageJson(verified.body, artifact.tarball.file)
     try {
-      manifest = JSON.parse(result.stdout)
+      manifest = JSON.parse(manifestBody.toString('utf8'))
     } catch (error) {
       throw new BundledPluginError(`bundled-plugins: package.json inside ${artifact.tarball.file} is unreadable: ${String(error)}`, 'materialize')
+    }
+    if (!isRecord(manifest) || manifest.name !== artifact.name || manifest.version !== artifact.version) {
+      throw new BundledPluginError(
+        `bundled-plugins: package.json inside ${artifact.tarball.file} is not ${artifact.name}@${artifact.version}`,
+        'materialize',
+      )
     }
   } else {
     return []
@@ -566,6 +794,18 @@ function orderDefaultBundles(wanted: readonly string[], requiresByBundle: Readon
   return order
 }
 
+/**
+ * Install or migrate the self-developed default plugins of a Web or Desktop profile.
+ *
+ * A new profile receives the bundle as a profile dependency, its local target materialized under
+ * `node_modules`, and its name appended to `dsh.profile.bundles`. A profile that already recorded
+ * the default keeps a user's removal. An installed dependency follows the running DSH version:
+ * the tarball copy and package directory are replaced and the recorded `file:` dependency updated.
+ * A selected bundle whose dependency or package files are missing fails explicitly.
+ * @param options - Profile name, profile directory, and the running installation anchor.
+ * @returns Names of plugins installed or upgraded by this call.
+ * @throws {BundledPluginError} When a packaged artifact is missing or invalid, or an installed default cannot be materialized.
+ */
 export function ensureDefaultBundledPlugins(options: {
   readonly profileName: string
   readonly profileDir: string

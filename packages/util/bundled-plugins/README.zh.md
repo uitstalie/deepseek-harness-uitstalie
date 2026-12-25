@@ -33,7 +33,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节 — 点击展开</summary>
 
-打包安装通过 `node_modules/@deepseek-ai/dsh` 布局识别。描述符从运行时旁边或 DSH 包内部的 `plugin-packages/bundled-plugins.json` 读取。源码检出通过真实的 `apps/cli/package.json` 锚点与 `@deepseek-ai/dsh-root` 工作区清单识别；默认 bundle 在那里解析为 `link:<工作区包目录>`。tarball 物化把已校验的 tarball 解压到 `profile/node_modules/<name>`，并将 tarball 复制到 `profile/plugin-packages/`；profile 清单记录 `file:` 依赖。校验记录仅限当前进程，并绑定产物名称、版本、文件、字节数、完整性与源路径；新进程或新 profile 执行冷复制与解包。profile marker 的版本号不能单独授权跳过物化。
+打包安装通过 `node_modules/@deepseek-ai/dsh` 布局识别。描述符从运行时旁边或 DSH 包内部的 `plugin-packages/bundled-plugins.json` 读取。源码检出通过真实的 `apps/cli/package.json` 锚点与 `@deepseek-ai/dsh-root` 工作区清单识别；默认 bundle 在那里解析为 `link:<工作区包目录>`。tarball 物化把已校验的 tarball 解压到 `profile/node_modules/<name>`，并将 tarball 复制到 `profile/plugin-packages/`；profile 清单记录 `file:` 依赖。归档检查通过运行时 Node fs（包含 Electron 的 ASAR 虚拟路径）读取 tarball 字节，在进程内解析 gzip 与 tar 头以读取 `package/package.json`，并在解包前校验每个条目路径、链接目标以及包名/版本；外部 `tar` 只接收已校验、位于 `profile/plugin-packages/` 的真实副本。校验记录仅限当前进程，并绑定产物名称、版本、文件、字节数、完整性与源路径；新进程或新 profile 执行冷复制与解包。profile marker 的版本号不能单独授权跳过物化。
 
 </details>
 
