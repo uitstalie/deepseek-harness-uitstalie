@@ -328,7 +328,7 @@ describe('lease classification', () => {
 
   it('classifies action-scoped tools by their action and defaults to write', () => {
     expect(classifyLeaseTool('workspace_sessions', { action: 'list' }, 'exempt')).toBe('exempt')
-    expect(classifyLeaseTool('workspace_sessions', { action: 'run' }, 'exempt')).toBe('exempt')
+    expect(classifyLeaseTool('workspace_sessions', { action: 'run', access: 'read' }, 'exempt')).toBe('exempt')
     expect(classifyLeaseTool('workspace_sessions', {}, 'exempt')).toBe('write')
     expect(classifyLeaseTool('persona_state', { action: 'show' }, 'write')).toBe('read')
     expect(classifyLeaseTool('persona_state', { action: 'patch' }, 'write')).toBe('write')

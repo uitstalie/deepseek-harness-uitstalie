@@ -277,14 +277,14 @@ test('default maxRunningSessions=5 admits a fifth running Session and refuses a 
   }
 
   const admitted = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'fifth running session', title: 'fill fifth slot',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'fifth running session', title: 'fill fifth slot',
   })
   expect(admitted.isError).toBe(false)
 
   await workspace.attachSession(SessionId('busy-5'))
   controller.rows.set('busy-5', { running: true, cwd: project, updatedAt: 2 })
   const refused = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'sixth running session', title: 'over limit',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'sixth running session', title: 'over limit',
   })
   expect(refused.isError).toBe(true)
   const refusedText = refused.content.map(block => block.type === 'text' ? block.text : '').join('')
@@ -304,14 +304,14 @@ test('run and append over maxRunningSessions return WORKSPACE_PILEUP with dispos
   controller.rows.set('idle-1', { running: false, cwd: project, updatedAt: 1 })
 
   const run = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'new work', title: 'pile up',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'new work', title: 'pile up',
   })
   expect(run.isError).toBe(true)
   expect(run.content.map(block => block.type === 'text' ? block.text : '').join('')).toContain('WORKSPACE_PILEUP')
   expect(run.content.map(block => block.type === 'text' ? block.text : '').join('')).toContain('stop one')
 
   const append = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-    action: 'append', workspace: String(workspace.id), sessionId: 'idle-1', text: 'more work',
+    action: 'append', access: 'read', workspace: String(workspace.id), sessionId: 'idle-1', text: 'more work',
   })
   expect(append.isError).toBe(true)
   expect(append.content.map(block => block.type === 'text' ? block.text : '').join('')).toContain('WORKSPACE_PILEUP')

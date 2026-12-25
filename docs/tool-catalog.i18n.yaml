@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 8d7f39936c79ed19
-  zh: 18172e2e6b1af2ef
+  en: a34ff635aafc7820
+  zh: 4d80554b5de3dcb6
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -434,18 +434,21 @@
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-message-status:
   en: 6f9a821b34cd2697
   zh: c75423de14ea0f4f
+/tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-overview:
+  en: 9b8b1484e7dfb0c3
+  zh: a85a79e4d77ee96a
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-records:
   en: 467395eb65be3b06
   zh: 309b188559678196
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions:
-  en: 9b8c99599ac5df9f
-  zh: f41d6ee4867e43b6
+  en: eb089c05387f38a4
+  zh: aa25841d7947fd77
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-abort:
   en: ea483337edddb165
   zh: b6e9ce9b867e7eae
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-append:
-  en: bf717e2dd78f1eaa
-  zh: 56d88a8402beaa82
+  en: 08f351e0e4df6682
+  zh: 4d5bbebf8f4b6bde
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-archive:
   en: 92f68f48bad0a500
   zh: 540bc0df496effec
@@ -474,14 +477,14 @@
   en: a9e316607806e42d
   zh: 26da48b0e9559dc3
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-prompt:
-  en: 23f6a9314cea64f4
-  zh: 8e8a60ef67da7bcf
+  en: ead7256b9ab21631
+  zh: 362f9f66a767ae35
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-run:
-  en: 9da627c68d6e8d0d
-  zh: 2dcf7445b4ba5f6f
+  en: 77486c9b11bf5257
+  zh: e487488abd5daff9
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-start:
-  en: a0e5fab7b16c0f7b
-  zh: 8725beb798c26123
+  en: d8f1bb08559d240d
+  zh: f3e1f6438bfe0295
 /tool-schema-catalog/deepseek-ai-dsh-workspace-tools/workspace-sessions-stop:
   en: c7189e06cc35dee1
   zh: 4b391228283b77e2

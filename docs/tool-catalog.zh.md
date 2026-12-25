@@ -57,7 +57,7 @@
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-tool-dsh-store` | `manage_rules`, `manage_skills`, `workspace_index` | `ctx.tools`, `ctx.fs`, `ctx.dafeiyu`, `an owning Agent session at execution time`, `ctx.sandboxPolicy in a confining composition` | `tool/call`, `fs/write-intent for writes and deletes`, `fs/observed after query presence/absence or successful mutation`, `tool/result` | `manage_rules`: write<br>`manage_skills`: write<br>`workspace_index`: write | - |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | super agent、派发与工作区治理类工具：读取在同一工作区的所有 agent 间共享，而派发与回执在工具内校验调用者角色。`ask_user_question_plus` 在别的 agent 开启的轮次里会拒绝。 |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | 计数完全离线且无副作用：tokenizer 资源随包分发，不写任何内容。`/tokens` 命令是注册在同一插件行上的人用界面。 |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | 只读诊断：报告自研 bundle 与通用贡献健康、依赖阻止和陈旧旧配置，不写配置、不修复任何内容、不重建贡献。 |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | 四个仅作用于全局的 memory 工具：写入、搜索、遗忘与 refresh_global。memory 插件行启用期间，组织者把它们接到 root agent 上；存储位于 `$DSH_HOME/memory/GLOBAL.md`，与调用者所在工作区无关；refresh_global 共用中立 refresh 内核，先以原因 refresh 归档并校验，再条件移除活动条目。 |
@@ -3856,6 +3856,36 @@ Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
 
+### `workspace_overview`
+
+按需从活动存储聚合的只读运行态总览：已注册工作区、活动会话、未结任务、写预留、确定性需处理事项，以及可选只读交付事实。super agent 默认看到全部注册工作区；其他 agent 只看本工作区。它不写任何存储、不调用模型、不写记忆，也不读取或重绘 `.dsh` 工作区索引与记录。缺失或未知的交付事实读作 `unknown`，绝不显示 `clean`；总览从不提交或推送。结果稳定排序并按段有界分页；把上一次结果的 `since` 传入可只收变化项，无法可靠比较时返回完整快照并带 `reset: true`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to limit the overview to. Only the super agent may name another workspace."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size per section, 1 to 100; defaults to 20."
+    },
+    "since": {
+      "type": "string",
+      "description": "A previous result's `sinceToken`; returns only changed items, or a full snapshot with `reset: true` when reliable diffing is impossible."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/overview.ts`](../packages/uitstalie/workspace-tools/src/overview.ts)
+
 ### `workspace_records`
 
 读取或维护 `.dsh/projects/` 下的工作区项目记录：`terms.md`（工作区术语真源，每行一条 `- term → target｜证据：evidence｜确认：YYYY-MM-DD`）以及三份生成投影（`decisions.md`、`state.md`、`outputs.md`）。`read` 返回一份文档或报告它不存在；`append`/`upsert` 写入一条术语；`sync` 从真源（决策账、状态卡、任务回执、产物）显式重建三份投影，覆盖手改并报告漂移。真源写入从不自动刷新投影。文件通过 `.dsh/.gitignore` 排除在版本控制之外。
@@ -3915,7 +3945,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`run` 与 `start` 接受结构化 `handover` 对象（`oldSessionId`、`whatToCheck`、`completed`、`state`、`keyPaths`、`nextStep`），由它生成新 Session 的首条任务；两者都回 `scope: { requested, resolved, defaulted }`，带 `taskId` 的派发必须覆盖该任务的验收点。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
+列出某工作区的 session 并报告各自在做什么、读取一个 session，或管理已注册工作区中真实 Session 的生命周期。`list` 与 `get` 对所有 agent 开放且默认返回调用者工作区；跨工作区读取需要已注册的工作区 id。生命周期操作对 Session 所在工作区的 agent 开放，跨工作区操作需要 super agent。`run` 是一次调用完成派发：默认新建 Session，显式 `sessionId` 则复用该 Session（`new_session: true` 明确表示要新建）。`agentPreset` 指定新 Session 运行的 preset；复用的 Session 保留其记录的 preset。`run` 与 `start` 接受结构化 `handover` 对象（`oldSessionId`、`whatToCheck`、`completed`、`state`、`keyPaths`、`nextStep`），由它生成新 Session 的首条任务；两者都回 `scope: { requested, resolved, defaulted }`，带 `taskId` 的派发必须覆盖该任务的验收点。`run`、`start`、`append` 与 `prompt` 必须显式给出 `access`：`"write"` 在投递前获取工作区根的派发写预留，冲突以 `WORKSPACE_WRITE_RESERVED` 报告持有者且不投递不改变状态；`"read"` 不占预留并绑定只读，写类工具以 `WORKSPACE_DISPATCH_READ_ONLY` 失败；`access` 无默认值，缺失为调用错误。`task` 与 `title` 对新 Session 可选，省略 title 时由 task 推导。由此启动的 Session 以自身日志上的 delegation 事件继承派发方的权限策略：Auto 或 Full-access preset、生效的 sandbox 模式，以及 `never` 审批策略（被派发的 Session 不直接问人，问题由派发方转达）。`run` 与 `start` 还会向工作区账本追加一条决策行；`taskId` 把该行链到任务并刷新其状态卡，若派发发现任务状态版本落后于状态卡则报告 `stale`。`start` 以首个 `task` 与可选 `title` 强制新建 Session；`append` 续写 `sessionId`，省略时续写最新的 Session；`prompt` 向显式的 sessionId 发送文本；`stop` 切断运行中的轮次及其 Session 拥有的工作（子 agent、后台作业），不接受任何新输入；`abort` 先切断再发送 `text`；`fork` 在可选 `atSeq` 处分支一个 Session；`archive` 将其隐藏；`compact` 压缩其历史；`delete` 仅在宿主暴露真实删除 API 时抹除已存储的 Session，否则拒绝，因为归档不是删除。`delivery` 对 `run`、`append`、`prompt` 可取 queue（默认）或 interrupt；在寻址某个 Session 之前先信 `get`。普通投递在目标的下一个轮次边界被接收，`get` 只报告快照而不等待。投递到上下文占用达到或超过 30% 的 Session 时，空闲目标会先压缩再复用；目标正在运行时则在接收前被拒（`WORKSPACE_SESSION_CONTEXT_GATE`），remedy 让调用方先停止它再重试。turn 数超过 30 的复用目标在接收前被拒（`WORKSPACE_SESSION_TURN_LIMIT`），remedy 用 `new_session: true` 新开会话，并在交接单里写明旧 sessionId 与要查什么。报告 `compacted: false` 或以 `code=summary`（`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`）被拒的压缩无法缩小目标，此时正解是带交接的新 Session（`new_session: true`），交接单写明旧 sessionId 与要查什么；宿主无法测量的目标仍会被投递并标记 `unmeasured`。派发之后请结束自己的轮次：答复会为你的下一轮排队并在那里开启；不要 sleep 或轮询等待。
 
 ```json
 {
@@ -3940,6 +3970,14 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
         "delete",
         "job_kill",
         "job_adopt"
+      ]
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
       ]
     },
     "workspace": {
@@ -4082,7 +4120,6 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
-
 ### `workspace_sessions_abort`
 
 停止 session 运行中的轮次，然后投递文本。
@@ -4111,7 +4148,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_append`
 
-用新文本继续一个已有的 session。
+续写已有 session 并发送新文本；必须显式给出 `access`（`read` 或 `write`）。
 
 ```json
 {
@@ -4148,6 +4185,14 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4376,7 +4421,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_prompt`
 
-向一个显式的 session 发送文本。
+向显式 session 发送文本；必须显式给出 `access`（`read` 或 `write`）。
 
 ```json
 {
@@ -4413,6 +4458,14 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4422,7 +4475,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_run`
 
-默认新建 session（可选由结构化 handover 生成首条任务），或复用 sessionId 指定的 session。
+默认新建 session（可选带结构化 handover），或复用 `sessionId` 指定的 session；必须显式给出 `access`（`read` 或 `write`）。
 
 ```json
 {
@@ -4519,6 +4572,14 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4526,10 +4587,9 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
 
-
 ### `workspace_sessions_start`
 
-在工作区中新建 session，并给出首条任务或结构化 handover。
+在指定工作区用首个任务或结构化 handover 新建 session；必须显式给出 `access`（`read` 或 `write`）。
 
 ```json
 {
@@ -4606,13 +4666,20 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
 ```
 
 Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitstalie/workspace-tools/src/sessions.ts)
-
 
 ### `workspace_sessions_stop`
 

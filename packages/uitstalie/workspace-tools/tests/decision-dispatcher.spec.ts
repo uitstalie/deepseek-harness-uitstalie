@@ -174,7 +174,7 @@ async function resident(args: Record<string, unknown>): Promise<readonly { reado
 test('a run dispatch records the dispatcher Session and its turn, and can be read back by both', async () => {
   openTurn(3)
   const dispatched = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'do the thing',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'do the thing',
   })
   expect(dispatched.isError, textOf(dispatched)).toBe(false)
   const decisionId = (valueOf(dispatched) as { decision: { id: string } }).decision.id

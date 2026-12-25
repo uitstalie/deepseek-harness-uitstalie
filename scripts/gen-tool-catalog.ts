@@ -916,6 +916,7 @@ const TOOL_PACKAGES: ToolPackage[] = [
       workspace_message_edit: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_message_retract: 'packages/uitstalie/workspace-tools/src/messages.ts',
       workspace_context: 'packages/uitstalie/workspace-tools/src/context.ts',
+      workspace_overview: 'packages/uitstalie/workspace-tools/src/overview.ts',
       workspace_artifacts: 'packages/uitstalie/workspace-tools/src/artifacts.ts',
       workspace_judgment: 'packages/uitstalie/workspace-tools/src/judgment.ts',
       workspace_records: 'packages/uitstalie/workspace-tools/src/projects.ts',

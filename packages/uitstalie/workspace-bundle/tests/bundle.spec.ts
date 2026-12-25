@@ -65,6 +65,13 @@ describe('workspace plugin bundle', () => {
     expect(web.dependencies?.['@deepseek-ai/dsh-uitstalie-workspace']).toBeUndefined()
   })
 
+  it('enables task-bound completion notices by default in the shipped bundle row', () => {
+    const patch = readFileSync(join(BUNDLE_DIR, 'cordis.patch.yml'), 'utf8')
+    expect(patch).toContain('- id: workspace-tools')
+    expect(patch).toContain("name: '@deepseek-ai/dsh-workspace-tools'")
+    expect(patch).toMatch(/config:\n\s+completionNotice: task-bound/u)
+  })
+
   it('keeps the tool surface on workspace-tools and delegates storage and legacy startup to the built-in package', () => {
     const entry = readFileSync(join(TOOLS_DIR, 'src/index.ts'), 'utf8')
     expect(entry).toContain("export { apply, Config, inject, name } from './api.ts'")

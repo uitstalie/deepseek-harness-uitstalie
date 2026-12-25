@@ -292,7 +292,7 @@ test('start and run pass agentPreset to a new Session', async () => {
   const controller = installController(mounted)
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     task: 'review the branch',
     agentPreset: 'reviewer',
@@ -301,7 +301,7 @@ test('start and run pass agentPreset to a new Session', async () => {
   expect(controller.created).toEqual([{ workspaceId: String(workspaceB.id), agentPreset: 'reviewer' }])
 
   const ran = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceB.id),
     task: 'write the report',
     agentPreset: 'actor',
@@ -313,7 +313,7 @@ test('start and run pass agentPreset to a new Session', async () => {
 test('run refuses agentPreset when it reuses a named Session', async () => {
   installController(mounted)
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceB.id),
     sessionId: 'session-1',
     text: 'continue',
@@ -327,7 +327,7 @@ test('start opens a Session in another workspace and append/prompt deliver into 
   const controller = installController(mounted)
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     task: 'review the branch',
     title: 'code review',
@@ -360,7 +360,7 @@ test('start opens a Session in another workspace and append/prompt deliver into 
   expect(String(workspaceB.sessionIds.at(-1))).toBe(start.sessionId)
 
   const appended = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'append',
+    action: 'append', access: 'read',
     workspace: String(workspaceB.id),
     sessionId: start.sessionId,
     text: 'also check the tests',
@@ -383,7 +383,7 @@ test('start opens a Session in another workspace and append/prompt deliver into 
   expect(controller.prompts[1]?.text).toContain('also check the tests')
 
   const prompted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'prompt',
+    action: 'prompt', access: 'read',
     workspace: String(workspaceB.id),
     sessionId: start.sessionId,
     text: 'one clarification',
@@ -397,7 +397,7 @@ test('start opens a Session in another workspace and append/prompt deliver into 
   })
 
   const latest = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'append',
+    action: 'append', access: 'read',
     workspace: String(workspaceB.id),
     sessionId: 'latest',
     text: 'continue from the latest Session',
@@ -435,7 +435,7 @@ test('a dispatched Session inherits the dispatcher permission policy', async () 
   } as never)
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     task: 'run under the inherited policy',
   })
@@ -475,7 +475,7 @@ test('a dispatched Session inherits the effective sandbox mode, not only an expl
   } as never)
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceB.id),
     text: 'run under the effective mode',
     new_session: true,
@@ -496,17 +496,17 @@ test('a dispatched Session inherits the effective sandbox mode, not only an expl
 test('append without sessionId continues the latest Session', async () => {
   installController(mounted)
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'first task', title: 'first',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'first task', title: 'first',
   })
   const second = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'second task', title: 'second',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'second task', title: 'second',
   })
   expect(first.isError).toBe(false)
   expect(second.isError).toBe(false)
   const latestId = (valueOf(second) as { started: { sessionId: string } }).started.sessionId
 
   const appended = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'append', workspace: String(workspaceB.id), text: 'continue the latest',
+    action: 'append', access: 'read', workspace: String(workspaceB.id), text: 'continue the latest',
   })
   expect(appended.isError, textOf(appended)).toBe(false)
   expect((valueOf(appended) as { delivery: { sessionId: string } }).delivery.sessionId).toBe(latestId)
@@ -515,7 +515,7 @@ test('append without sessionId continues the latest Session', async () => {
 test('stop cancels a running turn and admits no text', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'long task', title: 'long task',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'long task', title: 'long task',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
   expect(controller.prompts).toHaveLength(1)
@@ -549,7 +549,7 @@ test('stop cancels a running turn and admits no text', async () => {
 test('stop cancels work the Session owns after its own turn ended', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'background work', title: 'background work',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'background work', title: 'background work',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
   // End the turn first: the Session is idle but still owns running work.
@@ -593,7 +593,7 @@ test('stop cancels work the Session owns after its own turn ended', async () => 
 test('abort cancels the running turn and then delivers the follow-up text', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'start the work', title: 'abort target',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'start the work', title: 'abort target',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
 
@@ -634,7 +634,7 @@ test('fork, archive, compact, and delete each run through the host', async () =>
   const projected = { value: 300 }
   installCompaction(mounted, projected)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'branch me', title: 'branch source',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'branch me', title: 'branch source',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
 
@@ -696,7 +696,7 @@ test('fork, archive, compact, and delete each run through the host', async () =>
 test('delete refuses a mismatched confirm and a host without a delete API', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'keep me', title: 'keep me',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'keep me', title: 'keep me',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
 
@@ -717,14 +717,14 @@ test('delete refuses a mismatched confirm and a host without a delete API', asyn
 test('an ordinary agent writes Sessions in its own workspace but not in another one', async () => {
   const controller = installController(mounted)
   const start = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'started by the super agent', title: 'super session',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'started by the super agent', title: 'super session',
   })
   const sessionId = (valueOf(start) as { started: { sessionId: string } }).started.sessionId
 
   const attempts: Record<string, Record<string, unknown>> = {
-    start: { action: 'start', workspace: String(workspaceB.id), task: 'task', title: 'title' },
-    append: { action: 'append', workspace: String(workspaceB.id), sessionId, text: 'text' },
-    prompt: { action: 'prompt', workspace: String(workspaceB.id), sessionId, text: 'text' },
+    start: { action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'task', title: 'title' },
+    append: { action: 'append', access: 'read', workspace: String(workspaceB.id), sessionId, text: 'text' },
+    prompt: { action: 'prompt', access: 'read', workspace: String(workspaceB.id), sessionId, text: 'text' },
     stop: { action: 'stop', workspace: String(workspaceB.id), sessionId },
     abort: { action: 'abort', workspace: String(workspaceB.id), sessionId, text: 'text' },
     fork: { action: 'fork', workspace: String(workspaceB.id), sessionId },
@@ -762,14 +762,14 @@ test('an ordinary agent writes Sessions in its own workspace but not in another 
 test('an ordinary agent may start, prompt, and stop a Session in its own workspace', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, ordinaryAgent, 'workspace_sessions', {
-    action: 'start', task: 'ordinary task', title: 'ordinary session',
+    action: 'start', access: 'read', task: 'ordinary task', title: 'ordinary session',
   })
   expect(started.isError).toBe(false)
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
   expect(controller.created).toHaveLength(1)
 
   const prompted = await callTool(mounted.ctx, ordinaryAgent, 'workspace_sessions', {
-    action: 'prompt', sessionId, text: 'ordinary follow-up',
+    action: 'prompt', access: 'read', sessionId, text: 'ordinary follow-up',
   })
   expect(prompted.isError).toBe(false)
 
@@ -842,7 +842,7 @@ test('a tool archive records the calling agent as the archiver', async () => {
 test('start derives a title when none is given', async () => {
   installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'implement the parser',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'implement the parser',
   })
   expect(started.isError).toBe(false)
   expect((valueOf(started) as { started: { title: string } }).started.title).toContain('implement the parser')
@@ -851,7 +851,7 @@ test('start derives a title when none is given', async () => {
 test('run starts a new Session when sessionId is omitted', async () => {
   const controller = installController(mounted)
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'first dispatch',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'first dispatch',
   })
   expect(first.isError, textOf(first)).toBe(false)
   const started = (valueOf(first) as { started: { sessionId: string; title: string } }).started
@@ -860,7 +860,7 @@ test('run starts a new Session when sessionId is omitted', async () => {
   expect(controller.created).toHaveLength(1)
 
   const second = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'second dispatch',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'second dispatch',
   })
   expect(second.isError, textOf(second)).toBe(false)
   const next = (valueOf(second) as { started: { sessionId: string } }).started
@@ -874,10 +874,10 @@ test('run starts a new Session when sessionId is omitted', async () => {
 test('run with an unknown sessionId refuses instead of starting a Session', async () => {
   const controller = installController(mounted)
   await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'a real Session', title: 'a real Session',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'a real Session', title: 'a real Session',
   })
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), sessionId: 'missing-session', text: 'follow up',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), sessionId: 'missing-session', text: 'follow up',
   })
   expect(refused.isError).toBe(true)
   expect(refused).toMatchObject({ error: { info: { code: 'WORKSPACE_RECORD_NOT_FOUND' } } })
@@ -889,12 +889,12 @@ test('run with an unknown sessionId refuses instead of starting a Session', asyn
 test('run with an explicit sessionId prompts that Session', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'explicit target', title: 'explicit target',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'explicit target', title: 'explicit target',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
 
   const followUp = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), sessionId, text: 'follow up',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), sessionId, text: 'follow up',
   })
   expect(followUp.isError, textOf(followUp)).toBe(false)
   expect(controller.created).toHaveLength(1)
@@ -905,12 +905,12 @@ test('run with an explicit sessionId prompts that Session', async () => {
 test('run with new_session: true starts a fresh Session even when one exists', async () => {
   const controller = installController(mounted)
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'first dispatch',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'first dispatch',
   })
   const firstId = (valueOf(first) as { started: { sessionId: string } }).started.sessionId
 
   const fresh = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'isolated dispatch', new_session: true,
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'isolated dispatch', new_session: true,
   })
   expect(fresh.isError, textOf(fresh)).toBe(false)
   const freshId = (valueOf(fresh) as { started: { sessionId: string } }).started.sessionId
@@ -922,12 +922,12 @@ test('run with new_session: true starts a fresh Session even when one exists', a
 test('run refuses new_session: true together with an explicit target', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'explicit target', title: 'explicit target',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'explicit target', title: 'explicit target',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
 
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'ambiguous', new_session: true, sessionId,
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'ambiguous', new_session: true, sessionId,
   })
   expect(refused.isError).toBe(true)
   expect(textOf(refused)).toContain('omit sessionId')
@@ -937,7 +937,7 @@ test('run refuses new_session: true together with an explicit target', async () 
 test('start records the calling agent as the creator in the roster sidecar', async () => {
   installController(mounted)
   const started = await callTool(mounted.ctx, ordinaryAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceA.id), task: 'roster task', title: 'Roster started',
+    action: 'start', access: 'read', workspace: String(workspaceA.id), task: 'roster task', title: 'Roster started',
   })
   expect(started.isError).toBe(false)
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
@@ -951,7 +951,7 @@ test('start records the calling agent as the creator in the roster sidecar', asy
 test('start and run accept a structured handover that generates the first task', async () => {
   const controller = installController(mounted)
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     handover: {
       oldSessionId: 'old-session-1',
@@ -977,7 +977,7 @@ test('start and run accept a structured handover that generates the first task',
   })
 
   const ran = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceB.id),
     text: 'also read the design note',
     handover: {
@@ -994,7 +994,7 @@ test('start and run accept a structured handover that generates the first task',
 test('start and run refuse an incomplete handover and handover on a reused Session', async () => {
   const controller = installController(mounted)
   const missing = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     handover: { completed: '', state: 's', keyPaths: [], nextStep: 'n' },
   })
@@ -1003,7 +1003,7 @@ test('start and run refuse an incomplete handover and handover on a reused Sessi
   expect(textOf(missing)).toContain('handover.keyPaths')
 
   const paired = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     handover: { oldSessionId: 'old-1', completed: 'c', state: 's', keyPaths: ['a'], nextStep: 'n' },
   })
@@ -1011,11 +1011,11 @@ test('start and run refuse an incomplete handover and handover on a reused Sessi
   expect(textOf(paired)).toContain('oldSessionId and whatToCheck are supplied together')
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'target',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'target',
   })
   const sessionId = (valueOf(started) as { started: { sessionId: string } }).started.sessionId
   const reused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceB.id),
     sessionId,
     text: 'continue',
@@ -1029,7 +1029,7 @@ test('start and run refuse an incomplete handover and handover on a reused Sessi
 test('run and start report requested, resolved, and defaulted workspace scope', async () => {
   installController(mounted)
   const named = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'named scope',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'named scope',
   })
   expect(valueOf(named)).toMatchObject({
     scope: { requested: String(workspaceB.id), resolved: String(workspaceB.id), defaulted: false },
@@ -1038,7 +1038,7 @@ test('run and start report requested, resolved, and defaulted workspace scope', 
   expect(textOf(named)).toContain('requested')
 
   const defaulted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', text: 'default scope',
+    action: 'run', access: 'read', text: 'default scope',
   })
   expect(valueOf(defaulted)).toMatchObject({
     scope: { resolved: String(workspaceA.id), defaulted: true },
@@ -1057,14 +1057,14 @@ test('a taskId dispatch must cover the task acceptance points', async () => {
   })
   const taskId = (valueOf(created) as { taskId: string }).taskId
   const uncovered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), text: 'do the work', taskId,
+    action: 'run', access: 'read', workspace: String(workspaceA.id), text: 'do the work', taskId,
   })
   expect(uncovered.isError).toBe(true)
   expect(textOf(uncovered)).toContain('does not cover its acceptance point')
   expect(textOf(uncovered)).toContain('add the handover tests')
 
   const accepted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceA.id),
     text: 'ship it: add the handover tests and report the scope',
     taskId,
@@ -1072,7 +1072,7 @@ test('a taskId dispatch must cover the task acceptance points', async () => {
   expect(accepted.isError, textOf(accepted)).toBe(false)
 
   const repeated = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspaceA.id),
     text: 'ship it again: add the handover tests and report the scope',
     taskId,

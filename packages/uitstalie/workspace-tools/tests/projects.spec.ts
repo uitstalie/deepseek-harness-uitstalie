@@ -85,7 +85,7 @@ describe('terms truth source', () => {
 
   it('appends a term, creates the ignore entry, and reads the document back', async () => {
     const appended = await records({
-      action: 'append',
+      action: 'append', access: 'read',
       term: '打印',
       target: '[ArchiveCleanup] 归档清理日志行',
       evidence: 'journal 行',
@@ -111,14 +111,14 @@ describe('terms truth source', () => {
     ])
     await mkdir(join(project, '.dsh'), { recursive: true })
     await writeFile(join(project, '.dsh', '.gitignore'), 'other\n', 'utf8')
-    await records({ action: 'append', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10' })
+    await records({ action: 'append', access: 'read', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10' })
     expect(await readFile(join(project, '.dsh', '.gitignore'), 'utf8')).toBe('other\nprojects/\n')
   })
 
   it('appends to a terms file whose last line has no trailing newline', async () => {
     await writeDoc('terms', `${TERMS_DOCUMENT_HEADER}\n# 工作区术语\n\n${termLine('a', 'b')}`)
     const appended = await records({
-      action: 'append', term: 'c', target: 'd', evidence: 'e', confirmed: '2026-12-10',
+      action: 'append', access: 'read', term: 'c', target: 'd', evidence: 'e', confirmed: '2026-12-10',
     })
     expect(appended.isError, textOf(appended)).toBe(false)
     expect(await readFile(docPath('terms'), 'utf8')).toBe(
@@ -129,11 +129,11 @@ describe('terms truth source', () => {
   it('refuses a duplicate append, keeps order on upsert, and preserves existing ignore entries', async () => {
     await mkdir(join(project, '.dsh'), { recursive: true })
     await writeFile(join(project, '.dsh', '.gitignore'), 'other', 'utf8')
-    await records({ action: 'append', term: '打印', target: 'target-a', evidence: 'ev', confirmed: '2026-12-10' })
-    await records({ action: 'append', term: '保留', target: 'target-b', evidence: 'ev', confirmed: '2026-12-10' })
+    await records({ action: 'append', access: 'read', term: '打印', target: 'target-a', evidence: 'ev', confirmed: '2026-12-10' })
+    await records({ action: 'append', access: 'read', term: '保留', target: 'target-b', evidence: 'ev', confirmed: '2026-12-10' })
     expect(await readFile(join(project, '.dsh', '.gitignore'), 'utf8')).toBe('other\nprojects/\n')
     const duplicate = await records({
-      action: 'append', term: '打印', target: 'target-c', evidence: 'ev', confirmed: '2026-12-11',
+      action: 'append', access: 'read', term: '打印', target: 'target-c', evidence: 'ev', confirmed: '2026-12-11',
     })
     expect(duplicate.isError).toBe(true)
     expect(textOf(duplicate)).toContain('already exists in .dsh/projects/terms.md')
@@ -158,7 +158,7 @@ describe('terms truth source', () => {
   })
 
   it('validates every term field and its date', async () => {
-    const base = { action: 'append', term: 'a', target: 'b', evidence: 'c', confirmed: '2026-12-10' }
+    const base = { action: 'append', access: 'read', term: 'a', target: 'b', evidence: 'c', confirmed: '2026-12-10' }
     const cases: [Record<string, unknown>, string][] = [
       [{ ...base, term: undefined }, '`term` is required'],
       [{ ...base, target: undefined }, '`target` is required'],
@@ -186,7 +186,7 @@ describe('terms truth source', () => {
     for (let index = 0; index < 200; index += 1) lines.push(termLine(`term${String(index)}`, `target${String(index)}`))
     await writeDoc('terms', `${lines.join('\n')}\n`)
     const refused = await records({
-      action: 'append', term: 'overflow', target: 't', evidence: 'e', confirmed: '2026-12-10',
+      action: 'append', access: 'read', term: 'overflow', target: 't', evidence: 'e', confirmed: '2026-12-10',
     })
     expect(refused.isError).toBe(true)
     expect(textOf(refused)).toContain('holds at most 200 terms')
@@ -212,7 +212,7 @@ describe('terms truth source', () => {
   it('surfaces an ignore-file failure as a warning after the term was written', async () => {
     await mkdir(join(project, '.dsh', '.gitignore'), { recursive: true })
     const appended = await records({
-      action: 'append', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10',
+      action: 'append', access: 'read', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10',
     })
     expect(appended.isError, textOf(appended)).toBe(false)
     expect(textOf(appended)).not.toContain('warning')
@@ -247,7 +247,7 @@ describe('terms truth source', () => {
       expect(refused.isError, file).toBe(true)
     }
     const appended = await records({
-      action: 'append', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10',
+      action: 'append', access: 'read', term: '打印', target: 'target', evidence: 'ev', confirmed: '2026-12-10',
     })
     expect(appended.isError, textOf(appended)).toBe(false)
     expect(await readFile(docPath('terms'), 'utf8')).toContain('- 打印 → target')

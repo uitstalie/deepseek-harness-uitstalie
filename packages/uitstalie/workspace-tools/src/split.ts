@@ -87,23 +87,23 @@ export const WORKSPACE_SESSIONS_SPLITS: readonly ActionSplit[] = [
   },
   {
     action: 'run', suffix: 'run', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
-    description: 'Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.',
+    fields: ['workspace', 'sessionId', 'task', 'title', 'text', 'delivery', 'new_session', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort', 'access'],
+    description: 'Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId; requires access read or write.',
   },
   {
     action: 'start', suffix: 'start', minRole: 'agent',
-    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort'],
-    description: 'Start a new session in a workspace with a first task or a structured handover.',
+    fields: ['workspace', 'task', 'title', 'agentPreset', 'taskId', 'handover', 'provider', 'model', 'reasoning_effort', 'access'],
+    description: 'Start a new session in a workspace with a first task or a structured handover; requires access read or write.',
   },
   {
     action: 'append', suffix: 'append', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort'],
-    description: 'Continue an existing session with new text.',
+    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort', 'access'],
+    description: 'Continue an existing session with new text; requires access read or write.',
   },
   {
     action: 'prompt', suffix: 'prompt', minRole: 'agent',
-    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort'],
-    description: 'Send text to an explicit session.',
+    fields: ['workspace', 'sessionId', 'text', 'delivery', 'provider', 'model', 'reasoning_effort', 'access'],
+    description: 'Send text to an explicit session; requires access read or write.',
   },
   {
     action: 'stop', suffix: 'stop', minRole: 'agent', fields: ['workspace', 'sessionId', 'scope'],

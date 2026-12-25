@@ -452,7 +452,7 @@ test('a recorded dispatch authorizes the receiver to reply without a task', asyn
   // The super agent dispatches into the executor's workspace; the header names
   // the dispatcher and the delivery records the relation in that workspace.
   const dispatched = await callTool(mounted.ctx, dispatcher, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(a.id),
     sessionId: String(executor.session.id),
     text: 'please acknowledge',
@@ -495,7 +495,7 @@ test('a recorded dispatch survives a reload', async () => {
   await a.attachSession(executor.session.id)
   await b.attachSession(dispatcher.session.id)
   const dispatched = await callTool(mounted.ctx, dispatcher, 'workspace_sessions', {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(a.id),
     sessionId: String(executor.session.id),
     text: 'before the reload',

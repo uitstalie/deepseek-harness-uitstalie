@@ -9,6 +9,8 @@
  * @module @deepseek-ai/dsh-workspace-tools/scope
  */
 
+import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { Workspace, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
@@ -130,4 +132,50 @@ async function callerWorkspace(all: readonly Workspace[], session: Session): Pro
  */
 export function workspaceOwningSession(ctx: Context, sessionId: string): Workspace | undefined {
   return workspaceDirectory(ctx).list().find(workspace => workspace.sessionIds.some(id => String(id) === sessionId))
+}
+
+/** Resolved canonical workspace identity for one Session. */
+export interface SessionWorkspaceKey {
+  /** Lease and reservation storage key: the registered workspace id or a root hash. */
+  readonly key: string
+  /** Canonical workspace root. */
+  readonly root: string
+  /** Registered workspace id when the root is registered. */
+  readonly workspaceId?: string
+}
+
+/**
+ * Resolve the canonical root and the lease/reservation key of one Session.
+ *
+ * The key is the registered workspace id when the root is registered, matching
+ * the write lease, and a hash of the canonical root otherwise.
+ * @param ctx - context carrying the workspace registry.
+ * @param session - Session whose workspace key is resolved.
+ * @returns the key, canonical root, and registered id, or undefined when the Session has no directory.
+ */
+export async function resolveSessionWorkspaceKey(
+  ctx: Context,
+  session: Session,
+): Promise<SessionWorkspaceKey | undefined> {
+  const all = ctx.get('workspaceRegistry')?.list() ?? []
+  const accounted = all.find(workspace => workspace.sessionIds.includes(session.id))
+  let root = accounted?.path
+  if (root === undefined) {
+    const cwd = session.header.cwd
+    if (cwd === undefined) return undefined
+    try {
+      root = await realpathNormalize(cwd)
+    } catch (_missing: unknown) {
+      // A Session whose directory disappeared still has a resolvable spelling.
+      root = resolve(cwd)
+    }
+  }
+  const byPath = all.find(workspace => workspace.path === root)
+  const workspaceId = byPath === undefined ? undefined : String(byPath.id)
+  const key = workspaceId ?? `lease-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`
+  return {
+    key,
+    root,
+    ...workspaceId === undefined ? {} : { workspaceId },
+  }
 }

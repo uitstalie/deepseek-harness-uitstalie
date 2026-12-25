@@ -294,24 +294,24 @@ async function seedTask(taskId: string, overrides: Record<string, unknown> = {})
 
 test('lifecycle arguments are validated before any write, naming every misplaced option', async () => {
   const cases: readonly [Record<string, unknown>, string][] = [
-    [{ action: 'start', workspace: String(workspace.id) }, 'requires task'],
-    [{ action: 'run', workspace: String(workspace.id) }, 'requires text (or task for a new Session)'],
-    [{ action: 'append', workspace: String(workspace.id) }, 'requires text'],
-    [{ action: 'prompt', workspace: String(workspace.id) }, 'requires sessionId'],
+    [{ action: 'start', access: 'read', workspace: String(workspace.id) }, 'requires task'],
+    [{ action: 'run', access: 'read', workspace: String(workspace.id) }, 'requires text (or task for a new Session)'],
+    [{ action: 'append', access: 'read', workspace: String(workspace.id) }, 'requires text'],
+    [{ action: 'prompt', access: 'read', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'abort', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'stop', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'fork', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'archive', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'compact', workspace: String(workspace.id) }, 'requires sessionId'],
     [{ action: 'delete', workspace: String(workspace.id) }, 'requires sessionId'],
-    [{ action: 'start', workspace: String(workspace.id), task: 't', delivery: 'queue' }, 'delivery is accepted only by append, prompt, and run'],
-    [{ action: 'start', workspace: String(workspace.id), task: 't', atSeq: 1 }, 'atSeq is accepted only by fork'],
-    [{ action: 'start', workspace: String(workspace.id), task: 't', new_session: true }, 'new_session is accepted only by run'],
-    [{ action: 'append', workspace: String(workspace.id), text: 'x', agentPreset: 'reviewer' }, 'agentPreset is accepted only by run and start'],
-    [{ action: 'append', workspace: String(workspace.id), text: 'x', taskId: 'task-1' }, 'taskId is accepted only by run and start'],
+    [{ action: 'start', access: 'read', workspace: String(workspace.id), task: 't', delivery: 'queue' }, 'delivery is accepted only by append, prompt, and run'],
+    [{ action: 'start', access: 'read', workspace: String(workspace.id), task: 't', atSeq: 1 }, 'atSeq is accepted only by fork'],
+    [{ action: 'start', access: 'read', workspace: String(workspace.id), task: 't', new_session: true }, 'new_session is accepted only by run'],
+    [{ action: 'append', access: 'read', workspace: String(workspace.id), text: 'x', agentPreset: 'reviewer' }, 'agentPreset is accepted only by run and start'],
+    [{ action: 'append', access: 'read', workspace: String(workspace.id), text: 'x', taskId: 'task-1' }, 'taskId is accepted only by run and start'],
     [{ action: 'stop', workspace: String(workspace.id), sessionId: 's', provider: 'p' }, 'provider, model, and reasoning_effort are accepted only by'],
-    [{ action: 'run', workspace: String(workspace.id), text: 'x', sessionId: 'session-1', agentPreset: 'reviewer' }, 'run reuses the named Session'],
-    [{ action: 'run', workspace: String(workspace.id), text: 'x', sessionId: 'session-1', new_session: true }, 'run with new_session: true starts a fresh Session'],
+    [{ action: 'run', access: 'read', workspace: String(workspace.id), text: 'x', sessionId: 'session-1', agentPreset: 'reviewer' }, 'run reuses the named Session'],
+    [{ action: 'run', access: 'read', workspace: String(workspace.id), text: 'x', sessionId: 'session-1', new_session: true }, 'run with new_session: true starts a fresh Session'],
   ]
   for (const [args, message] of cases) {
     const result = await sessions(superAgent, args)
@@ -319,7 +319,7 @@ test('lifecycle arguments are validated before any write, naming every misplaced
     expect(textOf(result)).toContain(message)
   }
 
-  const noText = await sessions(superAgent, { action: 'prompt', workspace: String(workspace.id), sessionId: 's' })
+  const noText = await sessions(superAgent, { action: 'prompt', access: 'read', workspace: String(workspace.id), sessionId: 's' })
   expect(textOf(noText)).toContain('requires text')
   const noConfirm = await sessions(superAgent, { action: 'delete', workspace: String(workspace.id), sessionId: 's' })
   expect(textOf(noConfirm)).toContain('requires confirm')
@@ -327,16 +327,16 @@ test('lifecycle arguments are validated before any write, naming every misplaced
 
 test('a lifecycle model route needs both provider and model, and the host selection API', async () => {
   installController(mounted)
-  const modelOnly = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 't', model: 'm' })
+  const modelOnly = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 't', model: 'm' })
   expect(textOf(modelOnly)).toContain('provider is required when model or reasoning_effort is supplied')
-  const providerOnly = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 't', provider: 'p' })
+  const providerOnly = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 't', provider: 'p' })
   expect(textOf(providerOnly)).toContain('model is required when provider or reasoning_effort is supplied')
   const blankEffort = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm', reasoning_effort: '  ',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm', reasoning_effort: '  ',
   })
   expect(textOf(blankEffort)).toContain('reasoning_effort must be non-empty when supplied')
   const effortOnly = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't', reasoning_effort: 'high',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't', reasoning_effort: 'high',
   })
   expect(textOf(effortOnly)).toContain('reasoning_effort requires provider and model')
 })
@@ -344,7 +344,7 @@ test('a lifecycle model route needs both provider and model, and the host select
 test('a host without model selection refuses a requested route', async () => {
   installController(mounted, { selectModel: false })
   const noSelectionApi = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm',
   })
   expect(noSelectionApi.isError).toBe(true)
   expect(textOf(noSelectionApi)).toContain('no Session model-selection API')
@@ -354,7 +354,7 @@ test('a model selection the host rejects is reported with the route it named', a
   const controller = installController(mounted)
   controller.selectModelError = new Error('unknown model')
   const result = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't', provider: 'p', model: 'm',
   })
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('the host rejected the model selection p/m')
@@ -363,13 +363,13 @@ test('a model selection the host rejects is reported with the route it named', a
 
 test('a lifecycle call from another workspace needs the super agent and a mounted controller', async () => {
   const denied = await sessions(ordinaryAgent, {
-    action: 'start', workspace: String(elsewhere.id), task: 't',
+    action: 'start', access: 'read', workspace: String(elsewhere.id), task: 't',
   })
   expect(denied.isError).toBe(true)
   expect(textOf(denied)).toContain('requires the super agent')
 
   const noController = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't',
   })
   expect(noController.isError).toBe(true)
   expect(textOf(noController)).toContain('no Session controller')
@@ -377,7 +377,7 @@ test('a lifecycle call from another workspace needs the super agent and a mounte
   // A controller that lacks a required verb counts as no controller.
   mounted.ctx.provide('sessionController' as never, { create: async () => ({ sessionId: 'x' }) } as never)
   const partial = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 't',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 't',
   })
   expect(partial.isError).toBe(true)
   expect(textOf(partial)).toContain('no Session controller')
@@ -522,7 +522,7 @@ test('get requires a sessionId and list pages and renders summaries', async () =
 
 test('stop, abort, fork, archive, and delete walk the lifecycle branches and refusals', async () => {
   const controller = installController(mounted, { deleteApi: true })
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'run a turn' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'run a turn' })
   expect(created.isError, textOf(created)).toBe(false)
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
   expect(textOf(created)).toContain('first task admitted')
@@ -542,7 +542,7 @@ test('stop, abort, fork, archive, and delete walk the lifecycle branches and ref
   expect(textOf(idleAbort)).toContain('is idle, so there is nothing to abort')
 
   const second = objectValue<{ started: { sessionId: string } }>(valueOf(await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 'another turn',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 'another turn',
   }))).started.sessionId
   const aborted = await sessions(superAgent, {
     action: 'abort', workspace: String(workspace.id), sessionId: second, text: 'after abort',
@@ -602,7 +602,7 @@ test('stop, abort, fork, archive, and delete walk the lifecycle branches and ref
 
   controller.cancelError = new Error('cancel refused')
   const runningAgain = objectValue<{ started: { sessionId: string } }>(valueOf(await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 'a running turn',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 'a running turn',
   }))).started.sessionId
   const stopFailed = await sessions(superAgent, { action: 'stop', workspace: String(workspace.id), sessionId: runningAgain })
   expect(stopFailed.isError).toBe(true)
@@ -612,7 +612,7 @@ test('stop, abort, fork, archive, and delete walk the lifecycle branches and ref
 test('lifecycle render covers a title the host could not record and an unadmitted first task', async () => {
   const controller = installController(mounted, { rename: false })
   controller.acceptPrompt = false
-  const started = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'no title api' })
+  const started = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'no title api' })
   expect(started.isError, textOf(started)).toBe(false)
   expect(valueOf(started)).toMatchObject({ started: { titleRecorded: false, admitted: false } })
   expect(textOf(started)).toContain('title not recorded')
@@ -622,7 +622,7 @@ test('lifecycle render covers a title the host could not record and an unadmitte
   const stopped = await sessions(superAgent, { action: 'stop', workspace: String(workspace.id), sessionId })
   expect(stopped.isError, textOf(stopped)).toBe(false)
   const appended = await sessions(superAgent, {
-    action: 'append',
+    action: 'append', access: 'read',
     workspace: String(workspace.id),
     sessionId,
     text: 'a delivery',
@@ -642,7 +642,7 @@ test('missing host verbs are reported for each lifecycle action', async () => {
     selectModel: false,
     resolveAgent: false,
   })
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'needs verbs' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'needs verbs' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
 
   const noCancel = await sessions(superAgent, { action: 'stop', workspace: String(workspace.id), sessionId })
@@ -662,7 +662,7 @@ test('missing host verbs are reported for each lifecycle action', async () => {
   expect(textOf(noCompaction)).toContain('no Agent resolution')
 
   const noModel = await sessions(superAgent, {
-    action: 'append', workspace: String(workspace.id), sessionId, text: 'x', provider: 'p', model: 'm',
+    action: 'append', access: 'read', workspace: String(workspace.id), sessionId, text: 'x', provider: 'p', model: 'm',
   })
   expect(textOf(noModel)).toContain('no Session model-selection API')
   expect(controller.created).toHaveLength(1)
@@ -671,7 +671,7 @@ test('missing host verbs are reported for each lifecycle action', async () => {
 test('a host rename failure reports the created Session and sends no task', async () => {
   const controller = installController(mounted)
   controller.renameError = new Error('title refused')
-  const renameFailed = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 't' })
+  const renameFailed = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 't' })
   expect(renameFailed.isError).toBe(true)
   expect(textOf(renameFailed)).toContain('its title could not be recorded')
   expect(controller.prompts).toEqual([])
@@ -679,22 +679,22 @@ test('a host rename failure reports the created Session and sends no task', asyn
 
 test('append and prompt refuse an unknown selector, an empty workspace, and an unlisted member', async () => {
   installController(mounted)
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'seed a session' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'seed a session' })
   expect(created.isError, textOf(created)).toBe(false)
 
   const unknown = await sessions(superAgent, {
-    action: 'append', workspace: String(workspace.id), sessionId: 'session-nope', text: 'x',
+    action: 'append', access: 'read', workspace: String(workspace.id), sessionId: 'session-nope', text: 'x',
   })
   expect(unknown.isError).toBe(true)
   expect(textOf(unknown)).toContain('holds no Session session-nope')
 
-  const empty = await sessions(superAgent, { action: 'append', workspace: String(elsewhere.id), text: 'x' })
+  const empty = await sessions(superAgent, { action: 'append', access: 'read', workspace: String(elsewhere.id), text: 'x' })
   expect(empty.isError).toBe(true)
   expect(textOf(empty)).toContain('has no Session to continue yet')
 
   await workspace.attachSession(SessionId('ghost-session'))
   const unlisted = await sessions(superAgent, {
-    action: 'prompt', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'x',
+    action: 'prompt', access: 'read', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'x',
   })
   expect(unlisted.isError).toBe(true)
   expect(textOf(unlisted)).toContain('holds no listed Session ghost-session')
@@ -705,7 +705,7 @@ test('append and prompt refuse an unknown selector, an empty workspace, and an u
 
 test('compact reports nothing to compact, a measured compaction, and the engine failure class', async () => {
   installController(mounted)
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'compact me' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'compact me' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
 
   let mode: 'compacted' | 'empty' | 'summary' | 'busy' = 'empty'
@@ -750,7 +750,7 @@ test('compact reports nothing to compact, a measured compaction, and the engine 
 
 test('compact names a missing preset compaction bridge and an unresolved Agent', async () => {
   const controller = installController(mounted)
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'compact me' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'compact me' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
 
   // No compaction service and no agent-presets bridge.
@@ -791,7 +791,7 @@ test('compact names a missing preset compaction bridge and an unresolved Agent',
 
 test('a preset-mounted compaction engine is reached through the agent presets bridge', async () => {
   installController(mounted)
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'preset compact' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'preset compact' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
   mounted.ctx.provide('agentPresets' as never, {
     serviceFor: (_agent: unknown, name: string) => name === 'compaction'
@@ -808,7 +808,7 @@ test('a preset-mounted compaction engine is reached through the agent presets br
 
 test('archive reports a missing archive API and a registry refusal', async () => {
   installController(mounted)
-  const created = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'archive me' })
+  const created = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'archive me' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(created)).started.sessionId
 
   Reflect.set(mounted.registry, 'archiveSession', async () => {
@@ -832,14 +832,14 @@ test('start and run accept a task id and report the recorded decision', async ()
     updatedAt: new Date().toISOString(),
   })
   const started = await sessions(superAgent, {
-    action: 'start', workspace: String(workspace.id), task: 'task-bound start', taskId: 'task-start',
+    action: 'start', access: 'read', workspace: String(workspace.id), task: 'task-bound start', taskId: 'task-start',
   })
   expect(started.isError, textOf(started)).toBe(false)
   expect(textOf(started)).toContain('Started')
   expect(objectValue<{ decision: { id: string } }>(valueOf(started)).decision.id).toBeTruthy()
 
   const ranNew = await sessions(superAgent, {
-    action: 'run', workspace: String(workspace.id), task: 'run from the task only',
+    action: 'run', access: 'read', workspace: String(workspace.id), task: 'run from the task only',
   })
   expect(ranNew.isError, textOf(ranNew)).toBe(false)
   expect(textOf(ranNew)).toContain('Started')
@@ -875,7 +875,7 @@ test('run into a named live session notes the dispatch', async () => {
   } as never)
 
   const ran = await sessions(superAgent, {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspace.id),
     text: 'continue the work',
     sessionId: String(target.session.id),
@@ -908,7 +908,7 @@ test('run with an unadmitted instruction records the decision without linking a 
   } as never)
 
   const refused = await sessions(superAgent, {
-    action: 'run',
+    action: 'run', access: 'read',
     workspace: String(workspace.id),
     text: 'refused instruction',
     sessionId: String(target.session.id),
@@ -922,7 +922,7 @@ test('run with an unadmitted instruction records the decision without linking a 
 test('an abort whose follow-up is not admitted still cancels the running turn', async () => {
   const controller = installController(mounted)
   controller.acceptPrompt = false
-  const started = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'to abort' })
+  const started = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'to abort' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(started)).started.sessionId
   const aborted = await sessions(superAgent, {
     action: 'abort', workspace: String(workspace.id), sessionId, text: 'after the abort',
@@ -944,14 +944,14 @@ test('a Session list failure is reported with the host message', async () => {
       throw new Error('list broke')
     },
   } as never)
-  const result = await sessions(superAgent, { action: 'append', workspace: String(workspace.id), text: 'x' })
+  const result = await sessions(superAgent, { action: 'append', access: 'read', workspace: String(workspace.id), text: 'x' })
   expect(result.isError).toBe(true)
   expect(textOf(result)).toContain('the Session list could not be read: list broke')
 })
 
 test('a host refusal that is not an Error is stringified', async () => {
   const controller = installController(mounted)
-  const started = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'to fork' })
+  const started = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'to fork' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(started)).started.sessionId
   Reflect.set(controller, 'forkError', 'plain refusal')
   const result = await sessions(superAgent, { action: 'fork', workspace: String(workspace.id), sessionId })
@@ -992,7 +992,7 @@ test('append skips child, subagent, and blank rows and sorts unset update times 
     },
   } as never)
 
-  const appended = await sessions(superAgent, { action: 'append', workspace: String(workspace.id), text: 'hello' })
+  const appended = await sessions(superAgent, { action: 'append', access: 'read', workspace: String(workspace.id), text: 'hello' })
   expect(appended.isError, textOf(appended)).toBe(false)
   expect(prompts).toEqual(['cand-valid'])
 })
@@ -1041,7 +1041,7 @@ test('a dispatched session inherits the approval policy even without a sandbox m
     },
   } as never)
 
-  const started = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'inherit approval' })
+  const started = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'inherit approval' })
   expect(started.isError, textOf(started)).toBe(false)
   const inherited = mounted.ctx.sessions.get(sessionId)
   const events = inherited!.snapshotEvents().filter(event =>
@@ -1062,14 +1062,14 @@ test('a host create failure is reported without a created Session', async () => 
       return { items: [] }
     },
   } as never)
-  const failed = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 't' })
+  const failed = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 't' })
   expect(failed.isError).toBe(true)
   expect(textOf(failed)).toContain('could not create a Session: create refused')
 })
 
 test('stop acts on an idle Session that still owns a background job', async () => {
   const controller = installController(mounted)
-  const started = await sessions(superAgent, { action: 'start', workspace: String(workspace.id), task: 'background job' })
+  const started = await sessions(superAgent, { action: 'start', access: 'read', workspace: String(workspace.id), task: 'background job' })
   const sessionId = objectValue<{ started: { sessionId: string } }>(valueOf(started)).started.sessionId
   const stoppedTurn = await sessions(superAgent, { action: 'stop', workspace: String(workspace.id), sessionId })
   expect(stoppedTurn.isError, textOf(stoppedTurn)).toBe(false)

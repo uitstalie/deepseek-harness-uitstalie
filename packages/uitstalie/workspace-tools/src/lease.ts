@@ -229,6 +229,16 @@ export interface LeaseGuardOptions {
   readonly lockWaitMs?: number
   /** Silence after which another process's queue entry is abandoned, in milliseconds. */
   readonly queueEntryStaleMs?: number
+  /** Dispatch write reservation guard checked before the lease; when absent only the lease applies. */
+  readonly writeReservation?: {
+    /**
+     * Check one write-class tool call against the Session's access binding and root holder.
+     * @param session - calling Session.
+     * @param toolName - registered tool name.
+     * @returns a refusal result when the call may not write, or no result when it may proceed.
+     */
+    checkWrite(session: Session, toolName: string): Promise<{ readonly result?: ToolExecutionResult }>
+  }
 }
 
 /** What the guard remembers about the lease one Session holds. */
@@ -327,6 +337,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
   const lockStaleMs = options.lockStaleMs ?? LEASE_LOCK_STALE_MS
   const lockWaitMs = options.lockWaitMs ?? LEASE_LOCK_WAIT_MS
   const queueEntryStaleMs = options.queueEntryStaleMs ?? LEASE_QUEUE_ENTRY_STALE_MS
+  const writeReservation = options.writeReservation
   const held = new Map<string, HeldLease>()
   /** Runtime definitions already reported for a missing lease declaration. */
   const warnedUndeclared = new Set<string>()
@@ -982,6 +993,13 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     const declared = exec.definition.lease
     if (declared === undefined && !ACTION_SCOPED_TOOLS.has(exec.name)) warnUndeclared(exec.name)
     if (classifyLeaseTool(exec.name, exec.arguments, declared) !== 'write') return { held: false }
+    // The dispatch write reservation is the task-level front check; a write
+    // tool checks the access binding and root holder before it queues for the
+    // per-call lease. Exempt and read calls never reach this point.
+    if (writeReservation !== undefined) {
+      const checked = await writeReservation.checkWrite(agent.session, exec.name)
+      if (checked.result !== undefined) return { result: checked.result, held: false }
+    }
     // A subagent tool call runs inside its ancestor's tool call, which already owns
     // the workspace lease; claiming again would queue behind the call that is waiting
     // for this child, so the nested call runs under the ancestor's hold.

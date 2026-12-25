@@ -278,12 +278,12 @@ describe('commander agent preset', () => {
     }
   })
 
-  it('pins the thirty-two dispatch, workspace, and inspection tools in one added tool-face row', () => {
+  it('pins the thirty-three dispatch, workspace, and inspection tools in one added tool-face row', () => {
     expect(preset.config.add).toHaveLength(1)
     expect([...allow].sort()).toEqual([
       'ask_user_question', 'edit', 'glob', 'grep', 'intent_check', 'intent_heuristic', 'list_agents',
       'list_subagent_models', 'present', 'read', 'read_inputs', 'send_message', 'session_event_read', 'subagent', 'subagent_fork', 'todo_write',
-      'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_records',
+      'workspace_context', 'workspace_index', 'workspace_judgment', 'workspace_message_status', 'workspace_overview', 'workspace_records',
       'workspace_sessions_abort', 'workspace_sessions_compact', 'workspace_sessions_get',
       'workspace_sessions_list', 'workspace_sessions_list_workspaces', 'workspace_sessions_prompt',
       'workspace_sessions_run', 'workspace_tasks_create', 'workspace_tasks_get', 'workspace_tasks_update', 'write',
@@ -347,12 +347,12 @@ describe('actor agent preset', () => {
     }
   })
 
-  it('pins the nineteen tool names of the execution face, with both shells allowed', () => {
+  it('pins the twenty tool names of the execution face, with both shells allowed', () => {
     expect(preset.config.add?.map(row => row.id)).toEqual(['tool-face'])
     expect([...allow].sort()).toEqual([
       'bash', 'edit', 'glob', 'grep', 'job_kill', 'job_list', 'job_output', 'present', 'pwsh', 'read',
       'read_image', 'session_event_read', 'skill', 'todo_write', 'web_fetch', 'web_search',
-      'workspace_context', 'workspace_judgment', 'write',
+      'workspace_context', 'workspace_judgment', 'workspace_overview', 'write',
     ])
     // A deployment registers one platform shell; both names stay allowed so the
     // same preset runs on Windows and POSIX.

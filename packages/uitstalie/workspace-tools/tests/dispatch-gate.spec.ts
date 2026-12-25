@@ -255,9 +255,9 @@ test('a 31% idle target is compacted before reuse and then delivered', async () 
   expect(row?.contextUsage).toEqual({ tokens: 310, window: 1000, percent: 31 })
 
   const attempts: Record<string, Record<string, unknown>> = {
-    run: { action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
-    append: { action: 'append', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
-    prompt: { action: 'prompt', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
+    run: { action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
+    append: { action: 'append', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
+    prompt: { action: 'prompt', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-idle', text: 'do the task' },
   }
   let expectedCalls = 0
   for (const [action, args] of Object.entries(attempts)) {
@@ -278,7 +278,7 @@ test('a 29% target is delivered', async () => {
   installMeter(mounted, 290, 1000)
 
   const delivered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-just-under', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-just-under', text: 'do the task',
   })
   expect(delivered.isError, textOf(delivered)).toBe(false)
   expect((valueOf(delivered) as DeliveryView).delivery).toEqual({
@@ -296,7 +296,7 @@ test('a target the host cannot measure is delivered and marked unmeasured', asyn
   await targetAgent('gate-unmeasured', false)
 
   const delivered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-unmeasured', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-unmeasured', text: 'do the task',
   })
   expect(delivered.isError, textOf(delivered)).toBe(false)
   expect((valueOf(delivered) as DeliveryView).delivery).toMatchObject({ unmeasured: true, accepted: true })
@@ -309,7 +309,7 @@ test('a running target is told to stop before compacting, and abort cancels noth
   installMeter(mounted, 310, 1000)
 
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-running', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-running', text: 'do the task',
   })
   expect(refused.isError).toBe(true)
   const body = textOf(refused)
@@ -387,7 +387,7 @@ test('a compaction that cannot shrink the history points at a new Session with a
     code: 'summary',
   })
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-no-shrink', text: 'do the task',
   })
   expect(refused.isError).toBe(true)
   const body = textOf(refused)
@@ -404,7 +404,7 @@ test('a compaction that reports compacted=false does not deliver and points at a
   installCompaction(mounted, { noReduction: true })
 
   const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-no-compact', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-no-compact', text: 'do the task',
   })
   expect(refused).toMatchObject({
     isError: true,
@@ -424,9 +424,9 @@ test('a target with more than 30 turns is refused before reuse with a handover n
   installMeter(mounted, 100, 1000)
 
   for (const args of [
-    { action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
-    { action: 'append', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
-    { action: 'prompt', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+    { action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+    { action: 'append', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
+    { action: 'prompt', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-turn-limit', text: 'do the task' },
   ]) {
     const refused = await callTool(mounted.ctx, superAgent, 'workspace_sessions', args)
     expect(refused).toMatchObject({
@@ -451,7 +451,7 @@ test('a target with 30 turns is still reused', async () => {
   installMeter(mounted, 100, 1000)
 
   const delivered = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceA.id), sessionId: 'gate-turn-boundary', text: 'do the task',
+    action: 'run', access: 'read', workspace: String(workspaceA.id), sessionId: 'gate-turn-boundary', text: 'do the task',
   })
   expect(delivered.isError, textOf(delivered)).toBe(false)
   expect(controller.prompts).toHaveLength(1)
@@ -464,18 +464,18 @@ test('the gate exempts start, a run that starts a new Session, and fork', async 
   // `run` without `sessionId` starts a Session; that path delivers no text into
   // an existing reused target, so the gate does not apply.
   const first = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'the first dispatch',
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'the first dispatch',
   })
   expect(first.isError, textOf(first)).toBe(false)
   expect((valueOf(first) as { started?: unknown }).started).toBeDefined()
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start', workspace: String(workspaceB.id), task: 'fresh work', title: 'fresh work',
+    action: 'start', access: 'read', workspace: String(workspaceB.id), task: 'fresh work', title: 'fresh work',
   })
   expect(started.isError, textOf(started)).toBe(false)
 
   const fresh = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspaceB.id), text: 'isolated work', new_session: true,
+    action: 'run', access: 'read', workspace: String(workspaceB.id), text: 'isolated work', new_session: true,
   })
   expect(fresh.isError, textOf(fresh)).toBe(false)
 

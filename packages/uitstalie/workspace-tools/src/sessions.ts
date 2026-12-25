@@ -45,6 +45,11 @@ import type { WorkspaceToolOptions } from './defaults.ts'
 import { BoundWorkRegistry, SESSION_STOP_SCOPES } from './stop-scope.ts'
 import type { SessionStopScope, StopWorkItem } from './stop-scope.ts'
 import { scanTokenProcesses, terminateTokenProcesses } from './process-scan.ts'
+import {
+  WORKSPACE_WRITE_RESERVED,
+  renderHolder,
+} from './reservation.ts'
+import type { DispatchAccess } from './reservation.ts'
 
 /** One derived status of a workspace session. */
 export type WorkspaceSessionStatus = 'running' | 'idle' | 'blocked' | 'done'
@@ -518,6 +523,8 @@ interface LifecycleArguments {
   readonly scope?: SessionStopScope
   /** Bound job id for `job_kill` and `job_adopt`. */
   readonly jobId?: string
+  /** Explicit read/write declaration required by `run`, `start`, `append`, and `prompt`. */
+  readonly access?: DispatchAccess
 }
 
 /** The slice of the host token meter lifecycle results read. */
@@ -700,7 +707,12 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       + '`run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, '
       + '`state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report '
       + '`scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task\'s '
-      + 'acceptance points. `task` and `title` '
+      + 'acceptance points. `run`, `start`, `append`, and `prompt` require an explicit `access`: `"write"` '
+      + 'acquires the workspace-root dispatch write reservation before delivery and fails with '
+      + '`WORKSPACE_WRITE_RESERVED` plus the holder facts when another Session holds it (nothing is sent or '
+      + 'changed), while `"read"` takes no reservation and binds the dispatched work read-only so its write-class '
+      + 'tools fail with `WORKSPACE_DISPATCH_READ_ONLY`. There is no default for `access`; omitting it is a call '
+      + 'error. `task` and `title` '
       + 'are optional for that new Session, and the title is derived from the task when omitted. A Session started '
       + 'here inherits the dispatcher\'s permission policy as delegation events on its own log: the Auto or Full-access '
       + 'preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person '
@@ -738,6 +750,14 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         description: '`list`/`get` read a workspace; `list_workspaces` reads the registry index and takes no workspace. `run`, `start`, `append`, `prompt`, `stop`, `abort`, `fork`, '
           + '`archive`, `compact`, and `delete` change a real Session; a cross-workspace action requires the '
           + 'super agent.',
+      },
+      access: {
+        type: 'string',
+        enum: ['read', 'write'],
+        description: 'Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the '
+          + 'workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` '
+          + 'when another Session holds it; `read` takes no reservation and binds the work read-only '
+          + '(`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).',
       },
       workspace: {
         type: 'string',
@@ -1044,6 +1064,9 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
     async execute(args, exec) {
       const session = requireCallerSession(exec.agent?.session, 'workspace_sessions')
       const action = args.action
+      if ((action === 'list' || action === 'get' || action === 'list_workspaces') && args.access !== undefined) {
+        throw new ToolArgsError(['access is accepted only by run, start, append, and prompt'])
+      }
       if (action === 'list_workspaces') {
         if (args.workspace !== undefined && args.workspace.trim() !== '') {
           throw new ToolArgsError(['workspace_sessions with action "list_workspaces" takes no workspace; it reads the registry index'])
@@ -1096,16 +1119,27 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         const model = modelChoiceOf(args)
         const task = args.task?.trim() ?? ''
         const text = composeNewSessionText(task, args.handover)
-        await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
-        return await startDispatchedSession(
-          ctx, controller, workspace, session, text, 'start', args, model, exec.agent, signal,
-          task || args.handover?.nextStep || text, dispatchScope,
+        const access = requiredAccess(args, action)
+        const titleSeed = task || args.handover?.nextStep || text
+        const reservation = await acquireDispatchReservation(
+          ctx, workspace, action, args, undefined, args.title?.trim() || oneLine(titleSeed, 120),
         )
+        try {
+          await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
+          return await startDispatchedSession(
+            ctx, controller, workspace, session, text, 'start', args, model, exec.agent, signal,
+            titleSeed, dispatchScope, { access, reservation },
+          )
+        } catch (error: unknown) {
+          await releaseDispatchReservation(ctx, reservation, '', 'dispatch failed')
+          throw error
+        }
       }
 
       if (action === 'run') {
         const text = (args.text?.trim() ?? '') || (args.task?.trim() ?? '')
         const model = modelChoiceOf(args)
+        const access = requiredAccess(args, action)
         const explicit = args.sessionId?.trim() ?? ''
         // `run` starts a Session by default; only an explicit selector reuses an
         // existing one, and `new_session: true` merely states that default.
@@ -1114,69 +1148,119 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           : await appendTargetOf(controller, workspace, explicit, signal)
         if (target === undefined) {
           const firstTask = composeNewSessionText(text, args.handover)
-          await validateDispatchTask(ctx, workspace, args.taskId, firstTask, signal)
-          await assertWorkspaceCapacity(ctx, controller, workspace, undefined, false, action, maxRunningSessions, signal)
-          return await startDispatchedSession(
-            ctx, controller, workspace, session, firstTask, 'run', args, model, exec.agent, signal,
-            text || args.handover?.nextStep || firstTask, dispatchScope,
+          const titleSeed = text || args.handover?.nextStep || firstTask
+          const reservation = await acquireDispatchReservation(
+            ctx, workspace, action, args, undefined, args.title?.trim() || oneLine(titleSeed, 120),
           )
+          try {
+            await validateDispatchTask(ctx, workspace, args.taskId, firstTask, signal)
+            await assertWorkspaceCapacity(ctx, controller, workspace, undefined, false, action, maxRunningSessions, signal)
+            return await startDispatchedSession(
+              ctx, controller, workspace, session, firstTask, 'run', args, model, exec.agent, signal,
+              titleSeed, dispatchScope, { access, reservation },
+            )
+          } catch (error: unknown) {
+            await releaseDispatchReservation(ctx, reservation, '', 'dispatch failed')
+            throw error
+          }
         }
-        await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
         const sessionId = String(target.sessionId)
-        await assertWorkspaceCapacity(ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal)
-        const reuse = await prepareSessionReuse(ctx, controller, sessionId, target.running, action, signal)
-        await applySessionModel(controller, sessionId, model)
-        const delivery = decideDelivery(requestedDelivery, target.running)
-        const seqFrom = await lastSeqOf(ctx, sessionId)
-        const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
-          request: text,
-          targetSessionId: sessionId,
-          text,
-          action,
-          mode: delivery.used,
-          ...args.taskId === undefined ? {} : { taskId: args.taskId },
-          ...seqFrom === undefined ? {} : { seqFrom },
-          role: exec.agent?.role ?? 'agent',
-          signal,
-        })
-        if (attempt.admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
-        const dispatchLink = {
-          decision: attempt.decision,
-          targetSessionId: sessionId,
-          ...args.taskId === undefined ? {} : { taskId: args.taskId },
-        }
-        const recorded = attempt.admitted
-          ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
-          : {}
-        return {
-          workspace: String(workspace.id),
-          scope: dispatchScope,
-          delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, reuse.measured),
-          decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
-          ...recorded,
+        const reservation = await acquireDispatchReservation(
+          ctx, workspace, action, args, sessionId, args.title?.trim() || oneLine(text, 120),
+        )
+        try {
+          await validateDispatchTask(ctx, workspace, args.taskId, text, signal)
+          await assertWorkspaceCapacity(ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal)
+          const reuse = await prepareSessionReuse(ctx, controller, sessionId, target.running, action, signal)
+          await applySessionModel(controller, sessionId, model)
+          const delivery = decideDelivery(requestedDelivery, target.running)
+          const seqFrom = await lastSeqOf(ctx, sessionId)
+          const attempt = await dispatchWithDecision(ctx, controller, workspace, session, {
+            request: text,
+            targetSessionId: sessionId,
+            text,
+            action,
+            mode: delivery.used,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+            ...seqFrom === undefined ? {} : { seqFrom },
+            role: exec.agent?.role ?? 'agent',
+            signal,
+          })
+          if (attempt.admitted) {
+            await bindDispatchAccess(ctx, workspace, {
+              sessionId,
+              taskId: args.taskId,
+              access,
+              reservation,
+              wasRunning: target.running,
+              deliveryMode: delivery.used,
+            })
+            await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
+          } else {
+            await releaseDispatchReservation(ctx, reservation, sessionId, 'dispatch not admitted')
+          }
+          const dispatchLink = {
+            decision: attempt.decision,
+            targetSessionId: sessionId,
+            ...args.taskId === undefined ? {} : { taskId: args.taskId },
+          }
+          const recorded = attempt.admitted
+            ? await linkDispatchDecision(ctx, workspace, session, dispatchLink, signal)
+            : {}
+          return {
+            workspace: String(workspace.id),
+            scope: dispatchScope,
+            delivery: deliveryOf(sessionId, requestedDelivery, delivery, target.running, attempt.admitted, reuse.measured),
+            decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
+            ...recorded,
+          }
+        } catch (error: unknown) {
+          await releaseDispatchReservation(ctx, reservation, sessionId, 'dispatch failed')
+          throw error
         }
       }
 
       if (action === 'append') {
         const text = requiredText(args.text, 'text', action)
+        const access = requiredAccess(args, action)
         const target = await appendTargetOf(controller, workspace, args.sessionId, signal)
-        await assertWorkspaceCapacity(
-          ctx, controller, workspace, String(target.sessionId), target.running, action, maxRunningSessions, signal,
+        const sessionId = String(target.sessionId)
+        const reservation = await acquireDispatchReservation(
+          ctx, workspace, action, args, sessionId, args.title?.trim() || oneLine(text, 120),
         )
-        return await deliverToSession(
-          ctx, controller, workspace, session, String(target.sessionId), target.running,
-          requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
-        )
+        try {
+          await assertWorkspaceCapacity(
+            ctx, controller, workspace, sessionId, target.running, action, maxRunningSessions, signal,
+          )
+          return await deliverToSession(
+            ctx, controller, workspace, session, sessionId, target.running,
+            requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
+            { access, reservation },
+          )
+        } catch (error: unknown) {
+          await releaseDispatchReservation(ctx, reservation, sessionId, 'dispatch failed')
+          throw error
+        }
       }
 
       if (action === 'prompt') {
         const text = requiredText(args.text, 'text', action)
+        const access = requiredAccess(args, action)
         const sessionId = requiredText(args.sessionId, 'sessionId', action).trim()
         const target = await listedSessionOf(controller, workspace, sessionId, signal)
-        return await deliverToSession(
-          ctx, controller, workspace, session, sessionId, target.running,
-          requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
+        const reservation = await acquireDispatchReservation(
+          ctx, workspace, action, args, sessionId, args.title?.trim() || oneLine(text, 120),
         )
+        try {
+          return await deliverToSession(
+            ctx, controller, workspace, session, sessionId, target.running,
+            requestedDelivery, text, action, modelChoiceOf(args), exec.agent, signal,
+            { access, reservation },
+          )
+        } catch (error: unknown) {
+          await releaseDispatchReservation(ctx, reservation, sessionId, 'dispatch failed')
+          throw error
+        }
       }
 
       if (action === 'stop') {
@@ -1190,6 +1274,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         const preserved = dedupeWork([...work, ...previouslyBound])
         if (stopScope === 'turn') {
           if (!turnRunning && preserved.length === 0) {
+            await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session stopped')
             return {
               workspace: String(workspace.id),
               stopped: {
@@ -1206,6 +1291,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           }
           const cancelledVia = turnRunning ? await cancelTurnOnly(ctx, controller, sessionId) : undefined
           const registered = boundWork.register(sessionId, preserved)
+          await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session stopped')
           return {
             workspace: String(workspace.id),
             stopped: {
@@ -1223,6 +1309,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         const hadOwnedWork = turnRunning || work.length > 0 || previouslyBound.length > 0
         if (stopScope === 'work' && !hadOwnedWork) {
           const escaped = await retainedEscaped(ctx, sessionId)
+          await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session stopped')
           return {
             workspace: String(workspace.id),
             stopped: {
@@ -1246,6 +1333,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         } else {
           escaped = await terminateEscaped(ctx, sessionId, stopKillGraceMs)
         }
+        await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session stopped')
         return {
           workspace: String(workspace.id),
           stopped: {
@@ -1276,6 +1364,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
         const delivery = decideDelivery('queue', false)
         const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, exec.agent?.role ?? 'agent', String(session.id)), signal)
         if (admitted) await noteSessionDispatch(ctx, workspace, session, sessionId, exec.agent?.role, action)
+        await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session aborted')
         return {
           workspace: String(workspace.id),
           aborted: { sessionId, accepted: true, resumed: admitted },
@@ -1323,6 +1412,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
           throw new WorkspaceSessionError(`Session ${sessionId} could not be archived: ${messageOf(error)}`, 'WORKSPACE_SESSION_INVALID')
         }
         await noteRosterArchive(ctx, workspace, sessionId, actorOf(String(session.id)))
+        await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session archived', true)
         return { workspace: String(workspace.id), archived: { sessionId, archived: true } }
       }
 
@@ -1395,6 +1485,7 @@ export function workspaceSessionsTool(ctx: Context, options: WorkspaceSessionsOp
       } catch (error: unknown) {
         throw new WorkspaceSessionError(`Session ${sessionId} could not be deleted: ${messageOf(error)}`, 'WORKSPACE_SESSION_INVALID')
       }
+      await releaseSessionReservation(ctx, String(workspace.id), sessionId, 'session deleted', true)
       return { workspace: String(workspace.id), deleted: { sessionId, deleted: true } }
     },
   })
@@ -1464,6 +1555,14 @@ function validateLifecycleArguments(action: WorkspaceSessionAction, args: Lifecy
     if (value === undefined || value.trim() === '') {
       violations.push(`workspace_sessions with action "${action}" requires ${field}`)
     }
+  }
+  const dispatchAction = action === 'run' || action === 'start' || action === 'append' || action === 'prompt'
+  if (dispatchAction) {
+    if (args.access === undefined) {
+      violations.push(`workspace_sessions with action "${action}" requires access: "read" or "write" (explicit, no default)`)
+    }
+  } else if (args.access !== undefined) {
+    violations.push('access is accepted only by run, start, append, and prompt')
   }
   switch (action) {
     case 'start':
@@ -1574,6 +1673,170 @@ function requiredText(value: string | undefined, field: string, action: string):
     throw new ToolArgsError([`workspace_sessions with action "${action}" requires ${field}`])
   }
   return value
+}
+
+/**
+ * Read the explicit access declaration a dispatch action requires.
+ * @param args - validated lifecycle arguments.
+ * @param action - dispatch action being executed.
+ * @returns the declared access.
+ */
+function requiredAccess(args: LifecycleArguments, action: WorkspaceSessionAction): DispatchAccess {
+  if (args.access === undefined) {
+    throw new ToolArgsError([
+      `workspace_sessions with action "${action}" requires access: "read" or "write" (explicit, no default)`,
+    ])
+  }
+  return args.access
+}
+
+/** One write reservation acquired for a dispatch in progress. */
+interface AcquiredReservation {
+  /** Registered workspace id that keys the reservation. */
+  readonly workspaceId: string
+  /** Canonical workspace root. */
+  readonly root: string
+  /** Fencing generation the binding must carry. */
+  readonly generation: number
+}
+
+/**
+ * Acquire the workspace-root write reservation before a write dispatch.
+ * @param ctx - context carrying the reservation guard.
+ * @param workspace - workspace the dispatch addresses.
+ * @param action - dispatch action.
+ * @param args - dispatch arguments supplying taskId and access.
+ * @param sessionId - target Session, when known.
+ * @param title - bounded dispatch title.
+ * @returns the acquired reservation, or undefined for a read dispatch.
+ * @throws WorkspaceSessionError `WORKSPACE_WRITE_RESERVED` with the holder facts on conflict.
+ */
+async function acquireDispatchReservation(
+  ctx: Context,
+  workspace: Workspace,
+  action: WorkspaceSessionAction,
+  args: LifecycleArguments,
+  sessionId: string | undefined,
+  title: string,
+): Promise<AcquiredReservation | undefined> {
+  if (args.access !== 'write') return undefined
+  const guard = ctx.get('workspaceWriteReservations')
+  if (guard === undefined) {
+    throw new WorkspaceSessionError(
+      'the write reservation guard is unavailable, so a write dispatch cannot be admitted',
+      'WORKSPACE_SESSION_UNAVAILABLE',
+    )
+  }
+  const outcome = await guard.acquire({
+    workspaceId: String(workspace.id),
+    root: workspace.path,
+    ...sessionId === undefined || sessionId === '' ? {} : { sessionId },
+    ...title === '' ? {} : { title },
+    ...args.taskId === undefined ? {} : { taskId: args.taskId },
+    action,
+  })
+  if (!outcome.acquired) {
+    throw new WorkspaceSessionError(
+      [
+        WORKSPACE_WRITE_RESERVED,
+        `workspace: ${String(workspace.id)}`,
+        `action: ${action}`,
+        renderHolder(outcome.holder),
+        'Nothing was delivered and no Session or task state changed. Do not start another writer: report the holder and wait for its report or completion notice, stop it, or ask the user.',
+      ].join('\n'),
+      WORKSPACE_WRITE_RESERVED,
+    )
+  }
+  return { workspaceId: String(workspace.id), root: workspace.path, generation: outcome.generation }
+}
+
+/**
+ * Release a reservation acquired for a dispatch that failed or was not admitted.
+ * @param ctx - context carrying the reservation guard and logger.
+ * @param reservation - acquired reservation, when one exists.
+ * @param sessionId - target Session, or empty when a new Session was never created.
+ * @param reason - audit label.
+ */
+async function releaseDispatchReservation(
+  ctx: Context,
+  reservation: AcquiredReservation | undefined,
+  sessionId: string,
+  reason: string,
+): Promise<void> {
+  if (reservation === undefined) return
+  const guard = ctx.get('workspaceWriteReservations')
+  if (guard === undefined) return
+  try {
+    await guard.releaseForSession(reservation.workspaceId, sessionId, reason, { removeBinding: true })
+  } catch (error: unknown) {
+    ctx.logger.warn(
+      'workspace-tools: releasing the dispatch reservation for %s failed: %s',
+      sessionId,
+      error instanceof Error ? error.message : String(error),
+    )
+  }
+}
+
+/**
+ * Record the access binding of delivered dispatch work.
+ * @param ctx - context carrying the reservation guard.
+ * @param workspace - workspace the dispatch addressed.
+ * @param request - target Session, task, access, reservation, and delivery facts.
+ */
+async function bindDispatchAccess(
+  ctx: Context,
+  workspace: Workspace,
+  request: {
+    readonly sessionId: string
+    readonly taskId?: string | undefined
+    readonly access: DispatchAccess
+    readonly reservation?: AcquiredReservation | undefined
+    readonly wasRunning: boolean
+    readonly deliveryMode: 'queue' | 'interrupt'
+  },
+): Promise<void> {
+  const guard = ctx.get('workspaceWriteReservations')
+  if (guard === undefined) return
+  await guard.bindAccess({
+    workspaceId: String(workspace.id),
+    root: workspace.path,
+    sessionId: request.sessionId,
+    ...request.taskId === undefined ? {} : { taskId: request.taskId },
+    access: request.access,
+    ...request.access === 'write' && request.reservation !== undefined
+      ? { generation: request.reservation.generation }
+      : {},
+    wasRunning: request.wasRunning,
+    deliveryMode: request.deliveryMode,
+  })
+}
+
+/**
+ * Release a target Session's reservation after a lifecycle action.
+ * @param ctx - context carrying the reservation guard and logger.
+ * @param workspaceId - workspace root key.
+ * @param sessionId - target Session.
+ * @param reason - audit label.
+ * @param removeBinding - whether the lifecycle action removed the Session from service.
+ */
+async function releaseSessionReservation(
+  ctx: Context,
+  workspaceId: string,
+  sessionId: string,
+  reason: string,
+  removeBinding = false,
+): Promise<void> {
+  const guard = ctx.get('workspaceWriteReservations')
+  if (guard === undefined) return
+  try {
+    await guard.releaseForSession(workspaceId, sessionId, reason, { removeBinding })
+  } catch (error: unknown) {
+    ctx.logger.warn(
+      'workspace-tools: releasing the write reservation for %s failed: %s',
+      sessionId,
+      error instanceof Error ? error.message : String(error),
+    )
+  }
 }
 
 /**
@@ -1838,6 +2101,7 @@ function deliveryHeader(workspace: Workspace, role: AgentRole, sourceSessionId: 
  * @param model - model route the caller requested, when any.
  * @param agent - calling agent, whose role the dispatch records.
  * @param signal - cancellation for the ledger write, delivery, and link.
+ * @param dispatch - declared access and the write reservation acquired before creation.
  * @returns the workspace result with `started` and the recorded decision.
  */
 async function startDispatchedSession(
@@ -1853,48 +2117,79 @@ async function startDispatchedSession(
   signal: AbortSignal,
   titleSeed: string,
   scope: DispatchScope,
+  dispatch: { readonly access: DispatchAccess; readonly reservation?: AcquiredReservation | undefined },
 ) {
-  const created = await createWorkspaceSession(ctx, controller, workspace, caller, {
-    task: text,
-    titleSeed,
-    ...args.title === undefined ? {} : { title: args.title },
-    ...model === undefined ? {} : { model },
-    ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
-    signal,
-  })
-  const attempt = await dispatchWithDecision(ctx, controller, workspace, caller, {
-    request: text,
-    targetSessionId: created.sessionId,
-    text,
-    action,
-    mode: 'queue',
-    ...args.taskId === undefined ? {} : { taskId: args.taskId },
-    role: agent?.role ?? 'agent',
-    signal,
-  })
-  if (attempt.admitted) await noteSessionDispatch(ctx, workspace, caller, created.sessionId, agent?.role, action)
-  const dispatchLink = {
-    decision: attempt.decision,
-    targetSessionId: created.sessionId,
-    ...args.taskId === undefined ? {} : { taskId: args.taskId },
-  }
-  const recorded = attempt.admitted
-    ? await linkDispatchDecision(ctx, workspace, caller, dispatchLink, signal)
-    : {}
-  const started: StartedSession = {
-    sessionId: created.sessionId,
-    workspace: String(workspace.id),
-    cwd: workspace.path,
-    title: created.title,
-    titleRecorded: created.titleRecorded,
-    admitted: attempt.admitted,
-  }
-  return {
-    workspace: String(workspace.id),
-    scope,
-    started,
-    decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
-    ...recorded,
+  let sessionId = ''
+  try {
+    const created = await createWorkspaceSession(ctx, controller, workspace, caller, {
+      task: text,
+      titleSeed,
+      ...args.title === undefined ? {} : { title: args.title },
+      ...model === undefined ? {} : { model },
+      ...args.agentPreset === undefined ? {} : { agentPreset: args.agentPreset },
+      signal,
+    })
+    sessionId = created.sessionId
+    if (dispatch.reservation !== undefined) {
+      const guard = ctx.get('workspaceWriteReservations')
+      if (guard !== undefined) {
+        await guard.bindSession({
+          workspaceId: dispatch.reservation.workspaceId,
+          generation: dispatch.reservation.generation,
+          sessionId,
+          sessionTitle: created.title,
+        })
+      }
+    }
+    const attempt = await dispatchWithDecision(ctx, controller, workspace, caller, {
+      request: text,
+      targetSessionId: sessionId,
+      text,
+      action,
+      mode: 'queue',
+      ...args.taskId === undefined ? {} : { taskId: args.taskId },
+      role: agent?.role ?? 'agent',
+      signal,
+    })
+    if (attempt.admitted) {
+      await bindDispatchAccess(ctx, workspace, {
+        sessionId,
+        taskId: args.taskId,
+        access: dispatch.access,
+        reservation: dispatch.reservation,
+        wasRunning: false,
+        deliveryMode: 'queue',
+      })
+      await noteSessionDispatch(ctx, workspace, caller, sessionId, agent?.role, action)
+    } else {
+      await releaseDispatchReservation(ctx, dispatch.reservation, sessionId, 'first task not admitted')
+    }
+    const dispatchLink = {
+      decision: attempt.decision,
+      targetSessionId: sessionId,
+      ...args.taskId === undefined ? {} : { taskId: args.taskId },
+    }
+    const recorded = attempt.admitted
+      ? await linkDispatchDecision(ctx, workspace, caller, dispatchLink, signal)
+      : {}
+    const started: StartedSession = {
+      sessionId,
+      workspace: String(workspace.id),
+      cwd: workspace.path,
+      title: created.title,
+      titleRecorded: created.titleRecorded,
+      admitted: attempt.admitted,
+    }
+    return {
+      workspace: String(workspace.id),
+      scope,
+      started,
+      decision: { id: attempt.decision.id, judgment: attempt.decision.judgment },
+      ...recorded,
+    }
+  } catch (error: unknown) {
+    await releaseDispatchReservation(ctx, dispatch.reservation, sessionId, 'dispatch failed')
+    throw error
   }
 }
 
@@ -1912,6 +2207,7 @@ async function startDispatchedSession(
  * @param model - model route the caller requested, when any.
  * @param agent - calling agent, whose role the dispatch records.
  * @param signal - cancellation for the admission.
+ * @param dispatch - declared access and the write reservation acquired before delivery.
  * @returns the workspace result with `delivery`.
  */
 async function deliverToSession(
@@ -1927,12 +2223,29 @@ async function deliverToSession(
   model: SessionModelChoice | undefined,
   agent: Agent | undefined,
   signal: AbortSignal,
+  dispatch: {
+    readonly access: DispatchAccess
+    readonly reservation?: AcquiredReservation | undefined
+    readonly taskId?: string | undefined
+  },
 ) {
   const reuse = await prepareSessionReuse(ctx, controller, sessionId, running, action, signal)
   await applySessionModel(controller, sessionId, model)
   const delivery = decideDelivery(requestedDelivery, running)
   const admitted = await admit(controller, sessionId, delivery.used, text, action, deliveryHeader(workspace, agent?.role ?? 'agent', String(caller.id)), signal)
-  if (admitted) await noteSessionDispatch(ctx, workspace, caller, sessionId, agent?.role, action)
+  if (admitted) {
+    await bindDispatchAccess(ctx, workspace, {
+      sessionId,
+      taskId: dispatch.taskId,
+      access: dispatch.access,
+      reservation: dispatch.reservation,
+      wasRunning: running,
+      deliveryMode: delivery.used,
+    })
+    await noteSessionDispatch(ctx, workspace, caller, sessionId, agent?.role, action)
+  } else {
+    await releaseDispatchReservation(ctx, dispatch.reservation, sessionId, 'dispatch not admitted')
+  }
   return {
     workspace: String(workspace.id),
     delivery: deliveryOf(sessionId, requestedDelivery, delivery, running, admitted, reuse.measured),
@@ -2849,7 +3162,7 @@ function contextUsageOf(meter: TokenMeterLike | undefined, session: unknown): Me
  * @param fallbackMeter - meter to use when the Session is not live, or its Agent context mounts none.
  * @returns the usage, or undefined when the host cannot measure it.
  */
-function sessionContextUsageOf(
+export function sessionContextUsageOf(
   ctx: Context,
   sessionId: string,
   fallbackMeter: TokenMeterLike | undefined,
@@ -3289,7 +3602,7 @@ function rosterSummaryOf(
  * @param signal - cancellation for the observation.
  * @returns the folded facts.
  */
-async function readSessionFacts(
+export async function readSessionFacts(
   ctx: Context,
   sessionId: string,
   archived: boolean,
@@ -3427,7 +3740,7 @@ function reasonLine(reason: TurnEndReason): string {
  * @param signal - cancellation for the reads.
  * @returns title text by session id, for the sessions that carry one.
  */
-async function sessionTitles(
+export async function sessionTitles(
   ctx: Context,
   sessionIds: readonly string[],
   signal: AbortSignal | undefined,

@@ -16,6 +16,7 @@ import { askUserQuestionPlusTool } from './ask.ts'
 import { workspaceContextTool } from './context.ts'
 import { workspaceJudgmentTool } from './judgment.ts'
 import { MessageQueueCoordinator, workspaceMessageTool } from './messages.ts'
+import { workspaceOverviewTool } from './overview.ts'
 import { readInputsTool } from './read-inputs.ts'
 import { workspaceRecordsTool } from './projects.ts'
 import { workspaceSessionsTool } from './sessions.ts'
@@ -60,6 +61,7 @@ export function workspaceTools(
     { ...workspaceArtifactsTool(ctx), minRole: 'subagent' },
     { ...askUserQuestionPlusTool(ctx), minRole: 'subagent' },
     { ...workspaceContextTool(ctx), minRole: 'subagent' },
+    { ...workspaceOverviewTool(ctx), minRole: 'subagent' },
     { ...workspaceRecordsTool(ctx), minRole: 'subagent' },
     { ...readInputsTool(ctx), minRole: 'super' },
     // A judgment is the agent's own explicit act, so it is a tool rather than a

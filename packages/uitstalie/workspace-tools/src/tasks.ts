@@ -17,7 +17,7 @@ import type { Session } from '@deepseek-ai/dsh-session'
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { ObjectValueSchemaSpec } from '@deepseek-ai/dsh-tools'
-import type { Workspace } from '@deepseek-ai/dsh-workspace'
+import type { Workspace, WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceRecordError, WorkspaceTaskError } from './errors.ts'
 import { artifactRecordSchema, artifactView } from './artifacts.ts'
 import type { ArtifactView } from './artifacts.ts'
@@ -37,6 +37,7 @@ import type { DecisionView } from './decision-residency.ts'
 import { artifactVersion, listTasks, readArtifact, readTask, writeTask } from './store.ts'
 import { isStateStale, readCaseVersion, writeCaseState } from './state.ts'
 import { oneLine, requireCallerSession } from './tooling.ts'
+import type {} from './reservation.ts'
 
 /** One reported outcome as the tool returns it. */
 export interface TaskReceiptView {
@@ -728,7 +729,34 @@ export async function cancelDispatchTask(
     ...stored.version === undefined ? {} : { expected: stored.version },
     ...session === undefined ? {} : { session },
   })
+  await releaseTaskReservation(ctx, input.workspaceId, input.taskId, 'task cancelled')
   return true
+}
+
+/**
+ * Release a task-bound write reservation when the task reaches a terminal state.
+ * @param ctx - context carrying the reservation guard and logger.
+ * @param workspaceId - workspace that owns the task.
+ * @param taskId - task that ended.
+ * @param reason - audit label.
+ */
+async function releaseTaskReservation(
+  ctx: Context,
+  workspaceId: WorkspaceId | string,
+  taskId: string,
+  reason: string,
+): Promise<void> {
+  const guard = ctx.get('workspaceWriteReservations')
+  if (guard === undefined) return
+  try {
+    await guard.releaseForTask(String(workspaceId), taskId, reason)
+  } catch (error: unknown) {
+    ctx.logger.warn(
+      'workspace-tools: releasing the write reservation for task %s failed: %s',
+      taskId,
+      error instanceof Error ? error.message : String(error),
+    )
+  }
 }
 
 /**
@@ -803,6 +831,9 @@ async function updateTask(
     ...args.requestId === undefined ? {} : { lastRequestId: args.requestId },
   }
   await writeUpdatedTask(ctx, workspace, next, stored, agent)
+  if (next.status === 'done' || next.status === 'cancelled') {
+    await releaseTaskReservation(ctx, workspace.id, taskId, `task ${next.status}`)
+  }
   return {
     workspace: String(workspace.id),
     taskId,
@@ -908,6 +939,9 @@ async function appendReceipt(
     stateStale: stale,
   }
   await writeUpdatedTask(ctx, workspace, next, stored, agent)
+  if (effective === 'done' || effective === 'cancelled') {
+    await releaseTaskReservation(ctx, workspace.id, taskId, `task ${effective}`)
+  }
   return {
     workspace: String(workspace.id),
     taskId,

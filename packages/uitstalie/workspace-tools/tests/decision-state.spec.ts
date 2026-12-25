@@ -145,7 +145,7 @@ async function createTask(goal: string): Promise<string> {
 /** Dispatch one task with `run`, recording the decision and the case card. */
 async function dispatch(text: string, taskId?: string): Promise<Record<string, unknown>> {
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text,
+    action: 'run', access: 'read', workspace: String(workspace.id), text,
     ...taskId === undefined ? {} : { taskId },
   })
   expect(result.isError, textOf(result)).toBe(false)
@@ -377,7 +377,7 @@ test('a ledger write failure refuses the dispatch before anything is delivered',
   await mkdir(blocked, { recursive: true })
 
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'dispatch despite the broken ledger',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'dispatch despite the broken ledger',
   })
   expect(result).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_SESSION_DECISION_UNRECORDED' } } })
   expect(textOf(result)).toContain(blocked)
@@ -388,7 +388,7 @@ test('a ledger write failure refuses the dispatch before anything is delivered',
 test('a failed delivery appends a failed row and keeps the pending row', async () => {
   controller.promptError = new Error('the host refused the admission')
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'a dispatch the host refuses',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'a dispatch the host refuses',
   })
   expect(result.isError).toBe(true)
 
@@ -401,7 +401,7 @@ test('a failed delivery appends a failed row and keeps the pending row', async (
 
   controller.promptError = undefined
   const retried = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), text: 'the retried dispatch',
+    action: 'run', access: 'read', workspace: String(workspace.id), text: 'the retried dispatch',
   })
   expect(retried.isError, textOf(retried)).toBe(false)
   expect(await ledgerRows()).toHaveLength(3)
@@ -455,7 +455,7 @@ test('update never closes a task; only a done receipt does', async () => {
 
 test('run with an unknown sessionId starts nothing and writes no decision', async () => {
   const result = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'run', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'reuse a ghost',
+    action: 'run', access: 'read', workspace: String(workspace.id), sessionId: 'ghost-session', text: 'reuse a ghost',
   })
   expect(result).toMatchObject({ isError: true, error: { info: { code: 'WORKSPACE_RECORD_NOT_FOUND' } } })
   expect(controller.created).toHaveLength(0)

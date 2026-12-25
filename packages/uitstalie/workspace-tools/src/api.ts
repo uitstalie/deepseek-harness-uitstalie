@@ -38,6 +38,8 @@ import {
   defaultLeaseHome,
   mountWorkspaceLease,
 } from './lease.ts'
+import { mountWriteReservations } from './reservation.ts'
+import { createDeliveryFactsService, createGitDeliveryFactsProvider } from './delivery-facts.ts'
 import {
   WORKSPACE_DIRECTORY_SECTION_NAME,
   WORKSPACE_DIRECTORY_SECTION_ORDER,
@@ -141,12 +143,18 @@ export function apply(ctx: Context, config: Config = {}): void {
   provideDispatchRelations(ctx)
   // uitstalie-deepseek-flash, 2026/12/08, P35, 决策账写入面：供 subagent 等自派发方写行
   provideWorkspaceDecisions(ctx)
+  const home = defaultLeaseHome()
+  const reservations = mountWriteReservations(ctx, { home })
+  const deliveryFacts = createDeliveryFactsService()
+  deliveryFacts.register(createGitDeliveryFactsProvider())
+  ctx.provide('workspaceDeliveryFacts', deliveryFacts)
   mountWorkspaceLease(ctx, {
-    home: defaultLeaseHome(),
+    home,
     mode: config.mode ?? 'enforce',
     idleMs: config.idleMs ?? LEASE_IDLE_MS,
     maxMs: config.maxMs ?? LEASE_MAX_MS,
     queueTimeoutMs: config.queueTimeoutMs ?? LEASE_QUEUE_TIMEOUT_MS,
+    writeReservation: reservations,
   })
   mountCompletionNotices(ctx, {
     mode: config.completionNotice ?? 'off',

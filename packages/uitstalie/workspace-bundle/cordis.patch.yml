@@ -2,3 +2,5 @@
 - insert:
     - id: workspace-tools
       name: '@deepseek-ai/dsh-workspace-tools'
+      config:
+        completionNotice: task-bound

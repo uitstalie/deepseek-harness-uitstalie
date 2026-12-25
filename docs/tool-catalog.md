@@ -53,7 +53,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | `enter_worktree`: write<br>`exit_worktree`: write | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | `load_workspace_dependencies`: write | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | `web_fetch`: read<br>`web_search`: read | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
-| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
+| `@deepseek-ai/dsh-workspace-tools` | `ask_user_question_plus`, `read_inputs`, `workspace_artifacts`, `workspace_context`, `workspace_judgment`, `workspace_message`, `workspace_message_edit`, `workspace_message_read`, `workspace_message_retract`, `workspace_message_retry`, `workspace_message_send`, `workspace_message_status`, `workspace_overview`, `workspace_records`, `workspace_sessions`, `workspace_sessions_abort`, `workspace_sessions_append`, `workspace_sessions_archive`, `workspace_sessions_compact`, `workspace_sessions_delete`, `workspace_sessions_fork`, `workspace_sessions_get`, `workspace_sessions_job_adopt`, `workspace_sessions_job_kill`, `workspace_sessions_list`, `workspace_sessions_list_workspaces`, `workspace_sessions_prompt`, `workspace_sessions_run`, `workspace_sessions_start`, `workspace_sessions_stop`, `workspace_tasks`, `workspace_tasks_create`, `workspace_tasks_get`, `workspace_tasks_list`, `workspace_tasks_receipt`, `workspace_tasks_update` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore`, `ctx.sessionQuery`, `ctx.workspaceRegistry`, `ctx.fs`, `a calling Agent session` | `tool/call`, `workspace dispatch, roster, task, artifact, and project-record documents`, `tool/result` | `ask_user_question_plus`: read<br>`read_inputs`: read<br>`workspace_artifacts`: exempt<br>`workspace_context`: exempt<br>`workspace_judgment`: exempt<br>`workspace_message`: exempt<br>`workspace_message_edit`: exempt<br>`workspace_message_read`: exempt<br>`workspace_message_retract`: exempt<br>`workspace_message_retry`: exempt<br>`workspace_message_send`: exempt<br>`workspace_message_status`: exempt<br>`workspace_overview`: read<br>`workspace_records`: exempt<br>`workspace_sessions`: write<br>`workspace_sessions_abort`: exempt<br>`workspace_sessions_append`: exempt<br>`workspace_sessions_archive`: exempt<br>`workspace_sessions_compact`: exempt<br>`workspace_sessions_delete`: exempt<br>`workspace_sessions_fork`: exempt<br>`workspace_sessions_get`: exempt<br>`workspace_sessions_job_adopt`: exempt<br>`workspace_sessions_job_kill`: exempt<br>`workspace_sessions_list`: exempt<br>`workspace_sessions_list_workspaces`: exempt<br>`workspace_sessions_prompt`: exempt<br>`workspace_sessions_run`: exempt<br>`workspace_sessions_start`: exempt<br>`workspace_sessions_stop`: exempt<br>`workspace_tasks`: exempt<br>`workspace_tasks_create`: exempt<br>`workspace_tasks_get`: exempt<br>`workspace_tasks_list`: exempt<br>`workspace_tasks_receipt`: exempt<br>`workspace_tasks_update`: exempt | The super agent, dispatch, and workspace-governance tools: reads are shared by every agent in a workspace, while dispatch and receipts check the caller role inside the tool. `ask_user_question_plus` refuses inside a turn another agent started. |
 | `@deepseek-ai/dsh-token-calculator` | `count_tokens` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `count_tokens`: read | Counting is offline and pure: the tokenizer asset ships with the package and nothing is written. The `/tokens` command is a human surface registered on the same plugin row. |
 | `@deepseek-ai/dsh-doctor` | `doctor` | `ctx.tools`, `ctx.dafeiyu` | `tool/call`, `tool/result` | `doctor`: read | Read-only diagnostic: it reports self-developed bundle and generic contribution health, dependency blocks, and stale legacy configuration without writing configuration, repairing anything, or rebuilding contributions. |
 | `@deepseek-ai/dsh-memory` | `memory_forget`, `memory_search`, `memory_write`, `refresh_global` | `ctx.tools`, `ctx.dafeiyu`, `ctx.dshStore` | `tool/call`, ``$DSH_HOME/memory/GLOBAL.md``, `tool/result` | `memory_forget`: exempt<br>`memory_search`: read<br>`memory_write`: exempt<br>`refresh_global`: exempt | Four global-only memory tools: write, search, forget, and refresh_global. The organizer wires them onto root agents while the memory plugin row is enabled; the store lives at `$DSH_HOME/memory/GLOBAL.md` and is independent of the caller Workspace; refresh_global shares the neutral refresh kernel and archives with reason refresh before conditional active removal. |
@@ -3848,6 +3848,36 @@ Read one message delivery status and receipts.
 
 Source: [`packages/uitstalie/workspace-tools/src/messages.ts`](../packages/uitstalie/workspace-tools/src/messages.ts)
 
+### `workspace_overview`
+
+Read-only operating overview aggregated on demand from active stores: registered workspaces, active sessions, open tasks, write reservations, deterministic attention items, and optional read-only delivery facts. The super agent sees every registered workspace by default; any other agent sees only its own workspace. It writes nothing, calls no model, writes no memory, and neither reads nor redraws `.dsh` workspace indexes or records. Missing or unknown delivery facts read `unknown`, never `clean`; the overview never commits or pushes. Results use stable ordering and bounded per-section pages; pass `since` from a previous result to receive only changed items, or a full snapshot with `reset: true` when a reliable difference cannot be computed.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "workspace": {
+      "type": "string",
+      "description": "Registered workspace id to limit the overview to. Only the super agent may name another workspace."
+    },
+    "cursor": {
+      "type": "string",
+      "description": "Cursor a previous page returned; omit for the first page."
+    },
+    "limit": {
+      "type": "integer",
+      "description": "Page size per section, 1 to 100; defaults to 20."
+    },
+    "since": {
+      "type": "string",
+      "description": "A previous result's `sinceToken`; returns only changed items, or a full snapshot with `reset: true` when reliable diffing is impossible."
+    }
+  }
+}
+```
+
+Source: [`packages/uitstalie/workspace-tools/src/overview.ts`](../packages/uitstalie/workspace-tools/src/overview.ts)
+
 ### `workspace_records`
 
 Read or maintain the workspace project records under `.dsh/projects/`: `terms.md` (the workspace terminology source, one `- term → target｜证据：evidence｜确认：YYYY-MM-DD` line each) and three generated projections (`decisions.md`, `state.md`, `outputs.md`). `read` returns one document or reports it absent; `append`/`upsert` writes one term; `sync` explicitly rebuilds the three projections from their true sources (the decision ledger, state cards, task receipts, artifacts), overwriting hand edits and reporting drift. True-source writes never refresh projections automatically. Files stay out of version control through `.dsh/.gitignore`.
@@ -3907,7 +3937,7 @@ Source: [`packages/uitstalie/workspace-tools/src/projects.ts`](../packages/uitst
 
 ### `workspace_sessions`
 
-List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
+List the sessions of a workspace and report what each is doing, read one session, or manage the lifecycle of a real Session in a registered workspace. `list` and `get` are open to every agent and return the caller's workspace by default; a cross-workspace read needs the registered workspace id. The lifecycle actions are open to an agent in the Session's workspace, and a cross-workspace action requires the super agent. `run` is the one-call dispatch: it starts a new Session by default, and an explicit `sessionId` reuses that Session instead (`new_session: true` states the same new-Session default). `agentPreset` names the preset the new Session runs; a reused Session keeps its recorded preset. `run` and `start` accept a structured `handover` object (`oldSessionId`, `whatToCheck`, `completed`, `state`, `keyPaths`, `nextStep`) that generates the first task of a new Session; both report `scope: { requested, resolved, defaulted }`, and a dispatch that names a `taskId` must cover the task's acceptance points. `run`, `start`, `append`, and `prompt` require an explicit `access`: `"write"` acquires the workspace-root dispatch write reservation before delivery and fails with `WORKSPACE_WRITE_RESERVED` plus the holder facts when another Session holds it (nothing is sent or changed), while `"read"` takes no reservation and binds the dispatched work read-only so its write-class tools fail with `WORKSPACE_DISPATCH_READ_ONLY`. There is no default for `access`; omitting it is a call error. `task` and `title` are optional for that new Session, and the title is derived from the task when omitted. A Session started here inherits the dispatcher's permission policy as delegation events on its own log: the Auto or Full-access preset, the effective sandbox mode, and the `never` approval policy (a dispatched Session asks the person nothing directly; the dispatcher relays questions). `run` and `start` also append one decision row to the workspace ledger; `taskId` links that row to a task and refreshes its state card, and a dispatch that finds the task's state version behind the card reports `stale`. `start` forces a new Session with a first `task` and an optional `title`; `append` continues `sessionId`, or the latest Session when omitted; `prompt` sends text to an explicit sessionId; `stop` cancels with `scope`: `turn` (default) cancels only the running turn and leaves owned jobs/subagents as `boundWork` (kill with `job_kill` or keep with `job_adopt` inside the bound-work window), `work` cancels the turn and the subagents/jobs its Session owns, and `all` also terminates token-scanned processes that escaped the managed range; every scope reports what it left alive; `abort` cancels the turn and then sends `text`; `fork` branches a Session at an optional `atSeq`; `archive` hides it; `compact` compresses its history; `delete` erases a stored Session only when the host exposes a real delete API — otherwise it refuses, because an archive is not a deletion. `delivery` is queue (default) or interrupt for `run`, `append`, and `prompt`; trust `get` before addressing a Session. A normal delivery is admitted at the target's next turn boundary, and `get` reports a snapshot rather than waiting. A delivery into a Session at or above 30% context occupancy is compacted first when idle and then reused; when the target is running the delivery is refused before admission (`WORKSPACE_SESSION_CONTEXT_GATE`) with a remedy to stop it first and retry. A reused Session with more than 30 turns is refused before admission (`WORKSPACE_SESSION_TURN_LIMIT`); its remedy starts a new Session with `new_session: true` and a handover that names the old sessionId and what to check there. A compact that reports `compacted: false` or is rejected with `code=summary` (`WORKSPACE_SESSION_COMPACT_NO_REDUCTION`) cannot shrink the target, so the remedy is a new Session with `new_session: true` and a handover naming the old sessionId and what to check; a target the host cannot measure is delivered and marked `unmeasured`. After dispatching, end your turn: a reply is queued for your next turn and opens it; do not sleep or poll for it.
 
 ```json
 {
@@ -3932,6 +3962,14 @@ List the sessions of a workspace and report what each is doing, read one session
         "delete",
         "job_kill",
         "job_adopt"
+      ]
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
       ]
     },
     "workspace": {
@@ -4102,7 +4140,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_append`
 
-Continue an existing session with new text.
+Continue an existing session with new text; requires access read or write.
 
 ```json
 {
@@ -4139,6 +4177,14 @@ Continue an existing session with new text.
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4367,7 +4413,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_prompt`
 
-Send text to an explicit session.
+Send text to an explicit session; requires access read or write.
 
 ```json
 {
@@ -4404,6 +4450,14 @@ Send text to an explicit session.
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4413,7 +4467,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_run`
 
-Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId.
+Start a new session by default (optionally from a structured handover), or reuse the session named by sessionId; requires access read or write.
 
 ```json
 {
@@ -4510,6 +4564,14 @@ Start a new session by default (optionally from a structured handover), or reuse
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }
@@ -4519,7 +4581,7 @@ Source: [`packages/uitstalie/workspace-tools/src/sessions.ts`](../packages/uitst
 
 ### `workspace_sessions_start`
 
-Start a new session in a workspace with a first task or a structured handover.
+Start a new session in a workspace with a first task or a structured handover; requires access read or write.
 
 ```json
 {
@@ -4596,6 +4658,14 @@ Start a new session in a workspace with a first task or a structured handover.
     "reasoning_effort": {
       "type": "string",
       "description": "`start`/`append`/`prompt`: optional adapter-owned reasoning effort; requires `provider` and `model`."
+    },
+    "access": {
+      "type": "string",
+      "description": "Required by `run`, `start`, `append`, and `prompt`; no default. `write` acquires the workspace-root dispatch write reservation before delivery and refuses with `WORKSPACE_WRITE_RESERVED` when another Session holds it; `read` takes no reservation and binds the work read-only (`WORKSPACE_DISPATCH_READ_ONLY` for write-class tools).",
+      "enum": [
+        "read",
+        "write"
+      ]
     }
   }
 }

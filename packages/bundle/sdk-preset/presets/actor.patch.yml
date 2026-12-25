@@ -49,6 +49,7 @@
               allow:
                 - session_event_read
                 - workspace_context
+                - workspace_overview
                 - workspace_judgment
                 - read
                 - write

@@ -129,7 +129,7 @@ test('the super agent starts, continues, stops, aborts, forks, archives, compact
   const superAgent = await createRoot(mounted, 'lifecycle-super', projectA, 'super')
 
   const started = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'start',
+    action: 'start', access: 'read',
     workspace: String(workspaceB.id),
     title: 'implement the thing',
     task: 'do the work',
@@ -146,13 +146,13 @@ test('the super agent starts, continues, stops, aborts, forks, archives, compact
   expect(controller.prompts[0]?.text).toContain('do the work')
 
   const appended = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'append', workspace: String(workspaceB.id), sessionId, text: 'second step', delivery: 'interrupt',
+    action: 'append', access: 'read', workspace: String(workspaceB.id), sessionId, text: 'second step', delivery: 'interrupt',
   })
   expect(appended.isError).toBe(false)
   expect(textOf(appended)).toContain('interrupt')
 
   const prompted = await callTool(mounted.ctx, superAgent, 'workspace_sessions', {
-    action: 'prompt', workspace: String(workspaceB.id), sessionId, text: 'third step',
+    action: 'prompt', access: 'read', workspace: String(workspaceB.id), sessionId, text: 'third step',
   })
   expect(prompted.isError).toBe(false)
 
@@ -204,7 +204,7 @@ test('an ordinary root cannot write another workspace\'s Sessions', async () => 
   const workspaceB = await registerWorkspace(mounted.registry, projectB, 'ordinary-target')
   const ordinary = await createRoot(mounted, 'ordinary-lifecycle', projectA, 'agent')
   for (const args of [
-    { action: 'start', workspace: String(workspaceB.id), title: 'x', task: 'y' },
+    { action: 'start', access: 'read', workspace: String(workspaceB.id), title: 'x', task: 'y' },
     { action: 'stop', workspace: String(workspaceB.id), sessionId: 'stub-session-1' },
     { action: 'delete', workspace: String(workspaceB.id), sessionId: 'stub-session-1', confirm: 'stub-session-1' },
   ]) {

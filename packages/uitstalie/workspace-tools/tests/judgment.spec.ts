@@ -118,7 +118,7 @@ describe('workspace_judgment', () => {
     })
     expect(judgment.isError, textOf(judgment)).toBe(false)
     const dispatched = await callTool(mounted.ctx, caller, 'workspace_sessions', {
-      action: 'run', workspace: String(workspace.id), text: 'do the review',
+      action: 'run', access: 'read', workspace: String(workspace.id), text: 'do the review',
     })
     expect(dispatched.isError, textOf(dispatched)).toBe(false)
 

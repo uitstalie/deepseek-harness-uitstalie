@@ -86,6 +86,9 @@ export type WorkspaceSessionCode =
   | 'WORKSPACE_SESSION_DECISION_UNRECORDED'
   | 'WORKSPACE_SESSION_TURN_LIMIT'
   | 'WORKSPACE_PILEUP'
+  | 'WORKSPACE_WRITE_RESERVED'
+  | 'WORKSPACE_DISPATCH_READ_ONLY'
+  | 'WORKSPACE_WRITE_RESERVATION_STALE'
 
 /** A Session lifecycle action was refused by the role rule, a missing host service, or an unusable target. */
 export class WorkspaceSessionError extends HarnessError {

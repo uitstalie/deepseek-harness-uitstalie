@@ -53,6 +53,7 @@ kind: "package-reference"
 | `workspace_artifacts` | `publish`、`reference`、`request`、`requests`、`grant`、`list`、`resolve` | `publish` 对工作区根内的一个文件计算哈希并记录不可变引用；内容未变时重复发布返回已记录版本。`reference` 把已发布引用挂到消息或任务。`request` 在调用者自己的工作区里立即解析，跨工作区时在持有方决定前回答 `pending`；`requests` 列出本工作区持有的待处理跨工作区请求，`grant` 记录持有方按版本限定的授权或拒绝及其有效期。`list` 返回每个产物的最新引用；`resolve` 用记录版本比对文件，回答 `ok`、`changed`、`missing` 或 `denied` |
 | `workspace_records` | `read`、`append`、`upsert`、`sync` | `read` 返回 `.dsh/projects/{terms,decisions,state,outputs}.md` 之一，或把它报告为不存在的 `Not recorded`；`append` 向 `terms.md` 追加一条术语行并拒绝已存在的术语，`upsert` 原地替换该行；`sync` 从机器记录显式重建三份生成投影，覆盖手改并报告逐文件的 `created`/`written`/`unchanged`/`failed` 与 `drift`，以及 `.dsh/.gitignore` 的结果与 warnings |
 | `read_inputs` | 无（固定调用） | 面向 super agent 的只读意图参考：返回落地与否的 referents 及候选项、触发的 scenarios、指标集合、`decision`（`ask`/`propose_plan_and_verify`/`act`/`stop`）、可选的 `ask_if` 问题、要求的 `confirmation`，以及 `missing`/`problems`；不写状态、不改文件、不阻断任何其它工具 |
+| `workspace_overview` | 无（固定调用；可选 `workspace`、`cursor`、`limit`、`since`） | 只读按需运行态总览：已注册工作区及计数与可选只读交付事实（缺失或未知读作 `unknown`，绝不显示 `clean`）、活动会话、带最近回执摘要的未结任务、当前写预留，以及确定性需处理事项（`blocked`/`waiting_review` 任务、失败或排队消息、孤立预留、被拒的写获取）。super agent 默认看到全部注册工作区，其他 agent 只看本工作区。结果稳定排序并按段有界分页返回游标；`since` 只返回变化项，无法可靠比较时返回完整快照并带 `reset: true`。它不写任何存储、不调用模型、不写记忆，也不读取或重绘 `.dsh` 索引与记录。 |
 
 `list` 动作用不透明 cursor 分页，默认 20 条、上限 100 条。摘要会限制文本长度；原始 turn 仍由 `session_event_read` 读取，文件正文仍由 `read` 读取。
 
@@ -68,7 +69,7 @@ kind: "package-reference"
 
 `start`，以及 `run` 新开会话时，会把派发者的权限策略以 `source: 'delegation'` 事件写进新会话的日志：`auto` 或 `danger-full-access` 预设、派发者的有效 sandbox 模式，以及固定的 `never` 审批策略（被派发的会话不直接询问用户，而由派发者转达问题）。组合里没有预设、sandbox 策略或审批服务时，对应事件省略，派发照常进行。
 
-任务绑定的完成通知是一条独立、只负责通知的路径。`completionNotice: task-bound`（默认 `off`）打开后，一个在被任务记为 `targetSessionId` 的会话里结束的 turn，会向该任务的 `dispatcherSessionId` 发一条排队的用户消息，首行以 `[workspace-task-settled]` 开头；空闲的派发方会被唤醒开新 turn，运行中的派发方则在当前 turn 结束后处理。该 turn 已经发过带任务的消息时不再通知，由通知开启的 turn 也不产生通知，因此不会成链。`done` 与 `cancelled` 任务停止通知；一个任务在 `noticeTtlMs`（默认一天）内最多收到 `noticeMaxPerTask` 条（默认 32）。投递失败、没有控制器或派发方已归档时只记日志，绝不让执行方的 turn 失败。在 `workspace-tools` 行上配置 `completionNotice: task-bound` 即可启用。
+任务绑定的完成通知是一条独立、只负责通知的路径。`completionNotice: task-bound`（原始 `Config` 默认 `off`；随附 workspace bundle 设为 `task-bound`，显式 `off` 恢复旧行为）打开后，一个在被任务记为 `targetSessionId` 的会话里结束的 turn，会向该任务的 `dispatcherSessionId` 发一条排队的用户消息，首行以 `[workspace-task-settled]` 开头；空闲的派发方会被唤醒开新 turn，运行中的派发方则在当前 turn 结束后处理。该 turn 已经发过带任务的消息时不再通知，由通知开启的 turn 也不产生通知，因此不会成链。`done` 与 `cancelled` 任务停止通知；一个任务在 `noticeTtlMs`（默认一天）内最多收到 `noticeMaxPerTask` 条（默认 32）。投递失败、没有控制器或派发方已归档时只记日志，绝不让执行方的 turn 失败。在 `workspace-tools` 行上配置 `completionNotice: task-bound` 即可启用。
 
 投递是一次显式工具调用。`workspace_message.send` 校验目标会话、引用的产物版本与调用者作用域，再把受限正文（600 字符）交给宿主会话控制器。一个 turn 不调用 send 就不投递消息；唯一的回合结束投递就是上面的任务绑定完成通知。同工作区发送始终允许。跨工作区发送有三种授权：调用者工作区里的任务绑定（`targetSessionId` 是调用者、`dispatcherSessionId` 是目标）；super agent 主动发起投递；或回复一个已经向调用者工作区投递过的会话。每次跨工作区投递都会在接收方工作区记录一条派发关系，因此接收方只凭 `targetSessionId` 就能回复，不需要任务，也不怕重载。 这条关系同时以 `workspaceDispatchRelations` 服务发布：会话检索工具在放行跨工作区读取前只问它一个问题：这个调用方是否派发进了那个目标。答案只认这一对、认方向，所以「收到过投递」不等于「可以读发送方」。`priority: "urgent"` 必须给出三种已校验 `urgentReason` 之一（目标正在执行错误结论、危险操作停止令、用户指令变更），并 steer 目标当前步骤；目标空闲时回退为排队。显式 `mode` 参数区分两种意图：`steer` 取消运行中目标的当前步并把文本送入下一步（`used: "interrupt"`），目标空闲时回退为 `queue`（`fallback: true`）；`queue` 不打断，并应用工具表所述的每目标队列上限、digest spill、TTL 降级与确认线程闸门。目标忙时三条路径是 `workspace_sessions_abort`（取消正在跑的 turn 后再投递新文本）、`mode: "steer"`（取消当前步并把输入注入下一步，不提供撤回/覆盖）与 `mode: "queue"`（下一 turn 输入）。只有原发送会话能对自己仍待生效的下一 turn 排队消息执行 `workspace_message.edit` 或 `workspace_message.retract`：edit 保留 messageId、队列位置与来源头只换正文；retract 移除待生效项并把状态记为 `retracted`，同时保留审计记录。已 steer、steer 回退、已合并 digest、已过期、已开始、已消费或已撤回的消息都明确拒绝且不改状态；回合结束 flusher 与 edit/retract 共用按目标的串行器，对收件箱项的检查与修改同步完成，因此不会与目标声称消费产生竞态。每个投递头都带投递序号（`seq`）与消息 id，回复带 `re: <原消息 id>`，发送方按 id 配对回执而不是按到达顺序。没有回合结束的 reply gate：由投递开启的 turn 未回复时正常结束，不再注入提醒；面向人的提醒走桌面通知通道，不进入模型 turn 输入。
 
@@ -90,6 +91,12 @@ kind: "package-reference"
 
 <a id="scope"></a>
 
+## 派发写预留
+
+`run`、`start`、`append` 与 `prompt` 必须显式给出 `access: "read" | "write"`；没有默认值，缺失就是调用错误。写派发在投递前获取唯一的按工作区根写预留。记录位于 `$DSH_HOME/workspaces/<key>/write-reservation.json`，与写租约同键，不向 checkout 写入文件。冲突的获取在投递前以 `WORKSPACE_WRITE_RESERVED` 失败，报告持有工作区、会话、任务、标题与获取时间，追加一条有界冲突审计记录，不发送消息也不改变状态。只读派发不占预留，并把投递的工作绑定为只读，其写类工具以 `WORKSPACE_DISPATCH_READ_ONLY` 失败。每个写类工具先检查访问绑定与预留，再走逐调用写租约；控制面豁免工具不受影响。
+
+任务绑定预留在任务处于 `pending`、`in_progress`、`waiting_review`、`blocked` 期间保持，在 `done` 或 `cancelled` 时释放；`stop`、`abort`、`archive` 与 `delete` 释放目标会话的预留。未带 `taskId` 的写派发只保持到消费回合结束，空闲回合不会释放任务预留。交接给新会话需要旧持有者先释放或被停止。持有进程死亡、目标会话已归档或缺失、任务已终止或缺失的记录视为陈旧，在启动时与获取检查记录时回收；释放、回收或转让后的绑定按代次隔离，旧工作的写类工具被拒绝，直到新的写派发取得新代次。没有绑定的会话在其工作区根存在当前预留时被拒绝并得到持有者事实，且不能驱逐持有者。
+
 ## 作用域
 
 调用会话的工作区，是注册表中列出该会话的那条账目，或规范路径等于该会话规范 cwd 的已注册工作区。调用只有在给出已注册 id 时才能访问其他工作区，且该读取会写入宿主日志。目录路径、未注册 id 与已注册工作区的子目录都得到同一个拒绝：先把该目录注册为工作区。id 不在已解析工作区账目上的会话在工作区里不可见，因此跨工作区问题不会被隐式回答。`workspace_message.send` 可以用已注册 id 访问别的工作区，也可以直接按目标会话自身的注册解析：super agent 可以主动发起跨工作区投递，任务绑定可以授权一次回传，任何会话都可以回复一个已经向调用者工作区投递过的会话。每次跨工作区投递都会记录在接收方工作区。
@@ -100,7 +107,7 @@ kind: "package-reference"
 
 ## 存储
 
-记录位于 `$DSH_HOME/workspaces/<workspace-id>/` 下：`tasks/<taskId>.json`、`messages/<messageId>.json`、被合并或溢出的原始消息正文 `messages/spill/<messageId>.txt`、回复关系用的 `dispatches/<sourceSessionId>~<targetSessionId>.json`、`artifacts/<artifactId>.json`、`grants/<artifactId>-v<version>.json`、`requests/<requestId>.json`，以及名册用的 `sessions/<sessionId>.json`。读取时逐文件校验，因为持久记录是不可信边界；与 schema 不符的记录以 `WORKSPACE_RECORD_CORRUPT` 失败，而不是被跳过。版本偏斜只有一条规则：读取方不认识的**顶层字段**保留而不拒读：字段留在解析后的记录上，下次重写会写回去，读取时把字段名记进日志。记录损坏仍然失败，因为 schema 认识的每个字段都照旧全量校验：类型不对、缺必需字段、枚举越界、文件不可解析都报 `WORKSPACE_RECORD_CORRUPT`。因此字段比写入方少的旧构建读到新记录时不会整个工作区读取失败：这正是过去新记录撞旧安装时的表现。产物记录保存每个已发布版本，`resolve` 用所选版本的 `文档摘要` 与工作区根内的文件比对。旧任务 JSON 上的退役意图卡字段继续作为惰性历史存储被接受：它们永不被解释、校验、由工具视图暴露，也不会由新任务写入。既有 `intents/` 目录不会被读取、列举、迁移、改写或删除。
+记录位于 `$DSH_HOME/workspaces/<workspace-id>/` 下：`tasks/<taskId>.json`、`messages/<messageId>.json`、被合并或溢出的原始消息正文 `messages/spill/<messageId>.txt`、回复关系用的 `dispatches/<sourceSessionId>~<targetSessionId>.json`、`artifacts/<artifactId>.json`、`grants/<artifactId>-v<version>.json`、`requests/<requestId>.json`、名册用的 `sessions/<sessionId>.json`，以及各根旁的 `lease.json`/`lease-queue.json` 与 `write-reservation.json`。读取时逐文件校验，因为持久记录是不可信边界；与 schema 不符的记录以 `WORKSPACE_RECORD_CORRUPT` 失败，而不是被跳过。版本偏斜只有一条规则：读取方不认识的**顶层字段**保留而不拒读：字段留在解析后的记录上，下次重写会写回去，读取时把字段名记进日志。记录损坏仍然失败，因为 schema 认识的每个字段都照旧全量校验：类型不对、缺必需字段、枚举越界、文件不可解析都报 `WORKSPACE_RECORD_CORRUPT`。因此字段比写入方少的旧构建读到新记录时不会整个工作区读取失败：这正是过去新记录撞旧安装时的表现。产物记录保存每个已发布版本，`resolve` 用所选版本的 `文档摘要` 与工作区根内的文件比对。旧任务 JSON 上的退役意图卡字段继续作为惰性历史存储被接受：它们永不被解释、校验、由工具视图暴露，也不会由新任务写入。既有 `intents/` 目录不会被读取、列举、迁移、改写或删除。
 
 **文档层。** 工作区的 `.dsh/projects/` 目录保存模型读取的四份 Markdown 项目记录文档：`terms.md` 是术语的唯一真源，`decisions.md`、`state.md` 与 `outputs.md` 是生成投影。机器真源仍留在 `unified` 模式的 `$DSH_HOME/workspace/<workspace-id>/` 下与其它模式的 `$DSH_HOME/workspaces/<workspace-id>/` 下：包括决策账、状态卡、任务与回执、产物记录、消息、授权、请求、投递关系与名册。投影只由显式的 `workspace_records sync` 从该真源重建，`<workspace>/.dsh/.gitignore` 含 `projects/`，使这些文档不进入版本控制。
 
@@ -140,11 +147,11 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-工作区里的每个 agent 都看到这三个复合工具及其细粒度投影，加上 `workspace_context`、`workspace_records`、`workspace_judgment`、`workspace_artifacts` 与 `ask_user_question_plus` 的固定 schema；super agent 还看到 `read_inputs`。所有 agent 都看到同一个名为 `workspace-directory` 的静态系统提示词段（order 700），写明已注册工作区数量，并指向 `workspace_sessions` 的 `action: 'list_workspaces'` 以取 id、标题、角色与会话数索引。该指针对每个会话相同，不含状态、任务或记忆数据，因此提示词前缀保持稳定；只有即将派发时才读取索引。静态的 `workspace-routing` 段还要求模型在用户未点名工作区时自动推荐合适的现有工作区或新建工作区选项；信息不足或不确定时向用户展示候选并确认后再派发或创建，绝不静默默认。结果是受限摘要：一页最多 100 条，活动与进度都是一行字符串，且不返回文件正文或对话记录。`workspace_sessions` 的 `action: 'get'` 回答“上一回合做了什么”：它从会话自己的日志返回近期进度与当前活动，因此模型查询会话存储，而不依赖 memory 通知。`workspace_message.send` 与 `workspace_artifacts.publish` 是仅有的投递路径：消息携带引用，已发布引用挂到消息或任务时不复制文件。`workspace_tasks.get` 返回任务 brief 与每条回执的状态引用，因此工作通过 brief 与回执协调。`workspace_records` 返回一份项目文档、一次术语更新或逐文件同步结果，并把缺失文档报告为 `Not recorded`；`read_inputs` 只返回参考意见、不写任何东西。
+工作区里的每个 agent 都看到这三个复合工具及其细粒度投影，加上 `workspace_context`、`workspace_overview`、`workspace_records`、`workspace_judgment`、`workspace_artifacts` 与 `ask_user_question_plus` 的固定 schema；super agent 还看到 `read_inputs`。所有 agent 都看到同一个名为 `workspace-directory` 的静态系统提示词段（order 700），写明已注册工作区数量，并指向 `workspace_sessions` 的 `action: 'list_workspaces'` 以取 id、标题、角色与会话数索引。该指针对每个会话相同，不含状态、任务或记忆数据，因此提示词前缀保持稳定；只有即将派发时才读取索引。静态的 `workspace-routing` 段还要求模型在用户未点名工作区时自动推荐合适的现有工作区或新建工作区选项；信息不足或不确定时向用户展示候选并确认后再派发或创建，绝不静默默认；它同时承载静态的派发与监督纪律（派发前与回答状态前查 `workspace_overview`、显式声明 `access`、收到 `WORKSPACE_WRITE_RESERVED` 不另起写者、收到报告或通知后刷新总览、回执只是证据、宣布完成前核对交付事实，以及不 sleep 不轮询）。结果是受限摘要：一页最多 100 条，活动与进度都是一行字符串，且不返回文件正文或对话记录。`workspace_sessions` 的 `action: 'get'` 回答“上一回合做了什么”：它从会话自己的日志返回近期进度与当前活动，因此模型查询会话存储，而不依赖 memory 通知。`workspace_message.send` 与 `workspace_artifacts.publish` 是仅有的投递路径：消息携带引用，已发布引用挂到消息或任务时不复制文件。`workspace_tasks.get` 返回任务 brief 与每条回执的状态引用，因此工作通过 brief 与回执协调。`workspace_records` 返回一份项目文档、一次术语更新或逐文件同步结果，并把缺失文档报告为 `Not recorded`；`read_inputs` 只返回参考意见、不写任何东西。
 
 #### Token 影响
 
-agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。三个复合 schema 携带 action 枚举与过滤器，是这项贡献中最大的固定部分；`workspace_records` 为每个 agent 增加它的四动作 schema，super agent 再多付一份 `read_inputs` schema。只放行投影的 preset 仅看到该动作的参数，并通过其工具面立即加载被放行的投影；commander 档使用经审计挑出的投影，完整 creator 面仍保留复合工具。
+agent 可见这些工具时，每次请求的固定 schema 成本，加上每次调用的受限结果与静态 `workspace-directory` 指针（一行，与工作区数量无关；索引是单独的按需调用）。三个复合 schema 携带 action 枚举与过滤器，是这项贡献中最大的固定部分；`workspace_records` 与 `workspace_overview` 为每个 agent 增加各自的 schema，super agent 再多付一份 `read_inputs` schema。只放行投影的 preset 仅看到该动作的参数，并通过其工具面立即加载被放行的投影；commander 档使用经审计挑出的投影，完整 creator 面仍保留复合工具。
 
 #### KV 缓存影响
 
