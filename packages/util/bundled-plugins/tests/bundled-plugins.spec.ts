@@ -1,16 +1,26 @@
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
   parseBundledPluginSet, parseBundleCleanupEntries, parseBundleExternalCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
   verifyBundledPluginTarball, type BundledPluginRecord,
 } from '../src/index.ts'
 
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:child_process')>()
+  return { ...actual, spawnSync: vi.fn(actual.spawnSync) }
+})
+
 const roots: string[] = []
+beforeEach(() => {
+  vi.mocked(spawnSync).mockClear()
+})
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
@@ -28,6 +38,15 @@ const MEMORY_BUNDLE = '@deepseek-ai/dsh-uitstalie-memory'
 const PERSONALITY_BUNDLE = '@deepseek-ai/dsh-uitstalie-personality'
 const WRITING_BUNDLE = '@deepseek-ai/dsh-uitstalie-writing-lint'
 const WORKSPACE_BUNDLE = '@deepseek-ai/dsh-uitstalie-workspace'
+const DEFAULT_BUNDLES = [
+  BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE,
+] as const
+const BUNDLE_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
+  [TOKEN_BUNDLE]: [CORE_BUNDLE],
+  [MEMORY_BUNDLE]: [CORE_BUNDLE],
+  [PERSONALITY_BUNDLE]: [CORE_BUNDLE],
+  [WORKSPACE_BUNDLE]: [CORE_BUNDLE],
+}
 
 function writeProfile(root: string, profileName: string): string {
   const dir = join(root, 'profiles', profileName)
@@ -175,6 +194,9 @@ function makeTarball(
     dsh: { bundle: { patch: './cordis.patch.yml', ...options.requires === undefined ? {} : { requires: [...options.requires] } } },
   }))
   writeFileSync(join(source, 'package', 'cordis.patch.yml'), '[]\n')
+  writeFileSync(join(source, 'package', 'index.js'), `export const packageName = ${JSON.stringify(name)}\n`)
+  mkdirSync(join(source, 'package', 'lib'), { recursive: true })
+  writeFileSync(join(source, 'package', 'lib', 'nested.js'), `export const version = ${JSON.stringify(version)}\n`)
   const file = options.file ?? 'dsh-uitstalie-models-test.tgz'
   const path = join(root, file)
   execFileSync('tar', ['-czf', path, '-C', source, 'package'])
@@ -195,6 +217,47 @@ function writePackagedInstall(root: string, version = '0.3.0-rc.4'): { anchor: s
     schemaVersion: 1, plugins: [{ ...tarball.record, meta: { title: { en: 'FWK models' }, description: { en: 'Models catalog' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' } }],
   })}\n`)
   return { anchor: join(packageDir, 'package.json'), tarball }
+}
+
+function writePackagedDefaults(root: string, version = '0.3.0-rc.4'): { anchor: string; tarballs: ReturnType<typeof makeTarball>[] } {
+  const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
+  mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version }))
+  const tarballs = DEFAULT_BUNDLES.map((name) => {
+    const slug = name.slice('@deepseek-ai/'.length)
+    const requires = BUNDLE_REQUIREMENTS[name]
+    return makeTarball(root, name, version, {
+      file: `${slug}-${version}.tgz`,
+      ...requires === undefined ? {} : { requires },
+    })
+  })
+  for (const tarball of tarballs) writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
+  writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
+    schemaVersion: 1,
+    plugins: tarballs.map(tarball => ({
+      ...tarball.record,
+      meta: {
+        title: { en: tarball.record.name }, description: { en: 'Bundled plugin' },
+        icon: 'data:image/svg+xml;base64,PHN2Zy8+',
+      },
+    })),
+  })}\n`)
+  return { anchor: join(packageDir, 'package.json'), tarballs }
+}
+
+/** Tar invocations issued through the production `spawnSync` call site. */
+function tarInvocations(): string[][] {
+  return vi.mocked(spawnSync).mock.calls
+    .filter(call => call[0] === 'tar')
+    .map(call => Array.from(call[1] as readonly string[]))
+}
+
+function extractionInvocations(): string[][] {
+  return tarInvocations().filter(args => args[0] === '-xzf')
+}
+
+function packageDir(profileDir: string, name: string): string {
+  return join(profileDir, 'node_modules', ...name.split('/'))
 }
 
 describe('bundled plugin descriptor', () => {
@@ -595,43 +658,7 @@ describe('default Web/Desktop profile installation', () => {
 
   it('installs the eight packaged default tarballs into the profile in requirement order', () => {
     const root = tmp()
-    const packageDir = join(root, 'node_modules', '@deepseek-ai', 'dsh')
-    mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
-    writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version: '0.3.0-rc.4' }))
-    const tarballs = [
-      makeTarball(root, BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-models-0.3.0-rc.4.tgz' }),
-      makeTarball(root, CORE_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-fwk-core-0.3.0-rc.4.tgz' }),
-      makeTarball(root, TOKEN_BUNDLE, '0.3.0-rc.4', {
-        file: 'dsh-uitstalie-token-calculator-0.3.0-rc.4.tgz',
-        requires: [CORE_BUNDLE],
-      }),
-      makeTarball(root, HOME_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-home-backup-0.3.0-rc.4.tgz' }),
-      makeTarball(root, MEMORY_BUNDLE, '0.3.0-rc.4', {
-        file: 'dsh-uitstalie-memory-0.3.0-rc.4.tgz',
-        requires: [CORE_BUNDLE],
-      }),
-      makeTarball(root, PERSONALITY_BUNDLE, '0.3.0-rc.4', {
-        file: 'dsh-uitstalie-personality-0.3.0-rc.4.tgz',
-        requires: [CORE_BUNDLE],
-      }),
-      makeTarball(root, WRITING_BUNDLE, '0.3.0-rc.4', { file: 'dsh-uitstalie-writing-lint-0.3.0-rc.4.tgz' }),
-      makeTarball(root, WORKSPACE_BUNDLE, '0.3.0-rc.4', {
-        file: 'dsh-uitstalie-workspace-0.3.0-rc.4.tgz',
-        requires: [CORE_BUNDLE],
-      }),
-    ]
-    for (const tarball of tarballs) writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
-    writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
-      schemaVersion: 1,
-      plugins: tarballs.map(tarball => ({
-        ...tarball.record,
-        meta: {
-          title: { en: tarball.record.name }, description: { en: 'Bundled plugin' },
-          icon: 'data:image/svg+xml;base64,PHN2Zy8+',
-        },
-      })),
-    })}\n`)
-    const anchor = join(packageDir, 'package.json')
+    const { anchor, tarballs } = writePackagedDefaults(root)
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
       .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
@@ -720,6 +747,221 @@ describe('default Web/Desktop profile installation', () => {
     writeFileSync(join(dir, '.dsh-bundled-plugins.json'), JSON.stringify({ schemaVersion: 1, plugins: { [BUNDLE]: { version: '0.3.0-rc.4' } } }))
     expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
       .toThrow(/selects .* but its dependency was removed/)
+  })
+})
+
+describe('verified tarball materialization reuse', () => {
+  it('materializes the eight packaged bundles once per process and reuses the verified tree on repeat loads', () => {
+    const root = tmp()
+    const { anchor, tarballs } = writePackagedDefaults(root)
+    const dir = writeProfile(root, 'web')
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
+    expect(extractionInvocations()).toHaveLength(8)
+    expect(tarInvocations()).toHaveLength(16)
+    for (const tarball of tarballs) {
+      expect(existsSync(join(dir, 'plugin-packages', tarball.record.file))).toBe(true)
+      const installed = JSON.parse(readFileSync(join(packageDir(dir, tarball.record.name), 'package.json'), 'utf8')) as { version: string }
+      expect(installed.version).toBe('0.3.0-rc.4')
+    }
+
+    // A rewrite would replace these files and advance their modification times.
+    const old = new Date('2020-01-02T03:04:05.000Z')
+    const readyFiles = [
+      ...tarballs.map(tarball => join(dir, 'plugin-packages', tarball.record.file)),
+      ...DEFAULT_BUNDLES.map(name => join(packageDir(dir, name), 'package.json')),
+    ]
+    for (const path of readyFiles) utimesSync(path, old, old)
+    const mtimes = new Map(readyFiles.map(path => [path, statSync(path).mtimeMs]))
+    const manifestPath = join(dir, 'package.json')
+    const markerPath = join(dir, '.dsh-bundled-plugins.json')
+    const manifestBefore = readFileSync(manifestPath, 'utf8')
+    const markerBefore = readFileSync(markerPath, 'utf8')
+    for (let load = 2; load <= 3; load += 1) {
+      vi.mocked(spawnSync).mockClear()
+      expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+      expect(tarInvocations()).toEqual([])
+      for (const path of readyFiles) expect(statSync(path).mtimeMs).toBe(mtimes.get(path))
+      expect(readFileSync(manifestPath, 'utf8')).toBe(manifestBefore)
+      expect(readFileSync(markerPath, 'utf8')).toBe(markerBefore)
+    }
+
+    // A different profile has no materialization yet, so its first load still performs the full cold path.
+    const desktop = writeProfile(root, 'desktop')
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: desktop, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
+    expect(extractionInvocations()).toHaveLength(8)
+    expect(existsSync(join(packageDir(desktop, WRITING_BUNDLE), 'package.json'))).toBe(true)
+  })
+
+  it('rejects missing, non-regular, and modified source tarballs before reusing a verified tree', () => {
+    const root = tmp()
+    const { anchor, tarballs } = writePackagedDefaults(root)
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    const sourcePath = join(dirname(anchor), 'plugin-packages', tarballs[0]!.record.file)
+    const original = readFileSync(sourcePath)
+    const tampered = Buffer.from(original)
+    tampered[tampered.length - 1] = tampered[tampered.length - 1]! ^ 0xff
+
+    vi.mocked(spawnSync).mockClear()
+    writeFileSync(sourcePath, tampered)
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/integrity check failed/)
+    rmSync(sourcePath)
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/missing tarball/)
+    mkdirSync(sourcePath)
+    expect(() => ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toThrow(/not a regular file/)
+    expect(tarInvocations()).toEqual([])
+
+    rmSync(sourcePath, { recursive: true, force: true })
+    writeFileSync(sourcePath, original)
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    expect(tarInvocations()).toEqual([])
+  })
+
+  it('rebuilds only a package whose copied tarball or extracted tree is missing, altered, or another version', () => {
+    const root = tmp()
+    const { anchor, tarballs } = writePackagedDefaults(root)
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    const fileFor = (name: string): string => tarballs.find(tarball => tarball.record.name === name)!.record.file
+    const expectSingleRebuild = (name: string, corrupt: () => void, verify: () => void): void => {
+      corrupt()
+      vi.mocked(spawnSync).mockClear()
+      expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+      const extractions = extractionInvocations()
+      expect(extractions).toHaveLength(1)
+      expect(extractions[0]![1]).toBe(join(dir, 'plugin-packages', fileFor(name)))
+      expect(tarInvocations()).toHaveLength(1)
+      verify()
+    }
+
+    expectSingleRebuild(BUNDLE, () => {
+      rmSync(join(packageDir(dir, BUNDLE), 'index.js'))
+    }, () => {
+      expect(readFileSync(join(packageDir(dir, BUNDLE), 'index.js'), 'utf8')).toBe(`export const packageName = ${JSON.stringify(BUNDLE)}\n`)
+    })
+
+    expectSingleRebuild(MEMORY_BUNDLE, () => {
+      writeFileSync(join(packageDir(dir, MEMORY_BUNDLE), 'lib', 'nested.js'), 'tampered\n')
+    }, () => {
+      expect(readFileSync(join(packageDir(dir, MEMORY_BUNDLE), 'lib', 'nested.js'), 'utf8'))
+        .toBe('export const version = "0.3.0-rc.4"\n')
+    })
+
+    expectSingleRebuild(TOKEN_BUNDLE, () => {
+      writeFileSync(join(packageDir(dir, TOKEN_BUNDLE), 'package.json'), JSON.stringify({ name: TOKEN_BUNDLE, version: '9.9.9' }))
+    }, () => {
+      const restored = JSON.parse(readFileSync(join(packageDir(dir, TOKEN_BUNDLE), 'package.json'), 'utf8')) as { version: string }
+      expect(restored.version).toBe('0.3.0-rc.4')
+    })
+
+    expectSingleRebuild(WORKSPACE_BUNDLE, () => {
+      rmSync(packageDir(dir, WORKSPACE_BUNDLE), { recursive: true, force: true })
+    }, () => {
+      expect(existsSync(join(packageDir(dir, WORKSPACE_BUNDLE), 'lib', 'nested.js'))).toBe(true)
+    })
+
+    expectSingleRebuild(CORE_BUNDLE, () => {
+      writeFileSync(join(dir, 'plugin-packages', fileFor(CORE_BUNDLE)), 'broken copy')
+    }, () => {
+      expect(readFileSync(join(dir, 'plugin-packages', fileFor(CORE_BUNDLE))))
+        .toEqual(readFileSync(join(dirname(anchor), 'plugin-packages', fileFor(CORE_BUNDLE))))
+    })
+
+    expectSingleRebuild(HOME_BUNDLE, () => {
+      rmSync(join(dir, 'plugin-packages', fileFor(HOME_BUNDLE)))
+    }, () => {
+      expect(existsSync(join(dir, 'plugin-packages', fileFor(HOME_BUNDLE)))).toBe(true)
+    })
+
+    const linkTarget = join(root, 'other-package')
+    mkdirSync(linkTarget, { recursive: true })
+    writeFileSync(join(linkTarget, 'nested.js'), 'other version\n')
+    expectSingleRebuild(PERSONALITY_BUNDLE, () => {
+      const library = join(packageDir(dir, PERSONALITY_BUNDLE), 'lib')
+      rmSync(library, { recursive: true, force: true })
+      symlinkSync(linkTarget, library, process.platform === 'win32' ? 'junction' : 'dir')
+    }, () => {
+      const library = join(packageDir(dir, PERSONALITY_BUNDLE), 'lib')
+      expect(lstatSync(library).isSymbolicLink()).toBe(false)
+      expect(readFileSync(join(library, 'nested.js'), 'utf8')).toBe('export const version = "0.3.0-rc.4"\n')
+    })
+  })
+
+  it('rematerializes every upgraded packaged default once and reports each upgrade once', () => {
+    const root = tmp()
+    const { anchor } = writePackagedDefaults(root)
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    writePackagedDefaults(root, '0.4.0')
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    expect(tarInvocations().filter(args => args[0] === '-xOzf')).toHaveLength(8)
+    expect(extractionInvocations()).toHaveLength(8)
+    const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    const marker = JSON.parse(readFileSync(join(dir, '.dsh-bundled-plugins.json'), 'utf8')) as {
+      plugins: Record<string, { version: string; spec: string }>
+    }
+    for (const name of DEFAULT_BUNDLES) {
+      const installed = JSON.parse(readFileSync(join(packageDir(dir, name), 'package.json'), 'utf8')) as { version: string }
+      expect(installed.version).toBe('0.4.0')
+      expect(manifest.dependencies[name]).toMatch(/^file:\.\/plugin-packages\/.*-0\.4\.0\.tgz$/)
+      expect(marker.plugins[name]?.version).toBe('0.4.0')
+    }
+    const order = manifest.dsh.profile.bundles
+    expect(order.indexOf(CORE_BUNDLE)).toBeLessThan(order.indexOf(TOKEN_BUNDLE))
+    expect(order.indexOf(CORE_BUNDLE)).toBeLessThan(order.indexOf(MEMORY_BUNDLE))
+    expect(order.indexOf(CORE_BUNDLE)).toBeLessThan(order.indexOf(PERSONALITY_BUNDLE))
+    expect(order.indexOf(CORE_BUNDLE)).toBeLessThan(order.indexOf(WORKSPACE_BUNDLE))
+    expect(order.indexOf(HOME_BUNDLE)).toBeLessThan(order.indexOf(MEMORY_BUNDLE))
+    expect(order.indexOf(MEMORY_BUNDLE)).toBeLessThan(order.indexOf(PERSONALITY_BUNDLE))
+    expect(order.indexOf(PERSONALITY_BUNDLE)).toBeLessThan(order.indexOf(WRITING_BUNDLE))
+
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    expect(tarInvocations()).toEqual([])
+  })
+
+  it('keeps deselected and removed defaults untouched without rematerializing them', () => {
+    const root = tmp()
+    const { anchor, tarballs } = writePackagedDefaults(root)
+    const dir = writeProfile(root, 'web')
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([...DEFAULT_BUNDLES])
+    const manifestPath = join(dir, 'package.json')
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== WRITING_BUNDLE && name !== MEMORY_BUNDLE)
+    manifest.dependencies = Object.fromEntries(Object.entries(manifest.dependencies).filter(([name]) => name !== MEMORY_BUNDLE))
+    writeFileSync(manifestPath, JSON.stringify(manifest, undefined, 2))
+    const memoryFile = tarballs.find(tarball => tarball.record.name === MEMORY_BUNDLE)!.record.file
+    rmSync(packageDir(dir, MEMORY_BUNDLE), { recursive: true, force: true })
+    rmSync(join(dir, 'plugin-packages', memoryFile))
+
+    vi.mocked(spawnSync).mockClear()
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
+    expect(tarInvocations()).toEqual([])
+    const after = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: string[] } }
+    }
+    expect(after.dsh.profile.bundles).not.toContain(WRITING_BUNDLE)
+    expect(after.dsh.profile.bundles).not.toContain(MEMORY_BUNDLE)
+    expect(after.dependencies[WRITING_BUNDLE]).toBe(`file:./plugin-packages/${tarballs.find(tarball => tarball.record.name === WRITING_BUNDLE)!.record.file}`)
+    expect(after.dependencies[MEMORY_BUNDLE]).toBeUndefined()
+    expect(existsSync(packageDir(dir, MEMORY_BUNDLE))).toBe(false)
+    expect(existsSync(join(dir, 'plugin-packages', memoryFile))).toBe(false)
+    expect(existsSync(join(packageDir(dir, WRITING_BUNDLE), 'package.json'))).toBe(true)
   })
 })
 

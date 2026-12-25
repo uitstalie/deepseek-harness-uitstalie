@@ -23,7 +23,7 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-`readBundledPluginArtifacts(installAnchor)` 返回打包 DSH 安装携带的 tarball 产物，或源码检出的工作区链接目标。`bundledPluginTarget(installAnchor, name)` 校验 tarball 字节与完整性并返回本地安装 spec。`ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` 在首次使用时安装 Web/Desktop 默认 bundle，记录到 `.dsh-bundled-plugins.json`，把已安装依赖升级到当前 DSH 版本，并保留用户显式移除。已选中但缺少依赖的 bundle 以 `BundledPluginError` 显式失败。
+`readBundledPluginArtifacts(installAnchor)` 返回打包 DSH 安装携带的 tarball 产物，或源码检出的工作区链接目标。`bundledPluginTarget(installAnchor, name)` 校验 tarball 字节与完整性并返回本地安装 spec。`ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` 在首次使用时安装 Web/Desktop 默认 bundle，记录到 `.dsh-bundled-plugins.json`，把已安装依赖升级到当前 DSH 版本，并保留用户显式移除。同一 Node 进程内的重复加载只有在重新核对源 tarball、profile 中的 tarball 副本与解包目录树的哈希后，才复用已校验的 tarball 物化结果；未变化的目录树跳过复制与解包，缺失、被改动或版本不符的副本或目录树则从已校验源重建。已选中但缺少依赖的 bundle 以 `BundledPluginError` 显式失败。
 
 `parseBundleCleanupEntries`、`resolveCleanupPaths` 与 `measureCleanupPath` 实现与插件管理器卸载方案共享的受限清理元数据。路径相对 Harness home；绝对路径、`..` 片段以及 home 之外的路径都会被拒绝。`parseBundleExternalCleanupEntries` 校验 `dsh.bundle.externalCleanup` 声明，用于位于 Harness home 之外、由配置命名的目录；插件管理器解析声明的行字段，拒绝位于 Harness home 内或高于用户主目录的目标，并只提供经校验的插件条目供单独勾选删除。
 
@@ -33,7 +33,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节 — 点击展开</summary>
 
-打包安装通过 `node_modules/@deepseek-ai/dsh` 布局识别。描述符从运行时旁边或 DSH 包内部的 `plugin-packages/bundled-plugins.json` 读取。源码检出通过真实的 `apps/cli/package.json` 锚点与 `@deepseek-ai/dsh-root` 工作区清单识别；默认 bundle 在那里解析为 `link:<工作区包目录>`。tarball 物化把已校验的 tarball 解压到 `profile/node_modules/<name>`，并将 tarball 复制到 `profile/plugin-packages/`；profile 清单记录 `file:` 依赖。
+打包安装通过 `node_modules/@deepseek-ai/dsh` 布局识别。描述符从运行时旁边或 DSH 包内部的 `plugin-packages/bundled-plugins.json` 读取。源码检出通过真实的 `apps/cli/package.json` 锚点与 `@deepseek-ai/dsh-root` 工作区清单识别；默认 bundle 在那里解析为 `link:<工作区包目录>`。tarball 物化把已校验的 tarball 解压到 `profile/node_modules/<name>`，并将 tarball 复制到 `profile/plugin-packages/`；profile 清单记录 `file:` 依赖。校验记录仅限当前进程，并绑定产物名称、版本、文件、字节数、完整性与源路径；新进程或新 profile 执行冷复制与解包。profile marker 的版本号不能单独授权跳过物化。
 
 </details>
 
@@ -45,6 +45,7 @@ kind: "package-reference"
 
 - **当前有七个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core、token-calculator、home-backup、memory、personality 与 writing-lint bundle；其他自研 bundle 在拆出时加入同一列表。
 - **默认安装按声明需求排序** — 默认安装器从随附产物读取 `dsh.bundle.requires`，先安装被依赖的默认 bundle，复用已有依赖且不重复，并在新默认 bundle 需要安装未提供的产物时显式失败。目录安装、启用、停用、移除与需求闭包安装失败回滚属于插件管理器，它解析同一组依赖边。
+- **物化复用仅限进程内** — 同一 Node 进程内的重复加载会在重新核对源 tarball、profile 中的 tarball 副本与解包目录树摘要后复用已校验目录树；新进程或新 profile 仍会复制并解包每个默认 tarball。不会持久化跨进程校验凭据。
 
 <a id="dev-note"></a>
 ### 开发备注

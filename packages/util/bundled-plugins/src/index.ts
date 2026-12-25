@@ -12,7 +12,7 @@
 
 import { createHash } from 'node:crypto'
 import {
-  existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
+  existsSync, globSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
   symlinkSync, writeFileSync,
 } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -391,6 +391,70 @@ function materializeTarball(tarball: string, profileDir: string, record: Bundled
   }
 }
 
+interface VerifiedMaterialization {
+  readonly artifactKey: string
+  readonly treeDigest: string
+}
+
+/**
+ * Process-local record of a tarball this process verified, copied, and extracted into a profile.
+ * Reuse is limited to the current process; a new process or profile materializes from its verified source.
+ */
+const verifiedMaterializations = new Map<string, VerifiedMaterialization>()
+
+function materializationKey(profileDir: string, name: string): string {
+  return `${resolve(profileDir)}\0${name}`
+}
+
+/** Bind a verification record to the artifact bytes, version, file name, and source location. */
+function tarballArtifactKey(artifact: BundledPluginRecord & { readonly path: string }): string {
+  return JSON.stringify([
+    artifact.name, artifact.version, artifact.file, artifact.bytes, artifact.integrity, resolve(artifact.path),
+  ])
+}
+
+/** Hash every extracted entry so reuse detects deleted, replaced, or modified package files. */
+function digestMaterializedTree(root: string): string {
+  const hash = createHash('sha512')
+  const visit = (directory: string, relativeDirectory: string): void => {
+    for (const name of readdirSync(directory).sort()) {
+      const relativePath = relativeDirectory === '' ? name : `${relativeDirectory}/${name}`
+      const absolutePath = join(directory, name)
+      const stat = lstatSync(absolutePath)
+      if (stat.isSymbolicLink()) {
+        hash.update(`link\0${relativePath}\0${readlinkSync(absolutePath)}\0`)
+      } else if (stat.isDirectory()) {
+        hash.update(`directory\0${relativePath}\0`)
+        visit(absolutePath, relativePath)
+      } else {
+        /* v8 ignore next -- tar extraction yields files, links, and directories; other node types fail digesting. */
+        if (!stat.isFile()) throw new BundledPluginError(`bundled-plugins: materialized ${relativePath} is not a regular file, directory, or symbolic link`, 'materialize')
+        hash.update(`file\0${relativePath}\0${stat.size}\0`)
+        hash.update(readFileSync(absolutePath))
+        hash.update('\0')
+      }
+    }
+  }
+  visit(root, '')
+  return hash.digest('base64')
+}
+
+/**
+ * Whether this process already verified and materialized the current artifact as this profile's tree.
+ * The profile copy and extracted tree are re-read on every check; any deviation requires rematerialization.
+ */
+function hasVerifiedMaterialization(profileDir: string, artifact: BundledPluginRecord & { readonly path: string }): boolean {
+  const verified = verifiedMaterializations.get(materializationKey(profileDir, artifact.name))
+  if (verified === undefined || verified.artifactKey !== tarballArtifactKey(artifact)) return false
+  try {
+    verifyBundledPluginTarball(artifact, join(profileDir, BUNDLED_PLUGINS_DIR))
+    return digestMaterializedTree(join(profileDir, 'node_modules', ...artifact.name.split('/'))) === verified.treeDigest
+  } catch (_error) {
+    // A missing, altered, or unreadable profile copy or extracted tree is not a valid cache hit.
+    return false
+  }
+}
+
 /** Link a source workspace bundle directory as the profile package. */
 function materializeLink(directory: string, profileDir: string, name: string, version: string): void {
   const destination = join(profileDir, 'node_modules', ...name.split('/'))
@@ -605,8 +669,16 @@ export function ensureDefaultBundledPlugins(options: {
     } else if (artifact.tarball !== undefined) {
       const directory = dirname(artifact.tarball.path)
       const tarball = verifyBundledPluginTarball(artifact.tarball, directory)
-      const copied = copyTarball(tarball, options.profileDir, artifact.tarball.file)
-      materializeTarball(copied, options.profileDir, artifact.tarball)
+      if (!hasVerifiedMaterialization(options.profileDir, artifact.tarball)) {
+        const cacheKey = materializationKey(options.profileDir, name)
+        verifiedMaterializations.delete(cacheKey)
+        const copied = copyTarball(tarball, options.profileDir, artifact.tarball.file)
+        materializeTarball(copied, options.profileDir, artifact.tarball)
+        verifiedMaterializations.set(cacheKey, {
+          artifactKey: tarballArtifactKey(artifact.tarball),
+          treeDigest: digestMaterializedTree(join(options.profileDir, 'node_modules', ...name.split('/'))),
+        })
+      }
       spec = `file:./${BUNDLED_PLUGINS_DIR}/${artifact.tarball.file}`
       kind = 'tarball'
     } else {
