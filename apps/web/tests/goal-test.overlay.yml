@@ -1,0 +1,7 @@
+# Goal-specific Web tests exercise the retained Goal subsystem. Shipped profiles
+# disable these two rows; this test composition restores them explicitly.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

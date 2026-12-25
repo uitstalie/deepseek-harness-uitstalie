@@ -58,6 +58,12 @@
 - 决定：V4.5 FWK 在只读 doctor 之外为调用者所在工作区新增 `refresh`，并为 `$DSH_HOME/memory` 新增单独的 `refresh_global`；清理先只读列出候选与证据，只有显式 apply 选中的候选才写入；不新增自动清理或确认卡片系统。规则、技能、术语与活动全局记忆条目的来源校验和条件领域写入已设计；先归档后退场保留人工恢复能力。
 - 文档：[知识 refresh 与全局记忆 refresh_global](knowledge-refresh-and-refresh-global.zh.md)。草案记录拟议范围、证据强度、工具协议、待用户确认的开放点与未来实施的验证计划。
 
+### 隐藏 Goal 命令与模型工具
+
+- 状态：已实施｜2026-12-25｜已在本地 `cli-desktop` 分支实施；未 push，未安装 RPM。
+- 决定：在每个随附组合挂载点禁用 `command-goal` 与 `tool-goal` 两行，隐藏内置 `/goal` 命令及 `get_goal`、`create_goal`、`update_goal` 模型工具；保留 Goal 服务、`goal-round-driver`、GoalBar/UI、上游代码、包与已有 Goal 数据不变。无需修改 profile；这种隐藏是组合选择，不是对 Goal 服务或自定义插件的权限规则。
+- 文档：[隐藏 Goal 命令与模型工具](hide-goal-command-and-tools.zh.md)。文档列出所有命令与工具暴露点、受影响的 profile 与 preset、行禁用机制、保留的 Goal 行为、风险与验证计划。
+
 ## 审查项
 
 用户给 v4.5 新增的审查事项。审查报告记录结论与证据；登记与审查结论不改变当前代码、配置或冻结的外置决策。

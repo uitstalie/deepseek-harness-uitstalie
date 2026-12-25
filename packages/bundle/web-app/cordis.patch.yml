@@ -645,7 +645,8 @@
   disabled: true
 
 # The goal service and session driver stay on the host plane, where Gateway
-# remotes resolve them. Presets own the human command and model-facing tool.
+# remotes resolve them. Presets keep the human command and model-facing tool
+# rows and disable them.
 
 - id: command-goal
   disabled: true

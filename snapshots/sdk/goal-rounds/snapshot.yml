@@ -1,9 +1,10 @@
 version: 1
 scenario: goal-rounds
 profile: sdk
-composition: sdk-desktop
+composition: sdk-goal
 recording: authored
 header:
-  class: sdk-desktop
+  class: sdk-goal
+  pin: true
 replay:
   override: true

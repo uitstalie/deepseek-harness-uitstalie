@@ -58,6 +58,12 @@ Items deferred to v4.5 for evaluation. Recording an item here neither changes th
 - Decisions: V4.5 FWK adds `refresh` beside the read-only doctor for the caller's own workspace and a separate `refresh_global` for `$DSH_HOME/memory`; cleanup first lists candidates and evidence read-only and writes only on explicit apply of selected candidates; no automatic cleanup or confirmation-card system is added. Provenance checks and conditional domain writes are designed for rules, skills, terms, and active global memory entries; archive-first retirement keeps manual recovery.
 - Document: [Knowledge refresh and global memory refresh](knowledge-refresh-and-refresh-global.md). The draft records the proposed scope, evidence strength, tool protocol, open points for user confirmation, and the future implementation verification plan.
 
+### Hide the Goal command and model tools
+
+- Status: implemented | 2026-12-25 | Implemented in the local `cli-desktop` branch; no push or RPM installation.
+- Decisions: the built-in `/goal` command and the model tools `get_goal`, `create_goal`, and `update_goal` are hidden by disabling their two plugin rows at every shipped composition mount point; the Goal service, `goal-round-driver`, GoalBar/UI, upstream code, packages, and existing Goal data remain unchanged. No profile edit is required, and the hide is a composition choice, not a permission rule over the Goal service or custom plugins.
+- Document: [Hide the Goal command and model tools](hide-goal-command-and-tools.md). The document lists every command and tool exposure point, the affected profiles and presets, the row-disable mechanism, retained Goal behavior, risks, and the verification plan.
+
 ## Review items
 
 Review items newly added to v4.5 by the user. The audit report records conclusions and evidence; recording the item and its findings does not change the current code, configuration, or frozen externalization decisions.

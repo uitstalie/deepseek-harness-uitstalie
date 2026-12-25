@@ -362,8 +362,11 @@
     - id: goal-round-driver
       name: '@deepseek-ai/dsh-goal-round-driver'
 
+    # Shipped profiles hide the Goal command and model tools. The Goal service
+    # and round driver above stay active.
     - id: command-goal
       name: '@deepseek-ai/dsh-command-goal'
+      disabled: true
 
     - id: plan-mode
       name: '@deepseek-ai/dsh-plan-mode'
@@ -472,10 +475,11 @@
       config:
         allowParallelInProgress: true
 
-    # Persisted same-session goals reach the model and the slash menu here; the
-    # domain, driver, and `/goal` command are above.
+    # Retained for custom compositions; shipped profiles disable this row with
+    # the Goal command above.
     - id: tool-goal
       name: '@deepseek-ai/dsh-tool-goal'
+      disabled: true
 
     # Consecutive-repeat reminders on the tool chain.
     - id: repeat-tool-reminder

@@ -3,3 +3,11 @@
       name: '../manual-compact/capture-requests.mjs'
       config:
         path: !!js dshHomePath('goal-requests.jsonl')
+
+# This goal-only replay exercises the retained Goal subsystem; the shipped SDK
+# profile disables these two rows.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

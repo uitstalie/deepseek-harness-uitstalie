@@ -48,6 +48,10 @@ describe('dsh-base bundle', () => {
       name: '@deepseek-ai/dsh-web-search-deepseek', config: { apiKeyEnv: 'DEEPSEEK_API_KEY' },
     })
     expect(rows.find(row => row.id === 'tool-web')?.config).toMatchObject({ fetch: true })
+    expect(rows.find(row => row.id === 'goal')).toMatchObject({ name: '@deepseek-ai/dsh-goal' })
+    expect(rows.find(row => row.id === 'goal-round-driver')).toMatchObject({ name: '@deepseek-ai/dsh-goal-round-driver' })
+    expect(rows.find(row => row.id === 'command-goal')?.disabled).toBe(true)
+    expect(rows.find(row => row.id === 'tool-goal')?.disabled).toBe(true)
     expect(rows.find(row => row.id === 'storage-sqlite')?.config).toEqual({
       path: { __jsExpr: "dshHomePath('storages', 'superagent.sqlite')" },
     })

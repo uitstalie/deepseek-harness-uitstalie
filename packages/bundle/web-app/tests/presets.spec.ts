@@ -7,6 +7,7 @@ import { SEAT_BRIEF_TEXT, SEAT_PROFILES } from '../../../uitstalie/personality/s
 interface PresetRow {
   readonly id?: string
   readonly name: string
+  readonly disabled?: unknown
   readonly config?: Record<string, unknown> | readonly PresetRow[]
 }
 
@@ -43,6 +44,12 @@ function readPreset(file: string): PresetDeclaration {
   const declaration = rows.flatMap(row => row.insert).find(row => row.name === '@deepseek-ai/dsh-agent-preset')
   if (declaration === undefined) throw new Error(`${file} declares no agent preset`)
   return declaration
+}
+
+/** Top-level patch rows of this bundle's host-plane composition. */
+function readHostPatch(): { readonly id?: string; readonly disabled?: unknown }[] {
+  return load(fs.readFileSync(path.join(import.meta.dirname, '..', 'cordis.patch.yml'), 'utf8'), { schema: patchSchema }) as
+    { readonly id?: string; readonly disabled?: unknown }[]
 }
 
 /** Whether a row config is a `cordis:group` child-row list rather than options. */
@@ -86,6 +93,33 @@ function personaPrefix(preset: PresetDeclaration): string {
 /** The six task-seat presets; their prefix states only the identity line. */
 const TASK_PRESETS = ['standard', 'ptc', 'minimal', 'actor', 'reviewer', 'subagent-slim'] as const
 const TASK_IDENTITY = 'You are {{name}}, running inside DeepSeek Harness on {{model}}, serving as the {{seat}}.'
+const HIDDEN_GOAL_ROWS = ['command-goal', 'tool-goal'] as const
+
+describe('shipped Goal surface', () => {
+  it('keeps the Goal service, driver, and bar rows active while disabling the host command and tool', () => {
+    const host = new Map(readHostPatch().map(row => [row.id, row]))
+    for (const id of ['goal', 'goal-round-driver', 'ui-goal']) {
+      expect(host.get(id)?.disabled, id).toBeUndefined()
+    }
+    for (const id of HIDDEN_GOAL_ROWS) {
+      expect(host.get(id)?.disabled, id).toBe(true)
+    }
+  })
+
+  it.each(['cordis', 'standard', 'ptc'] as const)('disables the Goal command and model tools in the %s preset', (id) => {
+    const rows = pluginRows(readPreset(`${id}.patch.yml`).config.plugins ?? [])
+    for (const rowId of HIDDEN_GOAL_ROWS) {
+      expect(rows.find(row => row.id === rowId)?.disabled, `${id}:${rowId}`).toBe(true)
+    }
+  })
+
+  it('keeps allround relying on cordis for the disabled Goal rows', () => {
+    const preset = readPreset('allround.patch.yml')
+    expect(preset.config.extends).toBe('cordis')
+    expect(pluginRows(preset.config.plugins ?? []).some(row => row.id === 'command-goal' || row.id === 'tool-goal'))
+      .toBe(false)
+  })
+})
 
 describe('identity template', () => {
   it('registers every shipped preset in the seat profiles', () => {
@@ -159,11 +193,11 @@ describe('cordis agent preset', () => {
     expect(defer?.name).toBe('@deepseek-ai/dsh-agent-preset/tool-defer')
     expect(preset.config.plugins?.at(-1)?.id).toBe('tool-defer')
     expect([...deferred].sort()).toEqual([
-      'ask_user_question_plus', 'cordis_inspect', 'count_tokens', 'create_goal', 'get_goal',
+      'ask_user_question_plus', 'cordis_inspect', 'count_tokens',
       'load_workspace_dependencies', 'manage_rules', 'manage_skills', 'memory_forget', 'memory_search', 'memory_write',
       'persona_state', 'personality_analyze', 'personality_apply', 'plugin_manager',
       'read_inputs', 'schedule_create', 'schedule_edit', 'schedule_list', 'schedule_view',
-      'update_goal', 'workspace_index', 'workspace_records',
+      'workspace_index', 'workspace_records',
     ])
     expect(new Set(deferred).size).toBe(deferred.length)
     expect(deferred.some(name => name.startsWith('workspace_intents'))).toBe(false)

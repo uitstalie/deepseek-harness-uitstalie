@@ -1,9 +1,10 @@
 version: 1
 scenario: toolcall-unused-args
 profile: headless
-composition: default
+composition: toolcall-goal
 recording: authored
 header:
-  class: default
+  class: toolcall-goal
+  pin: true
 replay:
   override: true

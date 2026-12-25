@@ -1,4 +1,11 @@
 # This scenario owns Goal bar actions, not autonomous Goal rounds. Keeping the
 # driver out prevents an active Goal from issuing an unrelated model request.
+# The retained Goal command and tools are re-enabled for this test fixture.
 - id: goal-round-driver
   disabled: true
+
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

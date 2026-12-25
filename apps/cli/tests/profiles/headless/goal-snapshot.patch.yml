@@ -40,3 +40,11 @@
   config:
     mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
     workspaceRoot: !!js process.cwd()
+
+# This goal-only replay exercises the retained Goal subsystem; the shipped
+# headless profile disables these two rows.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

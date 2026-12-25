@@ -480,9 +480,9 @@ const EXPECTED_TOOLS = [
   'bash',
   'cordis_inspect',
   'count_tokens',
-  'create_goal',
+  'doctor',
   'edit',
-  'get_goal',
+  'home_backup',
   'intent_check',
   'intent_heuristic',
   'job_kill',
@@ -495,12 +495,16 @@ const EXPECTED_TOOLS = [
   'memory_forget',
   'memory_search',
   'memory_write',
+  'models_route',
+  'persona_cards',
   'personality_analyze',
   'personality_apply',
   'plugin_manager',
   'present',
   'read',
   'read_image',
+  'refresh',
+  'refresh_global',
   'schedule_create',
   'schedule_edit',
   'schedule_list',
@@ -510,7 +514,6 @@ const EXPECTED_TOOLS = [
   'subagent',
   'subagent_fork',
   'todo_write',
-  'update_goal',
   'wait_agent',
   'web_fetch',
   'workspace_artifacts',
@@ -644,7 +647,8 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   // Team tools are registered globally and added for Agents in Team mode; presets supply the remaining registrations.
   expect(ctx.tools.getAll().map(tool => tool.name)).toEqual([
     // The branch's host plugins register these before the team tools.
-    'writing_lint', 'personality_analyze', 'personality_apply',
+    'writing_lint', 'models_route', 'home_backup', 'persona_cards',
+    'personality_analyze', 'personality_apply',
     'workspace_sessions_list_workspaces', 'workspace_sessions_list', 'workspace_sessions_get',
     'workspace_sessions_run', 'workspace_sessions_start', 'workspace_sessions_append',
     'workspace_sessions_prompt', 'workspace_sessions_stop', 'workspace_sessions_abort',
@@ -656,8 +660,9 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
     'workspace_message_retry', 'workspace_message_edit', 'workspace_message_retract',
     'workspace_sessions', 'workspace_tasks', 'workspace_message',
     'workspace_artifacts', 'ask_user_question_plus', 'workspace_context',
-    'workspace_records', 'read_inputs', 'workspace_judgment', 'count_tokens', 'memory_write', 'memory_forget',
-    'memory_search', 'manage_rules', 'manage_skills', 'workspace_index',
+    'workspace_records', 'read_inputs', 'workspace_judgment', 'count_tokens', 'doctor',
+    'manage_rules', 'manage_skills', 'workspace_index', 'memory_write', 'memory_forget',
+    'memory_search', 'refresh_global', 'refresh',
     'team_task_create', 'team_task_list', 'team_task_get', 'team_task_update',
   ])
   const handle = await ctx.agents.create({
@@ -667,6 +672,7 @@ it('assembles the shipped Web transport, catalog, guidance, and defaults', async
   try {
     const names = ctx.tools.getAll(handle.agent).map(tool => tool.name).sort()
     expect(names.filter(name => !RIPGREP_TOOLS.includes(name))).toEqual(EXPECTED_TOOLS)
+    expect(ctx.commands.find(handle.agent, 'goal')).toBeUndefined()
     expect(names.some(name => name.startsWith('workspace_intents'))).toBe(false)
     // The packaged ripgrep binary ships with the dependency, so the pair is a
     // fixed roster member on every host.

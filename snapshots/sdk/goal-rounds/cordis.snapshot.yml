@@ -1,0 +1,22 @@
+# Keyless TypeScript SDK replay patch over the live goal composition.
+
+- id: llm-deepseek
+  name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+  disabled: true
+
+- insert:
+    - id: llm-replay
+      name: '@deepseek-ai/dsh-llm-replay'
+      config:
+        providers:
+          - id: deepseek-official
+            name: DeepSeek
+            models:
+              - id: deepseek-v4-flash
+
+# Goal-only composition: the shipped SDK profile disables these two rows.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

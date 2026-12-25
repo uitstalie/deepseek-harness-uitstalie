@@ -1,0 +1,6 @@
+# The fixed compaction budget is tuned to the recorded Goal tool set.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

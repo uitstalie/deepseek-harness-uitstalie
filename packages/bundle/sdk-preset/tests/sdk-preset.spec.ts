@@ -59,4 +59,15 @@ describe('dsh-sdk-preset bundle', () => {
     expect(declarations.map(rows => (rows[0]!.config as { id: string }).id)).toContain('standard')
     expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual([...packages([...read(ownPatch!), ...declarations.flat()])].sort())
   })
+
+  it('disables the Goal command and model tools in the cordis, standard, and ptc presets', () => {
+    for (const file of ['presets/cordis.patch.yml', 'presets/standard.patch.yml', 'presets/ptc.patch.yml']) {
+      const declaration = read(file).flatMap(patch => patch.insert ?? [])
+        .find(row => row.name === '@deepseek-ai/dsh-agent-preset')
+      const plugins = ((declaration?.config as { plugins?: Row[] } | undefined)?.plugins ?? [])
+      for (const id of ['command-goal', 'tool-goal']) {
+        expect(plugins.find(row => row.id === id)?.disabled, `${file} ${id}`).toBe(true)
+      }
+    }
+  })
 })

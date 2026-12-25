@@ -1,0 +1,6 @@
+# Goal-only replay composition: the shipped ACP profile disables these two rows.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false

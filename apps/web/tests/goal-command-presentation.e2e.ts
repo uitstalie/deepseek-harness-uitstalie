@@ -18,6 +18,7 @@ const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/goal-command-presentation
 const UI_EXPECTED = fileURLToPath(new URL(
   './expected/goal-command-presentation/ui.expected.md', import.meta.url,
 ))
+const OVERLAY = fileURLToPath(new URL('./goal-test.overlay.yml', import.meta.url))
 const MODE = webSnapshotMode()
 
 describe('web e2e: /goal human transcript presentation', () => {
@@ -28,7 +29,7 @@ describe('web e2e: /goal human transcript presentation', () => {
   const events: SessionEvent[] = []
 
   beforeAll(async () => {
-    scaffold = await launchWebScaffold()
+    scaffold = await launchWebScaffold({ extraOverlayPath: OVERLAY })
     scaffold.ctx.on('session/event', (_session, event: SessionEvent) => { events.push(event) })
     browser = await chromium.launch()
     page = await newEnglishPage(browser)

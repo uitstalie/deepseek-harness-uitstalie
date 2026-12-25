@@ -1,0 +1,6 @@
+# Goal-only composition: the shipped headless profile disables these two rows.
+- id: command-goal
+  disabled: false
+
+- id: tool-goal
+  disabled: false
