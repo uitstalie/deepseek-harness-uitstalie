@@ -10,6 +10,8 @@ English | [中文](README.zh.md)
 
 > 2026-12-25 (status synced 2026-12-26): the user direction is to improve dispatch capability and big-picture awareness in dev. Open points a–f are confirmed as recommended; g keeps the 2026-12-24 audit status per the user's “现状就挺好”. The implementation and its offline test coverage are in source and `origin/cli-desktop`; no product decision remains pending. Final isolated-scenario replay and completion-notice noise observation have not been run and require authorization. The currently installed Windows build does not include this implementation. Document: [Dispatch control and operating overview](dispatch-control-and-overview.md).
 
+> 2026-12-26 (investigation recorded): the instrumented investigation of the packaged smoke `/desktop-smoke-install` 120-second timeout is recorded: investigation/diagnosis complete, evidence only; no code, timeout-threshold, or delivered-artifact change; pending decisions not approved; incidental defects await user decision. Investigation completion does not mean a product fix or passing acceptance. Document: [Packaged smoke `/desktop-smoke-install` 120-second timeout: instrumented investigation](packaged-smoke-install-timeout-investigation.md).
+
 ## Optimization items
 
 Items carried into v4.5 for evaluation. Recording an item here neither changes the v4 conclusions nor, unless its status entry records delivered work, changes the current tool face or installed build.
@@ -81,3 +83,12 @@ Review items newly added to v4.5 by the user. The audit report records conclusio
 
 - Status: completed | 2026-12-24 | Source: an item the user newly added to v4.5.
 - Report: [Plugin atomic-action audit](plugin-atomic-action-audit.md); the registration record is [Plugin atomic-action review](plugin-atomic-action-review.md). The report covers the action inventory, per-item verdicts, evidence, gaps, improvement directions, and priorities for the eight self-developed bundles. All P1 items are fixed or withdrawn; retained P2/P3 recommendations are only suggestions awaiting user review and selection, and are not approved or implemented.
+
+## Investigation and diagnostic records
+
+Investigations and diagnostics completed during v4.5. Recording a record changes neither code, timeout thresholds, assertions, delivered artifacts, nor the status of existing items; findings, candidate directions, and pending decisions in a record are not approved or implemented by being recorded.
+
+### Packaged smoke `/desktop-smoke-install` 120-second timeout: instrumented investigation
+
+- Status: investigation/diagnosis complete, evidence only; no code, timeout-threshold, or delivered-artifact change; pending decisions not approved; incidental defects await user decision | 2026-12-26 | six valid end-to-end samples reached install in the same environment: 2 were cut off by the 120-second client timeout and 4 returned HTTP 200 with installation result failed/enable. Investigation completion does not mean a product fix or passing acceptance.
+- Document: [Packaged smoke `/desktop-smoke-install` 120-second timeout: instrumented investigation](packaged-smoke-install-timeout-investigation.md). The document records the failure background and delivered artifact, the six valid samples and the timeout call-chain boundary, the timing breakdown of returning samples and the repeated whole-tree verification/rematerialization finding, incidental findings such as the smoke false positive and rename EPERM, and the conclusion limits and pending decisions.

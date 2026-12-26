@@ -1,0 +1,40 @@
+# Bilingual-pair consistency record for packaged-smoke-install-timeout-investigation.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/design/v4.5/packaged-smoke-install-timeout-investigation.md
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation:
+  en: 9e1a68f47587fb11
+  zh: c15806f2e3ef0acc
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/background-and-delivered-artifact:
+  en: c4a4446d7cc86a83
+  zh: 2e079b685e2c9d11
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/valid-end-to-end-samples:
+  en: 6f44482445ace044
+  zh: 7b967d3b219a6a29
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/where-the-timeout-runs-stopped-and-the-boundary:
+  en: 3ed8b3e4c7426648
+  zh: 45ac126a5c1e325a
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/stage-timings-in-the-returning-samples:
+  en: 9e5a43067988bcaf
+  zh: 3738863e112d7ef9
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/stage-timings-in-the-returning-samples/repeated-whole-tree-verification-and-rematerialization:
+  en: 68d2bbc2fed95282
+  zh: ab1d524b931d2424
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/incidental-findings-and-other-failure-modes:
+  en: d49016bda62faa26
+  zh: f5084f2363eec94f
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/incidental-findings-and-other-failure-modes/runs-excluded-from-the-six-sample-distribution:
+  en: 83ae46115e5b14d0
+  zh: 2b4ffdf06768b7a1
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/incidental-findings-and-other-failure-modes/smoke-false-positive-from-checking-only-http-and-the-route:
+  en: ef6207fd8126b686
+  zh: d8f1fba598fb7fe8
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/incidental-findings-and-other-failure-modes/home-backup-rejects-the-temporary-scratch-destination:
+  en: 05ef3093976dc8b5
+  zh: e965f7d7e7480484
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/conclusion-limits-and-pending-decisions:
+  en: 35f03ba0c9758d9a
+  zh: 7850040bcc203717
+/packaged-smoke-desktop-smoke-install-120-second-timeout-instrumented-investigation/evidence-and-verification:
+  en: 46e514bf0a72720a
+  zh: 06db95ff05f97c30
