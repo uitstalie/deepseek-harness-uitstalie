@@ -1,5 +1,5 @@
 ---
-description: "FWK models self-developed built-in plugin bundle: the models.dev catalog service, the llm-plus pi-ai catalog extension, and the models.dev plugin page."
+description: "FWK models self-developed built-in plugin bundle: the models.dev catalog service, the llm-plus pi-ai catalog extension, and the models.dev plugin page, requiring FWK core."
 kind: "package-bundle"
 ---
 
@@ -23,7 +23,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-The bundle declares `dsh.bundle.patch` and `dsh.bundle.cleanup`. The cleanup entry names the models.dev catalog cache at `cache/models-dev.json` below the Harness home; removal keeps it unless the person selects it in the uninstall cleanup plan. Provider routes written by the page remain in the `llm-pi-ai` settings namespace and are shared adapter configuration, not bundle-owned cleanup data.
+The bundle declares `dsh.bundle.patch`, `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]`, and `dsh.bundle.cleanup`. The cleanup entry names the models.dev catalog cache at `cache/models-dev.json` below the Harness home; removal keeps it unless the person selects it in the uninstall cleanup plan. Provider routes written by the page remain in the `llm-pi-ai` settings namespace and are shared adapter configuration, not bundle-owned cleanup data.
 
 The source build stages its tarball and `plugin-packages/bundled-plugins.json` descriptor into `@deepseek-ai/dsh`; the plugin manager installs it as a profile dependency from a profile-owned tarball copy. Removing it deselects the bundle and removes that dependency; the Plugins catalog can install it again.
 

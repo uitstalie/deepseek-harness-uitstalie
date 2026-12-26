@@ -411,3 +411,98 @@ test('unloading the organizer waits for an admitted turn hook (DH-304)', async (
   await disposal
   expect(order).toEqual(['enter', 'finish', 'dispose'])
 })
+
+test('registers the neutral name fallback globally and removes it with the organizer', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  await mountAgentLoopTestDependencies(ctx)
+  const serviceFiber = await ctx.plugin(Dafeiyu, {})
+
+  expect((await ctx.systemPrompt.assemble()).variables.name).toBe('an AI agent')
+  await serviceFiber.dispose()
+  expect((await ctx.systemPrompt.assemble()).variables.name).toBeUndefined()
+})
+
+test('promptVariables wire onto existing live agents when a contribution activates', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(Dafeiyu, {})
+  const harness = await mountAgentLoopTestHarness(ctx)
+  const root = await harness.create(SessionId('existing-root'))
+  expect((await ctx.systemPrompt.assemble(assembleContextFor(root))).variables.name).toBe('an AI agent')
+
+  ctx.dafeiyu.register(provider('personality', {
+    promptVariables: () => [{ name: 'name', provider: () => 'scoped-name' }],
+  }))
+  await settle()
+  expect((await ctx.systemPrompt.assemble(assembleContextFor(root))).variables.name).toBe('scoped-name')
+})
+
+test('promptVariables keep root and all scopes consistent', async () => {
+  const { ctx, harness } = await mount({}, {
+    scope: 'root',
+    promptVariables: () => [{ name: 'name', provider: () => 'root-name' }],
+  })
+  const root = await harness.create(SessionId('scope-root'))
+  const child = await ctx.agents.create({
+    sessionId: SessionId('scope-child'),
+    meta: { parentSession: root.id, origin: 'subagent', delegationDepth: 1 },
+  })
+  expect((await ctx.systemPrompt.assemble(assembleContextFor(root))).variables.name).toBe('root-name')
+  expect((await ctx.systemPrompt.assemble(assembleContextFor(child.agent))).variables.name).toBe('an AI agent')
+
+  ctx.dafeiyu.register(provider('all-scope', {
+    scope: 'all',
+    promptVariables: () => [{ name: 'all_name', provider: () => 'all-value' }],
+  }))
+  await settle()
+  const rootAssembly = await ctx.systemPrompt.assemble(assembleContextFor(root))
+  const childAssembly = await ctx.systemPrompt.assemble(assembleContextFor(child.agent))
+  expect(rootAssembly.variables.name).toBe('root-name')
+  expect(childAssembly.variables.name).toBe('an AI agent')
+  expect(rootAssembly.variables.all_name).toBe('all-value')
+  expect(childAssembly.variables.all_name).toBe('all-value')
+  await child.dispose()
+})
+
+test('promptVariables switch onto a busy agent only after its turn goes idle', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(Dafeiyu, {})
+  const harness = await mountAgentLoopTestHarness(ctx)
+  const root = await harness.create(SessionId('busy-variable-root'))
+  const idle = Promise.withResolvers<undefined>()
+  Object.defineProperty(root, 'status', { value: 'running', configurable: true })
+  Object.defineProperty(root, 'whenIdle', { value: () => idle.promise, configurable: true })
+
+  ctx.dafeiyu.register(provider('personality', {
+    promptVariables: () => [{ name: 'name', provider: () => 'idle-name' }],
+  }))
+  await settle()
+  expect((await ctx.systemPrompt.assemble(assembleContextFor(root))).variables.name).toBe('an AI agent')
+
+  idle.resolve(undefined)
+  await vi.waitFor(async () => {
+    expect((await ctx.systemPrompt.assemble(assembleContextFor(root))).variables.name).toBe('idle-name')
+  })
+})
+
+test('a promptVariables wiring failure rolls back earlier variables and sections', async () => {
+  const { ctx, harness } = await mount({}, {
+    promptVariables: () => [
+      { name: 'custom_name', provider: () => 'value' },
+      { name: 'Bad-Name', provider: () => 'invalid' },
+    ],
+    promptSections: () => [{ name: 'rollback:probe', order: 100, text: 'Probe.' }],
+  })
+  const root = await harness.create(SessionId('rollback-root'))
+
+  await until(() => ctx.dafeiyu.status()[0]?.state === 'failed')
+  const assembly = await ctx.systemPrompt.assemble(assembleContextFor(root))
+  expect(assembly.variables.custom_name).toBeUndefined()
+  expect(assembly.variables.name).toBe('an AI agent')
+  expect(assembly.sections.map(section => section.name)).not.toContain('rollback:probe')
+  expect(ctx.dafeiyu.status()[0]?.failure).toMatch(/invalid prompt variable name/u)
+})

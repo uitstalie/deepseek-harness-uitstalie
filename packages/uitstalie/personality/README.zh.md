@@ -30,7 +30,7 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-personality'
 ```
 
-提供者的配置项是 `name`（身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`）与 `outputStyleLinks`（显式的角色 → 槽位表）；省略的角色保持默认映射（super → super 槽，agent 与 subagent → ordinary 槽），未知角色或槽位在加载时失败。其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（`name` 变量与段序）。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。对话 root 从角色 link 指向的槽位取 690：缺省普通 root 读 `OUTPUT_STYLE.yaml`，super root 读 `SUPERAGENT_OUTPUT_STYLE.yaml`。两个槽位相互独立；缺失槽位按该槽自己的默认值处理，不回退另一个文件。
+提供者的配置项是 `name`（身份模板里 `{{name}}` 的主体，缺省 `大肥鱼`）与 `outputStyleLinks`（显式的角色 → 槽位表）；省略的角色保持默认映射（super → super 槽，agent 与 subagent → ordinary 槽），未知角色或槽位在加载时失败。其余上限与路径都由设计固定。座位（seat）读取会话记录的 agent preset：`commander`、`cordis`、`allround` 与 `chat` 是对话座位（完整档案、完整输出风格）；`actor`、`reviewer`、`subagent-slim`、`minimal`、`standard`、`ptc` 是任务座位（两行身份，不渲染档案与输出风格）；未登记或缺失的 preset 回落到对话座位 `general-purpose`，没有记录 preset 的 subagent 按任务座位处理。它是硬组合依赖，需要 `ctx.dafeiyu`（组织者）、`ctx.dshStore`（全局 scope）、`ctx.fs`（旧档案备份移动）、`ctx.sessionQuery`（分析）与 `ctx.systemPrompt`（段序）；`name` 变量通过组织者的 `promptVariables` 接口点贡献在各 agent 作用域中，组织者的中性 `name` 兜底覆盖本能力停用、卸载或重载期间。组织后的贡献是 `scope: 'all'`；subagent 得到任务座位身份、工作纪律、写作规则和 `personality_analyze`，但收不到输出风格，也没有 `personality_apply`。对话 root 从角色 link 指向的槽位取 690：缺省普通 root 读 `OUTPUT_STYLE.yaml`，super root 读 `SUPERAGENT_OUTPUT_STYLE.yaml`。两个槽位相互独立；缺失槽位按该槽自己的默认值处理，不回退另一个文件。
 
 所有数据都在 `<DSH_HOME>/personality/` 下，`$DSH_HOME` 默认是 `~/.dsh`：
 
@@ -48,7 +48,7 @@ kind: "package-reference"
 
 ## 理解实现
 
-`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config` 与 `apply`。插件行启用期间，它注册 `name` 提示词变量与唯一一个 `id: 'personality'` 的通用贡献，通过组织者的 `tools` 过滤接线按座位选择的提示词段和两个工具，并挂载设置页 Remote 命名空间。注册不带能力列表元数据、显示字段或启用门；卸载该行会撤下贡献、工具与提示词段，重新加载时恢复。
+`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config` 与 `apply`。插件行启用期间，它注册唯一一个 `id: 'personality'` 的通用贡献；该贡献通过组织者的 `promptVariables` 接口点在各 agent 作用域贡献 `name` 提示词变量，通过组织者的 `tools` 过滤接线按座位选择的提示词段和两个工具，插件行同时挂载设置页 Remote 命名空间。注册不带能力列表元数据、显示字段或启用门；卸载该行会撤下贡献、工具、提示词段与作用域内的 `name` 变量，组织者的中性 `name` 兜底让 preset 模板继续可组装，重新加载时在存活 agent 与新建 agent 上恢复配置名或缺省名。`src/name.ts` 仍保留为独立缺省名注册，供 `sdk-preset` 在不挂载完整 personality 能力的组合中使用。
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。

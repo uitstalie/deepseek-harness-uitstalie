@@ -5,6 +5,8 @@
  * read-only behavior, and plugin-row lifecycle.
  */
 import { afterEach, expect, test, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
@@ -290,4 +292,27 @@ test('disabling and re-enabling the doctor plugin row withdraws and restores bot
   expect(ctx.tools.get('doctor', fresh)).toBeDefined()
   expect((await runDoctorCommand(ctx, fresh)).kind).toBe('success')
   expect(ctx.dafeiyu.status()).toContainEqual({ id: 'doctor', state: 'active' })
+})
+
+test('the monitored bundle list matches the self-developed bundles and their fwk-core requirement', () => {
+  const workspaceRoot = resolve(import.meta.dirname, '../../../..')
+  const directories: Readonly<Record<string, string>> = {
+    '@deepseek-ai/dsh-uitstalie-models': 'models',
+    '@deepseek-ai/dsh-uitstalie-token-calculator': 'token-calculator-bundle',
+    '@deepseek-ai/dsh-uitstalie-home-backup': 'home-backup-bundle',
+    '@deepseek-ai/dsh-uitstalie-memory': 'memory-bundle',
+    '@deepseek-ai/dsh-uitstalie-personality': 'personality-bundle',
+    '@deepseek-ai/dsh-uitstalie-writing-lint': 'writing-lint-bundle',
+    '@deepseek-ai/dsh-uitstalie-workspace': 'workspace-bundle',
+  }
+  expect([...SELF_DEVELOPED_BUNDLES].sort()).toEqual([
+    '@deepseek-ai/dsh-uitstalie-fwk-core',
+    ...Object.keys(directories),
+  ].sort())
+  for (const [name, directory] of Object.entries(directories)) {
+    const manifest = JSON.parse(readFileSync(join(workspaceRoot, 'packages', 'uitstalie', directory, 'package.json'), 'utf8')) as {
+      dsh?: { bundle?: { requires?: readonly string[] } }
+    }
+    expect(manifest.dsh?.bundle?.requires, name).toEqual(['@deepseek-ai/dsh-uitstalie-fwk-core'])
+  }
 })

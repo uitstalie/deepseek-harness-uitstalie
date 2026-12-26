@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-writing-lint",
-  "description": "FWK writing lint self-developed built-in plugin bundle: the writing_lint tool and its bundled rules reader, with no self-developed dependency",
+  "description": "FWK writing lint self-developed built-in plugin bundle: the writing_lint tool and its bundled rules reader, requiring FWK core and no personality dependency",
   "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
@@ -21,7 +21,10 @@
   ],
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ]
     }
   },
   "dependencies": {

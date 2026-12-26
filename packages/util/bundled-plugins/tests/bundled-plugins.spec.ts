@@ -4,11 +4,11 @@ import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
+  DEFAULT_BUNDLED_PLUGINS, BundledPluginError, bundledPluginTarget, ensureDefaultBundledPlugins, measureCleanupPath,
   parseBundledPluginSet, parseBundleCleanupEntries, parseBundleExternalCleanupEntries, readBundledPluginArtifacts, resolveCleanupPaths,
   verifyBundledPluginTarball, type BundledPluginRecord,
 } from '../src/index.ts'
@@ -40,12 +40,15 @@ const PERSONALITY_BUNDLE = '@deepseek-ai/dsh-uitstalie-personality'
 const WRITING_BUNDLE = '@deepseek-ai/dsh-uitstalie-writing-lint'
 const WORKSPACE_BUNDLE = '@deepseek-ai/dsh-uitstalie-workspace'
 const DEFAULT_BUNDLES = [
-  BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE,
+  CORE_BUNDLE, BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE,
 ] as const
 const BUNDLE_REQUIREMENTS: Readonly<Record<string, readonly string[]>> = {
+  [BUNDLE]: [CORE_BUNDLE],
   [TOKEN_BUNDLE]: [CORE_BUNDLE],
+  [HOME_BUNDLE]: [CORE_BUNDLE],
   [MEMORY_BUNDLE]: [CORE_BUNDLE],
   [PERSONALITY_BUNDLE]: [CORE_BUNDLE],
+  [WRITING_BUNDLE]: [CORE_BUNDLE],
   [WORKSPACE_BUNDLE]: [CORE_BUNDLE],
 }
 
@@ -68,11 +71,22 @@ function writeWorkspaceBundle(root: string, version: string): string {
     name: '@deepseek-ai/dsh', version: '0.3.0-rc.4', dependencies: { '@deepseek-ai/dsh-app-boot': 'workspace:*' },
   }))
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
-    name: BUNDLE, version, icon: './icon.svg', dsh: { bundle: { patch: './cordis.patch.yml' } },
+    name: BUNDLE, version, icon: './icon.svg',
+    dsh: { bundle: { patch: './cordis.patch.yml', requires: [CORE_BUNDLE] } },
   }))
   writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
   writeFileSync(join(dir, 'locale', 'en.json'), JSON.stringify({ meta: { title: 'FWK models', description: 'Models catalog' } }))
+  return join(root, 'apps', 'cli', 'package.json')
+}
+
+/** Write only the installation anchor and root manifest, offering no bundle artifacts yet. */
+function writeBareAnchor(root: string): string {
+  mkdirSync(join(root, 'apps', 'cli'), { recursive: true })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh-root' }))
+  writeFileSync(join(root, 'apps', 'cli', 'package.json'), JSON.stringify({
+    name: '@deepseek-ai/dsh', version: '0.3.0-rc.4', dependencies: { '@deepseek-ai/dsh-app-boot': 'workspace:*' },
+  }))
   return join(root, 'apps', 'cli', 'package.json')
 }
 
@@ -107,6 +121,7 @@ function writeHomeWorkspaceBundle(root: string, version: string): void {
     dsh: {
       bundle: {
         patch: './cordis.patch.yml',
+        requires: [CORE_BUNDLE],
         externalCleanup: [{
           id: 'backup-snapshots', rowId: 'home-backup', field: 'destination', defaultDirectory: 'dsh-backups',
           entryPrefix: 'snapshot-', entryManifest: 'manifest.json', title: { en: 'Home-backup snapshots' },
@@ -163,7 +178,7 @@ function writeWritingWorkspaceBundle(root: string, version: string): void {
   mkdirSync(join(dir, 'locale'), { recursive: true })
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     name: WRITING_BUNDLE, version, icon: './icon.svg',
-    dsh: { bundle: { patch: './cordis.patch.yml' } },
+    dsh: { bundle: { patch: './cordis.patch.yml', requires: [CORE_BUNDLE] } },
   }))
   writeFileSync(join(dir, 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(dir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
@@ -214,9 +229,14 @@ function writePackagedInstall(root: string, version = '0.3.0-rc.4'): { anchor: s
   mkdirSync(join(packageDir, 'plugin-packages'), { recursive: true })
   writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: '@deepseek-ai/dsh', version }))
   const tarball = makeTarball(root, BUNDLE, version)
+  const coreTarball = makeTarball(root, CORE_BUNDLE, version, { file: 'dsh-uitstalie-fwk-core-test.tgz' })
   writeFileSync(join(packageDir, 'plugin-packages', tarball.record.file), readFileSync(tarball.path))
+  writeFileSync(join(packageDir, 'plugin-packages', coreTarball.record.file), readFileSync(coreTarball.path))
   writeFileSync(join(packageDir, 'plugin-packages', 'bundled-plugins.json'), `${JSON.stringify({
-    schemaVersion: 1, plugins: [{ ...tarball.record, meta: { title: { en: 'FWK models' }, description: { en: 'Models catalog' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' } }],
+    schemaVersion: 1, plugins: [
+      { ...coreTarball.record, meta: { title: { en: 'FWK core' }, description: { en: 'FWK core bundle' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' } },
+      { ...tarball.record, meta: { title: { en: 'FWK models' }, description: { en: 'Models catalog' }, icon: 'data:image/svg+xml;base64,PHN2Zy8+' } },
+    ],
   })}\n`)
   return { anchor: join(packageDir, 'package.json'), tarball }
 }
@@ -344,6 +364,35 @@ describe('bundled plugin descriptor', () => {
   })
 })
 
+describe('workspace bundle dependency parity', () => {
+  it('declares fwk-core first for Web/Desktop and requires it from every other self-developed bundle', () => {
+    const workspaceRoot = resolve(import.meta.dirname, '../../../..')
+    const directories: Readonly<Record<string, string>> = {
+      '@deepseek-ai/dsh-uitstalie-models': 'models',
+      '@deepseek-ai/dsh-uitstalie-token-calculator': 'token-calculator-bundle',
+      '@deepseek-ai/dsh-uitstalie-home-backup': 'home-backup-bundle',
+      '@deepseek-ai/dsh-uitstalie-memory': 'memory-bundle',
+      '@deepseek-ai/dsh-uitstalie-personality': 'personality-bundle',
+      '@deepseek-ai/dsh-uitstalie-writing-lint': 'writing-lint-bundle',
+      '@deepseek-ai/dsh-uitstalie-workspace': 'workspace-bundle',
+    }
+    for (const profile of ['web', 'desktop']) {
+      expect(DEFAULT_BUNDLED_PLUGINS[profile]?.[0]).toBe(CORE_BUNDLE)
+      expect(DEFAULT_BUNDLED_PLUGINS[profile]).toHaveLength(8)
+    }
+    for (const [name, directory] of Object.entries(directories)) {
+      const manifest = JSON.parse(readFileSync(join(workspaceRoot, 'packages', 'uitstalie', directory, 'package.json'), 'utf8')) as {
+        dsh?: { bundle?: { requires?: readonly string[] } }
+      }
+      expect(manifest.dsh?.bundle?.requires, name).toEqual([CORE_BUNDLE])
+    }
+    const core = JSON.parse(readFileSync(join(workspaceRoot, 'packages', 'uitstalie', 'fwk-core', 'package.json'), 'utf8')) as {
+      dsh?: { bundle?: { requires?: readonly string[] } }
+    }
+    expect(core.dsh?.bundle?.requires).toBeUndefined()
+  })
+})
+
 describe('default Web/Desktop profile installation', () => {
   it('installs all eight Web/Desktop default bundles in dependency order and migrates existing profiles without duplicates', () => {
     const root = tmp()
@@ -357,7 +406,7 @@ describe('default Web/Desktop profile installation', () => {
     writeWorkspaceWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
+      .toEqual([CORE_BUNDLE, BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -394,7 +443,7 @@ describe('default Web/Desktop profile installation', () => {
     expect(existsSync(join(dir, 'node_modules', ...WORKSPACE_BUNDLE.split('/'), 'package.json'))).toBe(true)
     const desktop = writeProfile(root, 'desktop')
     expect(ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: desktop, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
+      .toEqual([CORE_BUNDLE, BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
 
     // A profile installed by the models stage keeps its models dependency and gains core and token-calculator in that order.
     const older = writeProfile(root, 'web-old')
@@ -634,20 +683,21 @@ describe('default Web/Desktop profile installation', () => {
     expect(fromPersonality.dependencies[WORKSPACE_BUNDLE]).toMatch(/^link:/)
   })
 
-  it('installs writing-lint as an independent Web default without core or personality artifacts', () => {
+  it('installs writing-lint as a Web default that requires core without personality artifacts', () => {
     const root = tmp()
-    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const anchor = writeBareAnchor(root)
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     writeWritingWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, WRITING_BUNDLE])
+      .toEqual([CORE_BUNDLE, WRITING_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
     }
     expect(manifest.dependencies[WRITING_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dsh.profile.bundles).toContain(WRITING_BUNDLE)
-    expect(manifest.dependencies[CORE_BUNDLE]).toBeUndefined()
+    expect(manifest.dependencies[CORE_BUNDLE]).toMatch(/^link:/)
     expect(manifest.dependencies[PERSONALITY_BUNDLE]).toBeUndefined()
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
   })
@@ -655,8 +705,10 @@ describe('default Web/Desktop profile installation', () => {
   it('links source workspace bundles into new Web profiles and respects a later removal', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([CORE_BUNDLE, BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -667,8 +719,10 @@ describe('default Web/Desktop profile installation', () => {
     // A second run keeps the installed link and selection unchanged.
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
     // Removing the dependency after the marker records it stays removed.
-    manifest.dependencies = Object.fromEntries(Object.entries(manifest.dependencies).filter(([name]) => name !== BUNDLE))
-    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== BUNDLE)
+    manifest.dependencies = Object.fromEntries(
+      Object.entries(manifest.dependencies).filter(([name]) => name !== BUNDLE && name !== CORE_BUNDLE),
+    )
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== BUNDLE && name !== CORE_BUNDLE)
     writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, undefined, 2))
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([])
     expect((JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }).dependencies).toEqual({})
@@ -690,6 +744,7 @@ describe('default Web/Desktop profile installation', () => {
   it('upgrades an installed default to the new DSH version while keeping a disabled selection off', () => {
     const root = tmp()
     let anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'desktop')
     ensureDefaultBundledPlugins({ profileName: 'desktop', profileDir: dir, installAnchor: anchor })
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
@@ -705,10 +760,11 @@ describe('default Web/Desktop profile installation', () => {
   it('installs a packaged tarball into the profile, verifies integrity, and fails loudly when absent', () => {
     const root = tmp()
     const { anchor, tarball } = writePackagedInstall(root)
-    expect(readBundledPluginArtifacts(anchor)?.[0]?.tarball?.bytes).toBe(tarball.record.bytes)
+    expect(readBundledPluginArtifacts(anchor)?.find(artifact => artifact.name === BUNDLE)?.tarball?.bytes).toBe(tarball.record.bytes)
     expect(bundledPluginTarget(anchor, BUNDLE)).toMatchObject({ version: '0.3.0-rc.4', kind: 'tarball' })
     const dir = writeProfile(root, 'web')
-    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor })).toEqual([BUNDLE])
+    expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
+      .toEqual([CORE_BUNDLE, BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
     expect(manifest.dependencies[BUNDLE]).toBe('file:./plugin-packages/dsh-uitstalie-models-test.tgz')
     expect(existsSync(join(dir, 'plugin-packages', 'dsh-uitstalie-models-test.tgz'))).toBe(true)
@@ -728,7 +784,7 @@ describe('default Web/Desktop profile installation', () => {
     const { anchor, tarballs } = writePackagedDefaults(root)
     const dir = writeProfile(root, 'web')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
+      .toEqual([CORE_BUNDLE, BUNDLE, TOKEN_BUNDLE, HOME_BUNDLE, MEMORY_BUNDLE, PERSONALITY_BUNDLE, WRITING_BUNDLE, WORKSPACE_BUNDLE])
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>
       dsh: { profile: { bundles: string[] } }
@@ -765,12 +821,12 @@ describe('default Web/Desktop profile installation', () => {
 
     writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     expect(ensureDefaultBundledPlugins({ profileName: 'web', profileDir: dir, installAnchor: anchor }))
-      .toEqual([BUNDLE, CORE_BUNDLE, TOKEN_BUNDLE])
+      .toEqual([CORE_BUNDLE, BUNDLE, TOKEN_BUNDLE])
   })
 
   it('fails explicitly when memory requires an unoffered core artifact and keeps the profile manifest unchanged', () => {
     const root = tmp()
-    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const anchor = writeBareAnchor(root)
     writeMemoryWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     const before = readFileSync(join(dir, 'package.json'), 'utf8')
@@ -781,7 +837,7 @@ describe('default Web/Desktop profile installation', () => {
 
   it('fails explicitly when personality requires an unoffered core artifact and keeps the profile manifest unchanged', () => {
     const root = tmp()
-    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const anchor = writeBareAnchor(root)
     writePersonalityWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     const before = readFileSync(join(dir, 'package.json'), 'utf8')
@@ -792,7 +848,7 @@ describe('default Web/Desktop profile installation', () => {
 
   it('fails explicitly when workspace requires an unoffered core artifact and keeps the profile manifest unchanged', () => {
     const root = tmp()
-    const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    const anchor = writeBareAnchor(root)
     writeWorkspaceWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     const before = readFileSync(join(dir, 'package.json'), 'utf8')
@@ -804,6 +860,7 @@ describe('default Web/Desktop profile installation', () => {
   it('rejects a selected default whose dependency was removed', () => {
     const root = tmp()
     const anchor = writeWorkspaceBundle(root, '0.3.0-rc.4')
+    writeCoreWorkspaceBundle(root, '0.3.0-rc.4')
     const dir = writeProfile(root, 'web')
     const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dependencies: Record<string, string>

@@ -15,6 +15,7 @@ import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { LocalFileSystem } from '@deepseek-ai/dsh-fs-local'
 import { SessionId } from '@deepseek-ai/dsh-session'
+import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import SessionQuery from '@deepseek-ai/dsh-session-query'
 import { createDshStore } from '@deepseek-ai/dsh-store-atom/src/api.ts'
 import {
@@ -294,6 +295,35 @@ test('the identity variable applies a trimmed configured name and falls back for
     const assembly = await mounted.ctx.systemPrompt.assemble(assembleContextFor(root))
     expect(assembly.variables.name, JSON.stringify(configured)).toBe(expected)
   }
+})
+
+test('disabling personality falls back to the neutral name and re-enabling restores the configured name on live agents', async () => {
+  const mounted = await mount(undefined, { name: '小助手' })
+  mounted.ctx.systemPrompt.section({ name: 'test:persona-prefix', order: -1000, text: 'You are {{name}}.' })
+  const root = await createRoot(mounted)
+  const rendered = async (): Promise<string> => renderPrompt(await mounted.ctx.systemPrompt.assemble(assembleContextFor(root)))
+  expect(await rendered()).toContain('You are 小助手.')
+
+  await mounted.personalityFiber.dispose()
+  expect(await rendered()).toContain('You are an AI agent.')
+
+  await mounted.ctx.plugin(Personality as never, { name: '小助手' } as never)
+  await until(() => mounted.ctx.dafeiyu.status().some(entry => entry.id === 'personality' && entry.state === 'active'))
+  await vi.waitFor(async () => {
+    expect(await rendered()).toContain('You are 小助手.')
+  })
+})
+
+test('a profile reload keeps a preset referencing the name variable assemblable', async () => {
+  const mounted = await mount(undefined, { name: '小助手' })
+  mounted.ctx.systemPrompt.section({ name: 'test:persona-prefix', order: -1000, text: 'You are {{name}}.' })
+  const root = await createRoot(mounted)
+  const rendered = async (): Promise<string> => renderPrompt(await mounted.ctx.systemPrompt.assemble(assembleContextFor(root)))
+
+  mounted.ctx.emit('app-boot/config-reload')
+  expect(await rendered()).toContain('You are 小助手.')
+  await settle()
+  expect(await rendered()).toContain('You are 小助手.')
 })
 
 test('an empty profile contributes an empty profile section', async () => {

@@ -46,7 +46,7 @@ kind: "package-reference"
 
 主目录与默认目标目录在挂载时解析：挂载了环境原子时取 `ctx.systemEnvironment.dshHome()` / `homeDir()`，否则回退宿主原生的 `resolveDshHome()` / `os.homedir()`。因此固定的环境原子能在测试里同时固定两条路径，而裸挂载在没有分支层时也照常工作。
 
-本包保留为 `@deepseek-ai/dsh-uitstalie-home-backup` 自研内置插件 bundle 的内部包。Web 与 Desktop profile 默认安装并选中该 bundle；Headless、ACP 与 SDK profile 不默认安装。本包没有设置表单，因此配置保持仅 YAML，位于 profile `cordis.patch.yml` 的 `home-backup` 行；bundle 的插件页是带开关与 Remove 的标准详情页。该 bundle 不声明 `dsh.bundle.requires` 依赖边：FWK core 提供 `systemEnvironment` 时复用它，服务不存在时保持上述宿主原生兜底。停用或移除 bundle 会卸载该行并清除定时器；重新开启或重新安装会恢复定时快照。
+本包保留为 `@deepseek-ai/dsh-uitstalie-home-backup` 自研内置插件 bundle 的内部包。Web 与 Desktop profile 默认安装并选中该 bundle；Headless、ACP 与 SDK profile 不默认安装。本包没有设置表单，因此配置保持仅 YAML，位于 profile `cordis.patch.yml` 的 `home-backup` 行；bundle 的插件页是带开关与 Remove 的标准详情页。该 bundle 声明 `dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]` 依赖边：FWK core 提供 `systemEnvironment` 时复用它，服务不存在时保持上述宿主原生兜底。停用或移除 bundle 会卸载该行并清除定时器；重新开启或重新安装会恢复定时快照。
 
 卸载清理默认保留备份目标。bundle 的 `dsh.bundle.externalCleanup` 声明解析 `home-backup` 行的 `destination` 字段，把经校验的快照作为独立的外部清理项提供；只有显式选择才会删除经与保留清理相同的共享归属扫描确认的条目。该扫描接受真实 `snapshot-*` 目录，其普通 `manifest.json` 记录 `format` 为 1 或 2、相同目录名，以及规范化后等于本 Harness 主目录的 home；格式 1 快照仍可移除，本版本创建的格式 2 快照也符合条件。目标目录本身、其他主目录的快照、损坏的 manifest、暂存目录、无关文件、符号链接或 junction 目录、用户主目录、会话、存储、工作区记录、`.dsh` 数据与 profile 配置都不会被删除。`plugin-packages/` 下 profile 自有的 tarball 副本是另一个可选清理项。
 

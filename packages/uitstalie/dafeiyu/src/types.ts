@@ -8,7 +8,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
-import type { PromptSection } from '@deepseek-ai/dsh-system-prompt'
+import type { AssembleContext, PromptSection } from '@deepseek-ai/dsh-system-prompt'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 
 /** One contribution definition registered with the organizer. */
@@ -54,6 +54,15 @@ export interface Contribution {
    */
   promptSections?(agent: Agent): readonly PromptSection[]
   /**
+   * Prompt variables to register on one agent's context, where they shadow the
+   * organizer's host-level defaults. Use this for variables whose value differs
+   * per agent or whose provider is owned by an optional capability; the
+   * organizer retains the global fallback when this contribution is absent.
+   * @param agent - the agent being wired.
+   * @returns the variables to register; registration errors fail this contribution only.
+   */
+  promptVariables?(agent: Agent): readonly PromptVariable[]
+  /**
    * Receive each agent this contribution is wired to, for resources the two
    * registration hooks cannot express. The organizer calls this again for the
    * same Agent after a profile reload re-wires it, so the hook must be
@@ -74,6 +83,14 @@ export interface Contribution {
    * registration, so an asynchronous release cannot overlap its successor's registrations.
    */
   dispose?(): void | Promise<void>
+}
+
+/** One prompt variable contributed in an Agent's scope. */
+export interface PromptVariable {
+  /** Variable reference name; must match the prompt registry's variable name rule. */
+  readonly name: string
+  /** Evaluated for each assembly that sees this variable. */
+  readonly provider: (context: AssembleContext) => string | undefined
 }
 
 /** One finished turn handed to a contribution hook. */

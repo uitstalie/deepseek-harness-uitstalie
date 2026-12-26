@@ -43,7 +43,7 @@ Packaged installations are recognized by the `node_modules/@deepseek-ai/dsh` lay
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Seven default bundles today** — the Web and Desktop default lists name the models, FWK core, token-calculator, home-backup, memory, personality, and writing-lint bundles; other self-developed bundles join the same list as they are split out.
+- **Eight default bundles today** — the Web and Desktop default lists start with FWK core, then models, token-calculator, home-backup, memory, personality, writing-lint, and workspace; the seven non-core bundles declare `dsh.bundle.requires` on FWK core, and other self-developed bundles join the same list as they are split out.
 - **Defaults order by their declared requirements** — the default installer reads `dsh.bundle.requires` from the offered artifacts, installs required defaults first, reuses an existing requirement without duplicating it, and fails explicitly when a new default requires an artifact the installation does not offer. Catalog installs, enable, disable, removal, and rollback of a failed requirement closure belong to the plugin manager, which resolves the same edges.
 - **Materialization reuse is process-local** — repeat loads in one Node process reuse a verified tree after rechecking the source tarball, the profile tarball copy, and the extracted tree digest; a new process or a new profile still copies and extracts every default tarball. No cross-process verification receipt is persisted.
 

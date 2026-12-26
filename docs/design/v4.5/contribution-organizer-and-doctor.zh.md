@@ -2,12 +2,13 @@
 
 [English](contribution-organizer-and-doctor.md) | 中文
 
-状态：已实施；包含在当前安装的 Windows 构建中｜2026-12-24；状态同步于 2026-12-26｜来源：用户对 v4.5 的方向决定。实现已进入源码与 `origin/cli-desktop`；这里记录的决策已冻结，没有开放的设计问题。
+状态：已实施；包含在当前安装的 Windows 构建中｜2026-12-24；状态同步于 2026-12-26｜来源：用户对 v4.5 的方向决定。实现已进入源码与 `origin/cli-desktop`；这里记录的决策已冻结，没有开放的设计问题。2026-12-26 的架构决定把 FWK core 作为提供 prompt 接口点的底层插件：`dafeiyu` 拥有宿主层中立 `name` 兜底与按 agent 的 `promptVariables` 接口点，其他所有自研 bundle 都依赖 FWK core。
 
 ## 用户决定
 
 - 直接删除 FWK core 能力列表，不再修“等待能力门值”。
 - `fwk/dafeiyu` 只提供通用贡献接口：提示词段、工具、agent/turn 钩子、释放、作用域等通用能力；不持有功能开关、功能配置或任何具体功能规则。
+- FWK core 是提供 prompt 接口点的底层插件；其余所有自研 bundle 都声明对它依赖的 `dsh.bundle.requires`，`dafeiyu` 拥有宿主层中立 `name` 兜底与按 agent 的 `promptVariables` 接口点，personality 通过该接口点贡献配置的 `name`，不再直接注册全局变量。
 - 每个功能的主开关归自己的插件：Plugins 页插件行，或该插件自己的配置与页面。
 - 诊断提供两个入口：agent 可调用的 `doctor` 工具与用户输入的 `/doctor` 命令，共用同一只读诊断核心。
 - 审计报告 P1 第一条（宿主提供可等待运行态的原子能力开关）撤回，被本决定取代。
@@ -16,7 +17,7 @@
 
 ### 通用贡献组织者
 
-`@deepseek-ai/dsh-dafeiyu` 通过 `ctx.dafeiyu` 提供两个方法。`register({ id, create })` 校验非空唯一 id 与 `create` 函数，立即启动 `create(runtime)`，并返回 disposer。`create` 返回通用贡献或 `undefined`。贡献可带 `scope: 'root' | 'all'`、`tools()`、`promptSections(agent)`、`onAgentCreated(agent)`、`onTurnEnd(input)` 与 `dispose()`。组织者按 agent 接线提示词段与 agent 钩子，把工具注册在宿主工具注册表上一次以保持预设 `tool-face` 规则生效，在子 agent 上拒绝 root 作用域工具，在会话内串行分发完成的回合，隔离失败，阻止被取代的激活 generation 发布，串行执行重载（`app-boot/config-reload`），等待异步 dispose 后再重建，卸载时撤销全部注册。`status()` 是同步只读快照，返回每个已注册项的 `id`、`state`（`starting`、`active`、`failed`、`stopped`）、可选一行失败摘要与可选最近回合时间戳。
+`@deepseek-ai/dsh-dafeiyu` 通过 `ctx.dafeiyu` 提供两个方法。`register({ id, create })` 校验非空唯一 id 与 `create` 函数，立即启动 `create(runtime)`，并返回 disposer。`create` 返回通用贡献或 `undefined`。贡献可带 `scope: 'root' | 'all'`、`tools()`、`promptSections(agent)`、`promptVariables(agent)`、`onAgentCreated(agent)`、`onTurnEnd(input)` 与 `dispose()`。组织者按 agent 接线提示词段、提示词变量与 agent 钩子，把工具注册在宿主工具注册表上一次以保持预设 `tool-face` 规则生效，在子 agent 上拒绝 root 作用域工具，在会话内串行分发完成的回合，隔离失败，阻止被取代的激活 generation 发布，在贡献激活时接线存活 agent（空闲 agent 立即，忙碌 agent 在回合结束后），串行执行重载（`app-boot/config-reload`），等待异步 dispose 后再重建，卸载时撤销全部注册。组织者通过可选的 `systemPrompt` 注入注册宿主层中立的 `name` 提示词变量（`an AI agent`）并随组织者一起移除，使引用 `{{name}}` 的 preset 模板在可选 personality 能力停用、卸载或重载期间仍可组装；没有 `systemPrompt` 的组合仍可启动。贡献的 `promptVariables(agent)` 条目注册在 `agent.ctx.systemPrompt` 上，在接线期间覆盖该兜底。`status()` 是同步只读快照，返回每个已注册项的 `id`、`state`（`starting`、`active`、`failed`、`stopped`）、可选一行失败摘要与可选最近回合时间戳。
 
 组织者没有 `capabilities.<id>.enabled` 字段、没有 `enabledByDefault`、没有契约版本、没有 label/description 元数据、没有设置分区链接、没有启用门 API、没有 `loader/volatile-update` 门值协调，也没有 `remote.dafeiyu` 状态命名空间。它不知道任何功能名称或功能规则。行 schema 不声明任何字段。
 
@@ -27,7 +28,7 @@
 | 提供方 | 贡献 id | 行为 |
 |---|---|---|
 | `memory` | `memory` | 行启用期间注册固定提示词段与三件记忆工具；`/memory` 注册在同一行生命周期上。 |
-| `personality` | `personality` | 行启用期间注册人格提示词段与 `personality_analyze` / `personality_apply`。 |
+| `personality` | `personality` | 行启用期间注册人格提示词段、经 `promptVariables` 贡献 `name` 提示词变量，并注册 `personality_analyze` / `personality_apply`；停用、卸载或重载期间保留组织者的中性 `name` 兜底，重新启用时在存活 agent 上恢复配置名或缺省名。 |
 | `persona-card` | `persona`、`director` | 行自己的 volatile `enabled` 选项默认 `false`，只有在该行自己的设置页设为 true 才启用 `persona` 提示词段与 `persona_state` 工具；`director` 保持出厂默认行为；`/persona` 与 `/director` 随插件行生命周期启停。 |
 | `token-calculator` | `tokens` | 行启用期间注册 `count_tokens`；`/tokens` 随同一生命周期启停。 |
 | `tool-dsh-store` | `store.rules`、`store.skills`、`store.index` | 行启用期间注册 `manage_rules`、`manage_skills` 与 `workspace_index`；只读规则 Remote 保持独立。 |

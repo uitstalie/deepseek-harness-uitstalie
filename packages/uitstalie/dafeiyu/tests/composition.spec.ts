@@ -185,6 +185,7 @@ test('the branch layer wires the capability providers onto a production agent', 
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()
   const assembly = await ctx.systemPrompt.assemble(assembleContextFor(agent))
   expect(assembly.sections.map(section => section.name)).toEqual(expect.arrayContaining(['memory', 'personality']))
+  expect(assembly.variables.name).toBe('大肥鱼')
 })
 
 

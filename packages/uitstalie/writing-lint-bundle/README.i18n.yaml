@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/writing-lint-bundle/README.md
 /:
-  en: 2b90acd84fda3367
-  zh: 276f2e88a081d6d2
+  en: 805d74271d2415d1
+  zh: 50e05bc9a42a8cb0
 /deepseek-ai-dsh-uitstalie-writing-lint:
   en: 4b62ccd8469590cb
   zh: 26febf2c28502064
 /deepseek-ai-dsh-uitstalie-writing-lint/summary:
-  en: 2b2f29acbec8d16e
-  zh: b25fa553b4b40b7f
+  en: e6b5da13e68d089c
+  zh: 4fffcb96fceedd28
 /deepseek-ai-dsh-uitstalie-writing-lint/table-of-contents:
   en: 4e53164159b5ce41
   zh: bd61ce1bef78579b
 /deepseek-ai-dsh-uitstalie-writing-lint/use-this-package:
-  en: f3098ade2e0b06b2
-  zh: 01e806753a80a49f
+  en: 45ef33efb03d811f
+  zh: ebe7b71dd4a5c618
 /deepseek-ai-dsh-uitstalie-writing-lint/model-experience:
   en: 0af25e57627705e2
   zh: d3420eb575caca99
@@ -24,8 +24,8 @@
   en: 9938ae8323abdc38
   zh: a2ab9025356191bd
 /deepseek-ai-dsh-uitstalie-writing-lint/known-limitations-and-deferred-work:
-  en: ba83e1cca95be29b
-  zh: 9503a0a77c783fba
+  en: 0b388b174d849c07
+  zh: 22ae2cdd947efa1c
 /deepseek-ai-dsh-uitstalie-writing-lint/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6

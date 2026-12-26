@@ -27,19 +27,19 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | Package | Role | ctx key or surface |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.md) | Appends registered always-on context sources, starting with `.dsh/rules`, to the native instruction baseline | `ctx.agentContextSources` |
-| [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
+| [`dafeiyu`](dafeiyu/README.md) | Generic contribution organizer: registry, per-agent wiring including prompt variables, host-level neutral `name` fallback, turn dispatch, failure isolation, reload cleanup, and a read-only health snapshot; no feature gate or configuration | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.md) | Read-only diagnostic for the self-developed plugin bundles: shared structured health report behind the `doctor` tool and `/doctor` | `ctx.dafeiyu` contribution; `/doctor` command |
-| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
+| [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer and prompt interface points, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
 | [`refresh`](refresh/README.md) | FWK-owned workspace `refresh` tool over rules, skills, and terms: read-only scan, evidence-validated propose, archive-first conditional apply | `ctx.dafeiyu` contribution |
 | [`refresh-core`](refresh-core/README.md) | Neutral refresh protocol kernel shared by FWK refresh and memory refresh_global: candidates, evidence verification, immutable archives and audits | plain library |
 | [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
-| [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` without a requirement edge | `dsh.bundle.patch` rows |
+| [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`llm-plus`](llm-plus/README.md) | Self-owned multi-protocol LLM adapter with OAuth flows and live-configured routes | registers on `ctx.llm` |
 | [`memory`](memory/README.md) | Global-only memory capability: fixed prompt section, the `memory_write`/`memory_forget`/`memory_search` tools, `$DSH_HOME/memory/GLOBAL.md` with its archive, and the legacy-file migration command | registers on `ctx.dafeiyu` |
 | [`memory-bundle`](memory-bundle/README.md) | Dafeiyu memory self-developed built-in plugin bundle composing `memory` and `ui-memory` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`models-dev`](models-dev/README.md) | models.dev catalog service: startup fetch, disk-cache fallback, route defaults, and extra request params | `ctx.modelsDev` |
-| [`models`](models/README.md) | FWK models self-developed built-in plugin bundle composing `models-dev`, `llm-plus`, and `ui-models-dev` as one removable plugin | `dsh.bundle.patch` rows |
+| [`models`](models/README.md) | FWK models self-developed built-in plugin bundle composing `models-dev`, `llm-plus`, and `ui-models-dev` as one removable plugin and requiring FWK core | `dsh.bundle.patch` rows |
 | [`personality`](personality/README.md) | Personality capability provider: the global `PERSONALITY.md`, `OUTPUT_STYLE.yaml` and `WRITING_RULES.yaml`, three prompt sections, and the analyze/apply tools | registers on `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.md) | Role-play character card format: pure `persona/v1` validator/renderer, safe Character Card V2/V3 JSON importer, and a per-session provider with `/persona` selection, a card-directory watcher, persona state, and a depth-0 `/director` note (not the deployment persona preset) | registers on `ctx.dafeiyu` |
 | [`personality-bundle`](personality-bundle/README.md) | Dafeiyu personality self-developed built-in plugin bundle composing `personality`, `ui-personality`, and `persona-card` and requiring FWK core | `dsh.bundle.patch` rows |
@@ -57,7 +57,7 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace | registers on `ctx.dafeiyu` |
 | [`workspace-bundle`](workspace-bundle/README.md) | FWK workspace self-developed built-in plugin bundle composing `workspace-tools` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`workspace-storage`](workspace-storage/README.md) | Built-in workspace storage component carrying the `workspace-route` backend, dual-write mirror, migration helpers, and active-work removal guard | `dsh-base` row; `storage` backend |
-| [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` without a requirement edge | `dsh.bundle.patch` rows |
+| [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` and requiring FWK core | `dsh.bundle.patch` rows |
 
 -----
 

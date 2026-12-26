@@ -39,6 +39,7 @@ export type {
   ContributionRuntime,
   ContributionState,
   ContributionStatus,
+  PromptVariable,
   TurnEndInput,
 } from './types.ts'
 
@@ -54,6 +55,9 @@ export type ResolvedConfig = ReturnType<typeof ConfigSchema>
 
 /** Upper bound of one failure summary reported through `status()`. */
 const FAILURE_SUMMARY_MAX_LENGTH = 240
+
+/** Host-level neutral fallback for the `{{name}}` deployment identity variable. */
+const DEFAULT_PROMPT_NAME = 'an AI agent'
 
 /** Internal lifecycle state of one registration. */
 type RegistrationState = 'starting' | 'active' | 'failed' | 'stopped'
@@ -137,6 +141,12 @@ export class Dafeiyu extends Service {
     ctx.on('session/event', (session, event) => { this.observeSession(session, event) })
     ctx.on('app-boot/config-reload', () => { this.queueReload() })
     ctx.effect(() => async () => { await this.shutdown() }, 'dafeiyu.shutdown()')
+    ctx.inject(['systemPrompt'], (child) => {
+      child.effect(
+        () => child.systemPrompt.variable('name', () => DEFAULT_PROMPT_NAME),
+        'dafeiyu.defaultName()',
+      )
+    })
   }
 
   /**
@@ -263,6 +273,7 @@ export class Dafeiyu extends Service {
       registration.contribution = contribution
       registration.state = 'active'
       this.publishHostTools(registration, generation)
+      this.admitExistingAgents(registration, generation)
     } catch (error: unknown) {
       // An aborted or superseded create must not mark the current generation failed.
       if (!this.isCurrent(registration, generation) || controller.signal.aborted) return
@@ -397,6 +408,7 @@ export class Dafeiyu extends Service {
     contribution: Contribution,
     isRoot: boolean,
   ): void {
+    if (registration.registrations.has(agent)) return
     if (contribution.scope === 'root' && !isRoot) {
       const names = (contribution.tools?.() ?? []).map(tool => tool.name)
       if (names.length > 0) registration.registrations.set(agent, [agent.ctx.tools.restrict({ deny: names })])
@@ -404,6 +416,9 @@ export class Dafeiyu extends Service {
     }
     const disposers: (() => void)[] = []
     try {
+      for (const variable of contribution.promptVariables?.(agent) ?? []) {
+        disposers.push(agent.ctx.systemPrompt.variable(variable.name, variable.provider))
+      }
       for (const section of contribution.promptSections?.(agent) ?? []) {
         disposers.push(agent.ctx.systemPrompt.section(section))
       }
@@ -414,6 +429,22 @@ export class Dafeiyu extends Service {
       return
     }
     registration.registrations.set(agent, disposers)
+  }
+
+  /** Wire a contribution that just became active onto every matching live agent. */
+  private admitExistingAgents(registration: Registration, generation: number): void {
+    if (!this.isCurrent(registration, generation) || registration.state !== 'active') return
+    const contribution = registration.contribution
+    const agents = this.ctx.get('agents')
+    if (contribution === undefined || agents === undefined) return
+    for (const agent of agents.list()) {
+      if (registration.registrations.has(agent)) continue
+      if (Dafeiyu.busy(agent)) {
+        this.wireWhenIdle(registration, agent)
+        continue
+      }
+      this.wire(registration, agent, contribution, isRootAgent(agents, agent))
+    }
   }
 
   /** Await activation, then wire every matching contribution onto one created agent. */

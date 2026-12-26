@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/home-backup-bundle/README.md
 /:
-  en: 1e05cf1d05aebc76
-  zh: 5b78df0f7d15fae9
+  en: 3c710f066876744d
+  zh: 776147364c9f01f5
 /deepseek-ai-dsh-uitstalie-home-backup:
   en: 6dbdb736c23d0793
   zh: c44616ed3f8a5dd9
 /deepseek-ai-dsh-uitstalie-home-backup/summary:
-  en: ead5d841d07bc255
-  zh: 23613acf937f029d
+  en: 9327237fc1745500
+  zh: a139a9388d0809d7
 /deepseek-ai-dsh-uitstalie-home-backup/table-of-contents:
   en: 4e53164159b5ce41
   zh: bd61ce1bef78579b
 /deepseek-ai-dsh-uitstalie-home-backup/use-this-package:
-  en: a2747a59517b43ec
-  zh: fc64e1b72fe0d6a9
+  en: 27ebc9159cb192aa
+  zh: d58b40c972ede463
 /deepseek-ai-dsh-uitstalie-home-backup/model-experience:
   en: 32c6387c386184b9
   zh: ed07e18fd4835342
@@ -24,8 +24,8 @@
   en: 996a358ffb06ae18
   zh: 30c6fc938a22a42b
 /deepseek-ai-dsh-uitstalie-home-backup/known-limitations-and-deferred-work:
-  en: ecb1bee91aa8f594
-  zh: 8f6e392de44c53a5
+  en: 6ae55ca21c87585b
+  zh: 76835977d3327e0d
 /deepseek-ai-dsh-uitstalie-home-backup/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: a4a4e16659fe3449

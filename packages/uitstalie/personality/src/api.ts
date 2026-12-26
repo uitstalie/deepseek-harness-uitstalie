@@ -102,16 +102,20 @@ interface PromptBundle {
 }
 
 /**
- * Register the global personality contribution and the identity-name variable.
+ * Register the global personality contribution.
  *
- * The variable is the only configuration the capability contributes to the
- * prompt: it resolves `{{name}}` in the deployment persona templates.
+ * The contribution supplies the identity-name prompt variable in each
+ * Agent's scope; the organizer's neutral host-level fallback covers periods
+ * when this capability is disabled, unloaded, or reloading.
  * @param ctx - plugin context carrying the prompt registry.
  * @param config - optional identity name; an absent key renders the default name.
  */
 export function apply(ctx: Context, config: Config = {}): void {
   const links = resolveOutputStyleLinks(config.outputStyleLinks)
   const proposals = new PersonalityProposalStore()
+  const resolvedName = config.name === undefined || config.name.trim().length === 0
+    ? DEFAULT_AGENT_NAME
+    : config.name.trim()
   ctx.provide('personalityProposals', proposals)
   let refreshAgent: (agent: Agent) => Promise<void> = async () => {}
   ctx.inject(['commands'], (commandCtx) => {
@@ -135,12 +139,9 @@ export function apply(ctx: Context, config: Config = {}): void {
     }
     commandCtx.effect(() => registerPersonalityCommands(commandCtx, target), 'personality.commands()')
   })
-  ctx.systemPrompt.variable('name', () => config.name === undefined || config.name.trim().length === 0
-    ? DEFAULT_AGENT_NAME
-    : config.name.trim())
   const registration = ctx.dafeiyu.register({
     id: 'personality',
-    create: runtime => createContribution(ctx, runtime, links, proposals, (refresh) => { refreshAgent = refresh }),
+    create: runtime => createContribution(ctx, runtime, links, proposals, resolvedName, (refresh) => { refreshAgent = refresh }),
   })
   ctx.effect(() => registration, 'personality.register()')
   // The settings-page Remote waits for dshStore on its own fiber; a composition
@@ -154,6 +155,7 @@ async function createContribution(
   runtime: ContributionRuntime,
   links: Readonly<Record<OutputStyleRole, OutputStyleSlot>>,
   proposals: PersonalityProposalStore,
+  resolvedName: string,
   setRefreshAgent: (refresh: (agent: Agent) => Promise<void>) => void,
 ): Promise<Contribution> {
   try {
@@ -181,6 +183,7 @@ async function createContribution(
 
   return {
     scope: 'all',
+    promptVariables: () => [{ name: 'name', provider: () => resolvedName }],
     promptSections: agent => sectionsFor(ctx, agent, promptTexts, fallback),
     tools: () => [{ ...analyzeTool, minRole: 'subagent' }, { ...applyTool, minRole: 'agent' }],
     onAgentCreated: (agent) => {

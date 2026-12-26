@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-models",
-  "description": "FWK models self-developed built-in plugin bundle combining the models.dev catalog service, the llm-plus pi-ai catalog extension, and the models.dev plugin page",
+  "description": "FWK models self-developed built-in plugin bundle combining the models.dev catalog service, the llm-plus pi-ai catalog extension, and the models.dev plugin page, requiring FWK core",
   "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
@@ -22,6 +22,9 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ],
       "cleanup": [
         {
           "id": "models-cache",

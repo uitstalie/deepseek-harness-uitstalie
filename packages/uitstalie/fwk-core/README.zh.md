@@ -25,7 +25,7 @@ kind: "package-bundle"
 
 该 bundle 声明 `dsh.bundle.patch`，不声明 `dsh.bundle.cleanup` 项。`.dsh` 规则、skills、projects、工作区记录、会话与用户项目文件都是共享用户数据，不是 bundle 自有清理路径；移除从不提供删除它们，唯一可选清理项是 profile 自有的 tarball 副本。
 
-`dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、工具、agent 或回合钩子、disposer 与作用域）。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
+`dafeiyu` 是无功能门、无配置的通用贡献组织者。每个功能的主开关是 Plugins 页上它自己的插件行或它自己的插件设置；提供方按自己的配置与生命周期注册、撤销通用贡献（提示词段、提示词变量、工具、agent 或回合钩子、disposer 与作用域）。组织者拥有宿主层中立的 `name` 提示词变量（`an AI agent`）与按 agent 的 `promptVariables` 接口点，因此其他所有自研 bundle 都可以依赖 FWK core 获得 prompt 提供方接线，而无需改动 core 包。`doctor` 通过同一只读诊断核心注册 `doctor` 工具与 `/doctor` 命令；两个入口随 bundle 启停而撤下与恢复。原能力页以 `@deepseek-ai/dsh-uitstalie-fwk-core` 为键注册 `plugins.bundle.config`，现在只渲染 `fwkCore.dsh` 子 slot；`ui-tool-dsh-store` 通过该 slot 贡献 `.dsh` 存储设置（`store-atom.ensureRoot`、`tool-dsh-store.indexRoot`）与只读工作区规则浏览器，功能插件之间不需要运行时导入。不再保留独立的 `uitstalie-dsh` bundle、页面或依赖边。
 
 `refresh` 通过共享 `refresh-core` 内核注册 FWK 拥有的工作区 `refresh` 工具（`scan`/`propose`/`apply`）；其内存候选与工具注册随 bundle 行的加载/卸载生命周期存在或撤下。`doctor` 保持不变且只读，从不调用 refresh。refresh 没有 UI、斜杠命令、RPC 或确认卡片，也没有自动清理钩子。
 
@@ -48,7 +48,7 @@ bundle 本身没有影响：它组合既有内部包，不改变请求内容。
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **依赖方 bundle 是后续阶段** — token-calculator、memory、personality 与 workspace 声明对 bundle 的 `dsh.bundle.requires` 边。
+- **其他所有自研 bundle 都依赖本 bundle** — models、token-calculator、home-backup、memory、personality、writing-lint 与 workspace 声明对 bundle 的 `dsh.bundle.requires` 边，Web/Desktop 默认 bundle 列表以 FWK core 开头。
 - **工作区存储拆分不属于本 bundle** — 内置工作区存储路由与镜像仍留在安装中。
 - **旧配置只报告不删除** — doctor 诊断列出陈旧的 `dafeiyu.capabilities` 键，但不修改 profile 文件。
 

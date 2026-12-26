@@ -290,3 +290,15 @@ test('a superseded create failure cannot mark the newer generation failed', asyn
   second.resolve({})
   await until(() => ctx.dafeiyu.status()[0]?.state === 'active')
 })
+
+test('registers the neutral name fallback when systemPrompt mounts after the organizer', async () => {
+  const ctx = new Context()
+  contexts.push(ctx)
+  await ctx.plugin(Dafeiyu, {})
+  await ctx.plugin(MemorySessionDataService)
+  await ctx.plugin(SessionStore)
+  await ctx.plugin(SessionProjection)
+  await ctx.plugin(SystemPrompt)
+
+  expect((await ctx.systemPrompt.assemble()).variables.name).toBe('an AI agent')
+})

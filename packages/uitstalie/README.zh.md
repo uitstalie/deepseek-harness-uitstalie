@@ -27,19 +27,19 @@ kind: "package-group"
 | 包 | 职责 | ctx 键或挂载面 |
 |---|---|---|
 | [`agent-instructions-plus`](agent-instructions-plus/README.zh.md) | 把注册的常驻上下文来源（首先是 `.dsh/rules`）追加到原生指令基线 | `ctx.agentContextSources` |
-| [`dafeiyu`](dafeiyu/README.zh.md) | 通用贡献组织者：注册表、按 agent（智能体）接线、轮次分发、失败隔离、重载清理与只读健康快照；无功能门或配置 | `ctx.dafeiyu` |
+| [`dafeiyu`](dafeiyu/README.zh.md) | 通用贡献组织者：注册表、含提示词变量的按 agent（智能体）接线、宿主层中立 `name` 兜底、轮次分发、失败隔离、重载清理与只读健康快照；无功能门或配置 | `ctx.dafeiyu` |
 | [`doctor`](doctor/README.zh.md) | 自研插件包的只读诊断：`doctor` 工具与 `/doctor` 共用同一份结构化健康报告 | `ctx.dafeiyu` 贡献；`/doctor` 命令 |
-| [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者、doctor 诊断与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
+| [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者与 prompt 接口点、doctor 诊断与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
 | [`refresh`](refresh/README.zh.md) | FWK 拥有的工作区 `refresh` 工具，管理规则、技能与术语：只读扫描、带证据校验的 propose、先归档后条件 apply | `ctx.dafeiyu` 贡献 |
 | [`refresh-core`](refresh-core/README.zh.md) | FWK refresh 与 memory refresh_global 共享的中立 refresh 协议内核：候选、证据校验、不可变归档与审计 | 普通库 |
 | [`feature`](feature/README.zh.md) | 分支功能开关：单一定义点承载每项新增的构建期层与运行期层 | `ctx.feature` |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
-| [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup`，不声明依赖边 | `dsh.bundle.patch` 行 |
+| [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`llm-plus`](llm-plus/README.zh.md) | 自有的多协议 LLM 适配器，带 OAuth 登录流与热更新的路由 | 注册到 `ctx.llm` |
 | [`memory`](memory/README.zh.md) | 只留全局的记忆能力：固定提示词段、`memory_write`/`memory_forget`/`memory_search` 三件工具、`$DSH_HOME/memory/GLOBAL.md` 及其归档，以及旧文件迁移命令 | 注册到 `ctx.dafeiyu` |
 | [`memory-bundle`](memory-bundle/README.zh.md) | 大肥鱼 memory 自研内置插件 bundle：组合 `memory` 与 `ui-memory` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`models-dev`](models-dev/README.zh.md) | models.dev 目录服务：启动拉取、磁盘缓存回落、路由默认值与额外请求参数 | `ctx.modelsDev` |
-| [`models`](models/README.zh.md) | FWK models 自研内置插件 bundle：把 `models-dev`、`llm-plus` 与 `ui-models-dev` 组合为一个可移除插件 | `dsh.bundle.patch` 行 |
+| [`models`](models/README.zh.md) | FWK models 自研内置插件 bundle：把 `models-dev`、`llm-plus` 与 `ui-models-dev` 组合为一个可移除插件，并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`personality`](personality/README.zh.md) | 人格能力提供者：全局 `PERSONALITY.md`、`OUTPUT_STYLE.yaml` 与 `WRITING_RULES.yaml`、三个提示词段，以及 analyze/apply 工具 | 注册到 `ctx.dafeiyu` |
 | [`persona-card`](persona-card/README.zh.md) | 角色扮演角色卡格式：纯 `persona/v1` 校验/渲染器、安全的 Character Card V2/V3 JSON 导入器，以及带 `/persona` 选择、卡目录 watcher、persona 状态与 depth-0 `/director` 导演注的 per-session provider（不是部署 persona 预设） | 注册到 `ctx.dafeiyu` |
 | [`personality-bundle`](personality-bundle/README.zh.md) | 大肥鱼 personality 自研内置插件 bundle：组合 `personality`、`ui-personality` 与 `persona-card`，依赖 FWK core | `dsh.bundle.patch` 行 |
@@ -57,7 +57,7 @@ kind: "package-group"
 | [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问 | 注册到 `ctx.dafeiyu` |
 | [`workspace-bundle`](workspace-bundle/README.zh.md) | FWK workspace 自研内置插件 bundle：组合 `workspace-tools` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`workspace-storage`](workspace-storage/README.zh.md) | 内置工作区存储组件：承载 `workspace-route` 后端、双写镜像、迁移辅助与活动工作移除保护 | `dsh-base` 行；`storage` 后端 |
-| [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint`，不声明依赖边 | `dsh.bundle.patch` 行 |
+| [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 
 -----
 

@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-home-backup",
-  "description": "FWK home backup self-developed built-in plugin bundle: scheduled snapshots of sessions, storages, and profile configuration copied outside the harness home",
+  "description": "FWK home backup self-developed built-in plugin bundle: scheduled snapshots of sessions, storages, and profile configuration copied outside the harness home, requiring FWK core",
   "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
@@ -22,6 +22,9 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml",
+      "requires": [
+        "@deepseek-ai/dsh-uitstalie-fwk-core"
+      ],
       "externalCleanup": [
         {
           "id": "backup-snapshots",

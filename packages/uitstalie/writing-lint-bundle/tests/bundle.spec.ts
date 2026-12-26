@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const ROOT = resolve(import.meta.dirname, '../../../..')
 const BUNDLE_DIR = join(ROOT, 'packages/uitstalie/writing-lint-bundle')
 const TOOL_DIR = join(ROOT, 'packages/uitstalie/tool-writing-lint')
+const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 
 interface Manifest {
   readonly name: string
@@ -28,11 +29,11 @@ function readJson(path: string): Manifest {
 }
 
 describe('writing-lint plugin bundle', () => {
-  it('is an independent bundle with no requirement edge and bundles only the retained tool-writing-lint package', () => {
+  it('declares the FWK core requirement and bundles only the retained tool-writing-lint package', () => {
     const manifest = readJson(join(BUNDLE_DIR, 'package.json'))
     expect(manifest.name).toBe('@deepseek-ai/dsh-uitstalie-writing-lint')
     expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
     expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
     expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
     expect(manifest.dependencies).toEqual({ '@deepseek-ai/dsh-tool-writing-lint': 'workspace:*' })
@@ -99,12 +100,13 @@ describe('writing-lint plugin bundle', () => {
 
   it('declares no user-data cleanup paths and only read-only or shared data outside the bundle', () => {
     const manifest = readJson(join(BUNDLE_DIR, 'package.json'))
-    const serialized = JSON.stringify(manifest.dsh?.bundle ?? {})
+    const bundle = manifest.dsh?.bundle ?? {}
+    expect(bundle.requires).toEqual([CORE_BUNDLE])
+    const serialized = JSON.stringify(bundle)
     for (const shared of ['personality', 'memory', 'sessions', 'storages', 'workspaces', 'projects', '.dsh', 'WRITING_RULES', 'rules.yaml', 'plugin-packages']) {
       expect(serialized).not.toContain(shared)
     }
     expect(serialized).not.toContain('cleanup')
-    expect(serialized).not.toContain('requires')
   })
 
   it('carries display metadata and an icon in every shipped locale', () => {

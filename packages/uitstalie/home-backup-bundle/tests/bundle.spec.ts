@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 const ROOT = resolve(import.meta.dirname, '../../../..')
 const BUNDLE_DIR = join(ROOT, 'packages/uitstalie/home-backup-bundle')
 const INTERNAL_DIR = join(ROOT, 'packages/uitstalie/home-backup')
+const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 
 interface Manifest {
   readonly name: string
@@ -28,11 +29,11 @@ function readJson(path: string): Manifest {
 }
 
 describe('home-backup plugin bundle', () => {
-  it('is an independent bundle with no requirement edge and keeps system-environment optional', () => {
+  it('declares the FWK core requirement and keeps system-environment optional', () => {
     const manifest = readJson(join(BUNDLE_DIR, 'package.json'))
     expect(manifest.name).toBe('@deepseek-ai/dsh-uitstalie-home-backup')
     expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
     expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
     expect(Object.keys(manifest.dependencies ?? {})).toEqual(['@deepseek-ai/dsh-home-backup'])
     expect(manifest.bundledDependencies).toEqual(['@deepseek-ai/dsh-home-backup'])

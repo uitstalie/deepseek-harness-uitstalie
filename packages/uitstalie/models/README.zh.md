@@ -1,5 +1,5 @@
 ---
-description: "FWK models 自研内置插件 bundle：models.dev 目录服务、llm-plus pi-ai 目录扩展与 models.dev 插件页。"
+description: "FWK models 自研内置插件 bundle：models.dev 目录服务、llm-plus pi-ai 目录扩展与 models.dev 插件页，依赖 FWK core。"
 kind: "package-bundle"
 ---
 
@@ -23,7 +23,7 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用本包
 
-该 bundle 声明 `dsh.bundle.patch` 与 `dsh.bundle.cleanup`。清理项列出 Harness home 下的 models.dev 目录缓存 `cache/models-dev.json`；卸载默认保留它，只有用户在清理方案中勾选时才删除。页面写入的提供方路由保留在 `llm-pi-ai` 设置命名空间，是共享的适配器配置，不属于 bundle 自有清理数据。
+该 bundle 声明 `dsh.bundle.patch`、`dsh.bundle.requires: ["@deepseek-ai/dsh-uitstalie-fwk-core"]` 与 `dsh.bundle.cleanup`。清理项列出 Harness home 下的 models.dev 目录缓存 `cache/models-dev.json`；卸载默认保留它，只有用户在清理方案中勾选时才删除。页面写入的提供方路由保留在 `llm-pi-ai` 设置命名空间，是共享的适配器配置，不属于 bundle 自有清理数据。
 
 源码构建把其 tarball 与 `plugin-packages/bundled-plugins.json` 描述符放入 `@deepseek-ai/dsh`；插件管理器从 profile 自有 tarball 副本把它安装为 profile 依赖。移除会取消选择并移除该依赖；Plugins 目录可重新安装。
 

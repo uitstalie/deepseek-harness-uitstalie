@@ -33,8 +33,8 @@ export const PROFILE_BUNDLED_PLUGINS_FILE = '.dsh-bundled-plugins.json'
 /** Self-developed bundle installed and selected by default in these shipped profile names. */
 export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>> = {
   web: [
-    '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-fwk-core',
+    '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',
@@ -43,8 +43,8 @@ export const DEFAULT_BUNDLED_PLUGINS: Readonly<Record<string, readonly string[]>
     '@deepseek-ai/dsh-uitstalie-workspace',
   ],
   desktop: [
-    '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-fwk-core',
+    '@deepseek-ai/dsh-uitstalie-models',
     '@deepseek-ai/dsh-uitstalie-token-calculator',
     '@deepseek-ai/dsh-uitstalie-home-backup',
     '@deepseek-ai/dsh-uitstalie-memory',

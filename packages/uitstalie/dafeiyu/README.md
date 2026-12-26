@@ -40,6 +40,7 @@ const off = ctx.dafeiyu.register({
       scope: 'all',
       tools: () => exampleTools(runtime.ctx),
       promptSections: () => [EXAMPLE_PROMPT_SECTION],
+      promptVariables: () => [{ name: 'example_role', provider: () => 'helper' }],
       onAgentCreated: agent => wireExample(agent),
       onTurnEnd: input => observeTurn(input),
       dispose: () => releaseExampleResources(),
@@ -48,7 +49,9 @@ const off = ctx.dafeiyu.register({
 })
 ```
 
-`register()` rejects an empty id, a duplicate id, or a missing `create` function with an error naming the contribution. `create()` runs immediately and may return a contribution, a promise, or `undefined`; `undefined` leaves the registration available but `stopped`. Calling the returned disposer removes the registration and releases its contribution, tools, prompt sections, and admitted hooks. A provider registers while its own plugin row is enabled and loaded and unregisters on unload or when its own configuration turns the feature off. There is no second organizer-level switch and no configuration field to flip one.
+`register()` rejects an empty id, a duplicate id, or a missing `create` function with an error naming the contribution. `create()` runs immediately and may return a contribution, a promise, or `undefined`; `undefined` leaves the registration available but `stopped`. Calling the returned disposer removes the registration and releases its contribution, tools, prompt sections, prompt variables, and admitted hooks. A provider registers while its own plugin row is enabled and loaded and unregisters on unload or when its own configuration turns the feature off. There is no second organizer-level switch and no configuration field to flip one.
+
+The organizer registers a host-level neutral `name` prompt variable (`an AI agent`) through an optional `systemPrompt` injection, so templates that reference `{{name}}` remain assemblable when the optional personality capability is disabled, unloaded, or reloading; the registration is removed with the organizer. A composition without `systemPrompt` still starts and passes its tests. A contribution can add a per-agent `promptVariables(agent)` entry whose variables are registered on `agent.ctx.systemPrompt` and shadow that host default while the contribution is wired.
 
 `status()` returns one `ContributionStatus` per registered contribution in registration order: `id`, `state` (`starting`, `active`, `failed`, or `stopped`), an optional one-line `failure` summary, and an optional `lastTurnAt` timestamp. `status()` is a synchronous snapshot; it never reads disk and never re-runs `create()`. `legacyConfig()` returns the sorted dotted key names of any removed `dafeiyu.capabilities` data on the effective row configuration; only key names are returned, never the configured values.
 
@@ -60,11 +63,11 @@ The row schema declares no fields. A legacy profile containing `dafeiyu.capabili
 
 Each registration retains its provider, an `AbortController`, a ready promise, the current contribution, the state and failure summary, the last turn timestamp, the host tool disposers, and one list of agent-level disposers per wired agent. `create()` starts as soon as `register()` is called. While its promise is unsettled the record reports `starting`; resolution publishes the contribution as `active`; rejection or a wiring, tool-registration, or turn-hook failure records the one-line failure summary as `failed` without stopping other contributions. A registration is never retried automatically.
 
-Tools are registered on the host tool registry, not on an individual agent, so a preset's `tool-face` can hide them; a preset cannot hide a tool registered on its own agent scope. Registration waits for running agents to go idle before replacing the host tool definitions, and publishes once the tool service appears when it was not yet available. A `root`-scoped contribution denies its host tools on child agents. Prompt sections are registered with `agent.ctx.systemPrompt.section`, their disposers are retained, and `onAgentCreated` runs last. A failure during wiring rolls back that agent's additions and marks that contribution failed without touching others.
+Tools are registered on the host tool registry, not on an individual agent, so a preset's `tool-face` can hide them; a preset cannot hide a tool registered on its own agent scope. Registration waits for running agents to go idle before replacing the host tool definitions, and publishes once the tool service appears when it was not yet available. A `root`-scoped contribution denies its host tools on child agents. Prompt sections are registered with `agent.ctx.systemPrompt.section` and prompt variables with `agent.ctx.systemPrompt.variable`; all disposers are retained, `onAgentCreated` runs last, and a wiring failure rolls back that agent's earlier variables and sections before marking the contribution failed without touching others.
 
 On every `turn/end` event, including aborted and errored turns, the organizer resolves the live agent, applies the scope filter, and calls each contribution's `onTurnEnd` serially within the session; different sessions dispatch in parallel. A hook failure is contained and recorded as that contribution's failure. A provider that only handles successful turns checks `input.event.data.reason.kind` itself.
 
-Every activation owns a generation, an abort controller, and a ready resolver. A superseded `create()` result only disposes what it created: it cannot publish over a newer activation or mark it failed. An `app-boot/config-reload` stops every registration synchronously and serializes retire-then-recreate per registration, awaiting asynchronous `dispose()` before creating again and re-wiring agents that were already wired; a busy agent is re-wired after its turn settles. Service unload and registration disposal abort admission, wait for admitted turn hooks, await the contribution disposer, and then revoke host tools and agent-level registrations.
+Every activation owns a generation, an abort controller, and a ready resolver. A superseded `create()` result only disposes what it created: it cannot publish over a newer activation or mark it failed. Activation also wires live agents that were not wired yet: an idle agent receives the new variables, sections, and hooks immediately, while a busy agent switches after its turn settles; an agent already carrying the registration is left for its explicit re-wire path. An `app-boot/config-reload` stops every registration synchronously and serializes retire-then-recreate per registration, awaiting asynchronous `dispose()` before creating again and re-wiring agents that were already wired; a busy agent is re-wired after its turn settles. Service unload and registration disposal abort admission, wait for admitted turn hooks, await the contribution disposer, and then revoke host tools and agent-level registrations.
 
 There is no `remote.dafeiyu` namespace and no browser status list. Health is read by the `doctor` package through `ctx.dafeiyu.status()` and `ctx.dafeiyu.legacyConfig()`.
 
@@ -74,7 +77,7 @@ There is no `remote.dafeiyu` namespace and no browser status list. Health is rea
 
 #### What the model sees
 
-Nothing direct. The organizer registers no tool, prompt section, context source, or session message; contributions appear only when a provider supplies them through `tools` or `promptSections`, and that provider owns their text and schemas.
+Nothing direct. The organizer registers no tool, prompt section, context source, or session message; contributions appear only when a provider supplies them through `tools`, `promptSections`, or `promptVariables`, and that provider owns their text, values, and schemas. The only built-in variable is the neutral `name` fallback (`an AI agent`) interpolated into a section that references `{{name}}` without an overriding contribution.
 
 #### Token effect
 
@@ -86,8 +89,8 @@ No effect of its own. The provider that contributes a stable prompt section or t
 
 ## Known Limitations and Deferred Work
 
-- **Registration after agent creation is not retroactive** — a contribution registered after an agent exists is wired only onto agents created afterwards; reloading the profile re-wires existing agents through `app-boot/config-reload`.
 - **Shared names fail the later contribution** — two contributions that register the same tool or prompt-section name are not arbitrated; the later registration fails, that contribution becomes `failed`, and the earlier one stays.
+- **A root-scoped variable stays off child scopes** — a `root`-scoped contribution's `promptVariables` are not visible to child agents; they retain the host-level `name` fallback or their own scoped value.
 - **Asynchronous disposal delays the next create** — `Contribution.dispose` may return a promise and the organizer awaits it before creating the replacement on reload, so a release that never settles delays it; providers should bound their own cleanup.
 - **A stopped registration is still listed** — `create()` returning `undefined` or a reload that is draining a registration reports `stopped`; the provider must call its disposer to remove the record.
 

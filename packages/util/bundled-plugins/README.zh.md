@@ -43,7 +43,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **当前有七个默认 bundle** — Web 与 Desktop 默认列表命名 models、FWK core、token-calculator、home-backup、memory、personality 与 writing-lint bundle；其他自研 bundle 在拆出时加入同一列表。
+- **当前有八个默认 bundle** — Web 与 Desktop 默认列表以 FWK core 开头，随后是 models、token-calculator、home-backup、memory、personality、writing-lint 与 workspace；其余七个 bundle 都声明对 FWK core 的 `dsh.bundle.requires` 依赖，其他自研 bundle 在拆出时加入同一列表。
 - **默认安装按声明需求排序** — 默认安装器从随附产物读取 `dsh.bundle.requires`，先安装被依赖的默认 bundle，复用已有依赖且不重复，并在新默认 bundle 需要安装未提供的产物时显式失败。目录安装、启用、停用、移除与需求闭包安装失败回滚属于插件管理器，它解析同一组依赖边。
 - **物化复用仅限进程内** — 同一 Node 进程内的重复加载会在重新核对源 tarball、profile 中的 tarball 副本与解包目录树摘要后复用已校验目录树；新进程或新 profile 仍会复制并解包每个默认 tarball。不会持久化跨进程校验凭据。
 

@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/uitstalie/models/README.md
 /:
-  en: 9b092224e7e2c5e7
-  zh: 6903ce5253dda6ba
+  en: f6411b34734358ad
+  zh: 64e9d6dbc9b03024
 /deepseek-ai-dsh-uitstalie-models:
   en: c9b3c19d4b039655
   zh: ea532def7d4960e0
@@ -15,8 +15,8 @@
   en: 4e53164159b5ce41
   zh: ad1be98249e887bb
 /deepseek-ai-dsh-uitstalie-models/use-this-package:
-  en: 86631767cab8787d
-  zh: 0b9090deb5053a1c
+  en: 10cfe65b898a45cc
+  zh: 27533a1dbf53e87f
 /deepseek-ai-dsh-uitstalie-models/model-experience:
   en: 937d56ce31d9b274
   zh: 95617eba03a93697

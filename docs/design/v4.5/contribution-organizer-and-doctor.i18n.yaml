@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/contribution-organizer-and-doctor.md
 /contribution-organizer-and-read-only-doctor-diagnostic:
-  en: 529d23ba8da855fc
-  zh: a3dc866655cc782b
+  en: b4bd60045ccd6c51
+  zh: c4ae4832c3bdea14
 /contribution-organizer-and-read-only-doctor-diagnostic/user-decisions:
-  en: 84241f2ac036a30f
-  zh: 4c66ad2ebc8257b1
+  en: 731a11b12aced09c
+  zh: e7b3d1be136ca75e
 /contribution-organizer-and-read-only-doctor-diagnostic/architecture:
   en: a7e56472b11bd3c8
   zh: 6150d900a0920ce9
 /contribution-organizer-and-read-only-doctor-diagnostic/architecture/generic-contribution-organizer:
-  en: bfaa5a8f7e0eeddc
-  zh: 7cec7d695e040d84
+  en: b86d2dedcde9205c
+  zh: 48a4a2786877fe00
 /contribution-organizer-and-read-only-doctor-diagnostic/architecture/per-plugin-switches:
-  en: d61b1071060672d3
-  zh: 1fc0ee2463517c52
+  en: 40220bceacc2fc67
+  zh: 8fdc8b11f9035a03
 /contribution-organizer-and-read-only-doctor-diagnostic/architecture/fwk-core-page:
   en: 1d36a22bd822d032
   zh: 507a0ba5c90a62f4
