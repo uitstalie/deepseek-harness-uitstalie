@@ -507,16 +507,28 @@ class ClientRemoteService extends Service implements ClientRemote {
     boundIdentity?: BoundContextIdentity,
   ): PreparedClientInvocation {
     const endpoint = endpointOf(descriptor)
-    const expected = descriptor.parameters.length - (projection?.parameterIndex === undefined ? 0 : 1)
-    const hasCallerSignal = descriptor.cancellation !== undefined && values.length === expected + 1
-    if (values.length !== expected && !hasCallerSignal) {
+    const positional = descriptor.parameters.filter((_parameter, parameterIndex) =>
+      parameterIndex !== projection?.parameterIndex)
+    const expected = positional.length
+    // A trailing parameter that accepts undefined may be omitted from the
+    // JavaScript argument list, as the Host dispatcher also accepts. Only a
+    // trailing run is omissible: a gap would shift every later positional value.
+    let lastRequired = -1
+    positional.forEach((parameter, index) => {
+      if (parameter.source !== 'json' || parameter.acceptsUndefined !== true) lastRequired = index
+    })
+    const minimum = lastRequired + 1
+    const maximum = expected + (descriptor.cancellation === undefined ? 0 : 1)
+    if (values.length < minimum || values.length > maximum) {
+      const count = minimum === expected ? String(expected) : `${String(minimum)} to ${String(expected)}`
       const contract = descriptor.cancellation === undefined
-        ? `${String(expected)} argument(s)`
-        : `${String(expected)} business argument(s) plus an optional AbortSignal`
+        ? `${count} argument(s)`
+        : `${count} business argument(s) plus an optional AbortSignal`
       throw new Error(
         `client api: ${endpoint} expected ${contract}, got ${String(values.length)}`,
       )
     }
+    const hasCallerSignal = descriptor.cancellation !== undefined && values.length === expected + 1
     const args = Object.create(null) as Record<string, unknown>
     if (projection !== undefined) {
       const adapter = boundIdentity === undefined
@@ -534,8 +546,7 @@ class ClientRemoteService extends Service implements ClientRemote {
       args[projection.wire] = identity
     }
     let valueIndex = 0
-    descriptor.parameters.forEach((parameter, parameterIndex) => {
-      if (parameterIndex === projection?.parameterIndex) return
+    positional.forEach((parameter) => {
       const value = values[valueIndex]
       valueIndex += 1
       // JSON cannot carry an explicit `undefined`, so the wire omits the field.

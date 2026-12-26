@@ -220,6 +220,94 @@ function maybeDescriptor(): InvocationDescriptor {
   }
 }
 
+function optionalDescriptor(): InvocationDescriptor {
+  const optionsSchema = z.object({ cascade: z.boolean() }).optional()
+  return {
+    id: '@fixture/probe#probe/configure',
+    service: 'probe',
+    namespace: 'probe',
+    method: 'configure',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'name',
+      wire: 'name',
+      source: 'json',
+      codec: { mode: 'strict', typeSymbol: '@fixture#Name', create: () => idSchema },
+    }, {
+      name: 'enabled',
+      wire: 'enabled',
+      source: 'json',
+      codec: { mode: 'strict', typeSymbol: '@fixture#Enabled', create: () => z.boolean() },
+    }, {
+      name: 'options',
+      wire: 'options',
+      source: 'json',
+      acceptsUndefined: true,
+      codec: { mode: 'strict', typeSymbol: '@fixture#Options', create: () => optionsSchema },
+    }],
+    cancellation: { parameter: 'signal' },
+    result: { mode: 'strict', typeSymbol: '@fixture#ConfigureResult', create: () => z.object({ configured: z.boolean() }) },
+  }
+}
+
+function scopedOptionalDescriptor(): InvocationDescriptor {
+  const optionsSchema = z.object({ cascade: z.boolean() }).optional()
+  return {
+    id: '@fixture/probe#probe/adjust',
+    service: 'probe',
+    namespace: 'probe',
+    method: 'adjust',
+    invocation: { kind: 'direct' },
+    scope: { context: 'fixture', wire: 'agentId' },
+    parameters: [{
+      name: 'agent',
+      wire: 'agentId',
+      source: 'lookup',
+      lookup: 'fixture',
+      codec: { mode: 'strict', typeSymbol: '@fixture#AgentId', create: () => idSchema },
+    }, {
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: { mode: 'strict', typeSymbol: '@fixture#CreateRequest', create: () => requestSchema },
+    }, {
+      name: 'options',
+      wire: 'options',
+      source: 'json',
+      acceptsUndefined: true,
+      codec: { mode: 'strict', typeSymbol: '@fixture#Options', create: () => optionsSchema },
+    }],
+    cancellation: { parameter: 'signal' },
+    result: { mode: 'strict', typeSymbol: '@fixture#RenameResult', create: () => renameResultSchema },
+  }
+}
+
+function optionalStreamDescriptor(): InvocationDescriptor {
+  const optionsSchema = z.object({ replay: z.boolean() }).optional()
+  return {
+    id: '@fixture/probe#probe/watchOptional',
+    service: 'probe',
+    namespace: 'probe',
+    method: 'watchOptional',
+    mode: 'stream',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'topic',
+      wire: 'topic',
+      source: 'json',
+      codec: { mode: 'strict', typeSymbol: '@fixture#Topic', create: () => z.string().min(1) },
+    }, {
+      name: 'options',
+      wire: 'options',
+      source: 'json',
+      acceptsUndefined: true,
+      codec: { mode: 'strict', typeSymbol: '@fixture#StreamOptions', create: () => optionsSchema },
+    }],
+    cancellation: { parameter: 'signal' },
+    result: { mode: 'strict', typeSymbol: '@fixture#WatchItem', create: () => z.string().min(1) },
+  }
+}
+
 function streamDescriptor(): InvocationDescriptor {
   return {
     id: '@fixture/probe#probe/watch',
@@ -864,6 +952,149 @@ describe('Client Typert API', () => {
     )
 
     await dispose()
+  })
+
+  it('accepts an omitted trailing argument that declares undefined, and keeps required argument checks', async () => {
+    const call = vi.fn<ConnectionHandle['rpc']['call']>()
+      .mockResolvedValue({ ok: true, value: undefined as never })
+    const ctx = await bench(call)
+    const dispose = await ctx.remote.$mount({
+      package: '@fixture/optional',
+      descriptors: [optionalDescriptor(), maybeDescriptor()],
+    })
+    type Invoke = (...args: unknown[]) => Promise<RemoteResult<unknown>>
+    const probe = ctx.remote.probe as unknown as Record<string, Invoke>
+    const configure = probe.configure!
+    const maybe = probe.maybe!
+    try {
+      await maybe()
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/maybe',
+        { args: {} },
+        expect.any(AbortSignal),
+      )
+
+      await configure('plugin', true)
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/configure',
+        { args: { name: 'plugin', enabled: true } },
+        expect.any(AbortSignal),
+      )
+
+      await configure('plugin', false, undefined)
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/configure',
+        { args: { name: 'plugin', enabled: false } },
+        expect.any(AbortSignal),
+      )
+
+      await configure('plugin', false, { cascade: true })
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/configure',
+        { args: { name: 'plugin', enabled: false, options: { cascade: true } } },
+        expect.any(AbortSignal),
+      )
+
+      const abort = new AbortController()
+      await configure('with-signal', true, undefined, abort.signal)
+      const carried = call.mock.calls.at(-1)?.[3] as AbortSignal
+      expect(carried.aborted).toBe(false)
+      abort.abort()
+      expect(carried.aborted).toBe(true)
+
+      await configure('with-value-and-signal', true, { cascade: true }, new AbortController().signal)
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/configure',
+        { args: { name: 'with-value-and-signal', enabled: true, options: { cascade: true } } },
+        expect.any(AbortSignal),
+      )
+
+      const before = call.mock.calls.length
+      await expect(Reflect.apply(configure, probe, ['missing-enabled']))
+        .rejects.toThrow('client api: probe/configure expected 2 to 3 business argument(s) plus an optional AbortSignal, got 1')
+      await expect(configure('missing-enabled', undefined))
+        .rejects.toThrow('client api: probe/configure argument "enabled" does not accept undefined')
+      await expect(configure('too-many', true, undefined, undefined, 'extra'))
+        .rejects.toThrow('client api: probe/configure expected 2 to 3 business argument(s) plus an optional AbortSignal, got 5')
+      expect(call).toHaveBeenCalledTimes(before)
+    } finally {
+      await dispose()
+    }
+  })
+
+  it('accepts an omitted optional tail on scoped and stream methods without shifting the lookup identity', async () => {
+    const call = vi.fn<ConnectionHandle['rpc']['call']>()
+      .mockResolvedValue({ ok: true, value: { renamed: true } })
+    const ctx = await bench(call)
+    const agentCtx = ctx.extend({ fixtureId: 'agent-2' }) as FixtureContext
+    ctx.typert.contexts.registerClient('fixture', {
+      identity: candidate => 'fixtureId' in candidate ? (candidate as Context & { fixtureId?: string }).fixtureId : undefined,
+      resolve: id => id === 'agent-2' ? agentCtx : undefined,
+    })
+    const dispose = await ctx.remote.$mount({
+      package: '@fixture/optional-scoped',
+      descriptors: [scopedOptionalDescriptor()],
+    })
+    type Invoke = (...args: unknown[]) => Promise<RemoteResult<unknown>>
+    const adjust = (agentCtx.remote.probe as unknown as Record<string, Invoke>).adjust!
+    const rootAdjust = (ctx.remote.probe as unknown as Record<string, Invoke>).adjust!
+    try {
+      await adjust({ objective: 'scoped without options' })
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/adjust',
+        { args: { agentId: 'agent-2', request: { objective: 'scoped without options' } } },
+        expect.any(AbortSignal),
+      )
+      await adjust({ objective: 'scoped with options' }, { cascade: true })
+      expect(call).toHaveBeenLastCalledWith(
+        '/api',
+        'probe/adjust',
+        { args: { agentId: 'agent-2', request: { objective: 'scoped with options' }, options: { cascade: true } } },
+        expect.any(AbortSignal),
+      )
+      await adjust({ objective: 'scoped with signal' }, undefined, new AbortController().signal)
+      await expect(rootAdjust({ objective: 'root misses the lookup and request' }))
+        .rejects.toThrow('client api: probe/adjust expected 2 to 3 business argument(s) plus an optional AbortSignal, got 1')
+    } finally {
+      await dispose()
+    }
+  })
+
+  it('forwards omitted, undefined, and present optional stream arguments', async () => {
+    const mock = RemoteMock.create().stream('probe/watchOptional', async (_args, stream) => {
+      stream.push('opened')
+      stream.end()
+    })
+    const { ctx, client } = await benchFiber(vi.fn<ConnectionHandle['rpc']['call']>(), 'in-process', mock.rpc.open)
+    const dispose = await ctx.remote.$mount({
+      package: '@fixture/optional-stream',
+      descriptors: [optionalStreamDescriptor()],
+    })
+    type StreamInvoke = (...args: unknown[]) => RemoteStreamHandle<unknown, unknown>
+    const probe = ctx.remote.probe as unknown as Record<string, StreamInvoke>
+    const watch = probe.watchOptional!
+    try {
+      await expect(drainStream(watch('omitted') as never)).resolves.toEqual(['opened'])
+      await expect(drainStream(watch('undefined', undefined) as never)).resolves.toEqual(['opened'])
+      await expect(drainStream(watch('present', { replay: true }, new AbortController().signal) as never)).resolves.toEqual(['opened'])
+      expect(mock.log.streams('probe/watchOptional').map(open => open.args)).toEqual([
+        [{ topic: 'omitted' }],
+        [{ topic: 'undefined' }],
+        [{ topic: 'present', options: { replay: true } }],
+      ])
+      expect(() => Reflect.apply(watch, probe, [])).toThrow(
+        'client api: probe/watchOptional expected 1 to 2 business argument(s) plus an optional AbortSignal, got 0',
+      )
+    } finally {
+      await dispose()
+      await client.dispose()
+    }
   })
 
   it('rejects an explicit undefined for a required argument instead of sending it as omitted', async () => {

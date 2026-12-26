@@ -1,6 +1,8 @@
 import { Context } from '@deepseek-ai/cordis'
+import { apply as applyGateway, inject as gatewayInject } from '@deepseek-ai/dsh-api-gateway/client'
 import type { BundleInfo, ChangeResult } from '@deepseek-ai/dsh-api-remotes/client'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
+import pluginManagerRemote from '@deepseek-ai/dsh-plugin-manager/remote'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { ConnectorsController } from '../src/client/connectors-store.ts'
 
@@ -89,6 +91,58 @@ it('keeps only the latest read and publishes nothing after disposal', async () =
   third.resolve(FAILED)
   await third.promise
   expect(face.hooks.connectors.getSnapshot().status).toBe('ready')
+})
+
+it('switches a connector through the real gateway client and the generated plugin-manager descriptor', async () => {
+  const calls: Array<{ endpoint: string; args: unknown }> = []
+  const call = vi.fn(async (_channel: string, endpoint: string, payload: unknown) => {
+    const args = (payload as { args: unknown }).args
+    calls.push({ endpoint, args })
+    if (endpoint === 'pluginManager/listBundles') return { ok: true as const, value: [bundle(NOTION, true, true)] }
+    return { ok: true as const, value: { changed: true, application: 'applied', stage: 'enable', target: NOTION } }
+  })
+  const ctx = new Context()
+  onTestFinished(async () => { await ctx.fiber.dispose() })
+  ctx.provide('typert', { remotes: { register: () => () => undefined } } as never)
+  ctx.provide('connection', {
+    interactions: 'answer',
+    openWebSocket: () => { throw new Error('fixture uses no websocket') },
+    isLoopback: true,
+    generation: { getSnapshot: () => undefined, subscribe: () => () => {} },
+    state: { getSnapshot: () => undefined, subscribe: () => () => {} },
+    reconnect: () => {},
+    rpc: {
+      call,
+      open: async function* () { throw new Error('fixture uses no stream') },
+    },
+    registerGenerationSource: () => () => {},
+    start: () => ({ stop: () => {} }),
+  } as never)
+  await ctx.plugin({ inject: gatewayInject, apply: applyGateway })
+  onTestFinished(await ctx.remote.$mount(pluginManagerRemote))
+
+  const face = new ConnectorsController(ctx).face('1.2.3')
+  face.setEnabled(NOTION, true)
+  await vi.waitFor(() => {
+    expect(face.hooks.connectors.getSnapshot().busy).toEqual([])
+    expect(face.hooks.connectors.getSnapshot().status).toBe('ready')
+  })
+  expect(face.hooks.connectors.getSnapshot().failed).toBeNull()
+  expect(calls[0]).toEqual({
+    endpoint: 'pluginManager/setBundleEnabled',
+    args: { name: NOTION, enabled: true },
+  })
+  expect(calls[1]?.endpoint).toBe('pluginManager/listBundles')
+
+  face.setEnabled(NOTION, false)
+  await vi.waitFor(() => {
+    expect(face.hooks.connectors.getSnapshot().busy).toEqual([])
+    expect(calls.filter(entry => entry.endpoint === 'pluginManager/setBundleEnabled')).toHaveLength(2)
+  })
+  expect(calls.filter(entry => entry.endpoint === 'pluginManager/setBundleEnabled')[1]).toEqual({
+    endpoint: 'pluginManager/setBundleEnabled',
+    args: { name: NOTION, enabled: false },
+  })
 })
 
 it('switches a connector through the Host and keeps it busy until its state is read back', async () => {

@@ -266,6 +266,7 @@ const testPlugins = () => [
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-personality'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-models-dev'),
   sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-tool-dsh-store'),
+  sourceRemotePlugin(import.meta.dirname, '@deepseek-ai/dsh-plugin-manager'),
 ]
 
 export default defineConfig({
