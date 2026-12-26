@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-refresh",
   "description": "FWK refresh agent tool: read-only scan, evidence-validated propose, and archive-first conditional retire for current workspace rules, skills, and terms",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

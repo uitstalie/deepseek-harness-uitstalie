@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-llm-plus",
   "description": "models.dev catalog extension for the pi-ai adapter: contributes models.dev provider models through the piAiCatalogs seam",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "type": "module",

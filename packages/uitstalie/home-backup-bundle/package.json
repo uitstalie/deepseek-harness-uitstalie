@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-home-backup",
   "description": "FWK home backup self-developed built-in plugin bundle: scheduled snapshots of sessions, storages, and profile configuration copied outside the harness home",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",

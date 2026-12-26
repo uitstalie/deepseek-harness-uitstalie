@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-tool-dsh-store",
   "description": "The .dsh domain tools (manage_rules, manage_skills, and workspace_index) and the read-only sidebar Remote over the store atom's dshStore service",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "type": "module",

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-personality",
   "description": "Dafeiyu personality self-developed built-in plugin bundle: the global personality provider, its output-style, writing-rules, and persona-card plugin page, requiring FWK core",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-refresh-core",
   "description": "Neutral refresh protocol kernel: read-only scanning, in-memory candidates, session-evidence verification, immutable archives and audits shared by refresh and refresh_global",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

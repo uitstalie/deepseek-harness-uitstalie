@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-tool-dsh-store",
   "description": ".dsh settings and rules browser on the FWK core bundle page plus the Web sidebar rules button for a workspace's .dsh rules",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "type": "module",

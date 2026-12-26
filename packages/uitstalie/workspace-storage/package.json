@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-workspace-storage",
   "description": "Built-in workspace storage component: the workspace-route backend, dual-write mirror, migration helpers, and active-work removal guard used by the base composition",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

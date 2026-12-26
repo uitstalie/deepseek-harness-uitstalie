@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-token-calculator",
   "description": "FWK token calculator self-developed built-in plugin bundle: the offline DeepSeek V4 tokenizer, count_tokens tool, and /tokens command, requiring FWK core",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-bundled-plugins",
   "description": "Source-build tarball artifacts for self-developed built-in plugin bundles: descriptor validation, local install targets, default Web/Desktop profile installation, and bundle-owned cleanup paths",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-navigation",
   "description": "Types of the Workspace navigation service that Client UI domains consume",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "publishConfig": {
     "access": "public"
   },

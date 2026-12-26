@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-memory",
   "description": "The memory capability's plugin configuration page: edits the volatile window, budget and summary-model fields of the memory row",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

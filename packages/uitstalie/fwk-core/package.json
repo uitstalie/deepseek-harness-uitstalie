@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-fwk-core",
   "description": "FWK core self-developed built-in plugin bundle combining the generic contribution organizer, the read-only doctor diagnostic, the workspace refresh tool, the .dsh store, rules tools, rules sidebar entry, and store configuration",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",

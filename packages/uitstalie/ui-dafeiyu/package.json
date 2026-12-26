@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-dafeiyu",
   "description": "The FWK core bundle page shell hosting the .dsh rules and store configuration section",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

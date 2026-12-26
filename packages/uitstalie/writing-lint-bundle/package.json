@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-writing-lint",
   "description": "FWK writing lint self-developed built-in plugin bundle: the writing_lint tool and its bundled rules reader, with no self-developed dependency",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",

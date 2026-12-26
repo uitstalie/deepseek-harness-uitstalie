@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-uitstalie-memory",
   "description": "Dafeiyu memory self-developed built-in plugin bundle: the global memory capability provider and its memory settings plugin page, requiring FWK core",
-  "version": "0.3.0-rc.4",
+  "version": "0.4.0-alpha.2",
   "icon": "./icon.svg",
   "private": true,
   "license": "MIT",
