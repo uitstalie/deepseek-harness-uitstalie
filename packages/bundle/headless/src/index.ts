@@ -35,6 +35,7 @@ import type {} from '@deepseek-ai/dsh-subagent'
 // Optional service peers stay type-only so profiles can omit their packages.
 import type {} from '@deepseek-ai/dsh-permission-presets'
 import type {} from '@deepseek-ai/dsh-sandbox-policy'
+import type {} from '@deepseek-ai/dsh-feature'
 // uitstalie-deepseek-flash, 2026/11/06, DH-905, optional soft-policy peer
 import type {} from '@deepseek-ai/dsh-tool-policy'
 import type {} from './startup.ts'
@@ -55,6 +56,8 @@ export interface Config {
   sessionId?: string
   /** Whether stdout carries the machine-readable event stream instead of final text. */
   json?: boolean
+  /** Permission preset applied before the task; an explicit CLI flag takes precedence. Omission keeps current policy. */
+  permissionMode?: string
   // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, policy profile config replaces the preset spelling
   /** Soft-policy profile applied before the task; an explicit CLI flag takes precedence. Omission keeps the session selection. */
   policy?: string
@@ -67,6 +70,7 @@ export const Config: z<Config> = z.object({
   task: z.string(),
   sessionId: z.string(),
   json: z.boolean(),
+  permissionMode: z.string(),
   // uitstalie-deepseek-flash, 2026/11/06, DH-905, policy profile config replaces the preset spelling
   policy: z.string(),
   approvalPolicy: z.union([...APPROVAL_POLICIES]),
@@ -314,7 +318,17 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
 
   const startup = ctx.get('headlessStartup')
   // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, apply the mounted policy seam
-  const policy = startup?.policy ?? config.policy
+  const startupPolicy = startup?.policy ?? config.policy
+  const startupPermissionMode = startup?.permissionMode ?? config.permissionMode
+  const headlessPolicy = ctx.get('feature')?.isEnabled('headlessPolicy') === true
+  if (headlessPolicy && startupPermissionMode !== undefined) {
+    throw new Error('headless --permission-mode requires feature.headlessPolicy disabled')
+  }
+  if (!headlessPolicy && startupPolicy !== undefined) {
+    throw new Error('headless --policy requires feature.headlessPolicy enabled')
+  }
+  const policy = headlessPolicy ? startupPolicy : undefined
+  const permissionMode = headlessPolicy ? undefined : startupPermissionMode
   // END uitstalie-deepseek-flash
   const approvalPolicy = startup?.approvalPolicy ?? config.approvalPolicy
   const approval = ctx.get('approval')
@@ -328,6 +342,10 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
     if (toolPolicy !== undefined) toolPolicy.profile(policy)
     else if (permissions !== undefined) permissions.resolve(policy)
     else throw /* plain-error: legacy */ new Error('headless --policy requires the toolPolicy or permissionPresets service')
+  }
+  if (permissionMode !== undefined) {
+    if (permissions === undefined) throw new Error('headless --permission-mode requires the permissionPresets service')
+    permissions.resolve(permissionMode)
   }
   // END uitstalie-deepseek-flash
   if (approvalPolicy !== undefined && approval === undefined) {
@@ -391,6 +409,7 @@ async function run(ctx: Context, config: Config, io: HeadlessIo): Promise<void> 
     if (toolPolicy !== undefined) toolPolicy.select(agent.session, policy)
     else permissions?.set(agent.session, policy)
   }
+  if (permissionMode !== undefined) permissions?.set(agent.session, permissionMode)
   // END uitstalie-deepseek-flash
   if (approvalPolicy !== undefined && approval?.overrideOf(agent.session) !== approvalPolicy) {
     setApprovalPolicy(agent.session, approvalPolicy)

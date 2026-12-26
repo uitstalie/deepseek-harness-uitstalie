@@ -2469,6 +2469,14 @@ export interface Config {
   toolPairRepair?: boolean
   /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
   compactionUnload?: boolean
+  /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
+  signalDiscipline?: boolean
+  /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
+  workspaceRole?: boolean
+  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. Defaults to `true`. */
+  subagentPresetDefault?: boolean
+  /** The headless `--policy` flag and config field. Defaults to `true`. */
+  headlessPolicy?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-feature -->
@@ -2669,6 +2677,8 @@ export interface Config {
   sessionId?: string
   /** Whether stdout carries the machine-readable event stream instead of final text. */
   json?: boolean
+  /** Permission preset applied before the task; an explicit CLI flag takes precedence. Omission keeps current policy. */
+  permissionMode?: string
   // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, policy profile config replaces the preset spelling
   /** Soft-policy profile applied before the task; an explicit CLI flag takes precedence. Omission keeps the session selection. */
   policy?: string

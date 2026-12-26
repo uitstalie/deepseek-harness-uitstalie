@@ -2,6 +2,7 @@
  * `im_*` tools: registration (incl. `readOnly`), the prompt section, read/history/media behaviour, the publishing
  * tools' inputs (operation id, quote), unified `im/resolve-chat` access, declared `ImError` results and bounded render text.
  */
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -311,6 +312,7 @@ async function mount(options: { config?: Partial<ImConfig>; fs?: ReturnType<type
   contexts.push(ctx)
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(FeatureService)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
@@ -985,6 +987,7 @@ describe('im_read_file', () => {
       await ctx.plugin(SessionStore)
       await ctx.plugin(SandboxPolicyService, { mode: 'danger-full-access', workspaceRoot: workspace })
       await ctx.plugin(SandboxedFileSystem, { cwd: workspace })
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
       await ctx.plugin(NativeToolRegistry)
@@ -1032,6 +1035,7 @@ describe('im_read_file', () => {
       await ctx.plugin(SessionStore)
       await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: fallbackDir })
       await ctx.plugin(SandboxedFileSystem, { cwd: fallbackDir })
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       await ctx.plugin(ToolRuntime)
       await ctx.plugin(NativeToolRegistry)
@@ -1082,6 +1086,7 @@ describe('im_read_file', () => {
     const logged = vi.spyOn(ctx.logger, 'error').mockImplementation(() => {})
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)

@@ -1,3 +1,4 @@
+import FeatureService from '@deepseek-ai/dsh-feature'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -44,6 +45,7 @@ async function harness(adapter: MockAdapter, persona = '') {
   await ctx.plugin(SessionStore)
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(FeatureService)
   await ctx.plugin(SystemPrompt, { personaPrefix: persona })
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)

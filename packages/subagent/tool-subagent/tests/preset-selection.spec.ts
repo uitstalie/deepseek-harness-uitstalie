@@ -9,6 +9,7 @@ import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import AgentPresets from '@deepseek-ai/dsh-agent-preset-registry'
 import SubagentRuntime, { applyChildComposition } from '@deepseek-ai/dsh-subagent'
 import { assembleContextFor, type Agent } from '@deepseek-ai/dsh-agent'
@@ -41,12 +42,17 @@ async function mountSpawn(ctx: Context, providerName: string): Promise<void> {
   await ctx.plugin(SubagentSpawn, { providerName })
 }
 
-async function setup(config: Omit<tool.Config, 'provider'>, providerConfig: Partial<ProviderConfig> = {}) {
+async function setup(
+  config: Omit<tool.Config, 'provider'>,
+  providerConfig: Partial<ProviderConfig> = {},
+  presetDefault = true,
+) {
   const ctx = new Context()
   contexts.push(ctx)
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
   await mountAgentLoopTestDependencies(ctx)
+  await ctx.plugin(FeatureService, { subagentPresetDefault: presetDefault })
   await ctx.plugin(AgentLoop, {})
   await ctx.plugin(AgentPresets, { default: 'writer' })
   const presets = new Map<string, () => Promise<void>>()
@@ -129,6 +135,24 @@ describe('spawn preset selection', () => {
     const { ctx, onStart } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] })
     await callSubagent(ctx, args)
     expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ agentPreset: 'subagent-slim' }))
+  })
+
+  it('restores upstream inheritance and rejects an empty allowlist when the switch is disabled', async () => {
+    const { ctx, onStart } = await setup({ allowedAgentPresets: ['writer', 'reviewer'] }, {}, false)
+    const schema = ctx.tools.getAll().find(entry => entry.name === 'subagent')
+    expect(schema).toHaveProperty('parameters.properties.agent_preset.enum', ['writer', 'reviewer'])
+    expect(schema).toHaveProperty(
+      'parameters.properties.agent_preset.description',
+      "Agent preset for this child. Omit to inherit the parent agent's current preset.",
+    )
+    expect(await promptText(ctx)).not.toContain('consider whether one of the allowed agent presets')
+    await callSubagent(ctx, args)
+    expect(onStart.mock.calls[0]?.[0]).not.toHaveProperty('agentPreset')
+    await expect(setup({ allowedAgentPresets: [] }, {}, false)).rejects.toThrow('at least one preset')
+    const selection = new SubagentPresetSelection({ allowedAgentPresets: ['writer'] }, false)
+    expect(selection.description).toBe("Agent preset for this child. Omit to inherit the parent agent's current preset.")
+    expect(selection.guidance('subagent')).toBeUndefined()
+    expect(selection.resolve({}, true)).toBeUndefined()
   })
 
   it('uses the default when a selectable argument is omitted and rejects unlisted ids', async () => {

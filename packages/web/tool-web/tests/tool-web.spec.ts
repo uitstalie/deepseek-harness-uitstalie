@@ -1,3 +1,4 @@
+import FeatureService from '@deepseek-ai/dsh-feature'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { ToolExecutionPipeline, ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
@@ -113,6 +114,7 @@ async function mountTools(opts: {
   const ctx = new Context()
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(FeatureService)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(NativeToolRegistry)
@@ -1020,6 +1022,7 @@ describe('searchMaxResults is plugin config', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)
@@ -1063,6 +1066,7 @@ describe('searchSummaryMaxChars is plugin config', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(AgentRegistry)
@@ -1127,6 +1131,7 @@ describe('searchMaxQueries is plugin config', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)
@@ -1160,6 +1165,7 @@ describe('tool-call timeout budget is plugin config', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)
@@ -1196,6 +1202,7 @@ describe('fetchMaxOutputChars is plugin config', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
     await ctx.plugin(NativeToolRegistry)

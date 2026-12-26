@@ -29,8 +29,8 @@
         removableBundlePackage: '@deepseek-ai/dsh-uitstalie-workspace'
 
 # 特性开关服务（`feature.ts` 是唯一定义点）：上游兼容层默认关、uitstalie 发行版
-# 默认全开——这是本分支自己的分发，不必为兼容保守而阉割功能。两个有真实消费方
-# 的开关在此显式置 true，一是让 settings 里看得见、改得动，二是与 `feature.ts`
+# 默认全开——这是本分支自己的分发，不必为兼容保守而阉割功能。有真实消费方的
+# 开关在此显式置 true，一是让 settings 里看得见、改得动，二是与 `feature.ts`
 # 的默认值同源；关掉任何一个即回到 upstream 对应行为，开关入口不因默认全开而消失。
 # 消费方在 gate 时解析服务，所以 settings 编辑本条目后会经该条目的重放生效。
 - insert:
@@ -41,3 +41,7 @@
         agentInstructions: true
         toolPairRepair: true
         compactionUnload: true
+        signalDiscipline: true
+        workspaceRole: true
+        subagentPresetDefault: true
+        headlessPolicy: true

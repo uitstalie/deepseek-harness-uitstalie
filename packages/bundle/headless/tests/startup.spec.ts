@@ -45,7 +45,6 @@ afterEach(async () => {
   cmdlineInternals.stderr = process.stderr
   startupInternals.stdinIsTty = () => process.stdin.isTTY
   startupInternals.stdout = process.stdout
-  startupInternals.stderr = process.stderr
 })
 
 /**
@@ -96,7 +95,6 @@ export const apply = ctx => globalThis.__headlessStartupApply(ctx)
   cmdlineInternals.stderr = observingErr
   startupInternals.stdinIsTty = () => options.stdinIsTty === true
   startupInternals.stdout = observing
-  startupInternals.stderr = observingErr
   const globals = globalThis as unknown as {
     __headlessStartupApply: typeof apply
     __headlessStartupObserved: Observed
@@ -177,9 +175,16 @@ describe('headless command-line provider', () => {
     expect(task).toMatchObject({ policy: 'guarded', additionalWritableRoots: [directory], task: 'do it' })
   })
 
+  it('accepts the upstream permission-mode flag for the disabled switch state', async () => {
+    const { task, observed } = await bootStartup(['--permission-mode', 'workspace-write', 'do it'])
+    expect(task).toMatchObject({ permissionMode: 'workspace-write', task: 'do it' })
+    expect(task).not.toHaveProperty('policy')
+    expect(observed.exits).toEqual([])
+  })
 
   it.each([
     ['--policy', ' '],
+    ['--permission-mode', ' '],
     ['--add-dir', 'relative'],
     ['--add-dir', ''],
     ['--add-dir', `${join(tmpdir(), 'grant')}\0invalid`],
@@ -190,7 +195,7 @@ describe('headless command-line provider', () => {
     expect(JSON.parse(observed.out)).toMatchObject({ type: 'error' })
   })
 
-  it.each(['--add-dir', '--policy', '--approval-policy'])('does not treat an operand of %s as the JSON flag', async (option) => {
+  it.each(['--add-dir', '--policy', '--permission-mode', '--approval-policy'])('does not treat an operand of %s as the JSON flag', async (option) => {
     const { observed } = await bootStartup([option, '--json', 'do it'])
     expect(observed.out).not.toContain('"type":"error"')
   })
@@ -278,6 +283,7 @@ describe('headless command-line provider', () => {
     expect(observed.out).toContain('the answer goes to stdout and diagnostics to stderr')
     expect(observed.out).toContain('--session-id')
     expect(observed.out).toContain('--policy')
+    expect(observed.out).toContain('--permission-mode')
     expect(task).toBeUndefined()
     expect(observed.runnerConfig).toBeUndefined()
     expect(observed.exits).toEqual([0])

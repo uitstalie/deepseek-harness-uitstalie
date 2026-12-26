@@ -16,6 +16,12 @@ const OFFICE_SKILLS = ['office']
 const FEATURE_SWITCHES = [
   'softToolPolicy',
   'agentInstructions',
+  'toolPairRepair',
+  'compactionUnload',
+  'signalDiscipline',
+  'workspaceRole',
+  'subagentPresetDefault',
+  'headlessPolicy',
 ] as const
 
 /**

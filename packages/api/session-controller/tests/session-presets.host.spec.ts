@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import type { Agent, AgentFactory, AgentSetup } from '@deepseek-ai/dsh-agent'
@@ -62,6 +63,8 @@ interface HarnessOptions {
   readonly workspace?: { readonly members: readonly SessionId[]; readonly archived: readonly SessionId[] }
   /** Durable role of the fixture Workspace; omitted leaves path lookup unowned. */
   readonly workspaceRole?: 'agent' | 'super'
+  /** Whether the `feature.workspaceRole` switch is composed; defaults to enabled. */
+  readonly featureWorkspaceRole?: boolean
   /** Whether the harness supplies a canonicalizing filesystem; a test that plugs its own passes `false`. */
   readonly fs?: boolean
 }
@@ -77,6 +80,7 @@ async function harness(options: HarnessOptions = {}) {
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
+  await ctx.plugin(FeatureService, { workspaceRole: options.featureWorkspaceRole ?? true })
   await mountTestPersistence(ctx)
   const preset = await ctx.sessionProjections.register(agentPresetProjectionDefinition)
   const presets = options.presets
@@ -121,13 +125,14 @@ async function harness(options: HarnessOptions = {}) {
   for (const record of options.stored?.values() ?? []) await storeSession(ctx, record.header, record.events)
   const { members, archived } = options.workspace ?? { members: [], archived: [] }
   const workspace = {
-    id: WORKSPACE, defaultEnvironmentId: 'environment-1', sessionIds: members, attachSession: () => Promise.resolve(),
+    id: WORKSPACE, defaultEnvironmentId: 'environment-1', role: options.workspaceRole ?? 'agent', sessionIds: members, attachSession: () => Promise.resolve(),
   }
   ctx.provide('workspaceRegistry', {
     get: (id: WorkspaceId) => id === WORKSPACE ? workspace : undefined,
     list: () => [workspace],
     archivedSessionIds: archived,
     environments: { mainDirectory: () => cwd },
+    resolveByPath: async (path: string) => path === cwd && options.workspaceRole !== undefined ? workspace : undefined,
   } as never)
   if (options.fs !== false) {
     ctx.provide('fs', {
@@ -280,6 +285,17 @@ describe('session.create Agent preset identity', () => {
 
     expect(created).toMatchObject({ ok: true, value: { sessionId: 'super-default', agentPreset: 'commander' } })
     expect(ctx.sessions.get(brandString<SessionId>('super-default'))?.header.agentPreset).toBe('commander')
+  })
+
+  it('keeps the roster default in a super Workspace when workspaceRole is disabled', async () => {
+    const { ctx, remote } = await harness({
+      presets: ['standard', 'commander'], workspaceRole: 'super', featureWorkspaceRole: false,
+    })
+
+    const created = await remote.create({ sessionId: brandString<SessionId>('super-disabled') })
+
+    expect(created).toMatchObject({ ok: true, value: { sessionId: 'super-disabled', agentPreset: 'standard' } })
+    expect(ctx.sessions.get(brandString<SessionId>('super-disabled'))?.header.agentPreset).toBe('standard')
   })
 
   it('defaults a Session created through Workspace placement in a super Workspace to commander', async () => {

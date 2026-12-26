@@ -6,6 +6,7 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import type {
   Agent,
   AgentStartRequest,
@@ -64,8 +65,11 @@ interface BenchOptions {
   readStdin?: () => Promise<string>
   sessionId?: string
   json?: boolean
+  permissionMode?: string
+  startupPermissionMode?: string
   policy?: string
   startupPolicy?: string
+  headlessPolicy?: boolean
   approvalPolicy?: ApprovalPolicy
   startupApprovalPolicy?: ApprovalPolicy
   additionalWritableRoots?: string[]
@@ -152,11 +156,14 @@ async function bench(script: Script, options: BenchOptions = {}): Promise<{
   run(): Promise<{ code: number; out: string; err: string; order: string[] }>
 }> {
   const ctx = new Context()
+  await ctx.plugin(FeatureService, { headlessPolicy: options.headlessPolicy ?? true })
   if (options.additionalWritableRoots !== undefined
-    || options.startupPolicy !== undefined || options.startupApprovalPolicy !== undefined) {
+    || options.startupPolicy !== undefined || options.startupPermissionMode !== undefined
+    || options.startupApprovalPolicy !== undefined) {
     ctx.provide('headlessStartup', {
       task: options.task, sessionId: options.sessionId, json: options.json ?? false,
       additionalWritableRoots: options.additionalWritableRoots,
+      permissionMode: options.startupPermissionMode,
       policy: options.startupPolicy,
       approvalPolicy: options.startupApprovalPolicy,
     })
@@ -268,6 +275,7 @@ async function bench(script: Script, options: BenchOptions = {}): Promise<{
         ...options.useStdin === true ? {} : { task: options.task ?? 'do the thing' },
         ...options.sessionId === undefined ? {} : { sessionId: options.sessionId },
         ...options.json === undefined ? {} : { json: options.json },
+        ...options.permissionMode === undefined ? {} : { permissionMode: options.permissionMode },
         ...options.policy === undefined ? {} : { policy: options.policy },
         ...options.approvalPolicy === undefined ? {} : { approvalPolicy: options.approvalPolicy },
       })
@@ -295,6 +303,47 @@ describe('headless runner', () => {
       const result = await test.run()
       expect(result.code).toBe(1)
       expect(result.err).toContain('requires the toolPolicy or permissionPresets service')
+    } finally { await test.ctx.fiber.dispose() }
+  })
+
+  it('uses the upstream permission preset path when headlessPolicy is disabled', async () => {
+    let selected: string | undefined
+    const test = await bench({ afterPrompt(session, message) {
+      expect(selected).toBe('workspace-write')
+      appendTurn(session, 1, message, 'done', true)
+    } }, { permissionMode: 'workspace-write', headlessPolicy: false })
+    test.ctx.provide('permissionPresets', { resolve() {}, set(_session: Session, name: string) { selected = name } } as never)
+    try { expect(await test.run()).toMatchObject({ code: 0 }) }
+    finally { await test.ctx.fiber.dispose() }
+  })
+
+  it('rejects --policy and accepts --permission-mode under the upstream switch state', async () => {
+    const policy = await bench({ afterPrompt() { throw new Error('must not run') } }, {
+      policy: 'workspace-write', headlessPolicy: false,
+    })
+    try {
+      const result = await policy.run()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('requires feature.headlessPolicy enabled')
+    } finally { await policy.ctx.fiber.dispose() }
+    const preset = await bench({ afterPrompt() { throw new Error('must not run') } }, {
+      permissionMode: 'workspace-write', headlessPolicy: false,
+    })
+    try {
+      const result = await preset.run()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('requires the permissionPresets service')
+    } finally { await preset.ctx.fiber.dispose() }
+  })
+
+  it('rejects --permission-mode while headlessPolicy is enabled', async () => {
+    const test = await bench({ afterPrompt() { throw new Error('must not run') } }, {
+      permissionMode: 'workspace-write',
+    })
+    try {
+      const result = await test.run()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('requires feature.headlessPolicy disabled')
     } finally { await test.ctx.fiber.dispose() }
   })
 

@@ -29,6 +29,10 @@ test('every defined feature defaults to enabled', async () => {
   expect(service.agentInstructions.isEnabled()).toBe(true)
   expect(service.toolPairRepair.isEnabled()).toBe(true)
   expect(service.compactionUnload.isEnabled()).toBe(true)
+  expect(service.signalDiscipline.isEnabled()).toBe(true)
+  expect(service.workspaceRole.isEnabled()).toBe(true)
+  expect(service.subagentPresetDefault.isEnabled()).toBe(true)
+  expect(service.headlessPolicy.isEnabled()).toBe(true)
 })
 
 test('an explicit false turns a single feature off, and isDisabled is its inverse', async () => {

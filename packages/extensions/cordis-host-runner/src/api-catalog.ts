@@ -3092,6 +3092,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
       },
       {
+        signature: 'permissionMode?: string',
+        description: 'Permission preset to apply before the task; absent preserves session policy.',
+        parameters: [],
+      },
+      {
         signature: 'policy?: string',
         description: 'Soft-policy profile (or legacy permission preset) to apply before the task; absent preserves the session selection.',
         parameters: [],

@@ -47,6 +47,9 @@
       "path": "../../core/agent"
     },
     {
+      "path": "../../core/feature"
+    },
+    {
       "path": "../../core/agent-default-model"
     },
     {

@@ -1,3 +1,4 @@
+import FeatureService from '@deepseek-ai/dsh-feature'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { Context } from '@deepseek-ai/cordis'
@@ -21,6 +22,7 @@ async function harness(deploymentPersona: string): Promise<Context> {
   contexts.push(ctx)
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
+  await ctx.plugin(FeatureService)
   await ctx.plugin(SystemPrompt, { personaPrefix: deploymentPersona })
   return ctx
 }
@@ -37,6 +39,7 @@ describe('the persona row', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { personaPrefix: 'Deployment.', personaSuffix: 'Global workspace.' })
       ctx.systemPrompt.variable('cwd', () => '/local')
       ctx.systemPrompt.section({ name: 'guidance', order: 100, text: 'Use tools.' })
@@ -62,6 +65,7 @@ describe('the persona row', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { personaSuffix: 'Global workspace.' })
       const key: ScopeKey = { agent: 'empty-environment' }
       const scope = createScope(ctx, key)

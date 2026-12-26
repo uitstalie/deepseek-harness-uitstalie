@@ -1,6 +1,6 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-> 状态：现行｜2026-12-27｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 4 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `compactionUnload`），四个零读取空壳开关已删除；其余原生分支行为的开关化仍在逐项收口
+> 状态：现行｜2026-12-27｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 当前为 8 项（`softToolPolicy` / `agentInstructions` / `toolPairRepair` / `compactionUnload` / `signalDiscipline` / `workspaceRole` / `subagentPresetDefault` / `headlessPolicy`），四个零读取空壳开关已删除；其余原生分支行为按「纯通用能力 / 强绑面 / 受开关控制」逐项归类收口
 
 结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
@@ -83,8 +83,12 @@
 | `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions-plus` 的 `apply` 首句 | 不追加常驻上下文来源 |
 | `feature.toolPairRepair` | `true` | `true` | `feature.toolPairRepair` | agent-loop 请求前工具配对修复 | 请求直接携带派生历史（upstream 行为） |
 | `feature.compactionUnload` | `true` | `true` | `feature.compactionUnload` | compaction-basic 关闭轮次的工具结果卸载 | 不注册卸载边界 |
+| `feature.signalDiscipline` | `true` | `true` | `feature.signalDiscipline` | system-prompt 的 hard-boundary 与 signal-discipline 段 | 只保留 identity 与 persona 段 |
+| `feature.workspaceRole` | `true` | `true` | `feature.workspaceRole` | session-controller 的 Workspace 角色解析与 commander 默认预设、workspace-controller 的角色投影 | 不解析 Workspace 角色，投影一律为 `agent` |
+| `feature.subagentPresetDefault` | `true` | `true` | `feature.subagentPresetDefault` | tool-subagent 的 subagent-slim 默认与空 allowlist 选择 | 继承父预设，空 allowlist 在加载期拒绝 |
+| `feature.headlessPolicy` | `true` | `true` | `feature.headlessPolicy` | headless 的 `--policy` 开关与配置字段 | 恢复 `--permission-mode` 与 permissionPresets 路径 |
 
-「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树里两个有运行时层的开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树里八个有运行时层的开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 

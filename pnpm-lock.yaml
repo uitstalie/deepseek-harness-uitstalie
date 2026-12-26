@@ -2266,6 +2266,9 @@ importers:
       '@deepseek-ai/dsh-deque':
         specifier: workspace:*
         version: link:../../util/deque
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-timeout':
         specifier: workspace:*
         version: link:../../util/timeout
@@ -2551,6 +2554,9 @@ importers:
       '@deepseek-ai/dsh-deque':
         specifier: workspace:*
         version: link:../../util/deque
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-native-command':
         specifier: workspace:*
         version: link:../../util/native-command
@@ -3534,6 +3540,9 @@ importers:
       '@deepseek-ai/dsh-cmdline':
         specifier: workspace:*
         version: link:../../boot/cmdline
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-util-values':
         specifier: workspace:*
         version: link:../../util/values
@@ -11497,6 +11506,9 @@ importers:
 
   packages/core/system-prompt:
     dependencies:
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -14656,6 +14668,9 @@ importers:
       '@deepseek-ai/dsh-attachment-local':
         specifier: workspace:*
         version: link:../../attachment/attachment-local
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-fs':
         specifier: workspace:*
         version: link:../../fs/fs
@@ -17614,6 +17629,9 @@ importers:
       '@deepseek-ai/dsh-exec-host':
         specifier: workspace:*
         version: link:../../experimental/exec-host
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-llm':
         specifier: workspace:*
         version: link:../../llm/llm
@@ -19961,6 +19979,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-scope':
         specifier: workspace:*
         version: link:../../core/scope
@@ -22239,6 +22260,9 @@ importers:
       '@deepseek-ai/dsh-exec-host':
         specifier: workspace:*
         version: link:../../experimental/exec-host
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-jobs':
         specifier: workspace:*
         version: link:../../jobs/jobs
@@ -23716,6 +23740,9 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: workspace:*
         version: link:../../util/brand
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -25261,6 +25288,9 @@ importers:
       '@deepseek-ai/dsh-dafeiyu':
         specifier: workspace:*
         version: link:../dafeiyu
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-fs-local':
         specifier: workspace:*
         version: link:../../fs/fs-local
@@ -26147,6 +26177,9 @@ importers:
       '@deepseek-ai/dsh-deepseek-auth':
         specifier: workspace:*
         version: link:../../account/deepseek-auth
+      '@deepseek-ai/dsh-feature':
+        specifier: workspace:*
+        version: link:../../core/feature
       '@deepseek-ai/dsh-launch-environment':
         specifier: workspace:*
         version: link:../../util/launch-environment

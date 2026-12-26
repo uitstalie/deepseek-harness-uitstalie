@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent, AgentOptions, AgentRole, AgentSetup } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
+import type {} from '@deepseek-ai/dsh-feature'
 import { installModelSelection } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent-preset-registry'
 import { brandString } from '@deepseek-ai/dsh-brand'
@@ -293,8 +294,13 @@ export class ApiSessionAgentController {
    * @returns the resolved preset identity, role, and Agent setup callback.
    */
   private async composeCreatedAgent(presetId: string | undefined, cwd: string): Promise<ApiSessionComposition> {
-    const role = await this.workspaceRoleFor(cwd)
+    const role = this.workspaceRoleEnabled() ? await this.workspaceRoleFor(cwd) : undefined
     return this.composeAgent(presetId ?? (role === 'super' ? 'commander' : undefined), role)
+  }
+
+  /** Whether the durable Workspace role takes part in Agent composition. */
+  private workspaceRoleEnabled(): boolean {
+    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
   }
 
   private liveAgent(sessionId: SessionId): ApiSessionAgentResult | undefined {
@@ -330,7 +336,8 @@ export class ApiSessionAgentController {
     if (hasApiSessionSubagentOwner({ header: observation.header })) {
       throw new ApiSessionSubagentOwnership(sessionId)
     }
-    const composition = await this.composeAgent(this.presetForObservation(observation), await this.workspaceRoleFor(cwd))
+    const role = this.workspaceRoleEnabled() ? await this.workspaceRoleFor(cwd) : undefined
+    const composition = await this.composeAgent(this.presetForObservation(observation), role)
     const published = this.ctx.sessions.get(sessionId)
     if (published !== undefined && hasApiSessionSubagentOwner(published)) {
       throw new ApiSessionSubagentOwnership(sessionId)

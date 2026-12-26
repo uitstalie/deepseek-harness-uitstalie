@@ -26,6 +26,14 @@ export interface Config {
   toolPairRepair?: boolean
   /** The closed-turn tool-result unloading pass in basic compaction. Defaults to `true`. */
   compactionUnload?: boolean
+  /** The harness-owned hard-boundary and signal-discipline prompt sections. Defaults to `true`. */
+  signalDiscipline?: boolean
+  /** The durable Workspace role driving Agent role, presets, and the client projection. Defaults to `true`. */
+  workspaceRole?: boolean
+  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. Defaults to `true`. */
+  subagentPresetDefault?: boolean
+  /** The headless `--policy` flag and config field. Defaults to `true`. */
+  headlessPolicy?: boolean
 }
 
 /** One feature's read API. */
@@ -57,6 +65,10 @@ export class FeatureService extends Service {
     agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
     toolPairRepair: z.boolean().default(FEATURES.toolPairRepair.runtimeDefault),
     compactionUnload: z.boolean().default(FEATURES.compactionUnload.runtimeDefault),
+    signalDiscipline: z.boolean().default(FEATURES.signalDiscipline.runtimeDefault),
+    workspaceRole: z.boolean().default(FEATURES.workspaceRole.runtimeDefault),
+    subagentPresetDefault: z.boolean().default(FEATURES.subagentPresetDefault.runtimeDefault),
+    headlessPolicy: z.boolean().default(FEATURES.headlessPolicy.runtimeDefault),
   })
 
   private readonly values: Readonly<Record<FeatureName, boolean>>
@@ -103,6 +115,14 @@ export class FeatureService extends Service {
   get toolPairRepair(): FeatureHandle { return this.handles.toolPairRepair }
   /** The closed-turn tool-result unloading pass in basic compaction. */
   get compactionUnload(): FeatureHandle { return this.handles.compactionUnload }
+  /** The harness-owned hard-boundary and signal-discipline prompt sections. */
+  get signalDiscipline(): FeatureHandle { return this.handles.signalDiscipline }
+  /** The durable Workspace role driving Agent role, presets, and the client projection. */
+  get workspaceRole(): FeatureHandle { return this.handles.workspaceRole }
+  /** The subagent-slim default and empty-allowlist selection in the delegated-agent tool. */
+  get subagentPresetDefault(): FeatureHandle { return this.handles.subagentPresetDefault }
+  /** The headless `--policy` flag and config field. */
+  get headlessPolicy(): FeatureHandle { return this.handles.headlessPolicy }
 }
 
 declare module '@deepseek-ai/cordis' {

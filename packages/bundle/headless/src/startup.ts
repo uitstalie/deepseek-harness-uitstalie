@@ -31,6 +31,8 @@ export interface HeadlessStartupValues {
   sessionId: string | undefined
   /** Whether stdout carries the machine-readable event stream instead of final text. */
   json: boolean
+  /** Permission preset to apply before the task; absent preserves session policy. */
+  permissionMode?: string
   // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, --policy replaces the permission-preset flag
   /** Soft-policy profile (or legacy permission preset) to apply before the task; absent preserves the session selection. */
   policy?: string
@@ -59,6 +61,7 @@ function headlessCommand(): Command {
     .helpOption('-h, --help', 'show this help')
     .option('--json', 'write newline-delimited run events to stdout instead of the final message')
     .option('--session-id <id>', 'adopt the persisted Session with this id; an unknown id is an error')
+    .option('--permission-mode <preset>', 'select a configured permission preset for this task, including on resume')
     // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, --policy flag
     .option('--policy <profile>', 'select a tool-policy profile (or a legacy permission preset) for this task, including on resume')
     // END uitstalie-deepseek-flash
@@ -73,6 +76,7 @@ Examples:
   echo "run the tests" | dsh --profile headless   read the task from stdin
   dsh --profile headless --json "run the tests"   emit machine-readable run events
   dsh --profile headless --session-id session-… "continue"   resume an existing Session
+  dsh --profile headless --permission-mode workspace-write "run the tests"   select a configured permission preset
   dsh --profile headless --policy guarded "run the tests"    select the soft-policy profile
 `)
 }
@@ -90,7 +94,7 @@ function jsonRequested(argv: readonly string[]): boolean {
     if (argument === '--') return false
     if (argument === '--json') return true
     // uitstalie-deepseek-flash, 2026/11/06, DH-905, skip the new flag's operand too
-    if (argument === '--session-id' || argument === '--policy'
+    if (argument === '--session-id' || argument === '--permission-mode' || argument === '--policy'
       || argument === '--approval-policy' || argument === '--add-dir') index += 1
   }
   return false
@@ -134,6 +138,7 @@ export function apply(ctx: Context): void {
     const options = program.opts<{
       json?: boolean
       sessionId?: string
+      permissionMode?: string
       // uitstalie-deepseek-flash, 2026/11/06, DH-905, new flag spelling
       policy?: string
       approvalPolicy?: ApprovalPolicy
@@ -144,6 +149,10 @@ export function apply(ctx: Context): void {
     const sessionId = options.sessionId
     if (sessionId !== undefined && sessionId.trim() === '') {
       program.error('error: --session-id requires a non-empty session id')
+    }
+    const permissionMode = options.permissionMode?.trim()
+    if (permissionMode === '') {
+      program.error('error: --permission-mode requires a non-empty preset name')
     }
     // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, --policy selection
     const policy = options.policy?.trim()
@@ -158,6 +167,7 @@ export function apply(ctx: Context): void {
       task,
       sessionId,
       json: options.json === true,
+      ...permissionMode === undefined ? {} : { permissionMode },
       // BEGIN uitstalie-deepseek-flash, 2026/11/06, DH-905, publish the policy selection
       ...policy === undefined ? {} : { policy },
       // END uitstalie-deepseek-flash

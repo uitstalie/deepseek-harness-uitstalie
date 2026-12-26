@@ -2,6 +2,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import type {} from '@deepseek-ai/dsh-feature'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import { Deque } from '@deepseek-ai/dsh-deque'
 import type { DomainChanged } from '@deepseek-ai/dsh-storage-domain'
@@ -40,15 +41,16 @@ type WorkspaceFeedFrame = Exclude<WorkspaceFollowFrame, { readonly type: 'replac
  * Project one authoritative Workspace entity into its Remote value.
  * @param workspace - authoritative registry entity.
  * @param environments - the registry's environments, which hold the Workspace's main directory.
+ * @param roleEnabled - whether the durable Workspace role is projected (`feature.workspaceRole`).
  * @returns detached Workspace projection for Remote consumers.
  */
-export function workspaceView(workspace: Workspace, environments: EnvironmentStore): WorkspaceView {
+export function workspaceView(workspace: Workspace, environments: EnvironmentStore, roleEnabled: boolean): WorkspaceView {
   return {
     workspaceId: workspace.id,
     defaultEnvironmentId: workspace.defaultEnvironmentId,
     path: environments.mainDirectory(workspace.defaultEnvironmentId),
     title: workspace.title,
-    role: workspace.role,
+    role: roleEnabled ? workspace.role : 'agent',
     sessionIds: [...workspace.sessionIds],
     createdAt: workspace.createdAt,
     updatedAt: viewUpdatedAt(workspace.updatedAt, environments, workspace.defaultEnvironmentId),
@@ -79,13 +81,18 @@ export function environmentView(environment: Environment): EnvironmentView {
 }
 
 /** Project a committed record that the registry entity does not hold yet. */
-function changedWorkspaceView(workspaceId: string, record: WorkspaceRecord, environments: EnvironmentStore): WorkspaceView {
+function changedWorkspaceView(
+  workspaceId: string,
+  record: WorkspaceRecord,
+  environments: EnvironmentStore,
+  roleEnabled: boolean,
+): WorkspaceView {
   return {
     workspaceId: brandString<WorkspaceId>(workspaceId),
     defaultEnvironmentId: record.defaultEnvironmentId,
     path: environments.mainDirectory(record.defaultEnvironmentId),
     title: record.title,
-    role: record.role ?? 'agent',
+    role: roleEnabled ? record.role ?? 'agent' : 'agent',
     sessionIds: [...record.sessionIds],
     createdAt: record.createdAt,
     updatedAt: viewUpdatedAt(record.updatedAt, environments, record.defaultEnvironmentId),
@@ -93,10 +100,10 @@ function changedWorkspaceView(workspaceId: string, record: WorkspaceRecord, envi
 }
 
 /** The feed frame of an authoritative Workspace entity and the default environment it names. */
-function workspaceUpsert(workspace: Workspace, environments: EnvironmentStore): WorkspaceFeedUpsert {
+function workspaceUpsert(workspace: Workspace, environments: EnvironmentStore, roleEnabled: boolean): WorkspaceFeedUpsert {
   return {
     type: 'upsert',
-    workspace: workspaceView(workspace, environments),
+    workspace: workspaceView(workspace, environments, roleEnabled),
     defaultEnv: environmentView(environments.require(workspace.defaultEnvironmentId)),
   }
 }
@@ -123,6 +130,11 @@ export class WorkspaceFeed {
     }, 'workspace-controller.feed')
   }
 
+  /** Whether the durable Workspace role is projected to Remote consumers. */
+  private roleEnabled(): boolean {
+    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+  }
+
   /**
    * Read the complete current projection synchronously.
    * @returns all active Workspaces, the default environment of each, and the archived and pinned Session identities.
@@ -131,7 +143,7 @@ export class WorkspaceFeed {
     const { environments } = this.ctx.workspaceRegistry
     const workspaces = this.ctx.workspaceRegistry.list()
     return {
-      items: workspaces.map(workspace => workspaceView(workspace, environments)),
+      items: workspaces.map(workspace => workspaceView(workspace, environments, this.roleEnabled())),
       environments: workspaces.map(workspace => environmentView(environments.require(workspace.defaultEnvironmentId))),
       archivedSessionIds: [...this.ctx.workspaceRegistry.archivedSessionIds],
       pinnedSessionIds: [...this.ctx.workspaceRegistry.pinnedSessionIds],
@@ -170,7 +182,7 @@ export class WorkspaceFeed {
           throw new Error(`committed Workspace registry references missing Workspace "${id}"`)
         }
         this.knownIds.add(id)
-        this.publish(workspaceUpsert(workspace, this.ctx.workspaceRegistry.environments))
+        this.publish(workspaceUpsert(workspace, this.ctx.workspaceRegistry.environments, this.roleEnabled()))
       }
       this.order = nextOrder
       if (orderChanged) this.publish({ type: 'order', workspaceIds: [...state.workspaceIds] })
@@ -200,7 +212,7 @@ export class WorkspaceFeed {
       // A changed environment can move the main directory of the Workspace that names it. The registry stores a
       // new Workspace's environment before the Workspace itself, and that write finds no listed Workspace.
       for (const workspace of this.ctx.workspaceRegistry.list()) {
-        if (workspace.defaultEnvironmentId === change.key) this.publish(workspaceUpsert(workspace, environments))
+        if (workspace.defaultEnvironmentId === change.key) this.publish(workspaceUpsert(workspace, environments, this.roleEnabled()))
       }
       return
     }
@@ -215,7 +227,7 @@ export class WorkspaceFeed {
     const { environments } = this.ctx.workspaceRegistry
     this.publish({
       type: 'upsert',
-      workspace: changedWorkspaceView(change.key, record, environments),
+      workspace: changedWorkspaceView(change.key, record, environments, this.roleEnabled()),
       defaultEnv: environmentView(environments.require(record.defaultEnvironmentId)),
     })
   }

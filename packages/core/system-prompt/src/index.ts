@@ -7,6 +7,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import type {} from '@deepseek-ai/dsh-feature'
 import { AnonymousEntries, NamedEntries, ScopedLayers, scopeTarget } from '@deepseek-ai/dsh-scope'
 import type { ScopeKey, ScopeLayer, Scoped } from '@deepseek-ai/dsh-scope'
 import { createMessage } from '@deepseek-ai/dsh-llm'
@@ -617,15 +618,23 @@ export class SystemPrompt extends Service {
       order: this.getSectionOrder('HARNESS_IDENTITY'),
       text: () => config.includeHarnessIdentity.get() ? 'You are an AI agent powered by DeepSeek Harness.' : '',
     })
-    this.section({
-      name: HARD_BOUNDARY_SECTION,
-      order: this.getSectionOrder('HARD_BOUNDARY'),
-      text: () => config.includeHarnessIdentity.get() ? HARD_BOUNDARY_TEXT : '',
-    })
-    this.section({
-      name: SIGNAL_DISCIPLINE_SECTION,
-      order: this.getSectionOrder('SIGNAL_DISCIPLINE'),
-      text: () => config.includeHarnessIdentity.get() ? SIGNAL_DISCIPLINE_TEXT : '',
+    // The boundary and signal discipline are branch additions gated by the
+    // feature service. The inject scope re-runs on a settings replay of the
+    // feature entry, so registering or dropping the sections follows the
+    // switch without restarting this service; an absent service registers
+    // nothing, leaving the upstream identity-only prompt.
+    this.ctx.inject(['feature'], (featureCtx) => {
+      if (!featureCtx.feature.isEnabled('signalDiscipline')) return
+      featureCtx.effect(() => this.section({
+        name: HARD_BOUNDARY_SECTION,
+        order: this.getSectionOrder('HARD_BOUNDARY'),
+        text: () => config.includeHarnessIdentity.get() ? HARD_BOUNDARY_TEXT : '',
+      }), 'system-prompt: hard-boundary')
+      featureCtx.effect(() => this.section({
+        name: SIGNAL_DISCIPLINE_SECTION,
+        order: this.getSectionOrder('SIGNAL_DISCIPLINE'),
+        text: () => config.includeHarnessIdentity.get() ? SIGNAL_DISCIPLINE_TEXT : '',
+      }), 'system-prompt: signal-discipline')
     })
     this.section({
       name: PERSONA_PREFIX_SECTION,

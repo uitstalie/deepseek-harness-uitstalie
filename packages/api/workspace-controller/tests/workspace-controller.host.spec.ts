@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { type SessionId } from '@deepseek-ai/dsh-session'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import Storage from '@deepseek-ai/dsh-storage'
@@ -62,11 +63,12 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve }
 }
 
-async function harness(options: { systemDocuments?: boolean } = {}) {
+async function harness(options: { systemDocuments?: boolean; workspaceRole?: boolean } = {}) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-workspace-controller-')))
   tempDirs.push(root)
   const ctx = new Context()
   roots.push(ctx)
+  await ctx.plugin(FeatureService, { workspaceRole: options.workspaceRole ?? true })
   await ctx.plugin(SessionStore)
   await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(Storage)
@@ -507,6 +509,13 @@ describe('WorkspaceController follow', () => {
       abort.abort()
       await iterator.return?.()
     }
+  })
+
+  it('projects every Workspace as agent when workspaceRole is disabled', async () => {
+    const { ctx, root } = await harness({ workspaceRole: false })
+    const home = await ctx.workspaceRegistry.create(stageDir(root, 'super-home'), undefined, 'super')
+    const feed = new WorkspaceFeed(ctx)
+    expect(feed.baseline().items.find(item => item.workspaceId === home.id)?.role).toBe('agent')
   })
 
   it('rejects a committed Workspace record that names a missing environment', async () => {

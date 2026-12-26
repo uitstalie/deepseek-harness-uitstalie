@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import FeatureService from '@deepseek-ai/dsh-feature'
 import { createLiveSession, registerTestAgent } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { agentPresetProjectionDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
 import { SESSION_FORMAT_VERSION, type SessionId } from '@deepseek-ai/dsh-session'
@@ -32,7 +33,9 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-async function harness(options: { fs?: boolean } = {}): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
+async function harness(
+  options: { fs?: boolean; workspaceRole?: boolean } = {},
+): Promise<{ ctx: Context; agents: ApiSessionAgentController }> {
   const ctx = new Context()
   roots.push(ctx)
   await ctx.plugin(TypertRegistry)
@@ -40,6 +43,7 @@ async function harness(options: { fs?: boolean } = {}): Promise<{ ctx: Context; 
   await ctx.plugin(PersistedSessionDataService)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
+  await ctx.plugin(FeatureService, { workspaceRole: options.workspaceRole ?? true })
   await mountTestPersistence(ctx)
   await installSessionReadTestServices(ctx)
   if (options.fs !== false) {
@@ -251,7 +255,7 @@ describe('ApiSession creation', () => {
     registry.resolveByPath = (async (path: string) => roles.get(path)) as never
     vi.spyOn(ctx.agents, 'create').mockImplementation(async (request = {}) => ({
       agent: {
-        ...unpublishedAgent(ctx, header(request.sessionId ?? ('unknown-session' as never), request.meta?.cwd ?? '/workspace')),
+        ...unpublishedAgent(ctx, header(request.sessionId ?? 'unknown-session', request.meta?.cwd ?? '/workspace')),
         options: request.agentOptions ?? {},
       },
       dispose: () => Promise.resolve(),
@@ -265,6 +269,24 @@ describe('ApiSession creation', () => {
       code: 'gateway/internal',
       message: expect.stringContaining('unrecognized role') as string,
     })
+  })
+
+  it('keeps upstream role-less Agent composition when workspaceRole is disabled', async () => {
+    const { ctx, agents } = await harness({ workspaceRole: false })
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-role-disabled-'))
+    tempDirs.push(dir)
+    const registry = ctx.get('workspaceRegistry')
+    if (registry === undefined) throw new Error('workspace registry fixture missing')
+    registry.resolveByPath = async () => { throw new Error('disabled workspaceRole must not resolve a Workspace role') }
+    vi.spyOn(ctx.agents, 'create').mockImplementation(async (request = {}) => ({
+      agent: {
+        ...unpublishedAgent(ctx, header(request.sessionId ?? 'unknown-session', request.meta?.cwd ?? '/workspace')),
+        options: request.agentOptions ?? {},
+      },
+      dispose: () => Promise.resolve(),
+    }))
+
+    expect((await agents.createSession({ cwd: dir, reusable: () => true })).agent.options.role).toBeUndefined()
   })
 
   it('fails loudly when the filesystem service is missing instead of recording an uncanonicalized cwd', async () => {

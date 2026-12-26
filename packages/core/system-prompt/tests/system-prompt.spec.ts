@@ -1,5 +1,6 @@
 /* oxlint-disable typescript/no-unsafe-assignment -- Vitest asymmetric matchers are typed as any. */
 
+import FeatureService from '@deepseek-ai/dsh-feature'
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import { describe, expect, it } from 'vitest'
@@ -46,6 +47,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { includeRuntimeContext: false })
       ctx.systemPrompt.context({ name: 'directory', order: 0, required: true, text: 'Directory: /project' })
       ctx.systemPrompt.context({ name: 'optional', order: 1, text: () => { throw new Error('suppressed provider ran') } })
@@ -66,6 +68,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       let current = 'before'
       let assemblies = 0
@@ -102,6 +105,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.context({ name: 'required', order: 0, text: 'fresh', required: true })
       ctx.systemPrompt.context({ name: 'later', order: 10, text: 'last' })
@@ -120,6 +124,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       let suppressed = false
       ctx.systemPrompt.context({ name: 'required', order: 0, text: () => 'current', required: true })
@@ -143,6 +148,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.variable('project', () => 'expanded')
       const literal = '/workspace/{{project}}/{{unregistered}}/{{malformed-name}}'
@@ -172,6 +178,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.context({
         name: 'provider', order: 0, interpolate: false,
@@ -192,6 +199,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt, {})
     const orders = SECTION_ORDER_NAMES.map(name => ctx.systemPrompt.getSectionOrder(name))
     expect(orders.every(Number.isInteger)).toBe(true)
@@ -208,6 +216,7 @@ describe('SystemPrompt', () => {
     try {
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { personaPrefix: 'Model {{model}}.', personaSuffix: 'In {{cwd}} on {{platform}}.' })
       let environment = { model: 'model-a', cwd: '/alice/project', platform: 'darwin', source: '/alice/dsh', url: 'http://127.0.0.1:3080' }
       for (const key of ['model', 'cwd', 'platform'] as const) {
@@ -242,6 +251,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt, {})
     const orders = CONTEXT_ORDER_NAMES.map(name => ctx.systemPrompt.getContextOrder(name))
     expect(orders.every(Number.isInteger)).toBe(true)
@@ -254,6 +264,7 @@ describe('SystemPrompt', () => {
       try {
         await ctx.plugin(PersistedSessionDataService)
         await ctx.plugin(SessionProjectionRegistry)
+        await ctx.plugin(FeatureService)
         await ctx.plugin(SystemPrompt, { personaPrefix: 'Model {{model}}.', personaSuffix: 'Workspace {{cwd}}.' })
         ctx.systemPrompt.variable('model', () => 'm')
         ctx.systemPrompt.section({ name: 'guidance', order: 100, text: 'Use tools.' })
@@ -272,6 +283,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { personaPrefix: 'You are DeepSeek Harness.' })
 
       const assembly = await ctx.systemPrompt.assemble()
@@ -290,6 +302,7 @@ describe('SystemPrompt', () => {
       try {
         await ctx.plugin(PersistedSessionDataService)
         await ctx.plugin(SessionProjectionRegistry)
+        await ctx.plugin(FeatureService)
         await ctx.plugin(SystemPrompt)
         expect(ctx.systemPrompt.getSectionOrder('SIGNAL_DISCIPLINE')).toBe(50)
         expect(SIGNAL_DISCIPLINE_SECTION).toBe('harness:signal-discipline')
@@ -305,10 +318,50 @@ describe('SystemPrompt', () => {
       }
     })
 
+    it('keeps the upstream identity-only prompt when the feature entry is absent or disabled', async () => {
+      for (const compose of [false, true] as const) {
+        const ctx = new Context()
+        try {
+          await ctx.plugin(PersistedSessionDataService)
+          await ctx.plugin(SessionProjectionRegistry)
+          if (compose) await ctx.plugin(FeatureService, { signalDiscipline: false })
+          await ctx.plugin(SystemPrompt)
+          const assembly = await ctx.systemPrompt.assemble()
+          expect(assembly.sections.map(section => section.name)).toEqual([
+            'harness:identity', 'deployment:persona-prefix', 'deployment:persona-suffix',
+          ])
+          expect(renderPrompt(assembly)).toBe(IDENTITY)
+        } finally {
+          await ctx.fiber.dispose()
+        }
+      }
+    })
+
+    it('registers and drops the guarded sections when the feature entry replays', async () => {
+      const ctx = new Context()
+      try {
+        await ctx.plugin(PersistedSessionDataService)
+        await ctx.plugin(SessionProjectionRegistry)
+        await ctx.plugin(SystemPrompt)
+        const feature = await ctx.plugin(FeatureService, { signalDiscipline: true })
+        expect((await ctx.systemPrompt.assemble()).sections.map(section => section.name))
+          .toContain(SIGNAL_DISCIPLINE_SECTION)
+        await feature.dispose()
+        expect((await ctx.systemPrompt.assemble()).sections.map(section => section.name))
+          .not.toContain(SIGNAL_DISCIPLINE_SECTION)
+        await ctx.plugin(FeatureService, { signalDiscipline: false })
+        expect((await ctx.systemPrompt.assemble()).sections.map(section => section.name))
+          .not.toContain(SIGNAL_DISCIPLINE_SECTION)
+      } finally {
+        await ctx.fiber.dispose()
+      }
+    })
+
     it('renders no persona section for a persona-less deployment (empty default)', async () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\n${BOUNDARY}\n\n${SIGNAL}`)
     })
@@ -317,6 +370,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, {
         includeHarnessIdentity: false,
         personaPrefix: 'You are a helpful software engineer assistant.',
@@ -338,6 +392,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { includeRuntimeContext: false })
       let providerCalls = 0
       ctx.systemPrompt.context({
@@ -356,7 +411,10 @@ describe('SystemPrompt', () => {
     })
 
     it('includes the identity and runtime context for a direct construction with the schema defaults', async () => {
-      const service = new SystemPrompt(new Context(), SystemPrompt.Config({}))
+      const ctx = new Context()
+      await ctx.plugin(FeatureService)
+      const service = new SystemPrompt(ctx, SystemPrompt.Config({}))
+      await Promise.resolve()
       service.context({ name: 'fact', order: 1, text: 'runtime fact' })
       const assembly = await service.assemble()
       expect(renderPrompt(assembly)).toBe(`${IDENTITY}\n\n${BOUNDARY}\n\n${SIGNAL}`)
@@ -368,6 +426,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt, { personaPrefix: 'You are DeepSeek Harness.' })
 
     ctx.systemPrompt.section({ name: 'cwd', order: 20, text: () => 'cwd: /tmp' })
@@ -394,6 +453,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       for (const name of names) ctx.systemPrompt.section({ name, order: 10, text: name })
       expect(contributed(await ctx.systemPrompt.assemble()).map(section => section.name)).toEqual(['zeta', 'äther'])
@@ -406,6 +466,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     let calls = 0
     ctx.systemPrompt.section({
@@ -422,6 +483,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     const fiber = await ctx.plugin(Object.assign((inner: Context) => {
@@ -450,6 +512,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'dup', order: 0, text: 'first' })
     const dispose = ctx.systemPrompt.section({ name: 'dup', order: 1, text: 'second' })
@@ -463,6 +526,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     expect(() => ctx.systemPrompt.section({ name: 'bad-order', order: Number.NaN, text: 'x' }))
       .toThrow('order must be a finite number')
@@ -473,6 +537,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.context({ name: 'policy', order: 1, text: 'first' })
     expect(() => ctx.systemPrompt.context({ name: 'policy', order: 2, text: 'second' }))
@@ -486,6 +551,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     // Throw on the first emit only. Note the rollback path itself emits
@@ -511,6 +577,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     let threw = false
@@ -532,6 +599,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     let added = false
     ctx.systemPrompt.tools(() => {
@@ -552,6 +620,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     let threw = false
@@ -573,6 +642,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'base', order: 10, text: 'base' })
 
@@ -601,6 +671,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'real', order: 0, text: 'real' })
 
@@ -616,6 +687,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'complete', order: 10, text: 'Exact prompt.', complete: true })
     ctx.systemPrompt.section({ name: 'extra', order: 20, text: 'extra' })
@@ -636,6 +708,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'first', order: 10, text: 'first', complete: true })
     ctx.systemPrompt.section({ name: 'second', order: 20, text: 'second', complete: true })
@@ -648,6 +721,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.section({ name: 'base', order: 10, text: 'base' })
     ctx.systemPrompt.tools(() => ({ schemas: [{ name: 't', description: 'tool', parameters: { type: 'object', properties: {} } }] }))
@@ -688,6 +762,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     ctx.systemPrompt.context({ name: 'empty', order: 0, text: '' })
     expect(renderContextSnapshot(await ctx.systemPrompt.assemble())).toBe('')
@@ -711,6 +786,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     let changeCount = 0
@@ -729,6 +805,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
     let changeCount = 0
     ctx.on('system-prompt/change', () => void changeCount++)
@@ -742,6 +819,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     const fiber = await ctx.plugin(Object.assign((inner: Context) => {
@@ -757,6 +835,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     const dispose = ctx.systemPrompt.section({ name: 'direct', order: 0, text: 'direct section' })
@@ -774,6 +853,7 @@ describe('SystemPrompt', () => {
     const ctx = new Context()
     await ctx.plugin(PersistedSessionDataService)
     await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(FeatureService)
     await ctx.plugin(SystemPrompt)
 
     const dispose = ctx.systemPrompt.tools(() => ({ schemas: [{ name: 'direct-tool', description: '', parameters: {} }] }))
@@ -788,6 +868,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       let changeCount = 0
       ctx.on('system-prompt/change', () => void changeCount++)
@@ -808,6 +889,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       let added = false
       ctx.systemPrompt.variable('first', () => {
@@ -828,6 +910,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.variable('model', () => 'm1')
       expect(() => ctx.systemPrompt.variable('model', () => 'm2'))
@@ -842,6 +925,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt, { personaPrefix: 'You run on {{model}} in {{cwd}}.' })
       ctx.systemPrompt.variable('model', () => 'deepseek-v4')
       ctx.systemPrompt.variable('cwd', () => '/work')
@@ -859,6 +943,7 @@ describe('SystemPrompt', () => {
       try {
         await ctx.plugin(PersistedSessionDataService)
         await ctx.plugin(SessionProjectionRegistry)
+        await ctx.plugin(FeatureService)
         await ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, personaPrefix: '{{model}}' })
         ctx.systemPrompt.variable('model', () => 'actual-model')
         const text = '{{item}} {{model}} {{ model }} {{nested{{item}}}}'
@@ -874,6 +959,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.section({ name: 's', order: 0, text: '{{extra}}' })
       ctx.on('system-prompt/assemble', async (assembly: PromptPresentation, _context, next) => {
@@ -887,6 +973,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.section({ name: 'persona', order: 0, text: 'on {{modle}}' })
       ctx.systemPrompt.variable('model', () => 'm')
@@ -959,6 +1046,7 @@ describe('SystemPrompt', () => {
       const ctx = new Context()
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
+      await ctx.plugin(FeatureService)
       await ctx.plugin(SystemPrompt)
       ctx.systemPrompt.section({ name: 's', order: 0, text: '{{constructor}}' })
       ctx.systemPrompt.variable('constructor', () => 'own-value')

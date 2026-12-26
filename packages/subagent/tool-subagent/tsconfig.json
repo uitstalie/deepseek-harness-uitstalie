@@ -24,6 +24,9 @@
       "path": "../../core/agent"
     },
     {
+      "path": "../../core/feature"
+    },
+    {
       "path": "../../preset/agent-preset-registry"
     },
     {

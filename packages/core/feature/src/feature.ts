@@ -16,6 +16,10 @@ export const FEATURE_NAMES = [
   'agentInstructions',
   'toolPairRepair',
   'compactionUnload',
+  'signalDiscipline',
+  'workspaceRole',
+  'subagentPresetDefault',
+  'headlessPolicy',
 ] as const
 
 /** One defined feature name. */
@@ -72,6 +76,30 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     runtimeDefault: true,
     settingsKey: 'feature.compactionUnload',
     summary: 'The closed-turn tool-result unloading pass in basic compaction.',
+  }),
+  signalDiscipline: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.signalDiscipline',
+    summary: 'The harness-owned hard-boundary and signal-discipline prompt sections.',
+  }),
+  workspaceRole: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.workspaceRole',
+    summary: 'The durable Workspace role driving Agent role, the commander default preset, and the client Workspace projection.',
+  }),
+  subagentPresetDefault: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.subagentPresetDefault',
+    summary: 'The subagent-slim default and empty-allowlist selection in the delegated-agent tool.',
+  }),
+  headlessPolicy: Object.freeze({
+    built: true,
+    runtimeDefault: true,
+    settingsKey: 'feature.headlessPolicy',
+    summary: 'The headless --policy flag and config field selecting tool-policy profiles.',
   }),
 })
 

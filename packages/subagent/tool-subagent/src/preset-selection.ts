@@ -31,13 +31,24 @@ export interface PresetSelectionRequest {
 
 /** Validates configured choices and resolves model input against the allowlist. */
 export class SubagentPresetSelection {
-  constructor(private readonly config: PresetSelectionConfig) {
+  /**
+   * @param config - deployment choices for this tool instance.
+   * @param defaultSelection - whether the empty-allowlist default selection
+   *   (`feature.subagentPresetDefault`) is active; omitted keeps the upstream
+   *   inheritance/default rules.
+   */
+  constructor(private readonly config: PresetSelectionConfig, private readonly defaultSelection = false) {
     const { agentPreset, allowedAgentPresets } = config
     if (allowedAgentPresets === undefined) return
     if (new Set(allowedAgentPresets).size !== allowedAgentPresets.length) {
       throw new Error('tool-subagent: allowedAgentPresets contains duplicate preset ids')
     }
-    if (agentPreset !== undefined && allowedAgentPresets.length > 0 && !allowedAgentPresets.includes(agentPreset)) {
+    if (!this.defaultSelection && allowedAgentPresets.length === 0) {
+      throw /* plain-error: legacy */ new Error('tool-subagent: allowedAgentPresets must name at least one preset')
+    }
+    if (agentPreset !== undefined
+      && (this.defaultSelection ? allowedAgentPresets.length > 0 : true)
+      && !allowedAgentPresets.includes(agentPreset)) {
       throw /* plain-error: legacy */ new Error('tool-subagent: agentPreset must be included in a non-empty allowedAgentPresets')
     }
   }
@@ -49,6 +60,7 @@ export class SubagentPresetSelection {
 
   /** Preset ids advertised in the model parameter; empty keeps the parameter out of the schema. */
   get choices(): readonly string[] | undefined {
+    if (!this.defaultSelection) return this.config.allowedAgentPresets
     return this.config.allowedAgentPresets === undefined || this.config.allowedAgentPresets.length === 0
       ? undefined
       : this.config.allowedAgentPresets
@@ -56,6 +68,12 @@ export class SubagentPresetSelection {
 
   /** Model-visible selection and default guidance. */
   get description(): string {
+    if (!this.defaultSelection) {
+      const fallback = this.config.agentPreset === undefined
+        ? "Omit to inherit the parent agent's current preset."
+        : `Omit to use ${this.config.agentPreset}.`
+      return `Agent preset for this child. ${fallback}`
+    }
     const fallback = this.config.agentPreset ?? DEFAULT_AGENT_PRESET
     return `Agent preset for this child. Set it when an allowed preset fits the task better than the default; omit to use ${fallback}.`
   }
@@ -66,7 +84,7 @@ export class SubagentPresetSelection {
    * @returns Guidance text, or undefined when no allowlist offers a choice.
    */
   guidance(toolName: string): string | undefined {
-    if (this.choices === undefined) return undefined
+    if (!this.defaultSelection || this.choices === undefined) return undefined
     return `When calling \`${toolName}\`, consider whether one of the allowed agent presets fits the task better than the default; if so, set \`agent_preset\` to that preset's id.`
   }
 
@@ -94,6 +112,7 @@ export class SubagentPresetSelection {
     const id = request.agent_preset
     if (id === undefined) {
       if (this.config.agentPreset !== undefined) return this.config.agentPreset
+      if (!this.defaultSelection) return undefined
       return independent && this.config.allowedAgentPresets !== undefined ? DEFAULT_AGENT_PRESET : undefined
     }
     if (this.choices === undefined) {

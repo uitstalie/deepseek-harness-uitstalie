@@ -2,6 +2,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { brandString } from '@deepseek-ai/dsh-brand'
+import type {} from '@deepseek-ai/dsh-feature'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { EnvironmentId, WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -49,6 +50,11 @@ export class WorkspaceCommands {
   /** @param ctx - Host context containing the Workspace registry. */
   constructor(private readonly ctx: Context) {}
 
+  /** Whether the durable Workspace role is projected to Remote consumers. */
+  private roleEnabled(): boolean {
+    return this.ctx.get('feature')?.isEnabled('workspaceRole') === true
+  }
+
   /**
    * Create or resolve one Workspace over an existing directory.
    * @param request - directory path to register.
@@ -59,10 +65,10 @@ export class WorkspaceCommands {
       try {
         const existing = await this.ctx.workspaceRegistry.resolveByPath(request.path)
         if (existing !== undefined) {
-          return { workspace: workspaceView(existing, this.ctx.workspaceRegistry.environments), created: false }
+          return { workspace: workspaceView(existing, this.ctx.workspaceRegistry.environments, this.roleEnabled()), created: false }
         }
         const workspace = await this.ctx.workspaceRegistry.create(request.path)
-        return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments), created: true }
+        return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments, this.roleEnabled()), created: true }
       } catch (error) {
         if (remoteErrorOf(error) !== undefined) throw error
         throw new RemoteError(
@@ -88,7 +94,7 @@ export class WorkspaceCommands {
     return this.enqueue(async () => {
       const workspace = this.requireWorkspace(request.workspaceId)
       if (title !== workspace.title) await workspace.setTitle(title)
-      return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments) }
+      return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments, this.roleEnabled()) }
     })
   }
 
@@ -195,7 +201,7 @@ export class WorkspaceCommands {
         { cause: error },
       )
     }
-    return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments) }
+    return { workspace: workspaceView(workspace, this.ctx.workspaceRegistry.environments, this.roleEnabled()) }
   }
 
   /**
