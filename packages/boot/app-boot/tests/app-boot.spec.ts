@@ -744,6 +744,8 @@ describe('installFailLoud', () => {
 describe('auditStartupEntries', () => {
   const requiredIds = [
     'agent-loop',
+    'credentials',
+    'session-persistence-jsonl',
     'webserver',
     'web-runtime',
     'modules',

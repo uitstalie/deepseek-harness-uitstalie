@@ -37,32 +37,32 @@ export interface StoreRulesRemoteConfig {
  * A Remote method receives its arguments from the browser, so the workspace is
  * looked up by identity in the Host's own registry; the caller never supplies a
  * path and cannot name a directory the Host does not own.
- * @param workspace - the resolved workspace, or undefined when the id is unknown.
+ * @param root - the resolved workspace's main directory, or undefined when the id is unknown.
  * @param workspaceId - the id the caller asked for, echoed in the refusal.
  * @returns the canonical absolute workspace root.
  * @throws {RemoteError} `store/unknown-workspace` when the Host has no such workspace.
  */
-export function workspaceRootOf(workspace: Pick<Workspace, 'path'> | undefined, workspaceId: string): string {
-  if (workspace === undefined) {
+export function workspaceRootOf(root: string | undefined, workspaceId: string): string {
+  if (root === undefined) {
     throw new RemoteError('store/unknown-workspace', `"${workspaceId}" is not a workspace of this Host`, { workspaceId })
   }
-  return resolve(workspace.path)
+  return resolve(root)
 }
 
 /**
  * The `.dsh` store root of one resolved workspace.
- * @param workspace - the resolved workspace, or undefined when the id is unknown.
+ * @param root - the resolved workspace's main directory, or undefined when the id is unknown.
  * @param workspaceId - the id the caller asked for, echoed in the refusal.
  * @param directoryName - store directory name; defaults to `.dsh`.
  * @returns the canonical `.dsh` root.
  * @throws {RemoteError} `store/unknown-workspace` when the Host has no such workspace.
  */
 export function storeRootOfWorkspace(
-  workspace: Pick<Workspace, 'path'> | undefined,
+  root: string | undefined,
   workspaceId: string,
   directoryName = '.dsh',
 ): string {
-  return join(workspaceRootOf(workspace, workspaceId), directoryName)
+  return join(workspaceRootOf(root, workspaceId), directoryName)
 }
 
 /**
@@ -104,6 +104,13 @@ export default class StoreRulesRemote extends TypertRemoteService {
     return this.ctx.workspaceRegistry.get(WorkspaceId(workspaceId))
   }
 
+  private workspaceRootOf(workspaceId: string): string | undefined {
+    const workspace = this.workspaceOf(workspaceId)
+    return workspace === undefined
+      ? undefined
+      : this.ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
+  }
+
   /**
    * List the rules of one workspace.
    *
@@ -117,7 +124,7 @@ export default class StoreRulesRemote extends TypertRemoteService {
    */
   @Remote
   async listRules(workspaceId: string, signal: AbortSignal): Promise<StoreRulesListing> {
-    const workspaceRoot = workspaceRootOf(this.workspaceOf(workspaceId), workspaceId)
+    const workspaceRoot = workspaceRootOf(this.workspaceRootOf(workspaceId), workspaceId)
     const scan = await this.ctx.dshStore.scanRules(workspaceRoot, {
       maxSourceBytes: this.maxRuleBytes,
       signal,
@@ -139,7 +146,7 @@ export default class StoreRulesRemote extends TypertRemoteService {
    */
   @Remote
   async readRule(workspaceId: string, path: string, signal: AbortSignal): Promise<StoreRuleText> {
-    const workspaceRoot = workspaceRootOf(this.workspaceOf(workspaceId), workspaceId)
+    const workspaceRoot = workspaceRootOf(this.workspaceRootOf(workspaceId), workspaceId)
     const normalized = this.ctx.dshStore.normalizePath(path)
     if (!this.ctx.dshStore.isRulesPath(normalized)) {
       throw new RemoteError('store/invalid-rule-path', `"${path}" is not a path below rules/`, { path })

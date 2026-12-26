@@ -42,7 +42,7 @@ async function setup(tasks: ScheduleTask[], options: Parameters<typeof harness>[
     tasks[tasks.findIndex(item => item.record.id === next.record.id)] = next
   })
   const runtime = new ScheduleRuntime(test.ctx, () => tasks, work => work(), commit, () => {}, LIMITS,
-    test.resolveAgent, () => test.ctx.get('sessionController'))
+    test.resolveAgent, () => test.ctx.get('sessionController'), async () => undefined)
   runtimes.push(runtime)
   return { ...test, agents, commit, runtime }
 }

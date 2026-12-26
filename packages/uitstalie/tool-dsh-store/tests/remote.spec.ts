@@ -27,8 +27,8 @@ test('refuses a workspace identity the host does not know', () => {
 
 test('resolves the store directory of a known workspace', () => {
   const alpha = resolve('/work/alpha')
-  expect(workspaceRootOf({ path: alpha }, 'alpha-id')).toBe(alpha)
-  expect(storeRootOfWorkspace({ path: alpha }, 'alpha-id')).toBe(join(alpha, '.dsh'))
+  expect(workspaceRootOf(alpha, 'alpha-id')).toBe(alpha)
+  expect(storeRootOfWorkspace(alpha, 'alpha-id')).toBe(join(alpha, '.dsh'))
 })
 
 test('strips the store prefix from a loader display path', () => {

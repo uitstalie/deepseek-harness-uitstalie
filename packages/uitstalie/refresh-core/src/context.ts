@@ -60,20 +60,28 @@ export async function resolveCallerWorkspace(
   if (registry === undefined) return undefined
   const all = registry.list()
   const accounted = all.find(workspace => workspace.sessionIds.some(id => String(id) === String(session.id)))
-  if (accounted !== undefined) return { id: String(accounted.id), path: accounted.path }
+  if (accounted !== undefined) {
+    return {
+      id: String(accounted.id),
+      path: registry.environments.mainDirectory(accounted.defaultEnvironmentId),
+    }
+  }
   const cwd = session.header.cwd
   if (cwd === undefined) return undefined
   const fs = ctx.get('fs')
   if (fs === undefined) {
-    const match = all.find(workspace => workspace.path === cwd)
-    return match === undefined ? undefined : { id: String(match.id), path: match.path }
+    const match = all.find(workspace => registry.environments.mainDirectory(workspace.defaultEnvironmentId) === cwd)
+    return match === undefined ? undefined : { id: String(match.id), path: registry.environments.mainDirectory(match.defaultEnvironmentId) }
   }
   try {
     const cwdTarget = await fs.resolve(cwd, signal === undefined ? {} : { signal })
     for (const workspace of all) {
-      const workspaceTarget = await fs.resolve(workspace.path, signal === undefined ? {} : { signal })
+      const workspaceTarget = await fs.resolve(
+        registry.environments.mainDirectory(workspace.defaultEnvironmentId),
+        signal === undefined ? {} : { signal },
+      )
       if (workspaceTarget.targetKey === cwdTarget.targetKey) {
-        return { id: String(workspace.id), path: workspace.path }
+        return { id: String(workspace.id), path: registry.environments.mainDirectory(workspace.defaultEnvironmentId) }
       }
     }
   } catch (error: unknown) {

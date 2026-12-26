@@ -35,7 +35,7 @@ import {
 } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { AgentLoopTestHarness } from '@deepseek-ai/dsh-agent-loop-testkit'
 import type { ToolExecutionResult, ToolExecutionSuccess } from '@deepseek-ai/dsh-tools'
-import type { Workspace, WorkspaceId } from '@deepseek-ai/dsh-workspace'
+import type { EnvironmentId, Workspace, WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceId as brandWorkspaceId } from '@deepseek-ai/dsh-workspace'
 import Dafeiyu from '@deepseek-ai/dsh-dafeiyu'
 import * as WorkspaceTools from '../src/api.ts'
@@ -75,6 +75,8 @@ export class TestSessionQueryEngine extends SessionQueryEngine {
 /** One in-memory registered workspace; durability is the registry's concern, not this toolset's. */
 export class TestWorkspace implements Workspace {
   readonly createdAt: string
+  /** Environment identity whose main directory is this workspace's path. */
+  readonly defaultEnvironmentId: EnvironmentId
 
   /**
    * @param id - stable workspace id.
@@ -89,6 +91,7 @@ export class TestWorkspace implements Workspace {
     public sessionIds: SessionIdValue[],
   ) {
     this.createdAt = new Date().toISOString()
+    this.defaultEnvironmentId = `env-${String(id)}` as EnvironmentId
   }
 
   /** Display title. */
@@ -150,6 +153,15 @@ export class TestWorkspaceRegistry {
   archivedSessionIds: SessionIdValue[] = []
 
   private readonly workspaces: Workspace[] = []
+
+  /** Environment lookup the production workspace helper reads. */
+  readonly environments = {
+    mainDirectory: (environmentId: EnvironmentId): string => {
+      const workspace = this.workspaces.find(candidate => candidate.defaultEnvironmentId === environmentId)
+      if (workspace === undefined) throw new Error(`unknown environment ${String(environmentId)}`)
+      return (workspace as TestWorkspace).path
+    },
+  }
 
   /**
    * Register one workspace.

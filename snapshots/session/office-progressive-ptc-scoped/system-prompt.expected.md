@@ -276,6 +276,7 @@ interface ToolArgsMap {
     justification?: string;
   } & Record<string, JsonValue>;
 }
+```
 
 interface ToolOutputMap {
   apply_patch: {
@@ -314,25 +315,137 @@ interface ToolOutputMap {
   grep: {
     matches: {
       path: string;
-      lineNumber: number;
-      line: string;
-    }[];
-    /** Ripgrep's diagnostics for what it could not search, present only when part of the search failed; the matches are everything ripgrep found in the paths it could search. Empty when ripgrep printed no diagnostics. */
-    incomplete?: string;
-  };
-  job_kill: {
-    outcome: "cancellation-requested" | "already-finished";
-    job: {
-      id: string;
-      kind: string;
-      label: string;
-      status: "running" | "stopping" | "completed" | "killed" | "failed";
-      detail?: string;
-      startedAt: number;
-      finishedAt?: number;
+      before: string | null;
+      after: string | null;
+    })[];
+  })[];
+  affectedPaths: string[];
+}>
+```
+
+Available `run_code` tool `create_goal`:
+
+Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say "goal"; not for single-turn work.
+```ts
+tools.create_goal: (args: {
+  /** The concrete completion objective inferred from the direct human request. */
+  objective: string;
+  /** Optional positive safe-integer limit on automatic continuation rounds. */
+  max_goal_rounds?: number;
+}) => Promise<{
+  goal: null;
+} | {
+  goal: {
+    id: string;
+    revision: number;
+    objective: string;
+    phase: "active" | "paused" | "blocked" | "complete";
+    roundsStarted: number;
+    maxGoalRounds: number;
+    blockedReason?: {
+      code: string;
+      message: string;
     };
   };
-  job_list: ({
+  activation: "armed" | "disarmed";
+}>
+```
+
+Available `run_code` tool `edit`:
+
+Edit an existing UTF-8 text file by replacing literal text.
+```ts
+tools.edit: (args: {
+  /** Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments. */
+  file_path: string;
+  /** Literal text to replace. */
+  old_string: string;
+  /** Literal replacement text. Use an empty string to delete the match. */
+  new_string: string;
+  /** Replace all matches. Defaults to false; when false, old_string must appear exactly once. */
+  replace_all?: boolean;
+}) => Promise<{
+  /** Canonical absolute path in the filesystem execution world. */
+  path: string;
+  before: string;
+  after: string;
+}>
+```
+
+Available `run_code` tool `get_goal`:
+
+Read the current session goal, including the id and revision that update_goal requires.
+```ts
+tools.get_goal: (args: Record<string, JsonValue>) => Promise<{
+  goal: null;
+} | {
+  goal: {
+    id: string;
+    revision: number;
+    objective: string;
+    phase: "active" | "paused" | "blocked" | "complete";
+    roundsStarted: number;
+    maxGoalRounds: number;
+    blockedReason?: {
+      code: string;
+      message: string;
+    };
+  };
+  activation: "armed" | "disarmed";
+}>
+```
+
+Available `run_code` tool `glob`:
+
+Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.
+```ts
+tools.glob: (args: {
+  /** Glob pattern to match file paths against (e.g. "**\/*.ts", "src/**\/*.test.js"). A pattern with no "/" matches the basename at any depth, so "*" and "*.ts" both search the whole tree; include a separator to anchor the depth. */
+  pattern: string;
+  /** Directory to search in. Defaults to the session workspace; a relative path resolves against it. */
+  path?: string;
+}) => Promise<{
+  root: string;
+  paths: string[];
+  /** Ripgrep's diagnostics for what it could not search, present only when part of the search failed; the paths are everything ripgrep found in the paths it could search. Empty when ripgrep printed no diagnostics. */
+  incomplete?: string;
+}>
+```
+
+Available `run_code` tool `grep`:
+
+Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved.
+```ts
+tools.grep: (args: {
+  /** Regular expression to search for (ripgrep syntax). */
+  pattern: string;
+  /** File or directory to search. Defaults to the session workspace; a relative path resolves against it. */
+  path?: string;
+  /** One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported. */
+  include?: string;
+}) => Promise<{
+  matches: {
+    path: string;
+    lineNumber: number;
+    line: string;
+  }[];
+  /** Ripgrep's diagnostics for what it could not search, present only when part of the search failed; the matches are everything ripgrep found in the paths it could search. Empty when ripgrep printed no diagnostics. */
+  incomplete?: string;
+}>
+```
+
+Available `run_code` tool `job_kill`:
+
+Request cancellation of a running background job.
+```ts
+tools.job_kill: (args: {
+  /** Job id returned by the tool that started the background work. */
+  job_id: string;
+  /** Optional short reason, recorded in the log and forwarded to the job. */
+  reason?: string;
+}) => Promise<{
+  outcome: "cancellation-requested" | "already-finished";
+  job: {
     id: string;
     kind: string;
     label: string;
@@ -340,27 +453,46 @@ interface ToolOutputMap {
     detail?: string;
     startedAt: number;
     finishedAt?: number;
-  })[];
-  job_output: {
-    text: string;
-    job: {
-      id: string;
-      kind: string;
-      label: string;
-      status: "running" | "stopping" | "completed" | "killed" | "failed";
-      detail?: string;
-      startedAt: number;
-      finishedAt?: number;
-    };
   };
-  list_agents: {
-    running: number;
-    limit: number;
-    agents: ({
-      name: string;
-      status: "running" | "inactive" | "corrupt" | "unsupported" | "unavailable";
-      description?: string;
-    })[];
+}>
+```
+
+Available `run_code` tool `job_list`:
+
+List your background jobs (running and finished) with their ids, kinds, and statuses.
+```ts
+tools.job_list: (args: Record<string, JsonValue>) => Promise<({
+  id: string;
+  kind: string;
+  label: string;
+  status: "running" | "stopping" | "completed" | "killed" | "failed";
+  detail?: string;
+  startedAt: number;
+  finishedAt?: number;
+})[]>
+```
+
+Available `run_code` tool `job_output`:
+
+Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.
+```ts
+tools.job_output: (args: {
+  /** Job id returned by the tool that started the background work. */
+  job_id: string;
+  /** Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false. */
+  wait?: boolean;
+  /** Max wait in milliseconds with wait: true. Defaults to and is capped by configuration. */
+  timeout_ms?: number;
+}) => Promise<{
+  text: string;
+  job: {
+    id: string;
+    kind: string;
+    label: string;
+    status: "running" | "stopping" | "completed" | "killed" | "failed";
+    detail?: string;
+    startedAt: number;
+    finishedAt?: number;
   };
   load_workspace_dependencies: {
     python: string;
@@ -395,18 +527,224 @@ interface ToolOutputMap {
   session_trace: string;
   skill: {
     name: string;
-    provider: string;
-    resourceBase?: {
-      kind: "directory";
-      path: string;
-      host?: string;
-    } | {
-      kind: "url";
-      url: string;
-    } | {
-      kind: "opaque";
-      description: string;
+    status: "running" | "inactive" | "corrupt" | "unsupported" | "unavailable";
+    description?: string;
+  })[];
+}>
+```
+
+Available `run_code` tool `load_workspace_dependencies`:
+
+Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.
+```ts
+tools.load_workspace_dependencies: (args: Record<string, JsonValue>) => Promise<{
+  python: string;
+  /** Absent when the payload ships no Node.js. */
+  node?: string;
+  /** Absent when the payload ships no pnpm. */
+  pnpm?: string;
+  pythonPackages: string;
+  /** Absent when the payload ships no Node.js. */
+  nodePackages?: string;
+  /** Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions. */
+  pythonDistributions: Record<string, JsonValue>;
+}>
+```
+
+Available `run_code` tool `read`:
+
+Read a UTF-8 text file and return line-numbered content.
+```ts
+tools.read: (args: {
+  /** Path to read, resolved by the filesystem backend. */
+  file_path: string;
+  /** 1-based first line to return. Defaults to 1. */
+  offset?: number;
+  /** Maximum number of lines to return. Defaults to 2000. */
+  limit?: number;
+}) => Promise<{
+  /** Canonical absolute path in the filesystem execution world. */
+  path: string;
+  offset: number;
+  lines: {
+    number: number;
+    text: string;
+  }[];
+  totalLines: number;
+}>
+```
+
+Available `run_code` tool `read_image`:
+
+Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.
+```ts
+tools.read_image: (args: {
+  /** Path to the image file, resolved by the filesystem backend. */
+  file_path: string;
+}) => Promise<Image>
+```
+
+Available `run_code` tool `send_message`:
+
+Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.
+```ts
+tools.send_message: (args: {
+  /** The name of another agent in your subagent tree, as shown by list_agents. */
+  agent: string;
+  /** The message to deliver to the agent. */
+  message: string;
+}) => Promise<{
+  messageId: string;
+}>
+```
+
+Available `run_code` tool `skill`:
+
+Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.
+```ts
+tools.skill: (args: {
+  /** The exact skill name from the available skills list. */
+  name: string;
+}) => Promise<{
+  name: string;
+  provider: string;
+  resourceBase?: {
+    kind: "directory";
+    path: string;
+    host?: string;
+  } | {
+    kind: "url";
+    url: string;
+  } | {
+    kind: "opaque";
+    description: string;
+  };
+  content: string;
+}>
+```
+
+Available `run_code` tool `subagent`:
+
+Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
+```ts
+tools.subagent: (args: {
+  /** A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request. */
+  description: string;
+  /** Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on. */
+  name?: string;
+  /** The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs. */
+  prompt: string;
+}) => Promise<{
+  kind: "activation";
+  name: string;
+}>
+```
+
+Available `run_code` tool `subagent_fork`:
+
+Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
+```ts
+tools.subagent_fork: (args: {
+  /** A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request. */
+  description: string;
+  /** Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on. */
+  name?: string;
+  /** The task for the subagent. Include any new instructions or context from the current step that it needs. */
+  prompt: string;
+}) => Promise<{
+  kind: "activation";
+  name: string;
+}>
+```
+
+Available `run_code` tool `todo_write`:
+
+Record and update a task list to plan multi-step work and show progress; skip it for trivial single-step tasks. Add one todo per concrete step before you start. While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. Mark each todo `completed` as soon as it is done.
+```ts
+tools.todo_write: (args: {
+  /** The COMPLETE task list, replacing any previous list. */
+  todos: ({
+    /** What the task is — a short imperative line. */
+    content: string;
+    /** pending (not started) | in_progress (now) | completed (done). */
+    status: "pending" | "in_progress" | "completed";
+  })[];
+}) => Promise<{
+  todos: ({
+    content: string;
+    status: "pending" | "in_progress" | "completed";
+  })[];
+  counts: {
+    pending: number;
+    inProgress: number;
+    completed: number;
+  };
+}>
+```
+
+Available `run_code` tool `update_goal`:
+
+Update the current goal.
+```ts
+tools.update_goal: (args: {
+  /** Exact id returned by get_goal. */
+  goal_id: string;
+  /** Exact positive revision returned by get_goal. */
+  revision: number;
+  /** edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count. */
+  action: "edit" | "pause" | "resume" | "complete" | "blocked";
+  /** Replacement objective; valid only with action edit. */
+  objective?: string;
+  /** Replacement cap; valid only with action edit. */
+  max_goal_rounds?: number;
+  /** Required only with action blocked: the concrete condition that persisted across rounds and blocks progress. */
+  blocked_reason?: string;
+}) => Promise<{
+  goal: null;
+} | {
+  goal: {
+    id: string;
+    revision: number;
+    objective: string;
+    phase: "active" | "paused" | "blocked" | "complete";
+    roundsStarted: number;
+    maxGoalRounds: number;
+    blockedReason?: {
+      code: string;
+      message: string;
     };
+  };
+  activation: "armed" | "disarmed";
+}>
+```
+
+Available `run_code` tool `wait_agent`:
+
+Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.
+```ts
+tools.wait_agent: (args: {
+  /** Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000. */
+  timeout_ms?: number;
+}) => Promise<{
+  timedOut: boolean;
+}>
+```
+
+Available `run_code` tool `web_fetch`:
+
+Fetch the content of a specific HTTP(S) URL and return it decoded to text.
+```ts
+tools.web_fetch: (args: {
+  /** The HTTP(S) URL to fetch. */
+  url: string;
+}) => Promise<{
+  url: string;
+  statusCode: number;
+  body: {
+    kind: "html";
+    content: string;
+  } | {
+    kind: "text";
     content: string;
   };
   subagent: {
@@ -463,16 +801,22 @@ interface ToolOutputMap {
   };
 }
 
-type ToolName = keyof ToolOutputMap
+Available `run_code` tool `write`:
 
-declare class ToolCallError extends Error {
-  readonly name: "ToolCallError";
-  readonly toolName: ToolName;
-}
-
-declare const tools: {
-  [K in ToolName]: (args: ToolArgsMap[K]) => Promise<ToolOutputMap[K]>;
-}
+Create or fully replace a UTF-8 text file.
+```ts
+tools.write: (args: {
+  /** Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments. */
+  file_path: string;
+  /** Full UTF-8 text content to write. */
+  content: string;
+}) => Promise<{
+  /** Canonical absolute path in the filesystem execution world. */
+  path: string;
+  operation: "create" | "update";
+  before: string | null;
+  after: string;
+}>
 ```
 
 <!-- system/message change 1 -->
@@ -746,26 +1090,32 @@ interface ToolArgsMap {
     justification?: string;
   } & Record<string, JsonValue>;
 }
+```
 
-interface ToolOutputMap {
-  apply_patch: {
-    phase: "commit";
-    cancelled: boolean;
-    operations: ({
-      index: number;
-      kind: "add" | "update" | "delete" | "move";
+Available `run_code` tool `apply_patch`:
+
+Create, update, delete, or move UTF-8 text files with one patch; prefer it over multiple edit calls when a change spans several files or separated regions.
+```ts
+tools.apply_patch: (args: {
+  /** Patch text: start with *** Begin Patch and end with *** End Patch. Use *** Add File: path with + lines; *** Update File: path, optionally followed by *** Move to: path, with @@ or @@ context and space-prefixed context, + added, or - removed lines; *** End of File anchors the last hunk to the file end. Use *** Delete File: path to delete. Paths are relative to the Session working directory. */
+  input: string;
+}) => Promise<{
+  phase: "commit";
+  cancelled: boolean;
+  operations: ({
+    index: number;
+    kind: "add" | "update" | "delete" | "move";
+    path: string;
+    destination?: string;
+    patchLine: number;
+    status: "completed" | "failed" | "unknown" | "skipped";
+    code?: string;
+    message?: string;
+    hunkLine?: number;
+    changes?: ({
       path: string;
-      destination?: string;
-      patchLine: number;
-      status: "completed" | "failed" | "unknown" | "skipped";
-      code?: string;
-      message?: string;
-      hunkLine?: number;
-      changes?: ({
-        path: string;
-        before: string | null;
-        after: string | null;
-      })[];
+      before: string | null;
+      after: string | null;
     })[];
     affectedPaths: string[];
   };
@@ -777,48 +1127,92 @@ interface ToolOutputMap {
     file: string;
     format: "pdf" | "docx" | "odt" | "txt" | "xlsx" | "ods" | "csv" | "pptx" | "odp";
     bytes: number;
-    /** Page count the converter reports for the output. */
-    pageCount?: number;
-    missingFonts: string[];
-  };
-  document_recalculate: {
-    operation: "recalculate";
-    /** Canonical absolute input path. */
-    path: string;
-    /** Absolute path of the temporary output file. */
-    file: string;
-    format: "xlsx" | "ods";
-    bytes: number;
-    /** Page count the converter reports for the output. */
-    pageCount?: number;
-    missingFonts: string[];
-  };
-  document_render: {
-    operation: "render";
-    /** Canonical absolute input path. */
-    path: string;
-    /** Pages or slides of a document, or visible worksheets. */
-    pageCount: number;
-    dpi: number;
-    images: ({
-      page?: number;
-      sheet?: string;
-      range?: string;
-      attachmentId: string;
-      mediaType: "image/png" | "image/jpeg" | "image/webp";
-      bytes: number;
+    width: number;
+    height: number;
+    originalDimensions?: {
       width: number;
       height: number;
-      originalDimensions?: {
-        width: number;
-        height: number;
-      };
-    })[];
-    missingFonts: string[];
-    renderer: "libreoffice" | "poppler";
+    };
+  })[];
+  missingFonts: string[];
+  renderer: "libreoffice" | "poppler";
+}>
+```
+
+Available `run_code` tool `edit`:
+
+Edit an existing UTF-8 text file by replacing literal text.
+```ts
+tools.edit: (args: {
+  /** Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments. */
+  file_path: string;
+  /** Literal text to replace. */
+  old_string: string;
+  /** Literal replacement text. Use an empty string to delete the match. */
+  new_string: string;
+  /** Replace all matches. Defaults to false; when false, old_string must appear exactly once. */
+  replace_all?: boolean;
+}) => Promise<{
+  /** Canonical absolute path in the filesystem execution world. */
+  path: string;
+  before: string;
+  after: string;
+}>
+```
+
+Available `run_code` tool `get_goal`:
+
+Read the current session goal, including the id and revision that update_goal requires.
+```ts
+tools.get_goal: (args: Record<string, JsonValue>) => Promise<{
+  goal: null;
+} | {
+  goal: {
+    id: string;
+    revision: number;
+    objective: string;
+    phase: "active" | "paused" | "blocked" | "complete";
+    roundsStarted: number;
+    maxGoalRounds: number;
+    blockedReason?: {
+      code: string;
+      message: string;
+    };
   };
-  edit: {
-    /** Canonical absolute path in the filesystem execution world. */
+  activation: "armed" | "disarmed";
+}>
+```
+
+Available `run_code` tool `glob`:
+
+Find files, not directories, whose paths match a glob pattern, including hidden and ignored files. Returns up to 100 paths in modification-time order; a larger result keeps the first paths and reports where the complete list was saved.
+```ts
+tools.glob: (args: {
+  /** Glob pattern to match file paths against (e.g. "**\/*.ts", "src/**\/*.test.js"). A pattern with no "/" matches the basename at any depth, so "*" and "*.ts" both search the whole tree; include a separator to anchor the depth. */
+  pattern: string;
+  /** Directory to search in. Defaults to the session workspace; a relative path resolves against it. */
+  path?: string;
+}) => Promise<{
+  root: string;
+  paths: string[];
+  /** Ripgrep's diagnostics for what it could not search, present only when part of the search failed; the paths are everything ripgrep found in the paths it could search. Empty when ripgrep printed no diagnostics. */
+  incomplete?: string;
+}>
+```
+
+Available `run_code` tool `grep`:
+
+Search file contents with a ripgrep regular expression. Returns matching lines with line numbers, grouped by file. Returns up to 250 matches; a larger result reports where the complete match list was saved.
+```ts
+tools.grep: (args: {
+  /** Regular expression to search for (ripgrep syntax). */
+  pattern: string;
+  /** File or directory to search. Defaults to the session workspace; a relative path resolves against it. */
+  path?: string;
+  /** One glob filter for which files to search (e.g. "*.ts", "*.{js,jsx}"). Not a list; negation is not supported. */
+  include?: string;
+}) => Promise<{
+  matches: {
     path: string;
     before: string;
     after: string;
@@ -858,27 +1252,46 @@ interface ToolOutputMap {
     detail?: string;
     startedAt: number;
     finishedAt?: number;
-  })[];
-  job_output: {
-    text: string;
-    job: {
-      id: string;
-      kind: string;
-      label: string;
-      status: "running" | "stopping" | "completed" | "killed" | "failed";
-      detail?: string;
-      startedAt: number;
-      finishedAt?: number;
-    };
   };
-  list_agents: {
-    running: number;
-    limit: number;
-    agents: ({
-      name: string;
-      status: "running" | "inactive" | "corrupt" | "unsupported" | "unavailable";
-      description?: string;
-    })[];
+}>
+```
+
+Available `run_code` tool `job_list`:
+
+List your background jobs (running and finished) with their ids, kinds, and statuses.
+```ts
+tools.job_list: (args: Record<string, JsonValue>) => Promise<({
+  id: string;
+  kind: string;
+  label: string;
+  status: "running" | "stopping" | "completed" | "killed" | "failed";
+  detail?: string;
+  startedAt: number;
+  finishedAt?: number;
+})[]>
+```
+
+Available `run_code` tool `job_output`:
+
+Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.
+```ts
+tools.job_output: (args: {
+  /** Job id returned by the tool that started the background work. */
+  job_id: string;
+  /** Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false. */
+  wait?: boolean;
+  /** Max wait in milliseconds with wait: true. Defaults to and is capped by configuration. */
+  timeout_ms?: number;
+}) => Promise<{
+  text: string;
+  job: {
+    id: string;
+    kind: string;
+    label: string;
+    status: "running" | "stopping" | "completed" | "killed" | "failed";
+    detail?: string;
+    startedAt: number;
+    finishedAt?: number;
   };
   load_workspace_dependencies: {
     python: string;
@@ -913,18 +1326,224 @@ interface ToolOutputMap {
   session_trace: string;
   skill: {
     name: string;
-    provider: string;
-    resourceBase?: {
-      kind: "directory";
-      path: string;
-      host?: string;
-    } | {
-      kind: "url";
-      url: string;
-    } | {
-      kind: "opaque";
-      description: string;
+    status: "running" | "inactive" | "corrupt" | "unsupported" | "unavailable";
+    description?: string;
+  })[];
+}>
+```
+
+Available `run_code` tool `load_workspace_dependencies`:
+
+Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.
+```ts
+tools.load_workspace_dependencies: (args: Record<string, JsonValue>) => Promise<{
+  python: string;
+  /** Absent when the payload ships no Node.js. */
+  node?: string;
+  /** Absent when the payload ships no pnpm. */
+  pnpm?: string;
+  pythonPackages: string;
+  /** Absent when the payload ships no Node.js. */
+  nodePackages?: string;
+  /** Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions. */
+  pythonDistributions: Record<string, JsonValue>;
+}>
+```
+
+Available `run_code` tool `read`:
+
+Read a UTF-8 text file and return line-numbered content.
+```ts
+tools.read: (args: {
+  /** Path to read, resolved by the filesystem backend. */
+  file_path: string;
+  /** 1-based first line to return. Defaults to 1. */
+  offset?: number;
+  /** Maximum number of lines to return. Defaults to 2000. */
+  limit?: number;
+}) => Promise<{
+  /** Canonical absolute path in the filesystem execution world. */
+  path: string;
+  offset: number;
+  lines: {
+    number: number;
+    text: string;
+  }[];
+  totalLines: number;
+}>
+```
+
+Available `run_code` tool `read_image`:
+
+Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.
+```ts
+tools.read_image: (args: {
+  /** Path to the image file, resolved by the filesystem backend. */
+  file_path: string;
+}) => Promise<Image>
+```
+
+Available `run_code` tool `send_message`:
+
+Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.
+```ts
+tools.send_message: (args: {
+  /** The name of another agent in your subagent tree, as shown by list_agents. */
+  agent: string;
+  /** The message to deliver to the agent. */
+  message: string;
+}) => Promise<{
+  messageId: string;
+}>
+```
+
+Available `run_code` tool `skill`:
+
+Load the full instructions for a skill. Call it before acting on a task that names or clearly matches a skill in the session skill catalog.
+```ts
+tools.skill: (args: {
+  /** The exact skill name from the available skills list. */
+  name: string;
+}) => Promise<{
+  name: string;
+  provider: string;
+  resourceBase?: {
+    kind: "directory";
+    path: string;
+    host?: string;
+  } | {
+    kind: "url";
+    url: string;
+  } | {
+    kind: "opaque";
+    description: string;
+  };
+  content: string;
+}>
+```
+
+Available `run_code` tool `subagent`:
+
+Delegate a self-contained task to a subagent (a separate agent that works in its own context) to offload focused, independent work — research, a scoped implementation, an analysis — so it does not consume this conversation's context. The subagent returns its result, not its intermediate steps. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
+```ts
+tools.subagent: (args: {
+  /** A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request. */
+  description: string;
+  /** Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on. */
+  name?: string;
+  /** The complete, self-contained task for the subagent. It does not share this conversation's context, so include everything it needs. */
+  prompt: string;
+}) => Promise<{
+  kind: "activation";
+  name: string;
+}>
+```
+
+Available `run_code` tool `subagent_fork`:
+
+Delegate a task to a subagent that inherits this conversation through the last completed step, including earlier tool results in this turn. Use it for follow-up analysis, review, or other work that needs this context. This tool starts an independently managed subagent and immediately returns its name. If you are still online when it finishes, the runtime automatically delivers its completion notice. The notice includes the final answer unless the child sent you a message just before finishing. Use `send_message` to steer it while running or continue its conversation after it finishes.
+```ts
+tools.subagent_fork: (args: {
+  /** A short (3-5 word) description of the delegated task, for display. Use the language of the user's current request. */
+  description: string;
+  /** Optional short name for the subagent, unique among the subagents you create: lower-case letters, digits, and hyphens, starting with a letter, at most 32 characters; lead is reserved for the root agent. Omitted names default to agent-1, agent-2, and so on. */
+  name?: string;
+  /** The task for the subagent. Include any new instructions or context from the current step that it needs. */
+  prompt: string;
+}) => Promise<{
+  kind: "activation";
+  name: string;
+}>
+```
+
+Available `run_code` tool `todo_write`:
+
+Record and update a task list to plan multi-step work and show progress; skip it for trivial single-step tasks. Add one todo per concrete step before you start. While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. Mark each todo `completed` as soon as it is done.
+```ts
+tools.todo_write: (args: {
+  /** The COMPLETE task list, replacing any previous list. */
+  todos: ({
+    /** What the task is — a short imperative line. */
+    content: string;
+    /** pending (not started) | in_progress (now) | completed (done). */
+    status: "pending" | "in_progress" | "completed";
+  })[];
+}) => Promise<{
+  todos: ({
+    content: string;
+    status: "pending" | "in_progress" | "completed";
+  })[];
+  counts: {
+    pending: number;
+    inProgress: number;
+    completed: number;
+  };
+}>
+```
+
+Available `run_code` tool `update_goal`:
+
+Update the current goal.
+```ts
+tools.update_goal: (args: {
+  /** Exact id returned by get_goal. */
+  goal_id: string;
+  /** Exact positive revision returned by get_goal. */
+  revision: number;
+  /** edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count. */
+  action: "edit" | "pause" | "resume" | "complete" | "blocked";
+  /** Replacement objective; valid only with action edit. */
+  objective?: string;
+  /** Replacement cap; valid only with action edit. */
+  max_goal_rounds?: number;
+  /** Required only with action blocked: the concrete condition that persisted across rounds and blocks progress. */
+  blocked_reason?: string;
+}) => Promise<{
+  goal: null;
+} | {
+  goal: {
+    id: string;
+    revision: number;
+    objective: string;
+    phase: "active" | "paused" | "blocked" | "complete";
+    roundsStarted: number;
+    maxGoalRounds: number;
+    blockedReason?: {
+      code: string;
+      message: string;
     };
+  };
+  activation: "armed" | "disarmed";
+}>
+```
+
+Available `run_code` tool `wait_agent`:
+
+Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.
+```ts
+tools.wait_agent: (args: {
+  /** Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000. */
+  timeout_ms?: number;
+}) => Promise<{
+  timedOut: boolean;
+}>
+```
+
+Available `run_code` tool `web_fetch`:
+
+Fetch the content of a specific HTTP(S) URL and return it decoded to text.
+```ts
+tools.web_fetch: (args: {
+  /** The HTTP(S) URL to fetch. */
+  url: string;
+}) => Promise<{
+  url: string;
+  statusCode: number;
+  body: {
+    kind: "html";
+    content: string;
+  } | {
+    kind: "text";
     content: string;
   };
   subagent: {

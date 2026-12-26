@@ -6,7 +6,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { SESSION_FORMAT_VERSION, SessionId, type Session, type SessionHeader } from '@deepseek-ai/dsh-session'
-import type { Workspace } from '@deepseek-ai/dsh-workspace'
+import type { EnvironmentId, Workspace } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceId, realpathNormalize } from '@deepseek-ai/dsh-workspace'
 import { describe, expect, it, vi } from 'vitest'
 import { resolveWorkspace, workspaceDirectory, workspaceOwningSession } from '../src/scope.ts'
@@ -20,7 +20,7 @@ vi.mock('@deepseek-ai/dsh-workspace', async (importOriginal) => {
 function workspaceOf(id: string, path: string, sessionIds: string[] = []): Workspace {
   return {
     id: WorkspaceId(id),
-    path,
+    defaultEnvironmentId: path as EnvironmentId,
     title: path,
     role: 'agent',
     createdAt: '2026-07-24T00:00:00.000Z',
@@ -32,7 +32,6 @@ function workspaceOf(id: string, path: string, sessionIds: string[] = []): Works
     attachSession: async () => {},
     insertSessionBefore: async () => {},
     detachSession: async () => {},
-    status: async () => 'ok',
   }
 }
 
@@ -50,8 +49,14 @@ function sessionOf(id: string, cwd?: string): Session {
 
 function contextOf(registry: unknown): { ctx: Context; info: ReturnType<typeof vi.fn> } {
   const info = vi.fn()
+  const wrapped = registry === undefined || typeof (registry as { list?: unknown }).list !== 'function'
+    ? registry
+    : {
+      ...(registry as object),
+      environments: { mainDirectory: (environmentId: unknown) => String(environmentId) },
+    }
   const ctx = {
-    get: (name: string) => (name === 'workspaceRegistry' ? registry : undefined),
+    get: (name: string) => (name === 'workspaceRegistry' ? wrapped : undefined),
     logger: { info },
   } as never
   return { ctx, info }

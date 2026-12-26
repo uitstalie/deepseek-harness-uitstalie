@@ -65,7 +65,7 @@ class RecordingController {
     const sessionId = `created-session-${String(this.counter)}`
     const workspace = this.registry.list().find(candidate => String(candidate.id) === request.workspaceId)
     if (workspace !== undefined) await workspace.attachSession(SessionId(sessionId))
-    this.rows.set(sessionId, { sessionId, running: true, cwd: workspace?.path ?? '', updatedAt: Date.now() })
+    this.rows.set(sessionId, { sessionId, running: true, cwd: (workspace as TestWorkspace | undefined)?.path ?? '', updatedAt: Date.now() })
     return { sessionId }
   }
 

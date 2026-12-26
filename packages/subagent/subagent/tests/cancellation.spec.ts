@@ -53,7 +53,7 @@ async function setup(adapter: LlmAdapter) {
   subagentConfigs.set(ctx, await liveConfig(ctx, SubagentRuntime, {}))
   await ctx.plugin(SubagentSpawn, { providerName: 'spawn' })
   ctx.llm.registerAdapter(['mock'], adapter)
-  const parent = await ctx.agentLoop.create(brandString<SessionId>('parent'), { provider: 'mock', model: 'mock' })
+  const parent = (await ctx.agents.create({ sessionId: brandString<SessionId>('parent'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
   return { ctx, parent }
 }
 
@@ -111,7 +111,7 @@ describe('explicit cancellation scope', () => {
     const unregister = ctx.subagents.registerProvider({
       name: 'slow',
       inheritsParentContext: false,
-      capabilities: { agentOptions: false, agentPreset: false, outputSchema: false, depthLimit: false },
+      capabilities: { agentOptions: false, agentPreset: false, depthLimit: false },
       start: ({ signal }) => new Promise<SubagentRun>((resolve, reject) => {
         entered.resolve(undefined)
         signal.addEventListener('abort', () => {

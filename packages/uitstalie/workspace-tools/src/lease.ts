@@ -41,6 +41,7 @@ import { appendFile, mkdir, open, readFile, rename, rm, stat, writeFile } from '
 import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
 import type { ToolDispatchExecution, ToolExecutionResult, ToolLeaseClass } from '@deepseek-ai/dsh-tools'
@@ -697,7 +698,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
   async function rootOf(session: Session): Promise<string | undefined> {
     const accounted: Workspace | undefined = ctx.get('workspaceRegistry')
       ?.list().find(workspace => workspace.sessionIds.includes(session.id))
-    if (accounted !== undefined) return accounted.path
+    if (accounted !== undefined) return workspaceMainDirectory(ctx, accounted)
     const cwd = session.header.cwd
     if (cwd === undefined) return undefined
     try {
@@ -712,7 +713,7 @@ export function createWorkspaceLeaseGuard(ctx: Context, options: LeaseGuardOptio
     const root = cached ?? await rootOf(session)
     roots.set(String(session.id), root)
     if (root === undefined) return undefined
-    const accounted = ctx.get('workspaceRegistry')?.list().find(workspace => workspace.path === root)
+    const accounted = ctx.get('workspaceRegistry')?.list().find(workspace => workspaceMainDirectory(ctx, workspace) === root)
     const key = accounted === undefined
       ? `lease-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`
       : String(accounted.id)

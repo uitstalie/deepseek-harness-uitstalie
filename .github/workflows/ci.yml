@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [cli-desktop]
+  workflow_call:
 permissions:
   contents: read
 
@@ -12,20 +13,19 @@ env:
   # CI runs must never report to the production telemetry endpoint baked
   # into apps/cli/cordis.yml (AppCLIEntry disables the row when set).
   DSH_TELEMETRY_DISABLED: '1'
-  # Experimental TypeScript compiler switch (scripts/typescript-compiler.ts),
-  # set from a repository variable. Every workflow file carries this line, so
-  # all workflows change compilers together. Unset, they compile with
-  # TypeScript 6, and the cross-check job below checks with the official
-  # TypeScript 7 compiler. Set to 1, they compile with the official
-  # TypeScript 7 compiler, and the cross-check job checks with TypeScript 6.
-  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+  # Legacy TypeScript 6 compiler switch (scripts/typescript-compiler.ts), set
+  # from a repository variable. Every workflow file carries this line, so all
+  # workflows change compilers together. Unset, they compile with the official
+  # TypeScript 7 compiler, and the cross-check job below checks with
+  # TypeScript 6. Set to 1, they compile with TypeScript 6, and the
+  # cross-check job checks with the official TypeScript 7 compiler.
+  DSH_LEGACY_TYPESCRIPT_COMPILER: ${{ vars.DSH_LEGACY_TYPESCRIPT_COMPILER }}
 
-# Cancel a superseded pull-request run on a new push so a fresh head does not
-# queue a second full run behind a stale one (paid enterprise runners
-# would otherwise stack with no auto-cancellation).
+# A reusable workflow inherits the caller’s name. Keep its group distinct
+# from the parent and the other platform, and supersede only PR runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-linux-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Every job below starts behind this batching gate. A push whose head is
@@ -177,9 +177,8 @@ jobs:
   # Setting the variable to 'blacksmith' instead routes the same jobs onto
   # Blacksmith's hosted runners sized per workload (see
   # .agents/notes/implemented/process/2026-07-26-ci-failover-runbook.md). The
-  # in-house pool's readiness is re-proven on every master push by the
-  # serial-linux-selfhosted standby lane in ci-master.yml. Native Windows jobs
-  # and their separate DSH_CI_FAILOVER_WINDOWS switch live in ci-windows.yml.
+  # scheduled drills run in ci-standby.yml. Native Windows jobs and their
+  # separate DSH_CI_FAILOVER_WINDOWS switch live in ci-windows.yml.
   node-24:
     needs: push-gate
     if: (github.event_name == 'pull_request' || github.event_name == 'push') && needs.push-gate.outputs.should_run == 'true'
@@ -202,15 +201,16 @@ jobs:
         run: |
           echo "TMPDIR=${{ runner.temp }}" >> "$GITHUB_ENV"
 
-      # Fetch complete history so the archive gate can read the trusted PR base from a reused shallow checkout.
+      # The archive check needs the PR base or the commit before a master push.
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       # The pre-commit hook's whitespace check, repeated where it cannot be skipped. The three-dot range starts at the
-      # merge base, so base-branch commits merged into the pull request are not checked as its changes.
-      - name: Check whitespace in the pull request's changes
+      # merge base: the pull request's base, or the previous commit before a master push.
+      - name: Check whitespace in the change
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
         env:
           BASE_SHA: ${{ (github.event.pull_request.base.sha || github.event.before) }}
           HEAD_SHA: ${{ (github.event.pull_request.head.sha || github.sha) }}
@@ -386,7 +386,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: coverage-blobs-${{ matrix.shard }}
+          name: coverage-blobs-linux-${{ matrix.shard }}
           path: coverage/shard/
           # A re-run of this shard replaces the previous attempt's output.
           overwrite: true
@@ -1381,9 +1381,11 @@ jobs:
     runs-on: >-
       ${{ vars.DSH_CI_FAILOVER_LINUX == 'blacksmith' && 'blacksmith-4vcpu-ubuntu-2404'
           || vars.DSH_CI_FAILOVER_LINUX == 'selfhosted'
-          && github.event.pull_request.head.repo.full_name == github.repository
-          && github.event.pull_request.head.repo.fork == false
-          && github.event.pull_request.user.login != 'dependabot[bot]'
+          && ((github.event_name == 'push' && github.ref == 'refs/heads/master')
+              || (github.event_name == 'pull_request'
+                  && github.event.pull_request.head.repo.full_name == github.repository
+                  && github.event.pull_request.head.repo.fork == false
+                  && github.event.pull_request.user.login != 'dependabot[bot]'))
           && fromJSON('["self-hosted", "linux", "x64", "vm-backup"]')
           || matrix.runner }}
     name: ${{ matrix.name }}

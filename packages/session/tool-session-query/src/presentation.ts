@@ -6,15 +6,12 @@
 
 import {
   extractSessionEventText,
-  type SessionEventSearchHit,
   type SessionEventTraceObservation,
   type SessionEventWindow,
   type SessionLineageTrace,
   type SessionRecord,
-  type SessionSearchIndexStatus, // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪/失败文本需要状态类型
-  type SessionSearchHit,
-  type SessionSearchWarning,
 } from '@deepseek-ai/dsh-session-query'
+import type { SessionSearchMatch, SessionSearchSessionHit } from '@deepseek-ai/dsh-session-search'
 import type {
   SessionEvent,
   SessionId,
@@ -29,7 +26,8 @@ type AuthorizedDescendants = ReturnType<typeof workspaceAccess.authorizeDescenda
 interface SearchCollection<T> {
   readonly items: T[]
   readonly capped: boolean
-  readonly warnings: readonly SessionSearchWarning[]
+  /** Whether all stored history in the search scope was searchable. */
+  readonly complete: boolean
 }
 
 interface SessionSearchCallArgs {
@@ -48,120 +46,70 @@ interface EventTargetCallArgs extends SessionTargetCallArgs {
   readonly seq: number
 }
 
+const INCOMPLETE_NOTE = 'The search index covers only part of the stored history. Some matches may be missing.'
+
 function formatSessionSearch(
-  collected: SearchCollection<SessionSearchHit>,
-  titles: CompleteTitleMap,
+  collected: SearchCollection<SessionSearchSessionHit>,
   authorizedParents: ReadonlySet<SessionId>,
 ): string {
-  if (collected.items.length === 0) return [formatEmptySessionSearch(), ...warningLines(collected.warnings)].join('\n')
+  if (collected.items.length === 0) {
+    return collected.complete ? formatEmptySessionSearch() : [formatEmptySessionSearch(), '', INCOMPLETE_NOTE].join('\n')
+  }
   const lines = [`Session search results (${collected.items.length}):`]
   for (const [index, hit] of collected.items.entries()) {
-    const parent = hit.header.parentSession === undefined
-      ? 'root'
-      : authorizedParents.has(hit.header.parentSession)
-        ? hit.header.parentSession
-        : '[outside workspace]'
-    const availability = [
-      hit.live ? 'live' : undefined,
-      hit.persisted ? 'persisted' : undefined,
-    ].filter((value): value is string => value !== undefined).join(', ') || 'unavailable'
+    const parent = parentText(hit.parentSession, authorizedParents)
     lines.push(
       '',
-      `${index + 1}. Session ${hit.header.id} — ${workspaceAccess.titleText(titles.get(hit.header.id))}`,
-      `   Created: ${formatTime(hit.header.createdAt)}`,
+      `${index + 1}. Session ${hit.sessionId} — ${hit.title ?? 'untitled'}`,
+      `   Created: ${formatTime(hit.createdAt)}`,
       `   Parent: ${parent}`,
-      `   Availability: ${availability}`,
-      `   Best match: seq ${hit.bestMatch.seq} | ${hit.bestMatch.type} | ${hit.bestMatch.surface} | ${formatTime(hit.bestMatch.time)}`,
-      `   Snippet: ${hit.bestMatch.snippet}`,
+      `   Match: ${matchLocation(hit.match.seq)} | ${hit.match.field} | ${formatTime(hit.match.time)}`,
+      `   Snippet: ${hit.match.snippet}`,
     )
   }
   if (collected.capped) {
     lines.push('', 'Result cap reached. Narrow the query or add filters to find additional matches.')
   }
-  const warnings = warningLines(collected.warnings)
-  if (warnings.length > 0) lines.push('', ...warnings)
+  if (!collected.complete) lines.push('', INCOMPLETE_NOTE)
   return lines.join('\n')
+}
+
+function parentText(parent: SessionId | undefined, authorizedParents: ReadonlySet<SessionId>): string {
+  if (parent === undefined) return 'root'
+  if (authorizedParents.has(parent)) return parent
+  return '[outside workspace]'
+}
+
+function matchLocation(seq: number | null): string {
+  return seq === null ? 'title' : `seq ${seq}`
 }
 
 function formatEmptySessionSearch(): string {
   return 'No prior session matches found.'
 }
 
-/**
- * Name every source the search could not observe, so an empty or partial
- * result never stands in for a complete search.
- * @param warnings - sources skipped by the provider while producing the pages.
- * @returns the warning block lines, or an empty list when every source was searched.
- */
-function warningLines(warnings: readonly SessionSearchWarning[]): string[] {
-  if (warnings.length === 0) return []
-  return [
-    `Some sessions were not searched (${warnings.length}):`,
-    ...warnings.map(warning => `- ${warning.sessionId}: ${warning.message} (${warning.code})`),
-  ]
-}
-
-// BEGIN uitstalie-deepseek-flash, 2026/12/05, P25, 建库未就绪与失败时给模型显式文本（进度+原因+索引路径）
-/**
- * Report an in-progress index build instead of blocking the call.
- * @param status - building state with progress and store path.
- * @returns model-facing text stating the search did not run and how far the build got.
- */
-function formatSearchIndexBuilding(
-  status: Extract<SessionSearchIndexStatus, { state: 'building' }>,
-): string {
-  const percent = status.totalSessions === 0
-    ? 0
-    : Math.min(100, Math.round((status.indexedSessions / status.totalSessions) * 100))
-  return [
-    'Session search is not ready yet: the full-text index is still being built.',
-    `Progress: ${status.indexedSessions} of ${status.totalSessions} sessions (${percent}%), phase: ${status.phase}.`,
-    `Index: ${status.path}`,
-    'This search did not run. Retry in a moment; exact reads, traces, and event reads stay available.',
-  ].join('\n')
-}
-
-/**
- * Report a failed index build with the reason and the index path.
- * @param status - failed state naming the cause and store path.
- * @returns model-facing text stating the search did not run.
- */
-function formatSearchIndexFailed(
-  status: Extract<SessionSearchIndexStatus, { state: 'failed' }>,
-): string {
-  return [
-    'Session search is unavailable: the full-text index build failed.',
-    `Reason: ${status.reason}`,
-    `Index: ${status.path}`,
-    'This search did not run. Exact reads, traces, and event reads stay available; restarting the application retries the build.',
-  ].join('\n')
-}
-// END uitstalie-deepseek-flash
-
 function formatEventSearch(
   sessionId: SessionId,
   title: TitleView,
-  collected: SearchCollection<SessionEventSearchHit>,
+  collected: SearchCollection<SessionSearchMatch>,
 ): string {
   const lines = [`Session ${sessionId} — ${workspaceAccess.titleText(title)}`]
   if (collected.items.length === 0) {
     lines.push('', 'No prior event matches found.')
-    const warnings = warningLines(collected.warnings)
-    if (warnings.length > 0) lines.push('', ...warnings)
+    if (!collected.complete) lines.push('', INCOMPLETE_NOTE)
     return lines.join('\n')
   }
   lines.push('', `Event search results (${collected.items.length}):`)
   for (const [index, hit] of collected.items.entries()) {
     lines.push(
-      `${index + 1}. seq ${hit.seq} | ${hit.type} | ${hit.surface} | ${formatTime(hit.time)}`,
+      `${index + 1}. ${matchLocation(hit.seq)} | ${hit.field} | ${formatTime(hit.time)}`,
       `   Snippet: ${hit.snippet}`,
     )
   }
   if (collected.capped) {
     lines.push('', 'Result cap reached. Narrow the query or add filters to find additional matches.')
   }
-  const warnings = warningLines(collected.warnings)
-  if (warnings.length > 0) lines.push('', ...warnings)
+  if (!collected.complete) lines.push('', INCOMPLETE_NOTE)
   return lines.join('\n')
 }
 
@@ -304,8 +252,6 @@ function presentEventTargetCall(
 export const presentation = {
   formatSessionSearch,
   formatEmptySessionSearch,
-  formatSearchIndexBuilding, // uitstalie-deepseek-flash, 2026/12/05, P25, 未就绪文本
-  formatSearchIndexFailed, // uitstalie-deepseek-flash, 2026/12/05, P25, 失败文本
   formatEventSearch,
   formatSessionTrace,
   formatEventTrace,

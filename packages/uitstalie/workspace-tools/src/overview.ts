@@ -14,6 +14,7 @@
 
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -612,14 +613,14 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
           .filter(task => OPEN_TASK_STATUSES.has(task.status))
           .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt) || left.taskId.localeCompare(right.taskId))
         const messages = await listMessages(ctx, workspace.id, signal)
-        const facts = await resolveDeliveryFacts(ctx, workspace.path, signal)
+        const facts = await resolveDeliveryFacts(ctx, workspaceMainDirectory(ctx, workspace), signal)
         workspaceEntries.push({
           key: workspaceId,
           item: {
             id: workspaceId,
             title: workspace.title,
             role: workspace.role,
-            root: workspace.path,
+            root: workspaceMainDirectory(ctx, workspace),
             sessionCount: workspace.sessionIds.length,
             openTaskCount: openTasks.length,
             deliveryFacts: facts,
@@ -716,7 +717,7 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
               if (snapshot.stale) {
                 const attention = orphanedReservationRow(
                   workspaceId,
-                  snapshot.root ?? workspace.path,
+                  snapshot.root ?? workspaceMainDirectory(ctx, workspace),
                   holder,
                   snapshot.staleReason ?? 'stale',
                 )
@@ -748,7 +749,7 @@ export function workspaceOverviewTool(ctx: Context): ToolDefinition {
             const attention: OverviewAttentionRow = {
               kind: 'reservation',
               workspaceId,
-              root: workspace.path,
+              root: workspaceMainDirectory(ctx, workspace),
               sessionId: '',
               acquiredAt: '',
               generation: 0,

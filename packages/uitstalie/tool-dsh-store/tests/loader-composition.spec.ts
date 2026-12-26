@@ -93,7 +93,7 @@ test('the composed row wires the domain capabilities and creates the root on fir
   root = await mkdtemp(join(tmpdir(), 'store-loader-'))
   const project = root
   const ctx = await boot(project)
-  const agent: Agent = await ctx.agentLoop.create(SessionId('store-loader-1'), {}, { cwd: project })
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('store-loader-1'), agentOptions: {}, meta: { cwd: project } })).agent
 
   expect(ctx.tools.schemas(agent).map(entry => entry.name).sort()).toEqual(['manage_rules', 'manage_skills', 'workspace_index'])
   expect(ctx.tools.get('tool-dsh-store', agent)).toBeUndefined()

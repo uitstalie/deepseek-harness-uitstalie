@@ -556,8 +556,29 @@ function readRegistry(ctx: Context): readonly Workspace[] {
 async function collectSeeds(runtime: WorkspaceIndexRuntime, currentRoot: string, signal?: AbortSignal): Promise<CandidateSeed[]> {
   const fs = runtime.ctx.fs
   const registry = readRegistry(runtime.ctx)
+  const workspaceRegistry = runtime.ctx.get('workspaceRegistry')
+  const workspaceRoots = new Map<Workspace, string>()
+  for (const workspace of registry) {
+    if (workspaceRegistry === undefined) {
+      throw new WorkspaceIndexError(
+        'WORKSPACE_INDEX_REGISTRY_FAILED: workspace registry disappeared while reading its rows',
+        'WORKSPACE_INDEX_REGISTRY_FAILED',
+      )
+    }
+    workspaceRoots.set(workspace, workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId))
+  }
+  const rootOf = (workspace: Workspace): string => {
+    const root = workspaceRoots.get(workspace)
+    if (root === undefined) {
+      throw new WorkspaceIndexError(
+        'WORKSPACE_INDEX_REGISTRY_FAILED: workspace has no resolved main directory',
+        'WORKSPACE_INDEX_REGISTRY_FAILED',
+      )
+    }
+    return root
+  }
   const byRoot = new Map<string, Workspace>()
-  for (const workspace of registry) byRoot.set(pathKey(workspace.path), workspace)
+  for (const workspace of registry) byRoot.set(pathKey(rootOf(workspace)), workspace)
   const seeds = new Map<string, CandidateSeed>()
   const add = (root: string): void => {
     const key = pathKey(root)
@@ -565,7 +586,7 @@ async function collectSeeds(runtime: WorkspaceIndexRuntime, currentRoot: string,
     const workspace = byRoot.get(key)
     seeds.set(key, workspace === undefined ? { root } : { root, workspace })
   }
-  for (const workspace of registry) add(workspace.path)
+  for (const workspace of registry) add(rootOf(workspace))
   add(currentRoot)
   if (registry.length > 0) {
     const parents = new Set<string>()

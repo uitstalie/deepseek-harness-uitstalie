@@ -162,6 +162,7 @@ describe('optional bundles', () => {
       '@deepseek-ai/dsh-experimental-forge-session',
       '@deepseek-ai/dsh-experimental-client-ui-forge',
       '@deepseek-ai/dsh-experimental-tool-worktree',
+      '@deepseek-ai/dsh-client-ui-worktree',
     ]) {
       expect(flattenRows(composeEntries(shipped, vi.fn())).some(row => row.name === moduleName)).toBe(false)
       expect(rows.filter(row => row.name === moduleName && row.disabled !== true)).toHaveLength(1)
@@ -222,11 +223,13 @@ describe('optional bundles', () => {
     ]) expect(names).toContain(name)
     expect(composed.find(row => row.id === 'optional-persistent-terminals')?.isolate).toEqual({ terminals: true })
     const search = composed.find(row => row.id === 'optional-session-search')
-    expect(search?.isolate).toEqual({ sessionQuery: true })
+    expect(search?.isolate).toBeUndefined()
     expect(search?.config).toEqual([
-      { id: 'optional-session-query-sqlite', name: '@deepseek-ai/dsh-session-query-sqlite', config: { path: { __jsExpr: "dshHomePath('cache', 'session-search.sqlite')" }, openAt: 'first-search', indexAt: 'first-search' } }, // uitstalie-deepseek-flash, 2026/12/13, P22, 保持按需打开：无 node:sqlite 的宿主不能启动即开库
       { id: 'optional-tool-session-query', name: '@deepseek-ai/dsh-tool-session-query' },
     ])
+    const index = composed.find(row => row.id === 'session-search-sqlite')
+    expect(index?.name).toBe('@deepseek-ai/dsh-session-search-sqlite')
+    expect(index?.config).toEqual({ warmup: true })
     expect(composed.find(row => row.id === 'session-query-sqlite')?.config).toEqual({ path: ':memory:', openAt: 'never' })
     expect(composed.find(row => row.id === 'session-title-llm')?.disabled).toBe(true)
     expect(composed.find(row => row.id === 'optional-session-title-all-prompts')?.name)

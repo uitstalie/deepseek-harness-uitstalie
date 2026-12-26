@@ -174,7 +174,7 @@ test('the branch layer wires the capability providers onto a production agent', 
   expect(statuses.map(entry => entry.id).sort()).toEqual(['memory', 'personality', 'store.index', 'store.rules', 'store.skills'])
   expect(statuses.every(entry => entry.state === 'active')).toBe(true)
 
-  const agent: Agent = await ctx.agentLoop.create(SessionId('composition-root'), {}, { cwd: project })
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('composition-root'), agentOptions: {}, meta: { cwd: project } })).agent
   expect(ctx.tools.get('memory_write', agent)).toBeDefined()
   expect(ctx.tools.get('personality_analyze', agent)).toBeDefined()
   expect(ctx.tools.get('personality_apply', agent)).toBeDefined()

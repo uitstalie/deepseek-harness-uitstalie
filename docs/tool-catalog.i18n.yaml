@@ -9,8 +9,8 @@
   en: bc0833033eca897d
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: a34ff635aafc7820
-  zh: 4d80554b5de3dcb6
+  en: 7396c64d5d6bed33
+  zh: 1312913b5736239d
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -99,8 +99,8 @@
   en: 5c0d4b605acf0afa
   zh: 5c0d4b605acf0afa
 /tool-schema-catalog/deepseek-ai-dsh-tool-registry-ptc/run-code:
-  en: b11be89a049e0042
-  zh: 57be32969ec2e857
+  en: ac19f281ea1d0b6d
+  zh: 5af235c8ce1f3fd9
 /tool-schema-catalog/deepseek-ai-dsh-plan-mode:
   en: b500b530845e26a9
   zh: b500b530845e26a9
@@ -294,17 +294,17 @@
   en: c27860a61930f48c
   zh: 4c560995cfe3f49e
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-event-search:
-  en: 8150b6e8ede4bd75
-  zh: f8ab6567b65ef8fd
+  en: 607c0b2b5825bd7a
+  zh: 13123e731fa74d46
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-event-trace:
   en: c09e428eda387e98
   zh: 18547d1155eee9da
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-search:
-  en: 778701a78b65b517
-  zh: 8bc185cf284d7798
+  en: fc4b71699fb2b496
+  zh: 3319a2a7dc464922
 /tool-schema-catalog/deepseek-ai-dsh-tool-session-query/session-trace:
-  en: c009210c4e930352
-  zh: ab92c26bafa30143
+  en: 03d6bd3cd24a8853
+  zh: 18b8d7d4d7099de9
 /tool-schema-catalog/deepseek-ai-dsh-experimental-tool-subagent-oar:
   en: 8daafae6faf7898e
   zh: 8daafae6faf7898e
@@ -321,7 +321,7 @@
   en: cab11bb1ee40412c
   zh: df24f544e5995973
 /tool-schema-catalog/deepseek-ai-dsh-tool-subagent/subagent-fork:
-  en: 50cc78290ed38322
+  en: 5ffad3514531c6d7
   zh: be15e63db0245345
 /tool-schema-catalog/deepseek-ai-dsh-tool-subagent-control:
   en: ab82e130c3413f04

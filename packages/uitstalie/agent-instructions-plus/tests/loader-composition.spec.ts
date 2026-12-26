@@ -97,7 +97,7 @@ test('the composed row delivers the native chain and the rules in one message', 
   await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Always document public APIs.')
   const ctx = await boot(project)
 
-  const agent: Agent = await ctx.agentLoop.create(SessionId('plus-loader-1'), {}, { cwd: project })
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-loader-1'), agentOptions: {}, meta: { cwd: project } })).agent
   await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
     { messages: [], turn: 1, step: 1, signal: new AbortController().signal, modelSelection: { provider: 'test', model: 'test' } },
@@ -166,7 +166,7 @@ test('the shipped web composition keeps the native loader enabled under the plus
   await writeFile(join(project, '.dsh', 'rules', 'api.md'), 'Always document public APIs.')
   const ctx = await boot(project)
 
-  const agent: Agent = await ctx.agentLoop.create(SessionId('plus-bundle-1'), {}, { cwd: project })
+  const agent: Agent = (await ctx.agents.create({ sessionId: SessionId('plus-bundle-1'), agentOptions: {}, meta: { cwd: project } })).agent
   await agentEvents(ctx, agent).waterfall(
     'agent/pre-step',
     { messages: [], turn: 1, step: 1, signal: new AbortController().signal, modelSelection: { provider: 'test', model: 'test' } },

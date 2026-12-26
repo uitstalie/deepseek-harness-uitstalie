@@ -15,6 +15,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { Agent, AgentRole } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-agent'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -1729,7 +1730,7 @@ async function acquireDispatchReservation(
   }
   const outcome = await guard.acquire({
     workspaceId: String(workspace.id),
-    root: workspace.path,
+    root: workspaceMainDirectory(ctx, workspace),
     ...sessionId === undefined || sessionId === '' ? {} : { sessionId },
     ...title === '' ? {} : { title },
     ...args.taskId === undefined ? {} : { taskId: args.taskId },
@@ -1747,7 +1748,7 @@ async function acquireDispatchReservation(
       WORKSPACE_WRITE_RESERVED,
     )
   }
-  return { workspaceId: String(workspace.id), root: workspace.path, generation: outcome.generation }
+  return { workspaceId: String(workspace.id), root: workspaceMainDirectory(ctx, workspace), generation: outcome.generation }
 }
 
 /**
@@ -1799,7 +1800,7 @@ async function bindDispatchAccess(
   if (guard === undefined) return
   await guard.bindAccess({
     workspaceId: String(workspace.id),
-    root: workspace.path,
+    root: workspaceMainDirectory(ctx, workspace),
     sessionId: request.sessionId,
     ...request.taskId === undefined ? {} : { taskId: request.taskId },
     access: request.access,
@@ -2175,7 +2176,7 @@ async function startDispatchedSession(
     const started: StartedSession = {
       sessionId,
       workspace: String(workspace.id),
-      cwd: workspace.path,
+      cwd: workspaceMainDirectory(ctx, workspace),
       title: created.title,
       titleRecorded: created.titleRecorded,
       admitted: attempt.admitted,

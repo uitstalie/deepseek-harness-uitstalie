@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import { FsError, FsVersion } from '@deepseek-ai/dsh-fs'
 import type { Session } from '@deepseek-ai/dsh-session'
 import {
@@ -155,7 +156,7 @@ function parseTerms(text: string): WorkspaceTermState[] {
 
 /** Read `terms.md` through ctx.fs and return its snapshot. */
 async function readSnapshot(ctx: Context, workspace: Workspace, signal?: AbortSignal): Promise<WorkspaceTermsSnapshot> {
-  const root = join(workspace.path, '.dsh')
+  const root = join(workspaceMainDirectory(ctx, workspace), '.dsh')
   const absolute = resolveStoreTarget(root, normalizeStorePath('projects/terms.md'), isPathInside)
   const target = await ctx.fs.resolve(absolute, signal === undefined ? {} : { signal })
   const info = await ctx.fs.stat(target, signal)
@@ -185,7 +186,7 @@ async function writeTerms(
   expectedVersion: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  const root = join(workspace.path, '.dsh')
+  const root = join(workspaceMainDirectory(ctx, workspace), '.dsh')
   const absolute = resolveStoreTarget(root, normalizeStorePath('projects/terms.md'), isPathInside)
   const target = await ctx.fs.resolve(absolute, signal === undefined ? {} : { signal })
   const policy = resolveSessionStorePolicy(ctx, session)

@@ -44,6 +44,11 @@ export interface UiWorkspace {
     options?: Pick<StartSessionOptions, 'agentPreset'>,
   ): Promise<void>
   /**
+   * Open the Edit workspace dialog of one Workspace: its name and its folders.
+   * @param workspaceId - Workspace to edit; one the current Peer may not rename opens nothing.
+   */
+  editProject(workspaceId: WorkspaceId): void
+  /**
    * Fork a Session without changing the current selection.
    * @param sessionId - source Session.
    * @param onCreated - observer before the optional child-title update.

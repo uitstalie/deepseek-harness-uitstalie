@@ -249,9 +249,9 @@ describe('ApiSession creation', () => {
     const registry = ctx.get('workspaceRegistry')
     if (registry === undefined) throw new Error('workspace registry fixture missing')
     registry.resolveByPath = (async (path: string) => roles.get(path)) as never
-    vi.spyOn(ctx.agents, 'create').mockImplementation(async request => ({
+    vi.spyOn(ctx.agents, 'create').mockImplementation(async (request = {}) => ({
       agent: {
-        ...unpublishedAgent(ctx, header(request.sessionId, request.meta?.cwd ?? '/workspace')),
+        ...unpublishedAgent(ctx, header(request.sessionId ?? ('unknown-session' as never), request.meta?.cwd ?? '/workspace')),
         options: request.agentOptions ?? {},
       },
       dispose: () => Promise.resolve(),

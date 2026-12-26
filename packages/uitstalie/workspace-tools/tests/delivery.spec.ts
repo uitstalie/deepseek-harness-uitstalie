@@ -24,7 +24,7 @@ import {
   textOf,
   valueOf,
 } from './harness.ts'
-import type { WorkspaceToolsHarness } from './harness.ts'
+import type { TestWorkspace, WorkspaceToolsHarness } from './harness.ts'
 
 /** One prompt the recording controller received. */
 interface RecordedPrompt {
@@ -83,7 +83,7 @@ function provideRecordingController(
       items: registry.list().flatMap(workspace => workspace.sessionIds.map(id => ({
         sessionId: String(id),
         running: false,
-        cwd: workspace.path,
+        cwd: (workspace as TestWorkspace).path,
         updatedAt: 1,
       }))),
     }),

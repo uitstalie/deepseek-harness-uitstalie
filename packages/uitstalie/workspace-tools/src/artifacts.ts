@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { DshStore } from '@deepseek-ai/dsh-store-atom'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -475,8 +476,8 @@ async function publishArtifact(
     )
   }
   const relative = validateDshArtifactPath(ctx, requested)
-  const root = await ctx.fs.resolve(workspace.path, signal === undefined ? {} : { signal })
-  const target = await ctx.fs.resolve(join(workspace.path, relative), signal === undefined ? {} : { signal })
+  const root = await ctx.fs.resolve(workspaceMainDirectory(ctx, workspace), signal === undefined ? {} : { signal })
+  const target = await ctx.fs.resolve(join(workspaceMainDirectory(ctx, workspace), relative), signal === undefined ? {} : { signal })
   if (!ctx.fs.contains(root, target)) {
     throw new WorkspaceArtifactError(
       `publish path ${JSON.stringify(relative)} resolves outside workspace ${String(workspace.id)}`,
@@ -1002,9 +1003,9 @@ async function resolveReference(
     sha256: reference.sha256,
     status: 'missing',
   }
-  const root = await ctx.fs.resolve(workspace.path, signal === undefined ? {} : { signal })
+  const root = await ctx.fs.resolve(workspaceMainDirectory(ctx, workspace), signal === undefined ? {} : { signal })
   const relative = validateDshArtifactPath(ctx, reference.path)
-  const target = await ctx.fs.resolve(join(workspace.path, relative), signal === undefined ? {} : { signal })
+  const target = await ctx.fs.resolve(join(workspaceMainDirectory(ctx, workspace), relative), signal === undefined ? {} : { signal })
   if (!ctx.fs.contains(root, target)) return { ...base, status: 'denied' }
   const info = await ctx.fs.stat(target, signal)
   if (info === undefined) return base

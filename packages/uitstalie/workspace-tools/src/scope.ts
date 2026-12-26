@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { Workspace, WorkspaceRegistry } from '@deepseek-ai/dsh-workspace'
 import { realpathNormalize } from '@deepseek-ai/dsh-workspace'
@@ -76,7 +77,7 @@ export async function resolveWorkspace(
         'WORKSPACE_NOT_REGISTERED',
       )
     }
-    const caller = await callerWorkspace(all, session)
+    const caller = await callerWorkspace(ctx, all, session)
     if (caller?.id !== match.id) {
       ctx.logger.info(
         'workspace-tools: cross-workspace %s from session %s into workspace %s',
@@ -87,7 +88,7 @@ export async function resolveWorkspace(
     }
     return { workspace: match, crossWorkspace: caller?.id !== match.id }
   }
-  const caller = await callerWorkspace(all, session)
+  const caller = await callerWorkspace(ctx, all, session)
   if (caller === undefined) {
     throw new WorkspaceScopeError(
       `session ${String(session.id)} belongs to no registered workspace; register its directory as a workspace first`,
@@ -100,10 +101,12 @@ export async function resolveWorkspace(
 /**
  * Find the registered workspace that contains one session.
  * @param all - every registered workspace.
+ * @param ctx - context carrying the workspace registry.
+ * @param all - every registered workspace.
  * @param session - session whose workspace is resolved.
  * @returns the account that lists the session, else the path match; undefined when neither matches.
  */
-async function callerWorkspace(all: readonly Workspace[], session: Session): Promise<Workspace | undefined> {
+async function callerWorkspace(ctx: Context, all: readonly Workspace[], session: Session): Promise<Workspace | undefined> {
   const accounted = all.find(workspace => workspace.sessionIds.includes(session.id))
   if (accounted !== undefined) return accounted
   const cwd = session.header.cwd
@@ -117,7 +120,7 @@ async function callerWorkspace(all: readonly Workspace[], session: Session): Pro
     if (!(error instanceof Error)) throw error
     return undefined
   }
-  return all.find(workspace => workspace.path === canonical)
+  return all.find(workspace => workspaceMainDirectory(ctx, workspace) === canonical)
 }
 
 /**
@@ -159,7 +162,7 @@ export async function resolveSessionWorkspaceKey(
 ): Promise<SessionWorkspaceKey | undefined> {
   const all = ctx.get('workspaceRegistry')?.list() ?? []
   const accounted = all.find(workspace => workspace.sessionIds.includes(session.id))
-  let root = accounted?.path
+  let root = accounted === undefined ? undefined : workspaceMainDirectory(ctx, accounted)
   if (root === undefined) {
     const cwd = session.header.cwd
     if (cwd === undefined) return undefined
@@ -170,7 +173,7 @@ export async function resolveSessionWorkspaceKey(
       root = resolve(cwd)
     }
   }
-  const byPath = all.find(workspace => workspace.path === root)
+  const byPath = all.find(workspace => workspaceMainDirectory(ctx, workspace) === root)
   const workspaceId = byPath === undefined ? undefined : String(byPath.id)
   const key = workspaceId ?? `lease-${createHash('sha256').update(root).digest('hex').slice(0, 16)}`
   return {

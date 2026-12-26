@@ -192,6 +192,8 @@ export interface SandboxPolicyRequest {
   session?: Session
   /** Explicit approved mode override, which outranks session policy. */
   mode?: SandboxMode
+  /** Enclosing execution token whose registered escalation mode applies to this nested call. */
+  parent?: symbol
 }
 
 /**
@@ -217,9 +219,10 @@ const sandboxModeStateSchema = zod.union([
 
 /**
  * The sandbox-policy service (`ctx.sandboxPolicy`). Owns the deployment
- * default mode, fallback workspace root, session-scoped directory grants, and
+ * default mode, fallback workspace root, session-scoped directory grants,
+ * transient execution-scoped escalation overrides (`registerExecutionMode`), and
  * request-time policy section. Tool layers call {@link resolve} for each execution so a session's
- * mode and current workspace root travel together to every enforcing capability.
+ * mode, any active parent execution escalation, and current workspace root travel together to every enforcing capability.
  */
 export class SandboxPolicyService extends Service {
   // Inline schema call: the config catalog walks `static Config` statically.
@@ -262,6 +265,8 @@ export class SandboxPolicyService extends Service {
   readonly homeWriteAllowSymlinkedRoots: boolean
   /** Independently owned grants for each live Session; never restored from its log. */
   private readonly writableRootRegistrations = new WeakMap<Session, Map<symbol, string>>()
+  /** Transient, non-persisted execution-token escalation overrides; cleared when the owning execution finishes. */
+  private readonly executionModeOverrides = new Map<symbol, SandboxMode>()
   private sandboxModeProjectionHandle!: ProjectionHandle<SandboxMode | null>
   /** Session-scoped fs-only grants contributed by capabilities. */
   private readonly fsRootProviders = new Set<FsWritableRootsProvider>()
@@ -350,17 +355,30 @@ export class SandboxPolicyService extends Service {
   }
 
   /**
-   * Resolve the complete policy for one capability call. An approved explicit
-   * mode outranks the session's last `sandbox/mode` event, which outranks the
-   * deployment default. A session cwd is its workspace-write boundary; the
-   * configured root is the fallback for agentless calls only: a live Session
-   * without a recorded cwd fails resolution instead of being confined to a
-   * boundary it never chose. Configured extra roots, this Session's active registrations, and
-   * capability-registered fs-only grants are snapshotted together, so the
-   * in-process filesystem fence can receive directories that process
-   * confinement deliberately does not; existing operations and processes keep
-   * their policy.
-   * @param request - optional session and approved mode override.
+   * Scope an approved sandbox escalation to one enclosing execution token so
+   * nested tool calls inherit it without re-prompting.
+   * @param token - enclosing execution identity.
+   * @param mode - approved sandbox mode for the duration of that execution.
+   * @returns disposer that clears the scoped override when the execution settles.
+   */
+  registerExecutionMode(token: symbol, mode: SandboxMode): () => void {
+    this.executionModeOverrides.set(token, mode)
+    return () => { this.executionModeOverrides.delete(token) }
+  }
+
+  /**
+   * Resolve the complete policy for one capability call. Precedence from
+   * highest to lowest: an approved explicit `mode`, an enclosing `parent`
+   * execution token's registered escalation, the session's last `sandbox/mode`
+   * event, and the deployment default. A session cwd is its workspace-write
+   * boundary; the configured root is the fallback for agentless calls only: a
+   * live Session without a recorded cwd fails resolution instead of being
+   * confined to a boundary it never chose. Configured extra roots, this Session's
+   * active registrations, and capability-registered fs-only grants are
+   * snapshotted together, so the in-process filesystem fence can receive
+   * directories that process confinement deliberately does not; existing
+   * operations and processes keep their policy.
+   * @param request - optional session, approved mode override, and enclosing execution token.
    * @returns the fully resolved per-call mode and absolute workspace root.
    * @throws `SandboxSessionCwdError` (`SANDBOX_SESSION_CWD_MISSING`) when the session has no
    *   recorded cwd, and `SandboxInvalidRootError` (`SANDBOX_INVALID_ROOT`) when that cwd is
@@ -368,7 +386,11 @@ export class SandboxPolicyService extends Service {
    */
   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
     const { session } = request
-    const mode = normalizeSandboxMode(request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode)
+    const parentMode = request.parent === undefined ? undefined : this.executionModeOverrides.get(request.parent)
+    const requestedMode = request.mode ?? parentMode
+      ?? (session === undefined ? undefined : this.overrideOf(session))
+      ?? this.defaultMode
+    const mode = normalizeSandboxMode(requestedMode)
     // uitstalie-deepseek-flash, 2026/11/06, DH-902, home-write disabled: refuse session/approved overrides before any backend sees the mode
     assertSandboxModeEnabled(mode)
     const fsRoots = mode === 'workspace-write' ? this.fsRootsOf(session) : undefined

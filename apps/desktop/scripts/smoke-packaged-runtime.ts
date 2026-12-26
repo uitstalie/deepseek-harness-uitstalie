@@ -10,7 +10,7 @@ import { resolveDesktopPackageTarget } from './package-target.ts'
 const paths = resolveDesktopTargetBuildPaths()
 const { values } = parseArgs({ options: { unsigned: { type: 'boolean', default: false }, 'skip-notarization': { type: 'boolean', default: false } }, allowPositionals: false })
 const target = resolveDesktopBuildTarget()
-const windows = target === 'win-x64'
+const windows = target.startsWith('win-')
 const linux = target === 'linux-x64'
 const artifacts = desktopArtifactOutput(paths, { unsigned: values.unsigned, skipNotarization: values['skip-notarization'] }).directory
 const { executable: applicationExecutable, resources } = unpackedDesktopPaths(artifacts, target)

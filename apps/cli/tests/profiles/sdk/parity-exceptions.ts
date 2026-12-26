@@ -9,6 +9,7 @@ const webSurface = 'Desktop tells the model about the Web GUI that serves it; th
 const harnessSource = 'Desktop composes harness-dev-context to name the Harness checkout that serves its GUI; SDK embedders do not run the GUI.'
 const primaryRuntime = 'Desktop always ships the primary runtime and selects it for the desktop profile; the SDK uses it only when the caller provides DSH_PRIMARY_RUNTIME or downloads it, and otherwise points the Office skills at the user Python.'
 const presetRegistry = 'Desktop mounts each Session agent from an agent preset selected through the registry; the SDK composes its agent rows directly, so its base row stays disabled.'
+const searchWarmup = 'The Web Host starts building the session search index in the background at startup; SDK processes start it at their first search, so short runs do no indexing work.'
 const sdkTransport = 'The SDK serves JSON-RPC over stdio instead of a Web server; the rows contribute no model context.'
 
 const workspaceSurface = 'Desktop composes the workspace dispatch tools and their directory and routing sections; the SDK protocol has no workspace surface.'
@@ -49,8 +50,23 @@ const sessionQueryToolNames = [
   'session_event_read', 'session_event_search', 'session_event_trace', 'session_search', 'session_trace',
 ] as const
 
+const computerUse = 'Desktop enables native Computer Use by default on macOS and Windows. SDK profiles connect to it separately through cua-mcp.'
+const nativeDesktop = process.platform === 'darwin' || process.platform === 'win32'
+const computerUseTool: readonly ParityException[] = nativeDesktop
+  ? [{ kind: 'tool', key: 'cua_run_code', side: 'desktop', reason: computerUse }]
+  : []
+const computerUseGuidance: readonly ParityException[] = nativeDesktop ? [
+  { kind: 'section', key: 'computer-use:dsh-cua', side: 'desktop', reason: computerUse },
+  { kind: 'skill', key: 'computer-use', side: 'desktop', reason: computerUse },
+] : []
+const computerUseBinding: readonly ParityException[] = nativeDesktop
+  ? [{ kind: 'section', key: 'tools:sdk/cua', side: 'desktop', reason: computerUse }]
+  : []
+
 /** Every accepted difference; an entry that no longer matches an observed difference fails the comparison. */
 export const parityExceptions: readonly ParityException[] = [
+  ...computerUseTool,
+  ...computerUseGuidance,
   { kind: 'tool', key: 'list_subagent_models', side: 'desktop', reason: modelSelection },
   { kind: 'schema', key: 'subagent:/parameters/properties/provider', reason: modelSelection },
   { kind: 'schema', key: 'subagent:/parameters/properties/model', reason: modelSelection },
@@ -79,6 +95,7 @@ export const parityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'sdk-jsonrpc-server', side: 'sdk', reason: sdkTransport },
   { kind: 'config', key: 'agent-preset-registry:/disabled', reason: presetRegistry },
   { kind: 'config', key: 'agent-preset-registry:/config', reason: presetRegistry },
+  { kind: 'config', key: 'session-search-sqlite:/config/warmup', reason: searchWarmup },
   { kind: 'config', key: 'connection:/config', reason: 'Desktop passes the trusted hosts of its Web server to the client connection; the SDK has no browser transport.' },
   { kind: 'config', key: 'action-cards:/config',
     reason: 'The Desktop 全能档 switches the recommendation cards off (packages/bundle/web-app/cordis.patch.uitstalie.yml); the SDK keeps the upstream defaults.' },
@@ -170,20 +187,21 @@ const presetSkills: readonly ParityException[] = [
  * entry here.
  */
 export const presetParityExceptions: Readonly<Record<string, readonly ParityException[]>> = {
-  standard: [...graphicalContext, ...localPresetSections, ...localPresetTools, ...presetSkills],
+  standard: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools, ...presetSkills],
   chat: [
     ...desktopTools(workspaceSurface, ['workspace_message_send']),
     ...desktopTools(writingLint, ['writing_lint']),
   ],
   ptc: [
-    ...graphicalContext, ...localPresetSections, ...presetSkills,
+    ...graphicalContext, ...computerUseBinding, ...computerUseGuidance, ...localPresetSections, ...presetSkills,
     { kind: 'section', key: 'tools:sdk', reason: 'Desktop includes its branch-local Host tools in the programmatic tool catalog; the SDK catalog carries only the upstream composition.' },
   ],
   minimal: [
     ...graphicalContext.filter(exception => !exception.key.startsWith('runtime-context/')),
+    ...computerUseTool,
     ...localPresetSections, ...presetTools(['workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint']),
   ],
-  cordis: [...graphicalContext, ...localPresetSections, ...localPresetTools],
+  cordis: [...graphicalContext, ...computerUseTool, ...computerUseGuidance, ...localPresetSections, ...localPresetTools],
   reviewer: [...graphicalContext, ...localPresetSections, ...presetTools(['session_event_read', 'workspace_message_edit', 'workspace_message_retract', 'workspace_message_send', 'writing_lint'])],
   commander: [
     ...graphicalContext, ...localPresetSections,
@@ -214,7 +232,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
     reason: 'The SDK preset bundle supplies the {{name}} prompt variable its preset templates use; Desktop gets that variable from the personality capability.' },
   ...desktopOnlyRows(browserTransport, [
     'web-startup', 'webserver', 'authentication-token', 'api-remotes', 'cordis-client-runner', 'client-hmr', 'modules',
-    'script-realm', 'script-realm-iframe', 'locale', 'shortcuts', 'resources', 'remote-connection',
+    'script-realm', 'script-realm-iframe', 'locale', 'shortcuts', 'resources', 'input-trigger', 'client-commands', 'remote-connection',
   ]),
   ...desktopOnlyRows(browserApi, [
     'session-controller', 'job-controller', 'terminal-controller', 'workspace-files', 'settings-controller',
@@ -252,8 +270,6 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'workspace-dependencies:/config/source', reason: primaryRuntime },
   { kind: 'config', key: 'workspace-dependencies:/config/root', reason: primaryRuntime },
   { kind: 'config', key: 'skill-office:/config/pythonEnvironment', reason: primaryRuntime },
-  ...desktopOnlyRows(
-    'Computer use is a built-in Web and Desktop setting, off by default, whose rows load the native providers and window previews; the SDK reaches Computer use through the cua-mcp profile instead.',
-    ['ui-cua', 'cua-runtime'],
-  ),
+  ...desktopOnlyRows(computerUse, ['ui-cua', 'cua-runtime']),
+  { kind: 'config', key: 'session-search-sqlite:/config/warmup', reason: searchWarmup },
 ]

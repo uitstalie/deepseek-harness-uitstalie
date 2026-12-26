@@ -116,7 +116,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         parameters: {},
         execute: () => new Promise(() => {}), // never settles: the cancel closes the turn
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-abort'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-abort'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
       // Cancel once the model's tool call is committed, before the tool settles.
       const dispose = ctx.on('session/event', (session, event) => {
         if (session === agent.session && event.type === 'assistant/message') {
@@ -168,7 +168,7 @@ describe('request tool-call pairing at the loop boundary', () => {
           return [{ type: 'text', text: 'recorded' }]
         },
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-notice'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-notice'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
       send(agent, 'call the tool')
       await agent.whenIdle()
@@ -201,7 +201,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         parameters: { text: { type: 'string', description: 'the text to echo' } },
         execute: async args => [{ type: 'text', text: args.text ?? '' }],
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-replace'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-replace'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
       send(agent, 'call the tool')
       await agent.whenIdle()
@@ -255,7 +255,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         parameters: { text: { type: 'string', description: 'the text to echo' } },
         execute: async args => [{ type: 'text', text: args.text ?? '' }],
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-assistant-replace'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-assistant-replace'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
       send(agent, 'call the tool')
       await agent.whenIdle()
@@ -300,7 +300,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         parameters: { text: { type: 'string', description: 'the text to echo' } },
         execute: async args => [{ type: 'text', text: args.text ?? '' }],
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-duplicate-result'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-duplicate-result'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
       send(agent, 'call the tool')
       await agent.whenIdle()
@@ -353,7 +353,7 @@ describe('request tool-call pairing at the loop boundary', () => {
         parameters: { text: { type: 'string', description: 'the text to echo' } },
         execute: async args => [{ type: 'text', text: args.text ?? '' }],
       }))
-      const agent = await ctx.agentLoop.create(SessionId('pair-after-compaction'), { provider: 'mock', model: 'mock' })
+      const agent = (await ctx.agents.create({ sessionId: SessionId('pair-after-compaction'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
       send(agent, 'call the tool')
       await agent.whenIdle()

@@ -102,7 +102,7 @@ describe('conflict escalation in the loop', () => {
     const ctx = await harness(new MockAdapter([
       textResponse('已改好'), textResponse('已改好'), textResponse('已改好'), textResponse('已改好'),
     ]))
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('conflict-fires'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('conflict-fires'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
 
     send(agent, REQUEST)
     await waitForIdle(ctx, agent)
@@ -131,7 +131,7 @@ describe('conflict escalation in the loop', () => {
 
   it('does not escalate an ordinary turn', async () => {
     const ctx = await harness(new MockAdapter([textResponse('已改好'), textResponse('已改好')]))
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('conflict-normal'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('conflict-normal'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     send(agent, '帮我看看模型顺序配置')
     await waitForIdle(ctx, agent)
     send(agent, '再看看模型顺序配置的读取位置')
@@ -144,7 +144,7 @@ describe('conflict escalation in the loop', () => {
     const ctx = await harness(new MockAdapter([
       textResponse('我先查一下'), textResponse('我继续查'), textResponse('我还在查'),
     ]))
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('conflict-no-claim'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('conflict-no-claim'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     send(agent, REQUEST)
     await waitForIdle(ctx, agent)
     send(agent, CORRECTION)
@@ -159,7 +159,7 @@ describe('conflict escalation in the loop', () => {
     const ctx = await harness(new MockAdapter([
       textResponse('已改好'), textResponse('已改好'), textResponse('已改好'),
     ]), { conflictReminder: false })
-    const agent = await ctx.agentLoop.create(brandString<SessionId>('conflict-off'), { provider: 'mock', model: 'mock' })
+    const agent = (await ctx.agents.create({ sessionId: brandString<SessionId>('conflict-off'), agentOptions: { provider: 'mock', model: 'mock' } })).agent
     send(agent, REQUEST)
     await waitForIdle(ctx, agent)
     send(agent, CORRECTION)

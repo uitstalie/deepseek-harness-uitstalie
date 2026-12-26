@@ -8,6 +8,7 @@
 
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import { FsVersion } from '@deepseek-ai/dsh-fs'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
@@ -106,7 +107,7 @@ async function readProjectFile(
   name: ProjectDocumentName,
   signal: AbortSignal,
 ): Promise<ProjectFileRead> {
-  const root = join(workspace.path, '.dsh')
+  const root = join(workspaceMainDirectory(ctx, workspace), '.dsh')
   const normalized = normalizeStorePath(`${PROJECTS_DIRECTORY}/${name}.md`)
   const absolute = resolveStoreTarget(root, normalized, isPathInside)
   const target = await ctx.fs.resolve(absolute, { signal })
@@ -114,7 +115,7 @@ async function readProjectFile(
   if (info === undefined) return { exists: false, text: '' }
   if (info.type !== 'file') {
     throw new WorkspaceRecordError(
-      `.dsh/${normalized.displayPath} under ${workspace.path} is not a regular file`,
+      `.dsh/${normalized.displayPath} under ${workspaceMainDirectory(ctx, workspace)} is not a regular file`,
       'WORKSPACE_RECORD_CORRUPT',
     )
   }
@@ -144,7 +145,7 @@ async function writeProjectFile(
   signal: AbortSignal,
   guard: RecordWriteGuard,
 ): Promise<void> {
-  const root = join(workspace.path, '.dsh')
+  const root = join(workspaceMainDirectory(ctx, workspace), '.dsh')
   const normalized = normalizeStorePath(`${PROJECTS_DIRECTORY}/${name}.md`)
   const absolute = resolveStoreTarget(root, normalized, isPathInside)
   const target = await ctx.fs.resolve(absolute, { signal })
@@ -170,7 +171,7 @@ export async function ensureProjectsIgnored(
   workspace: Workspace,
   signal: AbortSignal,
 ): Promise<{ readonly changed: boolean; readonly path: string }> {
-  const root = join(workspace.path, '.dsh')
+  const root = join(workspaceMainDirectory(ctx, workspace), '.dsh')
   const absolute = resolveStoreTarget(root, normalizeStorePath('.gitignore'), isPathInside)
   const target = await ctx.fs.resolve(absolute, { signal })
   const info = await ctx.fs.stat(target, signal)

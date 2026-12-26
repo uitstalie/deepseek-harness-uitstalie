@@ -11,6 +11,7 @@
 
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import { workspaceMainDirectory } from './workspace-root.ts'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { Workspace } from '@deepseek-ai/dsh-workspace'
@@ -109,7 +110,7 @@ async function rootGuidanceLines(
 ): Promise<MaterialLine[]> {
   const lines: MaterialLine[] = []
   for (const name of ROOT_GUIDANCE_FILES) {
-    const absolute = join(workspace.path, name)
+    const absolute = join(workspaceMainDirectory(ctx, workspace), name)
     const target = await ctx.fs.resolve(absolute, { signal })
     const info = await ctx.fs.stat(target, signal)
     if (info === undefined || info.type !== 'file') continue
@@ -152,7 +153,7 @@ async function readMaterial(
       problems.push(`${name}: ${errorMessage(error)}`)
     }
   }
-  const scan = await ctx.dshStore.scanRules(workspace.path, {
+  const scan = await ctx.dshStore.scanRules(workspaceMainDirectory(ctx, workspace), {
     maxSourceBytes: 256 * 1024,
     signal,
   })

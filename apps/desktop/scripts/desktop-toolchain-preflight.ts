@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 
+import { nativeBuildEnvironment } from './native-package-builds.mjs'
 import { scrubWindowsSigningEnvironment } from './windows-sign.mjs'
 
 const run = promisify(execFile)
@@ -122,6 +123,14 @@ async function probeWindowsInstallerToolchain(
   const dotnet = await probeDotnetSdk(runProbe)
   if (dotnet !== undefined) failures.push({ tool: 'dotnet', detail: dotnet })
   // END uitstalie-deepseek-flash
+  // NSIS needs the x86 helper even when the application is built with the ARM64 toolchain.
+  if (process.platform === 'win32' && environment.DSH_DESKTOP_TARGET_ARCH !== undefined) {
+    try {
+      nativeBuildEnvironment(environment.DSH_DESKTOP_TARGET_ARCH, scrubWindowsSigningEnvironment(environment))
+    } catch (error) {
+      failures.push({ tool: 'MSVC', detail: error instanceof Error ? error.message : String(error) })
+    }
+  }
   return failures
 }
 

@@ -82,7 +82,7 @@ class RecordingController {
     const sessionId = `session-${String(this.counter)}`
     const workspace = this.workspaceOf(request.workspaceId)
     if (workspace !== undefined) await workspace.attachSession(SessionId(sessionId))
-    this.sessions.push({ sessionId, running: true, cwd: workspace?.path ?? '', updatedAt: Date.now() + this.counter })
+    this.sessions.push({ sessionId, running: true, cwd: (workspace as TestWorkspace | undefined)?.path ?? '', updatedAt: Date.now() + this.counter })
     return { sessionId }
   }
 

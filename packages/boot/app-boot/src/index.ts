@@ -1066,13 +1066,16 @@ const FIBER_DISPOSED = 4 as FiberState.DISPOSED
  * The list is global rather than profile metadata, so it is judged against the
  * ids the composition declares: a declared id must reach the tree and activate,
  * while an id no composition layer declares belongs to another surface. The
- * list covers shared Agent execution, application endpoints, and Web
- * bootstrap/transport. The tool registries are absent on purpose: each
+ * list covers shared Agent execution, application endpoints, Web
+ * bootstrap/transport, and the credential store: sign-in, token authentication,
+ * and every model route wait for it, so an application without it serves
+ * nothing a person can use. The tool registries are absent on purpose: each
  * deployment enables the executor rows its profiles and presets select, so no
  * single registry id is required across compositions.
  */
 const requiredStartupEntryIds = new Set<string>([
   'agent-loop',
+  'credentials',
   // A refused stored-event-type check must stop boot instead of leaving every
   // Session consumer inactive while the rest of the application runs on.
   'session-persistence-jsonl',

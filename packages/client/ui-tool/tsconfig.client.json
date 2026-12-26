@@ -64,6 +64,9 @@
       "path": "../../util/shell-result-meta"
     },
     {
+      "path": "../../session/working-directory"
+    },
+    {
       "path": "../../core/tool-registry-ptc"
     }
   ],

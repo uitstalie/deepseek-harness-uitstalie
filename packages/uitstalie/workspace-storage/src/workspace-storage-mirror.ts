@@ -26,7 +26,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Domain, DomainMirror } from '@deepseek-ai/dsh-storage-domain'
 import { workspaceDomainSpec } from '@deepseek-ai/dsh-workspace'
-import type { WorkspaceDomainState, WorkspaceRecord } from '@deepseek-ai/dsh-workspace'
+import type { WorkspaceDomainState } from '@deepseek-ai/dsh-workspace'
 import { WorkspaceStorageError } from './error.ts'
 import {
   adoptWorkspaceStorageIndexes,
@@ -64,8 +64,38 @@ export function domainRegistry(domain: Domain<typeof workspaceDomainSpec>): Lega
   // The handle's type is the union of the stored schema and the spec's initial
   // literal; the declared state type is the one both sides satisfy.
   const state: WorkspaceDomainState = domain.global.get()
-  const workspaces = new Map<string, WorkspaceRecord>()
-  for (const [id, record] of domain.table('workspaces').entries()) workspaces.set(String(id), record)
+  const environmentRoots = new Map<string, string>()
+  for (const [id, environment] of domain.table('environments').entries()) {
+    const main = environment.resources[0]?.path
+    if (main !== undefined) environmentRoots.set(String(id), main)
+  }
+  const workspaces = new Map<string, {
+    path?: unknown
+    title?: unknown
+    role?: unknown
+    sessionIds?: unknown
+    createdAt?: unknown
+    updatedAt?: unknown
+  }>()
+  for (const [id, record] of domain.table('workspaces').entries()) {
+    if ('path' in record) {
+      workspaces.set(String(id), {
+        path: record.path, title: record.title, sessionIds: record.sessionIds,
+        createdAt: record.createdAt, updatedAt: record.updatedAt,
+      })
+      continue
+    }
+    const path = environmentRoots.get(String(record.defaultEnvironmentId))
+    if (path === undefined) {
+      throw /* plain-error: a current workspace always names a stored environment */ new Error(
+        `workspace '${String(id)}' names missing environment '${String(record.defaultEnvironmentId)}'`,
+      )
+    }
+    workspaces.set(String(id), {
+      path, title: record.title, role: record.role, sessionIds: record.sessionIds,
+      createdAt: record.createdAt, updatedAt: record.updatedAt,
+    })
+  }
   return {
     order: state.workspaceIds.map(String),
     archivedSessionIds: state.archivedSessionIds.map(String),
