@@ -77,7 +77,7 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
       else if (path === '/desktop-smoke-installed') response.end('installed plugin ready')
       else if (path === '/desktop-smoke-skills') response.end(JSON.stringify(loadedSkills))
       else if (path === '/desktop-smoke-features') response.end(JSON.stringify(Object.fromEntries(
-        ['softToolPolicy', 'writableRoots', 'sandboxSoftPolicy', 'bashGuards', 'agentInstructions', 'workspaceSlots']
+        ['softToolPolicy', 'agentInstructions']
           .map(name => [name, true]))))
       else if (path === '/desktop-smoke-workspace') {
         response.end(JSON.stringify({ created: 'workspace-smoke', listed: ['workspace-smoke'] }))
@@ -151,11 +151,7 @@ describe('assertOfficeSkillsLoadable', () => {
 describe('assertFeatureSwitchesEnabled', () => {
   const everySwitch = {
     softToolPolicy: true,
-    writableRoots: true,
-    sandboxSoftPolicy: true,
-    bashGuards: true,
     agentInstructions: true,
-    workspaceSlots: true,
   }
 
   it('accepts a host that reports every branch switch enabled', () => {
@@ -163,12 +159,12 @@ describe('assertFeatureSwitchesEnabled', () => {
   })
 
   it('names each switch that reads disabled', () => {
-    expect(() => { assertFeatureSwitchesEnabled({ ...everySwitch, bashGuards: false, workspaceSlots: false }) })
-      .toThrow('desktop runtime: feature switches read disabled: bashGuards, workspaceSlots')
+    expect(() => { assertFeatureSwitchesEnabled({ ...everySwitch, agentInstructions: false, softToolPolicy: false }) })
+      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, agentInstructions')
   })
 
   it('rejects a host that mounts no feature service', () => {
     expect(() => { assertFeatureSwitchesEnabled(undefined) })
-      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, writableRoots, sandboxSoftPolicy, bashGuards, agentInstructions, workspaceSlots')
+      .toThrow('desktop runtime: feature switches read disabled: softToolPolicy, agentInstructions')
   })
 })

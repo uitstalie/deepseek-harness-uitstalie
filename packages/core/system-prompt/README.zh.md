@@ -92,7 +92,7 @@ ctx.systemPrompt.section({
 
 ### 贡献提示词变量
 
-变量从段或上下文文本中以 `{{name}}` 引用，每次组装时解析；带作用域的变量会为该 agent 遮蔽同名全局变量。循环提供 `provider` 和 `model`；插件可注册自己拥有的事实。工作目录上下文插件通过不执行插值的用户上下文提供目录文本。
+变量从段或上下文文本中以 `{{name}}` 引用，每次组装时解析；带作用域的变量会为该 agent 遮蔽同名全局变量。循环提供 `provider` 和 `model`；插件可注册自己拥有的事实。本包导出 `DEFAULT_AGENT_NAME`，作为分支 preset 模板插值 `{{name}}` 时共用的部署默认值；组合注册 `name` 提供方时覆盖它，SDK preset bundle 就从该常量注册自己的提供方。工作目录上下文插件通过不执行插值的用户上下文提供目录文本。
 
 ```text
 ctx.systemPrompt.variable('response_language', () => 'English')
@@ -114,13 +114,13 @@ ctx.systemPrompt.variable('response_language', () => 'English')
 ## 理解实现
 
 <details>
-<summary>实现细节——点击展开</summary>
+<summary>实现细节：点击展开</summary>
 
 本节解释该包如何实现上述行为；可观察约定已在[使用本包](#use-this-package)中完整说明。
 
 ### 设计理念
 
-该包是一个注册表加一条协作式组装流水线。一次 `assemble()` 调用把全局层与所请求作用域的层合并，分离工具参数，先按数值再按名称规范化段顺序，运行按作用域筛选的 `system-prompt/assemble` waterfall，把有效的 complete 段恢复为唯一的提示词段，并实施任何当前生效的运行时上下文抑制器。段与动态上下文是独立的输入：段成为提示词文本，而上下文在循环下成为模型历史中带来源的 user 角色快照。工具 schema 按设计属于组装结果——「模型获知自己能做什么」是一个连贯整体，尽管适配器把 schema 作为独立 wire 字段传输。
+该包是一个注册表加一条协作式组装流水线。一次 `assemble()` 调用把全局层与所请求作用域的层合并，分离工具参数，先按数值再按名称规范化段顺序，运行按作用域筛选的 `system-prompt/assemble` waterfall，把有效的 complete 段恢复为唯一的提示词段，并实施任何当前生效的运行时上下文抑制器。段与动态上下文是独立的输入：段成为提示词文本，而上下文在循环下成为模型历史中带来源的 user 角色快照。工具 schema 按设计属于组装结果：「模型获知自己能做什么」是一个连贯整体，尽管适配器把 schema 作为独立 wire 字段传输。
 
 ### 源码地图
 
@@ -140,7 +140,7 @@ ctx.systemPrompt.variable('response_language', () => 'English')
 
 每个段和通知各占一个去除首尾空白的文本块；适配器在渲染时选择分隔符。`source.reset` 替换已提交的段状态。记录压缩摘要后，需要根据下一次尝试的组装所捕获的段生成完整提示词，包含尚未提交的变化，但不附加替换或退役通知。即使组装被丢弃或应用重启，该要求仍保留，直到[循环提交重建后的头节点](../agent-loop/README.zh.md#understand-the-implementation)；空闲期间的检查视图在此之前保留原有指令。
 
-系统投影保留已提交章节以及是否仍需重建；压缩摘要或不含 `source.sections` 的系统消息会设置该要求，带归属的重置会清除它。Session surface 根据实际替换位置而非来源引用，报告当前系统节点。重建读取有序系统节点，先清空非空增量，最后替换头节点。
+系统投影保留已提交章节以及是否仍需重建；压缩摘要或不含 `source.sections` 的系统消息会设置该要求，带归属的重置会清除它。Session surface 按实际替换位置报告当前系统节点，来源引用不参与判断。重建读取有序系统节点，先清空非空增量，最后替换头节点。
 
 ### 作用域
 
@@ -155,9 +155,9 @@ ctx.systemPrompt.variable('response_language', () => 'English')
 
 包级约定对大多数消费方已经足够；需要周边领域时再阅读以下页面。
 
-- [系统提示词子系统](../../../docs/subsystems/system-prompt.zh.md)——确切的跨包类型与生成的服务 API。
-- [tools 包](../tools/README.zh.md)——其 schema 流入组装的工具注册表。
-- [core 分组地图](../README.zh.md)——core 各包如何组合。
+- [系统提示词子系统](../../../docs/subsystems/system-prompt.zh.md)：确切的跨包类型与生成的服务 API。
+- [tools 包](../tools/README.zh.md)：其 schema 流入组装的工具注册表。
+- [core 分组地图](../README.zh.md)：core 各包如何组合。
 
 -----
 
@@ -233,7 +233,7 @@ schema token 在每次请求中重复。限制工具会为该 agent 移除其全
 ### 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 无。
 

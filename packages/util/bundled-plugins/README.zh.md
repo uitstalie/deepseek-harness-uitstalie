@@ -25,7 +25,7 @@ kind: "package-reference"
 
 `readBundledPluginArtifacts(installAnchor)` 返回打包 DSH 安装携带的 tarball 产物，或源码检出的工作区链接目标。`bundledPluginTarget(installAnchor, name)` 校验 tarball 字节与完整性并返回本地安装 spec。`ensureDefaultBundledPlugins({ profileName, profileDir, installAnchor })` 在首次使用时安装 Web/Desktop 默认 bundle，记录到 `.dsh-bundled-plugins.json`，把已安装依赖升级到当前 DSH 版本，并保留用户显式移除。同一 Node 进程内的重复加载只有在重新核对源 tarball、profile 中的 tarball 副本与解包目录树的哈希后，才复用已校验的 tarball 物化结果；未变化的目录树跳过复制与解包，缺失、被改动或版本不符的副本或目录树则从已校验源重建。已选中但缺少依赖的 bundle 以 `BundledPluginError` 显式失败。
 
-`parseBundleCleanupEntries`、`resolveCleanupPaths` 与 `measureCleanupPath` 实现与插件管理器卸载方案共享的受限清理元数据。路径相对 Harness home；绝对路径、`..` 片段以及 home 之外的路径都会被拒绝。`parseBundleExternalCleanupEntries` 校验 `dsh.bundle.externalCleanup` 声明，用于位于 Harness home 之外、由配置命名的目录；插件管理器解析声明的行字段，拒绝位于 Harness home 内或高于用户主目录的目标，并只提供经校验的插件条目供单独勾选删除。
+`parseBundleCleanupEntries`、`resolveCleanupPaths` 与 `measureCleanupPath` 实现与插件管理器卸载方案共享的受限清理元数据。路径相对 Harness home；绝对路径、`..` 片段以及 home 之外的路径都会被拒绝。`parseBundleExternalCleanupEntries` 校验 `dsh.bundle.externalCleanup` 声明，用于位于 Harness home 之外、由配置命名的目录；插件管理器解析声明的行字段，拒绝位于 Harness home 内或高于用户主目录的目标，并只提供经校验的插件条目供单独勾选删除。`pathKey`、`canonicalizeSnapshotPath`、`isUnsafeSnapshotDestination`、`inspectSnapshotDirectory`、`scanSnapshotCandidates`、`scanOwnedSnapshots` 与 `isOwnedSnapshotDirectory` 是插件管理器清理与 home-backup 保留策略共用的快照安全与归属原子；路径与扫描失败抛出 `SnapshotPathError`。
 
 <a id="understand-the-implementation"></a>
 ## 理解实现

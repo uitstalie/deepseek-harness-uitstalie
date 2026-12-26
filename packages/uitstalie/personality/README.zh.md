@@ -48,7 +48,7 @@ kind: "package-reference"
 
 ## 理解实现
 
-`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config` 与 `apply`。插件行启用期间，它注册唯一一个 `id: 'personality'` 的通用贡献；该贡献通过组织者的 `promptVariables` 接口点在各 agent 作用域贡献 `name` 提示词变量，通过组织者的 `tools` 过滤接线按座位选择的提示词段和两个工具，插件行同时挂载设置页 Remote 命名空间。注册不带能力列表元数据、显示字段或启用门；卸载该行会撤下贡献、工具、提示词段与作用域内的 `name` 变量，组织者的中性 `name` 兜底让 preset 模板继续可组装，重新加载时在存活 agent 与新建 agent 上恢复配置名或缺省名。`src/name.ts` 仍保留为独立缺省名注册，供 `sdk-preset` 在不挂载完整 personality 能力的组合中使用。
+`src/index.ts` 是函数插件：导出 `name`、`inject`、`Config` 与 `apply`。插件行启用期间，它注册唯一一个 `id: 'personality'` 的通用贡献；该贡献通过组织者的 `promptVariables` 接口点在各 agent 作用域贡献 `name` 提示词变量，通过组织者的 `tools` 过滤接线按座位选择的提示词段和两个工具，插件行同时挂载设置页 Remote 命名空间。注册不带能力列表元数据、显示字段或启用门；卸载该行会撤下贡献、工具、提示词段与作用域内的 `name` 变量，组织者的中性 `name` 兜底让 preset 模板继续可组装，重新加载时在存活 agent 与新建 agent 上恢复配置名或缺省名。缺省身份主体来自原生 `@deepseek-ai/dsh-system-prompt` 包的 `DEFAULT_AGENT_NAME`；SDK preset bundle 从该常量注册自己的提供方。
 
 - `src/global-store.ts` 负责 `PERSONALITY.md`：YAML frontmatter 带 `version`、`updatedAt` 和 `entries` 序列，正文为空。条目 id 是 `<kind>.<lower-kebab-name>`，接受 `understanding`、`preference`、`style`、`identity`、`character`、`value`、`opinion`。单条最多 400 字符，序列化文档最多 32 KiB。读取走 store atom 的 `global` scope；写入使用 `expected: version`，遇到 `FS_STALE_VERSION` 重试一次，第二次冲突就拒绝覆盖。identity 条目只允许人手写，工具路径拒绝它。
 - 同一个模块负责旧档案备份：优先用 `ctx.fs.moveFile` 移动；后端不能移动时退化为读取 → create-if-absent → 比对哈希 → 删除。命名冲突或残留文件内容不同时，下次启动只报告，不覆盖任一文件。迁移失败时能力保持不可用并阻止写入。

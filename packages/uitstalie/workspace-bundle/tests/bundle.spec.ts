@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 const ROOT = resolve(import.meta.dirname, '../../../..')
 const BUNDLE_DIR = join(ROOT, 'packages/uitstalie/workspace-bundle')
 const TOOLS_DIR = join(ROOT, 'packages/uitstalie/workspace-tools')
-const STORAGE_DIR = join(ROOT, 'packages/uitstalie/workspace-storage')
+const STORAGE_DIR = join(ROOT, 'packages/workspace/workspace-storage')
 const CORE_BUNDLE = '@deepseek-ai/dsh-uitstalie-fwk-core'
 
 interface Manifest {

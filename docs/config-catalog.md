@@ -1076,7 +1076,7 @@ export interface BasicCompactionConfig extends CompactionPolicyConfig {
   modelPolicies?: ModelCompactPolicyConfig[]
   /** Enable automatic step-boundary pressure and overflow-recovery listeners. Defaults to `true`. */
   auto?: boolean
-  /** Closed-turn tool-result unloading. Disabled by default; see {@link UnloadToolResultConfig}. */
+  /** Closed-turn tool-result unloading. Enabled by default; see {@link UnloadToolResultConfig}. */
   unload?: UnloadToolResultConfig
 }
 
@@ -2456,23 +2456,15 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-feature`
 
-- `source`: [`packages/uitstalie/feature/src/api.ts`](../packages/uitstalie/feature/src/api.ts)
+- `source`: [`packages/core/feature/src/api.ts`](../packages/core/feature/src/api.ts)
 
 ```ts config-catalog
 /** Runtime-layer values of every feature; the schema supplies the defaults. */
 export interface Config {
   /** The soft tool policy check. Defaults to `true`. */
   softToolPolicy?: boolean
-  /** The branch write-root set. Defaults to `true`. */
-  writableRoots?: boolean
-  /** The soft policy profiles. Defaults to `true`. */
-  sandboxSoftPolicy?: boolean
-  /** The shell command guards. Defaults to `true`. */
-  bashGuards?: boolean
   /** The registered agent-context sources. Defaults to `true`. */
   agentInstructions?: boolean
-  /** The per-workspace sidebar slots. Defaults to `true`. */
-  workspaceSlots?: boolean
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-feature -->
@@ -7551,7 +7543,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 | `@deepseek-ai/dsh-typert-registry` | — | [`packages/typert/registry/src/index.ts`](../packages/typert/registry/src/index.ts) |
 | `@deepseek-ai/dsh-user-questions` | — | [`packages/interaction/user-questions/src/index.ts`](../packages/interaction/user-questions/src/index.ts) |
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
-| `@deepseek-ai/dsh-workspace-storage` | `storage` | [`packages/uitstalie/workspace-storage/src/index.ts`](../packages/uitstalie/workspace-storage/src/index.ts) |
+| `@deepseek-ai/dsh-workspace-storage` | `storage` | [`packages/workspace/workspace-storage/src/index.ts`](../packages/workspace/workspace-storage/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam packages (not directly loadable)
@@ -7598,6 +7590,7 @@ Imported as libraries by other packages; a `cordis.yml` cannot load them.
 | `@deepseek-ai/dsh-client-test-runtime` | — | [`packages/test-support/client-runtime/src/index.ts`](../packages/test-support/client-runtime/src/index.ts) |
 | `@deepseek-ai/dsh-client-web` | — | [`packages/client/web/src/index.ts`](../packages/client/web/src/index.ts) |
 | `@deepseek-ai/dsh-cmdline` | — | [`packages/boot/cmdline/src/index.ts`](../packages/boot/cmdline/src/index.ts) |
+| `@deepseek-ai/dsh-deepseek-tokenizer` | — | [`packages/llm/deepseek-tokenizer/src/index.ts`](../packages/llm/deepseek-tokenizer/src/index.ts) |
 | `@deepseek-ai/dsh-deque` | — | [`packages/util/deque/src/index.ts`](../packages/util/deque/src/index.ts) |
 | `@deepseek-ai/dsh-error` | — | [`packages/util/error/src/index.ts`](../packages/util/error/src/index.ts) |
 | `@deepseek-ai/dsh-experimental-badge-skill-bundle` | — | [`packages/experimental/badge-skill-bundle/src/index.ts`](../packages/experimental/badge-skill-bundle/src/index.ts) |

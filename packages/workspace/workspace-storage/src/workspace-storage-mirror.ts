@@ -66,8 +66,7 @@ export function domainRegistry(domain: Domain<typeof workspaceDomainSpec>): Lega
   const state: WorkspaceDomainState = domain.global.get()
   const environmentRoots = new Map<string, string>()
   for (const [id, environment] of domain.table('environments').entries()) {
-    const main = environment.resources[0]?.path
-    if (main !== undefined) environmentRoots.set(String(id), main)
+    environmentRoots.set(String(id), environment.resources[0].path)
   }
   const workspaces = new Map<string, {
     path?: unknown

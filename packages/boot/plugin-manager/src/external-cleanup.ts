@@ -2,10 +2,9 @@
 import { rm } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import type { BundleExternalCleanupEntry } from '@deepseek-ai/dsh-bundled-plugins'
-import { measureCleanupPath } from '@deepseek-ai/dsh-bundled-plugins'
 import {
-  isOwnedSnapshotDirectory, isUnsafeBackupDestination, pathKey as backupPathKey, scanOwnedSnapshots,
-} from '@deepseek-ai/dsh-home-backup'
+  isOwnedSnapshotDirectory, isUnsafeSnapshotDestination, measureCleanupPath, pathKey as backupPathKey, scanOwnedSnapshots,
+} from '@deepseek-ai/dsh-bundled-plugins'
 
 /** One verified plugin-owned external directory and the entries currently removable inside it. */
 export interface ExternalCleanupScan {
@@ -33,14 +32,14 @@ function isWithinOrEqual(candidate: string, root: string): boolean {
 /**
  * Whether a destination is unsafe to offer for cleanup. A destination inside or equal to the Harness home is
  * never treated as external, and a destination equal to or above the user home would expose the user profile.
- * The home containment check, including canonical alias detection, is the shared home-backup destination atom.
+ * The home containment check, including canonical alias detection, is the shared snapshot safety atom.
  * @param destination - Absolute resolved destination directory.
  * @param home - Harness home root.
  * @param userHome - Current user home directory.
  * @returns True when the destination must not be scanned or cleaned as an external plugin directory.
  */
 export function unsafeExternalDestination(destination: string, home: string, userHome: string): boolean {
-  return isUnsafeBackupDestination(destination, home) || isWithinOrEqual(userHome, destination)
+  return isUnsafeSnapshotDestination(destination, home) || isWithinOrEqual(userHome, destination)
 }
 
 /**
@@ -75,7 +74,7 @@ export function resolveExternalCleanupDestination(
 
 /**
  * Scan a validated external destination for directories this plugin owns. Ownership uses the shared
- * home-backup judgment: a real direct child directory whose name starts with the declared prefix and whose
+ * snapshot ownership judgment: a real direct child directory whose name starts with the declared prefix and whose
  * regular manifest names the same entry, format, and normalized Harness home. Unrelated files, other homes'
  * snapshots, staging directories, and symlinks or junctions are never included.
  * @param entry - Validated external cleanup declaration.

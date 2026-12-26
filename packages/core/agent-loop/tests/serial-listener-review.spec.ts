@@ -98,7 +98,7 @@ describe('serial creation listener integrations', () => {
       expect(errors.some(error => error instanceof AggregateError
         && error.errors.some(member => String(member).includes('context:file-reference')))).toBe(true)
       expect(ctx.agents.list()).toEqual([])
-      expect(ctx.sessions.listSessions()).toEqual([])
+      expect(ctx.sessions.list()).toEqual([])
     } finally {
       await ctx.fiber.dispose()
     }

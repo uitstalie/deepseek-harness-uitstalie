@@ -11,6 +11,7 @@
     { "path": "../../../vendor/cordis" },
     { "path": "../../core/tools" },
     { "path": "../../interaction/commands" },
+    { "path": "../../llm/deepseek-tokenizer" },
     { "path": "../dafeiyu" }
   ]
 }

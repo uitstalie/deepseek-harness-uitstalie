@@ -35,6 +35,7 @@ kind: "package-group"
 | [`agent/`](agent/README.zh.md) | 供插件编程使用的 `Agent` 句柄，以及其实时注册表与事件 | `ctx.agents` |
 | [`agent-default-model/`](agent-default-model/README.zh.md) | 入口对全新 agent 应用的部署默认模型选择 | `ctx.agentDefaultModel` |
 | [`agent-loop/`](agent-loop/README.zh.md) | 默认 agent 驱动器：创建 agent 并运行轮次与步骤生命周期 | `ctx.agentLoop` |
+| [`feature/`](feature/README.zh.md) | 分支特性开关：每个有消费方的附加行为的构建期层与运行期层的唯一定义点 | `ctx.feature` |
 
 `scope` 提供共享作用域原语。`session` 提供其他包导入的会话定义，`session-store` 则是组合为提供 `ctx.sessions` 而挂载的插件。`agent` 负责公开的 `Agent` 约定，而 `agent-loop` 是其默认实现，因此扩展插件依赖 `agent`，驱动器保持可替换。`agent-default-model` 负责入口在会话自身没有选择时应用的部署选择。可运行组合位于 [`packages/bundle`](../bundle/README.zh.md)；本分组只负责可替换的主干组件。
 
@@ -43,14 +44,14 @@ kind: "package-group"
 <a id="related-documentation"></a>
 ## 相关文档
 
-- [Core 子系统](../../docs/subsystems/core.zh.md)——逐包循环图与 `Agent` 句柄约定。
-- [会话子系统](../../docs/subsystems/session.zh.md)——会话事件词汇与派生历史。
-- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)——提示词段、动态上下文与工具 schema 类型。
-- [工具子系统](../../docs/subsystems/tools.zh.md)——工具执行流水线与呈现词汇。
-- [作用域注册子系统](../../docs/subsystems/scope.zh.md)——这些注册表所依赖的作用域层原语。
-- [架构](../../docs/architecture.zh.md)——轮次流与新行为归属。
-- [基础组合包](../bundle/base/README.zh.md)——默认产品组合。
-- [SDK 最小组合包](../bundle/sdk-minimal/README.zh.md)——完整、独立且功能集经过刻意精简的组合。
+- [Core 子系统](../../docs/subsystems/core.zh.md)：逐包循环图与 `Agent` 句柄约定。
+- [会话子系统](../../docs/subsystems/session.zh.md)：会话事件词汇与派生历史。
+- [系统提示词子系统](../../docs/subsystems/system-prompt.zh.md)：提示词段、动态上下文与工具 schema 类型。
+- [工具子系统](../../docs/subsystems/tools.zh.md)：工具执行流水线与呈现词汇。
+- [作用域注册子系统](../../docs/subsystems/scope.zh.md)：这些注册表所依赖的作用域层原语。
+- [架构](../../docs/architecture.zh.md)：轮次流与新行为归属。
+- [基础组合包](../bundle/base/README.zh.md)：默认产品组合。
+- [SDK 最小组合包](../bundle/sdk-minimal/README.zh.md)：完整、独立且功能集经过刻意精简的组合。
 
 -----
 
@@ -58,7 +59,7 @@ kind: "package-group"
 ## 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 无。
 

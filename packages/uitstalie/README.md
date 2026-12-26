@@ -32,7 +32,6 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`fwk-core`](fwk-core/README.md) | Merged FWK core self-developed built-in plugin bundle: generic contribution organizer and prompt interface points, doctor diagnostic, and `.dsh` store, rules tools, rules sidebar entry, and store configuration | `dsh.bundle.patch` rows |
 | [`refresh`](refresh/README.md) | FWK-owned workspace `refresh` tool over rules, skills, and terms: read-only scan, evidence-validated propose, archive-first conditional apply | `ctx.dafeiyu` contribution |
 | [`refresh-core`](refresh-core/README.md) | Neutral refresh protocol kernel shared by FWK refresh and memory refresh_global: candidates, evidence verification, immutable archives and audits | plain library |
-| [`feature`](feature/README.md) | Branch feature switches: one definition point carrying each addition's build-time and runtime layers | `ctx.feature` |
 | [`home-backup`](home-backup/README.md) | Scheduled snapshots of sessions, storages, and profile configuration outside `$DSH_HOME`, with a retention window | host timers; no `ctx` key |
 | [`home-backup-bundle`](home-backup-bundle/README.md) | FWK home backup self-developed built-in plugin bundle composing `home-backup` and requiring FWK core | `dsh.bundle.patch` rows |
 | [`llm-plus`](llm-plus/README.md) | Self-owned multi-protocol LLM adapter with OAuth flows and live-configured routes | registers on `ctx.llm` |
@@ -56,7 +55,6 @@ Each row names the package's contribution and the `ctx` key or surface it attach
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.md) | `.dsh` settings, rules browser, and Web sidebar Rules entry for a workspace's `.dsh/rules` | `fwkCore.dsh` slot; workspace row menu |
 | [`workspace-tools`](workspace-tools/README.md) | Workspace information toolset: sessions, dispatch tasks, messages, artifacts, project record documents, and the read-only super-only `read_inputs` advisor scoped to one registered workspace | registers on `ctx.dafeiyu` |
 | [`workspace-bundle`](workspace-bundle/README.md) | FWK workspace self-developed built-in plugin bundle composing `workspace-tools` and requiring FWK core | `dsh.bundle.patch` rows |
-| [`workspace-storage`](workspace-storage/README.md) | Built-in workspace storage component carrying the `workspace-route` backend, dual-write mirror, migration helpers, and active-work removal guard | `dsh-base` row; `storage` backend |
 | [`writing-lint-bundle`](writing-lint-bundle/README.md) | FWK writing lint self-developed built-in plugin bundle composing `tool-writing-lint` and requiring FWK core | `dsh.bundle.patch` rows |
 
 -----

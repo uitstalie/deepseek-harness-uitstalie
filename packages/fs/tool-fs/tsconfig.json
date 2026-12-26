@@ -72,13 +72,10 @@
       "path": "../../session/working-directory"
     },
     {
-      "path": "../../interaction/tool-policy"
-    },
-    {
       "path": "../../experimental/exec-host"
     },
     {
-      "path": "../../uitstalie/feature"
+      "path": "../../core/feature"
     }
   ]
 }

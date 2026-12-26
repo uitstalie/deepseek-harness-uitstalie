@@ -55,7 +55,7 @@ import {
 import { OUTPUT_STYLE_ORDER_NAME, OUTPUT_STYLE_SECTION_NAME } from './output-style.ts'
 import { WRITING_RULES_ORDER_NAME, WRITING_RULES_SECTION_NAME } from './writing-rules.ts'
 import { SEAT_BRIEF_SECTION_NAME, SEAT_BRIEF_TEXT, seatProfileFor } from './seat.ts'
-import { DEFAULT_AGENT_NAME } from './name-default.ts'
+import { DEFAULT_AGENT_NAME } from '@deepseek-ai/dsh-system-prompt'
 import { PERSONALITY_USER_ID, PersonalityProposalStore } from './proposals.ts'
 import type { PersonalityProposalView } from './proposals.ts'
 import PersonalityRemote from './remote.ts'
@@ -71,7 +71,7 @@ export const name = 'personality'
 /** The organizer, global store, filesystem, session reader, and prompt service. */
 export const inject = ['dafeiyu', 'dshStore', 'fs', 'sessionQuery', 'systemPrompt']
 
-export { DEFAULT_AGENT_NAME } from './name-default.ts'
+export { DEFAULT_AGENT_NAME } from '@deepseek-ai/dsh-system-prompt'
 
 /** Plugin config: the name the identity templates interpolate. */
 export interface Config {

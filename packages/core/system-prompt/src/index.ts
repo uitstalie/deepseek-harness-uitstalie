@@ -292,6 +292,14 @@ export const SIGNAL_DISCIPLINE_TEXT = [
   '- Do not report a non-response as approval, and do not count a click as verification in a completion claim.',
 ].join('\n')
 
+/**
+ * Default subject the branch's agent preset templates interpolate as
+ * `{{name}}` when no provider overrides it. The personality capability and the
+ * SDK preset's local provider read this one value; a composition that mounts
+ * neither has no `name` variable.
+ */
+export const DEFAULT_AGENT_NAME = '大肥鱼'
+
 /** Valid variable names: how they are written between the braces. */
 const VARIABLE_NAME = /^[a-z][a-z0-9_]*$/
 

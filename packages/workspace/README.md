@@ -25,6 +25,7 @@ The workspace family lets a host product keep an ordered list of named projects,
 | Package | Role | ctx key |
 |---|---|---|
 | [`workspace`](workspace/README.md) | Provides named, ordered projects, the sessions each accounts, and the saved environment that lists each project's directories | `ctx.workspaceRegistry` |
+| [`workspace-storage`](workspace-storage/README.md) | Built-in workspace storage component carrying the `workspace-route` backend, dual-write mirror, migration helpers, and active-work removal guard | `dsh-base` row; `storage` backend |
 
 -----
 

@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { loadCordisYaml } from './cordis-yaml.ts'
-import { countTokens } from '../packages/uitstalie/token-calculator/src/tokenizer.ts'
+import { countTokens } from '../packages/llm/deepseek-tokenizer/src/tokenizer.ts'
 import { presetToolFace } from '../packages/preset/agent-preset/src/tool-face.ts'
 import { INTENT_CONTRACT_SECTION_TEXT } from '../packages/core/agent-loop/src/intent-contract-plugin.ts'
 

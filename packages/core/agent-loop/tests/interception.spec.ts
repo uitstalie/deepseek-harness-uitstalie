@@ -625,7 +625,7 @@ describe('agent/created', () => {
 
     await expect(createTestAgent(ctx, brandString<SessionId>('a1'), { provider: 'mock', model: 'mock' })).rejects.toBe(reason)
     expect(ctx.agents.list()).toEqual([])
-    expect(ctx.sessions.listSessions()).toEqual([])
+    expect(ctx.sessions.list()).toEqual([])
     expect(adapter.requests).toHaveLength(0)
   })
 })

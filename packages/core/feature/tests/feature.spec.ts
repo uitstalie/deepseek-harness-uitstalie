@@ -9,7 +9,7 @@ import { FEATURES, FEATURE_NAMES, resolveEnabled, resolveLayer } from '../src/fe
 
 let ctx: Context
 /** The consumer-side read: resolve the service per call; absent means the feature entry is not composed. */
-const featureEnabled = (context: Context, name: 'softToolPolicy' | 'agentInstructions' | 'workspaceSlots'): boolean =>
+const featureEnabled = (context: Context, name: 'softToolPolicy' | 'agentInstructions'): boolean =>
   context.get('feature')?.isEnabled(name) ?? false
 
 afterEach(async () => {
@@ -44,11 +44,7 @@ test('turning every switch off leaves all of them disabled', async () => {
   ctx = new Context()
   await ctx.plugin(FeatureService, {
     softToolPolicy: false,
-    writableRoots: false,
-    sandboxSoftPolicy: false,
-    bashGuards: false,
     agentInstructions: false,
-    workspaceSlots: false,
   })
   const service = ctx.get('feature')!
   for (const name of FEATURE_NAMES) expect(service.isDisabled(name)).toBe(true)

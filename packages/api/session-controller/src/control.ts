@@ -53,7 +53,7 @@ export class SessionControlController {
   }
 
   private baseline(): SessionControlBaseline {
-    const sessions = this.ctx.sessions.listSessions()
+    const sessions = this.ctx.sessions.list()
     return {
       projections: this.projectionBaseline(sessions),
     }

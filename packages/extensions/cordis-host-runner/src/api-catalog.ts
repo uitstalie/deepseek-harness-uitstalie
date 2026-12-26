@@ -5522,12 +5522,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'a fresh array; mutating it does not affect the store.',
       },
       {
-        signature: 'listSessions(): Session[]',
-        description: 'Same listing as list; kept for callers that use the branch\'s name.',
-        parameters: [],
-        returns: 'a fresh array in creation order.',
-      },
-      {
         signature: 'prepare(data: SessionData, options: SessionConstructionOptions): Session',
         description: 'Construct a store-owned, unentered Session from data that no other Session was constructed from, with the store\'s message interpreters. Does not flush; the caller retains ownership and pairs this with data flush, `enter`, and `announce`.',
         parameters: [{ name: 'data', description: 'writable data; the caller still owns it when this throws.' }, { name: 'options', description: '.mode - `create` for new data, `restore` for opened stored data.' }],
@@ -6789,12 +6783,6 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the model-facing schemas for the selected tools.',
       },
       {
-        signature: 'resolve(options: { readonly agent?: ScopeKey; readonly modelSelection?: unknown; readonly signal?: AbortSignal } = {}): { view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition> dispose(): void }',
-        description: 'Compatibility step view for branch-local callers that pinned definitions mid-turn.',
-        parameters: [{ name: 'options', description: 'the viewing Agent plus the ignored mid-turn selection and signal fields.' }],
-        returns: 'a view over the pinned definitions and a no-op disposer.',
-      },
-      {
         signature: 'setRoot(registry: ToolRegistry): () => void',
         description: 'Select the root registry for the calling scope; an unscoped call selects the root for every scope without its own. Agents use the nearest selected root. The root includes the registrations each viewing scope sees, and keeps them after unloading so accepted batches settle their calls; selecting the same registry again does not include them twice. A root must not include or read `ctx.tools`: such a read fails with `ToolCompositionError` when the root is selected or, for a root that reads it later, in the lookup or batch that reaches it. Register tools through `ctx.tools`: a tool registered directly in a root skips the scope\'s conflict check, so another definition registered under its name through `ctx.tools` is accepted and the next `ctx.tools.getAll()` throws. Selecting or unloading a root emits `tools/change`; every observer runs, and an observer that throws fails the selection, which restores the scope\'s earlier selection, or none, and emits `tools/change` again.',
         parameters: [{ name: 'registry', description: 'initialized root owned by the contributing plugin.' }],
@@ -7821,7 +7809,7 @@ export const EVENT_API: readonly EventApiEntry[] = [
   {
     name: 'agent/turn-stopping',
     mode: 'serial',
-    signature: '\'agent/turn-stopping\'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<TurnStoppingDecision | void> | TurnStoppingDecision | void',
+    signature: '\'agent/turn-stopping\'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; signal: AbortSignal }): Promise<void> | void',
     summary: 'The turn is about to close: the model owes no response (no live tool calls, no fresh steering).',
     description: 'The turn is about to close: the model owes no response (no live tool calls, no fresh steering). Awaited before the boundary commits — a listener that objects steers (`agent.steer(...)`) and the machine re-reads its inbox: fresh steering runs another step, none closes the turn. Data decides, so listener order cannot change the outcome. The inverse control (stop a tool loop early) is data too: a tool result carrying `concludesTurn` ends the turn at its step. The conclusion never short-circuits already-submitted next-step work: same-step `additionalContexts` or racing steering still runs, and the turn closes only when that inbox drains.',
     parameters: [{ name: 'payload', description: '.signal - the current turn\'s explicit abort signal. Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.' }],
@@ -9644,7 +9632,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'Contribution',
-    declaration: 'export interface Contribution {\n    readonly scope?: \'root\' | \'all\';\n    tools?(): readonly ToolDefinition[];\n    promptSections?(agent: Agent): readonly PromptSection[];\n    onAgentCreated?(agent: Agent): void;\n    onTurnEnd?(input: TurnEndInput): Promise<void> | void;\n    dispose?(): void | Promise<void>;\n}',
+    declaration: 'export interface Contribution {\n    readonly scope?: \'root\' | \'all\';\n    tools?(): readonly ToolDefinition[];\n    promptSections?(agent: Agent): readonly PromptSection[];\n    promptVariables?(agent: Agent): readonly PromptVariable[];\n    onAgentCreated?(agent: Agent): void;\n    onTurnEnd?(input: TurnEndInput): Promise<void> | void;\n    dispose?(): void | Promise<void>;\n}',
   },
   {
     name: 'ContributionProvider',
@@ -12915,6 +12903,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type PromptSubmitResult = {\n    text: string;\n    context?: readonly string[];\n    drop?: undefined;\n} | {\n    drop: string;\n    text?: undefined;\n    context?: undefined;\n};',
   },
   {
+    name: 'PromptVariable',
+    declaration: 'export interface PromptVariable {\n    readonly name: string;\n    readonly provider: (context: AssembleContext) => string | undefined;\n}',
+  },
+  {
     name: 'ProtocolName',
     declaration: 'export type ProtocolName = \'openai-completions\' | \'openai-responses\' | \'anthropic-messages\' | \'google-generative-ai\';',
   },
@@ -15564,7 +15556,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ToolsService',
-    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    activate(names: readonly string[]): () => void;\n    getRegistration(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    resolve(options: {\n        readonly agent?: ScopeKey;\n        readonly modelSelection?: unknown;\n        readonly signal?: AbortSignal;\n    } = {}): {\n        view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition>;\n        dispose(): void;\n    };\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
+    declaration: 'export class ToolsService extends Service implements ToolRegistry {\n    static inject;\n    static Config;\n    constructor(ctx: Context);\n    register(tool: ToolDefinition): () => void;\n    include(registry: Pick<ToolRegistry, \'get\' | \'getAll\'>): () => void;\n    restrict(filter: ToolRestriction): () => void;\n    defer(names: readonly string[]): () => void;\n    activate(names: readonly string[]): () => void;\n    getRegistration(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    get(name: string, scope?: ScopeKey): ToolDefinition | undefined;\n    getAll(scope?: ScopeKey): readonly ToolDefinition[];\n    schemas(scope?: ScopeKey): readonly import(\'@deepseek-ai/dsh-llm\').ToolSchema[];\n    setRoot(registry: ToolRegistry): () => void;\n    setHosts(registry: ToolRegistry): () => void;\n    async execute(input: ToolBatchInput): Promise<ToolBatchResult>;\n    guard(guard: ToolGuard): () => void;\n    checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;\n}',
   },
   {
     name: 'ToolStep',
@@ -15637,10 +15629,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TurnStartResult',
     declaration: 'export interface TurnStartResult {\n    turnId: string;\n}',
-  },
-  {
-    name: 'TurnStoppingDecision',
-    declaration: 'export interface TurnStoppingDecision {\n    readonly blocked?: string;\n}',
   },
   {
     name: 'TurnUsage',

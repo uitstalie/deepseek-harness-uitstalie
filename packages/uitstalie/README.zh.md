@@ -32,7 +32,6 @@ kind: "package-group"
 | [`fwk-core`](fwk-core/README.zh.md) | 合并后的 FWK core 自研内置插件 bundle：通用贡献组织者与 prompt 接口点、doctor 诊断与 `.dsh` 存储、rules 工具、rules 侧栏入口、存储配置 | `dsh.bundle.patch` 行 |
 | [`refresh`](refresh/README.zh.md) | FWK 拥有的工作区 `refresh` 工具，管理规则、技能与术语：只读扫描、带证据校验的 propose、先归档后条件 apply | `ctx.dafeiyu` 贡献 |
 | [`refresh-core`](refresh-core/README.zh.md) | FWK refresh 与 memory refresh_global 共享的中立 refresh 协议内核：候选、证据校验、不可变归档与审计 | 普通库 |
-| [`feature`](feature/README.zh.md) | 分支功能开关：单一定义点承载每项新增的构建期层与运行期层 | `ctx.feature` |
 | [`home-backup`](home-backup/README.zh.md) | 把 sessions、storages 与 profile 配置定时快照到 `$DSH_HOME` 之外，并保留有限份数 | 宿主定时器；不注册 `ctx` 键 |
 | [`home-backup-bundle`](home-backup-bundle/README.zh.md) | FWK home backup 自研内置插件 bundle：组合 `home-backup` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 | [`llm-plus`](llm-plus/README.zh.md) | 自有的多协议 LLM 适配器，带 OAuth 登录流与热更新的路由 | 注册到 `ctx.llm` |
@@ -56,7 +55,6 @@ kind: "package-group"
 | [`ui-tool-dsh-store`](ui-tool-dsh-store/README.zh.md) | `.dsh` 设置、规则浏览器，以及读取工作区 `.dsh/rules` 的 Web 侧栏入口 | `fwkCore.dsh` slot；工作区行菜单 |
 | [`workspace-tools`](workspace-tools/README.zh.md) | 工作区信息工具集：按已注册工作区限定作用域的会话、派发任务、消息、产物、项目记录文档与仅 super 可见的只读 `read_inputs` 顾问 | 注册到 `ctx.dafeiyu` |
 | [`workspace-bundle`](workspace-bundle/README.zh.md) | FWK workspace 自研内置插件 bundle：组合 `workspace-tools` 并依赖 FWK core | `dsh.bundle.patch` 行 |
-| [`workspace-storage`](workspace-storage/README.zh.md) | 内置工作区存储组件：承载 `workspace-route` 后端、双写镜像、迁移辅助与活动工作移除保护 | `dsh-base` 行；`storage` 后端 |
 | [`writing-lint-bundle`](writing-lint-bundle/README.zh.md) | FWK writing lint 自研内置插件 bundle：组合 `tool-writing-lint` 并依赖 FWK core | `dsh.bundle.patch` 行 |
 
 -----

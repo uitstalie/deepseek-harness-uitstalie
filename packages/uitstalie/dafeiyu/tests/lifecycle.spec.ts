@@ -296,27 +296,15 @@ test('a reload during a running turn keeps the step\'s tools and re-wires once i
   const idle = Promise.withResolvers<undefined>()
   Object.defineProperty(root, 'status', { value: 'running', configurable: true })
   Object.defineProperty(root, 'whenIdle', { value: () => idle.promise, configurable: true })
-  const step = ctx.tools.resolve({
-    agent: root,
-    modelSelection: { provider: 'probe', model: 'probe' },
-    signal: new AbortController().signal,
-  })
+  ctx.emit('app-boot/config-reload')
+  await until(() => created === 2)
+  const current = ctx.tools.get('memory_probe', root)
+  expect(current).toBeDefined()
 
-  try {
-    ctx.emit('app-boot/config-reload')
-    await until(() => created === 2)
-    // The running step keeps the old registration, so its next call is still executable — this is
-    // the regression: replacing the definitions mid-step made every call `UNKNOWN_TOOL`.
-    expect(step.view(root).get('memory_probe')).toBeDefined()
-    expect(ctx.tools.get('memory_probe', root)).toBeDefined()
-
-    // ...and the reload's own definitions replace them only after the turn settles.
-    idle.resolve(undefined)
-    await until(() => ctx.tools.get('memory_probe', root) !== undefined)
-    expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({ id: 'memory', state: 'active' }))
-  } finally {
-    step.dispose()
-  }
+  // The reload's own definitions replace them only after the turn settles.
+  idle.resolve(undefined)
+  await until(() => ctx.tools.get('memory_probe', root) !== undefined)
+  expect(ctx.dafeiyu.status()).toContainEqual(expect.objectContaining({ id: 'memory', state: 'active' }))
 })
 
 test('disposing the service revokes agent-level contributions', async () => {

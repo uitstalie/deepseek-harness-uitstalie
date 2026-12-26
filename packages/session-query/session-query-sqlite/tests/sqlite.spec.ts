@@ -1291,10 +1291,10 @@ describe('SQLite reconciliation and source lifecycle', () => {
     const internals = ctx.sessionQuery as unknown as {
       _persistenceBinding: { identity: symbol; service?: SessionPersistence }
     }
-    const originalList = ctx.sessions.listSessions.bind(ctx.sessions)
+    const originalList = ctx.sessions.list.bind(ctx.sessions)
     let bumped = false
     let calls = 0
-    const list = vi.spyOn(ctx.sessions, 'listSessions').mockImplementation(() => {
+    const list = vi.spyOn(ctx.sessions, 'list').mockImplementation(() => {
       calls += 1
       // The first call reports the sessions this process owns; the second one is
       // the live observation this test swaps the binding under.

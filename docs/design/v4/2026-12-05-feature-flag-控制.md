@@ -1,6 +1,6 @@
 # 特性开关（feature flag）控制：评估与设计草案（2026-12-05）
 
-> 状态：现行｜2026-12-17｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；2026-12-17 复核 `FEATURE_NAMES` 仍为 6 项、两个消费点（`softToolPolicy` / `agentInstructions`）在树，F1–F3 维持已接受偏差
+> 状态：现行｜2026-12-27｜开关机制仍在使用；运行时默认值按 2026-12-09 拍板全开；定义点迁至 `packages/core/feature`，`FEATURE_NAMES` 收敛为 2 项（`softToolPolicy` / `agentInstructions`），四个零读取空壳开关已删除
 
 结论：TypeScript 侧可用「`feature.ts` 定义点 + 两层取值 + `feature.<name>.isEnabled()` / `isDisabled()` 读取 + `apply` 首句 gate」实现，不需要编译期宏；开关只切换*附加*行为，关闭时行为与 upstream 一致，而**默认值是发行方的事**——口径为上游兼容层默认关、uitstalie 发行版默认全开（2026-12-09 用户拍板，见 02 §四）：这是本分支自己的分发，不必为兼容保守而阉割功能，改回等价 upstream 只需改 `runtimeDefault` 与 `built` 两个值。这套机制与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 的硬性要求是同一套，`feature.ts` 是它的定义点而不是另一套机制。分类：21 个已标注文件里 13 个可干净收敛为开关，8 个结构性强绑（desktop 打包、preset 文件、生成物、门禁聚合清单），强绑项以「记录差异 + 合并时保留」代替开关。
 
@@ -8,7 +8,7 @@
 
 本节与 [2026-12-08-alpha4-接口适配.md](2026-12-08-alpha4-接口适配.md) §六 是同一套机制：`feature.ts` 与「feature flag」不是两种设计，`feature.ts` 是这套机制里「名字、两层取值与默认值的唯一定义点」。
 
-- **定义点**：`packages/uitstalie/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键。一个 feature 一个名字，不在别处重复定义。
+- **定义点**：`packages/core/feature/src/feature.ts`，每个 feature 一条——名字、只读层值（编译期定：`true` / `false` / 静态推导）、运行时层默认值、对应的 settings 键。一个 feature 一个名字，不在别处重复定义。
 - **读取 API**：`feature.<name>.isEnabled()` / `feature.<name>.isDisabled()`（后者是 `!isEnabled()`），由 `feature` 服务（`ctx.feature`）提供：服务插件是一个 Loader 条目，它的 config 就是运行时层，settings 编辑该条目会重放它；消费方在 gate 时解析服务（`ctx.get('feature')`，包内封装成 `featureEnabled(ctx, name)`），所以这次重放不需要重启消费方。宿主侧 settings 没有跨条目订阅，桥接由服务承担。代码 gate 只走这两个方法，不直接读 `Config` 字段、不读环境变量。
 - **两层**：只读层在构建期决定（ro 属性、写死、静态推导），改它要重新构建；运行时层是 settings / SP 类可变值，默认值取自 `feature.ts`，来源是 `ctx.settings`（本分支目前未用）。组合规则：
 
@@ -65,7 +65,7 @@
 
 **落点建议**：新增一节到 `02-设计判断.md`（如 §「特性开关与差异收敛」），不新开章、不重编号；`00-索引.md` 的 02 行补一句说明。理由：开关是「设计判断」层面的取舍规则（哪些偏离要常驻、哪些要能关闭），与 02 的「设计判断」定位一致；独立成章会与 02/10 的纪律条目重复。
 
-定义点已定为 `packages/uitstalie/feature/src/feature.ts`（见 §1），本节以下结构（目的、规则、清单、强绑、验收）是给 02 的建议；2026-12-09 已按此结构在 02 补上「四、特性开关与差异收敛」。
+定义点已定为 `packages/core/feature/src/feature.ts`（见 §1），本节以下结构（目的、规则、清单、强绑、验收）是给 02 的建议；2026-12-09 已按此结构在 02 补上「四、特性开关与差异收敛」。
 
 草案结构：
 
@@ -79,15 +79,10 @@
 
 | 开关 | 只读层 | 运行时默认 | settings 键 | 读取 | 关闭时 |
 |---|---|---|---|---|---|
-| `feature.softToolPolicy` | `true` | `true` | `feature.softToolPolicy` | `tool-fs`、`fs-local` 的 `apply` 首句 | 与 upstream 完全一致 |
-| `feature.writableRoots` | `true` | `true` | `feature.writableRoots` | `fs-local` 的 `apply` 首句 | 只读 upstream 行为 |
-| `feature.sandboxSoftPolicy` | `true` | `true` | `feature.sandboxSoftPolicy` | `sandbox-policy`、`sandbox` 的 `apply` 首句 | 用 upstream denylist |
-| `feature.bashGuards` | `true` | `true` | `feature.bashGuards` | `tool-bash` 的 `apply` 首句 | 只用 upstream 路径 |
-| `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions` 的 `apply` 首句 | 无注入 |
-| `feature.workspaceSlots` | `true` | `true` | `feature.workspaceSlots` | `ui-workspace` 的 `apply` 首句 | 与 upstream 布局一致 |
-| `feature.catalogEntries` | `true` | 无 | 无 | 生成器参数（无运行期 API） | 输出等同 upstream |
+| `feature.softToolPolicy` | `true` | `true` | `feature.softToolPolicy` | `tool-fs` 的软策略桥接 | 与 upstream 完全一致 |
+| `feature.agentInstructions` | `true` | `true` | `feature.agentInstructions` | `agent-instructions-plus` 的 `apply` 首句 | 不追加常驻上下文来源 |
 
-「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。`feature.catalogEntries` 没有运行时层，只由生成器参数决定，属强绑面。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；六个有运行时层的开关里，只有 `softToolPolicy` 与 `agentInstructions` 当前树里有消费点，其余四个的打开不改变行为——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
+「只读层」列写的是本分支构建；upstream 构建里同一项为 `false`，对应代码整段不存在。上表的运行时默认在 2026-12-09 由 `false` 全部改为 `true`（本发行版全开）；当前树里两个有运行时层的开关都有真实消费点，`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 四个零读取空壳已在 2026-12-27 删除——偏差对账见 [02-设计判断.md](02-设计判断.md) 与 [2026-12-18-差距复查.md](2026-12-18-差距复查.md) 的已关闭项。
 
 ## 6. 已标注 21 个文件的开关可行性归类
 
@@ -97,7 +92,7 @@
 
 ## 7. 实施建议
 
-先做 5 个成本最低的开关（`softToolPolicy`、`sandboxSoftPolicy`、`bashGuards`、`agentInstructions`、`workspaceSlots`），它们都有独立的 policy/注入函数，条件化无需改数据流；生成器开关次之；强绑 8 项只在合并记录里维护差异，不做开关化，避免把打包与预设表改成分叉结构。
+先做有独立 policy/注入函数的开关（`softToolPolicy`、`agentInstructions`）；`writableRoots`、`sandboxSoftPolicy`、`bashGuards`、`workspaceSlots` 在没有消费方时已删除，不再保留零读取入口。生成器开关次之；强绑 8 项只在合并记录里维护差异，不做开关化，避免把打包与预设表改成分叉结构。
 
 ## 8. 待决
 

@@ -65,7 +65,7 @@ Tools a Host row registers reach the Agents of every preset; an MCP client inser
 
 [`cordis.patch.yml`](cordis.patch.yml) switches off each Host row that a preset declares as a child: the 22 `dsh-base` rows the Web bundle also switches off, and six rows `dsh-sdk-app` inserts on the Host plane (`time-context`, `tool-schedule`, `tool-ask-user`, `present`, `tool-document`, `tool-cordis`). A row active on both planes would register once for the process and once for each Session. The services those rows register into stay on the Host plane.
 
-The same file makes the remaining Host rows those of the Web composition wherever a row can run without a browser: it restores the `hmr` condition that `dsh-base` sets and `dsh-sdk-app` replaces with `true`, and it inserts the `subagent-model-selection-settings` row the Web bundle mounts. Each Host row that still differs has a recorded reason in [`parity-exceptions.ts`](../../../apps/cli/tests/profiles/sdk/parity-exceptions.ts).
+The same file makes the remaining Host rows those of the Web composition wherever a row can run without a browser: it restores the `hmr` condition that `dsh-base` sets and `dsh-sdk-app` replaces with `true`, inserts the `subagent-model-selection-settings` row the Web bundle mounts, and inserts this bundle's own startup entry as the provider of the `{{name}}` prompt variable the preset templates use. Desktop gets that variable from the optional personality capability; the SDK bundle no longer depends on it. Each Host row that still differs has a recorded reason in [`parity-exceptions.ts`](../../../apps/cli/tests/profiles/sdk/parity-exceptions.ts).
 
 A bundle lists patch files inside its own package, so the files under `presets/` are copies. `pnpm run gen-sdk-preset-patches` writes each declaration that `dsh-web-app` lists, under one line naming its source, and sets this bundle's `dsh.bundle.patch`. Edit the Web bundle's file and regenerate.
 
@@ -78,6 +78,7 @@ Five checks keep the profile equal to the Web composition. `verify-sdk-preset-pa
 | [`cordis.patch.yml`](cordis.patch.yml) | Host rows switched off, live reload, the subagent route setting, the registry default, and the profile name |
 | [`presets/`](presets/) | Generated copies of the Web bundle's preset declarations |
 | [`src/index.ts`](src/index.ts) | Bundle package entry |
+| [`src/startup.ts`](src/startup.ts) | Registers the default `{{name}}` prompt variable from the shared native default |
 | [`tests/sdk-preset.spec.ts`](tests/sdk-preset.spec.ts) | Own patch contents and the dependency list of the preset rows |
 
 </details>

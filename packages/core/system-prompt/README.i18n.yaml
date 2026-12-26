@@ -24,8 +24,8 @@
   en: 2b01fdf6a6dcea07
   zh: c646eedd03ad1082
 /deepseek-ai-dsh-system-prompt/use-this-package/contribute-a-prompt-variable:
-  en: 461fb4cfc397e677
-  zh: 4403cc38323c7159
+  en: c78f116e6cf709bf
+  zh: ecf11929eda65d6c
 /deepseek-ai-dsh-system-prompt/use-this-package/contribute-tool-schemas:
   en: 009ef267dac2f270
   zh: e79c24bff5cd836f
@@ -34,22 +34,22 @@
   zh: d6dd60772f4d72b8
 /deepseek-ai-dsh-system-prompt/understand-the-implementation:
   en: ce7e776e9d516bdb
-  zh: 59d2751743db7795
+  zh: 833574cffb2719f0
 /deepseek-ai-dsh-system-prompt/understand-the-implementation/design-concept:
   en: c91963b89a866fed
-  zh: ef9ef4940145778f
+  zh: bfa32b35b95bc9c3
 /deepseek-ai-dsh-system-prompt/understand-the-implementation/source-map:
   en: b6137db955fa60b1
   zh: fe9aa6ce2caa3461
 /deepseek-ai-dsh-system-prompt/understand-the-implementation/assembly-and-rendering:
   en: a2042ef08e45337e
-  zh: 0e5dc1118ed3f5b6
+  zh: d2374018c361202b
 /deepseek-ai-dsh-system-prompt/understand-the-implementation/scoping:
   en: 0a06d7f96d3098cb
   zh: d34698ba2d95542b
 /deepseek-ai-dsh-system-prompt/further-exploration:
   en: 67817718f406a8c8
-  zh: bf7994abaaadd1e3
+  zh: 6a9b8d0a1e425f3b
 /deepseek-ai-dsh-system-prompt/model-experience:
   en: 215e7ba838619b7b
   zh: a311da3843709f90
@@ -91,4 +91,4 @@
   zh: c055ba905d9a6995
 /deepseek-ai-dsh-system-prompt/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
-  zh: 3bb0c20c93f16f98
+  zh: 3d4d9e943a69d422

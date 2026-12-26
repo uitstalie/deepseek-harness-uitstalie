@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { FsTargetKey } from '@deepseek-ai/dsh-fs'
+import { FsError, FsTargetKey } from '@deepseek-ai/dsh-fs'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
@@ -11,7 +11,6 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import { provideWorkingDirectoryFixture, createDetachedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-registry-native'
-import ToolPolicyService from '@deepseek-ai/dsh-tool-policy'
 import FeatureService from '@deepseek-ai/dsh-feature'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
@@ -66,10 +65,13 @@ describe('mounted soft policy over the real tool stack', () => {
       await ctx.plugin(NativeToolExecutor)
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
-      await ctx.plugin(ToolPolicyService, {
-        defaultProfile: 'custom',
-        profiles: { custom: { paths: [{ path: secret }] } },
-      })
+      ctx.provide('toolPolicy', {
+        assertFileAccess: (operation: string, path: string) => {
+          if (path === join(secret, 'id_rsa')) {
+            throw new FsError(`tool-policy denied path ${JSON.stringify(path)} for ${operation}`, 'FS_POLICY_DENIED')
+          }
+        },
+      } as never)
       // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate, the soft-policy bridge is gated on the branch feature layer
       await ctx.plugin(FeatureService, { softToolPolicy: true })
       // END uitstalie-deepseek-flash
@@ -117,10 +119,11 @@ describe('mounted soft policy over the real tool stack', () => {
       await ctx.plugin(NativeToolExecutor)
       await ctx.plugin(PersistedSessionDataService)
       await ctx.plugin(SessionProjectionRegistry)
-      await ctx.plugin(ToolPolicyService, {
-        defaultProfile: 'custom',
-        profiles: { custom: { paths: [{ path: secret }] } },
-      })
+      ctx.provide('toolPolicy', {
+        assertFileAccess: () => {
+          throw new FsError('tool-policy should not be consulted while the feature is off', 'FS_POLICY_DENIED')
+        },
+      } as never)
       await ctx.plugin(FeatureService, { softToolPolicy: false })
       await ctx.plugin(LocalFileSystem, { cwd: dir })
       await ctx.plugin(ToolFs)

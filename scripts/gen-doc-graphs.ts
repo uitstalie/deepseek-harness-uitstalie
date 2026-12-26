@@ -139,6 +139,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Resolves each experimental feature flag from validated configuration, falls back to its runtime default, and persists a user override through settings.',
   },
   {
+    key: 'workspaceTerms',
+    pkg: 'workspace-tools',
+    title: 'Workspace terms',
+    mode: 'service',
+    consumers: ['refresh'],
+    note: "Lists and reads the current workspace's terms.md entries and conditionally retires one entry for FWK refresh.",
+  },
+  {
     key: 'pluginRecommendations',
     pkg: 'plugin-recommendations',
     title: 'Explicit-need plugin recommendations',

@@ -92,7 +92,7 @@ ctx.systemPrompt.section({
 
 ### Contribute a prompt variable
 
-Variables are referenced from section or context text as `{{name}}` and resolved at each assembly; scoped variables shadow a same-named global for that agent. The loop supplies `provider` and `model`; plugins can register the facts they own. The working-directory context plugin supplies directory text as literal user context.
+Variables are referenced from section or context text as `{{name}}` and resolved at each assembly; scoped variables shadow a same-named global for that agent. The loop supplies `provider` and `model`; plugins can register the facts they own. The package exports `DEFAULT_AGENT_NAME`, the shared deployment default the branch's preset templates interpolate as `{{name}}`; a composition that registers a `name` provider overrides it, and the SDK preset bundle registers its own provider from this constant. The working-directory context plugin supplies directory text as literal user context.
 
 ```text
 ctx.systemPrompt.variable('response_language', () => 'English')

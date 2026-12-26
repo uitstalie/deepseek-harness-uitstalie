@@ -188,6 +188,7 @@ export class BasicCompactionEngine extends CompactionEngine {
       toolResults: z.boolean().default(true),
       maxBatchTokens: z.number().step(1).min(1).default(DEFAULT_UNLOAD_MAX_BATCH_TOKENS),
       minPendingTokens: z.number().step(1).min(0).default(DEFAULT_UNLOAD_MIN_PENDING_TOKENS),
+      wholeTurns: z.boolean().default(true),
       probeTools: z.array(z.string()).default([...DEFAULT_PROBE_TOOLS]),
       dispatchTools: z.array(z.string()).default([...DEFAULT_DISPATCH_TOOLS]),
     }),

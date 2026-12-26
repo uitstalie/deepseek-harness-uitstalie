@@ -1,8 +1,8 @@
 /**
- * `node:sqlite` stub. The image's platform patch disables `storage-sqlite` and
- * the web profile leaves `session-query-sqlite` at `openAt: never`, so no
- * database is opened during boot; reaching a constructor means a composed row
- * opened one, which this host cannot do.
+ * `node:sqlite` stub. The image no longer composes `storage-sqlite` and the web
+ * profile leaves `session-query-sqlite` at `openAt: never`, so no database is
+ * opened during boot; reaching a constructor means a composed row opened one,
+ * which this host cannot do.
  */
 import { notAvailableError, notImplementedFail } from '../../notImplementedFail.ts'
 
@@ -18,7 +18,7 @@ export const DatabaseSync: typeof import('node:sqlite').DatabaseSync = notImplem
   MODULE,
   'DatabaseSync',
   'the composed storage-sqlite row opens its database when it loads, and this host has no node:sqlite; '
-  + 'the image disables that row, so this deployment composed it again',
+  + 'the image does not compose that row, so this deployment composed it again',
 )
 
 /** Prepared statement handle (unavailable). */

@@ -84,7 +84,6 @@ async function harness(options: HarnessOptions = {}) {
     ctx.provide('sessions', {
       get: (id: SessionId) => live.get(id),
       list: () => [...live.values()],
-      listSessions: () => [...live.values()],
     } as never)
   }
 
@@ -1688,7 +1687,7 @@ describe('first-use Workspace preparation', () => {
     expect(first?.title).toBe('Workspace')
     expect(h.registry.list()).toEqual([first])
     expect(storedState(h.pool).defaultWorkspaceId).toBe(first?.id)
-    expect(h.ctx.sessions.listSessions()).toEqual([])
+    expect(h.ctx.sessions.list()).toEqual([])
     expect(h.open).not.toHaveBeenCalled()
   })
 
@@ -1787,7 +1786,7 @@ describe('first-use Workspace preparation', () => {
         { header: arrived, revision: brandString<SessionPersistenceRevision>('arrived-revision') },
       ])
     } else {
-      vi.spyOn(h.ctx.sessions, 'listSessions').mockReturnValueOnce([]).mockReturnValueOnce([{ header: arrived }] as never)
+      vi.spyOn(h.ctx.sessions, 'list').mockReturnValueOnce([]).mockReturnValueOnce([{ header: arrived }] as never)
     }
     await expect(h.registry.initializeDefault(h.resolveDirectory)).resolves.toBeUndefined()
     expect(h.registry.list()).toEqual([])

@@ -39,7 +39,7 @@
       "path": "../store-atom"
     },
     {
-      "path": "../feature"
+      "path": "../../core/feature"
     }
   ]
 }

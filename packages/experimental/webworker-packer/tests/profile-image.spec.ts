@@ -52,19 +52,11 @@ describe('platform home patch', () => {
     expect(platformHomePatch(repoRoot, 'web', profileRoster(repoRoot, 'web').roster)).toEqual([{
       id: 'session-persistence-jsonl',
       config: { root: { __jsExpr: "dshHomePath('sessions')" }, compression: 'none' },
-    }, {
-      id: 'storage-domain',
-      config: { backend: 'json', routes: { superagent_dispatch: 'json' } },
-    }, {
-      // The Worker host has no `node:sqlite`; the backend row opens its file when it loads.
-      id: 'storage-sqlite',
-      disabled: true,
     }])
   })
 
-  it('refuses to pack a profile that does not compose a row the Worker disables', () => {
-    expect(() => platformHomePatch(repoRoot, 'sdk-minimal', profileRoster(repoRoot, 'sdk-minimal').roster))
-      .toThrow(/disables row 'storage-sqlite', which the profile composition does not contain/)
+  it('packs a profile with no row the Worker must override or disable', () => {
+    expect(platformHomePatch(repoRoot, 'sdk-minimal', profileRoster(repoRoot, 'sdk-minimal').roster)).toEqual([])
   })
 })
 

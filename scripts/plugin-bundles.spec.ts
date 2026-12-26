@@ -99,24 +99,26 @@ describe('self-developed plugin bundles', () => {
     const internal = readJson('packages/uitstalie/token-calculator/package.json')
     expect(internal.name).toBe(INTERNAL_TOKEN)
     expect(internal.version).toBe(manifest.version)
-    expect(internal.files).toContain('assets/deepseek-v4.tokenizer.json.gz')
+    expect(internal.files).not.toContain('assets/deepseek-v4.tokenizer.json.gz')
     expect(internal.files).toContain('src')
-    expect(existsSync(join(ROOT, 'packages/uitstalie/token-calculator/assets/deepseek-v4.tokenizer.json.gz'))).toBe(true)
+    expect(existsSync(join(ROOT, 'packages/uitstalie/token-calculator/assets/deepseek-v4.tokenizer.json.gz'))).toBe(false)
+    const tokenizer = readJson('packages/llm/deepseek-tokenizer/package.json')
+    expect(tokenizer.name).toBe('@deepseek-ai/dsh-deepseek-tokenizer')
+    expect(tokenizer.files).toContain('assets/deepseek-v4.tokenizer.json.gz')
+    expect(existsSync(join(ROOT, 'packages/llm/deepseek-tokenizer/assets/deepseek-v4.tokenizer.json.gz'))).toBe(true)
     expect(readFileSync(join(ROOT, 'packages/uitstalie/token-calculator/src/tool.ts'), 'utf8')).toContain('name: TOKEN_TOOL_NAME')
     expect(readFileSync(join(ROOT, 'packages/uitstalie/token-calculator/src/api.ts'), 'utf8')).toContain('countTokensTool()')
 
-    for (const path of ['packages/uitstalie/models/package.json', 'packages/uitstalie/fwk-core/package.json']) {
-      const bundle = readJson(path)
-      expect(bundle.dsh?.bundle?.requires).toBeUndefined()
-    }
+    expect(readJson('packages/uitstalie/fwk-core/package.json').dsh?.bundle?.requires).toBeUndefined()
+    expect(readJson('packages/uitstalie/models/package.json').dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
     const homeBundle = readJson('packages/uitstalie/home-backup-bundle/package.json')
-    expect(homeBundle.dsh?.bundle?.requires).toBeUndefined()
+    expect(homeBundle.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
   })
 
-  it('packages home-backup without a requirement and declares only its verified external destination for cleanup', () => {
+  it('packages home-backup with the FWK core requirement and declares only its verified external destination for cleanup', () => {
     const manifest = readJson('packages/uitstalie/home-backup-bundle/package.json')
     expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
     expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
     expect(manifest.dsh?.bundle?.externalCleanup).toEqual([{
       id: 'backup-snapshots',
@@ -204,7 +206,7 @@ describe('self-developed plugin bundles', () => {
     expect(web.dependencies?.[INTERNAL_WORKSPACE_TOOLS]).toBeUndefined()
     const webPatch = readFileSync(join(ROOT, 'packages/bundle/web-app/cordis.patch.uitstalie.yml'), 'utf8')
     expect(webPatch).not.toContain('workspace-tools')
-    const storage = readJson('packages/uitstalie/workspace-storage/package.json')
+    const storage = readJson('packages/workspace/workspace-storage/package.json')
     expect(storage.name).toBe(INTERNAL_WORKSPACE_STORAGE)
     expect(storage.dependencies?.[INTERNAL_WORKSPACE_TOOLS]).toBeUndefined()
     const tools = readJson('packages/uitstalie/workspace-tools/package.json')
@@ -212,7 +214,7 @@ describe('self-developed plugin bundles', () => {
     expect(readFileSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/startup.ts'), 'utf8'))
       .toContain(`from '${INTERNAL_WORKSPACE_STORAGE}'`)
     expect(existsSync(join(ROOT, 'packages/uitstalie/workspace-tools/src/workspace-storage-route.ts'))).toBe(false)
-    expect(existsSync(join(ROOT, 'packages/uitstalie/workspace-storage/src/workspace-storage-route.ts'))).toBe(true)
+    expect(existsSync(join(ROOT, 'packages/workspace/workspace-storage/src/workspace-storage-route.ts'))).toBe(true)
   })
 
   it('carries the display metadata and icon the tarball descriptor embeds for home-backup', () => {
@@ -357,10 +359,10 @@ describe('self-developed plugin bundles', () => {
     }
   })
 
-  it('packages writing-lint as an independent bundle with its own rule reader and no cleanup paths', () => {
+  it('packages writing-lint with the FWK core requirement, its own rule reader, and no cleanup paths', () => {
     const manifest = readJson('packages/uitstalie/writing-lint-bundle/package.json')
     expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
-    expect(manifest.dsh?.bundle?.requires).toBeUndefined()
+    expect(manifest.dsh?.bundle?.requires).toEqual([CORE_BUNDLE])
     expect(manifest.dsh?.bundle?.cleanup).toBeUndefined()
     expect(manifest.dsh?.bundle?.externalCleanup).toBeUndefined()
     expect(manifest.dependencies).toEqual({ [INTERNAL_WRITING_LINT]: 'workspace:*' })

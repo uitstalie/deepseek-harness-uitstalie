@@ -105,7 +105,7 @@ export class SessionTelemetryCoordinator {
           this.relayAgentError(agent, turn, step, error)
         })
       })
-      for (const session of ctx.sessions.listSessions()) {
+      for (const session of ctx.sessions.list()) {
         this.adopt(session)
       }
     }

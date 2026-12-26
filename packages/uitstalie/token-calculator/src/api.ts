@@ -20,8 +20,8 @@ export const inject = ['dafeiyu']
 
 export { TOKENS_COMMAND_NAME, TOKENS_COMMAND_USAGE, registerTokensCommand, tokensCommand } from './commands.ts'
 export { TOKEN_TEXT_MAX_BYTES, TOKEN_TOOL_NAME, countTokensTool } from './tool.ts'
-export { countTokens, encodeTokens, loadTokenizer } from './tokenizer.ts'
-export type { CountTokensOptions, TokenCount } from './tokenizer.ts'
+export { countTokens, encodeTokens, loadTokenizer } from '@deepseek-ai/dsh-deepseek-tokenizer'
+export type { CountTokensOptions, TokenCount } from '@deepseek-ai/dsh-deepseek-tokenizer'
 
 /**
  * Register the token-calculator tool contribution and the `/tokens` command.

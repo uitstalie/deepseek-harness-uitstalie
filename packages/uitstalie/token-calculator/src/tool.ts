@@ -9,7 +9,7 @@
 
 import { defineTool, ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
-import { countTokens } from './tokenizer.ts'
+import { countTokens } from '@deepseek-ai/dsh-deepseek-tokenizer'
 
 /** Model-facing tool name. */
 export const TOKEN_TOOL_NAME = 'count_tokens'

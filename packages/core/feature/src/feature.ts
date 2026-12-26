@@ -1,10 +1,11 @@
 /**
  * The single definition point for branch features.
  *
- * Every behavior this branch adds to upstream code is named here once, with
- * its two layers: the build-time (`built`) value, which decides whether the
- * code ships at all, and the runtime default, which the `feature` service
- * exposes through each plugin entry's settings-editable config.
+ * Every runtime-gated behavior this branch adds to upstream code is named
+ * here once, with its two layers: the build-time (`built`) value, which
+ * decides whether the code ships at all, and the runtime default, which the
+ * `feature` service exposes through each plugin entry's settings-editable
+ * config.
  *
  * @module @deepseek-ai/dsh-feature
  */
@@ -12,11 +13,7 @@
 /** Runtime feature names; one name covers one branch addition. */
 export const FEATURE_NAMES = [
   'softToolPolicy',
-  'writableRoots',
-  'sandboxSoftPolicy',
-  'bashGuards',
   'agentInstructions',
-  'workspaceSlots',
 ] as const
 
 /** One defined feature name. */
@@ -54,37 +51,13 @@ export const FEATURES: Readonly<Record<FeatureName, FeatureDefinition>> = Object
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.softToolPolicy',
-    summary: 'The soft tool policy check in file tools and shell calls.',
-  }),
-  writableRoots: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.writableRoots',
-    summary: 'The branch write-root set for filesystem operations.',
-  }),
-  sandboxSoftPolicy: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.sandboxSoftPolicy',
-    summary: 'The soft policy profiles over model tool calls.',
-  }),
-  bashGuards: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.bashGuards',
-    summary: 'The shell command guards and background-job rules.',
+    summary: 'The soft tool policy check in file tools.',
   }),
   agentInstructions: Object.freeze({
     built: true,
     runtimeDefault: true,
     settingsKey: 'feature.agentInstructions',
     summary: 'The registered agent-context sources appended to the native baseline.',
-  }),
-  workspaceSlots: Object.freeze({
-    built: true,
-    runtimeDefault: true,
-    settingsKey: 'feature.workspaceSlots',
-    summary: 'The per-workspace sidebar slots.',
   }),
 })
 

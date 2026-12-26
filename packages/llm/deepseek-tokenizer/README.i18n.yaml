@@ -1,0 +1,28 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/llm/deepseek-tokenizer/README.md
+/:
+  en: 1e13f2f5ec3db955
+  zh: cccfb423021d4761
+/deepseek-ai-dsh-deepseek-tokenizer:
+  en: 810b2a0861645e63
+  zh: 92e0f0cbaa3c9755
+/deepseek-ai-dsh-deepseek-tokenizer/summary:
+  en: 18cd57c9feb8a35d
+  zh: 6a2a6dc506bc1eab
+/deepseek-ai-dsh-deepseek-tokenizer/table-of-contents:
+  en: 4e207ba38a653df6
+  zh: 51f178c7f926f9b0
+/deepseek-ai-dsh-deepseek-tokenizer/use-this-package:
+  en: 5dacd0bd482eba1f
+  zh: 489f7172e860a84d
+/deepseek-ai-dsh-deepseek-tokenizer/understand-the-implementation:
+  en: 62a5c061ef55c58e
+  zh: c4a9fda82f3ff457
+/deepseek-ai-dsh-deepseek-tokenizer/dev-note:
+  en: 05eac07f89682ecb
+  zh: ef554b38ea45780e
+/deepseek-ai-dsh-deepseek-tokenizer/known-limitations-and-deferred-work:
+  en: 310fb48d732b805b
+  zh: 785591cfb2165488

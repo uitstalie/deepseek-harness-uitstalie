@@ -492,7 +492,7 @@
     // uitstalie-k3, 2026/09/30, task14, 注册 .dsh 存储工具进 Host 聚合程序
     { "path": "./packages/uitstalie/tool-dsh-store" },
     // uitstalie-deepseek-flash, 2026/12/08, feature flag, 注册特性开关服务进 Host 聚合程序
-    { "path": "./packages/uitstalie/feature" },
+    { "path": "./packages/core/feature" },
     // BEGIN uitstalie-k3, 2026/10/21, DH-7, 注册能力组织者 dafeiyu 进 Host 聚合程序
     { "path": "./packages/uitstalie/dafeiyu" },
     // END uitstalie-k3
@@ -523,9 +523,10 @@
     { "path": "./packages/uitstalie/system-environment" },
     // END uitstalie-deepseek-flash
     // BEGIN uitstalie-deepseek-flash, 2026/10/29, DH-506, 注册 token 计算器进 Host 聚合程序
+    { "path": "./packages/llm/deepseek-tokenizer" },
     { "path": "./packages/uitstalie/token-calculator" },
     { "path": "./packages/uitstalie/tool-writing-lint" },
-    { "path": "./packages/uitstalie/workspace-storage" },
+    { "path": "./packages/workspace/workspace-storage" },
     { "path": "./packages/uitstalie/workspace-bundle" },
     { "path": "./packages/uitstalie/workspace-tools" },
     // END uitstalie-deepseek-flash

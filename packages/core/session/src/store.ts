@@ -86,11 +86,5 @@ export interface SessionStore {
    * @returns a fresh array; mutating it does not affect the store.
    */
   list(): Session[]
-  // uitstalie-deepseek-flash, 2026/12/05, merge-20261205, branch callers still use the rename while upstream keeps list()
-  /**
-   * Same listing as {@link list}; kept for callers that use the branch's name.
-   * @returns a fresh array in creation order.
-   */
-  listSessions(): Session[]
 
 }

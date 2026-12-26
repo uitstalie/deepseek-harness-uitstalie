@@ -10,6 +10,7 @@ interface Row { id?: string; name?: string; disabled?: unknown; config?: unknown
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as {
+  name?: string
   dependencies?: Record<string, string>
   dsh?: { bundle?: { patch?: string[] } }
 }
@@ -43,7 +44,6 @@ describe('dsh-sdk-preset bundle', () => {
     })
     expect(patches.flatMap(patch => patch.insert ?? [])).toEqual([
       { id: 'subagent-model-selection-settings', name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings' },
-      { id: 'personality-name', name: '@deepseek-ai/dsh-personality/name' },
     ])
     const named = ['sdk-app-startup', 'hmr', 'agent-preset-registry']
     const others = patches.filter(patch => patch.id !== undefined && !named.includes(patch.id))
@@ -57,7 +57,11 @@ describe('dsh-sdk-preset bundle', () => {
       expect(rows.map(row => row.name)).toEqual(['@deepseek-ai/dsh-agent-preset'])
     }
     expect(declarations.map(rows => (rows[0]!.config as { id: string }).id)).toContain('standard')
-    expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual([...packages([...read(ownPatch!), ...declarations.flat()])].sort())
+    const expected = new Set(packages([...read(ownPatch!), ...declarations.flat()]))
+    // The bundle's own startup entry imports the shared default-name constant.
+    expected.add('@deepseek-ai/dsh-system-prompt')
+    expected.delete('@deepseek-ai/dsh-sdk-preset')
+    expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual([...expected].sort())
   })
 
   it('disables the Goal command and model tools in the cordis, standard, and ptc presets', () => {

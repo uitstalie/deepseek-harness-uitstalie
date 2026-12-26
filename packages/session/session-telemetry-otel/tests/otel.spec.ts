@@ -681,7 +681,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
       expect(live.inheritedEventCount).toBe(child.inheritedEventCount)
       const put = await ctx.messageFeedback.put({ sessionId: live.id, messageId: message.id, rating: 'positive', ifVersion: null })
       if (!put.ok) throw new Error('fork child feedback failed')
-      expect(ctx.sessions.listSessions().map(session => session.id)).toEqual([live.id])
+      expect(ctx.sessions.list().map(session => session.id)).toEqual([live.id])
       const own = live.snapshotEvents().slice(live.inheritedEventCount)
       expect(own.map(event => event.type)).toContain('feedback/message-put')
     } finally {
@@ -747,7 +747,7 @@ describe('OpenTelemetrySessionBackend route and feedback', () => {
         await ctx.messageFeedback.delete({ sessionId: session.id, messageId: message.id, ifVersion: edit.value.version })
         if (mode !== SessionTelemetryMode.DISABLED) await expect.poll(() => eventTypes(captures)).toContain('feedback/message-delete')
         expect(observer).toHaveBeenCalledTimes(3)
-        expect(ctx.sessions.listSessions().map(live => live.id)).toEqual([session.id])
+        expect(ctx.sessions.list().map(live => live.id)).toEqual([session.id])
         expect(await ctx.messageFeedback.list({ sessionId: session.id })).toEqual({ ok: true, value: { items: [] } })
       } finally {
         await handle.close()

@@ -1607,12 +1607,6 @@ get(id: SessionId): Session | undefined
 list(): Session[]
 
 /**
- * Same listing as {@link list}; kept for callers that use the branch's name.
- * @returns a fresh array in creation order.
- */
-listSessions(): Session[]
-
-/**
  * Construct a store-owned, unentered Session from data that no other Session
  * was constructed from, with the store's message interpreters. Does not
  * flush; the caller retains ownership and pairs this with data flush,

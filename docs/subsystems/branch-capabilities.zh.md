@@ -385,7 +385,7 @@ isEnabled(name: FeatureName): boolean
 isDisabled(name: FeatureName): boolean
 ```
 
-Source: [`packages/uitstalie/feature/src/api.ts`](../../packages/uitstalie/feature/src/api.ts)
+Source: [`packages/core/feature/src/api.ts`](../../packages/core/feature/src/api.ts)
 
 <a id="ctxmodelsdev--modelsdevcatalog"></a>
 

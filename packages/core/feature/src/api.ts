@@ -20,16 +20,8 @@ import { FEATURES, FEATURE_NAMES, resolveEnabled, type FeatureName } from './fea
 export interface Config {
   /** The soft tool policy check. Defaults to `true`. */
   softToolPolicy?: boolean
-  /** The branch write-root set. Defaults to `true`. */
-  writableRoots?: boolean
-  /** The soft policy profiles. Defaults to `true`. */
-  sandboxSoftPolicy?: boolean
-  /** The shell command guards. Defaults to `true`. */
-  bashGuards?: boolean
   /** The registered agent-context sources. Defaults to `true`. */
   agentInstructions?: boolean
-  /** The per-workspace sidebar slots. Defaults to `true`. */
-  workspaceSlots?: boolean
 }
 
 /** One feature's read API. */
@@ -58,11 +50,7 @@ export class FeatureService extends Service {
    */
   static Config = z.object({
     softToolPolicy: z.boolean().default(FEATURES.softToolPolicy.runtimeDefault),
-    writableRoots: z.boolean().default(FEATURES.writableRoots.runtimeDefault),
-    sandboxSoftPolicy: z.boolean().default(FEATURES.sandboxSoftPolicy.runtimeDefault),
-    bashGuards: z.boolean().default(FEATURES.bashGuards.runtimeDefault),
     agentInstructions: z.boolean().default(FEATURES.agentInstructions.runtimeDefault),
-    workspaceSlots: z.boolean().default(FEATURES.workspaceSlots.runtimeDefault),
   })
 
   private readonly values: Readonly<Record<FeatureName, boolean>>
@@ -103,16 +91,8 @@ export class FeatureService extends Service {
 
   /** The soft tool policy check. */
   get softToolPolicy(): FeatureHandle { return this.handles.softToolPolicy }
-  /** The branch write-root set. */
-  get writableRoots(): FeatureHandle { return this.handles.writableRoots }
-  /** The soft policy profiles. */
-  get sandboxSoftPolicy(): FeatureHandle { return this.handles.sandboxSoftPolicy }
-  /** The shell command guards. */
-  get bashGuards(): FeatureHandle { return this.handles.bashGuards }
   /** The registered agent-context sources. */
   get agentInstructions(): FeatureHandle { return this.handles.agentInstructions }
-  /** The per-workspace sidebar slots. */
-  get workspaceSlots(): FeatureHandle { return this.handles.workspaceSlots }
 }
 
 declare module '@deepseek-ai/cordis' {

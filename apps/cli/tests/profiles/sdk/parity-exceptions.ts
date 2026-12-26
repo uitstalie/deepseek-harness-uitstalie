@@ -229,7 +229,7 @@ export const presetConfigParityExceptions: readonly ParityException[] = [
   { kind: 'config', key: 'sdk-app-startup', side: 'sdk', reason: sdkTransport },
   { kind: 'config', key: 'sdk-jsonrpc-server', side: 'sdk', reason: sdkTransport },
   { kind: 'config', key: 'personality-name', side: 'sdk',
-    reason: 'The SDK preset bundle supplies the {{name}} prompt variable its preset templates use; Desktop gets that variable from the personality capability.' },
+    reason: 'The SDK preset bundle registers the {{name}} prompt variable from its own startup entry; Desktop gets that variable from the optional personality capability.' },
   ...desktopOnlyRows(browserTransport, [
     'web-startup', 'webserver', 'authentication-token', 'api-remotes', 'cordis-client-runner', 'client-hmr', 'modules',
     'script-realm', 'script-realm-iframe', 'locale', 'shortcuts', 'resources', 'input-trigger', 'client-commands', 'remote-connection',

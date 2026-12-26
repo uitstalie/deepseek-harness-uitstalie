@@ -665,7 +665,7 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
       ).all() as unknown as IndexedLiveRow[]
       const persistedById = new Map(persistedRows.map(row => [row.id as SessionId, row]))
       const liveById = new Map(liveRows.map(row => [row.id as SessionId, row]))
-      const owned = new Set(this.ctx.sessions.listSessions().map(session => session.id))
+      const owned = new Set(this.ctx.sessions.list().map(session => session.id))
       const persistenceBinding = this._persistenceBinding
       const persistence = persistenceBinding.service
       const warnings: SessionSearchWarning[] = []
@@ -877,9 +877,9 @@ export class SqliteSessionQueryEngine extends SessionQueryEngine {
     persisted: ReadonlyMap<SessionId, ListedPersistenceSession> | undefined,
   ): Map<SessionId, ObservedSession> {
     for (let attempt = 0; attempt < STABLE_OBSERVATION_ATTEMPTS; attempt += 1) {
-      const before = new Set(this.ctx.sessions.listSessions().map(session => session.id))
+      const before = new Set(this.ctx.sessions.list().map(session => session.id))
       const live = new Map<SessionId, ObservedSession>()
-      for (const session of this.ctx.sessions.listSessions()) {
+      for (const session of this.ctx.sessions.list()) {
         const observed = observeLive(session)
         const durable = persisted?.get(session.id)
         if (durable !== undefined) assertSessionHeadersCompatible(observed.header, durable.header)

@@ -45,9 +45,8 @@ Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uits
 
 ## Understand the implementation
 
-- `src/tokenizer.ts` loads `assets/deepseek-v4.tokenizer.json.gz` lazily (about 1.9 MiB compressed, 6.4 MiB parsed) and caches it for the process. The file is the HuggingFace `LlamaTokenizerFast` tokenizer shipped with DeepSeek V4; no network, Python, or native binding is involved.
-- The pretokenizer is the tokenizer's own chain: `Split` on runs of one to three digits, `Split` on CJK runs, the long word/punctuation/whitespace regex, then `ByteLevel` (no regex). Ignoring that chain changes counts on mixed scripts, which is why it is read from the asset rather than reimplemented as one regex.
-- Byte-level BPE maps UTF-8 bytes through the GPT-2 byte table, then applies the merged-pair ranks; added tokens (`<｜begin▁of▁sentence｜>`, chat markers, placeholders) are matched literally before BPE and count as one token each.
+- Counting comes from the native [`@deepseek-ai/dsh-deepseek-tokenizer`](../../llm/deepseek-tokenizer/README.md) package: its lazy-loader reads the bundled DeepSeek V4 byte-level BPE asset (about 1.9 MiB compressed) and caches it for the process.
+- The tokenizer's own pretokenizer chain and byte-level BPE live in that package; this capability owns only the model-facing tool, command, and row lifecycle.
 - `src/tool.ts` is the `count_tokens` tool: required `text`, optional `addSpecialTokens` (prepends BOS), and a 256 KiB per-call cap so one call cannot block the event loop for long.
 - `src/commands.ts` is `/tokens [--bos] <text>`; it shares the same tokenizer and byte cap, and reports usage instead of counting an empty input.
 - `src/index.ts` registers the generic contribution and the command on the plugin row's lifecycle; the tool is wired by the organizer per agent, while the command is registered whenever a command registry is composed. Unloading the row withdraws both; loading it again restores both.
@@ -57,7 +56,7 @@ Web and Desktop profiles install this package through the `@deepseek-ai/dsh-uits
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-The reference counts in `tests/index.spec.ts` were produced with the HuggingFace `tokenizers` 0.22.2 implementation over the same `tokenizer.json`; a deliberate tokenizer update must refresh them together with the asset.
+The reference counts in the native tokenizer package's `tests/tokenizer.spec.ts` were produced with the HuggingFace `tokenizers` 0.22.2 implementation over the same `tokenizer.json`; a deliberate tokenizer update must refresh them together with the asset.
 
 </details>
 

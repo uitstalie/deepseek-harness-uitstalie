@@ -112,7 +112,7 @@ export interface BasicCompactionConfig extends CompactionPolicyConfig {
   modelPolicies?: ModelCompactPolicyConfig[]
   /** Enable automatic step-boundary pressure and overflow-recovery listeners. Defaults to `true`. */
   auto?: boolean
-  /** Closed-turn tool-result unloading. Disabled by default; see {@link UnloadToolResultConfig}. */
+  /** Closed-turn tool-result unloading. Enabled by default; see {@link UnloadToolResultConfig}. */
   unload?: UnloadToolResultConfig
 }
 

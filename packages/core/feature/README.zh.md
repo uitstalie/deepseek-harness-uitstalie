@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`feature` 拥有分支的特性开关。`src/feature.ts` 是唯一定义点：每个名字带构建期层、运行时默认值与 settings 键。服务把运行时层发布为 `ctx.feature.<name>.isEnabled()` / `.isDisabled()`。本发行版每个运行时默认值都是 `true`，而 `FeatureService.Config` 从定义点读这些默认值，所以默认值只有一处可改。不组合 `feature` 条目读到全关；把某项置 `false` 即回到 upstream。
+`feature` 拥有分支当前有效的特性开关。`src/feature.ts` 是唯一定义点：每个名字带构建期层、运行时默认值与 settings 键。服务把运行时层发布为 `ctx.feature.<name>.isEnabled()` / `.isDisabled()`。本发行版每个运行时默认值都是 `true`，而 `FeatureService.Config` 从定义点读这些默认值，所以默认值只有一处可改。不组合 `feature` 条目读到全关；把某项置 `false` 即回到 upstream。只定义有真实消费方的开关：`softToolPolicy` gate 文件工具的软策略桥接，`agentInstructions` gate 已注册的 agent 上下文来源。
 
 消费方在 gate 时解析服务（`featureEnabled(ctx, name)`），因此在 settings 里编辑 feature 条目后无需重启消费方即可生效；服务不存在按关闭处理，构建期层优先。
 
@@ -42,15 +42,14 @@ if (ctx.feature.isEnabled('softToolPolicy')) {
 
 ## 已知限制与后续工作
 
-- `workspaceSlots` 是客户端侧特性；宿主服务无法 gate 客户端插件，所以该开关已定义但尚未接线。
-- `writableRoots`、`sandboxSoftPolicy`、`bashGuards` 在当前树里没有分支本地代码；开关留给将来落在它们后面的附加行为。
+无。
 
 <a id="dev-note"></a>
 
 ### 开发备注
 
 <details>
-<summary>维护者工作上下文——点击展开</summary>
+<summary>维护者工作上下文：点击展开</summary>
 
 无。
 

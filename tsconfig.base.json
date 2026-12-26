@@ -670,6 +670,7 @@
       "@deepseek-ai/dsh-deepseek-auth": ["./packages/account/deepseek-auth/src"],
       "@deepseek-ai/dsh-deepseek-chat-import": ["./packages/account/deepseek-chat-import/src"],
       "@deepseek-ai/dsh-deepseek-llm-api-extensions": ["./packages/llm/deepseek-llm-api-extensions/src"],
+      "@deepseek-ai/dsh-deepseek-tokenizer": ["./packages/llm/deepseek-tokenizer/src"],
       "@deepseek-ai/dsh-deliverable-file-references": ["./packages/deliverables/deliverable-file-references/src"],
       "@deepseek-ai/dsh-deque": ["./packages/util/deque/src"],
       "@deepseek-ai/dsh-dingtalk": ["./packages/connector/dingtalk/src"],
@@ -680,7 +681,7 @@
       "@deepseek-ai/dsh-exec-host-policy": ["./packages/experimental/exec-host-policy/src"],
       "@deepseek-ai/dsh-exec-host-ssh": ["./packages/experimental/exec-host-ssh/src"],
       "@deepseek-ai/dsh-exec-host-ssh-config": ["./packages/experimental/exec-host-ssh-config/src"],
-      "@deepseek-ai/dsh-feature": ["./packages/uitstalie/feature/src"],
+      "@deepseek-ai/dsh-feature": ["./packages/core/feature/src"],
       "@deepseek-ai/dsh-feishu": ["./packages/connector/feishu/src"],
       "@deepseek-ai/dsh-file-reference": ["./packages/context/file-reference/src"],
       "@deepseek-ai/dsh-file-reference-local": ["./packages/context/file-reference-local/src"],
@@ -887,7 +888,7 @@
       "@deepseek-ai/dsh-working-directory-context": ["./packages/context/working-directory-context/src"],
       "@deepseek-ai/dsh-workspace": ["./packages/workspace/workspace/src"],
       "@deepseek-ai/dsh-workspace-changes": ["./packages/deliverables/workspace-changes/src"],
-      "@deepseek-ai/dsh-workspace-storage": ["./packages/uitstalie/workspace-storage/src"],
+      "@deepseek-ai/dsh-workspace-storage": ["./packages/workspace/workspace-storage/src"],
       "@deepseek-ai/dsh-workspace-tools": ["./packages/uitstalie/workspace-tools/src"]
       // END generated package aliases
     }

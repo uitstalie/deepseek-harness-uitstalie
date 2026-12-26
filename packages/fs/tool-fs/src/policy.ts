@@ -17,10 +17,26 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { FsTarget } from '@deepseek-ai/dsh-fs'
 import type { ToolExecution } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-tool-policy'
 // Type-only: pulls in the `ctx.feature` declaration so `ctx.get('feature')` is typed.
 import type {} from '@deepseek-ai/dsh-feature'
-import type { FileAccessOperation } from '@deepseek-ai/dsh-tool-policy'
+
+/** The file access operation a soft policy may deny. */
+type FileAccessOperation = 'read' | 'write' | 'list'
+
+/**
+ * Structural view of the optional soft-policy service. The tool-fs package
+ * depends only on this shape, so a separate policy provider can attach to the
+ * tool layer without a package dependency in either direction.
+ */
+interface FileAccessPolicy {
+  /**
+   * Deny one resolved file-tool target under the active profile.
+   * @param operation - read, write, or list.
+   * @param path - the canonical process path of the target.
+   * @param exec - the calling tool execution.
+   */
+  assertFileAccess(operation: FileAccessOperation, path: string, exec: ToolExecution): void
+}
 
 /**
  * Enforce the active soft tool policy for one file-tool target.
@@ -39,7 +55,8 @@ export function assertFilePolicy(
   // BEGIN uitstalie-deepseek-flash, 2026/12/08, feature gate: the bridge is branch code
   if (ctx.get('feature')?.isEnabled('softToolPolicy') !== true) return
   // END uitstalie-deepseek-flash
-  const policy = ctx.get('toolPolicy')
+  // The optional provider is looked up by name; compositions without one read it as absent.
+  const policy = ctx.get('toolPolicy') as FileAccessPolicy | undefined
   if (policy === undefined) return
   policy.assertFileAccess(operation, ctx.fs.processPath(target), exec)
 }

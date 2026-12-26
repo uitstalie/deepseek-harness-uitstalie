@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`feature` owns the branch's feature switches. `src/feature.ts` is the single definition point: each name carries its build-time layer, its runtime default, and its settings key. The service publishes the runtime layer as `ctx.feature.<name>.isEnabled()` / `.isDisabled()`. Every runtime default is `true` in this distribution, and `FeatureService.Config` reads them from the definitions, so a default changes once. Omitting the `feature` entry reads as all-disabled; setting one to `false` restores upstream.
+`feature` owns the branch's live feature switches. `src/feature.ts` is the single definition point: each name carries its build-time layer, its runtime default, and its settings key. The service publishes the runtime layer as `ctx.feature.<name>.isEnabled()` / `.isDisabled()`. Every runtime default is `true` in this distribution, and `FeatureService.Config` reads them from the definitions, so a default changes once. Omitting the `feature` entry reads as all-disabled; setting one to `false` restores upstream. Only switches with a real consumer are defined: `softToolPolicy` gates the file-tool soft-policy bridge, and `agentInstructions` gates the registered agent-context sources.
 
 Consumers resolve the service when they gate (`featureEnabled(ctx, name)`), so editing the feature entry in settings takes effect without restarting them; a missing service reads as disabled, and the build-time layer wins.
 
@@ -38,8 +38,7 @@ Consumers that must skip registration entirely return from `apply` when the feat
 
 ## Known Limitations and Deferred Work
 
-- `workspaceSlots` is a client-side feature; the host service cannot gate a client plugin, so that switch is defined but not wired yet.
-- `writableRoots`, `sandboxSoftPolicy`, and `bashGuards` have no branch-local code in the current tree; their switches exist for the additions that will land behind them.
+None.
 
 ### Dev Note
 

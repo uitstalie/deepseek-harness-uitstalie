@@ -1074,3 +1074,10 @@ export function parseBundleExternalCleanupEntries(value: unknown): readonly Bund
     }
   })
 }
+
+export {
+  DEFAULT_SNAPSHOT_MANIFEST, DEFAULT_SNAPSHOT_PREFIX, SnapshotPathError, canonicalizeSnapshotPath,
+  inspectSnapshotDirectory, isOwnedSnapshotDirectory, isUnsafeSnapshotDestination, pathKey,
+  scanOwnedSnapshots, scanSnapshotCandidates,
+} from './snapshot-ownership.ts'
+export type { OwnedSnapshot, SnapshotOwnership, SnapshotProblem, SnapshotScanOptions } from './snapshot-ownership.ts'

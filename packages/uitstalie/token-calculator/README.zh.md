@@ -45,9 +45,8 @@ Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bun
 
 ## Understand the implementation
 
-- `src/tokenizer.ts` 懒加载 `assets/deepseek-v4.tokenizer.json.gz`（压缩约 1.9 MiB，解析后 6.4 MiB），并在进程内缓存。该文件是 DeepSeek V4 随附的 HuggingFace `LlamaTokenizerFast` tokenizer；不依赖网络、Python 或原生绑定。
-- pretokenizer 使用 tokenizer 自带的链：`Split` 一到三位数字、`Split` CJK 连续段、长的词/标点/空白正则，最后是 `ByteLevel`（不启用正则）。忽略这条链会让混合文种的计数偏差，因此它从资产读取而不是重写成一条正则。
-- byte-level BPE 先按 GPT-2 字节表把 UTF-8 字节映射为符号，再应用 merge rank；added tokens（`<｜begin▁of▁sentence｜>`、对话标记、占位符）在 BPE 之前按字面匹配，每个算一个 token。
+- 计数来自原生 [`@deepseek-ai/dsh-deepseek-tokenizer`](../../llm/deepseek-tokenizer/README.zh.md) 包：它的懒加载器读取随包携带的 DeepSeek V4 byte-level BPE 资产（压缩约 1.9 MiB），并在进程内缓存。
+- tokenizer 自带的 pretokenizer 链与 byte-level BPE 位于该包；本能力只拥有面向模型的工具、命令与行生命周期。
 - `src/tool.ts` 是 `count_tokens` 工具：必填 `text`、可选 `addSpecialTokens`（前置 BOS），单次上限 256 KiB，避免一次调用长时间占住事件循环。
 - `src/commands.ts` 是 `/tokens [--bos] <text>`，共用同一分词器与字节上限；空输入返回用法而不是计数。
 - `src/index.ts` 在插件行生命周期上注册通用贡献与命令；工具由组织者按 agent 接线，命令在组合了命令注册表时注册。卸载该行撤下两者，重新加载时两者恢复。
@@ -58,7 +57,7 @@ Web 与 Desktop profile 通过 `@deepseek-ai/dsh-uitstalie-token-calculator` bun
 <details>
 <summary>维护者的工作上下文：点击展开</summary>
 
-`tests/index.spec.ts` 里的参考计数由 HuggingFace `tokenizers` 0.22.2 对同一份 `tokenizer.json` 运行得到；有意升级分词器时必须与资产一起刷新。
+原生分词器包 `tests/tokenizer.spec.ts` 里的参考计数由 HuggingFace `tokenizers` 0.22.2 对同一份 `tokenizer.json` 运行得到；有意升级分词器时必须与资产一起刷新。
 
 </details>
 

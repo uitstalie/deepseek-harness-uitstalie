@@ -4,6 +4,10 @@
  * @module @deepseek-ai/dsh-home-backup/types
  */
 
+import type { SnapshotProblem } from '@deepseek-ai/dsh-bundled-plugins'
+
+export type { SnapshotProblem } from '@deepseek-ai/dsh-bundled-plugins'
+
 /** Prefix of every snapshot directory this package writes. */
 export type SnapshotPrefix = 'snapshot-'
 
@@ -136,16 +140,6 @@ export interface BackupResult {
   readonly snapshot: BackupSnapshot
   /** Snapshot directory names removed by retention, oldest first. */
   readonly pruned: readonly string[]
-}
-
-/** One problem found while checking a snapshot manifest or its content. */
-export interface SnapshotProblem {
-  /** Machine-routable problem kind. */
-  readonly kind: string
-  /** Snapshot-relative path the problem concerns, when it concerns one file or directory. */
-  readonly path?: string
-  /** Actionable description without file content. */
-  readonly detail: string
 }
 
 /** Result of verifying one snapshot directory. */

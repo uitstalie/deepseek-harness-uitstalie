@@ -8,7 +8,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { CommandDefinitionId } from '@deepseek-ai/dsh-commands/brand'
 import type { CommandDefinition, CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { TOKEN_TEXT_MAX_BYTES } from './tool.ts'
-import { countTokens } from './tokenizer.ts'
+import { countTokens } from '@deepseek-ai/dsh-deepseek-tokenizer'
 
 /** Name of the registered command. */
 export const TOKENS_COMMAND_NAME = 'tokens'

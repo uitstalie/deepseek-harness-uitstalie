@@ -220,7 +220,7 @@ describe('read-only Session list tools', () => {
       item('live', 20, human.time, 'Live title'), item('cold', 10, 100, 'Cold title'), item('missing', 30),
     ])
     expect(mounted.ctx.agents.list()).toEqual([])
-    expect(mounted.ctx.sessions.listSessions()).toEqual([session])
+    expect(mounted.ctx.sessions.list()).toEqual([session])
     expect(mounted.read).not.toHaveBeenCalled()
     expect(mounted.titles).not.toHaveBeenCalled()
     expect(mounted.open).not.toHaveBeenCalled()

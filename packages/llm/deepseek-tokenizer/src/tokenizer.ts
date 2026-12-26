@@ -5,7 +5,7 @@
  * tokenizer (128,000 vocabulary entries, 127,741 merges, 1,283 added tokens). It is stored gzipped
  * beside the package so counting needs no network, Python, or native binding. Loading is lazy and
  * cached for the process.
- * @module @deepseek-ai/dsh-token-calculator/tokenizer
+ * @module @deepseek-ai/dsh-deepseek-tokenizer/tokenizer
  */
 
 import { readFileSync } from 'node:fs'

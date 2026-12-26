@@ -25,16 +25,17 @@ workspace 家族让宿主产品持久保存命名且有序的项目列表，每�
 | 包 | 职责 | ctx 键 |
 |---|---|---|
 | [`workspace`](workspace/README.zh.md) | 提供命名且有序的项目、记在每个项目名下的会话，以及列出每个项目目录的已保存环境 | `ctx.workspaceRegistry` |
+| [`workspace-storage`](workspace-storage/README.zh.md) | 内置工作区存储组件：承载 `workspace-route` 后端、双写镜像、迁移辅助与活动工作移除保护 | `dsh-base` 行；`storage` 后端 |
 
 -----
 
 <a id="related-documentation"></a>
 ## 相关文档
 
-- [Workspace 子系统](../../docs/subsystems/workspace.zh.md)——项目及其会话的权威功能约定。
-- [领域 KV 存储 Agent Note](../../.agents/notes/implemented/architecture/2026-07-24-domain-kv-storage-and-workspace.zh.md)——项目记录背后的存储设计。
-- [Workspace UI 产品流 Agent Note](../../.agents/notes/archived/feature/2026-07-25-workspace-ui-product-flow.md)——首次启动如何从会话历史构建项目，以及 GUI 如何排序。
-- [历史删除 Workspace 注册记录决策](../../.agents/notes/archived/feature/2026-07-27-workspace-registration-deletion.md)——为什么移除项目绝不会删除其文件夹或会话。
+- [Workspace 子系统](../../docs/subsystems/workspace.zh.md)：项目及其会话的权威功能约定。
+- [领域 KV 存储 Agent Note](../../.agents/notes/implemented/architecture/2026-07-24-domain-kv-storage-and-workspace.zh.md)：项目记录背后的存储设计。
+- [Workspace UI 产品流 Agent Note](../../.agents/notes/archived/feature/2026-07-25-workspace-ui-product-flow.md)：首次启动如何从会话历史构建项目，以及 GUI 如何排序。
+- [历史删除 Workspace 注册记录决策](../../.agents/notes/archived/feature/2026-07-27-workspace-registration-deletion.md)：为什么移除项目绝不会删除其文件夹或会话。
 
 -----
 
@@ -42,7 +43,7 @@ workspace 家族让宿主产品持久保存命名且有序的项目列表，每�
 ## 开发备注
 
 <details>
-<summary>维护者的工作上下文——点击展开</summary>
+<summary>维护者的工作上下文：点击展开</summary>
 
 无。
 

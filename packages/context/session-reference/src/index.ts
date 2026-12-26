@@ -251,7 +251,7 @@ export class SessionReferenceResolver extends TypertRemoteService {
     items: readonly T[],
   ): Array<T & { label: string; displayTitle: string }> {
     const projections = this.ctx.sessionProjections
-    const attached = new Map(this.ctx.sessions.listSessions().map(session => [session.id, session]))
+    const attached = new Map(this.ctx.sessions.list().map(session => [session.id, session]))
     return items.map((item) => {
       const session = attached.get(item.record.header.id)
       const snapshot = session !== undefined

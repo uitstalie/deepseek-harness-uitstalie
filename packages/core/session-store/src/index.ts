@@ -814,12 +814,6 @@ export class SessionStore extends Service implements SessionStoreInterface {
     return [...this.store.values()].map(entry => entry.session)
   }
 
-  // uitstalie-deepseek-flash, 2026/12/05, merge-20261205, branch callers still use the rename while upstream keeps list()
-  /** Same listing as {@link list}; kept for callers that use the branch's name. */
-  listSessions(): SessionInterface[] {
-    return this.list()
-  }
-
 }
 
 export default SessionStore

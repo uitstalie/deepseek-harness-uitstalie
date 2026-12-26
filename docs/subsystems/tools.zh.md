@@ -1021,13 +1021,6 @@ getAll(scope?: ScopeKey): readonly ToolDefinition[]
 schemas(scope?: ScopeKey): readonly import('@deepseek-ai/dsh-llm').ToolSchema[]
 
 /**
- * Compatibility step view for branch-local callers that pinned definitions mid-turn.
- * @param options - the viewing Agent plus the ignored mid-turn selection and signal fields.
- * @returns a view over the pinned definitions and a no-op disposer.
- */
-resolve(options: { readonly agent?: ScopeKey; readonly modelSelection?: unknown; readonly signal?: AbortSignal } = {}): { view(scope?: ScopeKey): ReadonlyMap<string, ToolDefinition> dispose(): void }
-
-/**
  * Select the root registry for the calling scope; an unscoped call selects
  * the root for every scope without its own. Agents use the nearest selected root. The
  * root includes the registrations each viewing scope sees, and keeps them

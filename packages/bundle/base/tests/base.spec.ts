@@ -58,13 +58,8 @@ describe('dsh-base bundle', () => {
     expect(rows.find(row => row.id === 'goal-round-driver')).toMatchObject({ name: '@deepseek-ai/dsh-goal-round-driver' })
     expect(rows.find(row => row.id === 'command-goal')?.disabled).toBe(true)
     expect(rows.find(row => row.id === 'tool-goal')?.disabled).toBe(true)
-    expect(rows.find(row => row.id === 'storage-sqlite')?.config).toEqual({
-      path: { __jsExpr: "dshHomePath('storages', 'superagent.sqlite')" },
-    })
-    expect(rows.find(row => row.id === 'storage-domain')?.config).toEqual({
-      backend: 'json',
-      routes: { superagent_dispatch: 'sqlite' },
-    })
+    expect(rows.find(row => row.id === 'storage-sqlite')).toBeUndefined()
+    expect(rows.find(row => row.id === 'storage-domain')?.config).toEqual({ backend: 'json' })
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-codex')
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-claude-code')
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-fetch-http')

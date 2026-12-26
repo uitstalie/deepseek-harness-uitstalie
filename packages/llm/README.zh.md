@@ -25,6 +25,7 @@ llm 组提供 harness 的模型调用能力：一个提供方无关的服务，�
 | 包 | 职责 | ctx key |
 |---|---|---|
 | [`auxiliary-model/`](auxiliary-model/README.zh.md) | 为每项辅助任务选择模型和推理等级 | `ctx.auxiliaryModel` |
+| [`deepseek-tokenizer/`](deepseek-tokenizer/README.zh.md) | token calculator 与 preset 预算门禁共用的离线 DeepSeek V4 byte-level BPE 分词器 | 库，不使用 ctx key |
 | [`llm/`](llm/README.zh.md) | 通过已注册的提供方适配器流式发起一次模型调用，并共享 harness 的消息、块与分片词汇 | `ctx.llm` |
 | [`llm-deepseek/`](llm-deepseek/README.zh.md) | 共享 Messages 协议、请求配置与模型能力 | — |
 | [`llm-deepseek-api-key/`](llm-deepseek-api-key/README.zh.md) | API key 鉴权与 official 模型发现 | `ctx.llm` |
@@ -40,8 +41,8 @@ llm 组提供 harness 的模型调用能力：一个提供方无关的服务，�
 <a id="related-documentation"></a>
 ## 相关文档
 
-- [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)——消息与块类型、组装后的模型请求、`StreamChunk` 协议与适配器约定（adapter contract）。
-- [Token 计量子系统](../../docs/subsystems/token-meter.zh.md)——`ctx.tokenMeter` 背后的测量语义。
+- [LLM 流式子系统](../../docs/subsystems/llm-streaming.zh.md)：消息与块类型、组装后的模型请求、`StreamChunk` 协议与适配器约定（adapter contract）。
+- [Token 计量子系统](../../docs/subsystems/token-meter.zh.md)：`ctx.tokenMeter` 背后的测量语义。
 
 <a id="dev-note"></a>
 ## 开发备注
