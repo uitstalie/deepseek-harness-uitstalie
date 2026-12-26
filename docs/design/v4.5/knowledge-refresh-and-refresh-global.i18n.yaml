@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/knowledge-refresh-and-refresh-global.md
 /knowledge-refresh-and-global-memory-refresh:
-  en: 579e2b81afa430e9
-  zh: 2d2478dd8797c646
+  en: 3f74b3ff0b38c945
+  zh: 0ce68c180729a452
 /knowledge-refresh-and-global-memory-refresh/user-decisions:
   en: 23879e0ce0b4c24e
   zh: 76a0b39aa7c8e22c
 /knowledge-refresh-and-global-memory-refresh/status-and-non-goals:
-  en: 2081b6d437fbe968
-  zh: 9ab06c7bffde3096
+  en: cf02f06714595a71
+  zh: fb7710eb92261e24
 /knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals:
   en: 202e60da9fadcecc
   zh: 927a0ced9cc2180f
 /knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals/what-refresh-may-retire:
-  en: 24e60f4b4f207b92
-  zh: 393b6080fa4c3a3d
+  en: 3a966547bdd0a7af
+  zh: 35b60518351ef941
 /knowledge-refresh-and-global-memory-refresh/managed-scope-and-non-goals/content-outside-refresh:
   en: 35e087ff8dfd4d5c
   zh: 335e82a55a8cd5b0
@@ -45,8 +45,8 @@
   en: ae1621727672151c
   zh: f8d0537c84479f0a
 /knowledge-refresh-and-global-memory-refresh/tool-protocol/refresh-global:
-  en: 25446f17390400d8
-  zh: aa2c298ae6cb87eb
+  en: 2e211c71e72ba288
+  zh: 749b56c6b8e9143a
 /knowledge-refresh-and-global-memory-refresh/ownership-and-availability:
   en: 65552dae6ce6c642
   zh: e785d579fcda3f24
@@ -57,8 +57,8 @@
   en: 5575fe50c2fee4a2
   zh: 6c674da49913f605
 /knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/global-memory-entries:
-  en: 193a0cda779a1a96
-  zh: 017a56636a5e4a95
+  en: a048321b25264441
+  zh: 696a16d9c21364e9
 /knowledge-refresh-and-global-memory-refresh/cleanup-semantics-and-recovery/per-item-results:
   en: ef3f1e2ba237f747
   zh: 521254fbbad6449b
@@ -66,23 +66,23 @@
   en: ddf2a0f905619411
   zh: 92dd2d58cbd90fa2
 /knowledge-refresh-and-global-memory-refresh/safety-and-concurrency:
-  en: 5c079959d9455e32
-  zh: 924938ca9dc1b51b
+  en: 4e0d8491732435dd
+  zh: 87e1be13a9293e25
 /knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives:
   en: 7f68d4a4023ba839
   zh: 3808221a821ffc42
 /knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/existing-primitives-reused:
-  en: 199aef9d8b5b6425
-  zh: 205a57b5208e09a7
-/knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/primitives-still-missing:
-  en: 2b93c7cc4dadc52a
-  zh: f45ef8fe05ef3f5a
-/knowledge-refresh-and-global-memory-refresh/open-points-for-user-confirmation:
-  en: 8be319cf82069c3a
-  zh: e515a1f326cdb610
-/knowledge-refresh-and-global-memory-refresh/verification-plan-for-implementation:
-  en: cff42d4927abc0c8
-  zh: df2a873e8215e0c4
+  en: 1d54afb4f7421487
+  zh: 926003749e6b55de
+/knowledge-refresh-and-global-memory-refresh/minimal-integration-with-existing-primitives/primitive-gaps-addressed-by-the-implementation:
+  en: 0f01acbe3f4d1e23
+  zh: 9b93ed6de8909af8
+/knowledge-refresh-and-global-memory-refresh/resolved-design-points:
+  en: 91a4c037dd167d4c
+  zh: 42c7771b6f2be935
+/knowledge-refresh-and-global-memory-refresh/verification:
+  en: ccbe843a75c005e2
+  zh: 07ccbfe9fe182c27
 /knowledge-refresh-and-global-memory-refresh/implementation-record:
   en: ad93c71c7fbfd21a
   zh: b434bd3ba4d476f1

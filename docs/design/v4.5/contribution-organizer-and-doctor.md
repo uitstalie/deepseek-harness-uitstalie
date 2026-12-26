@@ -2,7 +2,7 @@
 
 English | [中文](contribution-organizer-and-doctor.zh.md)
 
-Status: implemented | 2026-12-24 | Source: user direction for v4.5.
+Status: implemented; included in the currently installed Windows build | 2026-12-24; status synced 2026-12-26 | Source: user direction for v4.5. Implemented in source and `origin/cli-desktop`; the decisions recorded here are frozen with no open design question.
 
 ## User decisions
 
@@ -57,4 +57,4 @@ The historical evidence in [the plugin atomic-action audit](plugin-atomic-action
 - P1 item 1 (organizer capability-switch atomic that waits for runtime state) is withdrawn; the capability list and generic gate are deleted rather than repaired.
 - Cross-package item 2's mention of `ui-dafeiyu`/`dafeiyu` switch waiting and cross-package item 4's mention of organizer gate `settle` are superseded for the removed gate.
 - Any later recommendation that changes a capability gate value, a capability list entry, or an `enabledByDefault`/`capabilities.<id>.enabled` switch no longer applies; features are enabled and disabled only through their own plugin rows or own configuration.
-- Other audit findings, including the remaining P1 items, stay pending and are not changed by this decision.
+- All P1 audit items are fixed or withdrawn; the retained P2/P3 recommendations are only suggestions awaiting user review and selection, and are not approved or implemented. This decision does not reopen the withdrawn capability-gate items.

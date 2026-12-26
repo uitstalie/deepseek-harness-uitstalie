@@ -2,14 +2,14 @@
 
 [English](hide-goal-command-and-tools.md) | 中文
 
-状态：已实施｜2026-12-25｜来源：用户决定「ban掉goal」，并澄清「隐藏goal命令和工具就行」。实现只改动 bundle 组合与测试；本文记录结果状态与验证。
+状态：已实施；已进入源码与 `origin/cli-desktop`；未包含在当前安装的 Windows 构建中｜2026-12-25；状态同步于 2026-12-26｜来源：用户决定「ban掉goal」，并澄清「隐藏goal命令和工具就行」。没有待决事项。实现只改动 bundle 组合与测试；本文记录结果状态与验证。
 
 ## 用户决定
 
 - 隐藏内置用户命令 `/goal`，以及面向模型的 `get_goal`、`create_goal`、`update_goal` 工具。
 - 不删除 Goal 子系统，不移除 `goal-round-driver`，不移除 GoalBar 或其他 Goal UI。
 - 保留上游代码、已安装包、生成引用和已有 Goal 数据；不迁移、不改写。
-- 改动只涉及 bundle 组合与测试；不修改真实 profile，不迁移或改写 Goal 数据，不安装 RPM，不重启 GUI，不 push。本地 RPM 可在实现提交之后作为单独的打包步骤构建。
+- 改动只涉及 bundle 组合与测试；不修改真实 profile，不迁移或改写 Goal 数据，也不重启 GUI。实现已进入源码与 `origin/cli-desktop`；当前安装的 Windows 构建早于该改动，不包含它。在实现提交之后构建本地安装包属于单独的打包步骤。
 
 ## 状态与不涉及范围
 
@@ -47,7 +47,7 @@
 
 当前模板列表位于 `packages/util/official-bundles/src/bundles.ts`。`desktop` profile 通过 `APPLICATION_PROFILE_DEFAULTS` 使用 Web 模板。
 
-| Profile | Bundle 层 | 当前 Goal 行 |
+| Profile | Bundle 层 | 隐藏前的 Goal 行 |
 |---|---|---|
 | `web`、`desktop` | `dsh-base` + `dsh-web-app`（加会话搜索） | 宿主有 `goal`、`goal-round-driver` 和 `ui-goal`；宿主 `command-goal` 与 `tool-goal` 在 preset 之前已经禁用；preset 按下表挂载。 |
 | `headless` | `dsh-base` + `dsh-headless`（加会话搜索） | 来自 `dsh-base` 的 `goal`、`goal-round-driver`、`command-goal` 和 `tool-goal`。 |
@@ -58,10 +58,10 @@
 
 `dsh-web-app` 和 `dsh-sdk-preset` 中的随附 preset 使用同样的划分：
 
-| Preset | `command-goal` / `tool-goal` 行 | 当前状态 |
+| Preset | `command-goal` / `tool-goal` 行 | 隐藏前状态 |
 |---|---|---|
-| `cordis`、`standard`、`ptc` | 两者都挂在 preset 自己的 `plugins` 列表中。 | 使用该 preset 的 agent 可见且可调用。 |
-| `allround` | 继承 `cordis` 并添加文档工具。 | 继承两者。 |
+| `cordis`、`standard`、`ptc` | 两者都挂在 preset 自己的 `plugins` 列表中。 | 隐藏前已挂载且可调用；现已由实施改动禁用。 |
+| `allround` | 继承 `cordis` 并添加文档工具。 | 隐藏前继承两者；现继承被禁用的两行。 |
 | `actor`、`commander`、`reviewer`、`subagent-slim` | 两者都在 `remove` 中。 | 已经隐藏。 |
 | `chat`、`minimal` | 两者都未挂载。 | 已经不存在。 |
 
@@ -117,9 +117,9 @@ Web、headless、ACP 与 SDK 中专门验证 Goal 的测试夹具通过显式测
 
 隐藏这两行不需要额外决定。保留的驱动器提示词中过时的 Goal 指引，以及 GoalBar 仍能修改已有 Goal 的能力，都是按要求保留驱动器和 UI 的直接结果。修改其中任何一项都是单独的范围决定，不是本设计的隐藏要求。
 
-## 验证计划
+## 验证与记录结果
 
-实现只有满足以下检查并附上证据才算完成：
+实现验证覆盖以下检查；记录的结果见文末。
 
 - **命令缺失：** 对 `web`、`desktop`、`headless`、`acp`、`sdk` 和 `sdk-preset`，有效命令列表没有 `goal` 描述项；`goal` 与 `目标` 都无法解析；直接执行 `execute('/goal ...')` 返回 `undefined`，且不追加 `command/run`。Web 斜杠菜单没有 Goal 行，SDK 把 `/goal` 留在普通提示词路径。反向测试覆盖描述项与别名的直接查找。
 - **工具缺失：** 每个受影响 profile 的模型请求都不包含 `get_goal`、`create_goal` 或 `update_goal`；请求没有 `tool:goal` 提示词段；直接调用每个名称都会解析失败，且不写入 `goal/change`。`tool-defer` 列表与任何工具面快照不再包含这三个名称。

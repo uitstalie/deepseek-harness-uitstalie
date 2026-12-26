@@ -2,7 +2,7 @@
 
 English | [中文](knowledge-refresh-and-refresh-global.zh.md)
 
-Status: implemented (user approved “先按照这个标准实现” on 2026-12-24) | 2026-12-24 | Source: user decision to add refresh and refresh_global to V4.5 FWK.
+Status: implemented (user approved “先按照这个标准实现” on 2026-12-24) | 2026-12-24; status synced 2026-12-26 | Source: user decision to add refresh and refresh_global to V4.5 FWK. Implemented in source and `origin/cli-desktop` and included in the currently installed Windows build; no decision remains pending.
 
 ## User decisions
 
@@ -14,7 +14,7 @@ Status: implemented (user approved “先按照这个标准实现” on 2026-12-
 
 ## Status and non-goals
 
-This document defines a new V4.5 FWK capability beside the doctor described in [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md). Its status is implemented: both open points follow the draft's recommended direction (include terms with per-entry retirement; `refresh_global` has the same caller scope as the existing memory tools). Actual landing points and verification are recorded in “Implementation record” at the end.
+This document defines a new V4.5 FWK capability beside the doctor described in [Contribution organizer and read-only doctor diagnostic](contribution-organizer-and-doctor.md). Its status is implemented: terms retire entry by entry, and `refresh_global` has the same caller scope as the existing memory tools (root agents; subagents cannot call it). Both points are settled, with no pending decision. Actual landing points and verification are recorded in “Implementation record” at the end.
 
 The first version adds no UI, slash command, RPC, or confirmation card. Whether a command is added later is a separate decision.
 
@@ -22,7 +22,7 @@ The first version adds no UI, slash command, RPC, or confirmation card. Whether 
 
 ### What refresh may retire
 
-The proposed first version covers only active entries that are continuously used as knowledge and owned by existing domain tools.
+The first version covers only active entries that are continuously used as knowledge and owned by existing domain tools.
 
 | Tool | Managed entry | Stable reference | Observed version and digest | Owning operation |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ The proposed first version covers only active entries that are continuously used
 | `refresh` | Active entry line in `.dsh/projects/terms.md` | term key plus document path | document store version + content digest of document and entry line | new per-entry term retire primitive |
 | `refresh_global` | Active entry in `$DSH_HOME/memory/GLOBAL.md` | entry id and topic | document store version + content digest of entry text | new active-entry retire primitive in memory |
 
-Terms retire one entry at a time. `terms.md` stays a valid terminology truth source with its header and other entries intact, and any projection derived from terms is updated by the same domain operation or the retire is refused. In the current implementation `terms.md` is the truth source and the generated `decisions.md`, `state.md`, and `outputs.md` do not derive from terms, so retiring a term rewrites only `terms.md`. Including terms in the first version is an open point below.
+Terms retire one entry at a time. `terms.md` stays a valid terminology truth source with its header and other entries intact, and any projection derived from terms is updated by the same domain operation or the retire is refused. In the current implementation `terms.md` is the truth source and the generated `decisions.md`, `state.md`, and `outputs.md` do not derive from terms, so retiring a term rewrites only `terms.md`. Terms are included in the first version, as recorded under resolved design points below.
 
 ### Content outside refresh
 
@@ -97,7 +97,7 @@ A user-role event produced by injection (goal continuation, cron notice, file-ch
 
 - `refresh_global` is owned by the global memory provider or a shared refresh kernel mounted by it, and is registered while the memory provider is available. FWK neither imports nor depends on the optional memory package; the two tools may share a neutral protocol library while each is registered by its owner.
 - `refresh_global` scans only active entries in `GLOBAL.md`. Archived entries and archive files are never targets.
-- The evidence rules and candidate lifetime are identical to `refresh`; only the target table and archive differ. Whether ordinary workspace sessions may call it is an open point below.
+- The evidence rules and candidate lifetime are identical to `refresh`; only the target table and archive differ. Its caller scope is the same as the existing memory tools (root agents; subagents cannot call it), as recorded below.
 
 ## Ownership and availability
 
@@ -118,7 +118,7 @@ After writing, refresh reads the archive back and compares its digest with the o
 
 For an active global entry, retirement first appends the selected active entry to the existing `$DSH_HOME/memory/GLOBAL.archive.md` in its existing document format, with a new archive reason `refresh` and details naming runId and candidate id. Existing archive records are never edited or removed, and the archive is never injected.
 
-After the archive is durably written and verified, a new memory primitive conditionally removes the entry from `GLOBAL.md`: it reads the active document version, confirms the entry id, topic, and digest still match, and writes with that expected version. A conflict returns without retrying. Today's `forgetGlobalEntries` retries one stale write and can also delete an archived record by id, so refresh_global must not call it unchanged; the design needs a non-retrying primitive scoped to active entries.
+After the archive is durably written and verified, a new memory primitive conditionally removes the entry from `GLOBAL.md`: it reads the active document version, confirms the entry id, topic, and digest still match, and writes with that expected version. A conflict returns without retrying. The existing `forgetGlobalEntries` retries one stale write and can also delete an archived record by id, so `refresh_global` does not call it; the implementation uses the separate non-retrying active-entry retire primitive recorded below.
 
 If the archive append succeeds and the active removal conflicts or fails, the entry remains active and the archive holds a duplicate record. The result reports `failed` or `stale` with both locations and does not blindly retry the archive.
 
@@ -145,36 +145,38 @@ Refresh never targets its own audit or archive. Manual restore is the only recov
 - Refresh cannot edit or polish text, cannot change permissions, and cannot rename, move, merge, or delete a related file. It has no parameter for an arbitrary path, directory glob, or another workspace.
 - A read-only caller session is refused by the domain policy on apply; scan and propose still work read-only.
 - Rules, skills, and conventions keep the self-protection rule above; the code rejects a rule or skill candidate whose evidence is anything other than a later real user direct decision aimed at the entry.
-- Implementation tests are required in these areas (not present in this design step): concurrent modification between propose and apply, partial failure after archive, forged or expired evidence, cross-workspace and arbitrary-path attempts, and self-rule protection.
+- Implementation tests cover concurrent modification between propose and apply, partial failure after archive, forged or expired evidence, cross-workspace and arbitrary-path attempts, and self-rule protection.
 
 ## Minimal integration with existing primitives
 
 ### Existing primitives reused
 
 - store-atom exposes `ctx.dshStore` with versioned `readFile`, guarded `createFile`/`writeFile`/`writeObserved`, domain `deleteRule`/`deleteSkill` with expected version, and `scanRules`; the rules and skills domain tools already validate namespace content and serialize per root.
-- workspace-tools `workspace_records` parses and validates `terms.md` and already writes it conditionally; its `sync` rebuilds the three projections explicitly. Terms logic currently lives inside the tool package and has no provided service for another plugin to call.
+- workspace-tools `workspace_records` parses and validates `terms.md` and already writes it conditionally; its `sync` rebuilds the three projections explicitly. The implementation provides `ctx.workspaceTerms` with the conditional per-entry retire primitive recorded below.
 - memory `global-memory.ts` owns the `GLOBAL.md` and `GLOBAL.archive.md` formats, budget checks, version-guarded document writes, `appendGlobalArchive`, and `forgetGlobalEntries`.
 - session-query exposes `readEvent` for a recorded session event; it is the read path for evidence. No refresh code calls a model.
 - Refresh tools register as ordinary tools on their owning plugin row, like `doctor` on the FWK core row and the memory tools on the memory row.
 
-### Primitives still missing
+### Primitive gaps addressed by the implementation
 
-1. Read-only listing of managed entries with stable reference, version, digest, effective time, and availability: rule listing exists in store-atom, while skills and terms need their listing exposed with versions and effective times, and global active entries need a scan over `GLOBAL.md`.
+These primitives were missing before implementation and are now supplied as recorded below:
+
+1. Read-only listing of managed entries with stable reference, version, digest, effective time, and availability: before implementation, rule listing existed in store-atom, while skills and terms still needed their listing exposed with versions and effective times, and global active entries needed a scan over `GLOBAL.md`.
 2. A term-retire primitive in workspace-tools that removes one entry line under expected document version and entry digest, validates the result, keeps the truth source and any derived projection consistent, and is callable as a domain service by FWK.
-3. An immutable archive writer and reader under `.dsh/refresh` (create-if-absent bytes and manifest, read-back digest check) and audit record writing under `.dsh/refresh/audit`; no such namespace or helper exists today.
+3. An immutable archive writer and reader under `.dsh/refresh` (create-if-absent bytes and manifest, read-back digest check) and audit record writing under `.dsh/refresh/audit`; at that point no such namespace or helper existed.
 4. A non-retrying memory retire primitive for active entries, an archive reason value `refresh` with run and candidate detail, and an audit location under `$DSH_HOME/memory/refresh/audit`.
-5. A shared in-memory candidate store and evidence resolver that binds user, session, workspace, target, version, digest, and expiry; no existing primitive provides it.
+5. A shared in-memory candidate store and evidence resolver that binds user, session, workspace, target, version, digest, and expiry; at that point no existing primitive provided it.
 
-This document does not claim any of these primitives exists.
+The implementation supplies all five primitives; their landing points and verification are recorded below.
 
-## Open points for user confirmation
+## Resolved design points
 
 - Terms are included in the first version: current `terms.md` entries retire per entry (decided).
 - `refresh_global` caller scope matches the existing memory tools (root agents; subagents cannot call it), with candidates bound to the proposing user, session, and workspace (decided).
 
-## Verification plan for implementation
+## Verification
 
-The implementation is verified by these checks, each backed by a test or gate result:
+Implementation verification covers these checks, each backed by a test or gate result:
 
 - Protocol: `scan` and `propose` leave workspace and home byte-identical; `propose` returns a candidate id and exact preview without touching active entries; `apply` rejects candidate ids from another session, user, workspace, or process, and expired or replayed ids; each id takes effect once.
 - Evidence: forged sessionId, seq, excerpt, time, role, or source is refused; an injected user-role message is not a real user statement; assistant self-report, model summary, an old source, and another agent's message are insufficient; tool observation retires only a declared observable fact or term, never a rule, skill, convention, or preference; evidence earlier than the target and missing newer knowledge are refused.

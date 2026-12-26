@@ -2,14 +2,14 @@
 
 English | [中文](hide-goal-command-and-tools.zh.md)
 
-Status: implemented | 2026-12-25 | Source: user decision to ban Goal, clarified to "hide the Goal command and tools only." The implementation changes bundle composition and tests only; this document records the resulting state and verification.
+Status: implemented; in source and `origin/cli-desktop`; not included in the currently installed Windows build | 2026-12-25; status synced 2026-12-26 | Source: user decision to ban Goal, clarified to "hide the Goal command and tools only." No pending decision remains. The implementation changes bundle composition and tests only; this document records the resulting state and verification.
 
 ## User decisions
 
 - Hide the built-in user command `/goal` and the model-facing tools `get_goal`, `create_goal`, and `update_goal`.
 - Do not delete the Goal subsystem, do not remove `goal-round-driver`, and do not remove GoalBar or the other Goal UI.
 - Keep upstream code, installed packages, generated references, and existing Goal data; do not migrate or rewrite them.
-- The change modifies bundle composition and tests only; it does not edit a real profile, migrate or rewrite Goal data, install an RPM, restart the GUI, or push. A local RPM may be built from the implementation commit as a separate packaging step.
+- The change modifies bundle composition and tests only; it does not edit a real profile, migrate or rewrite Goal data, or restart the GUI. The implementation is in source and `origin/cli-desktop`; the currently installed Windows build predates it and does not include this change. Building a local package from the implementation commit is a separate packaging step.
 
 ## Status and non-goals
 
@@ -47,7 +47,7 @@ This implementation updates the v4.5 design record and its README entry. Package
 
 The current template lists are in `packages/util/official-bundles/src/bundles.ts`. The `desktop` profile uses the Web template through `APPLICATION_PROFILE_DEFAULTS`.
 
-| Profile | Bundle layers | Goal rows today |
+| Profile | Bundle layers | Goal rows before hiding |
 |---|---|---|
 | `web`, `desktop` | `dsh-base` + `dsh-web-app` (+ session search) | Host `goal`, `goal-round-driver`, and `ui-goal`; host `command-goal` and `tool-goal` are already disabled before presets; presets mount them where listed below. |
 | `headless` | `dsh-base` + `dsh-headless` (+ session search) | `goal`, `goal-round-driver`, `command-goal`, and `tool-goal` from `dsh-base`. |
@@ -58,10 +58,10 @@ The current template lists are in `packages/util/official-bundles/src/bundles.ts
 
 The shipped presets in both `dsh-web-app` and `dsh-sdk-preset` use the same partition:
 
-| Preset | `command-goal` / `tool-goal` rows | Current state |
+| Preset | `command-goal` / `tool-goal` rows | State before hiding |
 |---|---|---|
-| `cordis`, `standard`, `ptc` | Both are mounted in the preset's own `plugins` list. | Visible and callable for agents using the preset. |
-| `allround` | Extends `cordis` and adds document tooling. | Inherits both. |
+| `cordis`, `standard`, `ptc` | Both are mounted in the preset's own `plugins` list. | Mounted and callable before hiding; now disabled by the implemented edits. |
+| `allround` | Extends `cordis` and adds document tooling. | Inherited both before hiding; now inherits the disabled rows. |
 | `actor`, `commander`, `reviewer`, `subagent-slim` | Both are named in `remove`. | Already hidden. |
 | `chat`, `minimal` | Neither is mounted. | Already absent. |
 
@@ -117,9 +117,9 @@ An upgrade that carries the changed bundle patches applies the disabled rows to 
 
 No open decision is required to hide the two rows. The stale Goal guidance in the retained driver prompt and the ability of the GoalBar to keep mutating existing goals are direct consequences of keeping the driver and UI as the user requested. Changing either is a separate scope decision, not a hidden requirement of this design.
 
-## Verification plan
+## Verification and recorded results
 
-The implementation is accepted only with these checks and evidence:
+Implementation verification covers these checks; the recorded results follow.
 
 - **Command absence:** for `web`, `desktop`, `headless`, `acp`, `sdk`, and `sdk-preset`, the effective command list has no `goal` descriptor; `goal` and `目标` do not resolve; direct `execute('/goal ...')` returns `undefined` and appends no `command/run`. The Web slash menu has no Goal row, and the SDK leaves `/goal` on the ordinary prompt path. A negative test covers a direct descriptor and alias lookup.
 - **Tool absence:** a model request from every affected profile contains none of `get_goal`, `create_goal`, or `update_goal`; the request has no `tool:goal` prompt section; a direct call to each name fails resolution and writes no `goal/change`. The `tool-defer` lists and any tool-face snapshots no longer carry the three names.

@@ -2,7 +2,7 @@
 
 [English](knowledge-refresh-and-refresh-global.md) | 中文
 
-状态：已实现（用户于 2026-12-24 批准“先按照这个标准实现”）｜2026-12-24｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。
+状态：已实现（用户于 2026-12-24 批准“先按照这个标准实现”）｜2026-12-24；状态同步于 2026-12-26｜来源：用户决定为 V4.5 FWK 新增 refresh 与 refresh_global。实现已进入源码与 `origin/cli-desktop`，并包含在当前安装的 Windows 构建中；没有待决事项。
 
 ## 用户决定
 
@@ -14,7 +14,7 @@
 
 ## 状态与非目标
 
-本文在 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md) 所述的 doctor 之外定义一项新的 V4.5 FWK 能力。状态为已实现：两个开放点已按草案倾向落定（纳入 terms 逐词条退场；`refresh_global` 与现有 memory 工具相同调用者范围）。实际位置见文末“实现记录”。
+本文在 [通用贡献组织者与只读 doctor 诊断](contribution-organizer-and-doctor.zh.md) 所述的 doctor 之外定义一项新的 V4.5 FWK 能力。状态为已实现：terms 逐词条退场，`refresh_global` 与现有 memory 工具调用者范围相同（根 agent，子 agent 不可用）。两点均已落定，没有待决事项。实际位置见文末“实现记录”。
 
 首版不新增 UI、斜杠命令、RPC 或确认卡片。以后是否增加命令另行决定。
 
@@ -22,7 +22,7 @@
 
 ### refresh 可退场的条目
 
-拟议首版只覆盖会被持续当作知识使用、由现有领域工具拥有的活动条目。
+首版只覆盖会被持续当作知识使用、由现有领域工具拥有的活动条目。
 
 | 工具 | 受管条目 | 稳定引用 | 观察到的版本与摘要 | 所属操作 |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@
 | `refresh` | `.dsh/projects/terms.md` 中的活动词条行 | 词条键加文档路径 | 文档 store 版本 + 文档与词条行的内容摘要 | 新的按条退场词条原语 |
 | `refresh_global` | `$DSH_HOME/memory/GLOBAL.md` 中的活动条目 | 条目 id 与 topic | 文档 store 版本 + 条目文本的内容摘要 | memory 中新的活动条目退场原语 |
 
-术语逐条退场。`terms.md` 保持为有效的术语真源，文件头与其他词条不变；凡从 terms 派生的投影由同一领域操作更新，否则拒绝退场。当前实现中 `terms.md` 是真源，生成的 `decisions.md`、`state.md`、`outputs.md` 不从 terms 派生，所以退场一个词条只改写 `terms.md`。是否把 terms 纳入首版是下文开放点。
+术语逐条退场。`terms.md` 保持为有效的术语真源，文件头与其他词条不变；凡从 terms 派生的投影由同一领域操作更新，否则拒绝退场。当前实现中 `terms.md` 是真源，生成的 `decisions.md`、`state.md`、`outputs.md` 不从 terms 派生，所以退场一个词条只改写 `terms.md`。首版已纳入 terms，见下文已确认的设计点。
 
 ### 不归 refresh 清理的内容
 
@@ -97,7 +97,7 @@
 
 - `refresh_global` 归全局记忆提供方或由它挂载的共享 refresh 内核所有，在记忆提供方可用时注册。FWK 不导入也不依赖可选的 memory 包；两个工具可以共用中立的协议库，但各自由所属方注册。
 - `refresh_global` 只扫描 `GLOBAL.md` 中的活动条目。已归档条目与归档文件永远不是目标。
-- 证据规则与候选生命周期与 `refresh` 相同，只有目标表与归档方式不同。普通工作区会话是否可以调用它是下文开放点。
+- 证据规则与候选生命周期与 `refresh` 相同，只有目标表与归档方式不同。它与现有 memory 工具调用者范围相同（根 agent，子 agent 不可用），见下文。
 
 ## 归属与可用性
 
@@ -118,7 +118,7 @@
 
 对活动全局条目，退场先把选中的活动条目按既有文档格式追加到既有 `$DSH_HOME/memory/GLOBAL.archive.md`，使用新的归档原因 `refresh`，细节写明 runId 与候选 id。已有归档记录不被编辑或移除，归档也永不注入。
 
-归档持久写入并通过校验后，新的 memory 原语从 `GLOBAL.md` 条件移除该条目：它读取活动文档版本，确认条目 id、topic 与摘要仍一致，再以该期望版本写入。冲突直接返回，不重试。现有的 `forgetGlobalEntries` 会对一次过期写入重试，也能按 id 删除归档记录，所以 refresh_global 不能原样调用它；设计需要只针对活动条目的不重试原语。
+归档持久写入并通过校验后，新的 memory 原语从 `GLOBAL.md` 条件移除该条目：它读取活动文档版本，确认条目 id、topic 与摘要仍一致，再以该期望版本写入。冲突直接返回，不重试。现有的 `forgetGlobalEntries` 会对一次过期写入重试，也能按 id 删除归档记录，所以 `refresh_global` 不调用它；实现使用下文记录的、只针对活动条目的独立不重试退场原语。
 
 若归档追加成功而活动移除冲突或失败，条目仍然活动，归档里留有一条重复记录。结果报告 `failed` 或 `stale` 并给出两处位置，不盲目重试归档。
 
@@ -145,36 +145,38 @@ refresh 不把自己的审计或归档当作目标。唯一恢复方式是人工
 - refresh 不能编辑或润色文本，不能改权限，也不能重命名、移动、合并或删除关联文件。它没有任意路径、目录通配或其他工作区的参数。
 - 只读调用会话在 apply 时会被领域策略拒绝；scan 与 propose 仍可只读使用。
 - 规则、技能与约定保持上面的自我保护规则；代码拒绝任何证据不是更晚真实用户直接且指向该条目的决定所构成的规则或技能候选。
-- 实施阶段必须有这些测试（本设计步骤不含测试）：propose 与 apply 之间的并发修改、归档后的部分失败、伪造或过期证据、跨工作区与任意路径尝试、自我规则保护。
+- 实现测试覆盖 propose 与 apply 之间的并发修改、归档后的部分失败、伪造或过期证据、跨工作区与任意路径尝试、自我规则保护。
 
 ## 与现有原语的最小接入
 
 ### 复用的现有原语
 
 - store-atom 暴露 `ctx.dshStore`，带版本的 `readFile`、受守卫的 `createFile`/`writeFile`/`writeObserved`、带期望版本的领域 `deleteRule`/`deleteSkill` 与 `scanRules`；规则与技能领域工具已经校验命名空间内容并按根串行。
-- workspace-tools 的 `workspace_records` 解析并校验 `terms.md`，已经按条件写入；它的 `sync` 显式重建三个投影。术语逻辑目前位于工具包内部，没有提供给其他插件调用的已提供 service。
+- workspace-tools 的 `workspace_records` 解析并校验 `terms.md`，已经按条件写入；它的 `sync` 显式重建三个投影。实现通过 `ctx.workspaceTerms` 提供下文记录的按词条条件退场原语。
 - memory 的 `global-memory.ts` 拥有 `GLOBAL.md` 与 `GLOBAL.archive.md` 的格式、预算检查、版本守卫文档写入、`appendGlobalArchive` 与 `forgetGlobalEntries`。
 - session-query 暴露 `readEvent` 读取一条记录的会话事件，是证据的读取路径。refresh 代码不调用模型。
 - refresh 工具像 `doctor` 挂在 FWK core 行、记忆工具挂在 memory 行一样，作为普通工具挂在所属插件行上。
 
-### 仍需补充的原语
+### 实现补齐的原语缺口
 
-1. 受管条目的只读列表，带稳定引用、版本、摘要、生效时间与可用性：store-atom 已有规则列表，技能与术语还需要暴露带版本与生效时间的列表，全局活动条目需要对 `GLOBAL.md` 的扫描。
+这些原语在实现前缺失，现在均已提供，实际接入位置如下：
+
+1. 受管条目的只读列表，带稳定引用、版本、摘要、生效时间与可用性：实现前 store-atom 已有规则列表，技能与术语仍需暴露带版本与生效时间的列表，全局活动条目需要对 `GLOBAL.md` 的扫描。
 2. workspace-tools 中的词条退场原语：在期望文档版本与词条摘要下删除一个词条行，校验结果，保持真源与派生投影一致，并作为领域 service 供 FWK 调用。
-3. `.dsh/refresh` 下的不可变归档写入与读取（createIfAbsent 写字节与清单、读回校验摘要）以及 `.dsh/refresh/audit` 下的审计写入；今天没有这个命名空间或辅助函数。
+3. `.dsh/refresh` 下的不可变归档写入与读取（createIfAbsent 写字节与清单、读回校验摘要）以及 `.dsh/refresh/audit` 下的审计写入；实现前没有这个命名空间或辅助函数。
 4. memory 中用于活动条目的不重试退场原语、带 run 与候选细节的归档原因值 `refresh`，以及 `$DSH_HOME/memory/refresh/audit` 下的审计位置。
-5. 共享的内存候选存储与证据解析器，绑定用户、会话、工作区、目标、版本、摘要与过期；现有原语都不提供。
+5. 共享的内存候选存储与证据解析器，绑定用户、会话、工作区、目标、版本、摘要与过期；实现前现有原语都不提供。
 
-本文不声称上述任何原语已经存在。
+实现已提供上述全部五个原语；实际接入位置与验证见下文。
 
-## 待用户确认的开放点
+## 已确认的设计点
 
 - 首版纳入 terms：当前 `terms.md` 词条按条退场，已落定。
 - `refresh_global` 的调用者范围：与现有记忆工具相同（根 agent，子 agent 不可用），候选仍绑定提出它的用户、会话与工作区，已落定。
 
-## 实施验证计划
+## 实现验证
 
-实现由这些检查验证，每项都需要测试或门结果支撑：
+实现验证覆盖以下检查，每项均有测试或门结果支撑：
 
 - 协议：`scan` 与 `propose` 前后工作区与 home 逐字节不变；`propose` 返回候选 id 与精确预览且不碰活动条目；`apply` 拒绝其他会话、用户、工作区或进程的候选 id，以及过期或重放的 id；每个 id 只生效一次。
 - 证据：伪造的 sessionId、seq、摘录、时间、角色或来源被拒绝；注入的 user 角色消息不是真实用户陈述；assistant 自述、模型摘要、旧来源与其他 agent 的消息不足以清理；工具观测只退场声明的可观测事实或词条，不退场规则、技能、约定或偏好；早于目标的证据与缺少新知识都被拒绝。

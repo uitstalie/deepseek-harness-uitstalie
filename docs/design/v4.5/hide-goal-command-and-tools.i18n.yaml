@@ -3,11 +3,11 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/hide-goal-command-and-tools.md
 /hide-the-goal-command-and-model-tools:
-  en: 1cb69a88627688f2
-  zh: 194009b70eac0cbf
+  en: 8868f21d057ea4c3
+  zh: a9a6e4e06501e23f
 /hide-the-goal-command-and-model-tools/user-decisions:
-  en: 3f3218a030d54fba
-  zh: 2b58d80d06406486
+  en: 81d36a1df9e79ff4
+  zh: e96e7f9cea3a9fd5
 /hide-the-goal-command-and-model-tools/status-and-non-goals:
   en: a1861283e77e128a
   zh: 492d37e77c38ce7c
@@ -24,8 +24,8 @@
   en: 862861d99cd03022
   zh: 8ce5b6818fba9c39
 /hide-the-goal-command-and-model-tools/current-exposure-points/composition-and-profiles:
-  en: 1836ad684e6df8b1
-  zh: 78c1a17aed49b18d
+  en: b8de1e9445204d23
+  zh: eb40fdec7027a4ef
 /hide-the-goal-command-and-model-tools/minimum-hiding-mechanism:
   en: 0f8197da96cb09d5
   zh: f50634de26392b52
@@ -50,6 +50,6 @@
 /hide-the-goal-command-and-model-tools/open-points:
   en: 73e70fe9e30522b8
   zh: f4a9a009645c29f3
-/hide-the-goal-command-and-model-tools/verification-plan:
-  en: f314ba06699cf919
-  zh: 4de1c398ba3f3b3c
+/hide-the-goal-command-and-model-tools/verification-and-recorded-results:
+  en: 32a4aa085fc7bb17
+  zh: 1cb1015c7f464ddf

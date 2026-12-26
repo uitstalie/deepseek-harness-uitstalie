@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/design/v4.5/uitstalie-plugin-externalization.md
 /self-developed-plugins-as-installable-bundles:
-  en: bf89789bddbc81c2
-  zh: c39946a3aff0fffd
+  en: 8cb5bfae6941ed40
+  zh: f10e43059a46dd00
 /self-developed-plugins-as-installable-bundles/1-recorded-decisions:
   en: 4354de8adf69f4b8
   zh: 74096737d82d19e4
@@ -36,5 +36,5 @@
   en: 8c9179e1fc7bbf10
   zh: 9aa2d6d01170ea87
 /self-developed-plugins-as-installable-bundles/11-implementation-record:
-  en: f7f85c2e0c9bb643
-  zh: e2b21f85186b5af1
+  en: d24bb07c426a1eb7
+  zh: cafcbdea57a90925
